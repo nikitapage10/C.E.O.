@@ -9,7 +9,7 @@
  *   POST /api/studio-social { mode: "carousel", caption, images, platforms }   → { id, status }  (an image carousel draft, 2 to 20 JPEG/PNG
  *                                                                                  links in order: an Instagram carousel and/or a TikTok photo post with no
  *                                                                                  music added, #1265; publish it like any other draft)
- *   POST /api/studio-social { mode: "publish", id, at? }                          → { id, status: "scheduled", at }  (only a draft this route made; `at` schedules it for a set time, up to 30 days out, 2026-11-26)
+ *   POST /api/studio-social { mode: "publish", id, at? }                          → { id, status: "scheduled", at }  (only a draft this route made; `at` schedules it for a set time, up to 30 days out, 2026-11-26; with `at`, a post this route already scheduled is moved to the new time)
  *   POST /api/studio-social { mode: "status", id }                                → { id, status, platforms: [{ platform, status, url? }] }
  *   POST /api/studio-social { mode: "comments" }                                  → { posts: [{ id, accountId, platform, permalink, comments, text }] }
  *   POST /api/studio-social { mode: "reply", postId, accountId, commentId, message } → { id }  (a reply Nikita OKed, as the show)
@@ -225,7 +225,8 @@ export async function publishDraft(deps: ZernioDeps, id: string, when?: string):
   const d = r.data as { post?: Record<string, unknown> } & Record<string, unknown>;
   const post = (d?.post ?? d ?? {}) as { status?: unknown; externalId?: unknown };
   if (typeof post.externalId !== "string" || !post.externalId.startsWith(MINE)) return { ok: false, error: "not-ours", status: 403 };
-  if (post.status !== "draft") return { ok: false, error: "not-a-draft", status: 409 };
+  // A post already scheduled by this route can be moved to a new set time (Nikita 2026-11-28: re-slot a carousel); it is never published early.
+  if (post.status !== "draft" && !(post.status === "scheduled" && set !== null)) return { ok: false, error: "not-a-draft", status: 409 };
   const at = new Date(set ?? deps.now + PUBLISH_LEAD_MS).toISOString();
   const put = await zernio(deps, "PUT", `/posts/${encodeURIComponent(id)}`, { isDraft: false, scheduledFor: at });
   if (!put.ok) return { ok: false, error: `zernio-${put.status}`, status: put.status === 401 || put.status === 403 ? 503 : 502 };

@@ -134,6 +134,19 @@ describe("studio-social", () => {
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   });
 
+  it("moves its own scheduled post to a new time, never without one (2026-11-28)", async () => {
+    const { fetcher, calls } = fakeZernio({
+      "GET /posts/post_sched": { post: { _id: "post_sched", status: "scheduled", externalId: "ceo-studio-3" } },
+      "PUT /posts/post_sched": { post: { _id: "post_sched", status: "scheduled" } },
+      "GET /posts/post_othr2": { post: { _id: "post_othr2", status: "scheduled", externalId: "someone-else" } },
+    });
+    const ok = await post({ mode: "publish", id: "post_sched", at: "2026-11-26T00:00:00Z" }, fetcher);
+    expect(await ok.json()).toEqual({ id: "post_sched", status: "scheduled", at: "2026-11-26T00:00:00.000Z" });
+    expect((await post({ mode: "publish", id: "post_sched" }, fetcher)).status).toBe(409);
+    expect((await post({ mode: "publish", id: "post_othr2", at: "2026-11-26T00:00:00Z" }, fetcher)).status).toBe(403);
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+  });
+
   it("replies only from the show's own accounts, short", async () => {
     const { fetcher, calls } = fakeZernio({ "GET /accounts": ACCOUNTS, "POST /inbox/comments/p1aaaa": { success: true, data: { commentId: "r1" } } });
     const ok = await post({ mode: "reply", postId: "p1aaaa", accountId: "acc_tt_0001", commentId: "c1", message: "Taxes are on the list." }, fetcher);

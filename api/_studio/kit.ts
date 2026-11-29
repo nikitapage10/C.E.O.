@@ -124,7 +124,16 @@ async function media(request: Request, deps: KitDeps, name: string): Promise<Res
   if (!signed.ok) return reviewLinkOpened(request) ? locked(request) : signed.response;
   // Opened as a page (a tapped link): a plain player page around the same link, so the file plays in a <video> like
   // the Desk's. Safari's own full-page media view kept reloading in the Claude app's browser.
-  if (reviewLinkOpened(request) && /\.(mp4|m4a|mp3)$/.test(name)) return withCookie(playerPage(name), signed);
+  // The Desk's player asks once for the storage link (#1284) and plays it directly, so a seek is one range request to
+  // Azure, not a hop through this Function (0.6-1.3 s) before every range.
+  if (new URL(request.url).searchParams.get("to") === "1") {
+    const url = deps.blob?.readUrl ? await deps.blob.readUrl(PREFIX + "media/" + name, PLAY_TTL, {}) : null;
+    return withCookie(url ? json({ url }) : json({ error: "gone" }, 404), signed);
+  }
+  if (reviewLinkOpened(request) && /\.(mp4|m4a|mp3)$/.test(name)) {
+    const direct = deps.blob?.readUrl ? await deps.blob.readUrl(PREFIX + "media/" + name, PLAY_TTL, {}) : null;
+    return withCookie(direct ? playerPage(name, direct) : playerPage(name), signed);
+  }
   return withCookie(await serveMedia(request, deps, name), signed);
 }
 
@@ -180,7 +189,8 @@ const pageLoad = (request: Request) => { const dest = request.headers.get("sec-f
 
 export async function kitGet(request: Request, deps: KitDeps): Promise<Response> {
   const url = new URL(request.url);
-  if ([...url.searchParams.keys()].join(",") === "m") {
+  const keys = [...url.searchParams.keys()].join(",");
+  if (keys === "m" || (keys === "m,to" && url.searchParams.get("to") === "1")) {
     const m = url.searchParams.get("m");
     return isMediaName(m) ? media(request, deps, m) : json({ error: "bad-request" }, 400);
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** A Desk review file (`/api/studio-kit?m=…`), which the player can swap for its direct storage link. */
-const KIT_MEDIA = /^\/api\/studio-kit\?m=[^&]+$/;
+const KIT_MEDIA = /^(https:\/\/[^/]+)?\/api\/studio-kit\?m=[^&]+$/;
 
 /**
  * The link the Desk's player plays (#1284). It asks once for the file's read-only storage link and plays it directly,

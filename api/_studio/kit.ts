@@ -127,7 +127,14 @@ async function media(request: Request, deps: KitDeps, name: string): Promise<Res
   // The Desk's player asks once for the storage link (#1284) and plays it directly, so a seek is one range request to
   // Azure, not a hop through this Function (0.6-1.3 s) before every range.
   if (new URL(request.url).searchParams.get("to") === "1") {
-    const url = deps.blob?.readUrl ? await deps.blob.readUrl(PREFIX + "media/" + name, PLAY_TTL, {}) : null;
+    // A full master plays from its light proxy when one exists (#1286): seeks stay small on a 700 MB cut.
+    const proxy = name.replace(/\.mp4$/, "-proxy.mp4");
+    let pick = name;
+    if (proxy !== name && !name.endsWith("-proxy.mp4") && deps.blob?.range) {
+      const got = await deps.blob.range(PREFIX + "media/" + proxy, 0, 0).catch(() => null);
+      if (got) { await got.stream.cancel().catch(() => undefined); pick = proxy; }
+    }
+    const url = deps.blob?.readUrl ? await deps.blob.readUrl(PREFIX + "media/" + pick, PLAY_TTL, {}) : null;
     return withCookie(url ? json({ url }) : json({ error: "gone" }, 404), signed);
   }
   if (reviewLinkOpened(request) && /\.(mp4|m4a|mp3)$/.test(name)) {

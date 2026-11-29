@@ -10,6 +10,7 @@
  *                                                                                  links in order: an Instagram carousel and/or a TikTok photo post with no
  *                                                                                  music added, #1265; publish it like any other draft)
  *   POST /api/studio-social { mode: "publish", id, at? }                          → { id, status: "scheduled", at }  (only a draft this route made; `at` schedules it for a set time, up to 30 days out, 2026-11-26; with `at`, a post this route already scheduled is moved to the new time)
+ *   POST /api/studio-social { mode: "cancel", id }                                → { id, cancelled: true }  (only a draft or scheduled post this route made, never a published one; 2026-11-29, Ch 8 v1 held)
  *   POST /api/studio-social { mode: "status", id }                                → { id, status, platforms: [{ platform, status, url? }] }
  *   POST /api/studio-social { mode: "comments" }                                  → { posts: [{ id, accountId, platform, permalink, comments, text }] }
  *   POST /api/studio-social { mode: "reply", postId, accountId, commentId, message } → { id }  (a reply Nikita OKed, as the show)
@@ -62,6 +63,7 @@ export type SocialJob =
   | { mode: "carousel"; caption: string; images: string[]; platforms: Platform[] }
   | { mode: "status"; id: string }
   | { mode: "publish"; id: string; at?: string }
+  | { mode: "cancel"; id: string }
   | { mode: "reply"; postId: string; accountId: string; commentId: string; message: string }
   | { mode: "thread"; postId: string; accountId: string };
 
@@ -121,6 +123,7 @@ export function parseSocialJob(body: unknown): SocialJob | null {
     if (!p.every((x) => (PLATFORMS as readonly unknown[]).includes(x))) return null;
     return { mode: "carousel", caption: b.caption, images: imgs as string[], platforms: p as Platform[] };
   }
+  if (b.mode === "cancel" && only("mode", "id") && typeof b.id === "string" && ID.test(b.id)) return { mode: "cancel", id: b.id };
   if ((b.mode === "status" || b.mode === "publish") && only("mode", "id") && typeof b.id === "string" && ID.test(b.id)) return { mode: b.mode, id: b.id };
   if (b.mode === "publish" && only("mode", "id", "at") && typeof b.id === "string" && ID.test(b.id) && typeof b.at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/.test(b.at) && Number.isFinite(Date.parse(b.at))) return { mode: "publish", id: b.id, at: b.at };
   if (b.mode === "thread" && only("mode", "postId", "accountId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
@@ -139,7 +142,7 @@ type Account = { _id?: unknown; platform?: unknown; username?: unknown; isActive
 export type ZernioDeps = { key: string; now: number; fetcher?: typeof fetch };
 
 /** One Zernio call. The key goes only in the header, never in a URL, a log or an error. */
-export async function zernio(deps: ZernioDeps, method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<{ ok: true; data: unknown } | { ok: false; status: number }> {
+export async function zernio(deps: ZernioDeps, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<{ ok: true; data: unknown } | { ok: false; status: number }> {
   const res = await (deps.fetcher ?? fetch)(`${API}${path}`, {
     method,
     headers: { Authorization: `Bearer ${deps.key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
@@ -234,6 +237,21 @@ export async function publishDraft(deps: ZernioDeps, id: string, when?: string):
   return { ok: true, at };
 }
 
+/** Cancel one of this route's own posts that hasn't gone out (a draft or scheduled post); a published post is refused. */
+export async function cancelPost(deps: ZernioDeps, id: string): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  if (!ID.test(id)) return { ok: false, error: "bad-request", status: 400 };
+  const r = await zernio(deps, "GET", `/posts/${encodeURIComponent(id)}`);
+  if (!r.ok) return { ok: false, error: `zernio-${r.status}`, status: r.status === 401 || r.status === 403 ? 503 : 502 };
+  const d = r.data as { post?: Record<string, unknown> } & Record<string, unknown>;
+  const post = (d?.post ?? d ?? {}) as { status?: unknown; externalId?: unknown };
+  if (typeof post.externalId !== "string" || !post.externalId.startsWith(MINE)) return { ok: false, error: "not-ours", status: 403 };
+  if (post.status !== "draft" && post.status !== "scheduled") return { ok: false, error: "already-out", status: 409 };
+  const del = await zernio(deps, "DELETE", `/posts/${encodeURIComponent(id)}`);
+  if (!del.ok) return { ok: false, error: `zernio-${del.status}`, status: del.status === 401 || del.status === 403 ? 503 : 502 };
+  console.log(JSON.stringify({ at: new Date(deps.now).toISOString(), event: "studio.social.cancel", id }));
+  return { ok: true };
+}
+
 const fail = (status: number) => json({ error: `zernio-${status}` }, status === 401 || status === 403 ? 503 : 502);
 
 /** POST /api/studio-social: the feed key only. */
@@ -263,6 +281,10 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
       const got = await readSocial(deps);
       if (!got) return json({ error: "zernio-down" }, 502);
       return json({ at: new Date(deps.now).toISOString(), profiles: got.profiles, posts: got.posts });
+    }
+    if (job.mode === "cancel") {
+      const r = await cancelPost(deps, job.id);
+      return r.ok ? json({ id: job.id, cancelled: true }) : json({ error: r.error }, r.status);
     }
     if (job.mode === "presign") {
       const r = await zernio(deps, "POST", "/media/presign", { filename: job.filename, contentType: job.contentType, size: job.size });

@@ -233,6 +233,20 @@ resource blobs 'Microsoft.Storage/storageAccounts/blobServices@2025-01-01' = {
   properties: {
     deleteRetentionPolicy: { enabled: true, days: 14 }
     containerDeleteRetentionPolicy: { enabled: true, days: 14 }
+    // The Studio's players read review cuts straight from storage on short read-only links (#1282). The Desk's player
+    // asks crossorigin (the soundstage draws it as a video texture), so storage must answer CORS for GET. Any origin is
+    // fine: the container is private and every read needs its own signed link.
+    cors: {
+      corsRules: [
+        {
+          allowedOrigins: [ '*' ]
+          allowedMethods: [ 'GET', 'HEAD', 'OPTIONS' ]
+          allowedHeaders: [ 'range', 'if-range', 'if-match', 'if-none-match', 'if-modified-since' ]
+          exposedHeaders: [ 'content-range', 'content-length', 'accept-ranges', 'content-type', 'etag', 'last-modified' ]
+          maxAgeInSeconds: 3600
+        }
+      ]
+    }
   }
 }
 

@@ -179,7 +179,14 @@ describe("the Studio's render kit (#1235)", () => {
     expect(asked[1]).toMatchObject({ p: "studio/kit/media/ep6-v1.mp4", name: "ep6-v1.mp4" });
     expect(kitSigned(new Request(`${link}&dl=1`), env, NOW)).toBe(true);
     expect(kitSigned(new Request(`${link}&dl=2`), env, NOW)).toBe(false);
-    // The player still gets byte ranges.
+    // The player's ranges go straight to storage too (#1282), on a link that ends no later than the signed one.
+    const ranged = await kitGet(new Request(link, { headers: { "sec-fetch-dest": "video", Range: "bytes=0-1" } }), d);
+    expect(ranged.status).toBe(302);
+    expect(asked[2]).toMatchObject({ p: "studio/kit/media/ep6-v1.mp4", ttl: 3600, name: undefined });
+    expect(ranged.headers.get("cache-control")).toBe("private, max-age=600");
+    // A HEAD, or a store that can't sign, still gets ranges through the Function.
+    expect((await kitGet(new Request(link, { method: "HEAD", headers: { Range: "bytes=0-1" } }), d)).status).toBe(206);
+    d.blob.readUrl = async () => null;
     expect((await kitGet(new Request(link, { headers: { "sec-fetch-dest": "video", Range: "bytes=0-1" } }), d)).status).toBe(206);
   });
 });

@@ -8,15 +8,15 @@
  *   POST /api/studio-kit  { method: "GET" | "PUT", paths, ttl? } the feed key: signed links, one per path.
  *   GET  /api/studio-kit?p=…&e=…&s=…                            a signed link: the file. A signed link to media/<file>
  *                                                               (#1259) is a review link that needs no Desk session: tapped,
- *                                                               a player page; from the player, the file in byte ranges.
- *                                                               Fetched with no Range, or with &dl=1 (a download), it
- *                                                               answers 302 to a read-only storage link to that one file,
- *                                                               good for an hour, so the whole cut comes down (#1263).
+ *                                                               a player page; from the player (or with &dl=1, a download)
+ *                                                               a 302 to a read-only storage link to that one file, so
+ *                                                               ranges and whole files come straight from Azure (#1263, #1282).
  *   PUT  /api/studio-kit?p=out/…&e=…&s=…                        a signed upload link: a finished cut (only under out/).
  *   POST /api/studio-kit { join: "out/ep2-v8.part", count, to }  the feed key (#1243): parts out/…part00, part01, … joined
  *                                                               into one review file, media/<to>, on the server.
- *   GET  /api/studio-kit?m=ep2-v8.mp4                           a passkey session (#1243): that review file, with byte
- *                                                               ranges so the Desk's players can seek. The Desk plays
+ *   GET  /api/studio-kit?m=ep2-v8.mp4                           a passkey session (#1243): a 302 to a six-hour read-only
+ *                                                               storage link to that review file, which answers byte
+ *                                                               ranges, so the Desk's players seek at once (#1282). The Desk plays
  *                                                               cuts from here; Zernio only gets one for a post draft.
  *
  * Signatures are an HMAC of the method, path and expiry with the Desk key (FOUNDRY_DESK_KEY); a link lasts two days
@@ -112,7 +112,7 @@ export function playerPage(name: string, src = `${STUDIO_KIT_PATH}?m=${encodeURI
     `<style>html,body{margin:0;height:100%;background:#000}${tag}{width:100%;height:100%;object-fit:contain;display:block}</style></head>` +
     `<body><${tag} src="${src.replace(/&/g, "&amp;")}" controls playsinline preload="metadata"></${tag}></body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+    "Content-Security-Policy": "default-src 'none'; media-src 'self' https://*.blob.core.windows.net; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
 }
 
 /** GET /api/studio-kit?m=…: a review file for the signed-in Desk, in byte ranges when asked (Safari's player always asks). */
@@ -128,9 +128,29 @@ async function media(request: Request, deps: KitDeps, name: string): Promise<Res
   return withCookie(await serveMedia(request, deps, name), signed);
 }
 
+/** How long a player's storage link lasts (the Azure backend allows at most six hours). */
+export const PLAY_TTL = 6 * 3600;
+
+/**
+ * A player's fetch of a review file (#1282): a 302 to a short read-only storage link, so the player reads the file
+ * straight from Azure, which answers byte ranges at once. Through the Function every seek came as an 8 MB slice the
+ * host buffered first, so previews loaded and seeked slowly. Storage allows any origin for GET (infra/resources.bicep),
+ * which the Desk's player needs: it asks crossorigin, for the soundstage's video texture. Null when the store can't sign.
+ */
+async function playLink(deps: KitDeps, name: string, ttl: number, dl = false): Promise<Response | null> {
+  if (!deps.blob?.readUrl) return null;
+  const to = await deps.blob.readUrl(PREFIX + "media/" + name, ttl, dl ? { filename: name } : {});
+  if (!to) return null;
+  return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": dl ? "no-store" : "private, max-age=600", "Referrer-Policy": "no-referrer" } });
+}
+
 /** A review file out of media/, a slice at a time in byte ranges (Safari's player always asks for ranges). */
 async function serveMedia(request: Request, deps: KitDeps, name: string): Promise<Response> {
   if (!deps.blob) return json({ error: "not-set-up" }, 503);
+  if (request.method === "GET") {
+    const to = await playLink(deps, name, PLAY_TTL);
+    if (to) return to;
+  }
   const path = PREFIX + "media/" + name;
   const head = { "Content-Type": mediaType(name), "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" };
   const want = request.headers.get("range");
@@ -172,11 +192,12 @@ export async function kitGet(request: Request, deps: KitDeps): Promise<Response>
   if (isMediaName(name)) {
     const dl = url.searchParams.get("dl") === "1";
     if (!dl && pageLoad(request) && /\.(mp4|m4a|mp3)$/.test(name)) return playerPage(name, url.pathname + url.search);
-    // A whole-file fetch (a download, or a plain GET with no Range): the Functions host answers at most a slice, so
-    // the file comes straight from storage on a short read-only link instead (#1263). Players' ranges are served here.
-    if ((dl || !request.headers.get("range")) && request.method === "GET" && deps.blob.readUrl) {
-      const to = await deps.blob.readUrl(PREFIX + "media/" + name, 3600, dl ? { filename: name } : {});
-      if (to) return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+    // Any GET (a download, a whole-file fetch #1263, or a player's ranges #1282) comes straight from storage on a short
+    // read-only link that ends no later than this signed link does.
+    if (request.method === "GET") {
+      const left = Number(url.searchParams.get("e")) - Math.floor(deps.now / 1000);
+      const to = await playLink(deps, name, Math.max(60, Math.min(PLAY_TTL, left)), dl);
+      if (to) return to;
     }
     return serveMedia(request, deps, name);
   }

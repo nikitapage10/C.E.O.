@@ -147,6 +147,19 @@ describe("studio-social", () => {
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   });
 
+  it("cancels only its own posts that haven't gone out (2026-11-29)", async () => {
+    const { fetcher, calls } = fakeZernio({
+      "GET /posts/post_held1": { post: { _id: "post_held1", status: "scheduled", externalId: "ceo-studio-8" } },
+      "DELETE /posts/post_held1": { ok: true },
+      "GET /posts/post_live1": { post: { _id: "post_live1", status: "published", externalId: "ceo-studio-7" } },
+      "GET /posts/post_othr3": { post: { _id: "post_othr3", status: "scheduled", externalId: "someone-else" } },
+    });
+    expect(await (await post({ mode: "cancel", id: "post_held1" }, fetcher)).json()).toEqual({ id: "post_held1", cancelled: true });
+    expect((await post({ mode: "cancel", id: "post_live1" }, fetcher)).status).toBe(409);
+    expect((await post({ mode: "cancel", id: "post_othr3" }, fetcher)).status).toBe(403);
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+  });
+
   it("replies only from the show's own accounts, short", async () => {
     const { fetcher, calls } = fakeZernio({ "GET /accounts": ACCOUNTS, "POST /inbox/comments/p1aaaa": { success: true, data: { commentId: "r1" } } });
     const ok = await post({ mode: "reply", postId: "p1aaaa", accountId: "acc_tt_0001", commentId: "c1", message: "Taxes are on the list." }, fetcher);

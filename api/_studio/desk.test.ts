@@ -282,7 +282,13 @@ describe("studio-desk", () => {
     expect(bodies[0]).toMatchObject({ status: { privacyStatus: "private", publishAt: "2026-11-25T16:00:00.000Z" } });
     const got = await (await deskGet(req("GET", undefined, bearer(LOG)), d)).json();
     expect(got.youtube[0]).toMatchObject({ episode: "ep3", state: "up", id: "vidQueue01", publishAt: "2026-11-25T16:00:00.000Z" });
-    expect((await deskPut(req("PUT", { action: "youtube", episode: "ep3", publishAt: at }, bearer(FEED)), d)).status).toBe(409);
+    expect((await deskPut(req("PUT", { action: "youtube", episode: "ep3", replace: "someOtherId" }, bearer(FEED)), d)).status).toBe(409);
+    const again = await deskPut(req("PUT", { action: "youtube", episode: "ep3", replace: "vidQueue01" }, bearer(FEED)), d);
+    expect(again.status).toBe(202);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(bodies[1]).toMatchObject({ status: { privacyStatus: "public" } });
+    const after = await (await deskGet(req("GET", undefined, bearer(LOG)), d)).json();
+    expect(after.youtube[1]).toMatchObject({ episode: "ep3", state: "up", replaces: "vidQueue01", thumbnail: false, thumbDetail: "no cover" });
   });
 
   it("drops only experiments and stand-ins with the feed key (#1274)", async () => {

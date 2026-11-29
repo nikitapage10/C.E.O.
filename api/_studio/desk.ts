@@ -27,9 +27,9 @@
  *   PUT  /api/studio-desk { action: "carousel", carousel }              the feed key: the Director's thread saves an image
  *                                                                       carousel (its slides, caption, platforms, draft
  *                                                                       and slot) for Nikita to look over and publish.
- *   PUT  /api/studio-desk { action: "youtube", episode, publishAt }     the feed key: the YouTube catch-up queue (#1274):
- *                                                                       that episode's cut goes up private, set to go
- *                                                                       public at publishAt (20 min to 60 days out), once.
+ *   PUT  /api/studio-desk { action: "youtube", episode, publishAt?,     the feed key: that episode's cut goes up public now,
+ *                           replace? }                                  or private until publishAt (20 min to 60 days out),
+ *                                                                       once; `replace` names a deleted earlier upload.
  *   PUT  /api/studio-desk { action: "episode-remove", id }              the feed key: drops an experiment (an `x-` id) or
  *                                                                       a stand-in like `ep7x`; a real chapter can't go.
  *   PUT  /api/studio-desk { action: "episode", episode }                the feed key: the Director's thread saves an
@@ -194,6 +194,11 @@ export interface YoutubePost {
   detail?: string;
   /** When YouTube makes it public, for a catch-up upload (#1274). */
   publishAt?: string;
+  /** Whether YouTube took the cover as the thumbnail, and why not when it didn't. */
+  thumbnail?: boolean;
+  thumbDetail?: string;
+  /** The earlier upload this one replaces (Nikita deleted it on YouTube). */
+  replaces?: string;
 }
 
 /** An image carousel between chapters (#1265): the Director makes the slides and the Zernio draft, Nikita publishes. */
@@ -540,7 +545,7 @@ const PUBLISH_AT_MAX_MS = 60 * 86_400_000;
  * One upload of an episode to YouTube, once (#1261): recorded "uploading", run in the background, then "up" or
  * "failed". With `publishAt` it goes up private and YouTube makes it public then (the catch-up queue, #1274).
  */
-async function startYoutube(deps: StudioDeskDeps, blob: BlobBackend, episode: string, now: number, publishAt?: string): Promise<{ status: number; body: unknown }> {
+async function startYoutube(deps: StudioDeskDeps, blob: BlobBackend, episode: string, now: number, publishAt?: string, replace?: string): Promise<{ status: number; body: unknown }> {
   {
     const yt = deps.youtube;
     if (!yt?.client || !yt.vault) return { status: 503, body: { error: "youtube-not-set-up" } };
@@ -552,8 +557,10 @@ async function startYoutube(deps: StudioDeskDeps, blob: BlobBackend, episode: st
     const ep = e.id;
     const started = await change(blob, (cur) => {
       const last = [...cur.youtube].reverse().find((y) => y.episode === ep);
-      if (last && (last.state === "up" || (last.state === "uploading" && now - last.at < UPLOAD_STALE_MS))) return null;
-      return { ...cur, youtube: [...cur.youtube, { episode: ep, state: "uploading" as const, at: now, ...(publishAt ? { publishAt } : {}) }].slice(-60) };
+      // Once per episode, unless the call names the upload it replaces (deleted on YouTube by Nikita) and that is the last one.
+      const replacing = !!replace && last?.state === "up" && last.id === replace;
+      if (last && ((last.state === "up" && !replacing) || (last.state === "uploading" && now - last.at < UPLOAD_STALE_MS))) return null;
+      return { ...cur, youtube: [...cur.youtube, { episode: ep, state: "uploading" as const, at: now, ...(publishAt ? { publishAt } : {}), ...(replacing ? { replaces: replace } : {}) }].slice(-60) };
     });
     if (!started) return { status: 409, body: { error: "youtube-already" } };
     const run = uploadShort(yt, job)
@@ -564,7 +571,7 @@ async function startYoutube(deps: StudioDeskDeps, blob: BlobBackend, episode: st
           youtube: cur.youtube.map((y) =>
             y.episode === ep && y.state === "uploading" && y.at === now
               ? got.ok
-                ? { episode: ep, state: "up" as const, at: yt.now(), id: got.id, privacy: got.privacy, ...(publishAt ? { publishAt } : {}), ...(got.channel && got.channel !== SHOW_CHANNEL_ID ? { channel: got.channel } : {}) }
+                ? { episode: ep, state: "up" as const, at: yt.now(), id: got.id, privacy: got.privacy, thumbnail: got.thumbnail, ...(got.thumbDetail ? { thumbDetail: got.thumbDetail } : {}), ...(y.replaces ? { replaces: y.replaces } : {}), ...(publishAt ? { publishAt } : {}), ...(got.channel && got.channel !== SHOW_CHANNEL_ID ? { channel: got.channel } : {}) }
                 : { episode: ep, state: "failed" as const, at: yt.now(), error: got.error, ...("detail" in got && got.detail ? { detail: got.detail } : {}) }
               : y,
           ),
@@ -614,15 +621,21 @@ export async function deskPut(request: Request, deps: StudioDeskDeps): Promise<R
     return json({ ok: true });
   }
   if (b.action === "youtube") {
-    // The catch-up queue (#1274; Nikita, 2026-11-28: "post 4 of them a day for YouTube to catch up"): the Director's
-    // thread uploads an episode private, set to go public at a slot. Once per episode, as from the Desk.
-    if (!Object.keys(b).every((k) => ["action", "episode", "publishAt"].includes(k))) return json({ error: "bad-request" }, 400);
-    if (typeof b.episode !== "string" || !ID.test(b.episode) || typeof b.publishAt !== "string" || !ISO.test(b.publishAt)) return json({ error: "bad-request" }, 400);
-    const at = Date.parse(b.publishAt);
+    // The catch-up queue (#1274) uploads private, set to go public at publishAt. Without publishAt it goes up public now
+    // (Nikita, 2026-11-29: "posting them as soon as the others post", never scheduled ahead). `replace` names an
+    // earlier upload of the same episode that Nikita deleted on YouTube, so it can go up again (in chapter order).
+    if (!Object.keys(b).every((k) => ["action", "episode", "publishAt", "replace"].includes(k))) return json({ error: "bad-request" }, 400);
+    if (typeof b.episode !== "string" || !ID.test(b.episode) || (b.publishAt !== undefined && (typeof b.publishAt !== "string" || !ISO.test(b.publishAt)))) return json({ error: "bad-request" }, 400);
+    if (b.replace !== undefined && (typeof b.replace !== "string" || !/^[A-Za-z0-9_-]{6,20}$/.test(b.replace))) return json({ error: "bad-request" }, 400);
     const now = deps.zernio.now;
-    if (!Number.isFinite(at) || at < now + PUBLISH_AT_MIN_MS || at > now + PUBLISH_AT_MAX_MS) return json({ error: "bad-time" }, 400);
-    const got = await startYoutube(deps, deps.blob, b.episode, now, new Date(at).toISOString());
-    if (got.status === 202) console.log("studio: an episode is going up to YouTube on the catch-up queue");
+    let when: string | undefined;
+    if (typeof b.publishAt === "string") {
+      const at = Date.parse(b.publishAt);
+      if (!Number.isFinite(at) || at < now + PUBLISH_AT_MIN_MS || at > now + PUBLISH_AT_MAX_MS) return json({ error: "bad-time" }, 400);
+      when = new Date(at).toISOString();
+    }
+    const got = await startYoutube(deps, deps.blob, b.episode, now, when, typeof b.replace === "string" ? b.replace : undefined);
+    if (got.status === 202) console.log("studio: an episode is going up to YouTube from the Director's thread");
     return json(got.body, got.status);
   }
   if (b.action === "episode-remove") {

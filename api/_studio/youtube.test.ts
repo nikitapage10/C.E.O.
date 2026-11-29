@@ -35,7 +35,7 @@ describe("youtube shorts", () => {
     }) as typeof fetch;
     const { v } = vault();
     const got = await uploadShort({ fetch: fetcher, client: { clientId: "c", clientSecret: "s" }, vault: v, now: () => 1_000 }, { video: "https://media.example/cut.mp4", title: "Ep", description: "cap" });
-    expect(got).toEqual({ ok: true, id: "abc123XYZ_-", privacy: "private", channel: "UCsHQxHpT02BmHHuLaXcYN1g", thumbnail: false });
+    expect(got).toEqual({ ok: true, id: "abc123XYZ_-", privacy: "private", channel: "UCsHQxHpT02BmHHuLaXcYN1g", thumbnail: false, thumbDetail: "no cover" });
     expect(calls.map((c) => c.method)).toEqual(["POST", "GET", "POST", "PUT"]);
   });
 

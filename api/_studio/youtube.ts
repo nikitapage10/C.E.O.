@@ -56,7 +56,7 @@ export interface YoutubeDeps {
 }
 
 export type ShortResult =
-  | { ok: true; id: string; privacy: Privacy; channel: string; thumbnail: boolean }
+  | { ok: true; id: string; privacy: Privacy; channel: string; thumbnail: boolean; thumbDetail?: string }
   | { ok: false; error: "not-connected" | "refused" | "no-video" | "too-big" | "upload-failed" | "quota"; detail?: string };
 
 /** Where an upload failed, for the Desk and the Director's thread: the step, the HTTP status and Google's reason, no
@@ -167,8 +167,8 @@ export async function uploadShort(deps: YoutubeDeps, job: ShortJob): Promise<Sho
   const p = video?.status?.privacyStatus;
   const privacy: Privacy = p === "public" || p === "unlisted" ? p : "private";
   const channel = typeof video?.snippet?.channelId === "string" ? video.snippet.channelId : "";
-  const thumbnail = job.cover ? await setThumbnail(deps, token, id, job.cover) : false;
-  return { ok: true, id, privacy, channel, thumbnail };
+  const thumb = job.cover ? await setThumbnail(deps, token, id, job.cover) : { ok: false, detail: "no cover" };
+  return { ok: true, id, privacy, channel, thumbnail: thumb.ok, ...(thumb.ok ? {} : { thumbDetail: thumb.detail }) };
 }
 
 /** The video: from the store when it's one of the Studio's own files, else fetched whole (a partial answer is refused). */
@@ -184,17 +184,21 @@ async function openVideo(deps: YoutubeDeps, url: string): Promise<VideoSource | 
   return { body: res.body, size: Number(res.headers.get("content-length") ?? 0) };
 }
 
-/** The cover as the video's thumbnail: best effort (an unverified channel can't set one). */
-async function setThumbnail(deps: YoutubeDeps, token: string, id: string, cover: string): Promise<boolean> {
+/** The cover as the video's thumbnail: best effort, but a refusal says why (Nikita, 2026-11-29: covers went missing). */
+async function setThumbnail(deps: YoutubeDeps, token: string, id: string, cover: string): Promise<{ ok: boolean; detail?: string }> {
   const img = await deps.fetch(cover, { signal: AbortSignal.timeout(30_000), redirect: "follow" }).catch(() => null);
-  if (!img?.ok) return false;
+  if (!img?.ok) return { ok: false, detail: `cover fetch ${img?.status ?? "failed"}` };
   const type = (img.headers.get("content-type") ?? "").split(";")[0]!.trim();
-  if (type !== "image/jpeg" && type !== "image/png") return false;
+  if (type !== "image/jpeg" && type !== "image/png") return { ok: false, detail: `cover type ${type || "none"}`.slice(0, 160) };
   const bytes = new Uint8Array(await img.arrayBuffer().catch(() => new ArrayBuffer(0)));
-  if (!bytes.length || bytes.length > THUMB_MAX) return false;
+  if (!bytes.length || bytes.length > THUMB_MAX) return { ok: false, detail: `cover size ${bytes.length}` };
+  let failed: unknown;
   const res = await deps
     .fetch(`${THUMB_URL}?videoId=${encodeURIComponent(id)}&uploadType=media`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": type }, body: bytes, signal: AbortSignal.timeout(30_000), redirect: "error" })
-    .catch(() => null);
-  await res?.body?.cancel().catch(() => undefined);
-  return Boolean(res?.ok);
+    .catch((e: unknown) => ((failed = e), null));
+  if (res?.ok) {
+    await res.body?.cancel().catch(() => undefined);
+    return { ok: true };
+  }
+  return { ok: false, detail: await why("thumbnail", res, failed) };
 }

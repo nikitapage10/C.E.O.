@@ -131,6 +131,9 @@ describe("the Studio's render kit (#1235)", () => {
     const desk = { deskKey: env.FOUNDRY_DESK_KEY, store: { passkeys: async () => [] } as never, now: NOW };
     // Signed out stays out, even with a Range.
     expect((await kitGet(new Request(`${URL_}?m=ep2-v8.mp4`, { headers: { Range: "bytes=0-" } }), { ...d, desk })).status).toBe(401);
+    // The Desk's ask for the direct storage link (#1284) needs the same session; any other extra key isn't a Desk ask.
+    expect((await kitGet(new Request(`${URL_}?m=ep2-v8.mp4&to=1`), { ...d, desk })).status).toBe(401);
+    expect((await kitGet(new Request(`${URL_}?m=ep2-v8.mp4&to=2`), { ...d, desk })).status).toBe(401);
   });
   it("plays a signed review link with no Desk session: a player page when tapped, byte ranges for the player (#1259)", async () => {
     const d = deps();

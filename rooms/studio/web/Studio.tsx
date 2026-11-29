@@ -5,6 +5,7 @@ import "@ceo/desk/rooms/rooms.css";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { act, isAd, isExperiment, isPosted, loadDesk, onNoteKept, openOn, setFocus, short, STAGE_LINE, STATUS_TEXT, stageOn, stepsOf, versionsOf, type DeskAction, type DeskView, type Episode } from "../data/desk.ts";
 import { PhoneEdit } from "./PhoneEdit.tsx";
+import { usePlayUrl } from "./playUrl.ts";
 import { EditScreen, FeedScreen, PitchScreen, type Player } from "./screens.tsx";
 import { Carousels, YoutubeQueue } from "./Carousels.tsx";
 import { StudioStage, type StageApi } from "./StudioStage.tsx";
@@ -115,6 +116,7 @@ export function Studio() {
   const versions = useMemo(() => versionsOf(st), [st]);
   const cur = versions.find((v) => v.v === version) ?? versions[versions.length - 1];
   const media = cur?.media;
+  const play = usePlayUrl(media);
   const steps = useMemo(() => stepsOf(ep), [ep]);
   const rolling = episodes.some((e) => Object.values(e.stages).some((s) => s?.status === "working"));
   const view = useMemo<StudioView>(() => ({ steps, sel, episodes: episodes.filter((e) => !isExperiment(e)).slice(-6).map((e) => `${e.n}. ${e.title}`), rolling }), [steps, sel, episodes, rolling]);
@@ -385,7 +387,7 @@ export function Studio() {
         )}
 
         <div ref={dock} className="st-ref" data-on={(refOn && !flat) || undefined} aria-hidden={!refOn || undefined}>
-          {!phone && <video ref={videoRef} className="st-ref-v" src={media} crossOrigin="anonymous" playsInline preload="metadata" onClick={player.toggle} />}
+          {!phone && <video ref={videoRef} className="st-ref-v" src={play} crossOrigin="anonymous" playsInline preload="metadata" onClick={player.toggle} />}
           {refOn && !flat && <p className="st-ref-k">Reference · v{cur?.v ?? "–"}</p>}
         </div>
 
@@ -483,7 +485,7 @@ export function Studio() {
             {!desk ? (
               <p className="sx-gate">{down ? "The desk is out of reach right now. It'll try again in a minute." : "Opening the desk…"}</p>
             ) : flatTab === "edit" ? (
-              <PhoneEdit {...editProps(desk)} video={<video ref={videoRef} className="px-video" src={media} crossOrigin="anonymous" playsInline preload="metadata" />} />
+              <PhoneEdit {...editProps(desk)} video={<video ref={videoRef} className="px-video" src={play} crossOrigin="anonymous" playsInline preload="metadata" />} />
             ) : (
               <div className="st-screen is-flat" data-screen={flatTab}>
                 {screenOf(flatTab)}

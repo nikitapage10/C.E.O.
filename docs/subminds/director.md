@@ -33,8 +33,14 @@ Private story details (character names, the arc's secrets) stay in those files a
   Nikita can delete a bad one. He only drops in notes for the next chapter.
 - **Models:** Opus 5.5 writes scripts; Fable does the main build only; Opus does review 1 and every fix round (back to
   Fable only if a review asks for a whole new sequence).
-- **Review loop:** one full review, fix, then narrower re-reviews of only the flagged frames, up to 5 reviews in all.
-  Review 1 samples at least 1 frame per second (§14).
+- **Review loop (2026-12-01):** up to 4 reviews, each an in-depth pass over the whole cut (no narrowing); a
+  fresh-eyes reviewer is one of them on every version that passes the PC preflight, and the automatic checks run on
+  every version. Quality wins over cost (§5, §14).
+- **Puppets and camera (Nikita's Ch 12 v6 notes, 2026-12-01, PRODUCTION-RULES §14):** every base (forearm or rod)
+  is hidden by default, with at most 2-3 brief deliberate moments a chapter; a walk down the road shows nothing below
+  the hem. No orphan lines or detached poles (a sign or bullhorn that lost its pole becomes a wall pop-up or paper
+  fold); every sign fits its topic. The camera travels through each spread, the book stays locked still, and the
+  closing cover hold is one smooth push with no drift or dead stop.
 - **Daily ~2 PM Mountain news check:** swap or push a chapter only for something truly big, and ping Nikita with a
   decision card when one is.
 - **The thread is at its file-card cap:** deliver files by path (the coordinator posts them, up to 6 per post), on the
@@ -93,6 +99,16 @@ Private story details (character names, the arc's secrets) stay in those files a
   for big poses. Lesson: the first fresh-eyes run on the posted Ch 11 found five misses the in-thread reviews had passed
   (floating ranger, buried bed, blank sign, cut-off cards, ending without its disaster): reviewers who built the cut
   read it as intended, so one review always comes from an agent that has only the video and the rules.
+- **Ch 12 lessons (2026-12-01, v1-v5):** budget a chapter at about 385-395 spoken words (386 ran 2:57 at the house pace;
+  420-440 would run past 3:00), and trim after voicing with the mixer's word-skip map instead of re-voicing. Fable's
+  first pass took ~37 min; four Opus fix rounds (~15-40 min each) and PC renders of ~5 min each fit one afternoon. The
+  code checks missed page-turn overlaps, floating stand discs and frame-edge crops, so `ep12f/src` adds `overLeaf`,
+  `earlyUp`, a floating-base check and an alpha-box `frameCrop`; carry them forward. Card backs are plain kraft, never
+  the printed p-kraft page. A position fix can hide another sign or moving part, so re-check the whole spread after
+  one. Judge faces on full-res crops (faceless pieces read as faces on the proxy). Pieces replaced under the same name
+  reach the PC only in a full ep12f tree; verify with an md5 of the changed piece. Covers can be built from a full-res
+  engine still (`run.cjs stills`) plus type. Desk episode stages accept only ready/done/waiting/approved, and the Mix
+  Board PUT needs a non-empty `render`.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

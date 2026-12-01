@@ -29,6 +29,10 @@ rules are in [docs/FOUNDRY.md](../FOUNDRY.md); this file is the short version pl
   takes `foundry:fix`, `foundry:upkeep` and "Checks failing on main". Visual QA and E2E workflows stay disabled.
   Direct asks from Nikita are built as usual.
 - **Never ask Nikita for ship approval.** Mobile layout is designed alongside every Desk change.
+- **GitHub from a thread:** `gh api` REST only (the GitHub MCP tools are retired and GraphQL porcelain like `gh pr`
+  fails). Merge with `gh api -X PUT repos/nikitapage10/C.E.O./pulls/N/merge -f merge_method=squash -f sha=<head>`;
+  CI is `commits/<sha>/check-runs`. The red Vercel status ("Account is blocked") is retired, never the PR's: one
+  comment per PR saying so.
 
 ## What runs as a unit thread
 

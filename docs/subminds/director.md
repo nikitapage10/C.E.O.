@@ -60,6 +60,12 @@ Private story details (character names, the arc's secrets) stay in those files a
   Desk episode PUT rejects unknown stage fields, and the Mix Board wants a media name, not a URL, in `audio`; keep
   heavy outputs out of the near-full project folder; Fable's first pass needed three Opus fix rounds, mostly framing
   (giants half off frame, cards under the caption band, cuts shorter than 1.5 s at the ending).
+- **Ch 11 review lessons (2026-12-01, v7-v13):** run the puppet-base check on every character at full size in every
+  review (June floated on the porch and Milo above the clutter); also check pop-ups against the caption card and the
+  frame on every fly-in, and open the art files themselves (the "?" PNG had its dot cropped). Show a named action on
+  screen ("went under her arm") and show a door exit in the doorway before cutting outside. The closed book cover holds
+  3.2 s under the jingle at about 80% of the frame width, pushing from the title to the subtitle, then opens (build the
+  time into the mix gap). Ask which title Nikita means before re-timing; "book title" is the closed cover.
 - **Ch 13-16 takes lessons (2026-12-01):** takes rounds are counted with `studio/zombie-guide/pipeline/takes_build.py`
   before the Desk push (word counts per take, character-name guard, scene `text` = option A); keep Take 1 at about
   420-450 words with one flagged cut candidate, since unpicked chapters build from the default take. Scene rows name

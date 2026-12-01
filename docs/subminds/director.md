@@ -60,6 +60,11 @@ Private story details (character names, the arc's secrets) stay in those files a
   Desk episode PUT rejects unknown stage fields, and the Mix Board wants a media name, not a URL, in `audio`; keep
   heavy outputs out of the near-full project folder; Fable's first pass needed three Opus fix rounds, mostly framing
   (giants half off frame, cards under the caption band, cuts shorter than 1.5 s at the ending).
+- **Ch 13-16 takes lessons (2026-12-01):** takes rounds are counted with `studio/zombie-guide/pipeline/takes_build.py`
+  before the Desk push (word counts per take, character-name guard, scene `text` = option A); keep Take 1 at about
+  420-450 words with one flagged cut candidate, since unpicked chapters build from the default take. Scene rows name
+  where the reveal, mystery hint, mascot and radio line sit. Mascots are original, never a real brand's. Older rule
+  wording about atomic-age or Fallout palettes is superseded by the dystopian, section-palette and faded-paper rules.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

@@ -71,6 +71,11 @@ rules are in [docs/FOUNDRY.md](../FOUNDRY.md); this file is the short version pl
   data: the read key's GET has `scripts`/`mixes` without takes or clips, so build the Writer's Desk and Mix Board
   answers by running `writersPut`/`mixPut` into a memory blob (in a throwaway vitest file under `api/`) and serve
   those; a partial Script crashes the whole Studio page.
+- **Lesson (#1313, black and reloading on a phone):** iOS Safari kills a tab that runs out of memory: the page goes
+  black, then reloads, and headless Chromium never shows it. Big 3D-transformed DOM layers are the usual cause: each
+  Studio monitor page is a CSS3D layer at twice its CSS size, so the soundstage builds none on a phone (`!PH`) and the
+  page stays flat when `api.screens` is empty. A new 3D station adds its page only off the phone; check the phone
+  build with `document.querySelectorAll(".st-screen-holder").length === 0`. Phone tabs must fit 320px.
 
 ## What runs as a unit thread
 

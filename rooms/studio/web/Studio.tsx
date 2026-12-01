@@ -8,6 +8,7 @@ import { PhoneEdit } from "./PhoneEdit.tsx";
 import { usePlayUrl } from "./playUrl.ts";
 import { EditScreen, FeedScreen, PitchScreen, type Player } from "./screens.tsx";
 import { Carousels, YoutubeQueue } from "./Carousels.tsx";
+import { PublishScreen, QueueScreen, RefScreen } from "./Monitors.tsx";
 import { StudioStage, type StageApi } from "./StudioStage.tsx";
 import type { Mark, ScreenId, StudioView } from "./soundstage.ts";
 import "./studio.css";
@@ -22,20 +23,22 @@ const MixBoard = lazy(() => import("./MixBoard.tsx").then((m) => ({ default: m.M
  * #1229): "So, they're eating your neighbors.", short tall explainers on adulting at the end of the world, made by the
  * Director's thread through Nikita's four gates (pitch, script/voice/mix, render, post).
  *
- * The whole desk lives on the suite's monitors in 3D (StudioStage.tsx): Edit in the middle (the episodes in
- * production, their versions, a scrub bar with his notes pinned to a moment or a stretch, Send notes, Approve or
- * Publish), the Feed on the right (every posted video, its numbers and its comments); the Writer's Desk stands in its
- * own corner off the stage (#1297: the chapter's takes, the pitches and the Director's files). A click on a
+ * The whole desk lives on the suite's monitors in 3D (StudioStage.tsx). The edit desk has three (#1299): Program in the
+ * middle (the episodes in production, their versions, a scrub bar with his notes pinned to a moment or a stretch, Send
+ * notes, Approve), Reference at its left (a second player on the same playhead: an earlier version, an experiment or
+ * the script, A/B) and Publish at its right (readiness, platforms, the slot, Publish, YouTube). The Writer's Desk
+ * (#1297), the mix board (#1298) and the analytics corner (#1299: the feed's numbers, what's going out next) each
+ * stand in their own corner. A click on a
  * monitor dollies in to it; Esc or Back steps out. The cut under review plays on the stage's tall frame; a click on the
- * frame docks it beside the edit screen as a reference monitor. On a phone, or without WebGL, the screens lay flat
+ * frame plays it, and Viewer docks it big beside the edit screen. On a phone, or without WebGL, the screens lay flat
  * under the stage; on a phone (PhoneEdit.tsx) the desk is its own app: the episodes as cards, Edit, Writer's desk and Feed
  * behind a tab row, the cut playing at the top of Edit, and a dock with the note box, a hold-to-say mic and the actions. A held L keeps what's said as a note at the moment on screen (../voice.ts). Everything is real
  * (GET /api/studio-desk); nothing posts without Nikita's tap, and he can't change a cut here, only note it.
  */
 
 /** The Studio's areas, each with its own monitors (Nikita, 2026-12-01): the writer's desk (the script and the pitches,
- * #1297), the edit desk (the cut and the feed) and the mix board (the tracks' volumes on a timeline, #1298). The
- * analytics corner joins this list when built. */
+ * #1297), the edit desk (Program, Reference and Publish, #1299), the mix board (the tracks' volumes on a timeline, #1298)
+ * and the analytics corner (the feed's numbers and what's going out next, #1299). */
 const AREAS: { id: string; t: string; screens: { id: ScreenId; t: string }[] }[] = [
   {
     id: "writers",
@@ -49,8 +52,9 @@ const AREAS: { id: string; t: string; screens: { id: ScreenId; t: string }[] }[]
     id: "edit",
     t: "Edit desk",
     screens: [
-      { id: "edit", t: "Edit" },
-      { id: "stats", t: "Feed" },
+      { id: "edit", t: "Program" },
+      { id: "ref", t: "Reference" },
+      { id: "publish", t: "Publish" },
     ],
   },
   {
@@ -58,16 +62,28 @@ const AREAS: { id: string; t: string; screens: { id: ScreenId; t: string }[] }[]
     t: "Mix board",
     screens: [{ id: "mix", t: "Mix" }],
   },
+  {
+    id: "analytics",
+    t: "Analytics",
+    screens: [
+      { id: "stats", t: "Feed" },
+      { id: "queue", t: "Up next" },
+    ],
+  },
 ];
 const SCREENS = AREAS.flatMap((a) => a.screens);
 const areaOf = (id: ScreenId) => AREAS.find((a) => a.screens.some((s) => s.id === id))!;
-/** Flat (a phone, or no WebGL): the pitches sit inside the writer's desk as its Ideas tab. */
+/** Flat (a phone, or no WebGL): the pitches sit inside the writer's desk as its Ideas tab, and the analytics tab holds
+ * both of its corner's screens. On a phone, Reference and Publish are swipe tabs under the cut in Edit (PhoneEdit). */
 const FLAT_TABS: { id: ScreenId; t: string }[] = [
   { id: "edit", t: "Edit" },
+  { id: "ref", t: "Reference" },
+  { id: "publish", t: "Publish" },
   { id: "writers", t: "Writer's desk" },
   { id: "mix", t: "Mix board" },
-  { id: "stats", t: "Feed" },
+  { id: "stats", t: "Analytics" },
 ];
+const PHONE_TABS = FLAT_TABS.filter((s) => s.id !== "ref" && s.id !== "publish");
 const isVideo = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
 const isPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
 const REF_SHIFT = 0.38;
@@ -84,6 +100,8 @@ export function Studio() {
   const [said, setSaid] = useState<string | null>(null);
   const [api, setApi] = useState<StageApi | null>(null);
   const [focused, setFocused] = useState<ScreenId | null>(null);
+  const focusRef = useRef<ScreenId | null>(null);
+  focusRef.current = focused;
   const [phoneFolder, setPhoneFolder] = useState<"eps" | "ads" | "x">("eps");
   const [refOn, setRefOn] = useState(false);
   const [flatTab, setFlatTab] = useState<ScreenId>("edit");
@@ -98,6 +116,15 @@ export function Studio() {
   }, []);
   const dock = useRef<HTMLDivElement>(null);
   const chose = useRef(false);
+  // The reference monitor's B is heard in place of the program (#1299).
+  const progMuted = useRef(false);
+  const muteProgram = useCallback((m: boolean) => {
+    progMuted.current = m;
+    if (video.current) video.current.muted = m;
+  }, []);
+  useEffect(() => {
+    if (vEl) vEl.muted = progMuted.current;
+  }, [vEl]);
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
@@ -243,8 +270,9 @@ export function Studio() {
       if (!v || !media) return;
       if (v.paused) {
         void v.play().catch(() => undefined);
-        // Play brings the reference monitor up beside the edit screen by itself (Nikita, 2026-11-25).
-        if (!flat) {
+        // Play brings the viewer up beside the edit screen by itself (Nikita, 2026-11-25), unless he's on the
+        // reference or publish monitor, which follow the same playhead (#1299).
+        if (!flat && (focusRef.current === null || focusRef.current === "edit")) {
           setRefOn(true);
           setFocused("edit");
         }
@@ -337,13 +365,18 @@ export function Studio() {
           <MixBoard phone={phone} active={flat ? flatTab === "mix" : focused === "mix"} />
         </Suspense>
       );
+    if (id === "ref") return <RefScreen desk={desk} ep={ep} stage={stage.id} version={cur?.v ?? 0} program={media} player={player} muteProgram={muteProgram} live={flat ? flatTab === "ref" : true} />;
+    if (id === "publish") return <PublishScreen desk={desk} ep={ep} run={run} busy={busy} />;
+    if (id === "queue") return <QueueScreen desk={desk} run={run} busy={busy} />;
     if (id === "stats")
-      return (
+      return flat ? (
         <>
           <YoutubeQueue list={desk.youtube ?? []} episodes={episodes} />
           <Carousels list={desk.carousels ?? []} run={run} busy={busy} />
           <FeedScreen social={social} />
         </>
+      ) : (
+        <FeedScreen social={social} />
       );
     return <EditScreen {...editProps(desk)} />;
   };
@@ -365,6 +398,7 @@ export function Studio() {
     fullscreen,
     run,
     busy,
+    openPublish: () => (flat ? setFlatTab("publish") : setFocused("publish")),
   });
 
   return (
@@ -444,7 +478,7 @@ export function Studio() {
 
         <div ref={dock} className="st-ref" data-on={(refOn && !flat) || undefined} aria-hidden={!refOn || undefined}>
           {!phone && <video ref={videoRef} className="st-ref-v" src={play} crossOrigin="anonymous" playsInline preload="metadata" onClick={player.toggle} />}
-          {refOn && !flat && <p className="st-ref-k">Reference · v{cur?.v ?? "–"}</p>}
+          {refOn && !flat && <p className="st-ref-k">Program · v{cur?.v ?? "–"}</p>}
         </div>
 
         {said && (
@@ -477,7 +511,7 @@ export function Studio() {
       {phone && (
         <section className="px" aria-label="The Studio desk">
           <div className="px-tabs" role="tablist" aria-label="Screens">
-            {FLAT_TABS.map((s) => (
+            {PHONE_TABS.map((s) => (
               <button
                 key={s.id}
                 type="button"
@@ -541,7 +575,7 @@ export function Studio() {
             {!desk ? (
               <p className="sx-gate">{down ? "The desk is out of reach right now. It'll try again in a minute." : "Opening the desk…"}</p>
             ) : flatTab === "edit" ? (
-              <PhoneEdit {...editProps(desk)} video={<video ref={videoRef} className="px-video" src={play} crossOrigin="anonymous" playsInline preload="metadata" />} />
+              <PhoneEdit {...editProps(desk)} program={media} muteProgram={muteProgram} video={<video ref={videoRef} className="px-video" src={play} crossOrigin="anonymous" playsInline preload="metadata" />} />
             ) : (
               <div className="st-screen is-flat" data-screen={flatTab}>
                 {screenOf(flatTab)}

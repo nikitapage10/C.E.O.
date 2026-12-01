@@ -97,13 +97,15 @@ export interface StudioOpts {
   onAway?: () => void;
 }
 
-/** The working screens: the edit suite in the middle with the numbers at its right (#1229), and the Writer's Desk off
- * to the left of the stage (#1297): the script on its big monitor, the pitches beside it. */
-export type ScreenId = "edit" | "pitch" | "stats" | "writers" | "mix";
+/** The working screens: the edit desk's three monitors (#1229, #1299: Program in the middle, Reference at its left,
+ * Publish at its right), the Writer's Desk off to the left of the stage (#1297: the script on its big monitor, the
+ * pitches beside it), the mix board off to the right (#1298) and the analytics corner (#1299: the feed's numbers and
+ * what's going out next). */
+export type ScreenId = "edit" | "ref" | "publish" | "pitch" | "stats" | "queue" | "writers" | "mix";
 /** Each screen's page, in CSS pixels; the screen's world size is this scaled down. */
 /** How much sharper than its CSS size each screen's page is drawn (see `monitor`). */
 const PAGE_ZOOM = 2;
-export const SCREEN_CSS: Record<ScreenId, { w: number; h: number }> = { edit: { w: 1280, h: 660 }, pitch: { w: 900, h: 610 }, stats: { w: 900, h: 610 }, writers: { w: 1280, h: 800 }, mix: { w: 1280, h: 800 } };
+export const SCREEN_CSS: Record<ScreenId, { w: number; h: number }> = { edit: { w: 1280, h: 660 }, ref: { w: 900, h: 610 }, publish: { w: 900, h: 610 }, pitch: { w: 900, h: 610 }, stats: { w: 1280, h: 800 }, queue: { w: 900, h: 610 }, writers: { w: 1280, h: 800 }, mix: { w: 1280, h: 800 } };
 
 export interface Soundstage {
   set: (view: StudioView) => void;
@@ -476,7 +478,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     floorProp("hero", 1.9, -3.9, 1.6);
     floorProp("horde-c", 1.75, 3.5, 1.1);
     floorProp("horde-a", 2.1, -7.3, -1.2);
-    floorProp("horde-b", 2.2, 7.4, -1.8);
+    floorProp("horde-b", 2.2, 8.6, -3.4);
     floorProp("horde-a", 2.3, -7.9, -5.2);
     floorProp("horde-c", 2.2, 8.0, -5.4);
     floorProp("guide", 1.0, 6.9, 1.6, 0.006);
@@ -726,6 +728,8 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   const WRITER = { x: -5.7, z: 4.6, yaw: 0.85 };
   /** The mix board (#1298): the writer's desk's mirror, off the stage's right, facing the suite. */
   const MIXER = { x: 5.1, z: 4.0, yaw: -0.85 };
+  /** The analytics corner (#1299): upstage right, beside the set, turned to the suite. */
+  const ANALYTICS = { x: 5.6, z: -1.9, yaw: -0.95 };
   const DESK_Y = 0.78;
   const walnutTex = (() => {
     const c = document.createElement("canvas");
@@ -836,11 +840,12 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     monitors.push(g);
     return g;
   };
-  // Bigger since the desk moved onto them (#1229): the edit suite in the middle, the tall preview left, numbers right.
-  // The pitches moved to the Writer's Desk (#1297); the left monitor shows the plan's preview again.
+  // Bigger since the desk moved onto them (#1229). Three monitors, like an edit bay (#1299): Program in the middle (the
+  // cut, its timeline and the notes), Reference at its left (a second player on the same playhead), Publish at its
+  // right (readiness, platforms, the slot). The numbers moved to their own corner.
   monitor(2.9, 1.5, 0, 1.72, DESK_Z - 0.32, 0, -0.04, "edit");
-  monitor(1.55, 1.05, -2.3, 1.52, DESK_Z - 0.06, 0.42, -0.04);
-  monitor(1.55, 1.05, 2.3, 1.52, DESK_Z - 0.06, -0.42, -0.04, "stats");
+  monitor(1.55, 1.05, -2.3, 1.52, DESK_Z - 0.06, 0.42, -0.04, "ref");
+  monitor(1.55, 1.05, 2.3, 1.52, DESK_Z - 0.06, -0.42, -0.04, "publish");
 
   // ---- the writer's desk (#1297) ------------------------------------------------------------------------------------
   // Its own corner off the stage's left, turned toward the suite (Nikita, 2026-12-01: "a writer's desk… where we
@@ -996,6 +1001,69 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     g.add(rug);
     const big = at(0.45, -0.35);
     monitor(2.3, 1.44, big.x, 1.86, big.z, MIXER.yaw, -0.04, "mix");
+  }
+
+  // ---- the analytics corner (#1299) --------------------------------------------------------------------------------
+  // Its own place upstage right, beside the set (Nikita, 2026-12-01: "a separate area for analytics, the feed, that
+  // stuff"): a long low credenza with the feed's numbers on a big monitor and what's going out next on a smaller one,
+  // a gold rail of light along its back, a tall stool, and a stack of old trade papers.
+  {
+    const at = (lx: number, lz: number) => ({ x: ANALYTICS.x + lx * Math.cos(ANALYTICS.yaw) + lz * Math.sin(ANALYTICS.yaw), z: ANALYTICS.z - lx * Math.sin(ANALYTICS.yaw) + lz * Math.cos(ANALYTICS.yaw) });
+    const g = new Group();
+    g.position.set(ANALYTICS.x, 0, ANALYTICS.z);
+    g.rotation.y = ANALYTICS.yaw;
+    scene.add(g);
+    const top = solid(mesh(new BoxGeometry(4.2, 0.07, 1.0), walnut));
+    top.position.set(0, DESK_Y, 0.0);
+    g.add(skin(top, 0.38));
+    const body = solid(mesh(new BoxGeometry(4.1, DESK_Y - 0.05, 0.9), black));
+    body.position.set(0, (DESK_Y - 0.05) / 2, -0.02);
+    g.add(body);
+    // Three doors on the credenza's face, brass pulls.
+    for (let k = 0; k < 3; k++) {
+      if (k > 0) {
+        const seam = mesh(new BoxGeometry(0.01, DESK_Y - 0.2, 0.01), brass);
+        seam.position.set(-2.04 + k * 1.36, (DESK_Y - 0.05) / 2, 0.44);
+        g.add(seam);
+      }
+      const pull = mesh(new BoxGeometry(0.16, 0.015, 0.02), brass);
+      pull.position.set(-1.36 + k * 1.36, DESK_Y - 0.16, 0.445);
+      g.add(pull);
+    }
+    // A rail of gold light along the back, low on the floor.
+    const rail = glow(GOLD, 1.2, 0.35);
+    rail.scale.set(4.4, 0.08, 1);
+    rail.position.set(0, 0.05, -0.55);
+    g.add(rail);
+    const wash = new PointLight(0xffcf8a, PH ? 2 : 3.2, 3.6, 1.6);
+    wash.position.set(0, 2.4, 0.9);
+    g.add(wash);
+    // A tall stool, out front.
+    const seat = solid(mesh(new CylinderGeometry(0.2, 0.2, 0.05, 20), keep(new MeshStandardMaterial({ color: 0x3a2418, roughness: 0.6 }))));
+    seat.position.set(0.5, 0.74, 1.05);
+    g.add(seat);
+    g.add(rod(new Vector3(0.5, 0.02, 1.05), new Vector3(0.5, 0.72, 1.05), 0.025, metal));
+    const ringFoot = mesh(new TorusGeometry(0.16, 0.012, 8, 24), metal);
+    ringFoot.rotation.x = Math.PI / 2;
+    ringFoot.position.set(0.5, 0.3, 1.05);
+    g.add(ringFoot);
+    // Trade papers, stacked.
+    const paper = keep(new MeshStandardMaterial({ color: 0xd9d0bb, roughness: 0.9 }));
+    for (let k = 0; k < 5; k++) {
+      const sheet = solid(mesh(new BoxGeometry(0.34, 0.02, 0.46), paper), k === 4);
+      sheet.position.set(1.75 + Math.sin(k * 2.1) * 0.02, DESK_Y + 0.05 + k * 0.021, 0.18);
+      sheet.rotation.y = Math.sin(k * 1.3) * 0.1;
+      g.add(sheet);
+    }
+    const rug = mesh(new PlaneGeometry(5.0, 2.6), keep(new MeshStandardMaterial({ color: 0x1d1a16, roughness: 0.95 })));
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0, 0.006, 0.7);
+    rug.receiveShadow = true;
+    g.add(rug);
+    const big = at(-0.35, -0.2);
+    monitor(2.3, 1.44, big.x, 1.82, big.z, ANALYTICS.yaw, -0.04, "stats");
+    const side = at(1.45, 0.0);
+    monitor(1.25, 0.85, side.x, 1.52, side.z, ANALYTICS.yaw - 0.42, -0.04, "queue");
   }
   // On the desk: keyboard, a jog-and-shuttle controller, a mouse, two speakers.
   {
@@ -1531,6 +1599,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     ["camera", new Vector3(1.9, 2.05, 0.4)],
     ["writers", new Vector3(WRITER.x - 0.1, 2.75, WRITER.z - 0.1)],
     ["mixer", new Vector3(MIXER.x + 0.1, 2.85, MIXER.z - 0.1)],
+    ["analytics", new Vector3(ANALYTICS.x, 2.8, ANALYTICS.z)],
   ];
   const placed = new Map<string, string>();
   const tmpV = new Vector3();

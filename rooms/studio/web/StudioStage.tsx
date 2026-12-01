@@ -33,6 +33,7 @@ export function StudioStage({ view, children, onReady, onFrame, onAway }: { view
     ["camera", view.rolling ? "Camera · rolling" : "Camera · not rolling"],
     ["writers", "The writer's desk"],
     ["mixer", "The mix board"],
+    ["analytics", "Analytics"],
   ];
 
   useEffect(() => {

@@ -129,6 +129,8 @@ export const ROOM_QUIPS: Record<RoomId, string[]> = {
     "A locked line is locked. Don't make me ask Counsel.exe.",
     "Ride the music down under the radio. Down. Further. Thank you.",
     "The mix board keeps his curves. Every render takes them in, or Arc hears about it.",
+    "A, then B. Same frame. Tell me which one you'd rather watch at the end of the world.",
+    "Dot read the numbers aloud again. The zombies were very supportive.",
   ],
   breakroom: [
     "Coffee machine said 'no' again.",

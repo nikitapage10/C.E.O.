@@ -50,6 +50,10 @@ Private story details (character names, the arc's secrets) stay in those files a
   (read key): per track `gain`, `mute`, `pts` ([s, dB] relative to the render) and `volume`, an ffmpeg expression for
   `volume='…':eval=frame` on that track's bus. When `waiting` is true, apply them, then send the new mix with
   `applied: <sent>`. Keep track ids stable (`voice`, `music`, `sfx`, `room`) so his curves carry over.
+- **Desk layout (2026-12-01, #1299):** nothing new to push. The edit desk's left monitor compares a cut with its
+  earlier versions, the experiments' cuts at the same stage and the script, so keep version labels and experiment
+  groups meaningful. Publish and Publish to YouTube moved to the right monitor (same actions). The feed's numbers and
+  "Up next" (carousels, YouTube schedule) are in the analytics corner.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

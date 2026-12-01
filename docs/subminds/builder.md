@@ -62,6 +62,15 @@ rules are in [docs/FOUNDRY.md](../FOUNDRY.md); this file is the short version pl
   Playwright shot, click the Studio's nav with an in-page `button.click()` (Playwright's own click can time out while
   the 3D keeps moving), and import `playwright` from the repo's `node_modules` (a scratch script outside the repo can't
   resolve it).
+- **Lesson (#1306, the stations' visual pass):** check a dollied-in monitor only once the camera has settled (about
+  10 s under the container's software GL; a 3.5 s shot catches it mid-move, skewed and cropped, and looks like a bug).
+  The monitors' nav sits over the top of the view and Talk / Ask Skippy over the bottom right, so the focus fit in
+  `soundstage.ts` keeps a band clear (`FOCUS_TOP`, `FOCUS_FOOT`); any new overlay over the 3D needs the same. Nav
+  buttons never wrap. The docked Viewer belongs to the edit screen only (it closes when another monitor is focused) and
+  is only as wide as a 9:16 cut needs. Stage labels hide when they'd run off the edge or over the page's head. Local
+  data: the read key's GET has `scripts`/`mixes` without takes or clips, so build the Writer's Desk and Mix Board
+  answers by running `writersPut`/`mixPut` into a memory blob (in a throwaway vitest file under `api/`) and serve
+  those; a partial Script crashes the whole Studio page.
 
 ## What runs as a unit thread
 

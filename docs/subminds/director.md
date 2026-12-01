@@ -39,6 +39,10 @@ Private story details (character names, the arc's secrets) stay in those files a
   decision card when one is.
 - **The thread is at its file-card cap:** deliver files by path (the coordinator posts them, up to 6 per post), on the
   Studio Desk, or as preview pages.
+- **Writer's Desk sync (2026-12-01, #1297):** script takes live on the Studio Writer's Desk, not on artifact pages
+  (old takes pages retire). Push each takes round with `PUT /api/studio-desk` (feed key, `action: "script"`, same shape
+  as `script-takes-v*.json`), and push `rules`, `backlog` or `schedule` as `action: "doc"` after every edit of those
+  files. Read Nikita's picks, locks, rewrite asks and notes with `GET` (read key). Exact shape: `PRODUCTION-RULES.md`.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

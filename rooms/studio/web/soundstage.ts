@@ -111,8 +111,8 @@ export interface Soundstage {
   set: (view: StudioView) => void;
   /** The cut on the page's player, shown in the tall frame and on the desk's tall monitor; null puts the plan back. */
   setVideo: (video: HTMLVideoElement | null, marks?: Mark[]) => void;
-  /** The element each working screen's page renders into, laid on the monitor in 3D. */
-  screens: Record<ScreenId, HTMLElement>;
+  /** The element each working screen's page renders into, laid on the monitor in 3D; none on a phone (#1313). */
+  screens: Partial<Record<ScreenId, HTMLElement>>;
   /** Dolly in until that screen fills the view (shifted right by `shift`, a share of the width), or back out with null. */
   focus: (id: ScreenId | null, shift?: number) => void;
   dispose: () => void;
@@ -771,7 +771,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   // The monitors: a wide timeline in the middle, the tall preview at its left, the bin at its right.
   const SCREEN_PX = 1024;
   const screens: { canvas: HTMLCanvasElement; tex: CanvasTexture; mat: MeshBasicMaterial; w: number; h: number }[] = [];
-  const cssScreens = {} as Record<ScreenId, HTMLElement>;
+  const cssScreens: Partial<Record<ScreenId, HTMLElement>> = {};
   const screenPose = {} as Record<ScreenId, { at: Vector3; normal: Vector3; w: number; h: number }>;
   const monitors: Group[] = [];
   const monitor = (w: number, h: number, x: number, y: number, z: number, yaw: number, tilt = -0.06, id?: ScreenId) => {
@@ -808,7 +808,10 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     gl.position.set(0, y, 0.3);
     g.add(gl);
     screens.push({ canvas: c, tex, mat, w, h });
-    if (id) {
+    // No page on the glass on a phone (#1313): the phone lays its screens flat under the stage, and each page here is a
+    // 3D-transformed layer twice its CSS size. Eight of them (since #1297-#1305) ran an iPhone's tab out of memory: the
+    // Studio went black and Safari reloaded it.
+    if (id && !PH) {
       // The screen's real page, laid on the glass (CSS3DRenderer), so it works like any page.
       const css = SCREEN_CSS[id];
       const el = document.createElement("div");
@@ -1730,7 +1733,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     const h = host.clientHeight;
     let offX = ph ? 0 : -w * 0.1;
     let offY = ph ? -h * 0.14 : -h * 0.03;
-    if (focused) {
+    if (focused && screenPose[focused]) {
       // Square on to the screen, near enough that it fills the view with a little margin.
       const p = screenPose[focused];
       const fov = (cam.fov * Math.PI) / 180;

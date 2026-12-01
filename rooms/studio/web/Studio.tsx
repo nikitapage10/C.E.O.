@@ -184,7 +184,8 @@ export function Studio() {
   const steps = useMemo(() => stepsOf(ep), [ep]);
   const rolling = episodes.some((e) => Object.values(e.stages).some((s) => s?.status === "working"));
   const view = useMemo<StudioView>(() => ({ steps, sel, episodes: episodes.filter((e) => !isExperiment(e)).slice(-6).map((e) => `${e.n}. ${e.title}`), rolling }), [steps, sel, episodes, rolling]);
-  const flat = phone || api === null;
+  // A stage built for a phone has no pages on its monitors (#1313), so it stays flat even if the window grows.
+  const flat = phone || api === null || !api.screens.edit;
 
   // The newest version opens whenever the stage or episode changes.
   useEffect(() => setVersion(versions[versions.length - 1]?.v ?? 0), [ep?.id, stage.id, versions.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -510,8 +511,10 @@ export function Studio() {
 
       {!flat &&
         api &&
-        SCREENS.map(({ id, t }) =>
-          createPortal(
+        SCREENS.map(({ id, t }) => {
+          const into = api.screens[id];
+          return into
+            ? createPortal(
             <>
               {screenOf(id)}
               {focused !== id && (
@@ -520,10 +523,11 @@ export function Studio() {
                 </button>
               )}
             </>,
-            api.screens[id],
-            id,
-          ),
-        )}
+                into,
+                id,
+              )
+            : null;
+        })}
 
       {phone && (
         <section className="px" aria-label="The Studio desk">

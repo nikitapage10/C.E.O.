@@ -364,8 +364,12 @@
   .desk .px-tabs button{position:relative;min-height:40px;border:1px solid rgba(201,168,92,.2);border-radius:999px;background:#101116;color:var(--wv-soft);font-family:var(--wv-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;line-height:1.2;padding:4px 6px}
   .desk .px-tabs button[aria-selected=true]{border-color:var(--st-gold);background:rgba(201,168,92,.16);color:#fff0c8}
   /* One line each: "Writer's desk" broke onto two lines in a quarter-width tab (#1306). */
-  .desk .px-tabs{display:flex}
-  .desk .px-tabs button{flex:1 1 auto;white-space:nowrap;letter-spacing:.05em;padding:4px 8px}
+  .desk .px-tabs{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .desk .px-tabs::-webkit-scrollbar{display:none}
+  .desk .px-tabs button{flex:1 0 auto;white-space:nowrap;letter-spacing:.05em;padding:4px 8px}
+  /* A narrow phone (under ~390px) ran "Analytics" off the edge (#1313): tighter type so all four fit, and the row
+     scrolls sideways rather than clipping if they still don't. */
+  @media (max-width:389px){.desk .px-tabs{gap:3px;padding:10px 8px}.desk .px-tabs button{font-size:10px;letter-spacing:.02em;padding:4px 6px}}
   .desk .px-live{position:absolute;top:8px;right:12px;width:7px;height:7px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 8px #ff5a5a;animation:px-blink 1.4s ease-in-out infinite}
   @keyframes px-blink{50%{opacity:.35}}
   .desk .px-eps{display:flex;gap:10px;overflow-x:auto;padding:14px 16px 4px;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}

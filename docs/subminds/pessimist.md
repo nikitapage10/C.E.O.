@@ -19,6 +19,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Controls:** meters turn amber at 80% and red at 100%; raising a cap or changing a key asks for the passkey.
 - **Demo mode** on the pipes mixes every state on purpose; red in a demo screenshot is not an outage.
 - **Automation paused** (2026-11-17): no scheduled watch runs. Check things when Nikita asks or when a unit needs it.
+- **GitHub's cron runs late here** (hours, seen 2026-10-22): anything time-critical belongs on an Azure timer (the
+  world clock moved in #274). A late scheduled job is not, by itself, an outage.
+- **Backups** read production's `ceo-state` straight from Azure storage over OIDC (since #313). The Vercel URL left
+  in `backup-azure.yml` is only the manual one-time `seed` job; don't mistake it for the nightly path.
 - Keys only in Azure Key Vault; nothing sensitive in the room.
 
 ## Where things live

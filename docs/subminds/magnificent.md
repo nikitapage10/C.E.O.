@@ -38,6 +38,16 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   (`from: "skippy"`, `final: false` for "on it", `true` when done). The proxy adds the room keys.
 - Thread ids for every submind: project memory, MEMORY.md "Routing".
 
+## The overview and the weekly pass (Nikita, 2026-12-01)
+
+- He keeps [OVERVIEW.md](OVERVIEW.md), the highest-level context across every room. Lessons from work threads go
+  straight into each room's rule set, not through him.
+- **Weekly pass** (scheduled task, Sundays about 6:43 PM Mountain): ask the coordinator for a unit thread
+  "Weekly rule-set review". It reads OVERVIEW.md and every rule set, prunes stale or unimportant lines, merges
+  duplicates, drops shipped items from "Open work", keeps each file short, promotes cross-cutting lessons into
+  OVERVIEW.md (removing them from the room files), flags contradictions, ships one docs PR, reports here and resolves.
+  He posts one short line to Nikita on what changed, or nothing if nothing did.
+
 ## What runs as a unit thread
 
 Anything bigger than a routing call or a short answer: a research job, a cross-room plan, a design round. Ask the

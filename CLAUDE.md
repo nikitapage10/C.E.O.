@@ -9,4 +9,5 @@
 - **Foundry:** the coding crew follows [docs/FOUNDRY.md](docs/FOUNDRY.md).
 - **Dispatching:** chat work goes to the thread of the room it lives in (infrastructure stays with the Builder), still with its foundry:chat issue, a `**Thread:**` line and Trail comments; long-term knowledge lives only in project memory and repo docs (docs/FOUNDRY.md, "Dispatching").
 - **Who decides:** Skippy runs C.E.O. from the Kernel and each room has a Skippy submind as its lead; how tasks and decisions flow is in [docs/SKIPPY.md](docs/SKIPPY.md).
+- **Submind rule sets:** each Skippy submind keeps a short public-safe rule set in `docs/subminds/<submind>.md`; read it before acting in that submind's thread or one of its unit threads, and write any new standing rule there in the same turn. Submind threads orchestrate; each unit of work (a chapter, a build) runs in a fresh thread (docs/subminds/README.md).
 - **Rooms:** every Desk room follows the room contract in [docs/ROOMS.md](docs/ROOMS.md): its manifest in `rooms/<id>/room.ts`, the shared rules in `@ceo/engine`, and lore kept subtle (one flavour line at most, function first).

@@ -52,6 +52,10 @@ Each submind goes by its title, not a code name: "The Builder", "The Executive",
 isn't put in front; each one's bio says it is Skippy's submind for its room. The agent ids (`ember`, `gilt`, `ticker`,
 `turf`, `static`, `vellum`, `fizz`, `soot`, `putty`, `tally`) stay as internal ids so saved state keeps working.
 
+Each submind's standing rules, where its things live and its open work are in a short rule set under
+[docs/subminds/](subminds/README.md). Its thread stays a lean orchestrator; each unit of work runs in a fresh thread
+that reads the rule set (Nikita, 2026-11-30).
+
 ## Voices
 
 Every submind talks in its own personality, in the Lattice and in its project thread with Nikita (Nikita,

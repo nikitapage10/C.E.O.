@@ -949,6 +949,12 @@ three monitors (the tall preview, the timeline, the bin), and past them the stag
 over the tall **9:16 light frame** on the riser, where the haze is full of gold sigils. Arc calls the chair his; the
 Director has had the frame's lights re-hung three times and calls each version a masterpiece.
 
+Folio's **writer's desk** has its own corner of the floor now (#1297), off the stage's left on a worn rug, turned toward
+the suite: a long walnut table, a brass lamp with a green shade over a stack of drafts, a mug nobody admits to, the
+chapter's takes side by side on a big monitor and the pitches on a smaller one beside it. Every line Nikita picks there
+is kept in his own words, however many rounds Folio writes after it. Folio says the takes are "options"; Arc calls them
+"four minutes, five ways".
+
 The Studio went live (#1227) with a real series: a guide to getting by at the end of the world, told through a small
 hero and his shambling horde. Each episode passes four sign-offs on the edit desk's screens (the pitch, the voice and
 mix, the cut, the post), and the Director's tally lamp burns red while a stage is being made. The Director calls the

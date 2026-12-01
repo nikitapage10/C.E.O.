@@ -37,6 +37,9 @@
  *   PUT  /api/studio-desk { action: "idea", id, status }                the feed key: an idea taken up or set aside.
  *   PUT  /api/studio-desk { action: "note-state", id, state, reply? }   the feed key: a sent note fixed, still open or
  *                                                                       won't fix, with a line on what was done.
+ *   PUT  /api/studio-desk { action: "script" | "doc" }, POST { action: "writers" | "script-…" }: the Writer's Desk
+ *                                                                       (#1297), in ./script.ts; the read key's GET
+ *                                                                       carries each script's picks and Mix.
  *
  * Drafts are his alone: the read key never sees a note until Send notes, so the Director waits for the whole batch.
  *
@@ -60,6 +63,7 @@ import { SHOW_CHANNEL as SHOW_CHANNEL_ID, uploadShort, type Privacy, type VideoS
 import { isMediaName, STUDIO_KIT_PATH } from "./kit.js";
 import { isSiteHost } from "../_site/hosts.js";
 import { readSocial, type Social } from "./stats.js";
+import { isWritersAction, readWriters, scriptsForThread, writersPost, writersPut } from "./script.js";
 
 export { readSocial };
 export type { CommentLine, PostStat, Profile, Social } from "./stats.js";
@@ -69,6 +73,8 @@ const FILE = "studio/desk.json";
 const CACHE = "studio/social-cache.json";
 const CACHE_MS = 5 * 60_000;
 const BODY_MAX = 64_000;
+/** A PUT can carry the Rulebook (#1297), so it may be bigger. */
+const PUT_MAX = 200_000;
 export const STAGES = ["pitch", "mix", "render", "post"] as const;
 export type Stage = (typeof STAGES)[number];
 export const STATUSES = ["waiting", "working", "ready", "changes", "approved", "done"] as const;
@@ -393,8 +399,8 @@ export async function deskGet(request: Request, deps: StudioDeskDeps): Promise<R
   if (new URL(request.url).search !== "") return json({ error: "bad-request" }, 400);
   if (!deps.blob) return json({ error: "not-set-up" }, 503);
   if (roomKeyOf(request, deps.env) === "log") {
-    const st = await readState(deps.blob);
-    return json({ ideas: st.ideas, episodes: st.episodes, notes: st.notes.filter(isSent).slice(-120), approvals: st.approvals.slice(-60), youtube: st.youtube.slice(-30), carousels: st.carousels.slice(-30) });
+    const [st, w] = await Promise.all([readState(deps.blob), readWriters(deps.blob)]);
+    return json({ ideas: st.ideas, episodes: st.episodes, notes: st.notes.filter(isSent).slice(-120), approvals: st.approvals.slice(-60), youtube: st.youtube.slice(-30), carousels: st.carousels.slice(-30), scripts: scriptsForThread(w) });
   }
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
@@ -420,6 +426,13 @@ export async function deskPost(request: Request, deps: StudioDeskDeps): Promise<
   }
   const now = deps.desk.now;
   const blob = deps.blob;
+
+  // The Writer's Desk (#1297): the scripts' takes and picks, and the Director's three files.
+  if (isWritersAction(b.action)) {
+    const got = await writersPost(blob, b, now);
+    if (got.status === 200 && b.action !== "writers") console.log(`studio: ${String(b.action)} on the Writer's Desk`);
+    return reply(got.body, got.status);
+  }
 
   if (b.action === "pitch") {
     if (!isText(b.text, TEXT_MAX)) return reply({ error: "bad-request" }, 400);
@@ -589,13 +602,18 @@ export async function deskPut(request: Request, deps: StudioDeskDeps): Promise<R
   if (roomKeyOf(request, deps.env) !== "feed") return json({ error: "unauthorized" }, 401);
   if (!deps.blob) return json({ error: "not-set-up" }, 503);
   const raw = await request.text().catch(() => "");
-  if (raw.length > BODY_MAX) return json({ error: "too-big" }, 413);
+  if (raw.length > PUT_MAX) return json({ error: "too-big" }, 413);
   let b: Record<string, unknown>;
   try {
     const got: unknown = JSON.parse(raw);
     b = got && typeof got === "object" && !Array.isArray(got) ? (got as Record<string, unknown>) : {};
   } catch {
     return json({ error: "bad-request" }, 400);
+  }
+  if (b.action !== "script" && b.action !== "doc" && raw.length > BODY_MAX) return json({ error: "too-big" }, 413);
+  if (b.action === "script" || b.action === "doc") {
+    const got = await writersPut(deps.blob, b, deps.zernio.now);
+    return json(got.body, got.status);
   }
   if (b.action === "episode") {
     const e = readEpisode(b.episode);

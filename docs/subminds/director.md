@@ -54,6 +54,12 @@ Private story details (character names, the arc's secrets) stay in those files a
   earlier versions, the experiments' cuts at the same stage and the script, so keep version labels and experiment
   groups meaningful. Publish and Publish to YouTube moved to the right monitor (same actions). The feed's numbers and
   "Up next" (carousels, YouTube schedule) are in the analytics corner.
+- **Where the pipeline lives:** `studio/zombie-guide/pipeline/` (Desk calls, uploads, voice, render deltas, joins,
+  images) and `POSTING.md` with the last chapter's posting scripts. A chapter thread copies them rather than rewriting.
+- **Ch 11 lessons (2026-12-01):** budget picked takes to about 400-420 words or the chapter runs past 3:00; the
+  Desk episode PUT rejects unknown stage fields, and the Mix Board wants a media name, not a URL, in `audio`; keep
+  heavy outputs out of the near-full project folder; Fable's first pass needed three Opus fix rounds, mostly framing
+  (giants half off frame, cards under the caption band, cuts shorter than 1.5 s at the ending).
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

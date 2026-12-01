@@ -962,6 +962,14 @@ a big monitor behind it: the voice, the music, the effects and the room tone lai
 and a volume curve Nikita can draw. Arc keeps the board because a cut is half sound. The Director rides the master
 fader "for feeling" and has been asked, twice, to stop.
 
+Upstage right, beside the set, is the **analytics corner** (#1299): a low black credenza with brass pulls and a gold rail
+of light along the floor behind it, a tall stool, a stack of old trade papers, and two monitors: the feed's numbers
+(every posted video, its views and its comments) on the big one, and what goes out next (the carousels, the YouTube
+schedule) on the small one. Dot keeps it, and reads the numbers aloud to nobody. The edit desk itself now runs three
+monitors like a proper bay: the program in the middle, a reference player on the left that follows the same playhead
+(an older cut, an experiment, or the script, flipped A to B), and the publish monitor on the right. Arc swears by the
+A/B button. Folio swears at it, because it's usually his line that changed.
+
 The Studio went live (#1227) with a real series: a guide to getting by at the end of the world, told through a small
 hero and his shambling horde. Each episode passes four sign-offs on the edit desk's screens (the pitch, the voice and
 mix, the cut, the post), and the Director's tally lamp burns red while a stage is being made. The Director calls the

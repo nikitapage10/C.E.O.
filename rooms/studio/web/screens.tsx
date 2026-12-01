@@ -10,8 +10,9 @@ import type { PostStat, Social } from "../../../api/_studio/stats.ts";
  * - Edit, the big middle screen: the episodes in production, the selected one's four stages, its versions, the
  *   transport and scrub bar with Nikita's notes on it (a moment, or a range from mark in to mark out), the note box,
  *   his drafts and what the Director did with the sent ones, Send notes, and Approve or Publish.
- * - Pitch, at the left: a rough idea in, the ideas so far, and each episode's progress.
- * - Feed, at the right: both profiles under the show's photo, every posted video with its own numbers, and its comments.
+ * - Pitch, on the writer's desk: a rough idea in, the ideas so far, and each episode's progress.
+ * - Feed, in the analytics corner: both profiles under the show's photo, every posted video with its own numbers, and
+ *   its comments. (Reference and Publish, the edit desk's side monitors, are in Monitors.tsx; #1299.)
  *
  * Nikita can't change a cut here; he watches, highlights and comments (2026-11-25). Notes stay his drafts until Send
  * notes hands the batch to the Director.
@@ -57,6 +58,8 @@ export interface EditProps {
   fullscreen: () => void;
   run: Run;
   busy: boolean;
+  /** Turn to the Publish monitor (#1299): Publish and the YouTube upload live there on a big screen. */
+  openPublish?: () => void;
 }
 
 /**
@@ -333,8 +336,8 @@ export function EditScreen(p: EditProps) {
                       Clear
                     </button>
                   )}
-                  <button type="button" aria-pressed={p.refOn} onClick={p.toggleRef}>
-                    Reference
+                  <button type="button" aria-pressed={p.refOn} onClick={p.toggleRef} title="The cut, big, beside this screen">
+                    Viewer
                   </button>
                   <button type="button" onClick={p.fullscreen} aria-label="Full screen">
                     ⛶
@@ -434,15 +437,19 @@ export function EditScreen(p: EditProps) {
                   Send notes{drafts.length ? ` (${drafts.length})` : ""}
                 </button>
               )}
-              {stage.id === "post" ? (
-                <button type="button" className="sx-go" disabled={busy || st?.status !== "ready" || !st?.draft} onClick={() => void run({ action: "publish", episode: ep.id }, "Publishing in a minute, to Instagram and TikTok.")}>
-                  Publish
+              {stage.id === "post" && p.openPublish ? (
+                <button type="button" className="sx-go" onClick={p.openPublish} title="Readiness, platforms, the slot, Publish and YouTube">
+                  Publish →
                 </button>
-              ) : null}
-              {stage.id === "post" ? (
-                <button type="button" className="sx-go" disabled={busy || !canYoutube} onClick={toYoutube} title={ytLine || "Upload to YouTube as a Short"}>
-                  Publish to YouTube
-                </button>
+              ) : stage.id === "post" ? (
+                <>
+                  <button type="button" className="sx-go" disabled={busy || st?.status !== "ready" || !st?.draft} onClick={() => void run({ action: "publish", episode: ep.id }, "Publishing in a minute, to Instagram and TikTok.")}>
+                    Publish
+                  </button>
+                  <button type="button" className="sx-go" disabled={busy || !canYoutube} onClick={toYoutube} title={ytLine || "Upload to YouTube as a Short"}>
+                    Publish to YouTube
+                  </button>
+                </>
               ) : (
                 <button type="button" className="sx-go" disabled={busy || st?.status !== "ready"} onClick={() => void run({ action: "approve", episode: ep.id, stage: stage.id as Stage }, `${stage.t} approved. The Director moves on.`)}>
                   Approve

@@ -33,10 +33,16 @@ rules are in [docs/FOUNDRY.md](../FOUNDRY.md); this file is the short version pl
   fails). Merge with `gh api -X PUT repos/nikitapage10/C.E.O./pulls/N/merge -f merge_method=squash -f sha=<head>`;
   CI is `commits/<sha>/check-runs`. The red Vercel status ("Account is blocked") is retired, never the PR's: one
   comment per PR saying so.
-- **The Studio is split into areas** (Nikita, 2026-12-01): a writer's desk (script, pitches, the Director's files;
-  #1297), the edit desk (cut and publish), and later a Mix Board (volumes on a timeline, editable) and an analytics
-  corner (#1299). The Mix Board shipped as #1298. New Studio work goes in its own area, not on the main monitor: add it to `AREAS` in
-  `rooms/studio/web/Studio.tsx` and give it a place in `soundstage.ts`.
+- **The Studio is split into areas** (Nikita, 2026-12-01), all shipped: the writer's desk (script, pitches, the
+  Director's files; #1297), the edit desk, the mix board (#1298) and the analytics corner upstage right (the feed's
+  numbers and "Up next": carousels and the YouTube schedule; #1299). New Studio work goes in its own area, not on the main
+  monitor: add it to `AREAS` in `rooms/studio/web/Studio.tsx` and give it a place in `soundstage.ts`.
+- **The edit desk's three monitors** (Nikita, 2026-12-01, #1299): Program in the middle (cut, timeline, notes, Send
+  notes, Approve; at the post stage a "Publish →" that turns to the right monitor), Reference on the left (a second,
+  muted player that follows the program's playhead: an earlier version, an experiment's cut or the script; A/B flips
+  picture and sound), Publish on the right (readiness, platforms, the standing 10 AM MT slot, Publish, Publish to
+  YouTube, the YouTube queue). Phone: Program on top, then Notes / Reference / Publish swipe tabs. The Publish and
+  YouTube actions are the same desk calls as before; keep them working, chapters post daily.
 - **Lesson (#1297):** a Desk room that's 3D can be checked locally with a Playwright script against
   `tests/e2e/dist-server.ts`, mocking `/api/desk-auth` and the room's API (register the catch-all route first: the
   last route registered wins). Never post screenshots of Studio scripts on the public issue (private story names).
@@ -49,6 +55,13 @@ rules are in [docs/FOUNDRY.md](../FOUNDRY.md); this file is the short version pl
   `pointer-events: none`), not `getBoundingClientRect`. A station that has its own Space (play) tells Studio.tsx to
   skip its own handler. On a phone, a tap adds and a swipe scrolls: act on pointerup, and allow dragging only for a
   selected point. Locally, `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` runs boot-check.
+- **Lesson (#1299, the three monitors):** the 3D renders every screen at once (portals), so a screen's players run
+  even when it isn't looked at: keep a second player muted, `preload="metadata"`, and only following the program while
+  it plays. Play docks the viewer and turns to Program by itself, so it must not do that while he's on another edit-desk
+  monitor. Script and post stages have no cut of their own: the reference compares against the render. In a local
+  Playwright shot, click the Studio's nav with an in-page `button.click()` (Playwright's own click can time out while
+  the 3D keeps moving), and import `playwright` from the repo's `node_modules` (a scratch script outside the repo can't
+  resolve it).
 
 ## What runs as a unit thread
 
@@ -63,8 +76,8 @@ FOUNDRY.md, builds, ships, reports here and closes. This thread keeps the queue 
 
 ## Open work
 
-- None in flight as of 2026-12-01 (last: the Studio Mix Board, #1298, shipped 2026-12-01; the analytics corner, #1299,
-  is next in the Studio's areas).
+- None in flight as of 2026-12-01 (last: the Studio's analytics corner and the edit desk's three monitors, #1299,
+  shipped 2026-12-01; every Studio area Nikita named is now built).
 
 ## Private side (project memory)
 

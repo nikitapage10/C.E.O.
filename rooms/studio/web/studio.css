@@ -669,3 +669,67 @@
 .desk .mb[data-phone] .mb-scroll{max-height:none}
 .desk .st-screen.is-flat .mb{height:auto}
 .desk .st-screen.is-flat .mb-scroll{flex:none}
+
+/* The edit desk's side monitors and the analytics corner's schedule (#1299). */
+.desk .sx-ab{display:inline-flex;border:1px solid rgba(201,168,92,.35);border-radius:4px;overflow:hidden}
+.desk .sx-ab button{padding:5px 14px;border:0;background:#121318;font-family:var(--wv-mono);font-size:13px}
+.desk .sx-ab button[aria-pressed=true]{background:var(--st-gold);color:#17130a}
+.desk .sx-ref-grid{flex:1;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px}
+.desk .sx-ref-src{display:flex;flex-direction:column;gap:14px;min-width:0}
+.desk .sx-ref-src label{display:grid;gap:6px}
+.desk .sx-ref-src label span{font-family:var(--wv-mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--wv-faint)}
+.desk .sx-ref-src select{width:100%;min-height:36px;padding:0 8px;border:1px solid rgba(201,168,92,.35);border-radius:4px;background:#121318;color:#fff0c8;font:13px var(--wv-sans,system-ui)}
+.desk .sx-ref-src dl{margin:0;display:grid;gap:8px}
+.desk .sx-ref-src dl div{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:baseline}
+.desk .sx-ref-src dt{font-family:var(--wv-mono);font-size:12px;color:var(--st-gold)}
+.desk .sx-ref-src dd{margin:0;font-size:13.5px;color:#eadfc6;overflow-wrap:anywhere}
+.desk .sx-ref-src dd small{color:var(--wv-faint)}
+.desk .sx-ref-src .sx-hint{margin:auto 0 0;font-size:12px;line-height:1.45;color:var(--wv-faint)}
+.desk .sx-ref-pic{position:relative;min-height:0;display:grid;place-items:center;background:#050507;border:1px solid rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
+.desk .sx-ref-pic video{grid-area:1/1;height:100%;max-width:100%;aspect-ratio:9/16;object-fit:contain;background:#000;visibility:hidden}
+.desk .sx-ref-pic video.is-audio{height:0;width:0}
+.desk .sx-ref-pic video[data-show]{visibility:visible}
+.desk .sx-ref-audio{grid-area:1/1;margin:0;font-family:var(--wv-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--wv-faint)}
+.desk .sx-ref-tag{position:absolute;left:10px;top:10px;padding:3px 9px;border-radius:3px;background:rgba(10,10,13,.8);font-family:var(--wv-mono);font-size:11px;letter-spacing:.12em;color:var(--st-gold);max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desk .sx-ref-pic[data-ab=A] .sx-ref-tag{color:#fff0c8;background:rgba(58,48,32,.9)}
+.desk .sx-ref-script{position:relative;min-height:0;overflow:auto;display:grid;align-content:start;gap:4px;padding:6px 4px}
+.desk .sx-ref-script li{padding:6px 10px;border-left:2px solid transparent;font-size:14px;line-height:1.45;color:var(--wv-faint)}
+.desk .sx-ref-script li[data-on]{border-left-color:var(--st-gold);background:rgba(201,168,92,.1);color:#fff3dc}
+.desk .sx-pub-grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:18px;overflow:auto}
+.desk .sx-checks,.desk .sx-plats{display:grid;gap:5px}
+.desk .sx-checks li,.desk .sx-plats li{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;align-items:baseline;padding:5px 10px;border:1px solid rgba(255,255,255,.06);border-radius:4px;background:#0f1015}
+.desk .sx-checks i{grid-row:span 2;font-style:normal;font-size:14px;color:var(--wv-faint)}
+.desk .sx-checks li[data-ok] i{color:#7fc98b}
+.desk .sx-checks b,.desk .sx-plats b{font-weight:500;font-size:13.5px}
+.desk .sx-checks em,.desk .sx-plats em{grid-column:2;font-style:normal;font-size:12px;color:var(--wv-faint)}
+.desk .sx-plats li{grid-template-columns:1fr auto}
+.desk .sx-plats em{grid-column:1/-1}
+.desk .sx-plats li[data-ok]{border-color:rgba(127,201,139,.35)}
+.desk .sx-plats a{font-family:var(--wv-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7fc98b}
+.desk .sx-slot{margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;font-size:13px}
+.desk .sx-slot span{font-family:var(--wv-mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--wv-faint)}
+.desk .sx-slot b{font-family:var(--wv-mono);color:#fff3dc}
+.desk .sx-slot small{color:var(--wv-faint)}
+.desk .sx-pubcap{margin-top:12px;font-size:13px}
+.desk .sx-pubcap summary{cursor:pointer;color:var(--st-gold);font-family:var(--wv-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.desk .sx-pubcap ol{list-style:decimal;margin:8px 0 0;padding-left:18px;display:grid;gap:6px;color:#eadfc6;line-height:1.4}
+.desk .sx-pub-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.desk .sx-pub-acts small{flex:1 1 100%;font-size:12px;color:var(--wv-faint)}
+.desk .sx-pub .sx-ytq{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.desk .sx-queue-body{flex:1;min-height:0;overflow:auto}
+.desk .px-panetabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.desk .px-panetabs button{min-height:38px;border:1px solid rgba(201,168,92,.2);border-radius:999px;background:#101116;color:var(--wv-soft);font-family:var(--wv-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.desk .px-panetabs button[aria-selected=true]{border-color:var(--st-gold);background:rgba(201,168,92,.16);color:#fff0c8}
+.desk .px-panetabs small{margin-left:6px;color:var(--st-gold)}
+.desk .px-panes{display:flex;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.desk .px-panes::-webkit-scrollbar{display:none}
+.desk .px-pane{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;box-sizing:border-box}
+.desk .sx.is-phone{height:auto;padding:0;gap:12px}
+.desk .sx.is-phone .sx-bar{flex-wrap:wrap;gap:8px 10px}
+.desk .sx.is-phone .sx-title{font-size:17px;white-space:normal}
+.desk .sx.is-phone .sx-ref-grid,.desk .sx.is-phone .sx-pub-grid{grid-template-columns:1fr;overflow:visible}
+.desk .sx.is-phone .sx-ref-pic{height:min(48svh,420px)}
+.desk .sx.is-phone .sx-ref-script{max-height:52svh}
+.desk .sx.is-phone .sx-ref-src .sx-hint{margin:0}
+.desk .sx.is-phone .sx-ref-src select{min-height:44px;font-size:16px}
+.desk .sx.is-phone .sx-go{min-height:44px}

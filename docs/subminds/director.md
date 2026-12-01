@@ -74,8 +74,11 @@ Private story details (character names, the arc's secrets) stay in those files a
 - **Art library and cut-off check (2026-12-01, #1318):** reused cast, horde, fx and stamps come only from
   `studio/zombie-guide/library/` (`library.json`, checked pieces; `catalog.json` sorts every past image as library,
   replaced, retired or chapter-only), never from an old chapter folder. `pipeline/img.py` checks every image as it is
-  made (`CUT=puppet|prop|closeup|opaque`) and regenerates flagged ones; prompt puppets as whole figures on a short rod
-  with a rounded knob and a clear margin on all four sides. Add new pieces with `pipeline/library_add.py` after a
+  made (`CUT=hand|puppet|prop|closeup|opaque`) and regenerates flagged ones. Milo and June are glove puppets, never
+  on a stick: prompt them whole down to a soft hem with the puppeteer's dark-sleeved forearm leaving the bottom
+  (`CUT=hand`); Myshka, Juniper, the horde and props may be on a thin rod (`CUT=puppet`). In shots every base stays
+  hidden and shows only occasionally and subtly (Nikita 2026-12-01 23:45Z; the first remakes put Milo and June on
+  rods and had to be redone, so read the cast's nature before prompting). Add new pieces with `pipeline/library_add.py` after a
   chapter posts. Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse
   copied files with no check; the check now runs at creation and again at library entry. Reuse ramps up to the plan's
   target by Ch 20; milestone chapters (20, 30, 40...) may make up to 250 new pieces.

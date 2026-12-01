@@ -33,6 +33,13 @@ rules are in [docs/FOUNDRY.md](../FOUNDRY.md); this file is the short version pl
   fails). Merge with `gh api -X PUT repos/nikitapage10/C.E.O./pulls/N/merge -f merge_method=squash -f sha=<head>`;
   CI is `commits/<sha>/check-runs`. The red Vercel status ("Account is blocked") is retired, never the PR's: one
   comment per PR saying so.
+- **The Studio is split into areas** (Nikita, 2026-12-01): a writer's desk (script, pitches, the Director's files;
+  #1297), the edit desk (cut and publish), and later a Mix Board (volumes on a timeline, editable) and an analytics
+  corner. New Studio work goes in its own area, not on the main monitor: add it to `AREAS` in
+  `rooms/studio/web/Studio.tsx` and give it a place in `soundstage.ts`.
+- **Lesson (#1297):** a Desk room that's 3D can be checked locally with a Playwright script against
+  `tests/e2e/dist-server.ts`, mocking `/api/desk-auth` and the room's API (register the catch-all route first: the
+  last route registered wins). Never post screenshots of Studio scripts on the public issue (private story names).
 
 ## What runs as a unit thread
 
@@ -47,7 +54,7 @@ FOUNDRY.md, builds, ships, reports here and closes. This thread keeps the queue 
 
 ## Open work
 
-- None in flight as of 2026-12-01 (last: the Studio preview streaming fixes, #1283 to #1287, shipped 2026-11-29).
+- None in flight as of 2026-12-01 (last: the Studio Writer's Desk, #1297, shipped 2026-12-01).
 
 ## Private side (project memory)
 

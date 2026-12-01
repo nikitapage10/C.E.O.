@@ -8,6 +8,8 @@ always finds them.
 
 ## The rule sets
 
+Start with [OVERVIEW.md](OVERVIEW.md) for the big picture.
+
 | Submind | Room | Thread title | Rule set |
 | --- | --- | --- | --- |
 | Skippy, the Magnificent | the Kernel (all rooms) | Skippy, the Magnificent | [magnificent.md](magnificent.md) |
@@ -72,6 +74,19 @@ off (the issue and git history keep them). When a section grows, move the detail
 
 **6. On every wake, read the rule set first.** Before acting, a submind or unit thread reads its rule set, then only
 the newest messages it needs. It doesn't page back through old history unless a rule set points there.
+
+## The Magnificent's overview and weekly pass
+
+Nikita, 2026-12-01: lessons go **straight** into the room's rule set (step 4b), not through Skippy, the Magnificent,
+so his thread doesn't become the new bloated one. He keeps the big picture instead:
+
+- **[OVERVIEW.md](OVERVIEW.md)** is the cross-project overview: what C.E.O. is, the rules for every room, one line per
+  room, and the lessons that apply everywhere. Read it before a room's rule set when a task crosses rooms.
+- **A weekly pass** (Sunday evening, Mountain time, a scheduled task) where the Magnificent reviews every rule set: he
+  prunes stale or unimportant lines, merges duplicates, drops shipped items from "Open work", keeps each file under its
+  size, promotes cross-cutting lessons into OVERVIEW.md (and removes them from the room files), and flags anything
+  that contradicts a newer rule. He runs the pass in its own unit thread, ships it as one docs PR, and posts one short
+  line on what changed.
 
 ## Keeping the subminds easy to find
 

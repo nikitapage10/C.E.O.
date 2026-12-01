@@ -35,11 +35,20 @@ rules are in [docs/FOUNDRY.md](../FOUNDRY.md); this file is the short version pl
   comment per PR saying so.
 - **The Studio is split into areas** (Nikita, 2026-12-01): a writer's desk (script, pitches, the Director's files;
   #1297), the edit desk (cut and publish), and later a Mix Board (volumes on a timeline, editable) and an analytics
-  corner. New Studio work goes in its own area, not on the main monitor: add it to `AREAS` in
+  corner (#1299). The Mix Board shipped as #1298. New Studio work goes in its own area, not on the main monitor: add it to `AREAS` in
   `rooms/studio/web/Studio.tsx` and give it a place in `soundstage.ts`.
 - **Lesson (#1297):** a Desk room that's 3D can be checked locally with a Playwright script against
   `tests/e2e/dist-server.ts`, mocking `/api/desk-auth` and the room's API (register the catch-all route first: the
   last route registered wins). Never post screenshots of Studio scripts on the public issue (private story names).
+- **Lesson (#1298, the Mix Board):** a Studio station = a `ScreenId` + `SCREEN_CSS` size in `soundstage.ts`, a corner
+  (its own group, mirrored off the stage) with a `monitor(..., id)`, an `AREAS` entry and a `FLAT_TABS` entry in
+  `Studio.tsx`, a lazy screen component, and a label in `StudioStage.tsx`. The camera's view sits right of centre, so a
+  corner on the right must stand closer in than its mirror on the left to show from the stage. Code the Desk page and
+  the server share goes in an import-free module (`api/_studio/mixcurve.ts`); the web bundle can't import a server file
+  that pulls in `node:` modules. In CSS3D, read pointer spots with `offsetX/offsetY` on the lane itself (children
+  `pointer-events: none`), not `getBoundingClientRect`. A station that has its own Space (play) tells Studio.tsx to
+  skip its own handler. On a phone, a tap adds and a swipe scrolls: act on pointerup, and allow dragging only for a
+  selected point. Locally, `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium` runs boot-check.
 
 ## What runs as a unit thread
 
@@ -54,7 +63,8 @@ FOUNDRY.md, builds, ships, reports here and closes. This thread keeps the queue 
 
 ## Open work
 
-- None in flight as of 2026-12-01 (last: the Studio Writer's Desk, #1297, shipped 2026-12-01).
+- None in flight as of 2026-12-01 (last: the Studio Mix Board, #1298, shipped 2026-12-01; the analytics corner, #1299,
+  is next in the Studio's areas).
 
 ## Private side (project memory)
 

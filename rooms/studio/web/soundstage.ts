@@ -97,12 +97,13 @@ export interface StudioOpts {
   onAway?: () => void;
 }
 
-/** The desk's three working screens (#1229): the edit suite in the middle, pitches at the left, numbers at the right. */
-export type ScreenId = "edit" | "pitch" | "stats";
+/** The working screens: the edit suite in the middle with the numbers at its right (#1229), and the Writer's Desk off
+ * to the left of the stage (#1297): the script on its big monitor, the pitches beside it. */
+export type ScreenId = "edit" | "pitch" | "stats" | "writers";
 /** Each screen's page, in CSS pixels; the screen's world size is this scaled down. */
 /** How much sharper than its CSS size each screen's page is drawn (see `monitor`). */
 const PAGE_ZOOM = 2;
-export const SCREEN_CSS: Record<ScreenId, { w: number; h: number }> = { edit: { w: 1280, h: 660 }, pitch: { w: 900, h: 610 }, stats: { w: 900, h: 610 } };
+export const SCREEN_CSS: Record<ScreenId, { w: number; h: number }> = { edit: { w: 1280, h: 660 }, pitch: { w: 900, h: 610 }, stats: { w: 900, h: 610 }, writers: { w: 1280, h: 800 } };
 
 export interface Soundstage {
   set: (view: StudioView) => void;
@@ -472,14 +473,14 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     // Around the room, off the stage and the green (Nikita, 2026-11-25): life-size standees on the studio floor, each
     // turned to face the suite. Clear of the cyc (x within CYC_W / 2 from z 0.6 back) and of the desk's monitors.
     const floorProp = (file: string, h: number, x: number, z: number, amp = 0.012) => prop(file, h, x, 0, z, Math.atan2(-x, 16 - z), false, amp);
-    floorProp("hero", 1.9, -4.4, 3.0);
+    floorProp("hero", 1.9, -3.9, 1.6);
     floorProp("horde-c", 1.75, 4.7, 3.2);
     floorProp("horde-a", 2.1, -7.3, -1.2);
     floorProp("horde-b", 2.2, 7.4, -1.8);
     floorProp("horde-a", 2.3, -7.9, -5.2);
     floorProp("horde-c", 2.2, 8.0, -5.4);
     floorProp("guide", 1.0, 6.9, 1.6, 0.006);
-    floorProp("hand", 1.1, -6.6, 1.9, 0.02);
+    floorProp("hand", 1.1, -7.0, 1.6, 0.02);
     // The show's profile photo, a framed print on the edit desk.
     {
       const tex = keep(loader.load(new URL("./props/profile.webp", import.meta.url).href));
@@ -721,6 +722,8 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
 
   // ---- the edit suite -------------------------------------------------------------------------------------------
   const DESK_Z = 5.35;
+  /** The writer's desk (#1297): where it stands and which way it faces (toward the suite). */
+  const WRITER = { x: -5.7, z: 4.6, yaw: 0.85 };
   const DESK_Y = 0.78;
   const walnutTex = (() => {
     const c = document.createElement("canvas");
@@ -831,10 +834,82 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     monitors.push(g);
     return g;
   };
-  // Bigger since the desk moved onto them (#1229): the edit suite in the middle, pitches left, numbers right.
+  // Bigger since the desk moved onto them (#1229): the edit suite in the middle, the tall preview left, numbers right.
+  // The pitches moved to the Writer's Desk (#1297); the left monitor shows the plan's preview again.
   monitor(2.9, 1.5, 0, 1.72, DESK_Z - 0.32, 0, -0.04, "edit");
-  monitor(1.55, 1.05, -2.3, 1.52, DESK_Z - 0.06, 0.42, -0.04, "pitch");
+  monitor(1.55, 1.05, -2.3, 1.52, DESK_Z - 0.06, 0.42, -0.04);
   monitor(1.55, 1.05, 2.3, 1.52, DESK_Z - 0.06, -0.42, -0.04, "stats");
+
+  // ---- the writer's desk (#1297) ------------------------------------------------------------------------------------
+  // Its own corner off the stage's left, turned toward the suite (Nikita, 2026-12-01: "a writer's desk… where we
+  // workshop… the planning ideas, the writing, the script"): the script on a big monitor, the pitches on a smaller
+  // one at its left, a brass lamp, a stack of drafts and a mug. Same height as the edit desk, so the monitors stand
+  // on it the same way.
+  {
+    const at = (lx: number, lz: number) => ({ x: WRITER.x + lx * Math.cos(WRITER.yaw) + lz * Math.sin(WRITER.yaw), z: WRITER.z - lx * Math.sin(WRITER.yaw) + lz * Math.cos(WRITER.yaw) });
+    const g = new Group();
+    g.position.set(WRITER.x, 0, WRITER.z);
+    g.rotation.y = WRITER.yaw;
+    scene.add(g);
+    const top = solid(mesh(new BoxGeometry(4.5, 0.08, 1.2), walnut));
+    top.position.set(-0.45, DESK_Y, 0.05);
+    g.add(skin(top, 0.38));
+    const edge = mesh(new BoxGeometry(4.52, 0.02, 0.02), brass);
+    edge.position.set(-0.45, DESK_Y - 0.03, 0.66);
+    g.add(edge);
+    // Four turned legs, a writing table rather than a console.
+    for (const [lx, lz] of [[-2.55, -0.45], [1.65, -0.45], [-2.55, 0.55], [1.65, 0.55]] as const) {
+      const leg = solid(mesh(new CylinderGeometry(0.04, 0.03, DESK_Y - 0.04, 10), walnut));
+      leg.position.set(lx, (DESK_Y - 0.04) / 2, lz);
+      g.add(leg);
+    }
+    // A stack of drafts and a loose page.
+    const paper = keep(new MeshStandardMaterial({ color: 0xece4d2, roughness: 0.9 }));
+    for (let k = 0; k < 7; k++) {
+      const sheet = solid(mesh(new BoxGeometry(0.3, 0.012, 0.4), paper), k === 6);
+      sheet.position.set(1.05 + Math.sin(k * 1.7) * 0.015, DESK_Y + 0.05 + k * 0.013, 0.22 + Math.cos(k * 2.3) * 0.015);
+      sheet.rotation.y = Math.sin(k * 3.1) * 0.08;
+      g.add(sheet);
+    }
+    const loose = solid(mesh(new BoxGeometry(0.3, 0.006, 0.4), paper), false);
+    loose.position.set(0.25, DESK_Y + 0.047, 0.32);
+    loose.rotation.y = -0.35;
+    g.add(loose);
+    const pencil = mesh(new CylinderGeometry(0.008, 0.008, 0.2, 6), keep(new MeshStandardMaterial({ color: 0xd9a63a, roughness: 0.6 })));
+    pencil.rotation.z = Math.PI / 2;
+    pencil.rotation.y = 0.6;
+    pencil.position.set(0.3, DESK_Y + 0.06, 0.3);
+    g.add(pencil);
+    const mug = solid(mesh(new CylinderGeometry(0.055, 0.05, 0.11, 18), keep(new MeshStandardMaterial({ color: 0x6b2f2a, roughness: 0.5 }))));
+    mug.position.set(-2.25, DESK_Y + 0.095, 0.35);
+    g.add(mug);
+    // The lamp: a brass arm and a green shade, warm light on the drafts.
+    const lampBase = solid(mesh(new CylinderGeometry(0.1, 0.12, 0.03, 20), brass));
+    lampBase.position.set(1.55, DESK_Y + 0.055, -0.2);
+    g.add(lampBase);
+    g.add(rod(new Vector3(1.55, DESK_Y + 0.06, -0.2), new Vector3(1.45, DESK_Y + 0.5, -0.12), 0.012, brass));
+    g.add(rod(new Vector3(1.45, DESK_Y + 0.5, -0.12), new Vector3(1.2, DESK_Y + 0.55, 0.08), 0.012, brass));
+    const shade = solid(mesh(new ConeGeometry(0.13, 0.16, 20, 1, true), keep(new MeshStandardMaterial({ color: 0x1f4a33, metalness: 0.3, roughness: 0.45, side: DoubleSide }))));
+    shade.position.set(1.18, DESK_Y + 0.52, 0.1);
+    shade.rotation.z = 0.35;
+    g.add(shade);
+    const bulb = glow(0xffd9a0, 0.9, 0.5);
+    bulb.position.set(1.16, DESK_Y + 0.46, 0.12);
+    g.add(bulb);
+    const lamp = new PointLight(0xffd29a, PH ? 2.5 : 4, 3.2, 1.6);
+    lamp.position.set(1.1, DESK_Y + 0.4, 0.15);
+    g.add(lamp);
+    // A floor rug marks the corner.
+    const rug = mesh(new PlaneGeometry(5.4, 2.6), keep(new MeshStandardMaterial({ color: 0x2a1d17, roughness: 0.95 })));
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(-0.45, 0.006, 0.6);
+    rug.receiveShadow = true;
+    g.add(rug);
+    const big = at(-0.25, -0.3);
+    monitor(2.3, 1.44, big.x, 1.74, big.z, WRITER.yaw, -0.04, "writers");
+    const side = at(-2.0, 0.0);
+    monitor(1.25, 0.85, side.x, 1.5, side.z, WRITER.yaw + 0.42, -0.04, "pitch");
+  }
   // On the desk: keyboard, a jog-and-shuttle controller, a mouse, two speakers.
   {
     const kb = solid(mesh(new BoxGeometry(0.95, 0.03, 0.3), keep(new MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.6 }))));
@@ -1367,6 +1442,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     ["suite", new Vector3(-0.55, 2.3, DESK_Z - 0.3)],
     ["stage", new Vector3(0, 0.26 + FRAME_H + 0.55, -3.95)],
     ["camera", new Vector3(1.9, 2.05, 0.4)],
+    ["writers", new Vector3(WRITER.x - 0.1, 2.75, WRITER.z - 0.1)],
   ];
   const placed = new Map<string, string>();
   const tmpV = new Vector3();

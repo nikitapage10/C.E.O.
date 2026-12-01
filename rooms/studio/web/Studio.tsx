@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Keeper } from "@ceo/desk/rooms/parts.tsx";
 import "@ceo/desk/rooms/rooms.css";
@@ -12,6 +12,9 @@ import { StudioStage, type StageApi } from "./StudioStage.tsx";
 import type { Mark, ScreenId, StudioView } from "./soundstage.ts";
 import "./studio.css";
 
+// The Writer's Desk loads when it's first opened, so the Studio's first load stays as it was (#1297).
+const Writers = lazy(() => import("./Writers.tsx").then((m) => ({ default: m.Writers })));
+
 /**
  * The Studio (#311; the edit suite on a sound stage, #828; live as the zombie guide's desk, #1227; a review suite,
  * #1229): "So, they're eating your neighbors.", short tall explainers on adulting at the end of the world, made by the
@@ -19,22 +22,41 @@ import "./studio.css";
  *
  * The whole desk lives on the suite's monitors in 3D (StudioStage.tsx): Edit in the middle (the episodes in
  * production, their versions, a scrub bar with his notes pinned to a moment or a stretch, Send notes, Approve or
- * Publish), Pitch on the left, the Feed on the right (every posted video, its numbers and its comments). A click on a
+ * Publish), the Feed on the right (every posted video, its numbers and its comments); the Writer's Desk stands in its
+ * own corner off the stage (#1297: the chapter's takes, the pitches and the Director's files). A click on a
  * monitor dollies in to it; Esc or Back steps out. The cut under review plays on the stage's tall frame; a click on the
  * frame docks it beside the edit screen as a reference monitor. On a phone, or without WebGL, the screens lay flat
- * under the stage; on a phone (PhoneEdit.tsx) the desk is its own app: the episodes as cards, Edit, Pitch and Feed
+ * under the stage; on a phone (PhoneEdit.tsx) the desk is its own app: the episodes as cards, Edit, Writer's desk and Feed
  * behind a tab row, the cut playing at the top of Edit, and a dock with the note box, a hold-to-say mic and the actions. A held L keeps what's said as a note at the moment on screen (../voice.ts). Everything is real
  * (GET /api/studio-desk); nothing posts without Nikita's tap, and he can't change a cut here, only note it.
  */
 
-const SCREENS: { id: ScreenId; t: string }[] = [
-  { id: "pitch", t: "Pitch" },
-  { id: "edit", t: "Edit" },
-  { id: "stats", t: "Feed" },
+/** The Studio's areas, each with its own monitors (Nikita, 2026-12-01): the writer's desk (the script and the pitches,
+ * #1297) and the edit desk (the cut and the feed). The Mix Board and the analytics corner join this list when built. */
+const AREAS: { id: string; t: string; screens: { id: ScreenId; t: string }[] }[] = [
+  {
+    id: "writers",
+    t: "Writer's desk",
+    screens: [
+      { id: "writers", t: "Script" },
+      { id: "pitch", t: "Ideas" },
+    ],
+  },
+  {
+    id: "edit",
+    t: "Edit desk",
+    screens: [
+      { id: "edit", t: "Edit" },
+      { id: "stats", t: "Feed" },
+    ],
+  },
 ];
-const PHONE_TABS: { id: ScreenId; t: string }[] = [
+const SCREENS = AREAS.flatMap((a) => a.screens);
+const areaOf = (id: ScreenId) => AREAS.find((a) => a.screens.some((s) => s.id === id))!;
+/** Flat (a phone, or no WebGL): the pitches sit inside the writer's desk as its Ideas tab. */
+const FLAT_TABS: { id: ScreenId; t: string }[] = [
   { id: "edit", t: "Edit" },
-  { id: "pitch", t: "Pitch" },
+  { id: "writers", t: "Writer's desk" },
   { id: "stats", t: "Feed" },
 ];
 const isVideo = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
@@ -291,6 +313,12 @@ export function Studio() {
     if (!signedIn) return <p className="sx-gate">{auth === "checking" ? "Opening the desk…" : "Sign in with your passkey to open the desk."}</p>;
     if (!desk) return <p className="sx-gate">{down ? "The desk is out of reach right now. It'll try again in a minute." : "Opening the desk…"}</p>;
     if (id === "pitch") return <PitchScreen desk={desk} episodes={episodes} openEp={openEp} run={run} busy={busy} />;
+    if (id === "writers")
+      return (
+        <Suspense fallback={<p className="sx-gate">Opening the writer's desk…</p>}>
+          <Writers phone={phone} ideas={flat ? <PitchScreen desk={desk} episodes={episodes} openEp={openEp} run={run} busy={busy} /> : undefined} />
+        </Suspense>
+      );
     if (id === "stats")
       return (
         <>
@@ -371,18 +399,28 @@ export function Studio() {
                 ← Back to the stage <kbd>Esc</kbd>
               </button>
             ) : (
-              SCREENS.map((s) => (
-                <button key={s.id} type="button" onClick={() => setFocused(s.id)}>
-                  {s.t}
+              AREAS.map((a) => (
+                <button key={a.id} type="button" className="st-area" onClick={() => setFocused(a.screens[0]!.id)}>
+                  {a.t}
                 </button>
               ))
             )}
-            {focused &&
-              SCREENS.filter((s) => s.id !== focused).map((s) => (
-                <button key={s.id} type="button" onClick={() => setFocused(s.id)}>
-                  {s.t}
-                </button>
-              ))}
+            {focused && (
+              <>
+                {areaOf(focused)
+                  .screens.filter((s) => s.id !== focused)
+                  .map((s) => (
+                    <button key={s.id} type="button" onClick={() => setFocused(s.id)}>
+                      {s.t}
+                    </button>
+                  ))}
+                {AREAS.filter((a) => a !== areaOf(focused)).map((a) => (
+                  <button key={a.id} type="button" className="st-area" onClick={() => setFocused(a.screens[0]!.id)}>
+                    {a.t}
+                  </button>
+                ))}
+              </>
+            )}
           </nav>
         )}
 
@@ -421,7 +459,7 @@ export function Studio() {
       {phone && (
         <section className="px" aria-label="The Studio desk">
           <div className="px-tabs" role="tablist" aria-label="Screens">
-            {PHONE_TABS.map((s) => (
+            {FLAT_TABS.map((s) => (
               <button
                 key={s.id}
                 type="button"
@@ -498,7 +536,7 @@ export function Studio() {
       {flat && !phone && (
         <section className="st-flatdesk" aria-label="The edit suite">
           <div className="st-flattabs" role="tablist" aria-label="Screens">
-            {SCREENS.map((s) => (
+            {FLAT_TABS.map((s) => (
               <button key={s.id} type="button" role="tab" aria-selected={flatTab === s.id} onClick={() => setFlatTab(s.id)}>
                 {s.t}
               </button>

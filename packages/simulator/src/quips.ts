@@ -125,6 +125,8 @@ export const ROOM_QUIPS: Record<RoomId, string[]> = {
     "Everyone off the green floor unless you want to be a floating head.",
     "Mind the cardboard horde. They're on sticks, but they still lean in for the good part.",
     "Notes come in one batch. Nobody touches the cut until the C.E.O. says that's all of them.",
+    "Five takes of every line on the writer's desk. He picks one. Folio mourns the other four.",
+    "A locked line is locked. Don't make me ask Counsel.exe.",
   ],
   breakroom: [
     "Coffee machine said 'no' again.",

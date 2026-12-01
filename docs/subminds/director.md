@@ -43,6 +43,13 @@ Private story details (character names, the arc's secrets) stay in those files a
   (old takes pages retire). Push each takes round with `PUT /api/studio-desk` (feed key, `action: "script"`, same shape
   as `script-takes-v*.json`), and push `rules`, `backlog` or `schedule` as `action: "doc"` after every edit of those
   files. Read Nikita's picks, locks, rewrite asks and notes with `GET` (read key). Exact shape: `PRODUCTION-RULES.md`.
+- **Mix Board sync (2026-12-01, #1298):** after every mix, upload it as `media/<ep>-mix-vN.m4a` (kit PUT, feed key)
+  and `PUT /api/studio-desk` `{ action: "mix", mix: { episode, title, render, dur, step, audio, env, tracks: [{ id,
+  label, kind: voice|music|sfx|room|other, clips: [{at, len, label}], env?, audio? }] } }` (envs are dBFS every `step`
+  s; a track's own `audio` file lets the board play his curves live). Before each render, read `mixes` from `GET`
+  (read key): per track `gain`, `mute`, `pts` ([s, dB] relative to the render) and `volume`, an ffmpeg expression for
+  `volume='…':eval=frame` on that track's bus. When `waiting` is true, apply them, then send the new mix with
+  `applied: <sent>`. Keep track ids stable (`voice`, `music`, `sfx`, `room`) so his curves carry over.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

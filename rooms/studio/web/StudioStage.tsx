@@ -58,7 +58,19 @@ export function StudioStage({ view, children, onReady, onFrame, onAway }: { view
               if (!t) return;
               t.style.setProperty("--gx", `${Math.round(x)}px`);
               t.style.setProperty("--gy", `${Math.round(y)}px`);
-              t.classList.toggle("is-away", !on);
+              // A label that would run off the edge or over the page's head or numbers stays hidden: the writer's
+              // desk's ran under the Director's line on a laptop (#1306).
+              let clear = on;
+              if (clear) {
+                const r = t.getBoundingClientRect();
+                const box = el.getBoundingClientRect();
+                const hits = (q: string) => {
+                  const o = (el.closest(".st-stage") ?? el).querySelector(q)?.getBoundingClientRect();
+                  return !!o && o.width > 0 && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top;
+                };
+                clear = r.left >= box.left + 4 && r.right <= box.right - 4 && !hits(".st-head") && !hits(".st-stats");
+              }
+              t.classList.toggle("is-away", !clear);
             },
           });
         })

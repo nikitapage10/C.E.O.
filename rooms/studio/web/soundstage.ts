@@ -1685,6 +1685,10 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   let camSet = false;
   let focused: ScreenId | null = null;
   let focusShift = 0;
+  // Room kept clear over a dollied-in screen for the monitors' nav (top: 14px + one 44px row + a gap), and under it for
+  // the Talk and Ask Skippy buttons in the corner.
+  const FOCUS_TOP = 76;
+  const FOCUS_FOOT = 56;
   const draw = (dt: number) => {
     TT += dt * (reduce ? 0.12 : 1);
     edgeU.t.value = reduce ? 0 : TT;
@@ -1731,11 +1735,16 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
       const p = screenPose[focused];
       const fov = (cam.fov * Math.PI) / 180;
       const room = 1 - focusShift;
-      const dist = Math.max((p.h * 1.08) / 2 / Math.tan(fov / 2), (p.w * 1.06) / 2 / Math.tan(fov / 2) / (cam.aspect * room));
+      // The monitors' nav sits over the top of the view and the dock's buttons over its foot (#1306): the screen fits
+      // the band between them, so neither covers its title row or its last buttons.
+      const top = Math.min(FOCUS_TOP, h * 0.2);
+      const foot = Math.min(FOCUS_FOOT, h * 0.08);
+      const band = Math.max(1, h - top - foot) / h;
+      const dist = Math.max((p.h * 1.04) / 2 / Math.tan(fov / 2) / band, (p.w * 1.04) / 2 / Math.tan(fov / 2) / (cam.aspect * room));
       wantPos.copy(p.at).addScaledVector(p.normal, dist);
       wantLook.copy(p.at);
       offX = -w * focusShift * 0.5;
-      offY = 0;
+      offY = -(top - foot) / 2;
     }
     const ck = reduce ? 1 : 1 - Math.exp(-dt * 5);
     if (!camSet) {

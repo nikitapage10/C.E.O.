@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Keeper } from "@ceo/desk/rooms/parts.tsx";
 import "@ceo/desk/rooms/rooms.css";
@@ -86,7 +86,13 @@ const FLAT_TABS: { id: ScreenId; t: string }[] = [
 const PHONE_TABS = FLAT_TABS.filter((s) => s.id !== "ref" && s.id !== "publish");
 const isVideo = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
 const isPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
-const REF_SHIFT = 0.38;
+/** The share of the view the docked player takes at the edit screen's left: just what a 9:16 cut needs at this height,
+ * so the edit screen keeps the rest and its text stays readable (#1306). */
+const refShift = () => {
+  if (typeof window === "undefined") return 0.38;
+  const tall = Math.max(200, window.innerHeight - 60 - 76 - 20 - 28);
+  return Math.max(0.22, Math.min(0.38, ((tall * 9) / 16 + 56) / Math.max(1, window.innerWidth)));
+};
 
 export function Studio() {
   const auth = useDeskAuth((s) => s.auth.status);
@@ -220,10 +226,21 @@ export function Studio() {
     api.setVideo(media && isVideo(media) ? vEl : null, marks);
   }, [api, media, marks, vEl]);
 
+  const [shift, setShift] = useState(refShift);
+  useEffect(() => {
+    const on = () => setShift(refShift());
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
   useEffect(() => {
     if (!api || phone) return;
-    api.focus(focused, focused === "edit" && refOn ? REF_SHIFT : 0);
-  }, [api, phone, focused, refOn]);
+    api.focus(focused, focused === "edit" && refOn ? shift : 0);
+  }, [api, phone, focused, refOn, shift]);
+  // The docked player belongs to the edit screen: going to another monitor puts it away (it kept covering the mix
+  // board and the analytics corner, #1306). The cut keeps playing for the reference and publish monitors.
+  useEffect(() => {
+    if (focused && focused !== "edit") setRefOn(false);
+  }, [focused]);
 
   useEffect(() => {
     if (!focused) return;
@@ -476,7 +493,7 @@ export function Studio() {
           </nav>
         )}
 
-        <div ref={dock} className="st-ref" data-on={(refOn && !flat) || undefined} aria-hidden={!refOn || undefined}>
+        <div ref={dock} className="st-ref" data-on={(refOn && !flat) || undefined} aria-hidden={!refOn || undefined} style={{ "--st-ref-w": `${(shift * 100).toFixed(1)}%` } as CSSProperties}>
           {!phone && <video ref={videoRef} className="st-ref-v" src={play} crossOrigin="anonymous" playsInline preload="metadata" onClick={player.toggle} />}
           {refOn && !flat && <p className="st-ref-k">Program · v{cur?.v ?? "–"}</p>}
         </div>

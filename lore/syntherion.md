@@ -955,6 +955,13 @@ chapter's takes side by side on a big monitor and the pitches on a smaller one b
 is kept in his own words, however many rounds Folio writes after it. Folio says the takes are "options"; Arc calls them
 "four minutes, five ways".
 
+Across the stage, on the right, stands the **mix board** (#1298), the writer's desk's mirror on a blue-grey rug: a long
+console with a sloped bank of sixteen channel strips (cream fader caps, a gold one for the master, a row of small
+meters), a pair of studio monitors on stands toed in to the chair, headphones on the corner, and the chapter's tracks on
+a big monitor behind it: the voice, the music, the effects and the room tone laid out on a timeline, each with a fader
+and a volume curve Nikita can draw. Arc keeps the board because a cut is half sound. The Director rides the master
+fader "for feeling" and has been asked, twice, to stop.
+
 The Studio went live (#1227) with a real series: a guide to getting by at the end of the world, told through a small
 hero and his shambling horde. Each episode passes four sign-offs on the edit desk's screens (the pitch, the voice and
 mix, the cut, the post), and the Director's tally lamp burns red while a stage is being made. The Director calls the

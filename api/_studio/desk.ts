@@ -40,6 +40,9 @@
  *   PUT  /api/studio-desk { action: "script" | "doc" }, POST { action: "writers" | "script-…" }: the Writer's Desk
  *                                                                       (#1297), in ./script.ts; the read key's GET
  *                                                                       carries each script's picks and Mix.
+ *   PUT  /api/studio-desk { action: "mix" }, POST { action: "mixes" | "mix-…" }: the Mix Board (#1298), in ./mix.ts;
+ *                                                                       the read key's GET carries each chapter's
+ *                                                                       curves as `mixes`.
  *
  * Drafts are his alone: the read key never sees a note until Send notes, so the Director waits for the whole batch.
  *
@@ -64,6 +67,7 @@ import { isMediaName, STUDIO_KIT_PATH } from "./kit.js";
 import { isSiteHost } from "../_site/hosts.js";
 import { readSocial, type Social } from "./stats.js";
 import { isWritersAction, readWriters, scriptsForThread, writersPost, writersPut } from "./script.js";
+import { isMixAction, mixesForThread, mixPost, mixPut, readMixes } from "./mix.js";
 
 export { readSocial };
 export type { CommentLine, PostStat, Profile, Social } from "./stats.js";
@@ -399,8 +403,8 @@ export async function deskGet(request: Request, deps: StudioDeskDeps): Promise<R
   if (new URL(request.url).search !== "") return json({ error: "bad-request" }, 400);
   if (!deps.blob) return json({ error: "not-set-up" }, 503);
   if (roomKeyOf(request, deps.env) === "log") {
-    const [st, w] = await Promise.all([readState(deps.blob), readWriters(deps.blob)]);
-    return json({ ideas: st.ideas, episodes: st.episodes, notes: st.notes.filter(isSent).slice(-120), approvals: st.approvals.slice(-60), youtube: st.youtube.slice(-30), carousels: st.carousels.slice(-30), scripts: scriptsForThread(w) });
+    const [st, w, m] = await Promise.all([readState(deps.blob), readWriters(deps.blob), readMixes(deps.blob)]);
+    return json({ ideas: st.ideas, episodes: st.episodes, notes: st.notes.filter(isSent).slice(-120), approvals: st.approvals.slice(-60), youtube: st.youtube.slice(-30), carousels: st.carousels.slice(-30), scripts: scriptsForThread(w), mixes: mixesForThread(m) });
   }
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
@@ -431,6 +435,13 @@ export async function deskPost(request: Request, deps: StudioDeskDeps): Promise<
   if (isWritersAction(b.action)) {
     const got = await writersPost(blob, b, now);
     if (got.status === 200 && b.action !== "writers") console.log(`studio: ${String(b.action)} on the Writer's Desk`);
+    return reply(got.body, got.status);
+  }
+
+  // The Mix Board (#1298): each chapter's tracks, and his faders and curves for the next render.
+  if (isMixAction(b.action)) {
+    const got = await mixPost(blob, b, now);
+    if (got.status === 200 && b.action !== "mixes") console.log(`studio: ${String(b.action)} on the Mix Board`);
     return reply(got.body, got.status);
   }
 
@@ -610,7 +621,11 @@ export async function deskPut(request: Request, deps: StudioDeskDeps): Promise<R
   } catch {
     return json({ error: "bad-request" }, 400);
   }
-  if (b.action !== "script" && b.action !== "doc" && raw.length > BODY_MAX) return json({ error: "too-big" }, 413);
+  if (b.action !== "script" && b.action !== "doc" && b.action !== "mix" && raw.length > BODY_MAX) return json({ error: "too-big" }, 413);
+  if (b.action === "mix") {
+    const got = await mixPut(deps.blob, b, deps.zernio.now);
+    return json(got.body, got.status);
+  }
   if (b.action === "script" || b.action === "doc") {
     const got = await writersPut(deps.blob, b, deps.zernio.now);
     return json(got.body, got.status);

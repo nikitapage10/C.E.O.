@@ -14,6 +14,8 @@ import "./studio.css";
 
 // The Writer's Desk loads when it's first opened, so the Studio's first load stays as it was (#1297).
 const Writers = lazy(() => import("./Writers.tsx").then((m) => ({ default: m.Writers })));
+// The Mix Board too (#1298).
+const MixBoard = lazy(() => import("./MixBoard.tsx").then((m) => ({ default: m.MixBoard })));
 
 /**
  * The Studio (#311; the edit suite on a sound stage, #828; live as the zombie guide's desk, #1227; a review suite,
@@ -32,7 +34,8 @@ const Writers = lazy(() => import("./Writers.tsx").then((m) => ({ default: m.Wri
  */
 
 /** The Studio's areas, each with its own monitors (Nikita, 2026-12-01): the writer's desk (the script and the pitches,
- * #1297) and the edit desk (the cut and the feed). The Mix Board and the analytics corner join this list when built. */
+ * #1297), the edit desk (the cut and the feed) and the mix board (the tracks' volumes on a timeline, #1298). The
+ * analytics corner joins this list when built. */
 const AREAS: { id: string; t: string; screens: { id: ScreenId; t: string }[] }[] = [
   {
     id: "writers",
@@ -50,6 +53,11 @@ const AREAS: { id: string; t: string; screens: { id: ScreenId; t: string }[] }[]
       { id: "stats", t: "Feed" },
     ],
   },
+  {
+    id: "mix",
+    t: "Mix board",
+    screens: [{ id: "mix", t: "Mix" }],
+  },
 ];
 const SCREENS = AREAS.flatMap((a) => a.screens);
 const areaOf = (id: ScreenId) => AREAS.find((a) => a.screens.some((s) => s.id === id))!;
@@ -57,6 +65,7 @@ const areaOf = (id: ScreenId) => AREAS.find((a) => a.screens.some((s) => s.id ==
 const FLAT_TABS: { id: ScreenId; t: string }[] = [
   { id: "edit", t: "Edit" },
   { id: "writers", t: "Writer's desk" },
+  { id: "mix", t: "Mix board" },
   { id: "stats", t: "Feed" },
 ];
 const isVideo = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
@@ -282,10 +291,13 @@ export function Studio() {
   // the way down so a focused button is never pressed by it as well.
   const toggleRef = useRef(player.toggle);
   toggleRef.current = player.toggle;
+  // On the mix board, Space plays the mix instead (#1298).
+  const onMixRef = useRef(false);
+  onMixRef.current = (flat ? flatTab : focused) === "mix";
   useEffect(() => {
     if (!media) return;
     const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
-    const isSpace = (e: KeyboardEvent) => (e.code === "Space" || e.key === " ") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !typing(e.target);
+    const isSpace = (e: KeyboardEvent) => (e.code === "Space" || e.key === " ") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !typing(e.target) && !onMixRef.current;
     const down = (e: KeyboardEvent) => {
       if (!isSpace(e)) return;
       e.preventDefault();
@@ -317,6 +329,12 @@ export function Studio() {
       return (
         <Suspense fallback={<p className="sx-gate">Opening the writer's desk…</p>}>
           <Writers phone={phone} ideas={flat ? <PitchScreen desk={desk} episodes={episodes} openEp={openEp} run={run} busy={busy} /> : undefined} />
+        </Suspense>
+      );
+    if (id === "mix")
+      return (
+        <Suspense fallback={<p className="sx-gate">Opening the mix board…</p>}>
+          <MixBoard phone={phone} active={flat ? flatTab === "mix" : focused === "mix"} />
         </Suspense>
       );
     if (id === "stats")

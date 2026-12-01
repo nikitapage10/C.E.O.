@@ -127,6 +127,8 @@ export const ROOM_QUIPS: Record<RoomId, string[]> = {
     "Notes come in one batch. Nobody touches the cut until the C.E.O. says that's all of them.",
     "Five takes of every line on the writer's desk. He picks one. Folio mourns the other four.",
     "A locked line is locked. Don't make me ask Counsel.exe.",
+    "Ride the music down under the radio. Down. Further. Thank you.",
+    "The mix board keeps his curves. Every render takes them in, or Arc hears about it.",
   ],
   breakroom: [
     "Coffee machine said 'no' again.",

@@ -99,11 +99,11 @@ export interface StudioOpts {
 
 /** The working screens: the edit suite in the middle with the numbers at its right (#1229), and the Writer's Desk off
  * to the left of the stage (#1297): the script on its big monitor, the pitches beside it. */
-export type ScreenId = "edit" | "pitch" | "stats" | "writers";
+export type ScreenId = "edit" | "pitch" | "stats" | "writers" | "mix";
 /** Each screen's page, in CSS pixels; the screen's world size is this scaled down. */
 /** How much sharper than its CSS size each screen's page is drawn (see `monitor`). */
 const PAGE_ZOOM = 2;
-export const SCREEN_CSS: Record<ScreenId, { w: number; h: number }> = { edit: { w: 1280, h: 660 }, pitch: { w: 900, h: 610 }, stats: { w: 900, h: 610 }, writers: { w: 1280, h: 800 } };
+export const SCREEN_CSS: Record<ScreenId, { w: number; h: number }> = { edit: { w: 1280, h: 660 }, pitch: { w: 900, h: 610 }, stats: { w: 900, h: 610 }, writers: { w: 1280, h: 800 }, mix: { w: 1280, h: 800 } };
 
 export interface Soundstage {
   set: (view: StudioView) => void;
@@ -474,7 +474,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     // turned to face the suite. Clear of the cyc (x within CYC_W / 2 from z 0.6 back) and of the desk's monitors.
     const floorProp = (file: string, h: number, x: number, z: number, amp = 0.012) => prop(file, h, x, 0, z, Math.atan2(-x, 16 - z), false, amp);
     floorProp("hero", 1.9, -3.9, 1.6);
-    floorProp("horde-c", 1.75, 4.7, 3.2);
+    floorProp("horde-c", 1.75, 3.5, 1.1);
     floorProp("horde-a", 2.1, -7.3, -1.2);
     floorProp("horde-b", 2.2, 7.4, -1.8);
     floorProp("horde-a", 2.3, -7.9, -5.2);
@@ -724,6 +724,8 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   const DESK_Z = 5.35;
   /** The writer's desk (#1297): where it stands and which way it faces (toward the suite). */
   const WRITER = { x: -5.7, z: 4.6, yaw: 0.85 };
+  /** The mix board (#1298): the writer's desk's mirror, off the stage's right, facing the suite. */
+  const MIXER = { x: 5.1, z: 4.0, yaw: -0.85 };
   const DESK_Y = 0.78;
   const walnutTex = (() => {
     const c = document.createElement("canvas");
@@ -909,6 +911,91 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     monitor(2.3, 1.44, big.x, 1.74, big.z, WRITER.yaw, -0.04, "writers");
     const side = at(-2.0, 0.0);
     monitor(1.25, 0.85, side.x, 1.5, side.z, WRITER.yaw + 0.42, -0.04, "pitch");
+  }
+
+  // ---- the mix board (#1298) ---------------------------------------------------------------------------------------
+  // Its own corner off the stage's right, the writer's desk's mirror (Nikita, 2026-12-01: "a mix board for sound…
+  // where I could actually change volumes… and see a timeline on the volumes"): a long console with a sloped bank of
+  // channel strips (faders, knobs, a meter each), the tracks' timeline on a big monitor behind it, and a pair of
+  // studio monitors on stands at its ends.
+  {
+    const at = (lx: number, lz: number) => ({ x: MIXER.x + lx * Math.cos(MIXER.yaw) + lz * Math.sin(MIXER.yaw), z: MIXER.z - lx * Math.sin(MIXER.yaw) + lz * Math.cos(MIXER.yaw) });
+    const g = new Group();
+    g.position.set(MIXER.x, 0, MIXER.z);
+    g.rotation.y = MIXER.yaw;
+    scene.add(g);
+    const top = solid(mesh(new BoxGeometry(4.5, 0.08, 1.2), walnut));
+    top.position.set(0.45, DESK_Y, 0.05);
+    g.add(skin(top, 0.38));
+    const edge = mesh(new BoxGeometry(4.52, 0.02, 0.02), brass);
+    edge.position.set(0.45, DESK_Y - 0.03, 0.66);
+    g.add(edge);
+    // A closed base, a console rather than a table.
+    const base = solid(mesh(new BoxGeometry(4.3, DESK_Y - 0.06, 1.0), black));
+    base.position.set(0.45, (DESK_Y - 0.06) / 2, 0.0);
+    g.add(base);
+    // The console: a sloped bank of channel strips toward the chair.
+    const bank = new Group();
+    bank.position.set(0.45, DESK_Y + 0.1, 0.25);
+    bank.rotation.x = 0.2;
+    g.add(bank);
+    const plate = solid(mesh(new BoxGeometry(3.3, 0.09, 0.62), keep(new MeshStandardMaterial({ color: 0x17181d, metalness: 0.55, roughness: 0.4 }))));
+    bank.add(skin(plate, 0.4));
+    const STRIPS = 16;
+    const slotMat = keep(new MeshStandardMaterial({ color: 0x050506, roughness: 0.8 }));
+    const capMat = keep(new MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.45 }));
+    const capGold = keep(new MeshStandardMaterial({ color: 0xc9a85c, metalness: 0.6, roughness: 0.35 }));
+    const knobMat = keep(new MeshStandardMaterial({ color: 0x2a2b31, metalness: 0.3, roughness: 0.5 }));
+    for (let k = 0; k < STRIPS; k++) {
+      const x = -1.5 + (k * 3.0) / (STRIPS - 1);
+      const master = k === STRIPS - 1;
+      const slot = mesh(new BoxGeometry(0.018, 0.006, 0.26), slotMat);
+      slot.position.set(x, 0.048, 0.13);
+      bank.add(slot);
+      const cap = solid(mesh(new BoxGeometry(0.07, 0.035, 0.04), master ? capGold : capMat), false);
+      cap.position.set(x, 0.065, 0.13 + Math.sin(k * 1.9) * 0.08);
+      bank.add(cap);
+      for (let j = 0; j < 3; j++) {
+        const knob = mesh(new CylinderGeometry(0.022, 0.025, 0.03, 12), knobMat);
+        knob.position.set(x, 0.06, -0.08 - j * 0.07);
+        bank.add(knob);
+      }
+      const meter = glow(master ? 0xffd27a : 0x7fe39a, 0.05, 0.7);
+      meter.scale.set(0.02, 0.03 + 0.05 * Math.abs(Math.sin(k * 2.3 + 0.4)), 1);
+      meter.position.set(x + 0.05, 0.07, -0.12);
+      bank.add(meter);
+    }
+    // Two studio monitors on stands, one at each end, toed in to the chair.
+    const cab = keep(new MeshStandardMaterial({ color: 0x141418, roughness: 0.55 }));
+    const cone = keep(new MeshStandardMaterial({ color: 0x2b2b30, metalness: 0.2, roughness: 0.6 }));
+    for (const [lx, toe] of [[-2.25, 0.3], [3.15, -0.3]] as const) {
+      const sp = new Group();
+      sp.position.set(lx, 0, -0.2);
+      sp.rotation.y = toe;
+      g.add(sp);
+      sp.add(rod(new Vector3(0, 0, 0), new Vector3(0, 1.05, 0), 0.025, metal));
+      const box = solid(mesh(new BoxGeometry(0.3, 0.46, 0.3), cab));
+      box.position.set(0, 1.3, 0);
+      sp.add(box);
+      for (const [y, r] of [[1.38, 0.1], [1.18, 0.04]] as const) {
+        const c = mesh(new CylinderGeometry(r, r, 0.02, 20), cone);
+        c.rotation.x = Math.PI / 2;
+        c.position.set(0, y, 0.155);
+        sp.add(c);
+      }
+    }
+    // Headphones on the console's corner.
+    const band = mesh(new TorusGeometry(0.09, 0.012, 8, 20, Math.PI), cab);
+    band.position.set(2.35, DESK_Y + 0.15, 0.3);
+    band.rotation.y = 0.4;
+    g.add(band);
+    const rug = mesh(new PlaneGeometry(5.4, 2.6), keep(new MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.95 })));
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0.45, 0.006, 0.6);
+    rug.receiveShadow = true;
+    g.add(rug);
+    const big = at(0.45, -0.35);
+    monitor(2.3, 1.44, big.x, 1.86, big.z, MIXER.yaw, -0.04, "mix");
   }
   // On the desk: keyboard, a jog-and-shuttle controller, a mouse, two speakers.
   {
@@ -1443,6 +1530,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     ["stage", new Vector3(0, 0.26 + FRAME_H + 0.55, -3.95)],
     ["camera", new Vector3(1.9, 2.05, 0.4)],
     ["writers", new Vector3(WRITER.x - 0.1, 2.75, WRITER.z - 0.1)],
+    ["mixer", new Vector3(MIXER.x + 0.1, 2.85, MIXER.z - 0.1)],
   ];
   const placed = new Map<string, string>();
   const tmpV = new Vector3();

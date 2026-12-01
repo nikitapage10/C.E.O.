@@ -76,7 +76,7 @@ Private story details (character names, the arc's secrets) stay in those files a
   replaced, retired or chapter-only), never from an old chapter folder. `pipeline/img.py` checks every image as it is
   made (`CUT=hand|puppet|prop|closeup|opaque`) and regenerates flagged ones. Milo and June are glove puppets, never
   on a stick: prompt them whole down to a soft hem with the puppeteer's dark-sleeved forearm leaving the bottom
-  (`CUT=hand`); Myshka, Juniper, the horde and props may be on a thin rod (`CUT=puppet`). In shots every base stays
+  (`CUT=hand`); in puppet-show scenes Myshka, Juniper, the horde and props may be on a thin rod (`CUT=puppet`); pop-up book pieces never get a stick (float or a folded-paper tab, `CUT=prop`). In shots every base stays
   hidden and shows only occasionally and subtly (Nikita 2026-12-01 23:45Z; the first remakes put Milo and June on
   rods and had to be redone, so read the cast's nature before prompting). Add new pieces with `pipeline/library_add.py` after a
   chapter posts. Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse

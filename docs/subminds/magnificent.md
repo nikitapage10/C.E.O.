@@ -47,6 +47,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   duplicates, drops shipped items from "Open work", keeps each file short, promotes cross-cutting lessons into
   OVERVIEW.md (removing them from the room files), flags contradictions, ships one docs PR, reports here and resolves.
   He posts one short line to Nikita on what changed, or nothing if nothing did.
+- **Thread cleanup, same weekly pass** (Nikita, 2026-12-01: "I really only have at the top only the subminds"): he
+  lists the project's threads (`list_threads`) and looks at every open thread that isn't a submind thread. One that
+  has clearly finished (its work shipped or answered, nothing owed by anyone) he asks the coordinator to resolve. For
+  any that is unclear, he asks Nikita in one line, naming each thread with a link. Submind threads ("Skippy, the
+  <job>") are never resolved or touched.
 
 ## What runs as a unit thread
 

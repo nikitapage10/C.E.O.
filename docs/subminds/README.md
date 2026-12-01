@@ -87,6 +87,8 @@ so his thread doesn't become the new bloated one. He keeps the big picture inste
   size, promotes cross-cutting lessons into OVERVIEW.md (and removes them from the room files), and flags anything
   that contradicts a newer rule. He runs the pass in its own unit thread, ships it as one docs PR, and posts one short
   line on what changed.
+- **Thread cleanup** in the same pass: open threads that aren't subminds and have clearly finished are resolved (through
+  the coordinator); unclear ones get a one-line question to Nikita. Submind threads are never touched.
 
 ## Keeping the subminds easy to find
 

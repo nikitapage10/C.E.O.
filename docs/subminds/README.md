@@ -41,10 +41,11 @@ with `message_coordinator`, attaching Nikita's message when he asked for it, and
 - the title, named for the unit ("Ch 12: GPS and phone tracking", "Kitchen: phone layout 3");
 - "read `docs/subminds/<submind>.md` first, then the unit's own files" (the chapter folder, the issue);
 - what done looks like and where the result goes (the Desk, a PR, a file path);
-- "report back to `Skippy, the <job>` with `message_thread` when done, with the result and any new rule Nikita set".
+- "before you finish, feed what you learned back into the rule set (step 4b), then report back to `Skippy, the <job>`
+  with `message_thread`: the result and what you added".
 
-The unit thread does the work, files its foundry issue and Trails when it is code, reports back, and is resolved when
-the unit ships. A unit that needs Nikita (a review, a pick) talks to him in its own thread and links back.
+The unit thread does the work, files its foundry issue and Trails when it is code, then **closes the loop** (step 4)
+and reports back, and is resolved when the unit ships. A unit that needs Nikita (a review, a pick) talks to him in its own thread and links back.
 
 **3. Small asks stay in the submind thread.** A quick answer, a one-line decision or a status read doesn't need a new
 thread. The rule of thumb: if it will take more than a few turns or produce files, it is a unit.
@@ -53,6 +54,18 @@ thread. The rule of thumb: if it will take more than a few turns or produce file
 it writes it into the rule set (or the room's production rules) in the same turn: a dated line, newest wins. A private
 detail goes to project memory instead, with a pointer in the rule set. Thread history is never the only record of
 anything.
+
+**4b. Closing a unit feeds the rule set** (Nikita, 2026-12-01: "all the subsequent work should feed back into the
+rule set and context"). Before a unit thread reports back and resolves, it does this, every time:
+
+- adds to the submind's rule set every new rule, preference, fix or lesson Nikita gave or the work taught (a dated
+  line; newest wins), and updates "Where things live" and "Open work";
+- for the Studio, adds the same to `PRODUCTION-RULES.md` (and the Tone doc's changelog for script picks);
+- puts anything private in project memory, with a pointer from the rule set;
+- names, in its report to the submind thread, exactly what it added, so the submind can check it.
+
+A unit that ends with nothing to add says so in its report. The submind checks the additions when the report lands and
+fixes anything wrong or too long.
 
 **5. Keep it short.** A rule set stays under about 8 KB. "Open work" lists only what is live now; shipped items drop
 off (the issue and git history keep them). When a section grows, move the detail into a room doc and link it.

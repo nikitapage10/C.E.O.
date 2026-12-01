@@ -47,8 +47,10 @@ Private story details (character names, the arc's secrets) stay in those files a
 **Each chapter is a unit thread,** named "Ch <N>: <topic>". The Director asks the coordinator for it once the
 chapter's takes are picked (or when its build should start), with a brief that says: read this file,
 `PRODUCTION-RULES.md`, `SCHEDULE.md` (that chapter's row), the Tone doc and `ep<N>/`; build, review and post per the
-rules; put every stage on the Studio Desk; report back to "Skippy, the Director" with the result and any rule Nikita
-set. The chapter thread resolves once the chapter is posted.
+rules; put every stage on the Studio Desk. Before it finishes, it feeds back everything the chapter taught (Nikita's notes,
+review misses, fixes, new techniques he liked or rejected) into `PRODUCTION-RULES.md`, the Tone doc's reference scripts
+and changelog, `SCHEDULE.md` and this file, as dated lines (README.md, step 4b); then it reports back to "Skippy, the
+Director" with the result and exactly what it added. The chapter thread resolves once the chapter is posted.
 
 **Carousels** can run as one unit thread per week. **Scripts and takes pages** for a run of chapters can be one unit
 thread ("Ch 12 to 16 scripts").

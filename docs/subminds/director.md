@@ -71,6 +71,14 @@ Private story details (character names, the arc's secrets) stay in those files a
   420-450 words with one flagged cut candidate, since unpicked chapters build from the default take. Scene rows name
   where the reveal, mystery hint, mascot and radio line sit. Mascots are original, never a real brand's. Older rule
   wording about atomic-age or Fallout palettes is superseded by the dystopian, section-palette and faded-paper rules.
+- **Art library and cut-off check (2026-12-01, #1318):** reused cast, horde, fx and stamps come only from
+  `studio/zombie-guide/library/` (`library.json`, checked pieces; `catalog.json` sorts every past image as library,
+  replaced, retired or chapter-only), never from an old chapter folder. `pipeline/img.py` checks every image as it is
+  made (`CUT=puppet|prop|closeup|opaque`) and regenerates flagged ones; prompt puppets as whole figures on a short rod
+  with a rounded knob and a clear margin on all four sides. Add new pieces with `pipeline/library_add.py` after a
+  chapter posts. Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse
+  copied files with no check; the check now runs at creation and again at library entry. Reuse ramps up to the plan's
+  target by Ch 20; milestone chapters (20, 30, 40...) may make up to 250 new pieces.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

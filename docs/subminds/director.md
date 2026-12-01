@@ -79,6 +79,17 @@ Private story details (character names, the arc's secrets) stay in those files a
   chapter posts. Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse
   copied files with no check; the check now runs at creation and again at library entry. Reuse ramps up to the plan's
   target by Ch 20; milestone chapters (20, 30, 40...) may make up to 250 new pieces.
+- **Quality kit (2026-12-01, #1320):** every chapter from Ch 13 runs the shared checks in
+  `studio/zombie-guide/pipeline/quality/` in place (README there has the stage-by-stage commands): repeat check and
+  claims sheet at script stage, style lock + character-sheet reference + gloss and on-model checks at image creation
+  (`TYPE=`, `CAST=` on `img.py`), contact shadows and one grade per world scene, reading time of every sign and title,
+  foley/ambience stem and music-bed check at the mix, a fresh-eyes reviewer (video + rulebook only) as one of the
+  reviews, and the delivery-file check before posting. Every result lands in the chapter's notes ledger
+  (`ledger.py report epN vN`); a severe note failed or unchecked means the cut is not clean. A new note from Nikita gets
+  a ledger row the same day. Layered Milo (`lpup`) is for front-facing close and medium shots only; full sprites stay
+  for big poses. Lesson: the first fresh-eyes run on the posted Ch 11 found five misses the in-thread reviews had passed
+  (floating ranger, buried bed, blank sign, cut-off cards, ending without its disaster): reviewers who built the cut
+  read it as intended, so one review always comes from an agent that has only the video and the rules.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 

@@ -38,7 +38,7 @@ function setup(fetcher?: typeof fetch) {
   const pending: Promise<unknown>[] = [];
   const fake: typeof fetch = async (input, init) => {
     const url = String(input);
-    calls.push({ url, body: JSON.parse(String(init?.body)), key: new Headers(init?.headers).get("xi-api-key") });
+    calls.push({ url, body: init?.body instanceof FormData ? Object.fromEntries([...init.body.keys()].map((k) => [k, true])) : JSON.parse(String(init?.body)), key: new Headers(init?.headers).get("xi-api-key") });
     if (url.includes("with-timestamps")) {
       return new Response(JSON.stringify({ audio_base64: "QUJD", alignment: { characters: ["H", "i"], character_start_times_seconds: [0, 0.1], character_end_times_seconds: [0.1, 0.2] } }));
     }
@@ -134,5 +134,35 @@ describe("The Studio's voice settings (#1219)", () => {
     await post({ mode: "tts", text: "Quick now.", speed: 1.15, stability: 0.3, style: 0.7 });
     await Promise.all(pending);
     expect((calls[0]!.body as { voice_settings: Record<string, unknown> }).voice_settings).toMatchObject({ speed: 1.15, stability: 0.3, style: 0.7 });
+  });
+});
+
+describe("The Studio's voice changer and isolation (#1330)", () => {
+  it("reads the clip shapes", () => {
+    expect(parseJob({ mode: "sts", media: "ep14-jingle-p1.mp3", voice: "JoYo65swyP8hH6fVMeTO" })).toEqual({ mode: "sts", media: "ep14-jingle-p1.mp3", voice: "JoYo65swyP8hH6fVMeTO" });
+    expect(parseJob({ mode: "sts", media: "../secret.mp3", voice: "JoYo65swyP8hH6fVMeTO" })).toBeNull();
+    expect(parseJob({ mode: "sts", media: "a.mp3" })).toBeNull();
+    expect(parseJob({ mode: "isolate", media: "ep14-jingle.mp3" })).toEqual({ mode: "isolate", media: "ep14-jingle.mp3" });
+    expect(parseJob({ mode: "isolate", media: "ep14-jingle.mp3", voice: "x" })).toBeNull();
+  });
+
+  it("sends a kit clip to the voice changer and hands back MP3", async () => {
+    const { post, calls, pending, blob } = setup();
+    await blob.put("studio/kit/media/ep14-jingle-p1.mp3", new Uint8Array([9, 9, 9]), { contentType: "audio/mpeg", addRandomSuffix: false, allowOverwrite: true });
+    const { id } = (await (await post({ mode: "sts", media: "ep14-jingle-p1.mp3", voice: "JoYo65swyP8hH6fVMeTO" })).json()) as { id: string };
+    await Promise.all(pending);
+    expect(calls[0]!.url).toContain("/v1/speech-to-speech/JoYo65swyP8hH6fVMeTO");
+    expect(calls[0]!.body).toEqual({ audio: true, model_id: true });
+    expect(calls[0]!.key).toBe(ELEVEN.key);
+    const out = (await (await post({ fetch: id })).json()) as { audio_base64: string };
+    expect(out.audio_base64).toBe(Buffer.from([1, 2, 3]).toString("base64"));
+  });
+
+  it("fails cleanly when the clip isn't in the kit", async () => {
+    const { post, pending, calls } = setup();
+    const { id } = (await (await post({ mode: "isolate", media: "missing.mp3" })).json()) as { id: string };
+    await Promise.all(pending);
+    expect(calls).toHaveLength(0);
+    expect(await (await post({ fetch: id })).json()).toEqual({ status: "failed", error: "no-clip" });
   });
 });

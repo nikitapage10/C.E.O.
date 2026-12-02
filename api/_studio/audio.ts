@@ -6,6 +6,11 @@
  *   POST /api/studio-audio { mode: "tts", text, voice?, speed?, stability?, style? } → { id, status: "working" } (202)
  *   POST /api/studio-audio { mode: "music", prompt, length_ms }        → the same; length 10 s to 3 minutes
  *   POST /api/studio-audio { mode: "sfx", text, duration_seconds? }    → the same; 0.5 to 30 seconds
+ *   POST /api/studio-audio { mode: "sts", media, voice }               → the same; ElevenLabs speech-to-speech (voice
+ *        changer) on a clip already uploaded to the kit (`studio/kit/media/<media>`, mp3/m4a/wav, <= 20 MB), keeping its
+ *        timing and melody. Ch 14's sung jingle: one good take re-voiced phrase by phrase into four singers (#1330).
+ *   POST /api/studio-audio { mode: "isolate", media }                  → the same; ElevenLabs voice isolation (vocals out
+ *        of a mix) on a kit clip.
  *   POST /api/studio-audio { fetch: "<id>" }                           → { status: "working" } (202),
  *        { status: "done", mime: "audio/mpeg", audio_base64, alignment? } (200), { status: "failed", error } (502),
  *        or { error: "gone" } (404)
@@ -29,6 +34,7 @@ import { roomKeyOf } from "../_site/roomkeys.js";
 import { waitUntil } from "../_waitUntil.js";
 import { ELEVEN_MODEL, elevenFromEnv, type ElevenConfig } from "../_world/story.js";
 import { readJson, updateJson } from "../_haven/json.js";
+import { isMediaName } from "./kit.js";
 
 export { STUDIO_AUDIO_PATH } from "../_site/roomkeys.js";
 /** How long a finished result can still be fetched. */
@@ -39,6 +45,9 @@ export const MUSIC_MIN_MS = 10_000;
 export const MUSIC_MAX_MS = 180_000;
 export const SFX_MIN_S = 0.5;
 export const SFX_MAX_S = 30;
+/** The largest kit clip a voice-changer or isolation job will send to ElevenLabs. */
+export const CLIP_MAX = 20 * 1024 * 1024;
+const STS_MODEL = "eleven_multilingual_sts_v2";
 const API = "https://api.elevenlabs.io/v1";
 const FORMAT = "mp3_44100_128";
 const ID = /^[A-Za-z0-9_-]{16}$/;
@@ -50,7 +59,9 @@ export const TTS_RANGES = { speed: [0.7, 1.2], stability: [0, 1], style: [0, 1] 
 export type AudioJob =
   | { mode: "tts"; text: string; voice?: string; speed?: number; stability?: number; style?: number }
   | { mode: "music"; prompt: string; length_ms: number }
-  | { mode: "sfx"; text: string; duration_seconds?: number };
+  | { mode: "sfx"; text: string; duration_seconds?: number }
+  | { mode: "sts"; media: string; voice: string }
+  | { mode: "isolate"; media: string };
 
 export interface Alignment {
   characters: string[];
@@ -106,6 +117,10 @@ export function parseJob(body: unknown): AudioJob | null {
     const ms = b.length_ms;
     return typeof ms === "number" && Number.isInteger(ms) && ms >= MUSIC_MIN_MS && ms <= MUSIC_MAX_MS ? { mode: "music", prompt: b.prompt, length_ms: ms } : null;
   }
+  if (b.mode === "sts" && only("mode", "media", "voice") && isMediaName(b.media) && typeof b.voice === "string" && VOICE.test(b.voice)) {
+    return { mode: "sts", media: b.media, voice: b.voice };
+  }
+  if (b.mode === "isolate" && only("mode", "media") && isMediaName(b.media)) return { mode: "isolate", media: b.media };
   if (b.mode === "sfx" && only("mode", "text", "duration_seconds") && isText(b.text, PROMPT_MAX)) {
     const d = b.duration_seconds;
     if (d === undefined) return { mode: "sfx", text: b.text };
@@ -117,7 +132,27 @@ export function parseJob(body: unknown): AudioJob | null {
 const base64 = (buf: ArrayBuffer) => Buffer.from(buf).toString("base64");
 
 /** One ElevenLabs call. The key goes only in the header, never in a URL, a log or an error. */
-export async function makeAudio(job: AudioJob, eleven: ElevenConfig, fetcher: typeof fetch): Promise<Stored> {
+/** A kit clip's bytes, or null when it is missing or too big. */
+async function clip(blob: BlobBackend | null, name: string): Promise<ArrayBuffer | null> {
+  const got = blob ? await blob.get(`studio/kit/media/${name}`) : null;
+  if (!got) return null;
+  const buf = await new Response(got.stream).arrayBuffer();
+  return buf.byteLength > 0 && buf.byteLength <= CLIP_MAX ? buf : null;
+}
+
+export async function makeAudio(job: AudioJob, eleven: ElevenConfig, fetcher: typeof fetch, blob: BlobBackend | null = null): Promise<Stored> {
+  if (job.mode === "sts" || job.mode === "isolate") {
+    const bytes = await clip(blob, job.media);
+    if (!bytes) return { status: "failed", at: 0, error: "no-clip" };
+    const form = new FormData();
+    form.append("audio", new Blob([bytes]), job.media);
+    if (job.mode === "sts") form.append("model_id", STS_MODEL);
+    const url = job.mode === "sts" ? `${API}/speech-to-speech/${encodeURIComponent(job.voice)}?output_format=${FORMAT}` : `${API}/audio-isolation`;
+    const r = await fetcher(url, { method: "POST", headers: { "xi-api-key": eleven.key }, body: form, signal: AbortSignal.timeout(300_000) });
+    if (!r.ok) return { status: "failed", at: 0, error: `elevenlabs-${r.status}` };
+    const out = await r.arrayBuffer();
+    return out.byteLength ? { status: "done", at: 0, mime: "audio/mpeg", audio_base64: base64(out) } : { status: "failed", at: 0, error: "no-audio" };
+  }
   const headers = { "Content-Type": "application/json", "xi-api-key": eleven.key };
   const signal = AbortSignal.timeout(300_000);
   let res: Response;
@@ -193,7 +228,7 @@ export async function studioAudio(request: Request, deps: StudioAudioDeps): Prom
   const at = deps.now;
   await save(blob, id, { status: "working", at });
   await track(blob, id, at).catch(() => undefined);
-  const work = makeAudio(job, deps.eleven, deps.fetcher ?? fetch)
+  const work = makeAudio(job, deps.eleven, deps.fetcher ?? fetch, blob)
     .catch(() => ({ status: "failed", at: 0, error: "elevenlabs-down" }) as Stored)
     .then((done) => save(blob, id, { ...done, at }))
     .catch(() => undefined);

@@ -120,6 +120,11 @@ Private story details (character names, the arc's secrets) stay in those files a
   `PRODUCTION-RULES.md` §11 "Carousel lessons".
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
+- **No approval cards for renders** (Nikita, 2026-12-02): a unit thread never calls `start_remote_control` itself,
+  because every new thread's ask puts a folder-approval card in front of Nikita. It sends the job (the quickjob link
+  and what to report back) to the Director thread with `message_thread`; the Director hands it to its own standing,
+  already-approved Remote Control session as `start_remote_control` instructions and relays the session's report back
+  to the unit thread. Carousels and takes runs do the same. Never ask Nikita to allow a render.
 
 ## The working pattern for the Studio
 

@@ -35,7 +35,8 @@ Private story details (character names, the arc's secrets) stay in those files a
   Fable only if a review asks for a whole new sequence).
 - **Review loop (2026-12-01):** up to 4 reviews, each an in-depth pass over the whole cut (no narrowing); a
   fresh-eyes reviewer is one of them on every version that passes the PC preflight, and the automatic checks run on
-  every version. Quality wins over cost (§5, §14).
+  every version. Quality wins over cost (§5, §14). The 4 is a HARD cap per chapter (Nikita 2026-12-02): deep reviews only on the
+  storyboard and v1-v2; past the cap only the free PC checks, then post the best version, unless Nikita asks for more.
 - **Clean by v2 (Nikita 2026-12-02):** Ch 12 took 8 versions; from Ch 13 the big problems are solved in v1-v2. Build from
   the latest fixed engine, run the full PC preflight, rule ledger and storyboard before the first render, and make the
   first review the full in-depth one. Captions stay horizontally centered (narrow symmetrically to clear the buttons).

@@ -36,6 +36,9 @@ Private story details (character names, the arc's secrets) stay in those files a
 - **Review loop (2026-12-01):** up to 4 reviews, each an in-depth pass over the whole cut (no narrowing); a
   fresh-eyes reviewer is one of them on every version that passes the PC preflight, and the automatic checks run on
   every version. Quality wins over cost (§5, §14).
+- **Clean by v2 (Nikita 2026-12-02):** Ch 12 took 8 versions; from Ch 13 the big problems are solved in v1-v2. Build from
+  the latest fixed engine, run the full PC preflight, rule ledger and storyboard before the first render, and make the
+  first review the full in-depth one. Captions stay horizontally centered (narrow symmetrically to clear the buttons).
 - **Puppets and camera (Nikita's Ch 12 v6 notes, 2026-12-01, PRODUCTION-RULES §14):** every base (forearm or rod)
   is hidden by default, with at most 2-3 brief deliberate moments a chapter; a walk down the road shows nothing below
   the hem. No orphan lines or detached poles (a sign or bullhorn that lost its pole becomes a wall pop-up or paper

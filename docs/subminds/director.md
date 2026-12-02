@@ -113,6 +113,13 @@ Private story details (character names, the arc's secrets) stay in those files a
   reach the PC only in a full ep12f tree; verify with an md5 of the changed piece. Covers can be built from a full-res
   engine still (`run.cjs stills`) plus type. Desk episode stages accept only ready/done/waiting/approved, and the Mix
   Board PUT needs a non-empty `render`.
+- **Ch 12 close-out lessons (2026-12-02, v6-v10, posted v10 at 17:06Z):** run the plot check at the storyboard and
+  in review 1; late plot add-ons (v8-v9 hands, cameos, clifftop June, a cabin) failed and v10 had to simplify, so a
+  plot problem found late is cut or simplified, never patched. Set up an ending interruption early and cut from the
+  book back to the road to show it. Rebuild covers from the final cut's frame and check them against the puppet
+  rules (the v5 cover showed June's feet). Never hold the posting slot in a background process in the container: a
+  restart killed the timed script and the post went 6 minutes late; schedule a `send_later` for the slot instead
+  (`POSTING.md`, "Slot timing").
 - **Carousel c11-12 lessons (2026-12-02):** carousels build from `carousels/c11-12/build.py`. A posted chapter's
   pieces may exist only on the render PC, so carousel art comes from frames of the chapter's `deliver.mp4` (cropped
   above the caption band) plus `library/scenery`; skip frames that spoil a coming name reveal, blur any with readable

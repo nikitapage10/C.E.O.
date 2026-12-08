@@ -128,6 +128,14 @@ Private story details (character names, the arc's secrets) stay in those files a
   above the caption band) plus `library/scenery`; skip frames that spoil a coming name reveal, blur any with readable
   text, keep Milo's and June's hem off the slide (`hem_cut`), and stand small figures on a visible ridge. Details in
   `rules/carousels.md` "Carousel lessons".
+- **Ch 16 lessons (posted 2026-12-08, v4, 2 of 4 reviews):** run the PC's own `precheck.cjs` (and `cutcheck.py` on every
+  show piece) locally before queueing: local `checks.sh` missed 8 cropped depth rows and 5 edge bands that the PC refused.
+  The queue can hang after a render on the Desktop handoff sync with no report; when a slot is close, send the job to the
+  "Run PC renders" thread to run by hand. Caption-free cover stills come from an engine copy with `captions.json` set to
+  `[]`. The Desk's YouTube call returns `uploading`; the video ID appears later in the Desk state's `youtube` list (GET
+  `studio-desk`), so read it there before POSTING step 8. Nikita's v1 notes for every build: split body parts are real
+  alpha cutouts (no square patches), no hem/sleeve/stick ends showing, handwriting drawn stroke by stroke, and depth rows
+  spread out in real 3D space the camera travels through.
 - **Rulebook split (Nikita 2026-12-08 09:20Z):** builders carried the whole ~15k-word rulebook through 100+ steps. Now every
   brief (Fable, fix and review agents, script) names `RULES-CORE.md` + `LOOK-CANON.md` to read in full plus only the
   topic files for its step: Fable = look-and-art + book-and-staging; script = script; fixes/reviews = checks-and-render +

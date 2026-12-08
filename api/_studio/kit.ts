@@ -38,6 +38,14 @@ const PREFIX = "studio/kit/";
 /** One request's body: under the Functions host's 100 MB cap. Bigger packs go up in parts. */
 export const PART_MAX = 95 * 1024 * 1024;
 const TTL_MAX = 2 * 24 * 3600;
+/**
+ * The render PC's standing links (2026-12-08): a Windows task on the PC polls its job queue and writes its status with
+ * no chat session. Only these two exact paths may be signed for up to 30 days: reading the queue (which itself holds
+ * only short-lived signed job links) and writing the PC's status file. Every enqueue re-signs them, so they roll.
+ */
+const LONG_TTL_MAX = 30 * 24 * 3600;
+const LONG_LINKS: Record<string, "GET" | "PUT"> = { "queue/pc.json": "GET", "out/pc-status.json": "PUT" };
+const ttlMax = (method: string, p: string) => (LONG_LINKS[p] === method ? LONG_TTL_MAX : TTL_MAX);
 const PATH = /^(?!.*\.\.)(?!\/)[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+){0,8}$/;
 
 export const isKitPath = (p: unknown): p is string => typeof p === "string" && p.length <= 200 && PATH.test(p);
@@ -78,7 +86,7 @@ export function kitSigned(request: Request, env: Env, now: number): boolean {
   const p = url.searchParams.get("p") ?? "";
   const e = Number(url.searchParams.get("e"));
   const s = url.searchParams.get("s") ?? "";
-  if (!isKitPath(p) || !Number.isInteger(e) || e * 1000 < now || e * 1000 > now + TTL_MAX * 1000 + 60_000) return false;
+  if (!isKitPath(p) || !Number.isInteger(e) || e * 1000 < now || e * 1000 > now + ttlMax(method, p) * 1000 + 60_000) return false;
   if (method === "PUT" && !p.startsWith("out/")) return false;
   const want = Buffer.from(kitSig(method, p, e, key));
   const got = Buffer.from(s);
@@ -253,7 +261,7 @@ export async function kitPost(request: Request, deps: KitDeps): Promise<Response
   const method = b.method === "PUT" ? "PUT" : b.method === "GET" ? "GET" : null;
   const paths = b.paths;
   const ttl = b.ttl === undefined ? 24 * 3600 : b.ttl;
-  if (!method || !Array.isArray(paths) || paths.length === 0 || paths.length > 400 || !paths.every(isKitPath) || typeof ttl !== "number" || ttl < 60 || ttl > TTL_MAX) return json({ error: "bad-request" }, 400);
+  if (!method || !Array.isArray(paths) || paths.length === 0 || paths.length > 400 || !paths.every(isKitPath) || typeof ttl !== "number" || ttl < 60 || !paths.every((p) => ttl <= ttlMax(method, p))) return json({ error: "bad-request" }, 400);
   if (method === "PUT" && !paths.every((p) => p.startsWith("out/"))) return json({ error: "bad-request" }, 400);
   const exp = Math.floor(deps.now / 1000) + Math.floor(ttl);
   const origin = deps.origin ?? url.origin;

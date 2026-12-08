@@ -68,6 +68,26 @@ describe("the Studio's render kit (#1235)", () => {
     expect(decide(forged, { state, keys: null, env, now: NOW }).allow).toBe(false);
   });
 
+  it("signs only the render PC's queue read and status write for up to 30 days (2026-12-08)", async () => {
+    const d = deps();
+    const ask = (method: string, paths: string[], ttl: number) =>
+      kitPost(new Request(URL_, { method: "POST", headers: { Authorization: `Bearer ${FEED}` }, body: JSON.stringify({ method, paths, ttl }) }), d);
+    const month = 30 * 24 * 3600;
+    expect((await ask("GET", ["queue/pc.json", "a.js"], month)).status).toBe(400);
+    expect((await ask("PUT", ["queue/pc.json"], month)).status).toBe(400);
+    expect((await ask("GET", ["out/pc-status.json"], month)).status).toBe(400);
+    expect((await ask("GET", ["queue/pc.json"], month + 3600)).status).toBe(400);
+    const { urls } = await (await ask("GET", ["queue/pc.json"], month)).json();
+    d.blob.files.set("studio/kit/queue/pc.json", new TextEncoder().encode("{}"));
+    expect(kitSigned(new Request(urls["queue/pc.json"]), env, NOW + 29 * 24 * 3600 * 1000)).toBe(true);
+    expect((await kitGet(new Request(urls["queue/pc.json"]), d)).status).toBe(200);
+    const put = (await (await ask("PUT", ["out/pc-status.json"], month)).json()).urls["out/pc-status.json"];
+    expect(kitSigned(new Request(put, { method: "PUT", body: "{}" }), env, NOW)).toBe(true);
+    const exp = Math.floor(NOW / 1000) + month;
+    const forgedLong = new Request(`${URL_}?p=a.js&e=${exp}&s=${kitSig("GET", "a.js", exp, env.FOUNDRY_DESK_KEY)}`);
+    expect(kitSigned(forgedLong, env, NOW)).toBe(false);
+  });
+
   it("joins a cut's upload parts into one review file, feed key only (#1243)", async () => {
     const d = deps();
     d.blob.join = async (path, sources, _ct) => {

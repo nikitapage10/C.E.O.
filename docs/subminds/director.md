@@ -133,6 +133,11 @@ Private story details (character names, the arc's secrets) stay in those files a
   topic files for its step: Fable = look-and-art + book-and-staging; script = script; fixes/reviews = checks-and-render +
   review-checklist + the file of what they fix; posting = posting + covers. The fresh-eyes bundle gets all of it. New notes
   go into one topic file, dated; the core stays under ~2,000 words.
+- **Look master (Nikita 2026-12-08 09:17Z):** pop-ups, camera and pacing regressed after Ch 12 (ORBIT truck, camera
+  parked on the far page, bare near page, faster folds, warped head rigs, 97 s of book with no world shot in Ch 16).
+  Every chapter now builds on `studio/zombie-guide/master/` and its brief links `studio/zombie-guide/LOOK-CANON.md`
+  with "read in full" (it wins on look/camera/engine). Briefs never set a minutes target, never say "hand off as soon
+  as it plays", and never replace the rules with a short list. Audit: `master/REGRESSIONS.md`.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 - **Fresh agent per round** (Nikita, 2026-12-08): every fix round and visual review runs in a FRESH Opus subagent (a background

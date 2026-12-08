@@ -127,8 +127,9 @@ Private story details (character names, the arc's secrets) stay in those files a
   `PRODUCTION-RULES.md` §11 "Carousel lessons".
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
-- **Fresh agent per round** (Nikita, 2026-12-08): every fix round and visual review runs in a FRESH Opus subagent
-  with a brief under ~20k tokens, one agent per round, never reused. The chapter thread only dispatches, ships and
+- **Fresh agent per round** (Nikita, 2026-12-08): every fix round and visual review runs in a FRESH Opus subagent (a background
+  Agent-tool subagent inside the chapter thread, NEVER a new thread) with a brief under ~20k tokens, one agent per
+  round, never reused. The chapter thread only dispatches, ships and
   relays; it avoids image reads and long logs and logs each agent's usage in `tokenomics.md`. Why: Ch 17 v1 used ~1.4M
   Opus input tokens with zero reviews from re-reading its own context over ~130 steps. Full text: `PRODUCTION-RULES.md`
   "Usage cuts".

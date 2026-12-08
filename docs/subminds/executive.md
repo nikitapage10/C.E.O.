@@ -20,7 +20,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 ## Where things live
 
-- Code: `rooms/spire`, `api/_paypal`. The Studio's growth notes: PRODUCTION-RULES §15 in the project files.
+- Code: `rooms/spire`, `api/_paypal`. The Studio's growth notes: `studio/zombie-guide/rules/growth.md` in the project files.
 
 ## What runs as a unit thread
 

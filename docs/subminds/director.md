@@ -17,7 +17,10 @@ production rules are **not** here: they live in the project files (below) and ar
 
 | File | What it holds |
 | --- | --- |
-| `PRODUCTION-RULES.md` | Every production rule (show, script, sound, art, camera, captions, posting, review checklist §14, growth §15). Synced to the pinned Rulebook page. |
+| `RULES-CORE.md` | The core rules (~2,000 words: look and feel, story and continuity, voice and tone, hard don'ts, how the work runs). Every builder reads it IN FULL. |
+| `LOOK-CANON.md` | The Ch 12 look, camera and engine master with reference frames (Nikita 2026-12-08). Every builder reads it IN FULL; it wins on look and engine detail. |
+| `rules/*.md` | Topic files (script, audio, look-and-art, book-and-staging, checks-and-render, review-checklist, usage, covers, posting, carousels, growth, gallery), each read only by the step that needs it; `rules/MAPPING.md` maps the old sections. |
+| `PRODUCTION-RULES.md` | Now only the index of the above (split 2026-12-08, Nikita approved). The pre-split file is kept as `PRODUCTION-RULES-pre-split-2026-12-08.md`. The whole set is synced to the pinned Rulebook page and the Writer's Desk with `tools/rulebook-sync.py page\|desk`. |
 | `SCHEDULE.md` | Story arc, current phase table, name reveals, daily news check, topic backlog, finished phases. Synced to the pinned Standing Schedule page. |
 | `TOPIC-BACKLOG.md`, `series-bible.md`, `roadmap.md` | Topics, the world and the plan. |
 | `ep<N>/` | One folder per chapter: script, picks, takes data, audio, renders, review notes. |
@@ -25,7 +28,7 @@ production rules are **not** here: they live in the project files (below) and ar
 
 Private story details (character names, the arc's secrets) stay in those files and project memory, never in the repo.
 
-## Standing rules (short form; PRODUCTION-RULES wins on any detail)
+## Standing rules (short form; the rules files win on any detail)
 
 - **Cadence:** one chapter a day at 10 AM Mountain, one bridge carousel a day at 6 PM Mountain (IG and TikTok, no
   music). Chapters run 1 to 3 minutes.
@@ -40,7 +43,7 @@ Private story details (character names, the arc's secrets) stay in those files a
 - **Clean by v2 (Nikita 2026-12-02):** Ch 12 took 8 versions; from Ch 13 the big problems are solved in v1-v2. Build from
   the latest fixed engine, run the full PC preflight, rule ledger and storyboard before the first render, and make the
   first review the full in-depth one. Captions stay horizontally centered (narrow symmetrically to clear the buttons).
-- **Puppets and camera (Nikita's Ch 12 v6 notes, 2026-12-01, PRODUCTION-RULES §14):** every base (forearm or rod)
+- **Puppets and camera (Nikita's Ch 12 v6 notes, 2026-12-01, rules/review-checklist.md):** every base (forearm or rod)
   is hidden by default, with at most 2-3 brief deliberate moments a chapter; a walk down the road shows nothing below
   the hem. No orphan lines or detached poles (a sign or bullhorn that lost its pole becomes a wall pop-up or paper
   fold); every sign fits its topic. The camera travels through each spread, the book stays locked still, and the
@@ -52,7 +55,7 @@ Private story details (character names, the arc's secrets) stay in those files a
 - **Writer's Desk sync (2026-12-01, #1297):** script takes live on the Studio Writer's Desk, not on artifact pages
   (old takes pages retire). Push each takes round with `PUT /api/studio-desk` (feed key, `action: "script"`, same shape
   as `script-takes-v*.json`), and push `rules`, `backlog` or `schedule` as `action: "doc"` after every edit of those
-  files. Read Nikita's picks, locks, rewrite asks and notes with `GET` (read key). Exact shape: `PRODUCTION-RULES.md`.
+  files. Read Nikita's picks, locks, rewrite asks and notes with `GET` (read key). Exact shape: `rules/script.md` ("Writer's Desk sync"); the rules doc is pushed with `tools/rulebook-sync.py desk`.
 - **Mix Board sync (2026-12-01, #1298):** after every mix, upload it as `media/<ep>-mix-vN.m4a` (kit PUT, feed key)
   and `PUT /api/studio-desk` `{ action: "mix", mix: { episode, title, render, dur, step, audio, env, tracks: [{ id,
   label, kind: voice|music|sfx|room|other, clips: [{at, len, label}], env?, audio? }] } }` (envs are dBFS every `step`
@@ -124,16 +127,21 @@ Private story details (character names, the arc's secrets) stay in those files a
   pieces may exist only on the render PC, so carousel art comes from frames of the chapter's `deliver.mp4` (cropped
   above the caption band) plus `library/scenery`; skip frames that spoil a coming name reveal, blur any with readable
   text, keep Milo's and June's hem off the slide (`hem_cut`), and stand small figures on a visible ridge. Details in
-  `PRODUCTION-RULES.md` §11 "Carousel lessons".
+  `rules/carousels.md` "Carousel lessons".
+- **Rulebook split (Nikita 2026-12-08 09:20Z):** builders carried the whole ~15k-word rulebook through 100+ steps. Now every
+  brief (Fable, fix and review agents, script) names `RULES-CORE.md` + `LOOK-CANON.md` to read in full plus only the
+  topic files for its step: Fable = look-and-art + book-and-staging; script = script; fixes/reviews = checks-and-render +
+  review-checklist + the file of what they fix; posting = posting + covers. The fresh-eyes bundle gets all of it. New notes
+  go into one topic file, dated; the core stays under ~2,000 words.
 - **Renders** run on Nikita's PC (RTX 3090); full renders go to Azure storage, 720p copies to the project folder
   (the folder is near its 10 GB cap).
 - **Fresh agent per round** (Nikita, 2026-12-08): every fix round and visual review runs in a FRESH Opus subagent (a background
   Agent-tool subagent inside the chapter thread, NEVER a new thread) with a brief under ~20k tokens, one agent per
   round, never reused. The chapter thread only dispatches, ships and
   relays; it avoids image reads and long logs and logs each agent's usage in `tokenomics.md`. Why: Ch 17 v1 used ~1.4M
-  Opus input tokens with zero reviews from re-reading its own context over ~130 steps. Full text: `PRODUCTION-RULES.md`
+  Opus input tokens with zero reviews from re-reading its own context over ~130 steps. Full text: `rules/usage.md`
   "Usage cuts".
-- **No approval cards for renders** (Nikita, 2026-12-02): a unit thread never calls `start_remote_control` itself,
+- **No approval cards for renders** (Nikita, 2026-12-02; routing UPDATED 2026-12-08 by the usage cuts in `rules/usage.md`: routine renders go to the PC's Studio Render Queue task via `pipeline/pcq.py`, chapter threads queue and read their own reports, and Remote Control starts only from the quiet "Run PC renders" thread, never from a thread Nikita chats in; the older routing below applies only until the queue is confirmed working): a unit thread never calls `start_remote_control` itself,
   because every new thread's ask puts a folder-approval card in front of Nikita. It sends the job (the quickjob link
   and what to report back) to the Director thread with `message_thread`; the Director hands it to its own standing,
   already-approved Remote Control session as `start_remote_control` instructions and relays the session's report back
@@ -143,9 +151,10 @@ Private story details (character names, the arc's secrets) stay in those files a
 
 **Each chapter is a unit thread,** named "Ch <N>: <topic>". The Director asks the coordinator for it once the
 chapter's takes are picked (or when its build should start), with a brief that says: read this file,
-`PRODUCTION-RULES.md`, `SCHEDULE.md` (that chapter's row), the Tone doc and `ep<N>/`; build, review and post per the
+`RULES-CORE.md` and `LOOK-CANON.md` in full, then only the `rules/*.md` topic files each step needs (the index in
+`PRODUCTION-RULES.md` says which), `SCHEDULE.md` (that chapter's row), the Tone doc and `ep<N>/`; build, review and post per the
 rules; put every stage on the Studio Desk. Before it finishes, it feeds back everything the chapter taught (Nikita's notes,
-review misses, fixes, new techniques he liked or rejected) into `PRODUCTION-RULES.md`, the Tone doc's reference scripts
+review misses, fixes, new techniques he liked or rejected) into the one `rules/*.md` topic file each belongs to (and `RULES-CORE.md` if it is core), the Tone doc's reference scripts
 and changelog, `SCHEDULE.md` and this file, as dated lines (README.md, step 4b); then it reports back to "Skippy, the
 Director" with the result and exactly what it added. The chapter thread resolves once the chapter is posted.
 

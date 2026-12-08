@@ -62,7 +62,7 @@ rule set and context"). Before a unit thread reports back and resolves, it does 
 
 - adds to the submind's rule set every new rule, preference, fix or lesson Nikita gave or the work taught (a dated
   line; newest wins), and updates "Where things live" and "Open work";
-- for the Studio, adds the same to `PRODUCTION-RULES.md` (and the Tone doc's changelog for script picks);
+- for the Studio, adds the same to the one `rules/*.md` topic file it belongs to (and `RULES-CORE.md` if it is core; and the Tone doc's changelog for script picks);
 - puts anything private in project memory, with a pointer from the rule set;
 - names, in its report to the submind thread, exactly what it added, so the submind can check it.
 
@@ -105,7 +105,7 @@ A thread can't be pinned from inside the project. What keeps the submind threads
 | Change | Where it goes |
 | --- | --- |
 | A standing rule for one room | That submind's rule set (dated) |
-| A Studio production rule | `studio/zombie-guide/PRODUCTION-RULES.md` in the project files (the Director's rule set links it) |
+| A Studio production rule | `studio/zombie-guide/rules/<topic>.md` (or `RULES-CORE.md` if core) in the project files; `PRODUCTION-RULES.md` is the index (the Director's rule set links it) |
 | A rule for every thread | `CLAUDE.md` or the right doc (`FOUNDRY.md`, `SKIPPY.md`, `ROOMS.md`) |
 | Anything private | Project memory, with a pointer from the rule set |
 | What's being built | The foundry issue and its Trail |

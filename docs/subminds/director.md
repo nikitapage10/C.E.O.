@@ -128,6 +128,8 @@ Private story details (character names, the arc's secrets) stay in those files a
   above the caption band) plus `library/scenery`; skip frames that spoil a coming name reveal, blur any with readable
   text, keep Milo's and June's hem off the slide (`hem_cut`), and stand small figures on a visible ridge. Details in
   `rules/carousels.md` "Carousel lessons".
+- **Carousel c16-17 (2026-12-09):** missed its 6 PM slot while the scheduled tasks were off; built and posted on Nikita's
+  ask. Template is now `carousels/c16-17/build.py` + `post.py`; frames from a studio-kit signed `media/` link with `&dl=1`.
 - **Ch 16 lessons (posted 2026-12-08, v4, 2 of 4 reviews):** run the PC's own `precheck.cjs` (and `cutcheck.py` on every
   show piece) locally before queueing: local `checks.sh` missed 8 cropped depth rows and 5 edge bands that the PC refused.
   The queue can hang after a render on the Desktop handoff sync with no report; when a slot is close, send the job to the

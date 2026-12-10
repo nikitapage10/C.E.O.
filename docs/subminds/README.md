@@ -75,6 +75,25 @@ off (the issue and git history keep them). When a section grows, move the detail
 **6. On every wake, read the rule set first.** Before acting, a submind or unit thread reads its rule set, then only
 the newest messages it needs. It doesn't page back through old history unless a rule set points there.
 
+## Stay responsive (every thread, Nikita 2026-12-10)
+
+A thread that is running a step can't see or answer new messages until that step returns. On Dec 9-10 the Ch 18
+chapter thread ran each fix round as one 1 to 1.5 hour step, so Nikita's notes and follow-ups sat unanswered for up to
+two hours, and two container restarts killed the work midway without anyone telling him. The restarts come from the
+hosting platform and can't be prevented; only their cost can be cut. So, in every submind and unit thread:
+
+- **Answer within about 5 minutes.** Reply to (or react to) every message from Nikita before starting or continuing
+  anything long.
+- **No foreground step over ~10 minutes.** An Agent-tool call blocks the thread until it returns: launch long agents in
+  background mode when the tool offers it and end the turn; otherwise cut the work into chunks of ~10 minutes or less,
+  one per step. Long shell work (builds, renders, uploads, CI waits) uses Bash `run_in_background` with a log file;
+  never a foreground sleep or poll loop.
+- **Checkpoint to disk as you go.** Keep a short `PROGRESS.md` next to the work (done, left, next command) and save
+  edits to the project folder or the repo as they are made, so a restart costs minutes, not hours. Agent briefs say the
+  same.
+- **Say when a restart hits.** After a restart, interrupt or lost step, first tell Nikita what was lost, what survived
+  and the new ETA, then resume from `PROGRESS.md`.
+
 ## The Magnificent's overview and weekly pass
 
 Nikita, 2026-12-01: lessons go **straight** into the room's rule set (step 4b), not through Skippy, the Magnificent,

@@ -162,13 +162,21 @@ Private story details (character names, the arc's secrets) stay in those files a
   already-approved Remote Control session as `start_remote_control` instructions and relays the session's report back
   to the unit thread. Carousels and takes runs do the same. Never ask Nikita to allow a render.
 
+- **Stay reachable (Nikita 2026-12-10, after Ch 18 left his notes unanswered up to two hours):** chapter threads
+  answer him within about 5 minutes; no foreground step runs over ~10 minutes; fix rounds, builds, reviews and renders
+  run in the background or as short chunks that keep `ep<N>f/PROGRESS.md` current; after a container restart the
+  thread tells him what was lost and the new ETA first. Full rule: README.md "Stay responsive" and `rules/usage.md`
+  "Staying responsive". The Director puts this line in every chapter brief and nudges a chapter thread that goes quiet
+  on him for more than 10 minutes.
+
 ## The working pattern for the Studio
 
 **Each chapter is a unit thread,** named "Ch <N>: <topic>". The Director asks the coordinator for it once the
 chapter's takes are picked (or when its build should start), with a brief that says: read this file,
 `RULES-CORE.md` and `LOOK-CANON.md` in full, then only the `rules/*.md` topic files each step needs (the index in
 `PRODUCTION-RULES.md` says which), `SCHEDULE.md` (that chapter's row), the Tone doc and `ep<N>/`; build, review and post per the
-rules; put every stage on the Studio Desk. Before it finishes, it feeds back everything the chapter taught (Nikita's notes,
+rules; put every stage on the Studio Desk; stay reachable (answer Nikita within ~5 minutes, no foreground step over
+~10 minutes, checkpoint to `ep<N>f/PROGRESS.md`). Before it finishes, it feeds back everything the chapter taught (Nikita's notes,
 review misses, fixes, new techniques he liked or rejected) into the one `rules/*.md` topic file each belongs to (and `RULES-CORE.md` if it is core), the Tone doc's reference scripts
 and changelog, `SCHEDULE.md` and this file, as dated lines (README.md, step 4b); then it reports back to "Skippy, the
 Director" with the result and exactly what it added. The chapter thread resolves once the chapter is posted.

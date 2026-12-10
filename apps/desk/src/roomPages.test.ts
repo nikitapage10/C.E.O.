@@ -16,8 +16,10 @@ describe("the Desk's pages from the manifests", () => {
 
   it("keeps the Boiler Room's sub-menu as it was, from its room, and the Haven's tabs have theirs (#871)", () => {
     expect(pageSections("boiler").map((s) => [s.label, s.path])).toEqual([
-      ["Map", "/boiler"],
+      ["Overview", "/boiler"],
+      ["Map", "/boiler/map"],
       ["Controls", "/boiler/controls"],
+      ["Governance", "/boiler/governance"],
       ["Security", "/boiler/security"],
       ["Compliance", "/boiler/compliance"],
       ["Tokenomics", "/boiler/tokenomics"],
@@ -30,6 +32,8 @@ describe("the Desk's pages from the manifests", () => {
       ["Gym", "/haven/gym"],
     ]);
     expect(NAV_ORDER.filter((id) => pageSections(id).length)).toEqual(["haven", "boiler"]);
-    expect(["/boiler", "/boiler/", "/boiler/controls", "/systems/security", "/boiler/compliance/", "/boiler/tokenomics", "/boiler/nope"].map(systemsPageOf)).toEqual(["systems", "systems", "controls", "security", "compliance", "tokenomics", "systems"]);
+    expect(["/boiler", "/boiler/", "/boiler/controls", "/systems/security", "/boiler/compliance/", "/boiler/tokenomics", "/boiler/nope", "/boiler/map", "/boiler/governance"].map((p) => systemsPageOf(p, ""))).toEqual(["overview", "overview", "controls", "security", "compliance", "tokenomics", "overview", "systems", "governance"]);
+    // The Map's old deep links still open it (#1341).
+    expect(systemsPageOf("/boiler", "?room=relay")).toBe("systems");
   });
 });

@@ -77,7 +77,7 @@ const safe = (s: string, fallback: string) => (/[\d@$£€]/.test(s) || s.length
 export function fires(pulses: RoomPulse[], clock: "ok" | "slow" | "down" | "off"): { key: string; room: DeskRoom; title: string; sub: string; href: string }[] {
   const out = pulses.filter((p) => p.state === "down").map((p) => ({ key: `down-${p.id}`, room: p.id as DeskRoom, title: `${p.name}: ${p.status}`, sub: p.report, href: p.href }));
   // A stalled clock already shows as a link down in the Boiler Room; an hour only overdue is said here on its own.
-  if (clock === "slow") out.push({ key: "clock", room: "boiler", title: "An hour of Ilyr is overdue", sub: "The world clock's step is late. The Boiler Room's gauge has the detail.", href: "/boiler" });
+  if (clock === "slow") out.push({ key: "clock", room: "boiler", title: "An hour of Ilyr is overdue", sub: "The world clock's step is late. The Boiler Room's gauge has the detail.", href: "/boiler/map" });
   return out;
 }
 

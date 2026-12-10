@@ -26,7 +26,7 @@ test("Space on a Desk page never scrolls; a hold signed out says to sign in", as
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: false } }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
-  await page.goto(`${BASE}/boiler`);
+  await page.goto(`${BASE}/boiler/map`);
   await expect(page.locator(".vdock__ask")).toBeVisible();
   await page.waitForLoadState("networkidle");
   // Room to scroll, whatever the page's own length.

@@ -4,6 +4,8 @@ import { CompliancePage } from "./CompliancePage.tsx";
 import { SecurityPage } from "./SecurityPage.tsx";
 import { TokenomicsPage } from "./TokenomicsPage.tsx";
 import { Systems } from "./Systems.tsx";
+import { Overview } from "./Overview.tsx";
+import { Governance } from "./Governance.tsx";
 import { systemsPageOf } from "./SystemsNav.tsx";
 import "./sx.css";
 import "./boiler.css";
@@ -18,5 +20,5 @@ import "./boiler.css";
 
 export function SystemsHub({ now }: { now: number }) {
   const page = systemsPageOf(usePathname());
-  return page === "controls" ? <ControlsPage now={now} /> : page === "security" ? <SecurityPage now={now} /> : page === "compliance" ? <CompliancePage /> : page === "tokenomics" ? <TokenomicsPage now={now} /> : <Systems now={now} />;
+  return page === "overview" ? <Overview now={now} /> : page === "governance" ? <Governance now={now} /> : page === "controls" ? <ControlsPage now={now} /> : page === "security" ? <SecurityPage now={now} /> : page === "compliance" ? <CompliancePage /> : page === "tokenomics" ? <TokenomicsPage now={now} /> : <Systems now={now} />;
 }

@@ -118,7 +118,7 @@ export const PAGES: Record<Page, string> = {
   workshop: "/workshop",
   studio: "/studio",
   // The rooms' old names (#225), in case a reply still uses them.
-  systems: "/boiler",
+  systems: "/boiler/map",
   chronicle: "/archive",
 };
 const ROOMS: readonly Room[] = ["foundry", "spire", "exchange", "green", "relay", "archive", "breakroom", "boiler", "workshop", "studio"];

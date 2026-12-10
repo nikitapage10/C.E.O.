@@ -135,8 +135,11 @@ function EmailCard({ load, status, now, onFlow }: { load: EmailLoad; status: Ema
   );
 }
 
-export function Systems({ now }: { now: number }) {
-  const [open, setOpen] = useState<string | null>(firstOpen);
+/**
+ * Every feed the Boiler Room reads, and the pipe map, room sections and tab counts made from them (#1341: lifted out
+ * of the Map so the Overview reads the very same states). Starts the feeds while a Boiler page is open.
+ */
+export function useBoilerFeeds(now: number) {
   // Polymarket's thread is real (#240): read its odds while this page is open, so the thread shows its true state.
   useEffect(() => startPolymarket(), []);
   useEffect(() => startEmail(), []);
@@ -179,7 +182,6 @@ export function Systems({ now }: { now: number }) {
   const model = systemsModel({ links, foundry: fg, connected, building, clock: { state: cstate, headline }, world, pings, vqa: vqa ? (VQA_STATE[describeRun(vqa).tone] ?? "off") : "off" });
 
   const rows = pipeRows(model.nodes, model.over, model.flows);
-  const row = rows.find((r) => r.id === open) ?? null;
   const hour = reading?.step ?? null;
   const today = world?.recent.filter((e) => new Date(e.at).toDateString() === new Date(now).toDateString()).length ?? 0;
 
@@ -226,6 +228,13 @@ export function Systems({ now }: { now: number }) {
     compliance: { v: `${covered}/${OWASP_LLM.length}`, warn: covered < OWASP_LLM.length },
   };
 
+  return { emailLoad, emailStatus, links, model, rows, hour, today, world, reading, cstate, headline, signedIn, sections, scores, sec, failing, reported, alerts, pipes, jobList, tally };
+}
+
+export function Systems({ now }: { now: number }) {
+  const [open, setOpen] = useState<string | null>(firstOpen);
+  const { emailLoad, emailStatus, model, rows, hour, today, world, reading, cstate, headline, signedIn, sections, scores } = useBoilerFeeds(now);
+  const row = rows.find((r) => r.id === open) ?? null;
   const detail = useRef<HTMLDivElement>(null);
   const openLine = (id: string | null) => setOpen(id);
   useEffect(() => {

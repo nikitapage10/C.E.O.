@@ -80,7 +80,7 @@ async function stub(page: Page, broken: boolean) {
 
 test("the faults are in the pipes: a leak, a shut valve and a late clock, worst first, one Fix each", async ({ page }) => {
   await stub(page, true);
-  await page.goto(`${BASE}/boiler`);
+  await page.goto(`${BASE}/boiler/map`);
   const board = page.locator(".bp");
   await expect(board.locator(".bp-h")).toContainText("2 faults, 1 late in the pipes");
   const panel = board.locator(".bp-panel");
@@ -169,7 +169,7 @@ test("the faults are in the pipes: a leak, a shut valve and a late clock, worst 
 
 test("with every feed healthy, everything is holding", async ({ page }) => {
   await stub(page, false);
-  await page.goto(`${BASE}/boiler`);
+  await page.goto(`${BASE}/boiler/map`);
   await expect(page.locator(".bp .bp-h")).toContainText("everything is holding");
   await expect(page.locator(".bp .bp-title")).toHaveText("Everything is holding.");
 });
@@ -178,7 +178,7 @@ test("on a phone the map sits above the panel", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   await stub(page, true);
-  await page.goto(`${BASE}/boiler`);
+  await page.goto(`${BASE}/boiler/map`);
   const map = page.locator(".bp-map");
   const panel = page.locator(".bp-panel");
   await expect(panel.locator(".bp-title")).toHaveText("Petlibro is down.");

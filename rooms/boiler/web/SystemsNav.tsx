@@ -10,10 +10,13 @@ import { SECTIONS } from "../sections.ts";
  * (`@ceo/engine/web/RoomSections.tsx`) and the Desk names the tab from them. SystemsHub.tsx picks the page.
  */
 
-export type SystemsPage = "systems" | "controls" | "security" | "compliance" | "tokenomics";
+export type SystemsPage = "overview" | "systems" | "controls" | "governance" | "security" | "compliance" | "tokenomics";
 
-export function systemsPageOf(pathname: string): SystemsPage {
-  return sectionOf(SECTIONS, pathname).id as SystemsPage;
+export function systemsPageOf(pathname: string, search = typeof window === "undefined" ? "" : window.location.search): SystemsPage {
+  const id = sectionOf(SECTIONS, pathname).id as SystemsPage;
+  // The Map was the front page until #1341: its old deep links (`/boiler?room=…`, `?pipe=…`) still open it.
+  if (id === "overview" && /[?&](room|pipe)=/.test(search)) return "systems";
+  return id;
 }
 
 /** A tab's count beside its name (the Map's tabs, #732): states and counts only, so it reads the same signed out. */

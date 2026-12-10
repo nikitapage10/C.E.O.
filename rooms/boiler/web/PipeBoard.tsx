@@ -183,7 +183,7 @@ const PipeCard = forwardRef<HTMLDivElement, CardProps>(function PipeCard({ p, ro
   );
 });
 
-export function PipeBoard({ sections, model, now, signedIn, tabs, onOpenRoom }: { sections: RoomSection[]; model: SchemModel; now: number; signedIn: boolean; tabs: ReactNode; onOpenRoom: (room: string) => void }) {
+export function PipeBoard({ sections, model, now, signedIn, tabs, onOpenRoom, bare }: { sections: RoomSection[]; model: SchemModel; now: number; signedIn: boolean; tabs?: ReactNode; onOpenRoom: (room: string) => void; /** Inside Boiler Room 2.0's frame, which carries the title and sections itself. */ bare?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<PipeScene | null>(null);
   const [gl, setGl] = useState<"wait" | "on" | "none">("wait");
@@ -404,10 +404,31 @@ export function PipeBoard({ sections, model, now, signedIn, tabs, onOpenRoom }: 
   );
 
   const n = fault && fault.kind !== "late" ? bad.indexOf(fault) + 1 : 0;
+  // Step through the queue, worst first, flying to each fault's room (#1341).
+  const step = (d: number) => {
+    if (!faults.length) return;
+    const i = fault ? faults.indexOf(fault) : -1;
+    const next = faults[(i + d + faults.length) % faults.length]!;
+    pickFault(next.id);
+    setPin(next.pipe);
+  };
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.key === "]") stepRef.current(1);
+      else if (e.key === "[") stepRef.current(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const cam = (turn: number, zoom: number) => scene.current?.nudge(turn, zoom);
 
   return (
-    <section className="bp" aria-label="The pipes">
-      <div className="bp-top">
+    <section className={`bp${bare ? " is-bare" : ""}`} aria-label="The pipes">
+      {bare ? null : <div className="bp-top">
         <h1 className="bp-h desk__title">
           Boiler Room · <span className={head.ok ? "is-ok" : undefined}>{head.text}</span>
         </h1>
@@ -415,7 +436,7 @@ export function PipeBoard({ sections, model, now, signedIn, tabs, onOpenRoom }: 
           {sections.length} rooms · {counts.ok} of {counts.total} pipes holding pressure{counts.dry ? ` · ${counts.dry} not connected yet` : ""}
         </p>
         {tabs}
-      </div>
+      </div>}
       <nav className="bp-rooms" aria-label="Rooms on the map">
         <button type="button" aria-pressed={focus === null} onClick={() => setFocus(null)}>
           All rooms
@@ -437,6 +458,15 @@ export function PipeBoard({ sections, model, now, signedIn, tabs, onOpenRoom }: 
       <div className={`bp-map is-${gl}${schem && gl === "none" ? " is-schem" : ""}`} ref={host} data-room-run={schem && gl === "on" ? schem.id : undefined}>
         {gl === "none" && !schem ? <p className="bp-nogl">The 3D map needs WebGL. Every fault is still in the panel.</p> : null}
         {schem && gl === "none" ? <RoomSchematic key={schem.id} section={schem} model={model} current={cardId} onHover={schemHover} onPick={schemPick} /> : null}
+        {gl === "on" ? (
+          <div className="bp-cam" role="group" aria-label="Camera">
+            <button type="button" onClick={() => cam(0, 1)} aria-label="Zoom in" title="Zoom in (W)">+</button>
+            <button type="button" onClick={() => cam(0, -1)} aria-label="Zoom out" title="Zoom out (S)">−</button>
+            <button type="button" onClick={() => cam(-1, 0)} aria-label="Turn left" title="Turn left (A)">↺</button>
+            <button type="button" onClick={() => cam(1, 0)} aria-label="Turn right" title="Turn right (D)">↻</button>
+            <button type="button" onClick={() => scene.current?.home()} aria-label="Reset view" title="Reset view">⌂</button>
+          </div>
+        ) : null}
         <div className={`bp-toast${toast ? " is-on" : ""}`} role="status">
           {toast}
         </div>
@@ -485,6 +515,15 @@ export function PipeBoard({ sections, model, now, signedIn, tabs, onOpenRoom }: 
       <aside className="bp-panel" aria-live="polite">
         {fault ? (
           <>
+            {faults.length > 1 ? (
+              <div className="bp-step" role="group" aria-label="Step through faults">
+                <button type="button" onClick={() => step(-1)} title="Previous fault ([)">← Previous</button>
+                <span>
+                  {faults.indexOf(fault) + 1} of {faults.length}
+                </span>
+                <button type="button" onClick={() => step(1)} title="Next fault (])">Next →</button>
+              </div>
+            ) : null}
             <p className={`bp-k is-${fault.kind}`}>
               <b>
                 {fault.kind === "late" ? "Running late" : `Fault ${n} of ${bad.length}`} · {fault.line}

@@ -15,7 +15,7 @@ import { TalkTimings } from "@ceo/desk/TalkTimings.tsx";
 import { AnswerTimes } from "@ceo/desk/AnswerTimes.tsx";
 import { SystemsGraph } from "./SystemsGraph.tsx";
 import { pipeRows, systemsModel, type FlowId, type GState } from "../data/systemsGraph.ts";
-import { SystemsNav, type TabScores } from "./SystemsNav.tsx";
+import type { TabScores } from "./SystemsNav.tsx";
 import { emailLine, linkOf, startEmail, useEmail, type EmailLoad, type EmailStatus } from "../../relay/data/email.ts";
 import { startInvoices } from "../../spire/data/invoices.ts";
 import { startTexts } from "../../relay/data/texts.ts";
@@ -30,8 +30,9 @@ import { actionableAlerts } from "../data/pages.ts";
 import { OWASP_LLM, owaspTally } from "../data/model.ts";
 import { ACCENT, Arrow, RoomDetail } from "./Rack.tsx";
 import { PipeBoard } from "./PipeBoard.tsx";
-import { readPipes } from "../data/pipes.ts";
-import { roomSections } from "../data/rooms.ts";
+import { Shell } from "./b2/Shell.tsx";
+import { pipeHeadline, readPipes } from "../data/pipes.ts";
+import { roomCounts, roomFaults, roomSections } from "../data/rooms.ts";
 import { jobRows } from "@ceo/desk/jobs.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
@@ -248,9 +249,25 @@ export function Systems({ now }: { now: number }) {
   }, [open]);
   const ctone: GState = cstate === "ok" ? "ok" : cstate === "down" ? "bad" : cstate === "slow" ? "run" : "wait";
 
+  const faults = roomFaults(sections);
+  const head = pipeHeadline(faults);
+  const counts = roomCounts(sections);
+
   return (
-    <div className={`systems-page wv-page fl-page bx-page${row ? " is-open" : ""}`} data-room="boiler" style={{ "--fl-accent": ACCENT } as CSSProperties}>
-      <PipeBoard sections={sections} model={model} now={now} signedIn={signedIn} tabs={<SystemsNav scores={scores} className="bp-tabs" />} onOpenRoom={openLine} />
+    <Shell
+      compact
+      wide
+      scores={scores}
+      eyebrow={<>The map · every pipe, live</>}
+      title={head.text}
+      lede={
+        <>
+          {sections.length} rooms, {counts.ok} of {counts.total} pipes holding pressure{counts.dry ? `, ${counts.dry} not connected yet` : ""}. Pick a room to fly in, or step through the faults with <kbd>[</kbd> and <kbd>]</kbd>. WASD turns the view.
+        </>
+      }
+    >
+    <div className={`systems-page wv-page fl-page bx-page b2-mapwrap${row ? " is-open" : ""}`} data-room="boiler" style={{ "--fl-accent": ACCENT } as CSSProperties}>
+      <PipeBoard bare sections={sections} model={model} now={now} signedIn={signedIn} onOpenRoom={openLine} />
 
       <div className="bx-deck">
         <UndoneField className="bx-deck-sig" under={boilerPipes} />
@@ -335,5 +352,6 @@ export function Systems({ now }: { now: number }) {
         </div>
       </div>
     </div>
+    </Shell>
   );
 }

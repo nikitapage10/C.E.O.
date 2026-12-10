@@ -82,7 +82,7 @@ test("the faults are in the pipes: a leak, a shut valve and a late clock, worst 
   await stub(page, true);
   await page.goto(`${BASE}/boiler/map`);
   const board = page.locator(".bp");
-  await expect(board.locator(".bp-h")).toContainText("2 faults, 1 late in the pipes");
+  await expect(page.locator(".b2-h1")).toContainText("2 faults, 1 late in the pipes");
   const panel = board.locator(".bp-panel");
   await expect(panel.locator(".bp-title")).toHaveText("Petlibro is down.");
   // Petlibro has no connect flow: the panel shows the steps instead of a button.
@@ -149,8 +149,8 @@ test("the faults are in the pipes: a leak, a shut valve and a late clock, worst 
   }
   await expect(card.locator("h3")).toHaveText("Petlibro");
   await page.mouse.move(5, 5);
-  // The tabs carry the other four pages.
-  await expect(board.locator(".bp-tabs a")).toHaveText([/^Map/, /^Controls/, /^Security/, /^Compliance/, /^Tokenomics/]);
+  // The left nav carries every Boiler Room page (#1341).
+  await expect(page.locator(".b2-nav .b2-navlink")).toHaveText([/^Overview/, /^Map/, /^Controls/, /^Governance/, /^Security/, /^Compliance/, /^Tokenomics/]);
   // Signed out, nothing private: no money, no addresses.
   await expect(board).not.toContainText("$");
   await expect(board).not.toContainText("@");
@@ -170,7 +170,7 @@ test("the faults are in the pipes: a leak, a shut valve and a late clock, worst 
 test("with every feed healthy, everything is holding", async ({ page }) => {
   await stub(page, false);
   await page.goto(`${BASE}/boiler/map`);
-  await expect(page.locator(".bp .bp-h")).toContainText("everything is holding");
+  await expect(page.locator(".b2-h1")).toContainText("everything is holding");
   await expect(page.locator(".bp .bp-title")).toHaveText("Everything is holding.");
 });
 

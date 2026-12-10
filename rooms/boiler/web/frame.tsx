@@ -1,8 +1,8 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ago } from "@ceo/desk/foundryGraph.ts";
-import { UndoneField } from "@ceo/engine/sigils/UndoneField.tsx";
 import { needsLayout, type Need, type NeedGo } from "../data/pages.ts";
 import "./pages.css";
+import { Shell } from "./b2/Shell.tsx";
 
 /**
  * The frame the Boiler Room's Controls, Security and Compliance pages share (#746): a short head, then the "Needs you"
@@ -34,35 +34,24 @@ export function BoilerFrame({
   children?: ReactNode;
 }) {
   const layout = needsLayout(needs);
+  void tabs; // the sections now live in Boiler Room 2.0's left nav (#1341)
   return (
-    <div className={`bx bx-${page}`} data-room="boiler" data-needs={layout}>
-      <UndoneField className="bx-sig" />
-      <header className="bx-top">
-        <div className="bx-tt">
-          <p className="bx-eyb">
-            <span>Boiler Room</span> · {page[0]!.toUpperCase() + page.slice(1)}
-          </p>
-          <h1 className="bx-h1 desk__title">{title}</h1>
-          {say ? <p className="bx-say">{say}</p> : null}
+    <Shell compact wide eyebrow={<>{page[0]!.toUpperCase() + page.slice(1)}</>} title={title} lede={say}>
+      <div className={`bx bx-${page} b2-bx`} data-room="boiler" data-needs={layout}>
+        <div className="bx-body">
+          {layout === "split" ? (
+            <aside className="bx-needs" aria-label="Needs you">
+              <p className="bx-k">Needs you · {needs.length}</p>
+              {needs.map((n) => (
+                <NeedCard key={n.id} n={n} now={now} onGo={onGo} />
+              ))}
+              <p className="bx-flav">The Pessimist keeps the boiler. He expected this.</p>
+            </aside>
+          ) : null}
+          <div className="bx-main">{children}</div>
         </div>
-        {tabs}
-      </header>
-      <div className="bx-pipe" aria-hidden="true">
-        <i />
       </div>
-      <div className="bx-body">
-        {layout === "split" ? (
-          <aside className="bx-needs" aria-label="Needs you">
-            <p className="bx-k">Needs you · {needs.length}</p>
-            {needs.map((n) => (
-              <NeedCard key={n.id} n={n} now={now} onGo={onGo} />
-            ))}
-            <p className="bx-flav">The Pessimist keeps the boiler. He expected this.</p>
-          </aside>
-        ) : null}
-        <div className="bx-main">{children}</div>
-      </div>
-    </div>
+    </Shell>
   );
 }
 

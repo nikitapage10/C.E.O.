@@ -1149,6 +1149,20 @@ export class PipeScene {
     }
   };
 
+  /** The map's on-screen camera buttons (#1341): turn round the map and dolly in or out within the same bounds WASD keeps. */
+  nudge(turn: number, zoom: number): void {
+    if (turn) this.yawTo = swing(this.yawTo, turn * 0.6, SWIVEL);
+    if (zoom) this.zoomTo = 1 + swing(this.zoomTo - 1, -zoom * 0.35, DOLLY);
+    this.dirty = Math.max(this.dirty, 30);
+  }
+
+  /** Back to the starting view. */
+  home(): void {
+    this.yawTo = 0;
+    this.zoomTo = 1;
+    this.dirty = Math.max(this.dirty, 30);
+  }
+
   /** Whether this view has a station or pipe for a card. */
   has(id: string): boolean {
     return this.byId.has(id);

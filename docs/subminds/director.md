@@ -95,6 +95,7 @@ Private story details (character names, the arc's secrets) stay in those files a
   chapter posts. Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse
   copied files with no check; the check now runs at creation and again at library entry. Reuse ramps up to the plan's
   target by Ch 20; milestone chapters (20, 30, 40...) may make up to 250 new pieces.
+- **Second mix after animation (Nikita 2026-12-10):** build order is script -> mix 1 (voice, pacing) -> animation -> MIX 2 (watch the picture, add and adjust sound effects so they fit the animation: slides, snow, footsteps, folds, scene beds) -> v1 render. Rule in rules/audio.md.
 - **Fewer image calls, more on screen (Nikita 2026-12-10):** every build first writes its art list with each piece marked
   REUSE (from `library/`: sets, props and doodads too, not just cast/horde/fx), SHEET or SOLO. SHEET = small objects only
   (small props, back-row bits, small signs, debris, far trees), 4-9 per transparent sheet with `pipeline/sheet.py` (one

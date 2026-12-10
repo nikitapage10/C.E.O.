@@ -93,6 +93,13 @@ hosting platform and can't be prevented; only their cost can be cut. So, in ever
   same.
 - **Say when a restart hits.** After a restart, interrupt or lost step, first tell Nikita what was lost, what survived
   and the new ETA, then resume from `PROGRESS.md`.
+- **Keep the container light, and leave evidence (restart study, 2026-12-10).** Each thread runs in a 16 GB VM with no
+  swap; running out of memory restarts the worker, and the container's disk (`/tmp`) is gone afterwards. One headless
+  Chromium holding a chapter's art uses ~2.5-3 GB, so no more than 2 browser-based checks at once (Studio:
+  `pipeline/memguard.sh`), heavy renders go to the PC, and nothing lives only in `/tmp`. Studio threads run
+  `pipeline/memlog.sh` in the background so the next restart shows whether memory or the platform caused it
+  (`studio/zombie-guide/restarts/LEDGER.md`). An interrupt from the coordinator also cancels the running step, so
+  checkpoint before long steps either way.
 
 ## The Magnificent's overview and weekly pass
 

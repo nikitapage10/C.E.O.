@@ -95,6 +95,13 @@ Private story details (character names, the arc's secrets) stay in those files a
   chapter posts. Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse
   copied files with no check; the check now runs at creation and again at library entry. Reuse ramps up to the plan's
   target by Ch 20; milestone chapters (20, 30, 40...) may make up to 250 new pieces.
+- **Fewer image calls, more on screen (Nikita 2026-12-10):** every build first writes its art list with each piece marked
+  REUSE (from `library/`: sets, props and doodads too, not just cast/horde/fx), SHEET or SOLO. SHEET = small objects only
+  (small props, back-row bits, small signs, debris, far trees), 4-9 per transparent sheet with `pipeline/sheet.py` (one
+  call, sliced, each piece cut-off and gloss checked). SOLO = pop-ups, cast poses, close-ups, centerpieces, covers: own
+  high-fidelity `img.py` call, never traded for fewer calls. The savings go into MORE small items animated around the
+  scenes. After the chapter posts, its checked pieces go into the library with `library_add.py` (it had not grown since
+  Dec 1; Ch 17 made 209 and Ch 18 146 new images). Ch 19 is the first chapter on this.
 - **Quality kit (2026-12-01, #1320):** every chapter from Ch 13 runs the shared checks in
   `studio/zombie-guide/pipeline/quality/` in place (README there has the stage-by-stage commands): repeat check and
   claims sheet at script stage, style lock + character-sheet reference + gloss and on-model checks at image creation

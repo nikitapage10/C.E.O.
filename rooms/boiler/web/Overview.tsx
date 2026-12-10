@@ -111,7 +111,7 @@ export function Overview({ now }: { now: number }) {
   return (
     <>
       <Shell
-        scores={{ ...scores, systems: { v: `${flowing}/${counted}`, warn: counted > flowing }, governance: { v: String(live.length) }, security: scores.security }}
+        scores={{ ...scores, map: { v: `${flowing}/${counted}`, warn: counted > flowing }, governance: { v: String(live.length) }, security: scores.security }}
         eyebrow={
           <>
             Executive briefing · <span className="b2-mono">{timeWord(now)}</span>

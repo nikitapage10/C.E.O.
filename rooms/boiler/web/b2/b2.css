@@ -161,7 +161,9 @@ button.b2-link:hover, a.b2-link:hover { background: var(--b2-s2); color: var(--b
   .b2-nav { position: static; min-height: 0; flex: none; flex-direction: row; overflow-x: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--b2-line); gap: 4px; align-self: stretch; scrollbar-width: none; }
   .b2-brand { display: none; }
   .b2-navgap { display: none; }
-  .b2-navlink, .b2-switch { width: auto; white-space: nowrap; flex: none; }
+  .b2 .b2-navlink, .b2 .b2-switch { width: auto; white-space: nowrap; flex: none; min-height: 44px; }
+  .b2 .b2-btn, .b2 .b2-seg button { min-height: 44px; }
+  .b2 .b2-eco-hit { min-width: 44px; min-height: 44px; }
   .b2-main { padding: 28px 18px 56px; }
   .b2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .b2-kpi { border-right: 0; border-bottom: 1px solid var(--b2-line); }
@@ -289,3 +291,43 @@ button.b2-link:hover, a.b2-link:hover { background: var(--b2-s2); color: var(--b
   .b2-amap-svg, .b2-amap-level, .b2-amap-b { display: none; }
   .b2-amap-agent { position: static; width: 100%; height: auto; min-height: 44px; }
 }
+
+/* ---- The map page (#1341 stage 2): short head, full-width body, camera buttons, fault stepper. ---- */
+.b2-main.is-wide { max-width: none; }
+.b2-head.is-compact { padding-bottom: 20px; }
+.b2-head.is-compact .b2-h1 { font-size: clamp(24px, 2.4vw, 30px); }
+.b2-head.is-compact .b2-lede { font-size: 15px; margin-top: 8px; }
+.b2 kbd { font-family: var(--b2-mono); font-size: 0.82em; padding: 1px 6px; border: 1px solid var(--b2-line2); border-bottom-width: 2px; border-radius: 5px; color: var(--b2-fg); background: var(--b2-s2); }
+.b2 .b2-mapwrap { padding: 0; margin: 0; max-width: none; }
+.b2 .bp-cam { position: absolute; right: 14px; bottom: 14px; z-index: 6; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--b2-line2); border-radius: 10px; background: rgba(13, 14, 16, 0.78); backdrop-filter: blur(4px); }
+.b2 .bp-cam button { width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--b2-fg2); font: 500 16px/1 var(--b2-sans); cursor: pointer; transition: background 0.15s, color 0.15s; }
+.b2 .bp-cam button:hover, .b2 .bp-cam button:focus-visible { background: var(--b2-s3, #24262b); color: var(--b2-acc); outline: none; }
+.b2 .bp-step { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font: 500 12px/1 var(--b2-mono); color: var(--b2-fg3); }
+.b2 .bp-step span { flex: 1; text-align: center; }
+.b2 .bp-step button { padding: 7px 10px; border: 1px solid var(--b2-line2); border-radius: 8px; background: transparent; color: var(--b2-fg2); font: 500 12px/1 var(--b2-sans); cursor: pointer; }
+.b2 .bp-step button:hover, .b2 .bp-step button:focus-visible { border-color: var(--b2-acc); color: var(--b2-fg); outline: none; }
+@media (max-width: 860px) { .b2 .bp-cam { right: 8px; bottom: 8px; } .b2 .bp-cam button { width: 44px; height: 44px; } .b2 .bp-step button { min-height: 44px; } }
+/* Without its own head the board is two rows: the room chips, then the map beside the panel. */
+.b2 [data-room="boiler"] .bp.is-bare { grid-template-rows: 40px minmax(0, 1fr); height: max(560px, calc(100svh - 250px)); border: 1px solid var(--b2-line); border-radius: 14px; }
+.b2 [data-room="boiler"] .bp.is-bare .bp-panel { grid-row: 1 / 3; }
+@media (max-width: 760px) {
+  .b2 [data-room="boiler"] .bp.is-bare { grid-template-rows: auto max(420px, calc(100svh - 260px)) auto; height: auto; }
+  .b2 [data-room="boiler"] .bp.is-bare .bp-panel { grid-row: auto; }
+}
+/* The chrome round the map speaks the new type; the 3D scene keeps its own boiler-room labels. */
+.b2 [data-room="boiler"] .bp.is-bare .bp-title, .b2 [data-room="boiler"] .bp.is-bare .bp-card h3 { font-family: var(--b2-sans); font-weight: 500; letter-spacing: -0.02em; font-size: 24px; line-height: 1.2; }
+.b2 [data-room="boiler"] .bp.is-bare .bp-card h3 { font-size: 18px; }
+.b2 [data-room="boiler"] .bp.is-bare .bp-k, .b2 [data-room="boiler"] .bp.is-bare .bp-card-k { font-family: var(--b2-sans); letter-spacing: 0; text-transform: none; font-size: 13px; }
+.b2 [data-room="boiler"] .bp.is-bare .bp-rooms button, .b2 [data-room="boiler"] .bp.is-bare .bp-route { font-family: var(--b2-sans); text-transform: none; letter-spacing: 0; font-size: 13px; }
+.b2 [data-room="boiler"] .bp.is-bare .bp-rooms button small { font-family: var(--b2-mono); }
+.b2 [data-room="boiler"] .bp.is-bare .bp-panel { background: var(--b2-s1); border-left-color: var(--b2-line); box-shadow: none; }
+.b2 [data-room="boiler"] .bp.is-bare .bp-panel::before { background: linear-gradient(90deg, transparent, rgba(201, 182, 142, 0.5) 50%, transparent); box-shadow: none; }
+@media (max-width: 760px) {
+  .b2 [data-room="boiler"] .bp.is-bare .bp-rooms { flex-wrap: nowrap; overflow-x: auto; height: 48px; padding-block: 0; }
+  .b2 [data-room="boiler"] .bp.is-bare .bp-rooms button { flex: none; }
+}
+
+/* Controls, Security, Compliance and Tokenomics inside the new frame (#1341): the old board drops its own full-screen
+   backdrop and padding, and its panels take the new surfaces and type until each page gets its own redesign. */
+.b2 [data-room="boiler"].bx.b2-bx { min-height: 0; background: none; border: 0; isolation: auto; --bx-ink: var(--b2-bg); --bx-panel: var(--b2-s1); --bx-panel2: var(--b2-s2); --bx-line: var(--b2-line); --bx-gold: var(--b2-acc); --bx-gl: var(--b2-line); }
+.b2 [data-room="boiler"].bx.b2-bx .bx-body { padding: 8px 0 0; }

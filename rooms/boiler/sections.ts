@@ -8,7 +8,7 @@ import type { RoomSection } from "@ceo/engine/web/sections.ts";
  */
 export const SECTIONS: RoomSection[] = [
   { id: "overview", label: "Overview", path: "/boiler", hint: "The executive briefing: posture, the ecosystem, what needs you" },
-  { id: "systems", label: "Map", path: "/boiler/map", hint: "Every pipe, its gauge and what's broken, in 3D" },
+  { id: "map", label: "Map", path: "/boiler/map", hint: "Every pipe, its gauge and what's broken, in 3D" },
   { id: "controls", label: "Controls", path: "/boiler/controls", hint: "Usage, settings, switches, connections and keys" },
   { id: "governance", label: "Governance", path: "/boiler/governance", hint: "The AI agents: what each can reach, do and is tested on" },
   { id: "security", label: "Security", path: "/boiler/security", hint: "Trust zones, threat model and scans" },

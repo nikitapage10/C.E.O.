@@ -91,8 +91,8 @@ Private story details (character names, the arc's secrets) stay in those files a
   on a stick and never with feet showing (Nikita 23:56Z): prompt them whole down to a soft hem with the puppeteer's dark-sleeved forearm leaving the bottom
   (`CUT=hand`); in puppet-show scenes Myshka, Juniper, the horde and props may be on a thin rod (`CUT=puppet`); pop-up book pieces never get a stick (float or a folded-paper tab, `CUT=prop`). In shots every base stays
   hidden and shows only occasionally and subtly (Nikita 2026-12-01 23:45Z; the first remakes put Milo and June on
-  rods and had to be redone, so read the cast's nature before prompting). Add new pieces with `pipeline/library_add.py` after a
-  chapter posts. Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse
+  rods and had to be redone, so read the cast's nature before prompting). Chapters add their art back with
+  `pipeline/library_harvest.py` (see "Library harvest" below). Lesson: one cropped batch (Ch 10's waist-cut poses) spread through three chapters because reuse
   copied files with no check; the check now runs at creation and again at library entry. Reuse ramps up to the plan's
   target by Ch 20; milestone chapters (20, 30, 40...) may make up to 250 new pieces.
 - **Second mix after animation (Nikita 2026-12-10):** build order is script -> mix 1 (voice, pacing) -> animation -> MIX 2 (watch the picture, add and adjust sound effects so they fit the animation: slides, snow, footsteps, folds, scene beds) -> v1 render. Rule in rules/audio.md.
@@ -101,8 +101,17 @@ Private story details (character names, the arc's secrets) stay in those files a
   (small props, back-row bits, small signs, debris, far trees), 4-9 per transparent sheet with `pipeline/sheet.py` (one
   call, sliced, each piece cut-off and gloss checked). SOLO = pop-ups, cast poses, close-ups, centerpieces, covers: own
   high-fidelity `img.py` call, never traded for fewer calls. The savings go into MORE small items animated around the
-  scenes. After the chapter posts, its checked pieces go into the library with `library_add.py` (it had not grown since
-  Dec 1; Ch 17 made 209 and Ch 18 146 new images). Ch 19 is the first chapter on this.
+  scenes. Search `library/library.json` (`kind`, `tags`, `subject`) for REUSE before any SOLO or SHEET call.
+  Ch 19 is the first chapter on this.
+- **Library harvest, enforced (Nikita 2026-12-10):** the library sat at 263 pieces from Dec 1 to Dec 10 because the
+  add-back was one sentence here, `library_add.py` needed a hand-written spec per piece, and the cut pieces were in a
+  /tmp work dir gone by then. Now: (1) the same day a chapter posts, the unit thread lists flagged/needs-fix pieces in
+  `ep<N>f/LIBRARY-SKIP.txt` and runs `python3 pipeline/library_harvest.py add ep<N>f` (POSTING.md step 10; it finds the
+  show folder or pulls the render deltas, skips library copies and flagged pieces, runs cutcheck, tags every set,
+  prop, pop-up, fx and cast piece from its art prompt, saves lean WebP copies, logs `library/harvest.json`); the
+  thread may not close until `library_harvest.py verify ep<N>f` passes. (2) Every chapter build brief starts with
+  `library_harvest.py verify --prev <N>` and harvests any missing chapter before generating art. (3) The Director's
+  daily check runs the same verify. Ch 13, 14, 16, 17, 18 were harvested 2026-12-10 (Ch 15's art is lost).
 - **Quality kit (2026-12-01, #1320):** every chapter from Ch 13 runs the shared checks in
   `studio/zombie-guide/pipeline/quality/` in place (README there has the stage-by-stage commands): repeat check and
   claims sheet at script stage, style lock + character-sheet reference + gloss and on-model checks at image creation

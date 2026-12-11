@@ -316,3 +316,7 @@
   .desk .rt-sound::before{display:none}
   .desk .rt-sound.is-on{background:none;color:#e3c98d;opacity:.9}
   .desk .rt-sound svg{width:13px;height:13px}}
+
+/* round 6: nothing below the floor (the deck, "Not worth knowing now"): the Senate is the page */
+.desk .rt-page .td-later{display:none}
+.desk .wv-page.rt-page{padding-bottom:0}

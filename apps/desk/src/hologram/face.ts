@@ -432,27 +432,30 @@ const work: { o?: HTMLCanvasElement; l?: HTMLCanvasElement; d?: HTMLCanvasElemen
 const sized = (c: HTMLCanvasElement | undefined, w: number, h: number) => { const k = c ?? document.createElement("canvas"); if (k.width !== w || k.height !== h) { k.width = w; k.height = h; } return k; };
 export function drawFace(g: Ctx, expr: Face, open: number, blink = 0, lx = 0, ly = 0) {
   if (typeof document === "undefined" || typeof (g as { filter?: string }).filter !== "string") return drawFaceRaw(g, expr, open, blink, lx, ly);
+  // round 6 (Nikita: the dark visor read "demon-like"): the friendly face stays, pale and soft; only its ink turns to
+  // light: each line becomes the member's colour, deep at its core, with a soft halo and a run of bright nanite points
+  // along it, so the eyes and smile read as lit neurons rather than marker strokes.
   const W = g.canvas.width, H = g.canvas.height, T = g.getTransform();
   const o = (work.o = sized(work.o, W, H)), l = (work.l = sized(work.l, W, H)), d = (work.d = sized(work.d, W, H));
   const oc = o.getContext("2d")!, lc = l.getContext("2d")!, dc = d.getContext("2d")!;
   oc.setTransform(T); drawFaceRaw(oc, expr, open, blink, lx, ly);
-  // ink to light: inverted, flattened and pushed hard, so skin and eye whites drop to black and every line glows
-  lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = "source-over"; lc.clearRect(0, 0, W, H);
-  lc.fillStyle = "#000"; lc.fillRect(0, 0, W, H);
+  // the ink, as a mask: white where the lines are, black elsewhere (skin, eye whites and highlights drop out)
+  lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = "source-over"; lc.fillStyle = "#000"; lc.fillRect(0, 0, W, H);
   lc.filter = "invert(1) grayscale(1) contrast(5) brightness(0.9)"; lc.drawImage(o, 0, 0); lc.filter = "none";
-  lc.globalCompositeOperation = "multiply"; lc.fillStyle = LIGHT; lc.fillRect(0, 0, W, H);
-  // the nanite points: the same light, kept only on a fine grid of dots
-  if (!work.dots) { const p = document.createElement("canvas"); const s2 = Math.max(4, Math.round(W / 120)); p.width = p.height = s2; const pc = p.getContext("2d")!; pc.fillStyle = "#fff"; pc.beginPath(); pc.arc(s2 / 2, s2 / 2, s2 * 0.38, 0, Math.PI * 2); pc.fill(); work.dots = dc.createPattern(p, "repeat"); }
+  if (!work.dots) { const p = document.createElement("canvas"); const s2 = Math.max(5, Math.round(W / 70)); p.width = p.height = s2; const pc = p.getContext("2d")!; pc.fillStyle = "#fff"; pc.beginPath(); pc.arc(s2 / 2, s2 / 2, s2 * 0.2, 0, Math.PI * 2); pc.fill(); work.dots = dc.createPattern(p, "repeat"); }
+  // the nanite points, in the bright colour
   dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = "source-over"; dc.clearRect(0, 0, W, H); dc.drawImage(l, 0, 0);
+  dc.globalCompositeOperation = "multiply"; dc.fillStyle = LIGHT; dc.fillRect(0, 0, W, H);
   dc.globalCompositeOperation = "destination-in"; dc.fillStyle = work.dots!; dc.fillRect(0, 0, W, H);
-  // the visor: dark glass over the painted face, fading out at its edge so no seam shows
-  g.save(); g.setTransform(T); g.clearRect(0, 0, FACE_W, FACE_H);
-  const gr = g.createRadialGradient(512, 256, 120, 512, 256, 470);
-  gr.addColorStop(0, "#3a4152"); gr.addColorStop(0.55, "#2c3240"); gr.addColorStop(0.8, "rgba(70,78,96,.92)"); gr.addColorStop(1, "rgba(90,98,116,0)");
-  g.fillStyle = gr; g.fillRect(0, 0, FACE_W, FACE_H);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "lighter";
-  g.globalAlpha = 0.9; g.filter = `blur(${Math.round(W / 60)}px)`; g.drawImage(l, 0, 0); g.drawImage(l, 0, 0); g.filter = "none";
-  g.globalAlpha = 0.7; g.drawImage(l, 0, 0);
-  g.globalAlpha = 1; g.drawImage(d, 0, 0); g.drawImage(d, 0, 0);
+  g.save(); g.setTransform(T); g.globalCompositeOperation = "source-over"; g.drawImage(o, 0, 0, FACE_W, FACE_H);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  // the lines' core: the member's colour, deepened so it still reads on the pale face
+  lc.globalCompositeOperation = "multiply"; lc.fillStyle = DEEP(); lc.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "screen"; g.drawImage(l, 0, 0);
+  g.globalAlpha = 0.55; g.filter = `blur(${Math.round(W / 90)}px)`; g.drawImage(l, 0, 0); g.filter = "none"; g.globalAlpha = 1;
+  g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.8; g.drawImage(d, 0, 0); g.globalAlpha = 1;
+  // keep it all on the face: nothing past the skin's soft edge
+  g.globalCompositeOperation = "destination-in"; g.drawImage(o, 0, 0);
   g.restore();
 }
+const DEEP = () => { const n = parseInt(LIGHT.slice(1), 16); const r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255; const k = 0.5; return `rgb(${Math.round(r * k)},${Math.round(gg * k)},${Math.round(b * k)})`; };

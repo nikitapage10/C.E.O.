@@ -108,6 +108,13 @@ export function createNeural(o: NeuralOpts): Neural {
     let best = 0, bd = 9; seats.forEach((s, li) => { const d = Math.abs(Math.atan2(Math.sin(a - Math.atan2(s.home.z, s.home.x)), Math.cos(a - Math.atan2(s.home.z, s.home.x)))); if (d < bd) { bd = d; best = li; } });
     bgNode(a, r, GOLD.clone().lerp(cols[best]!, Math.exp(-bd * bd / 0.03) * 0.8).multiplyScalar(0.8)); }
 
+  // round 6: the Senate's dome drawn in neurons, ribs rising from the gallery's rim to the oculus, rings at its courses
+  { const RIBS = phone ? 16 : 28; for (let rb = 0; rb < RIBS; rb++) { const a = (rb / RIBS) * 6.283 + 0.06; const n = 150 * k;
+      for (let j = 0; j < n; j++) { const t = Math.pow(rnd(), 0.9); const ph = t * Math.PI / 2; const r = 2.6 + (21 - 2.6) * Math.cos(ph), y = 2 + 17 * Math.sin(ph);
+        BG.push([NODES.length, GOLD.clone().multiplyScalar(0.2)]); add(new Vector3(Math.cos(a + gauss() * 0.012) * r, y + gauss() * 0.08, Math.sin(a + gauss() * 0.012) * r), 1); } }
+    for (const ph of [0.35, 0.7, 1.05, 1.32]) { const r = 2.6 + 18.4 * Math.cos(ph), y = 2 + 17 * Math.sin(ph); const n = Math.round(r * 22 * k);
+      for (let j = 0; j < n; j++) { const a = rnd() * 6.283; BG.push([NODES.length, GOLD.clone().multiplyScalar(0.17)]); add(new Vector3(Math.cos(a) * r, y + gauss() * 0.05, Math.sin(a) * r), 1); } } }
+
   // which member each neuron belongs to, and its colour: gold that warms into the room's colour near its pod
   const flat = seats.map((s) => new Vector2(s.home.x, s.home.z));
   for (const n of NODES) {
@@ -165,22 +172,22 @@ export function createNeural(o: NeuralOpts): Neural {
   const lineMat = new ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: `attribute float s, ph, ia, ib; attribute vec3 color; varying float vS, vPh, vF; varying vec3 vC; ${LIB_GL}
       void main() { vS = s; vPh = ph; vec3 p = wv(position) + mix(offAt(ia), offAt(ib), s); float ex = max(excAt(ia), excAt(ib)); p.y += ex * 0.05; vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        vC = mix(color, vec3(1.0, 0.95, 0.8), min(1.0, ex * 0.9)); vF = fade(-mv.z) * spk(p) * (1.0 + ex * 8.0); gl_Position = projectionMatrix * mv; }`,
+        vC = mix(color, vec3(1.0, 0.95, 0.8), min(1.0, ex * 0.9)); vF = fade(-mv.z) * spk(p) * (1.0 + ex * 5.5); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float time; varying float vS, vPh, vF; varying vec3 vC;
       void main() { float head = fract(time * (0.06 + vPh * 0.1) + vPh); float pulse = smoothstep(0.09, 0.0, abs(vS - head)) * step(0.55, vPh);
         float a = (0.32 + pulse * 1.0) * vF; gl_FragColor = vec4(vC * (0.75 + pulse * 1.3) * a, a); }` });
   group.add(new LineSegments(lgeo, lineMat));
 
   const NP: number[] = [], NC: number[] = [], NR: number[] = [], NS: number[] = [], NH: number[] = [], NI: number[] = [];
-  for (const n of NODES) { NP.push(n.p.x, n.p.y, n.p.z); const c = n.real ? n.col.clone().lerp(new Color("#fff1d0"), 0.35) : n.col; NC.push(c.r, c.g, c.b); NR.push(rnd()); NS.push(n.hub ? 7 : n.real ? 3.6 : n.wall ? (n.p.x * n.p.x + n.p.z * n.p.z > 400 ? 4.2 + rnd() * 2 : 2.2) : 1.5 + rnd() * 1.6); NH.push(n.hub); NI.push(n.i); }
+  for (const n of NODES) { NP.push(n.p.x, n.p.y, n.p.z); const c = n.real ? n.col.clone().lerp(new Color("#fff1d0"), 0.35) : n.col; NC.push(c.r, c.g, c.b); NR.push(rnd()); NS.push(n.hub ? 7 : n.real ? 3.6 : n.wall ? (n.p.x * n.p.x + n.p.z * n.p.z > 400 ? 2.8 + rnd() * 1.2 : 2.0) : 1.5 + rnd() * 1.6); NH.push(n.hub); NI.push(n.i); }
   const ngeo = new BufferGeometry();
   ngeo.setAttribute("position", new Float32BufferAttribute(NP, 3)); ngeo.setAttribute("color", new Float32BufferAttribute(NC, 3)); ngeo.setAttribute("rnd", new Float32BufferAttribute(NR, 1)); ngeo.setAttribute("size", new Float32BufferAttribute(NS, 1)); ngeo.setAttribute("hub", new Float32BufferAttribute(NH, 1)); ngeo.setAttribute("nid", new Float32BufferAttribute(NI, 1));
   const nodeMat = new ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: `attribute vec3 color; attribute float rnd, size, hub, nid; uniform float pr; varying vec3 vC; varying float vA, vHub; ${LIB_GL}
       void main() { vec3 p = wv(position) + offAt(nid); float ex = excAt(nid); p.y += ex * 0.05; vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float tw = 0.7 + 0.3 * sin(time * (0.3 + rnd * 0.7) + rnd * 40.0); vC = mix(color, vec3(1.0, 0.95, 0.8), ex * 0.6); vHub = hub;
-        vA = 1.5 * tw * (1.0 + ex * 5.0) * fade(-mv.z) * spk(p);
-        gl_PointSize = min(size * pr * (1.0 + ex * 1.8) * 70.0 / -mv.z, 34.0 * pr); gl_Position = projectionMatrix * mv; }`,
+        vA = 1.5 * tw * (1.0 + ex * 3.2) * fade(-mv.z) * spk(p);
+        gl_PointSize = min(size * pr * (1.0 + ex * 0.35) * 70.0 / -mv.z, 14.0 * pr); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 vC; varying float vA, vHub;
       void main() { vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); float core = exp(-r * 60.0); float halo = exp(-r * 8.0) * 0.45;
         float star = vHub * (exp(-abs(d.x) * 60.0) * exp(-abs(d.y) * 5.0) + exp(-abs(d.y) * 60.0) * exp(-abs(d.x) * 5.0)) * 0.9;

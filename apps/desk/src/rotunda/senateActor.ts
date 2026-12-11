@@ -92,7 +92,7 @@ export function makeActor(id: string, model: Object3D, inner: Group, y0: number,
       // sat black in its hat's shadow, and one lit at full strength washed out to flat white. A low, warm glow lifts it out
       // of the shadow and leaves the room's light to do the shading, so the eyes and mouth still read.
       const mat = keep(
-        new MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 1.25, transparent: true, roughness: 0.35, metalness: 0, depthWrite: false }),
+        new MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.42, transparent: true, roughness: 0.35, metalness: 0, depthWrite: false }),
       );
       const m = new Mesh(rig.capGeo, mat);
       m.renderOrder = 2;

@@ -839,7 +839,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     return t;
   })();
   const seats = opts.seats;
-  for (const s of seats) FACE_LIGHT.set(s.id, "#" + new Color(s.colour).lerp(new Color("#fff4dc"), 0.45).getHexString());
+  for (const s of seats) FACE_LIGHT.set(s.id, "#" + new Color(s.colour).lerp(new Color("#fff4dc"), 0.15).getHexString());
   // Each pod's recoloured skin is a full pixel pass over the model's texture: done here one at a time, yielding between
   // (#784), so the build is many short tasks instead of one long one. makeCan below finds each in recolor's cache.
   if (protoMap)
@@ -1979,11 +1979,11 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
         blending: AdditiveBlending,
         vertexShader: `varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
         fragmentShader: `uniform float t; varying vec3 vW; ${EDGE}
-          void main(){ float e = smoothstep(.42, .95, edgeOf()); if (e < .01) discard;
+          void main(){ float e = smoothstep(.42, .95, edgeOf()); if (e < .01 || vW.y < .1) discard;
             vec3 cell = floor(vW * 2.2); float h = hash(cell + floor(t * .7 + hash(cell) * 4.));
             if (h < .35 - e * .2) discard;
             float fl = .75 + .25 * sin(t * 3. + h * 40.);
-            gl_FragColor = vec4(vec3(.79, .66, .36) * fl, e * .7); }`,
+            gl_FragColor = vec4(vec3(.79, .66, .36) * fl, e * .3); }`,
       }),
     ),
   );
@@ -2088,7 +2088,8 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   peel.renderOrder = 22;
   scene.add(peel);
   // Concept (2026-12-11): the Boiler's neural network laid through the chamber; the edge wires give way to it.
-  wires.visible = false;
+  // round 6 (Nikita: "very light, very loose"): the edge wires come back, faint, on the wall only.
+  wires.visible = true;
   const neural = createNeural({ scene, cam, host: canvas, reduce, phone: PH0, atlas, glyphs: Math.min(64, GLYPHS.length),
     seats: pods.map((p) => ({ id: p.s.id, colour: p.s.colour, alive: p.s.alive, working: p.s.working, home: p.home.clone() })) });
   disposables.push(neural);

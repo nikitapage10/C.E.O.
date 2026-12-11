@@ -13,6 +13,7 @@ import { monthVerdict, useTokenomics, usd } from "../../data/tokenomics.ts";
 import { buildTopology, type Topology } from "../../data/topology.ts";
 import { mountNet, type NetRegion } from "./net.js";
 import { mountTopo } from "./topo.js";
+import { ComplianceDash, ControlsDash, GovernanceDash, SecurityDash, TokenomicsDash } from "./pages.tsx";
 import "./b3.css";
 
 /**
@@ -32,7 +33,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) => ReactNode }) {
   const page = systemsPageOf(usePathname());
   const feeds = useBoilerFeeds(now);
-  const { sections, failing, reported, alerts, tally, links, model } = feeds;
+  const { sections, failing, reported, alerts, tally, links, model, sec } = feeds;
   const base = useGraphCtx();
   const agents = useMemo(() => agentsOf({ ...base, sections }), [base, sections]);
   const signedIn = useDeskAuth((s) => s.auth.status === "in");
@@ -154,7 +155,21 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
       ) : page === "map" ? (
         <MapStage topo={topo} />
       ) : (
-        <div className="b3-page">{inner(page)}</div>
+        <div className="b3-page">
+          {page === "security" ? (
+            <SecurityDash sec={sec} failing={failing} reported={reported} agents={agents} legacy={inner(page)} />
+          ) : page === "compliance" ? (
+            <ComplianceDash legacy={inner(page)} />
+          ) : page === "governance" ? (
+            <GovernanceDash agents={agents} legacy={inner(page)} />
+          ) : page === "controls" ? (
+            <ControlsDash sections={sections} links={links} now={now} legacy={inner(page)} />
+          ) : page === "tokenomics" ? (
+            <TokenomicsDash usage={usage} showcase={showcase} legacy={inner(page)} />
+          ) : (
+            inner(page)
+          )}
+        </div>
       )}
       <Tabs page={page} regions={regions} />
       <button type="button" className="b3-scx" aria-pressed={showcase} onClick={() => setShowcase(!showcase)} title="Showcase mode hides personal details and the home's own devices, for showing C.E.O. to someone new">

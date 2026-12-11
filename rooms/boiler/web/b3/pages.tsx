@@ -1,0 +1,433 @@
+import { useMemo, type ReactNode } from "react";
+import { BOUNDARIES, EVALS, EVAL_AREAS, isShipped, NIST_AI_RMF, OWASP_LLM, RISK_STATUS_LABEL, ROADMAP, SAIF, statusOf, ZONES, type RiskStatus } from "../../data/model.ts";
+import { AUTONOMY_WORD, type Autonomy } from "../../data/agents.ts";
+import type { Agent } from "../../data/agents.ts";
+import type { RoomSection } from "../../data/rooms.ts";
+import type { SecurityFeed } from "../../../../api/security-feed.ts";
+import { capTone, monthVerdict, PROVIDER_NAME, shortDay, usd, type UsageState } from "../../data/tokenomics.ts";
+import { Al, ago, Capsule, Dash, DayBars, Donut, Dots, Fig, HBars, HeroRow, Kpi, Legend, Meter, PAL, Pill, Pnl, RED, Rings, Row2, Row3, Seg, Table, Ticks } from "./ui.tsx";
+
+/**
+ * The five inner pages of Boiler Room 2.0 (#1341), on live numbers only: the threat model, the security feed, the
+ * agents, the room-by-room pipes and the usage ledger. What a feed hasn't sent yet says so. Each page keeps the old
+ * page's working panels (switches, keys, connect buttons) folded in under "Every panel".
+ */
+
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+const RS_PILL: Record<RiskStatus, string> = { covered: "pass", tracked: "part", open: "fail", accepted: "wait", "not-applicable": "off" };
+const RS_COL: Record<RiskStatus, string> = { covered: PAL.teal, tracked: PAL.amber, open: RED, accepted: PAL.slate, "not-applicable": "#4a4740" };
+const STATION: Record<string, "ok" | "late" | "leak" | "off"> = { ok: "ok", late: "late", leak: "leak", shut: "late", dry: "off" };
+
+function More({ children, label = "Every panel" }: { children: ReactNode; label?: string }) {
+  return (
+    <details className="b3-more">
+      <summary>
+        {label}
+        <b>open</b>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+/* ================================ SECURITY ================================ */
+export function SecurityDash({ sec, failing, reported, agents, legacy }: { sec: SecurityFeed | null; failing: { name: string; url: string | null }[]; reported: { name: string }[]; agents: Agent[]; legacy: ReactNode }) {
+  const live = BOUNDARIES.filter((b) => !b.planned);
+  const tally = useMemo(() => {
+    const t: Record<RiskStatus, number> = { covered: 0, tracked: 0, open: 0, accepted: 0, "not-applicable": 0 };
+    for (const r of OWASP_LLM) t[statusOf(r.controls, r.tracking)] += 1;
+    return t;
+  }, []);
+  const code = sec?.alerts.codeScanning ?? null;
+  const dep = sec?.alerts.dependabot ?? null;
+  const openAlerts = (code?.open ?? 0) + (dep?.open ?? 0);
+  const closedAlerts = (code?.fixed ?? 0) + (dep?.fixed ?? 0);
+  const score = sec?.scorecard?.score ?? null;
+  const passing = reported.length - failing.length;
+  const runtime = agents.filter((a) => a.kind === "runtime");
+  const tested = runtime.filter((a) => a.evals.length).length;
+  const shipped = ROADMAP.filter(isShipped).length;
+  const controlled = tally.covered + tally.tracked;
+  // The posture: an even blend of the four measured shares below, so it moves only when one of them does.
+  const shares = [live.length / BOUNDARIES.length, EVALS.total ? EVALS.passing / EVALS.total : 0, reported.length ? passing / reported.length : null, score != null ? score / 10 : null].filter((x): x is number => x != null);
+  const posture = Math.round((shares.reduce((s, x) => s + x, 0) / (shares.length || 1)) * 100);
+  const wf = sec?.workflows ?? [];
+  const em = failing.length ? `${failing.length === 1 ? "One scan" : `${failing.length} scans`} red.` : reported.length ? "Every scan green." : "Scans not read yet.";
+  return (
+    <Dash
+      name="Security"
+      accent={PAL.teal}
+      h={`Threat model. ${live.length} boundaries held.`}
+      em={em}
+      emTone={failing.length ? RED : PAL.teal}
+      sub={`${Object.keys(ZONES).length} trust zones, the ${BOUNDARIES.length} boundaries between them, the threats at each, their controls and the risk left. Scans and injection tests prove it.`}
+      updated={sec ? `Scans read ${new Date(sec.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : null}
+      kpis={[
+        <Kpi key="b" i={0} label="Trust boundaries" value={String(BOUNDARIES.length)} sub={`${live.length} live · ${BOUNDARIES.length - live.length} planned`} c={PAL.teal} mv={<Seg parts={[["live", live.length, PAL.teal], ["planned", BOUNDARIES.length - live.length, PAL.slate]]} />} what="The edges between the trust zones, each with its own controls." now={`${live.length} guarded today.`} />,
+        <Kpi key="t" i={1} label="Open threats" value={String(tally.open)} sub={`of ${OWASP_LLM.length} OWASP LLM`} c={PAL.teal} tone={tally.open ? "red" : ""} mv={<Seg parts={[["covered", tally.covered, PAL.teal], ["tracked", tally.tracked, PAL.amber], ["accepted", tally.accepted, PAL.slate], ["n/a", tally["not-applicable"], "#4a4740"]]} />} />,
+        <Kpi key="e" i={2} label="Injection tests" value={String(EVALS.passing)} of={String(EVALS.total)} sub={`passing · ${EVAL_AREAS.length} areas`} c={PAL.mint} tone={EVALS.passing < EVALS.total ? "amber" : ""} mv={<Meter n={EVALS.passing} max={EVALS.total || 1} c={PAL.mint} lo="0" hi={`${EVALS.total} cases`} />} />,
+        <Kpi key="f" i={3} label="Failing scans" value={reported.length ? String(failing.length) : "–"} sub={reported.length ? `${passing} of ${reported.length} green on main` : "waiting for the feed"} c={PAL.teal} tone={failing.length ? "red" : ""} mv={reported.length ? <Seg parts={[["passing", passing, PAL.teal], ["failing", failing.length, RED]]} /> : null} />,
+        <Kpi key="a" i={4} label="Code alerts" value={sec ? String(openAlerts) : "–"} sub={sec ? `open · ${closedAlerts} closed` : "waiting for the feed"} c={PAL.sky} tone={openAlerts ? "amber" : ""} mv={sec ? <Seg parts={[["closed", closedAlerts, PAL.sky], ["open", openAlerts, RED]]} /> : null} />,
+        <Kpi key="s" i={5} label="Scorecard" value={score != null ? score.toFixed(1) : "–"} sub="OpenSSF, of 10" c={PAL.violet} mv={score != null ? <Meter n={score} max={10} c={PAL.violet} lo="0" hi="10" mark={7} markTxt="goal 7" /> : null} />,
+      ]}
+    >
+      <HeroRow c={PAL.sky} title="Security posture" value={posture} label="of 100" sub={failing.length ? `${failing.length} red scan holds it back` : undefined} note="An even blend of boundaries guarded, injection tests passing, scans green and the Scorecard.">
+        <Pnl title="Defences" sub="what holds, right now" a={PAL.sky}>
+          <Capsule
+            items={[
+              ["Boundaries guarded", live.length / BOUNDARIES.length, PAL.teal, `${live.length} of ${BOUNDARIES.length}`],
+              ["Injection tests", EVALS.total ? EVALS.passing / EVALS.total : 0, PAL.mint, `${EVALS.passing} of ${EVALS.total}`],
+              ["Scans green", reported.length ? passing / reported.length : 0, PAL.sky, reported.length ? `${passing} of ${reported.length}` : "not read"],
+              ["Alerts closed", closedAlerts + openAlerts ? closedAlerts / (closedAlerts + openAlerts) : 1, PAL.violet, sec ? `${closedAlerts} of ${closedAlerts + openAlerts}` : "not read"],
+              ["Scorecard", score != null ? score / 10 : 0, PAL.amber, score != null ? `${score.toFixed(1)} of 10` : "not read"],
+            ]}
+          />
+        </Pnl>
+        <Pnl title="Coverage" sub="share of each area handled" a={PAL.sky}>
+          <Rings
+            items={[
+              ["OWASP LLM controlled", controlled / OWASP_LLM.length, PAL.gold, `${controlled} of ${OWASP_LLM.length}`],
+              ["Boundaries guarded", live.length / BOUNDARIES.length, PAL.teal, `${live.length} of ${BOUNDARIES.length}`],
+              ["Runtime agents tested", runtime.length ? tested / runtime.length : 0, PAL.violet, `${tested} of ${runtime.length}`],
+              ["Roadmap shipped", shipped / ROADMAP.length, PAL.slate, `${shipped} of ${ROADMAP.length}`],
+            ]}
+            center={`${pct(controlled + live.length + tested + shipped, OWASP_LLM.length + BOUNDARIES.length + runtime.length + ROADMAP.length)}%`}
+            sub="covered"
+          />
+        </Pnl>
+      </HeroRow>
+      <Row2>
+        <Pnl title="Scans on main" sub="the latest run of each, and its recent history" a={PAL.teal} cls="grow">
+          {wf.length ? (
+            wf.map((w) => (
+              <div key={w.id} className="tkr">
+                <span>{w.name}</span>
+                {w.recent?.length ? <Ticks states={w.recent.map((r) => (r.state === "pass" ? "ok" : r.state === "fail" ? "leak" : "late"))} labels={w.recent.map((r) => new Date(r.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))} /> : <Ticks states={[w.state === "pass" ? "ok" : w.state === "fail" ? "leak" : "off"]} labels={[w.at ?? ""]} />}
+                <small>
+                  <Pill s={w.state === "pass" ? "pass" : w.state === "fail" ? "fail" : "wait"} label={w.state === "pass" ? "green" : w.state === "fail" ? "red" : w.state === "unreported" ? "not read" : "—"} />
+                </small>
+              </div>
+            ))
+          ) : (
+            <p className="rs">The security feed hasn't answered yet.</p>
+          )}
+          <Legend items={[[PAL.teal, "Passed"], [RED, "Failed"], [PAL.amber, "Other"]]} />
+        </Pnl>
+        <Pnl title="Needs you" sub="red scans and open alerts" a={failing.length || openAlerts ? RED : PAL.teal} cls="side2">
+          {failing.map((f) => (
+            <Al key={f.name} c={RED} title={`${f.name} is failing`} line="security scan on main" href={f.url} />
+          ))}
+          {code?.open ? <Al c={PAL.amber} title={`${code.open} code scanning alert${code.open === 1 ? "" : "s"} open`} line="CodeQL and secret scanning" /> : null}
+          {dep?.open ? <Al c={PAL.amber} title={`${dep.open} dependency alert${dep.open === 1 ? "" : "s"} open`} line="Dependabot" /> : null}
+          {!failing.length && !code?.open && !dep?.open ? <Al c={PAL.teal} title={sec ? "Nothing open" : "Waiting for the feed"} line={sec ? "every scan green, no alerts" : "scans, alerts and the Scorecard"} /> : null}
+        </Pnl>
+      </Row2>
+      <Row2>
+        <Pnl title="Injection evals" sub="hostile cases by area, from the eval suite" a={PAL.mint} cls="grow">
+          <HBars items={EVALS.areas.map((a) => [EVAL_AREAS.find((x) => x.id === a.id)?.area ?? a.id, a.cases, a.passing === a.cases ? PAL.mint : PAL.amber, `${a.passing} of ${a.cases} passing${a.expectedFail ? ` · ${a.expectedFail} known gaps` : ""}`])} fmt={(n) => `${n} cases`} />
+        </Pnl>
+        <Pnl title="Scorecard checks" sub="OpenSSF, each out of 10" a={PAL.violet} cls="side2">
+          {sec?.scorecard?.checks.length ? <HBars items={[...sec.scorecard.checks].filter((c) => c.score >= 0).sort((a, b) => a.score - b.score).slice(0, 10).map((c) => [c.name, c.score, c.score >= 8 ? PAL.teal : c.score >= 5 ? PAL.amber : RED, c.short])} max={10} fmt={(n) => `${n}`} /> : <p className="rs">No Scorecard run read yet.</p>}
+        </Pnl>
+      </Row2>
+      <Pnl title="Every boundary" sub="what crosses, and how it's guarded" a={PAL.teal}>
+        <Table
+          cols={["Boundary", "From → to", "What crosses", "Controls"]}
+          rows={BOUNDARIES.map((b) => ({
+            k: b.id,
+            c: [
+              <>
+                <span className="tbx">{b.id}</span> <b>{b.name}</b>
+                {b.planned ? <small>planned</small> : null}
+              </>,
+              `${ZONES[b.from].name} → ${ZONES[b.to].name}`,
+              <span className="rs">{b.crosses.length > 110 ? `${b.crosses.slice(0, 110)}…` : b.crosses}</span>,
+              <span className="rs">{b.controls.split(";").length} controls</span>,
+            ],
+          }))}
+        />
+      </Pnl>
+      <Pnl title="Threat register" sub="OWASP LLM top ten against the Desk: where it enters, its control, what's left" a={PAL.teal}>
+        <div className="tcards">
+          {OWASP_LLM.map((o) => {
+            const st = statusOf(o.controls, o.tracking);
+            return (
+              <div key={o.id} className="tcd" style={{ "--c": RS_COL[st] } as React.CSSProperties}>
+                <div className="tch">
+                  <span className="tbx">{o.id.replace(/:.*/, "")}</span>
+                  <Pill s={RS_PILL[st]} label={RISK_STATUS_LABEL[st]} />
+                </div>
+                <b>{o.name}</b>
+                <div className="chain">
+                  <span>Enters</span>
+                  <p>{cut(o.where.split(";")[0] ?? "", 90)}</p>
+                  <span>Control</span>
+                  <p>{cut(o.controls.split(/[;(]/)[0] ?? "", 90)}</p>
+                  <span>Left</span>
+                  <p>{cut(o.residual || "Nothing noted", 90)}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Pnl>
+      <More>{legacy}</More>
+    </Dash>
+  );
+}
+
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
+
+/* ================================ COMPLIANCE ================================ */
+export function ComplianceDash({ legacy }: { legacy: ReactNode }) {
+  const t: Record<RiskStatus, number> = { covered: 0, tracked: 0, open: 0, accepted: 0, "not-applicable": 0 };
+  for (const r of OWASP_LLM) t[statusOf(r.controls, r.tracking)] += 1;
+  const controlled = t.covered + t.tracked;
+  const shipped = ROADMAP.filter(isShipped).length;
+  const nist = (["Govern", "Map", "Measure", "Manage"] as const).map((f) => [f, NIST_AI_RMF.filter((n) => n.fn === f).length] as const);
+  const exceptions = OWASP_LLM.filter((r) => statusOf(r.controls, r.tracking) === "accepted");
+  return (
+    <Dash
+      name="Compliance"
+      accent={PAL.gold}
+      h={`AI risk frameworks. ${controlled} of ${OWASP_LLM.length} risks controlled.`}
+      em={t.open ? `${t.open} open.` : "None open."}
+      emTone={t.open ? RED : PAL.gold}
+      sub={`The OWASP LLM top ten, Google's SAIF (${SAIF.length} elements) and the NIST AI RMF (${NIST_AI_RMF.length} practices), mapped to what C.E.O. actually does, from the threat model.`}
+      kpis={[
+        <Kpi key="c" i={0} label="Controls in place" value={String(controlled)} of={String(OWASP_LLM.length)} sub="OWASP LLM risks" mv={<Dots n={controlled} total={OWASP_LLM.length} c={PAL.gold} lo="controlled" hi={`${OWASP_LLM.length} risks`} />} />,
+        <Kpi key="t" i={1} label="More planned" value={String(t.tracked)} sub="covered, roadmap item open" c={PAL.amber} mv={<Seg parts={[["covered", t.covered, PAL.teal], ["more planned", t.tracked, PAL.amber]]} />} />,
+        <Kpi key="o" i={2} label="Open gaps" value={String(t.open)} sub="tracked, no control yet" tone={t.open ? "red" : ""} mv={<Seg parts={[["controlled", controlled, PAL.teal], ["accepted", t.accepted, PAL.slate], ["n/a", t["not-applicable"], "#4a4740"], ["open", t.open, RED]]} />} />,
+        <Kpi key="x" i={3} label="Accepted" value={String(t.accepted)} sub="risks taken knowingly" c={PAL.slate} mv={<Seg parts={exceptions.map((r) => [r.id.replace(/:.*/, ""), 1, PAL.slate] as [string, number, string])} />} />,
+        <Kpi key="r" i={4} label="Roadmap" value={String(shipped)} of={String(ROADMAP.length)} sub="security items shipped" c={PAL.sky} mv={<Meter n={shipped} max={ROADMAP.length} c={PAL.sky} lo="0" hi={`${ROADMAP.length} items`} />} />,
+        <Kpi key="e" i={5} label="Tested" value={String(EVALS.passing)} of={String(EVALS.total)} sub="injection cases passing" c={PAL.mint} mv={<Meter n={EVALS.passing} max={EVALS.total || 1} c={PAL.mint} lo="0" hi={`${EVALS.total}`} />} />,
+      ]}
+    >
+      <HeroRow c={PAL.gold} title="OWASP LLM coverage" value={pct(controlled, OWASP_LLM.length - t["not-applicable"])} label="% controlled" sub="of the risks that apply" note="Share of the applicable OWASP LLM risks with a control in place, read from the threat model.">
+        <Pnl title="By status" sub="the ten risks" a={PAL.gold}>
+          <Donut parts={(["covered", "tracked", "open", "accepted", "not-applicable"] as RiskStatus[]).map((s) => [RISK_STATUS_LABEL[s], t[s], RS_COL[s]] as [string, number, string])} center={String(OWASP_LLM.length)} sub="risks" />
+        </Pnl>
+        <Pnl title="Frameworks" sub="how much of each is mapped" a={PAL.gold}>
+          <Rings
+            items={[
+              ["OWASP LLM", controlled / OWASP_LLM.length, PAL.gold, `${controlled} of ${OWASP_LLM.length} controlled`],
+              ["Roadmap", shipped / ROADMAP.length, PAL.sky, `${shipped} of ${ROADMAP.length} shipped`],
+              ["Injection evals", EVALS.total ? EVALS.passing / EVALS.total : 0, PAL.mint, `${EVALS.passing} of ${EVALS.total} passing`],
+            ]}
+            center={`${SAIF.length + NIST_AI_RMF.length}`}
+            sub="practices mapped"
+          />
+        </Pnl>
+      </HeroRow>
+      <Row2>
+        <Pnl title="Roadmap" sub="the security items, shipped or waiting" a={PAL.sky} cls="grow">
+          {ROADMAP.map((r) => (
+            <Al key={r.id} c={isShipped(r) ? PAL.teal : PAL.amber} title={r.item} line={`${r.id} · closes: ${cut(r.closes, 80)}`} right={<Pill s={isShipped(r) ? "pass" : "wait"} label={isShipped(r) ? "shipped" : "open"} />} />
+          ))}
+        </Pnl>
+        <Pnl title="NIST AI RMF" sub="practices mapped, by function" a={PAL.gold} cls="side2">
+          <HBars items={nist.map(([f, n]) => [f, n, PAL.gold])} fmt={(n) => `${n}`} />
+          <div className="sub2">Accepted risks</div>
+          {exceptions.map((r) => (
+            <Al key={r.id} c={PAL.slate} title={r.name} line={cut(r.residual, 90)} />
+          ))}
+        </Pnl>
+      </Row2>
+      <Pnl title="Google SAIF" sub="each element, and where it lives in C.E.O." a={PAL.gold}>
+        <Table cols={["Element", "In C.E.O."]} rows={SAIF.map((s) => ({ k: s.element, c: [<b>{s.element}</b>, <span className="rs">{cut(s.inCeo, 160)}</span>] }))} />
+      </Pnl>
+      <More>{legacy}</More>
+    </Dash>
+  );
+}
+
+/* ================================ GOVERNANCE ================================ */
+const AUT_COL: Record<Autonomy, string> = { observe: PAL.slate, suggest: PAL.sky, act: PAL.violet, build: PAL.amber };
+export function GovernanceDash({ agents, legacy }: { agents: Agent[]; legacy: ReactNode }) {
+  const live = agents.filter((a) => a.live);
+  const runtime = agents.filter((a) => a.kind === "runtime");
+  const leads = agents.filter((a) => a.kind === "lead");
+  const tested = runtime.filter((a) => a.evals.length);
+  const byAut = (["observe", "suggest", "act", "build"] as Autonomy[]).map((k) => [k, agents.filter((a) => a.autonomy === k).length] as const);
+  const limits = agents.reduce((s, a) => s + a.limits.length, 0);
+  const acting = agents.filter((a) => a.autonomy === "act" || a.autonomy === "build");
+  return (
+    <Dash
+      name="Governance"
+      accent={PAL.violet}
+      h={`Agents. ${live.length} live, inside their limits.`}
+      em={`${tested.length} of ${runtime.length} tested.`}
+      emTone={tested.length === runtime.length ? PAL.violet : PAL.amber}
+      sub="Every model call C.E.O. makes and every room lead: how far each may act on its own, what it reads, what stops it and which evals prove it."
+      kpis={[
+        <Kpi key="a" i={0} label="Agents" value={String(agents.length)} sub={`${runtime.length} runtime · ${leads.length} room leads`} c={PAL.violet} mv={<Seg parts={[["runtime", runtime.length, PAL.violet], ["room leads", leads.length, PAL.slate]]} />} />,
+        <Kpi key="l" i={1} label="Live" value={String(live.length)} of={String(agents.length)} sub="running now" c={PAL.violet} mv={<Dots n={live.length} total={agents.length} c={PAL.violet} lo="live" hi={`${agents.length} agents`} />} />,
+        <Kpi key="e" i={2} label="Eval coverage" value={String(tested.length)} of={String(runtime.length)} sub="runtime agents tested" c={PAL.mint} tone={tested.length < runtime.length ? "amber" : ""} mv={<Dots n={tested.length} total={runtime.length} c={PAL.mint} lo="tested" hi={`${runtime.length} runtime`} />} />,
+        <Kpi key="x" i={3} label="Act on their own" value={String(acting.length)} sub="act within limits or build" c={PAL.amber} mv={<Seg parts={byAut.map(([k, n]) => [AUTONOMY_WORD[k], n, AUT_COL[k]] as [string, number, string])} />} />,
+        <Kpi key="m" i={4} label="Limits" value={String(limits)} sub="written stops across agents" c={PAL.violet} />,
+      ]}
+    >
+      <HeroRow c={PAL.violet} title="Governed" value={pct(tested.length, runtime.length)} label="% tested" sub={`${runtime.length - tested.length} runtime agent${runtime.length - tested.length === 1 ? "" : "s"} untested`} note="Share of the runtime agents with an eval suite behind them.">
+        <Pnl title="Autonomy" sub="how far each may go alone" a={PAL.violet}>
+          <Donut parts={byAut.map(([k, n]) => [AUTONOMY_WORD[k], n, AUT_COL[k]] as [string, number, string])} center={String(agents.length)} sub="agents" />
+        </Pnl>
+        <Pnl title="Runtime agents" sub="tested, and how hard" a={PAL.violet}>
+          <HBars items={runtime.map((a) => [a.name, a.evals.reduce((s, id) => s + (EVALS.areas.find((x) => x.id === id)?.cases ?? 0), 0), a.evals.length ? PAL.mint : RED, a.evals.length ? `${a.evals.length} eval area${a.evals.length === 1 ? "" : "s"}` : "no evals yet"])} fmt={(n) => `${n} cases`} />
+        </Pnl>
+      </HeroRow>
+      <Pnl title="Every agent" sub="what it runs on, how far it acts, what stops it" a={PAL.violet}>
+        <Table
+          cols={["Agent", "Runs on", "Autonomy", "Limits", "Evals"]}
+          rows={agents.map((a) => ({
+            k: a.id,
+            c: [
+              <>
+                <b>{a.name}</b>
+                <small>{cut(a.does, 80)}</small>
+              </>,
+              <span className="rs">{a.runsOn}</span>,
+              <Pill s={a.live ? "pass" : "off"} label={AUTONOMY_WORD[a.autonomy]} />,
+              <span className="rs">{a.limits.length ? cut(a.limits[0] ?? "", 70) : "—"}</span>,
+              <span className="rs">{a.evals.length ? `${a.evals.length} area${a.evals.length === 1 ? "" : "s"}` : a.kind === "lead" ? "—" : "none yet"}</span>,
+            ],
+          }))}
+        />
+      </Pnl>
+      <More label="Agent map and every panel">{legacy}</More>
+    </Dash>
+  );
+}
+
+/* ================================ CONTROLS ================================ */
+export function ControlsDash({ sections, links, now, legacy }: { sections: RoomSection[]; links: Record<string, string>; now: number; legacy: ReactNode }) {
+  const lv = Object.values(links);
+  const lc = { ok: lv.filter((x) => x === "ok").length, slow: lv.filter((x) => x === "slow").length, down: lv.filter((x) => x === "down").length, off: lv.filter((x) => x === "off").length };
+  const pipes = sections.flatMap((s) => s.pipes);
+  const capRows = pipes.filter((p) => p.cap);
+  const near = capRows.filter((p) => /^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "")).length;
+  const seen = pipes.filter((p) => p.lastOk);
+  const stale = seen.filter((p) => now - (p.lastOk ?? 0) > 6 * 3600e3).length;
+  const bad = pipes.filter((p) => p.state === "leak").length;
+  const late = pipes.filter((p) => p.state === "late" || p.state === "shut").length;
+  return (
+    <Dash
+      name="Controls"
+      accent={PAL.sand}
+      h={`The valves. ${lc.ok + lc.slow} of ${lv.length} connections answering.`}
+      em={lc.down ? `${lc.down} down.` : lc.slow ? `${lc.slow} slow.` : lc.off ? `${lc.off} switched off.` : "All answering."}
+      emTone={lc.down ? RED : lc.slow ? PAL.amber : PAL.sand}
+      sub="Every outside service C.E.O. talks to, room by room: whether it answered, when it last did and how close it runs to its cap. Switches, keys and phones are under Every panel."
+      kpis={[
+        <Kpi key="c" i={0} label="Connections" value={String(lc.ok + lc.slow)} of={String(lv.length)} sub="answering now" c={PAL.teal} mv={<Seg parts={[["live", lc.ok, PAL.teal], ["slow", lc.slow, PAL.amber], ["down", lc.down, RED], ["off", lc.off, "#4a4740"]]} />} />,
+        <Kpi key="b" i={1} label="Broken" value={String(bad)} sub="pipes leaking" tone={bad ? "red" : ""} mv={<Seg parts={[["flowing", pipes.length - bad - late, PAL.teal], ["late", late, PAL.amber], ["broken", bad, RED]]} />} />,
+        <Kpi key="l" i={2} label="Late" value={String(late)} sub="late or valve shut" tone={late ? "amber" : ""} />,
+        <Kpi key="s" i={3} label="Quiet 6 h+" value={String(stale)} of={String(seen.length)} sub="last heard over 6 hours ago" c={PAL.sky} />,
+        <Kpi key="t" i={4} label="Near a cap" value={String(near)} of={String(capRows.length)} sub="metered connections at 80%+" c={PAL.amber} tone={near ? "amber" : ""} mv={capRows.length ? <Seg parts={[["under", capRows.length - near, PAL.gold], ["near or at", near, PAL.amber]]} /> : null} />,
+      ]}
+    >
+      <Pnl title="Room by room" sub="each tick a pipe, coloured by its state · hover for when it last answered" a={PAL.sand}>
+        {sections.map((s) => (
+          <div key={s.id} className="tkr">
+            <span>{s.name}</span>
+            <Ticks states={s.pipes.map((p) => STATION[p.state] ?? "off")} labels={s.pipes.map((p) => `${p.name} · ${p.lastOk ? `last ok ${ago(p.lastOk, now)}` : p.why}`)} />
+            <small>{s.pipes.filter((p) => p.state === "ok").length}/{s.pipes.length}</small>
+          </div>
+        ))}
+        <Legend items={[[PAL.teal, "Flowing"], [PAL.amber, "Late or shut"], [RED, "Broken"], ["#3a3833", "Off or not connected"]]} />
+      </Pnl>
+      <Row3>
+        <Pnl title="Caps" sub="each metered connection against its monthly cap" a={PAL.amber}>
+          {capRows.length ? capRows.map((p) => <Al key={p.id} c={/^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "") ? PAL.amber : PAL.gold} title={p.name} line={p.cap ?? ""} />) : <p className="rs">No meter has answered yet.</p>}
+        </Pnl>
+        <Pnl title="Needs you" sub="broken or late, with the fix" a={bad ? RED : PAL.amber}>
+          {pipes.filter((p) => p.state === "leak" || p.state === "late" || p.state === "shut").slice(0, 8).map((p) => (
+            <Al key={p.id} c={p.state === "leak" ? RED : PAL.amber} title={p.name} line={`${p.why}${p.needs ? ` · ${p.needs}` : ""}`} />
+          ))}
+          {!bad && !late ? <Al c={PAL.teal} title="Nothing needs you" line="every pipe flowing or off on purpose" /> : null}
+        </Pnl>
+        <Pnl title="Last heard" sub="the quietest connections" a={PAL.sky}>
+          {[...seen].sort((a, b) => (a.lastOk ?? 0) - (b.lastOk ?? 0)).slice(0, 7).map((p) => (
+            <Al key={p.id} c={now - (p.lastOk ?? 0) > 6 * 3600e3 ? PAL.amber : PAL.teal} title={p.name} line={p.what} right={<small className="mono">{ago(p.lastOk, now)}</small>} />
+          ))}
+          {!seen.length ? <p className="rs">No connection has reported a time yet.</p> : null}
+        </Pnl>
+      </Row3>
+      <More label="Switches, keys, phones and every panel">{legacy}</More>
+    </Dash>
+  );
+}
+
+/* ================================ TOKENOMICS ================================ */
+const PROV_COL: Record<string, string> = { anthropic: PAL.gold, google: PAL.sky, openai: PAL.mint };
+export function TokenomicsDash({ usage, showcase, legacy }: { usage: UsageState; showcase: boolean; legacy: ReactNode }) {
+  const r = usage.status === "ready" ? usage.report : null;
+  const money = (n: number) => (showcase ? "$ —" : usd(n));
+  if (!r) {
+    return (
+      <Dash name="Tokenomics" accent={PAL.gold} h="AI spend." em={usage.status === "signed-out" ? "Behind your passkey." : usage.status === "error" ? "The ledger didn't answer." : "Reading the ledger."} sub="Every model call C.E.O. makes, what it cost and how close each budget runs to its cap." kpis={[]}>
+        <More>{legacy}</More>
+      </Dash>
+    );
+  }
+  const verdict = monthVerdict(r);
+  const tight = r.caps.length ? r.caps.reduce((a, b) => ((b.cap ? b.usd / b.cap : 0) > (a.cap ? a.usd / a.cap : 0) ? b : a)) : null;
+  const tightShare = tight && tight.cap ? tight.usd / tight.cap : 0;
+  const tok = r.totals.tokensIn + r.totals.cacheRead + r.totals.cacheWrite;
+  const cacheShare = tok ? r.totals.cacheRead / tok : 0;
+  const errShare = r.totals.calls ? r.totals.errors / r.totals.calls : 0;
+  const provs = (["anthropic", "google", "openai"] as const).map((p) => [PROVIDER_NAME[p], r.month.byProvider[p] ?? 0, PROV_COL[p]] as [string, number, string]);
+  return (
+    <Dash
+      name="Tokenomics"
+      accent={PAL.gold}
+      h={`AI spend. ${money(r.month.usd)} in ${r.month.label}.`}
+      em={verdict.word.charAt(0).toUpperCase() + verdict.word.slice(1) + "."}
+      emTone={verdict.tone === "over" ? RED : verdict.tone === "warn" ? PAL.amber : PAL.gold}
+      sub={`Every model call C.E.O. makes, from the usage ledger: ${r.month.calls.toLocaleString()} calls this month, what they cost and how close each budget runs to its cap.`}
+      kpis={[
+        <Kpi key="s" i={0} label="Spent this month" value={money(r.month.usd)} sub={`${r.month.calls.toLocaleString()} calls`} mv={<Seg parts={provs.map(([n, x, c]) => [n, Math.round(x * 100) / 100, c, showcase ? "" : usd(x)] as [string, number, string, string])} />} />,
+        <Kpi key="p" i={1} label="Month at this pace" value={money(r.month.projected)} sub="projected to month end" c={PAL.amber} />,
+        <Kpi key="t" i={2} label="Tokens" value={fmtTok(tok + r.totals.tokensOut)} sub={`last ${r.days} days`} c={PAL.violet} mv={<Seg parts={[["in", r.totals.tokensIn, PAL.violet, fmtTok(r.totals.tokensIn)], ["cached", r.totals.cacheRead, PAL.mint, fmtTok(r.totals.cacheRead)], ["out", r.totals.tokensOut, PAL.gold, fmtTok(r.totals.tokensOut)]]} />} />,
+        <Kpi key="c" i={3} label="Cache hits" value={`${Math.round(cacheShare * 100)}%`} sub="input read from cache" c={PAL.mint} mv={<Meter n={cacheShare * 100} max={100} c={PAL.mint} lo="0%" hi="100%" mark={50} markTxt="goal 50%" />} />,
+        <Kpi key="f" i={4} label="Failed calls" value={`${(errShare * 100).toFixed(1)}%`} sub={`${r.totals.errors} of ${r.totals.calls.toLocaleString()}`} c={PAL.rose} tone={errShare > 0.05 ? "amber" : ""} />,
+        <Kpi key="k" i={5} label="Tightest cap" value={`${Math.round(tightShare * 100)}%`} sub={tight ? tight.label : "no caps"} c={PAL.amber} tone={tightShare >= 1 ? "red" : tightShare >= 0.8 ? "amber" : ""} mv={<Meter n={tightShare * 100} max={100} c={PAL.amber} lo="0%" hi="100%" mark={80} markTxt="warn 80%" />} />,
+      ]}
+    >
+      <HeroRow c={PAL.gold} title="Under the caps" value={Math.round(Math.max(0, 1 - tightShare) * 100)} label="% headroom" sub={tight ? `on ${tight.label}` : undefined} note="Headroom left on the tightest monthly cap.">
+        <Pnl title="Caps" sub="each budget, this month" a={PAL.gold}>
+          <Capsule items={r.caps.map((c) => [c.label, c.cap ? c.usd / c.cap : 0, capTone(c.usd, c.cap) === "over" ? RED : capTone(c.usd, c.cap) === "warn" ? PAL.amber : PAL.gold, showcase ? `${Math.round((c.cap ? c.usd / c.cap : 0) * 100)}%` : `${usd(c.usd)} of ${usd(c.cap)}`] as [string, number, string, string])} />
+        </Pnl>
+        <Pnl title="By provider" sub="this month" a={PAL.gold}>
+          <Donut parts={provs} center={money(r.month.usd)} sub="this month" fmt={money} />
+        </Pnl>
+      </HeroRow>
+      <Pnl title="Each day" sub={`dollars by provider, last ${r.days} days`} a={PAL.gold}>
+        <DayBars days={r.byDay.map((d) => ({ label: shortDay(d.day), parts: (["anthropic", "google", "openai"] as const).map((p) => d.usd[p]) }))} bands={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} fmt={(n) => (showcase ? "" : usd(n))} />
+        <Legend items={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} />
+      </Pnl>
+      <Row2>
+        <Pnl title="By feature" sub={`the biggest spenders, last ${r.days} days`} a={PAL.gold} cls="grow">
+          <HBars items={[...r.byFeature].sort((a, b) => b.usd - a.usd).slice(0, 10).map((f) => [f.key, f.usd, PROV_COL[f.provider ?? ""] ?? PAL.gold, `${f.calls.toLocaleString()} calls`])} fmt={money} />
+        </Pnl>
+        <Pnl title="Worth a look" sub="waste the ledger found" a={PAL.amber} cls="side2">
+          {r.flags.length ? r.flags.slice(0, 6).map((f, k) => <Al key={k} c={f.tone === "warn" ? PAL.amber : PAL.slate} title={f.feature ?? f.kind} line={f.text} right={f.usd && !showcase ? <small className="mono">{usd(f.usd)}</small> : undefined} />) : <Al c={PAL.teal} title="Nothing flagged" line="no duplicate, uncached or failing calls worth chasing" />}
+        </Pnl>
+      </Row2>
+      <Row2>
+        <Pnl title="By model" sub={`last ${r.days} days`} a={PAL.violet} cls="grow">
+          <HBars items={[...r.byModel].sort((a, b) => b.usd - a.usd).slice(0, 8).map((m) => [m.key, m.usd, PROV_COL[m.provider ?? ""] ?? PAL.gold, `${m.calls.toLocaleString()} calls`])} fmt={money} />
+        </Pnl>
+        <Pnl title="Calls" sub="the window in numbers" a={PAL.violet} cls="side2">
+          <div className="figs">
+            <Fig n={r.totals.calls.toLocaleString()} label="calls" />
+            <Fig n={String(r.totals.searches)} label="web searches" />
+            <Fig n={String(r.totals.errors)} label="failed" c={r.totals.errors ? PAL.rose : undefined} />
+          </div>
+        </Pnl>
+      </Row2>
+      <More>{legacy}</More>
+    </Dash>
+  );
+}
+
+const fmtTok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));

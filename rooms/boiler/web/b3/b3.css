@@ -162,3 +162,6 @@
 /* the inner pages speak the stage's type: Jost headings, thin and letter-spaced */
 .desk .b3-page :is(h1, h2) { font-family: var(--b3-f) !important; font-weight: 200 !important; letter-spacing: -0.01em !important; text-transform: none !important; }
 .desk .b3-page :is(h3, h4) { font-family: var(--b3-f) !important; font-weight: 400 !important; letter-spacing: 0.22em !important; text-transform: uppercase; font-size: 12px !important; }
+/* inner pages scroll under the tab row: a soft floor so the tabs read clean over the panels */
+.desk .b3.is-paged::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 130px; z-index: 5; pointer-events: none; background: linear-gradient(to top, rgba(4, 5, 10, 0.94) 25%, rgba(4, 5, 10, 0)); }
+@media (max-width: 760px) { .desk .b3.is-paged::after { height: calc(170px + env(safe-area-inset-bottom, 0px)); } }

@@ -27,6 +27,9 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
+  // Boiler Room 2.0's two canvas engines (#1341, rooms/boiler/web/b3): plain browser modules ported from the approved
+  // concepts, typed through their .d.ts files.
+  { files: ["rooms/boiler/web/b3/*.js"], languageOptions: { globals: { ...globals.browser } } },
   // ESLint 10's new no-useless-assignment flags the guard's `let reason = null` default. The guard is Nikita's to
   // change (never-list, docs/FOUNDRY.md), so the rule stays off for that one file rather than editing it.
   { files: [".claude/hooks/guard-hook.mjs"], rules: { "no-useless-assignment": "off" } },

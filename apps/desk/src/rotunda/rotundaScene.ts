@@ -2086,7 +2086,9 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
           float br = .3 + .7 * fract(vH.x * 23.1) + pow(fract(vH.x * 37.3), 14.) * 5.;
           float sw = pow(.5 + .5 * sin(a * 2. - t * .12 + q * .3 + ${(seed % 5).toFixed(1)}), 16.);
           float top = ${floor ? `smoothstep(2.5, 6., length(vW.xz)) * (1. - smoothstep(19., 22.5, length(vW.xz)))` : `1. - smoothstep(${(y1 - 3).toFixed(1)}, ${y1.toFixed(1)}, vW.y)`};
-          float e = mix(.6, 1., smoothstep(.2, .9, edgeOf())) * ${floor ? "1." : "smoothstep(30., 48., length(cameraPosition - vW))"};
+          // round 12 (Nikita: wireframe distracting inside the background; "more at the edges ... very, very subliminally"):
+          // only toward the frame's edges, nothing in the middle of the view
+          float e = smoothstep(.62, 1.05, edgeOf());
           gl_FragColor = vec4(mix(vec3(.6, .48, .26), vec3(.95, .8, .5), min(1., sw + pow(fract(vH.x * 37.3), 14.))), ${alpha.toFixed(3)} * pm * br * e * top * (1. + sw * 1.5)); }`,
     }));
     const add = (pos: number[], hh: number[], m: ShaderMaterial) => {
@@ -2134,41 +2136,11 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     const k = PH0 ? 1.5 : 1;
     // floor
     { const f = tri(ringRows(5501, 2.5, 22.5, 1.3 * k, (r, a) => ({ x: Math.cos(a) * r, y: 0.015, z: Math.sin(a) * r, a })), 5501);
-      add(f.pos, f.hh, mat(0.07, 5501, -0.6, 0, 0, true)); }
+      add(f.pos, f.hh, mat(0.06, 5501, -0.6, 0, 0, true)); }
     // low wall: fine mesh in bays
     { const f = tri(ringRows(3301, 0.4, 9, 1.0 * k, (y, a) => { const R = bowlR(y) * 0.99; return { x: Math.cos(a) * R, y, z: Math.sin(a) * R, a }; }), 3301);
-      add(f.pos, f.hh, mat(0.12, 3301, -0.9, 1, 9, false)); }
-    // middle wall: broken contour strata
-    { let sd = 7717; const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
-      const pos: number[] = [], hh: number[] = [];
-      for (let y = 6; y <= 17; y += 0.55 * k) {
-        const ph = rr() * 6.28, amp = 0.15 + rr() * 0.35, fr = 3 + Math.floor(rr() * 5), N = 220;
-        let h = rr();
-        for (let i = 0; i < N; i++) {
-          if (i % 12 === 0) h = rr();
-          const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
-          const y0 = y + Math.sin(a0 * fr + ph) * amp, y1 = y + Math.sin(a1 * fr + ph) * amp;
-          const R0 = bowlR(y0) * 0.98, R1 = bowlR(y1) * 0.98;
-          pos.push(Math.cos(a0) * R0, y0, Math.sin(a0) * R0, Math.cos(a1) * R1, y1, Math.sin(a1) * R1);
-          const u = (i % 12) / 12;
-          hh.push(h, u, h, u + 1 / 12);
-        }
-      }
-      add(pos, hh, mat(0.1, 7717, -0.2, 2, 17, false)); }
-    // high wall: dome ribs and a few broken rings
-    { let sd = 1931; const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
-      const pos: number[] = [], hh: number[] = [];
-      const P = (y: number, a: number) => { const R = bowlR(y) * 0.97; return [Math.cos(a) * R, y, Math.sin(a) * R]; };
-      const ribs = PH0 ? 36 : 64;
-      for (let i = 0; i < ribs; i++) {
-        const a = (i / ribs) * Math.PI * 2 + rr() * 0.03, h = rr(), y0 = 12 + rr() * 3, y1 = 22 + rr() * 3.5;
-        for (let s = 0; s < 8; s++) { const ya = y0 + ((y1 - y0) * s) / 8, yb = y0 + ((y1 - y0) * (s + 1)) / 8; pos.push(...P(ya, a), ...P(yb, a + 0.004)); hh.push(h, s / 8, h, (s + 1) / 8); }
-      }
-      for (let y = 14; y < 25; y += 2.6) {
-        const N = 160;
-        for (let i = 0; i < N; i++) { const h = rr(); if (h < 0.35) continue; const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2; pos.push(...P(y, a0), ...P(y, a1)); hh.push(h, 0, h, 1); }
-      }
-      add(pos, hh, mat(0.08, 1931, -0.5, 3, 25, false)); }
+      add(f.pos, f.hh, mat(0.05, 3301, -0.9, 1, 9, false)); }
+    // round 12: the middle (contour strata) and high (dome ribs) levels are gone; the wire lives only at the edges.
   }
   // The code nanites: glyphs strewn along the same wall and floor, rising slowly and winking in and out.
   const NE = PH0 ? 420 : 1200;

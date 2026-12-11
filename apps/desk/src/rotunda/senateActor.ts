@@ -121,9 +121,9 @@ export function makeActor(id: string, model: Object3D, inner: Group, y0: number,
       const smokeMat = keep(new ShaderMaterial({
         transparent: true, depthWrite: false,
         vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(vec3(.012, .012, .02), .82 * pow(f, 1.3)); }`,
+        fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(vec3(.006, .006, .012), min(1., 1.05 * pow(f, .7))); }`,
       }));
-      const smoke = new Mesh(keep(new SphereGeometry(HEAD.r * 0.86, 24, 16)), smokeMat);
+      const smoke = new Mesh(keep(new SphereGeometry(HEAD.r * 0.93, 24, 16)), smokeMat);
       smoke.renderOrder = 39;
       smoke.position.copy(HEAD.c);
       smoke.position.z -= HEAD.r * 0.08;

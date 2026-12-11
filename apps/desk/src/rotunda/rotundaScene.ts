@@ -2067,14 +2067,16 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   // same thing all across the back): three faint skins on the bowl's wall, each at its own depth, mesh size and
   // brightness, and each only in patches that drift slowly, so the back reads as layered, uneven structure.
   {
-    const layer = (rf: number, sp: number, y0: number, y1: number, alpha: number, seed: number, cut: number) => {
+    // on the bowl's real wall, behind the gallery (wall: radius 24 at its foot to 48 at its top, y -0.5 to 25.5)
+    const bowlR = (y: number) => GALLERY_R0 + 1 + ((y + 0.5) / 26) * 24;
+    const layer = (rf: number, sp: number, y0: number, y1: number, alpha: number, seed: number, cut: number, mode: number) => {
       let sd = seed;
       const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
       const rows: { x: number; y: number; z: number; a: number }[][] = [];
       for (let y = y0; y <= y1; y += sp * (PH0 ? 1.5 : 1)) {
-        const R = wallR(y) * rf, n = Math.max(16, Math.round((Math.PI * 2 * R) / (sp * (PH0 ? 1.5 : 1))));
+        const R = bowlR(y) * rf, n = Math.max(16, Math.round((Math.PI * 2 * R) / (sp * (PH0 ? 1.5 : 1))));
         const row = [];
-        for (let k = 0; k < n; k++) { const a = ((k + rr() * 0.8) / n) * Math.PI * 2, yj = y + (rr() - 0.5) * sp * 0.5, Rj = wallR(yj) * rf; row.push({ x: Math.cos(a) * Rj, y: yj, z: Math.sin(a) * Rj, a }); }
+        for (let k = 0; k < n; k++) { const a = ((k + rr() * 0.8) / n) * Math.PI * 2, yj = y + (rr() - 0.5) * sp * 0.5, Rj = bowlR(yj) * rf; row.push({ x: Math.cos(a) * Rj, y: yj, z: Math.sin(a) * Rj, a }); }
         row.sort((p, q) => p.a - q.a);
         rows.push(row);
       }
@@ -2100,20 +2102,49 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
         fragmentShader: `uniform float t; varying vec2 vH; varying vec3 vW; ${EDGE}
           void main(){ float a = atan(vW.z, vW.x);
             float n = sin(a * ${(3 + seed % 4).toFixed(1)} + t * .02 + ${(seed % 7).toFixed(1)}) * .55 + sin(a * ${(7 + seed % 5).toFixed(1)} - vW.y * .35 + t * .015) * .3 + sin(vW.y * .5 + ${(seed % 3).toFixed(1)}) * .25;
-            float patch = smoothstep(${cut.toFixed(2)}, ${(cut + 0.25).toFixed(2)}, n); if (patch < .01) discard;
-            if (vH.x > .55 + patch * .4) discard;
+            float pm = smoothstep(${cut.toFixed(2)}, ${(cut + 0.25).toFixed(2)}, n);
+            ${mode === 0 ? `float bay = fract(a * ${(18 / (2 * Math.PI)).toFixed(4)}); pm *= smoothstep(.0, .12, bay) * (1. - smoothstep(.62, .74, bay));` : ""}
+            ${mode === 2 ? `pm = max(pm, .55);` : ""}
+            if (pm < .01) discard;
+            if (vH.x > .55 + pm * .4) discard;
             float len = .45 + .55 * fract(vH.x * 9.7), st = fract(vH.x * 4.3) * (1. - len); if (vH.y < st || vH.y > st + len) discard;
             float e = mix(.55, 1., smoothstep(.2, .9, edgeOf()));
             float top = 1. - smoothstep(${(y1 - 3).toFixed(1)}, ${y1.toFixed(1)}, vW.y);
-            gl_FragColor = vec4(vec3(.79, .66, .36), ${alpha.toFixed(3)} * patch * e * top); }`,
+            float sw = pow(.5 + .5 * sin(a * 2. - t * .12 + vW.y * ${(0.08 + mode * 0.05).toFixed(2)} + ${(seed % 5).toFixed(1)}), 14.);
+            gl_FragColor = vec4(mix(vec3(.62, .5, .27), vec3(.95, .8, .5), sw), ${alpha.toFixed(3)} * pm * e * top * (1. + sw * 1.6)); }`,
       })));
+      // the lattice's joints: a faint node of light at each vertex, brighter on the busier levels
+      const np: number[] = [];
+      for (const row of rows) for (const q of row) if (rr() < (mode === 0 ? 0.35 : mode === 1 ? 0.5 : 0.8)) np.push(q.x, q.y, q.z);
+      const ng = keep(new BufferGeometry());
+      ng.setAttribute("position", new BufferAttribute(new Float32Array(np), 3));
+      const nodes = new Points(ng, keep(new ShaderMaterial({
+        uniforms: edgeU, transparent: true, depthWrite: false, blending: AdditiveBlending,
+        vertexShader: `uniform float px; varying vec3 vW; void main(){ vW = position; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = ${(mode === 2 ? 2.6 : 2.0).toFixed(1)} * px * (14. / -mv.z); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform float t; varying vec3 vW; ${EDGE}
+          void main(){ float a = atan(vW.z, vW.x); float d = length(gl_PointCoord - .5); if (d > .5) discard;
+            float n = sin(a * ${(3 + seed % 4).toFixed(1)} + t * .02 + ${(seed % 7).toFixed(1)}) * .55 + sin(a * ${(7 + seed % 5).toFixed(1)} - vW.y * .35 + t * .015) * .3 + sin(vW.y * .5 + ${(seed % 3).toFixed(1)}) * .25;
+            float pm = smoothstep(${cut.toFixed(2)}, ${(cut + 0.25).toFixed(2)}, n);
+            ${mode === 0 ? `float bay = fract(a * ${(18 / (2 * Math.PI)).toFixed(4)}); pm *= smoothstep(.0, .12, bay) * (1. - smoothstep(.62, .74, bay));` : ""}
+            ${mode === 2 ? `pm = max(pm, .55);` : ""}
+            float sw = pow(.5 + .5 * sin(a * 2. - t * .12 + vW.y * ${(0.08 + mode * 0.05).toFixed(2)} + ${(seed % 5).toFixed(1)}), 14.);
+            float top = 1. - smoothstep(${(y1 - 3).toFixed(1)}, ${y1.toFixed(1)}, vW.y);
+            gl_FragColor = vec4(vec3(.95, .8, .5), (1. - d * 2.) * ${(alpha * 2.2).toFixed(3)} * pm * top * (1. + sw * 2.)); }`,
+      })));
+      nodes.frustumCulled = false;
+      nodes.renderOrder = 21;
+      scene.add(nodes);
       m.frustumCulled = false;
       m.renderOrder = 21;
       scene.add(m);
     };
-    layer(0.985, 0.8, 0.6, 16, 0.13, 3301, 0.15);   // close and fine, in small patches
-    layer(0.975, 1.6, 0.6, 15, 0.1, 7717, 0.0);   // a medium mesh, wider patches
-    layer(0.965, 3.0, 0.6, 14, 0.085, 1931, -0.2);  // the big, loose lattice, most of the way round
+    // round 9 (Nikita: "I don't see it anywhere in the background ... you can do a better wireframe"): three distinct
+    // levels, each visible but dark, with a slow band of light sweeping round that lifts the lines as it passes:
+    // low, a fine mesh in tall bays between the gallery's sections; middle, a medium mesh in drifting patches; high, a
+    // big loose lattice nearly all the way round, up into the dome. Joints carry faint nodes of light.
+    layer(0.99, 1.2, 0.4, 10, 0.4, 3301, -0.9, 0);   // low: fine mesh, in architectural bays
+    layer(0.98, 2.4, 6, 18, 0.24, 7717, -0.1, 1);   // middle: medium mesh, drifting patches
+    layer(0.97, 4.5, 13, 25, 0.14, 1931, -0.5, 2);  // high: the big loose lattice into the dome
   }
   // The code nanites: glyphs strewn along the same wall and floor, rising slowly and winking in and out.
   const NE = PH0 ? 420 : 1200;

@@ -367,6 +367,16 @@ export function naniteBody(sk: SkinnedMesh, mat: import("three").MeshStandardMat
   // the body: glass, so it keeps its shape and colours but you see the nanites through it
   mat.transparent = true;
   mat.opacity = 0.7;
+  // round 9 (Nikita: "none of it's opaque"): glass with a fresnel, so where the can faces you (the head and face most of
+  // all) you see through it to its nanites and the room, and only its silhouette keeps the colour and shape
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>",
+      "{ float fr = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); diffuseColor.a *= mix(0.22, 1.0, pow(fr, 1.6)); }\n#include <opaque_fragment>");
+  };
+  mat.customProgramCacheKey = () => "nanite-glass";
+  mat.needsUpdate = true;
   mat.depthWrite = true;
   mat.polygonOffset = true;
   mat.polygonOffsetFactor = 2;

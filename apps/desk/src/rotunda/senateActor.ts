@@ -1,4 +1,4 @@
-import { CanvasTexture, Euler, LinearFilter, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, type Bone, type Group, type Object3D, type SphereGeometry } from "three";
+import { CanvasTexture, Euler, LinearFilter, AdditiveBlending, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Quaternion, SRGBColorSpace, type Bone, type Group, type Object3D, type SphereGeometry } from "three";
 import { FACE_H, FACE_W } from "../hologram/face.ts";
 import { ANIMATED, drawStyled, STYLE_OF } from "../hologram/faceStyles.ts";
 /** Concept: each member's face lit in its room's colour (rotundaScene sets these); Skippy's gold otherwise. */
@@ -38,7 +38,7 @@ export interface Actor {
   head: Bone | null;
   headBind: Quaternion;
   body: MeshStandardMaterial;
-  cap: { ctx: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshStandardMaterial; gctx: CanvasRenderingContext2D; gtex: CanvasTexture } | null;
+  cap: { ctx: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshBasicMaterial; gctx: CanvasRenderingContext2D; gtex: CanvasTexture } | null;
   drawn: number;
   /** A fixed random number, so twelve watchers don't all react on the same frame. */
   seed: number;
@@ -100,11 +100,14 @@ export function makeActor(id: string, model: Object3D, inner: Group, y0: number,
       const gtex = keep(new CanvasTexture(gc));
       gtex.colorSpace = SRGBColorSpace;
       gtex.anisotropy = 4;
+      gtex.generateMipmaps = false;
+      gtex.minFilter = LinearFilter;
       // Self-lit (#878), softly (#889): the chamber is dark and lit from above, so a face that only took the room's light
       // sat black in its hat's shadow, and one lit at full strength washed out to flat white. A low, warm glow lifts it out
       // of the shadow and leaves the room's light to do the shading, so the eyes and mouth still read.
       const mat = keep(
-        new MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 1.5, transparent: true, roughness: 0.35, metalness: 0, depthWrite: false }),
+        // round 9: the face is pure light added onto the glass head (black = nothing), no veil disc over it
+        new MeshBasicMaterial({ map: gtex, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
       );
       const m = new Mesh(rig.capGeo, mat);
       m.renderOrder = 40;
@@ -349,10 +352,9 @@ export function stepActor(a: Actor, dt: number, now: number, rig: SenateRig) {
   // The face: its own, the one it pulls at a speaker, or its talking face; a blink now and then; eyes that lead the head.
   const cap = a.cap;
   if (!cap) return;
-  cap.mat.color.copy(a.body.color);
   // A pod's dimming still shows on its face, but never darker than a soft, warm glow (#878, #889).
-  const glow = 0.75 + 0.25 * a.body.color.r;
-  cap.mat.emissive.setRGB(glow, glow, glow);
+  const glow = 0.8 + 0.4 * a.body.color.r;
+  cap.mat.color.setRGB(glow, glow, glow);
   const face: Face = talking ? P.face.speak : a.react && re > 0.15 ? a.react.face : P.face.rest;
   let oq = 0;
   if (talking) {
@@ -390,7 +392,7 @@ export function stepActor(a: Actor, dt: number, now: number, rig: SenateRig) {
   if (key === a.drawn || rig.budget <= 0) return;
   rig.budget--;
   a.drawn = key;
-  drawStyled(cap.ctx, cap.gctx, style, face, oq / 3, bq / 2, lxq * 6, lyq * 6, FACE_LIGHT.get(a.id) ?? "#ffd58f", now);
+  drawStyled(cap.gctx, cap.gctx, style, face, oq / 3, bq / 2, lxq * 6, lyq * 6, FACE_LIGHT.get(a.id) ?? "#ffd58f", now);
   cap.tex.needsUpdate = true;
   cap.gtex.needsUpdate = true;
 }

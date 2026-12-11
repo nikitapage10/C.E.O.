@@ -414,16 +414,22 @@ export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, op
   (FACE_STYLES[style] ?? FACE_STYLES.admiral!).draw(g, p, colour, t, null);
   g.shadowBlur = 0; g.globalAlpha = 1;
   glow.save(); glow.setTransform(1, 0, 0, 1, 0, 0); glow.globalCompositeOperation = "source-over"; glow.fillStyle = "#000"; glow.fillRect(0, 0, W2, H2);
-  // the veil glows a little too, like the head it covers (the chamber is dark), so the face never sits black
-  glow.save(); glow.translate(W2 / 2, H2 * 0.36); glow.scale(1.25, 1);
-  const gv = glow.createRadialGradient(0, 0, H2 * 0.25, 0, 0, H2 * 0.85); gv.addColorStop(0, "rgba(223,227,234,.32)"); gv.addColorStop(0.7, "rgba(223,227,234,.29)"); gv.addColorStop(1, "rgba(223,227,234,0)");
-  glow.fillStyle = gv; glow.fillRect(-W2, -H2, W2 * 2, H2 * 2); glow.restore();
+  // round 9 (Nikita: the face read as "a white mask on an opaque wireframe head ... disconnected"): no veil at all. The
+  // face is only light, added onto the glass head, with a sparse scatter of nanite dots around it that fades out
+  // toward the cap's edge, so the features sit IN the head's own nanite skin rather than on a disc over it.
+  glow.save(); glow.globalCompositeOperation = "lighter";
+  { let sd = 7; const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
+    for (let i = 0; i < 260; i++) { const x = rr(), y = rr(); const dx = (x - 0.5) / 0.5, dy = (y - 0.36) / 0.55; const f = 1 - Math.min(1, Math.hypot(dx, dy));
+      if (f <= 0) continue; const tw = 0.55 + 0.45 * Math.sin(t * 0.0012 + i * 1.7);
+      glow.fillStyle = hex(colour, 1, 0.22 * f * tw); glow.beginPath(); glow.arc(x * W2, y * H2, Math.max(1, W2 / 360) * (0.6 + rr()), 0, Math.PI * 2); glow.fill(); } }
+  glow.restore();
   // the Senate sees these faces small (a head is ~100px across), so the thin lines of light would average away to grey
   // in the texture's mipmaps: a wide soft bloom under them keeps the face reading as light at any size
   glow.globalCompositeOperation = "lighter";
   glow.filter = `blur(${Math.max(2, Math.round(W2 / 70))}px)`; glow.globalAlpha = 0.9; glow.drawImage(c, 0, 0, W2, H2);
   glow.filter = `blur(${Math.max(1, Math.round(W2 / 200))}px)`; glow.globalAlpha = 1; glow.drawImage(c, 0, 0, W2, H2);
   glow.filter = "none"; glow.drawImage(c, 0, 0, W2, H2); glow.restore();
+  if (base === glow) return;
   base.save(); base.setTransform(1, 0, 0, 1, 0, 0); base.clearRect(0, 0, W2, H2);
   base.translate(W2 / 2, H2 * 0.36); base.scale(1.25, 1);
   const gr = base.createRadialGradient(0, 0, H2 * 0.25, 0, 0, H2 * 0.85);

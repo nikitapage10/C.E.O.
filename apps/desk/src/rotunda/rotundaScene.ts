@@ -1941,55 +1941,126 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   veil.frustumCulled = false;
   veil.renderOrder = 20;
   scene.add(veil);
-  // The wires: the wall's verticals and tier rings, the floor's rings and spokes, a little inside the surfaces they trace.
+  let wiresRef: LineSegments | null = null;
+  // round 7 (Nikita: the wire grid "looks really basic ... not just a perfect grid ... almost as if the edges of the Senate
+  // floor are kind of degrading into wireframes"): an irregular triangulated skin laid over the floor's outer ring and the
+  // bowl's wall. Solid toward the middle, it comes apart outward: strands go missing, the ones left are broken and loose,
+  // and loose shards of the surface lift off the floor's rim and peel in off the wall, drifting. Gold, very faint.
   const wire: number[] = [];
   const wallR = (y: number) => 13 + ((y + 0.5) / 22) * 11;
-  const VERT = PH0 ? 40 : 72;
-  const RING = PH0 ? 64 : 128;
-  for (let k = 0; k < VERT; k++) {
-    const a = (k / VERT) * Math.PI * 2;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    wire.push(c * wallR(0.2) * 0.99, 0.2, s * wallR(0.2) * 0.99, c * wallR(16) * 0.99, 16, s * wallR(16) * 0.99);
-  }
-  const ring = (r: number, y: number) => {
-    for (let k = 0; k < RING; k++) {
-      const a0 = (k / RING) * Math.PI * 2;
-      const a1 = ((k + 1) / RING) * Math.PI * 2;
-      wire.push(Math.cos(a0) * r, y, Math.sin(a0) * r, Math.cos(a1) * r, y, Math.sin(a1) * r);
+  {
+    let sd = 9137;
+    const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
+    const ss = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const SP = PH0 ? 1.5 : 1;
+    type V = { x: number; y: number; z: number; d: number; a: number };
+    const rows: V[][] = [];
+    const ringRow = (r: number, y: number, d: (j: number) => number, jitR: number) => {
+      const n = Math.max(12, Math.round((Math.PI * 2 * r) / (0.95 * SP)));
+      const row: V[] = [];
+      for (let k = 0; k < n; k++) {
+        const a = ((k + rr() * 0.7) / n) * Math.PI * 2, rj = r + (rr() - 0.5) * jitR, yj = y > 0.1 ? y + (rr() - 0.5) * 0.5 : y;
+        const rad = y > 0.1 ? wallR(yj) * 0.99 : rj;
+        row.push({ x: Math.cos(a) * rad, y: yj, z: Math.sin(a) * rad, d: d(rad), a });
+      }
+      row.sort((p, q) => p.a - q.a);
+      rows.push(row);
+    };
+    for (let r = 7; r < 12.6; r += 0.62 * SP) ringRow(r, 0.02, (rad) => ss(7.6, 13, rad), 0.42);
+    ringRow(wallR(0) * 0.99, 0.02, () => 1, 0);
+    for (let y = 0.7; y < 16.5; y += 0.95 * SP) ringRow(0, y, () => 0.95 - ss(8, 16.5, y) * 0.45, 0);
+    const pos: number[] = [], att: number[] = [];
+    const seen = new Set<string>();
+    const fp: number[] = [], fc: number[] = [], fa: number[] = [];
+    const edge = (ri: number, i: number, rj: number, j: number, p: V, q: V) => {
+      const key = ri * 1e5 + i < rj * 1e5 + j ? `${ri}:${i}-${rj}:${j}` : `${rj}:${j}-${ri}:${i}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const h = rr(), d = (p.d + q.d) / 2;
+      pos.push(p.x, p.y, p.z, q.x, q.y, q.z);
+      att.push(d, h, 0, d, h, 1);
+      wire.push(p.x, p.y, p.z, q.x, q.y, q.z);
+    };
+    const tri = (ri: number, ia: number, rj: number, ib: number, rk: number, ic: number) => {
+      const A = rows[ri]![ia]!, B = rows[rj]![ib]!, C = rows[rk]![ic]!;
+      edge(ri, ia, rj, ib, A, B);
+      edge(rj, ib, rk, ic, B, C);
+      edge(rk, ic, ri, ia, C, A);
+      const d = (A.d + B.d + C.d) / 3;
+      if (rr() < 0.08 + d * 0.32) {
+        const cx = (A.x + B.x + C.x) / 3, cy = (A.y + B.y + C.y) / 3, cz = (A.z + B.z + C.z) / 3, h = rr();
+        for (const v of [A, B, C]) { fp.push(v.x, v.y, v.z); fc.push(cx, cy, cz); fa.push(d, h); }
+      }
+    };
+    for (let r = 0; r + 1 < rows.length; r++) {
+      const A = rows[r]!, B = rows[r + 1]!, na = A.length, nb = B.length;
+      let i = 0, j = 0;
+      while (i < na || j < nb) {
+        const ai = i < na ? A[(i + 1) % na]!.a + (i + 1 >= na ? Math.PI * 2 : 0) : Infinity;
+        const bj = j < nb ? B[(j + 1) % nb]!.a + (j + 1 >= nb ? Math.PI * 2 : 0) : Infinity;
+        if (ai <= bj) { tri(r, i % na, r + 1, j % nb, r, (i + 1) % na); i++; }
+        else { tri(r, i % na, r + 1, j % nb, r + 1, (j + 1) % nb); j++; }
+      }
     }
-  };
-  for (let k = 0; k < 12; k++) {
-    const y = 0.6 + k * 1.35;
-    ring(wallR(y) * 0.99, y);
+    const wireGeo = keep(new BufferGeometry());
+    wireGeo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+    wireGeo.setAttribute("aw", new BufferAttribute(new Float32Array(att), 3));
+    const wires = new LineSegments(
+      wireGeo,
+      keep(
+        new ShaderMaterial({
+          uniforms: edgeU,
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          vertexShader: `attribute vec3 aw; varying vec3 vA; void main(){ vA = aw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+          fragmentShader: `uniform float t; varying vec3 vA; ${EDGE}
+            void main(){ float e = smoothstep(.25, .95, edgeOf()); float vis = vA.x * mix(.5, 1., e);
+              float h = vA.y; if (h > .18 + vis * .74) discard;
+              float len = .3 + .7 * fract(h * 7.31 + floor(t * .12 + h * 5.) * .37), st = fract(h * 3.17) * (1. - len);
+              if (vA.z < st || vA.z > st + len) discard;
+              float fl = .7 + .3 * sin(t * 2.1 + h * 40.);
+              gl_FragColor = vec4(vec3(.79, .66, .36) * fl, vis * .45 * smoothstep(0., .08, min(vA.z - st, st + len - vA.z) + .02)); }`,
+        }),
+      ),
+    );
+    wires.frustumCulled = false;
+    wires.renderOrder = 21;
+    scene.add(wires);
+    const shGeo = keep(new BufferGeometry());
+    shGeo.setAttribute("position", new BufferAttribute(new Float32Array(fp), 3));
+    shGeo.setAttribute("ac", new BufferAttribute(new Float32Array(fc), 3));
+    shGeo.setAttribute("ad", new BufferAttribute(new Float32Array(fa), 2));
+    const shards = new Mesh(
+      shGeo,
+      keep(
+        new ShaderMaterial({
+          uniforms: edgeU,
+          transparent: true,
+          depthWrite: false,
+          side: DoubleSide,
+          blending: AdditiveBlending,
+          vertexShader: `attribute vec3 ac; attribute vec2 ad; uniform float t; varying vec2 vD; varying float vB;
+            void main(){ vD = ad; float h = ad.y, d = ad.x;
+              vec3 p = mix(position, ac, .16 + .12 * h);
+              float lift = d * d * (.1 + 1.3 * h * h) * (.65 + .35 * sin(t * .22 + h * 30.));
+              vec3 c = ac;
+              if (ac.y < .1) { p.y += lift; } else { vec2 n = normalize(ac.xz); p.xz -= n * lift * .9; p.y -= lift * .25; }
+              vB = fract(h * 13.7);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+          fragmentShader: `uniform float t; varying vec2 vD; varying float vB; ${EDGE}
+            void main(){ float e = smoothstep(.2, .95, edgeOf()); float a = vD.x * mix(.45, 1., e);
+              float tw = .6 + .4 * sin(t * .9 + vB * 30.);
+              gl_FragColor = vec4(mix(vec3(.79, .66, .36), vec3(.95, .85, .62), vB) * tw, a * .11); }`,
+        }),
+      ),
+    );
+    shards.frustumCulled = false;
+    shards.renderOrder = 21;
+    scene.add(shards);
+    wiresRef = wires;
   }
-  for (let r = 6; r < 13; r += 1.4) ring(r, 0.02);
-  for (let k = 0; k < 48; k++) {
-    const a = (k / 48) * Math.PI * 2;
-    wire.push(Math.cos(a) * 5.6, 0.02, Math.sin(a) * 5.6, Math.cos(a) * 13, 0.02, Math.sin(a) * 13);
-  }
-  const wireGeo = keep(new BufferGeometry());
-  wireGeo.setAttribute("position", new BufferAttribute(new Float32Array(wire), 3));
-  const wires = new LineSegments(
-    wireGeo,
-    keep(
-      new ShaderMaterial({
-        uniforms: edgeU,
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        vertexShader: `varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-        fragmentShader: `uniform float t; varying vec3 vW; ${EDGE}
-          void main(){ float e = smoothstep(.42, .95, edgeOf()); if (e < .01 || vW.y < .1) discard;
-            vec3 cell = floor(vW * 2.2); float h = hash(cell + floor(t * .7 + hash(cell) * 4.));
-            if (h < .35 - e * .2) discard;
-            float fl = .75 + .25 * sin(t * 3. + h * 40.);
-            gl_FragColor = vec4(vec3(.79, .66, .36) * fl, e * .3); }`,
-      }),
-    ),
-  );
-  wires.frustumCulled = false;
-  wires.renderOrder = 21;
-  scene.add(wires);
+  const wires = wiresRef!;
   // The code nanites: glyphs strewn along the same wall and floor, rising slowly and winking in and out.
   const NE = PH0 ? 420 : 1200;
   const ep = new Float32Array(NE * 3);
@@ -2089,7 +2160,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   scene.add(peel);
   // Concept (2026-12-11): the Boiler's neural network laid through the chamber; the edge wires give way to it.
   // round 6 (Nikita: "very light, very loose"): the edge wires come back, faint, on the wall only.
-  wires.visible = true;
+  wires.visible = true; // round 7: an irregular triangulated skin that comes apart toward the floor's rim
   const neural = createNeural({ scene, cam, host: canvas, reduce, phone: PH0, atlas, glyphs: Math.min(64, GLYPHS.length),
     seats: pods.map((p) => ({ id: p.s.id, colour: p.s.colour, alive: p.s.alive, working: p.s.working, home: p.home.clone() })) });
   disposables.push(neural);

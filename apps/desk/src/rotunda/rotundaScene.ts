@@ -444,12 +444,12 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
   // Concept: light shafts with no hard edge. Each fades out toward its silhouette (it is brightest where you look
   // through the most of it) and at both ends, so it reads as lit haze, not a cone of glass.
-  const soften = (m: MeshBasicMaterial, y0: number, y1: number, top = 0.8) => {
+  const soften = (m: MeshBasicMaterial, y0: number, y1: number, top = 0.8, bot = 0.3, low = 0) => {
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSN; varying vec3 vSV; varying float vSH;")
         .replace("#include <project_vertex>", `#include <project_vertex>\nvSN = normalize(normalMatrix * normal); vSV = normalize(-mvPosition.xyz); vSH = (position.y - (${y0.toFixed(3)})) / (${(y1 - y0).toFixed(3)});`);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSN; varying vec3 vSV; varying float vSH;")
-        .replace("#include <opaque_fragment>", `diffuseColor.a *= pow(abs(dot(normalize(vSN), normalize(vSV))), 3.5) * smoothstep(0.0, 0.3, vSH) * smoothstep(1.0, ${top.toFixed(2)}, vSH) * 2.2;\n#include <opaque_fragment>`);
+        .replace("#include <opaque_fragment>", `diffuseColor.a *= pow(abs(dot(normalize(vSN), normalize(vSV))), 3.5) * smoothstep(0.0, ${bot.toFixed(3)}, vSH) * smoothstep(1.0, ${top.toFixed(2)}, vSH) * mix(1.0, 1.0 - vSH, ${low.toFixed(2)}) * 2.2;\n#include <opaque_fragment>`);
     };
     return m;
   };
@@ -465,14 +465,16 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   shaft.castShadow = !PH0;
   scene.add(shaft, shaft.target);
   const beamMat = keep(new MeshBasicMaterial({ color: 0xffe6b8, transparent: true, opacity: 0.045, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
-  soften(beamMat, -8, 8, 0.55);
-  const beam = new Mesh(keep(new CylinderGeometry(0.6, 2.0, 16, 48, 1, true)), beamMat);
-  beam.position.y = 8;
+  // round 8 (Nikita: the beam "doesn't really hit the Skippy ... only really above him" and hazes the gallery behind):
+  // it now runs down onto him and the podium's top, brightest at the bottom, and is gone before the upper tiers.
+  soften(beamMat, -6.9, 6.9, 0.35, 0.04, 0.75);
+  const beam = new Mesh(keep(new CylinderGeometry(0.55, 1.35, 13.8, 48, 1, true)), beamMat);
+  beam.position.y = 1.2 + 6.9;
   const beam2Mat = keep(beamMat.clone());
   beam2Mat.opacity = 0.05;
-  soften(beam2Mat, -8, 8, 0.55);
-  const beam2 = new Mesh(keep(new CylinderGeometry(0.3, 1.2, 16, 48, 1, true)), beam2Mat);
-  beam2.position.y = 8;
+  soften(beam2Mat, -6.9, 6.9, 0.35, 0.04, 0.75);
+  const beam2 = new Mesh(keep(new CylinderGeometry(0.25, 0.8, 13.8, 48, 1, true)), beam2Mat);
+  beam2.position.y = 1.2 + 6.9;
   scene.add(beam, beam2);
   const floor = new Mesh(keep(new CircleGeometry(44, 96)), keep(new MeshStandardMaterial({ color: 0x050609, roughness: 0.5, metalness: 0.4 })));
   floor.rotation.x = -Math.PI / 2;
@@ -2061,6 +2063,58 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     wiresRef = wires;
   }
   const wires = wiresRef!;
+  // round 8 (Nikita: keep a wireframe, but "more minimalistic ... very dark ... different levels of wireframing", not the
+  // same thing all across the back): three faint skins on the bowl's wall, each at its own depth, mesh size and
+  // brightness, and each only in patches that drift slowly, so the back reads as layered, uneven structure.
+  {
+    const layer = (rf: number, sp: number, y0: number, y1: number, alpha: number, seed: number, cut: number) => {
+      let sd = seed;
+      const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
+      const rows: { x: number; y: number; z: number; a: number }[][] = [];
+      for (let y = y0; y <= y1; y += sp * (PH0 ? 1.5 : 1)) {
+        const R = wallR(y) * rf, n = Math.max(16, Math.round((Math.PI * 2 * R) / (sp * (PH0 ? 1.5 : 1))));
+        const row = [];
+        for (let k = 0; k < n; k++) { const a = ((k + rr() * 0.8) / n) * Math.PI * 2, yj = y + (rr() - 0.5) * sp * 0.5, Rj = wallR(yj) * rf; row.push({ x: Math.cos(a) * Rj, y: yj, z: Math.sin(a) * Rj, a }); }
+        row.sort((p, q) => p.a - q.a);
+        rows.push(row);
+      }
+      const pos: number[] = [], hh: number[] = [];
+      const seg = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => { const h = rr(); pos.push(p.x, p.y, p.z, q.x, q.y, q.z); hh.push(h, 0, h, 1); };
+      for (let r = 0; r + 1 < rows.length; r++) {
+        const A = rows[r]!, B = rows[r + 1]!, na = A.length, nb = B.length;
+        let i = 0, j = 0;
+        while (i < na || j < nb) {
+          const ai = i < na ? A[(i + 1) % na]!.a + (i + 1 >= na ? Math.PI * 2 : 0) : Infinity;
+          const bj = j < nb ? B[(j + 1) % nb]!.a + (j + 1 >= nb ? Math.PI * 2 : 0) : Infinity;
+          const a0 = A[i % na]!, b0 = B[j % nb]!;
+          seg(a0, b0);
+          if (ai <= bj) { seg(a0, A[(i + 1) % na]!); i++; } else { seg(b0, B[(j + 1) % nb]!); j++; }
+        }
+      }
+      const g = keep(new BufferGeometry());
+      g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute("ah", new BufferAttribute(new Float32Array(hh), 2));
+      const m = new LineSegments(g, keep(new ShaderMaterial({
+        uniforms: edgeU, transparent: true, depthWrite: false, blending: AdditiveBlending,
+        vertexShader: `attribute vec2 ah; varying vec2 vH; varying vec3 vW; void main(){ vH = ah; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        fragmentShader: `uniform float t; varying vec2 vH; varying vec3 vW; ${EDGE}
+          void main(){ float a = atan(vW.z, vW.x);
+            float n = sin(a * ${(3 + seed % 4).toFixed(1)} + t * .02 + ${(seed % 7).toFixed(1)}) * .55 + sin(a * ${(7 + seed % 5).toFixed(1)} - vW.y * .35 + t * .015) * .3 + sin(vW.y * .5 + ${(seed % 3).toFixed(1)}) * .25;
+            float patch = smoothstep(${cut.toFixed(2)}, ${(cut + 0.25).toFixed(2)}, n); if (patch < .01) discard;
+            if (vH.x > .55 + patch * .4) discard;
+            float len = .45 + .55 * fract(vH.x * 9.7), st = fract(vH.x * 4.3) * (1. - len); if (vH.y < st || vH.y > st + len) discard;
+            float e = mix(.55, 1., smoothstep(.2, .9, edgeOf()));
+            float top = 1. - smoothstep(${(y1 - 3).toFixed(1)}, ${y1.toFixed(1)}, vW.y);
+            gl_FragColor = vec4(vec3(.79, .66, .36), ${alpha.toFixed(3)} * patch * e * top); }`,
+      })));
+      m.frustumCulled = false;
+      m.renderOrder = 21;
+      scene.add(m);
+    };
+    layer(0.985, 0.8, 0.6, 16, 0.13, 3301, 0.15);   // close and fine, in small patches
+    layer(0.975, 1.6, 0.6, 15, 0.1, 7717, 0.0);   // a medium mesh, wider patches
+    layer(0.965, 3.0, 0.6, 14, 0.085, 1931, -0.2);  // the big, loose lattice, most of the way round
+  }
   // The code nanites: glyphs strewn along the same wall and floor, rising slowly and winking in and out.
   const NE = PH0 ? 420 : 1200;
   const ep = new Float32Array(NE * 3);

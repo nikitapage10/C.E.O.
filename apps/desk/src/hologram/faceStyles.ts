@@ -57,6 +57,10 @@ const mixW = (c: string, w: number) => {
   const n = parseInt(c.slice(1), 16), f = (v: number) => Math.round(v + (255 - v) * w);
   return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
 };
+const mixHex = (c: string, w: number) => {
+  const n = parseInt(c.slice(1), 16), f = (v: number) => Math.round(v + (255 - v) * w);
+  return "#" + ((f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, "0");
+};
 function along(pts: Pt[], u: number): Pt {
   const f = (((u % 1) + 1) % 1) * (pts.length - 1), i = Math.floor(f), k = f - i;
   const a = pts[i]!, b = pts[Math.min(pts.length - 1, i + 1)]!;
@@ -411,13 +415,31 @@ export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, op
   p.mo = Math.max(p.mo * 0.6, Math.min(1, open));
   p.open *= 1 - Math.min(1, blink) * 0.96;
   p.lx += lx * 0.5; p.ly += ly * 0.5;
-  (FACE_STYLES[style] ?? FACE_STYLES.admiral!).draw(g, p, colour, t, null);
+  // round 10: features in a near-white of the member's colour, so they stand out against its nebula
+  (FACE_STYLES[style] ?? FACE_STYLES.admiral!).draw(g, p, mixHex(colour, 0.85), t, null);
   g.shadowBlur = 0; g.globalAlpha = 1;
   glow.save(); glow.setTransform(1, 0, 0, 1, 0, 0); glow.globalCompositeOperation = "source-over"; glow.fillStyle = "#000"; glow.fillRect(0, 0, W2, H2);
   // round 9 (Nikita: the face read as "a white mask on an opaque wireframe head ... disconnected"): no veil at all. The
   // face is only light, added onto the glass head, with a sparse scatter of nanite dots around it that fades out
   // toward the cap's edge, so the features sit IN the head's own nanite skin rather than on a disc over it.
   glow.save(); glow.globalCompositeOperation = "lighter";
+  // round 10 (Nikita: faces hard to see; "some kind of glowing nebula ... in the colour of whatever they're supposed to
+  // be ... like a neuron, or something gaseous"): a soft cloud of the member's own colour behind the features, a few
+  // lobes drifting about a bright soma, with fine dendrites reaching out into the head, so the light face reads
+  // against it. Each member's lobes sit differently (seeded by its colour).
+  { let sd = 3 + parseInt(colour.slice(1), 16) % 9973; const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
+    const cx = W2 / 2, cy = H2 * 0.42, tt = t * 0.00025;
+    glow.filter = `blur(${Math.max(3, Math.round(W2 / 40))}px)`;
+    for (let i = 0; i < 7; i++) { const a = rr() * 6.28 + Math.sin(tt + i) * 0.4, d = (0.16 + rr() * 0.2) * W2, r = (0.12 + rr() * 0.14) * W2;
+      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.55;
+      const gg = glow.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, hex(colour, 1, 0.4)); gg.addColorStop(0.5, hex(colour, 1, 0.16)); gg.addColorStop(1, hex(colour, 1, 0));
+      glow.fillStyle = gg; glow.fillRect(0, 0, W2, H2); }
+    glow.filter = "none";
+    glow.strokeStyle = hex(colour, 1, 0.22); glow.lineWidth = Math.max(1, W2 / 400);
+    for (let i = 0; i < 9; i++) { let x = cx + (rr() - 0.5) * W2 * 0.2, y = cy + (rr() - 0.5) * H2 * 0.2, a = rr() * 6.28;
+      glow.beginPath(); glow.moveTo(x, y);
+      for (let s = 0; s < 6; s++) { a += (rr() - 0.5) * 0.9; x += Math.cos(a) * W2 * 0.06; y += Math.sin(a) * H2 * 0.08; glow.lineTo(x, y); }
+      glow.stroke(); } }
   { let sd = 7; const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
     for (let i = 0; i < 260; i++) { const x = rr(), y = rr(); const dx = (x - 0.5) / 0.5, dy = (y - 0.36) / 0.55; const f = 1 - Math.min(1, Math.hypot(dx, dy));
       if (f <= 0) continue; const tw = 0.55 + 0.45 * Math.sin(t * 0.0012 + i * 1.7);
@@ -426,7 +448,7 @@ export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, op
   // the Senate sees these faces small (a head is ~100px across), so the thin lines of light would average away to grey
   // in the texture's mipmaps: a wide soft bloom under them keeps the face reading as light at any size
   glow.globalCompositeOperation = "lighter";
-  glow.filter = `blur(${Math.max(2, Math.round(W2 / 70))}px)`; glow.globalAlpha = 0.9; glow.drawImage(c, 0, 0, W2, H2);
+  glow.filter = `blur(${Math.max(2, Math.round(W2 / 70))}px)`; glow.globalAlpha = 0.5; glow.drawImage(c, 0, 0, W2, H2);
   glow.filter = `blur(${Math.max(1, Math.round(W2 / 200))}px)`; glow.globalAlpha = 1; glow.drawImage(c, 0, 0, W2, H2);
   glow.filter = "none"; glow.drawImage(c, 0, 0, W2, H2); glow.restore();
   if (base === glow) return;

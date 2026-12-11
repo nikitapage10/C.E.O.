@@ -18,38 +18,8 @@
 .desk .wv-tab[data-room="annex"]{--rc:var(--room-annex)}
 .desk .wv-tab[data-room="haven"]{--rc:var(--room-haven)}
 
-/* ---------- 1. the nav: one quiet band, the same on every page (the Senate concept's round 7, which Nikita loved) ---------- */
-.desk .wv-nav{border-bottom:0;background:linear-gradient(rgba(5,6,10,.9),rgba(5,6,10,.66));backdrop-filter:blur(12px) saturate(1.1);-webkit-backdrop-filter:blur(12px) saturate(1.1)}
-.desk .wv-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;
-  background:linear-gradient(90deg,rgba(227,201,141,.04),rgba(227,201,141,.16) 18%,rgba(227,201,141,.16) 82%,rgba(227,201,141,.04))}
-.desk .wv-logo span{font-family:var(--ink-sans);font-weight:300;letter-spacing:.22em;font-size:15px;text-transform:uppercase}
-.desk .wv-tabs{overflow:visible}
-.desk .wv-tab{font:400 11.5px var(--ink-sans);letter-spacing:.22em;text-transform:uppercase;color:#8d877c;padding:0 14px;transition:color .35s}
-.desk .wv-tab::after{left:14px;right:14px;bottom:0;height:1px;border-radius:0;z-index:1;background:var(--rc,#e7c58a);box-shadow:0 0 10px var(--rc,#e7c58a),0 0 2px var(--rc,#e7c58a);opacity:0;transform:scaleX(0);transform-origin:50% 50%;transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1)}
-.desk .wv-tabw>.wv-tab::after{right:3px}
-.desk .wv-tab:hover{color:#ece4d6}
-.desk .wv-tab:hover::after{opacity:.45;transform:scaleX(.4)}
-.desk .wv-tab[aria-current="page"]{color:#fff6e4}
-.desk .wv-tab[aria-current="page"]::after{opacity:1;transform:none}
-.desk .wv-tabcaret{opacity:.35;transition:opacity .3s}.desk .wv-tabw:hover .wv-tabcaret{opacity:.8}
-.desk .wv-navbtn,.desk .wv-navlat{font:400 11.5px var(--ink-sans);letter-spacing:.2em;text-transform:uppercase}
-/* Drop-downs grow out of the band: flush under the hairline, the same glass, one line of light down the left edge. */
-.desk .wv-drop{margin-top:0;padding:10px 0 12px;min-width:260px;border:0;border-radius:0 0 10px 10px;
-  background:linear-gradient(rgba(5,6,10,.97),rgba(5,6,10,.94));backdrop-filter:blur(12px) saturate(1.1);-webkit-backdrop-filter:blur(12px) saturate(1.1);
-  box-shadow:0 30px 60px -30px #000;animation:ink-drop-in .3s cubic-bezier(.2,.8,.2,1);transform-origin:top}
-.desk .wv-drop::before{left:0;right:auto;top:0;bottom:14px;width:1px;height:auto;opacity:1;background:linear-gradient(var(--wv-hot),rgba(227,201,141,.18) 40%,rgba(227,201,141,.06))}
-.desk .wv-drop nav{position:relative;padding:0}
-.desk .wv-drop a{padding:9px 22px 9px 20px;border-radius:0;font:400 11.5px/1.3 var(--ink-sans);letter-spacing:.2em;text-transform:uppercase;color:#b9b1a3;animation:ink-drop-item .4s cubic-bezier(.2,.8,.2,1) both}
-.desk .wv-drop a:nth-child(2){animation-delay:.03s}.desk .wv-drop a:nth-child(3){animation-delay:.06s}.desk .wv-drop a:nth-child(4){animation-delay:.09s}.desk .wv-drop a:nth-child(5){animation-delay:.12s}.desk .wv-drop a:nth-child(n+6){animation-delay:.15s}
-.desk .wv-drop a small{font:300 12.5px/1.35 var(--ink-sans);letter-spacing:.01em;text-transform:none;color:#7e786d;margin-top:2px}
-.desk .wv-drop a::before,.desk .wv-drop a[aria-current="page"]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;height:auto;margin:0;border-radius:0;background:var(--wv-hot);box-shadow:0 0 8px var(--wv-hot);opacity:0;transform:scaleY(.2);transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1)}
-.desk .wv-drop a:hover,.desk .wv-drop a:focus-visible{background:linear-gradient(90deg,rgba(227,201,141,.07),transparent 70%);color:#fff3dc}
-.desk .wv-drop a:hover::before,.desk .wv-drop a:focus-visible::before{opacity:1;transform:none}
-.desk .wv-drop a[aria-current="page"]{color:#f2cf8a}
-.desk .wv-drop a[aria-current="page"]::before{opacity:.7;transform:none}
-@keyframes ink-drop-in{from{opacity:0;clip-path:inset(0 0 100% 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
-@keyframes ink-drop-item{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-
+/* ---------- 1. tabs ---------- */
+/* The nav and its drop-downs are the Senate's round 7 quiet band, in wv.css. */
 /* Sub-tabs (the shared .wv-subnav pill row): the nav's own quiet style, not a pill. */
 .desk .wv-subnav{gap:0;padding:0;border:0;border-radius:0;background:none;box-shadow:inset 0 -1px 0 rgba(227,201,141,.14)}
 .desk .wv-subnav button,.desk .wv-subnav a{position:relative;border-radius:0;padding:10px 16px 11px;font:400 11.5px var(--ink-sans);letter-spacing:.2em;text-transform:uppercase;color:#8d877c}
@@ -118,7 +88,7 @@
 }
 
 @media (prefers-reduced-motion:reduce){
-  .desk .wv-drop,.desk .wv-drop a,.desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.fo-stats,.sp-counts,.st-stats,.ws-stats,.gd-ledger)>div,.desk [data-room] :is(.xc-panel,.sp-agenda,.wt-sheet,.gd-bug){animation:none}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.fo-stats,.sp-counts,.st-stats,.ws-stats,.gd-ledger)>div,.desk [data-room] :is(.xc-panel,.sp-agenda,.wt-sheet,.gd-bug){animation:none}
 }
 
 /* ---------- the edge light (glow.ts): one overlay per lit panel, drawn outside it, never over its text ---------- */

@@ -1,0 +1,149 @@
+/*
+ * The ink kit (Dec 2026): the Boiler Room 2.0 vocabulary, lent to every Desk page without reworking any of them.
+ * Each room keeps its own scene, display face and layout (form follows function); this only re-dresses the parts every
+ * room shares the shape of: the nav, the HUD readout (a <dl> of dt/dd pairs), the console panels over the scene, the
+ * bottom tab strips and the scene tags. Rules, from Nikita's Boiler notes:
+ *   - tabs: letter-spaced caps, a hairline baseline, a 1px line of light under the current one; no pills, no boxes
+ *   - readouts: a leader line rising from a lit dot, glass behind that fades to the right, Jost labels and thin
+ *     figures; the TEXT never fades
+ *   - panels: light only on the edges nearest the cursor, sliding along them (glow.ts draws it, outside the panel)
+ *   - motion: things land (rise and settle) once, figures count up once (count.ts); nothing loops
+ * The Haven is left almost as it is: it gets the nav and the edge light on its plate, nothing else.
+ * Selectors are listed per room on purpose: a room opts in here, by name, and nowhere else.
+ */
+
+.desk{--ink-sans:"Jost Variable",Jost,Futura,"Century Gothic",system-ui,sans-serif;--ink-ease:cubic-bezier(.16,1,.3,1)}
+.desk [data-room="annex"]{--rc:var(--room-annex)}
+.desk [data-room="haven"]{--rc:var(--room-haven)}
+.desk .wv-tab[data-room="annex"]{--rc:var(--room-annex)}
+.desk .wv-tab[data-room="haven"]{--rc:var(--room-haven)}
+
+/* ---------- 1. the nav: one quiet band, the same on every page (the Senate concept's round 7, which Nikita loved) ---------- */
+.desk .wv-nav{border-bottom:0;background:linear-gradient(rgba(5,6,10,.9),rgba(5,6,10,.66));backdrop-filter:blur(12px) saturate(1.1);-webkit-backdrop-filter:blur(12px) saturate(1.1)}
+.desk .wv-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(227,201,141,.04),rgba(227,201,141,.16) 18%,rgba(227,201,141,.16) 82%,rgba(227,201,141,.04))}
+.desk .wv-logo span{font-family:var(--ink-sans);font-weight:300;letter-spacing:.22em;font-size:15px;text-transform:uppercase}
+.desk .wv-tabs{overflow:visible}
+.desk .wv-tab{font:400 11.5px var(--ink-sans);letter-spacing:.22em;text-transform:uppercase;color:#8d877c;padding:0 14px;transition:color .35s}
+.desk .wv-tab::after{left:14px;right:14px;bottom:0;height:1px;border-radius:0;z-index:1;background:var(--rc,#e7c58a);box-shadow:0 0 10px var(--rc,#e7c58a),0 0 2px var(--rc,#e7c58a);opacity:0;transform:scaleX(0);transform-origin:50% 50%;transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1)}
+.desk .wv-tabw>.wv-tab::after{right:3px}
+.desk .wv-tab:hover{color:#ece4d6}
+.desk .wv-tab:hover::after{opacity:.45;transform:scaleX(.4)}
+.desk .wv-tab[aria-current="page"]{color:#fff6e4}
+.desk .wv-tab[aria-current="page"]::after{opacity:1;transform:none}
+.desk .wv-tabcaret{opacity:.35;transition:opacity .3s}.desk .wv-tabw:hover .wv-tabcaret{opacity:.8}
+.desk .wv-navbtn,.desk .wv-navlat{font:400 11.5px var(--ink-sans);letter-spacing:.2em;text-transform:uppercase}
+/* Drop-downs grow out of the band: flush under the hairline, the same glass, one line of light down the left edge. */
+.desk .wv-drop{margin-top:0;padding:10px 0 12px;min-width:260px;border:0;border-radius:0 0 10px 10px;
+  background:linear-gradient(rgba(5,6,10,.97),rgba(5,6,10,.94));backdrop-filter:blur(12px) saturate(1.1);-webkit-backdrop-filter:blur(12px) saturate(1.1);
+  box-shadow:0 30px 60px -30px #000;animation:ink-drop-in .3s cubic-bezier(.2,.8,.2,1);transform-origin:top}
+.desk .wv-drop::before{left:0;right:auto;top:0;bottom:14px;width:1px;height:auto;opacity:1;background:linear-gradient(var(--wv-hot),rgba(227,201,141,.18) 40%,rgba(227,201,141,.06))}
+.desk .wv-drop nav{position:relative;padding:0}
+.desk .wv-drop a{padding:9px 22px 9px 20px;border-radius:0;font:400 11.5px/1.3 var(--ink-sans);letter-spacing:.2em;text-transform:uppercase;color:#b9b1a3;animation:ink-drop-item .4s cubic-bezier(.2,.8,.2,1) both}
+.desk .wv-drop a:nth-child(2){animation-delay:.03s}.desk .wv-drop a:nth-child(3){animation-delay:.06s}.desk .wv-drop a:nth-child(4){animation-delay:.09s}.desk .wv-drop a:nth-child(5){animation-delay:.12s}.desk .wv-drop a:nth-child(n+6){animation-delay:.15s}
+.desk .wv-drop a small{font:300 12.5px/1.35 var(--ink-sans);letter-spacing:.01em;text-transform:none;color:#7e786d;margin-top:2px}
+.desk .wv-drop a::before,.desk .wv-drop a[aria-current="page"]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;height:auto;margin:0;border-radius:0;background:var(--wv-hot);box-shadow:0 0 8px var(--wv-hot);opacity:0;transform:scaleY(.2);transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1)}
+.desk .wv-drop a:hover,.desk .wv-drop a:focus-visible{background:linear-gradient(90deg,rgba(227,201,141,.07),transparent 70%);color:#fff3dc}
+.desk .wv-drop a:hover::before,.desk .wv-drop a:focus-visible::before{opacity:1;transform:none}
+.desk .wv-drop a[aria-current="page"]{color:#f2cf8a}
+.desk .wv-drop a[aria-current="page"]::before{opacity:.7;transform:none}
+@keyframes ink-drop-in{from{opacity:0;clip-path:inset(0 0 100% 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+@keyframes ink-drop-item{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+/* Sub-tabs (the shared .wv-subnav pill row): the nav's own quiet style, not a pill. */
+.desk .wv-subnav{gap:0;padding:0;border:0;border-radius:0;background:none;box-shadow:inset 0 -1px 0 rgba(227,201,141,.14)}
+.desk .wv-subnav button,.desk .wv-subnav a{position:relative;border-radius:0;padding:10px 16px 11px;font:400 11.5px var(--ink-sans);letter-spacing:.2em;text-transform:uppercase;color:#8d877c}
+.desk .wv-subnav button::after,.desk .wv-subnav a::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:1px;background:var(--rc,#e7c58a);box-shadow:0 0 10px var(--rc,#e7c58a);opacity:0;transform:scaleX(0);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1)}
+.desk .wv-subnav button:hover::after,.desk .wv-subnav a:hover::after{opacity:.45;transform:scaleX(.4)}
+.desk .wv-subnav button[aria-current="page"],.desk .wv-subnav a[aria-current="page"]{background:none;color:#fff6e4}
+.desk .wv-subnav button[aria-current="page"]::after,.desk .wv-subnav a[aria-current="page"]::after{opacity:1;transform:none}
+
+/* ---------- 2. the readout: every room's HUD figures as Boiler KPI tags ---------- */
+/* Each figure stands on a lit dot with a leader line rising from it; dark glass behind it fades to the right (the glass
+   fades, the text never does); the label is Jost caps. Rooms whose figures are part of their identity keep their face
+   (the Archive's vellum serif, the Exchange's ticker condensed); the rest take the Boiler's thin Jost. */
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger){gap:12px}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)::before{display:none}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div{
+  position:relative;isolation:isolate;margin:0;padding:8px 18px 9px 16px;border:0;border-radius:0 6px 6px 0;text-align:left;
+  transition:background-color .35s,transform .35s cubic-bezier(.34,1.56,.64,1);animation:ink-land .9s var(--ink-ease) both}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div::before{
+  content:"";position:absolute;inset:0 0 0 1px;z-index:-1;width:auto;height:auto;top:0;left:1px;box-shadow:none;border-radius:inherit;
+  background:rgba(5,6,10,.5);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+  -webkit-mask-image:linear-gradient(to right,#000 30%,rgba(0,0,0,.25) 80%,transparent);mask-image:linear-gradient(to right,#000 30%,rgba(0,0,0,.25) 80%,transparent);transition:background-color .35s}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div::after{
+  content:"";position:absolute;left:-3px;bottom:-3px;width:7px;height:7px;border-radius:50%;background:var(--rc,#e8c480);box-shadow:0 0 12px var(--rc,#e8c480)}
+/* the leader: drawn as the div's own background so it needs no extra element */
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div{
+  background:linear-gradient(to top,var(--rc,#e8c480),transparent) left bottom/1px 100% no-repeat}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:hover{transform:translateY(-2px)}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:hover::before{background-color:color-mix(in srgb,var(--rc,#e8c480) 7%,rgba(5,6,10,.55))}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:nth-child(2){animation-delay:.07s}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:nth-child(3){animation-delay:.14s}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:nth-child(n+4){animation-delay:.21s}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger) dt{
+  font:400 10.5px/1.3 var(--ink-sans);letter-spacing:.26em;text-transform:uppercase;color:#b4ab9c;text-shadow:0 1px 8px #000}
+/* thin figures, where the room's face isn't part of its identity */
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats) dd{
+  margin-top:4px;font:200 34px/1 var(--ink-sans);letter-spacing:-.01em;color:#f6efe2;text-shadow:0 2px 18px #000;font-variant-numeric:tabular-nums}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="foundry"] .fo-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats) dd small{font:300 14px var(--ink-sans);color:#9a9285}
+@keyframes ink-land{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+
+/* ---------- 3. console panels: the Boiler's glass, a leader along the top-left, the light lives on the edges ---------- */
+/* No hard boxed border any more: a corner leader in the room's colour (top and left, both fading), the backing a touch
+   darker. glow.ts adds the cursor's edge light around each of these. */
+:is(.desk [data-room="exchange"] .xc-panel,.desk [data-room="spire"] .sp-agenda,.desk [data-room="archive"] .wt-sheet,.desk [data-room="green"] .gd-bug){
+  border-color:rgba(255,236,205,.07);animation:ink-land .9s .1s var(--ink-ease) both}
+:is(.desk [data-room="exchange"] .xc-panel-h,.desk [data-room="spire"] .sp-agenda-h){border-bottom-color:rgba(255,236,205,.06)}
+:is(.desk [data-room="exchange"] .xc-panel-h,.desk [data-room="spire"] .sp-agenda-h,.desk [data-room="archive"] .wt-sheet-head,.desk [data-room="green"] .gd-bug-eyb){font-family:var(--ink-sans)}
+
+/* ---------- 4. bottom strips: quiet caps tabs with a sliding line of light, no pills or boxes ---------- */
+:is(.desk [data-room="studio"] .st-jump){gap:0;padding:0 6px;border:0;border-radius:0;background:linear-gradient(rgba(5,6,10,.7),rgba(5,6,10,.45));box-shadow:inset 0 -1px 0 rgba(227,201,141,.16)}
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button){
+  position:relative;border:0;border-radius:0;background:none;box-shadow:none;font-family:var(--ink-sans);font-weight:400;letter-spacing:.2em;text-transform:uppercase;color:#a49c8f;transition:color .35s}
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button)::after{
+  content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--rc,#e7c58a);box-shadow:0 0 10px var(--rc,#e7c58a);opacity:0;transform:scaleX(0);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1)}
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button):hover{background:none;color:#f3ead8}
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button):hover::after{opacity:.45;transform:scaleX(.4)}
+:is(.desk [data-room="workshop"] .ws-views button[aria-pressed=true],.desk [data-room="archive"] .wt-legend button.is-on){background:none;color:#fff6e4}
+:is(.desk [data-room="workshop"] .ws-views button[aria-pressed=true],.desk [data-room="archive"] .wt-legend button.is-on)::after{opacity:1;transform:none}
+:is(.desk [data-room="workshop"] .ws-views){gap:0;padding:0 4px;background:linear-gradient(rgba(5,6,10,.7),rgba(5,6,10,.45));box-shadow:inset 0 -1px 0 rgba(227,201,141,.16)}
+:is(.desk [data-room="archive"] .wt-legend){box-shadow:inset 0 -1px 0 rgba(227,201,141,.12)}
+
+@media (max-width:760px){
+  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.fo-stats,.sp-counts,.st-stats,.ws-stats,.gd-ledger){gap:4px}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.fo-stats,.sp-counts,.st-stats,.ws-stats,.gd-ledger)>div{padding:5px 8px 6px 11px}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.fo-stats,.sp-counts,.st-stats,.ws-stats,.gd-ledger) dt{font-size:9.5px;letter-spacing:.18em}
+  .desk [data-room] :is(.an-stats,.fo-stats,.sp-counts,.st-stats,.ws-stats) dd{font-size:26px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .desk .wv-drop,.desk .wv-drop a,.desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.fo-stats,.sp-counts,.st-stats,.ws-stats,.gd-ledger)>div,.desk [data-room] :is(.xc-panel,.sp-agenda,.wt-sheet,.gd-bug){animation:none}
+}
+
+/* ---------- the edge light (glow.ts): one overlay per lit panel, drawn outside it, never over its text ---------- */
+.ink-glow{position:fixed;left:0;top:0;z-index:15;pointer-events:none;opacity:0;transition:opacity .35s;contain:layout style}
+.ink-glow.is-on{opacity:1}
+/* the edge itself: a 1.5px ring, bright only near the cursor (--lx/--ly are panel-local) */
+.ink-glow::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;
+  background:radial-gradient(120px 120px at var(--lx,-999px) var(--ly,-999px),rgba(255,250,240,1),transparent 100%),
+    radial-gradient(260px 260px at var(--lx,-999px) var(--ly,-999px),var(--ink-c,#e8c480),transparent 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* the halo: the same light on a thicker ring, masked first and blurred after, so it fades softly off the edge */
+.ink-glow>i{position:absolute;inset:-8px;border-radius:inherit;filter:blur(11px);opacity:1}
+.ink-glow>i::before{content:"";position:absolute;inset:0;border-radius:inherit;border:10px solid transparent;
+  background:radial-gradient(200px 200px at calc(var(--lx,-999px) + 8px) calc(var(--ly,-999px) + 8px),var(--ink-c,#e8c480),transparent 100%) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) padding-box exclude,linear-gradient(#000 0 0) border-box}
+@media (hover:none){.ink-glow{display:none}}
+
+/* ---------- 5. scene tags: the Boiler's floating glass instead of boxed labels ---------- */
+/* No box and no drop shadow: dark glass that thins out toward its edges (the glass fades, the text never does), the
+   room's own tether still running down to the thing it names. A state the room marks in colour (a staked bed) shows as
+   a hairline under the tag. Hover warms the glass instead of drawing a ring. The Workshop keeps its brass brackets. */
+:is(.desk [data-room="annex"] .an-tag,.desk [data-room="spire"] .sp-tag,.desk [data-room="exchange"] .xc-tag,.desk [data-room="foundry"] .fo-tag){
+  border-width:0 0 1px;border-radius:6px;border-bottom-color:transparent;box-shadow:none;
+  background:radial-gradient(120% 140% at 50% 50%,rgba(5,6,11,.8),rgba(5,6,11,.55) 60%,rgba(5,6,11,.12));
+  transition:background-color .3s}
+.desk [data-room="annex"] .an-tag.is-staked{border-bottom-color:var(--an-stake)}
+:is(.desk [data-room="annex"] .an-tag,.desk [data-room="spire"] .sp-tag,.desk [data-room="exchange"] .xc-tag,.desk [data-room="foundry"] .fo-tag):is(:hover,:focus-visible){
+  box-shadow:none;outline:none;background:radial-gradient(120% 140% at 50% 50%,color-mix(in srgb,var(--rc,#e8c480) 16%,rgba(5,6,11,.82)),rgba(5,6,11,.55) 60%,rgba(5,6,11,.12))}

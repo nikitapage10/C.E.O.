@@ -34,6 +34,7 @@ import "./desk.css";
 import "./chronicle.css";
 import "./weave.css";
 import "./wv.css";
+import { useInk } from "./ink/index.ts";
 
 // Today is in the first load; every other page loads the first time it is opened (and is fetched in the idle time
 // after the first paint, so switching stays instant). The pages' loaders come from the room manifests (roomPages.ts).
@@ -200,6 +201,8 @@ export function Desk({ route }: { route: DeskPage }) {
 
   // Back on a kept room, it shows as it was left (#958, keptRooms.ts settleShown): no entrance plays again.
   const mains = useRef(new Map<DeskPage, HTMLElement>());
+  const deskRoot = useRef<HTMLDivElement | null>(null);
+  useInk(deskRoot, route);
   useLayoutEffect(() => {
     const el = mains.current.get(route);
     if (el) settleShown(el);
@@ -235,7 +238,7 @@ export function Desk({ route }: { route: DeskPage }) {
   };
 
   return (
-    <div className="desk" data-route={route} data-hide={hide || undefined} data-phone={phone || undefined}>
+    <div ref={deskRoot} className="desk" data-route={route} data-hide={hide || undefined} data-phone={phone || undefined}>
       <DeskSky />
       {/* On a phone the Desk wears its own frame (#1045, PhoneNav.tsx): a slim bar at the top, the main rooms at the bottom. */}
       {phone ? <PhoneNav route={route} owed={owed} /> : <DeskNav route={route} owed={owed} now={now} />}

@@ -389,3 +389,12 @@
 @media (max-width: 900px) { .desk .b3d .dsh { padding: 18px 16px 140px; } .desk .b3d .kgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .desk .b3d .row2, .desk .b3d .row3, .desk .b3d .row4 { grid-template-columns: minmax(0, 1fr); } .desk .b3d .dh2 { flex-direction: column; align-items: flex-start; } .desk .b3d .dh2 h2 { font-size: 30px; } }
 @media (max-width: 1000px) { .desk .b3d .row4:has(> :nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 800px) { .desk .b3d .kgrid .kc { flex-basis: 44%; min-width: 0; } .desk .b3d .kt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .desk .b3d .kv { font-size: 32px; } .desk .b3d .tkr { grid-template-columns: 96px 1fr 40px; } .desk .b3d .tb { overflow-x: auto; } }
+/* Resonate thread graphs (agent map, connector graph) */
+.desk .b3d .rsg { position: relative; }
+.desk .b3d .rsg-h { font: 400 10px var(--b3-f); letter-spacing: 0.26em; text-transform: uppercase; fill: #8d867a; }
+.desk .b3d .rsg-l { transition: opacity 0.35s ease, transform 0.35s ease; }
+.desk .b3d .rsg-n { font: 300 13px var(--b3-f); fill: #e9e1d2; paint-order: stroke; stroke: rgba(4, 5, 10, 0.85); stroke-width: 4px; stroke-linejoin: round; }
+.desk .b3d .rsg-s { font: 400 9.5px var(--b3-mono); fill: #7d776c; paint-order: stroke; stroke: rgba(4, 5, 10, 0.85); stroke-width: 3px; }
+.desk .b3d .rsg-l[data-lit="1"] .rsg-n { fill: #fff4dc; }
+.desk .b3d .rsg-cap { min-height: 22px; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font: 300 13px var(--b3-f); color: #cfc6b6; } .desk .b3d .rsg-cap b { font-weight: 400; color: #f3ede2; } .desk .b3d .rsg-cap small { font: 400 11px var(--b3-mono); color: #8d867a; }
+.desk .b3d .rsg-st { font: 400 11px var(--b3-mono); color: #e8c480; } .desk .b3d .rsg-st.is-late { color: #f6a23c; } .desk .b3d .rsg-st.is-leak { color: #ff5a46; } .desk .b3d .rsg-st.is-off { color: #8d867a; }

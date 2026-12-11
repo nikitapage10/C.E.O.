@@ -5,6 +5,7 @@ import type { Agent } from "../../data/agents.ts";
 import type { RoomSection } from "../../data/rooms.ts";
 import type { SecurityFeed } from "../../../../api/security-feed.ts";
 import { capTone, monthVerdict, PROVIDER_NAME, shortDay, usd, type UsageState } from "../../data/tokenomics.ts";
+import { ResonateGraph, type RLink } from "./Resonate.tsx";
 import { Al, ago, Capsule, Dash, DayBars, Donut, Dots, Fig, HBars, HeroRow, Kpi, Legend, Meter, PAL, Pill, Pnl, RED, Rings, Row2, Row3, Seg, Table, Ticks } from "./ui.tsx";
 
 /**
@@ -275,6 +276,17 @@ export function GovernanceDash({ agents, legacy }: { agents: Agent[]; legacy: Re
           <HBars items={runtime.map((a) => [a.name, a.evals.reduce((s, id) => s + (EVALS.areas.find((x) => x.id === id)?.cases ?? 0), 0), a.evals.length ? PAL.mint : RED, a.evals.length ? `${a.evals.length} eval area${a.evals.length === 1 ? "" : "s"}` : "no evals yet"])} fmt={(n) => `${n} cases`} />
         </Pnl>
       </HeroRow>
+      <Pnl title="Agent map" sub="every agent, and the trust boundaries its calls cross · touch a thread" a={PAL.violet}>
+        <ResonateGraph
+          leftTitle="Agents"
+          rightTitle="Trust boundaries"
+          left={agents.map((a) => ({ id: a.id, label: a.name, sub: `${AUTONOMY_WORD[a.autonomy].toLowerCase()}${a.live ? "" : " · not live"}` }))}
+          right={BOUNDARIES.filter((b) => agents.some((a) => a.boundaries.includes(b.id))).map((b) => ({ id: b.id, label: `${b.id} ${b.name}`, sub: `${ZONES[b.from].name} → ${ZONES[b.to].name}` }))}
+          links={agents.flatMap((a) => a.boundaries.map((id): RLink => ({ a: a.id, b: id, st: !a.live || BOUNDARIES.find((b) => b.id === id)?.planned ? "off" : "ok", note: a.limits[0] ? `stops: ${cut(a.limits[0], 90)}` : undefined })))}
+          row={30}
+          labelW={250}
+        />
+      </Pnl>
       <Pnl title="Every agent" sub="what it runs on, how far it acts, what stops it" a={PAL.violet}>
         <Table
           cols={["Agent", "Runs on", "Autonomy", "Limits", "Evals"]}
@@ -334,6 +346,18 @@ export function ControlsDash({ sections, links, now, legacy }: { sections: RoomS
           </div>
         ))}
         <Legend items={[[PAL.teal, "Flowing"], [PAL.amber, "Late or shut"], [RED, "Broken"], ["#3a3833", "Off or not connected"]]} />
+      </Pnl>
+      <Pnl title="Connector graph" sub="every room and the outside services it leans on · touch a thread" a={PAL.sand}>
+        <ResonateGraph
+          leftTitle="Rooms"
+          rightTitle="Connections"
+          left={sections.map((s) => ({ id: s.id, label: s.name, sub: `${s.pipes.length} pipes` }))}
+          right={[...new Map(pipes.map((p) => [p.name, { id: p.name, label: p.name, sub: p.what.length > 34 ? `${p.what.slice(0, 34)}…` : p.what }])).values()]}
+          links={sections.flatMap((s) => [...new Map(s.pipes.map((p) => [p.name, p])).values()].map((p): RLink => ({ a: s.id, b: p.name, st: STATION[p.state] ?? "off", note: p.lastOk ? `${p.why} · last ok ${ago(p.lastOk, now)}` : p.why })))}
+          row={44}
+          rowR={22}
+          labelW={240}
+        />
       </Pnl>
       <Row3>
         <Pnl title="Caps" sub="each metered connection against its monthly cap" a={PAL.amber}>

@@ -147,6 +147,10 @@ Private story details (character names, the arc's secrets) stay in those files a
   `rules/carousels.md` "Carousel lessons".
 - **Carousel c16-17 (2026-12-09):** missed its 6 PM slot while the scheduled tasks were off; built and posted on Nikita's
   ask. Template is now `carousels/c16-17/build.py` + `post.py`; frames from a studio-kit signed `media/` link with `&dl=1`.
+- **Carousel c18-19 (2026-12-11):** the newest template is `carousels/c18-19/` (c17-18 quality floor: new art per fact
+  slide, library cast one pose per slide). Brief carousels with c18-19, not c16-17. Run cast and plate image calls with
+  `RETRY=0` (cutcheck flags them on purpose; retries wasted ~12 calls), paint brand marks in code on a blank banner, and
+  zoom text-free plates. Details in `rules/carousels.md` "Carousel lessons (c18-19)".
 - **Ch 16 lessons (posted 2026-12-08, v4, 2 of 4 reviews):** run the PC's own `precheck.cjs` (and `cutcheck.py` on every
   show piece) locally before queueing: local `checks.sh` missed 8 cropped depth rows and 5 edge bands that the PC refused.
   The queue can hang after a render on the Desktop handoff sync with no report; when a slot is close, send the job to the

@@ -5,7 +5,7 @@ type Kit = unknown;
 type P = { open: number; happy: number; bL: number; bR: number; bY: number; curve: number; lean: number; mw: number; mo: number; lx: number; ly: number; wink: number };
 const Z: P = { open: 1, happy: 0, bL: 0, bR: 0, bY: 0, curve: 0.35, lean: 0, mw: 1, mo: 0, lx: 0, ly: 0, wink: 0 };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const W = 1024, H = 512, EX = [340, 684], EY = 214, MY = 338;
+const W = 1024, H = 512, EX: [number, number] = [340, 684], EY = 214, MY = 338;
 type Pt = [number, number];
 function eyePts(cx: number, p: P, side: number, n = 40, scale = 1): Pt[] {
   const shut = side > 0 && p.wink > 0 ? 1 - p.wink : 1;

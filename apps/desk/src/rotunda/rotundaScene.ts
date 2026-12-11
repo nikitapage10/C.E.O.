@@ -1943,7 +1943,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   veil.frustumCulled = false;
   veil.renderOrder = 20;
   scene.add(veil);
-  let wiresRef: LineSegments | null = null;
+  let wiresRef: LineSegments | undefined;
   // round 7 (Nikita: the wire grid "looks really basic ... not just a perfect grid ... almost as if the edges of the Senate
   // floor are kind of degrading into wireframes"): an irregular triangulated skin laid over the floor's outer ring and the
   // bowl's wall. Solid toward the middle, it comes apart outward: strands go missing, the ones left are broken and loose,

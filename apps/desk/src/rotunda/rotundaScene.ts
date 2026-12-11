@@ -1966,9 +1966,9 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       row.sort((p, q) => p.a - q.a);
       rows.push(row);
     };
-    for (let r = 7; r < 12.6; r += 0.62 * SP) ringRow(r, 0.02, (rad) => ss(7.6, 13, rad), 0.42);
-    ringRow(wallR(0) * 0.99, 0.02, () => 1, 0);
-    for (let y = 0.7; y < 16.5; y += 0.95 * SP) ringRow(0, y, () => 0.95 - ss(8, 16.5, y) * 0.45, 0);
+    // round 7b (Nikita: the wall skin hid the gallery, "way too overwhelming and jarring"): the floor's rim only.
+    for (let r = 8.6; r < 12.6; r += 0.62 * SP) ringRow(r, 0.02, (rad) => ss(9, 13, rad), 0.42);
+    ringRow(wallR(0) * 0.99, 0.02, () => 0.9, 0);
     const pos: number[] = [], att: number[] = [];
     const seen = new Set<string>();
     const fp: number[] = [], fc: number[] = [], fa: number[] = [];
@@ -2020,7 +2020,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
               float len = .3 + .7 * fract(h * 7.31 + floor(t * .12 + h * 5.) * .37), st = fract(h * 3.17) * (1. - len);
               if (vA.z < st || vA.z > st + len) discard;
               float fl = .7 + .3 * sin(t * 2.1 + h * 40.);
-              gl_FragColor = vec4(vec3(.79, .66, .36) * fl, vis * .45 * smoothstep(0., .08, min(vA.z - st, st + len - vA.z) + .02)); }`,
+              gl_FragColor = vec4(vec3(.79, .66, .36) * fl, vis * .2 * smoothstep(0., .08, min(vA.z - st, st + len - vA.z) + .02)); }`,
         }),
       ),
     );
@@ -2043,7 +2043,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
           vertexShader: `attribute vec3 ac; attribute vec2 ad; uniform float t; varying vec2 vD; varying float vB;
             void main(){ vD = ad; float h = ad.y, d = ad.x;
               vec3 p = mix(position, ac, .16 + .12 * h);
-              float lift = d * d * (.1 + 1.3 * h * h) * (.65 + .35 * sin(t * .22 + h * 30.));
+              float lift = d * d * (.04 + .5 * h * h) * (.65 + .35 * sin(t * .22 + h * 30.));
               vec3 c = ac;
               if (ac.y < .1) { p.y += lift; } else { vec2 n = normalize(ac.xz); p.xz -= n * lift * .9; p.y -= lift * .25; }
               vB = fract(h * 13.7);
@@ -2051,7 +2051,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
           fragmentShader: `uniform float t; varying vec2 vD; varying float vB; ${EDGE}
             void main(){ float e = smoothstep(.2, .95, edgeOf()); float a = vD.x * mix(.45, 1., e);
               float tw = .6 + .4 * sin(t * .9 + vB * 30.);
-              gl_FragColor = vec4(mix(vec3(.79, .66, .36), vec3(.95, .85, .62), vB) * tw, a * .11); }`,
+              gl_FragColor = vec4(mix(vec3(.79, .66, .36), vec3(.95, .85, .62), vB) * tw, a * .06); }`,
         }),
       ),
     );

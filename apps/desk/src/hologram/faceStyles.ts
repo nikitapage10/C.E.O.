@@ -423,23 +423,8 @@ export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, op
   // face is only light, added onto the glass head, with a sparse scatter of nanite dots around it that fades out
   // toward the cap's edge, so the features sit IN the head's own nanite skin rather than on a disc over it.
   glow.save(); glow.globalCompositeOperation = "lighter";
-  // round 10 (Nikita: faces hard to see; "some kind of glowing nebula ... in the colour of whatever they're supposed to
-  // be ... like a neuron, or something gaseous"): a soft cloud of the member's own colour behind the features, a few
-  // lobes drifting about a bright soma, with fine dendrites reaching out into the head, so the light face reads
-  // against it. Each member's lobes sit differently (seeded by its colour).
-  { let sd = 3 + parseInt(colour.slice(1), 16) % 9973; const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
-    const cx = W2 / 2, cy = H2 * 0.42, tt = t * 0.00025;
-    glow.filter = `blur(${Math.max(3, Math.round(W2 / 40))}px)`;
-    for (let i = 0; i < 7; i++) { const a = rr() * 6.28 + Math.sin(tt + i) * 0.4, d = (0.16 + rr() * 0.2) * W2, r = (0.12 + rr() * 0.14) * W2;
-      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.55;
-      const gg = glow.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, hex(colour, 1, 0.4)); gg.addColorStop(0.5, hex(colour, 1, 0.16)); gg.addColorStop(1, hex(colour, 1, 0));
-      glow.fillStyle = gg; glow.fillRect(0, 0, W2, H2); }
-    glow.filter = "none";
-    glow.strokeStyle = hex(colour, 1, 0.22); glow.lineWidth = Math.max(1, W2 / 400);
-    for (let i = 0; i < 9; i++) { let x = cx + (rr() - 0.5) * W2 * 0.2, y = cy + (rr() - 0.5) * H2 * 0.2, a = rr() * 6.28;
-      glow.beginPath(); glow.moveTo(x, y);
-      for (let s = 0; s < 6; s++) { a += (rr() - 0.5) * 0.9; x += Math.cos(a) * W2 * 0.06; y += Math.sin(a) * H2 * 0.08; glow.lineTo(x, y); }
-      glow.stroke(); } }
+  // round 11: the round-10 nebula is gone (Nikita: "the nebulas don't work"); a smoked core inside the head
+  // (senateActor.ts) gives the face its dark backdrop instead.
   { let sd = 7; const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
     for (let i = 0; i < 260; i++) { const x = rr(), y = rr(); const dx = (x - 0.5) / 0.5, dy = (y - 0.36) / 0.55; const f = 1 - Math.min(1, Math.hypot(dx, dy));
       if (f <= 0) continue; const tw = 0.55 + 0.45 * Math.sin(t * 0.0012 + i * 1.7);
@@ -450,7 +435,11 @@ export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, op
   glow.globalCompositeOperation = "lighter";
   glow.filter = `blur(${Math.max(2, Math.round(W2 / 70))}px)`; glow.globalAlpha = 0.5; glow.drawImage(c, 0, 0, W2, H2);
   glow.filter = `blur(${Math.max(1, Math.round(W2 / 200))}px)`; glow.globalAlpha = 1; glow.drawImage(c, 0, 0, W2, H2);
-  glow.filter = "none"; glow.drawImage(c, 0, 0, W2, H2); glow.restore();
+  // round 11: bolder features. A head is ~40px across in the chamber, so thin strokes vanish: the features are laid
+  // down again at a ring of small offsets, which thickens every line evenly before the sharp pass on top.
+  glow.filter = "none";
+  { const d = Math.max(1, W2 / 150); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; glow.globalAlpha = 0.6; glow.drawImage(c, Math.cos(a) * d, Math.sin(a) * d, W2, H2); } }
+  glow.globalAlpha = 1; glow.drawImage(c, 0, 0, W2, H2); glow.restore();
   if (base === glow) return;
   base.save(); base.setTransform(1, 0, 0, 1, 0, 0); base.clearRect(0, 0, W2, H2);
   base.translate(W2 / 2, H2 * 0.36); base.scale(1.25, 1);

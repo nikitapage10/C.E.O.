@@ -2071,7 +2071,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   //   middle wall - broken contour strata, wavy horizontal lines like a topographic survey;
   //   high wall - long dome ribs (meridians) and a few broken rings, converging up toward the oculus.
   {
-    const bowlR = (y: number) => GALLERY_R0 + 1 + ((y + 0.5) / 26) * 24;
+    const bowlR = (y: number) => (GALLERY_R0 + 1 + ((y + 0.5) / 26) * 24) * 1.18; // round 11: well behind the bowl wall
     type V = { x: number; y: number; z: number; a: number };
     const mat = (alpha: number, seed: number, cut: number, mode: number, y1: number, floor: boolean) => keep(new ShaderMaterial({
       uniforms: edgeU, transparent: true, depthWrite: false, blending: AdditiveBlending,
@@ -2082,11 +2082,11 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
           float pm = smoothstep(${cut.toFixed(2)}, ${(cut + 0.35).toFixed(2)}, n);
           ${mode === 1 ? `float bay = fract(a * ${(18 / (2 * Math.PI)).toFixed(4)}); pm *= smoothstep(.0, .12, bay) * (1. - smoothstep(.62, .74, bay));` : ""}
           if (pm < .01) discard;
-          float len = .4 + .6 * fract(vH.x * 9.7), st = fract(vH.x * 4.3) * (1. - len); if (vH.y < st || vH.y > st + len) discard;
+          float len = .8 + .2 * fract(vH.x * 9.7), st = fract(vH.x * 4.3) * (1. - len); if (vH.y < st || vH.y > st + len) discard;
           float br = .3 + .7 * fract(vH.x * 23.1) + pow(fract(vH.x * 37.3), 14.) * 5.;
           float sw = pow(.5 + .5 * sin(a * 2. - t * .12 + q * .3 + ${(seed % 5).toFixed(1)}), 16.);
           float top = ${floor ? `smoothstep(2.5, 6., length(vW.xz)) * (1. - smoothstep(19., 22.5, length(vW.xz)))` : `1. - smoothstep(${(y1 - 3).toFixed(1)}, ${y1.toFixed(1)}, vW.y)`};
-          float e = mix(.6, 1., smoothstep(.2, .9, edgeOf()));
+          float e = mix(.6, 1., smoothstep(.2, .9, edgeOf())) * ${floor ? "1." : "smoothstep(30., 48., length(cameraPosition - vW))"};
           gl_FragColor = vec4(mix(vec3(.6, .48, .26), vec3(.95, .8, .5), min(1., sw + pow(fract(vH.x * 37.3), 14.))), ${alpha.toFixed(3)} * pm * br * e * top * (1. + sw * 1.5)); }`,
     }));
     const add = (pos: number[], hh: number[], m: ShaderMaterial) => {

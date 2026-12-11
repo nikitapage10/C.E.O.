@@ -1,4 +1,4 @@
-import { CanvasTexture, Euler, LinearFilter, AdditiveBlending, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Quaternion, SRGBColorSpace, type Bone, type Group, type Object3D, type SphereGeometry } from "three";
+import { CanvasTexture, Euler, LinearFilter, AdditiveBlending, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Quaternion, ShaderMaterial, SphereGeometry, SRGBColorSpace, type Bone, type Group, type Object3D } from "three";
 import { FACE_H, FACE_W } from "../hologram/face.ts";
 import { ANIMATED, drawStyled, STYLE_OF } from "../hologram/faceStyles.ts";
 /** Concept: each member's face lit in its room's colour (rotundaScene sets these); Skippy's gold otherwise. */
@@ -115,6 +115,20 @@ export function makeActor(id: string, model: Object3D, inner: Group, y0: number,
       model.updateMatrixWorld(true);
       m.updateMatrixWorld(true);
       head.attach(m);
+      // round 11 (Nikita: faces hard to read on the glass head, "there has to be a better way"): a smoked core INSIDE the
+      // head, not a mask on it: a sphere a little smaller than the head, dense smoke where it faces you and clear at its
+      // rim, so the glass shell and its outline still show and the light face has a dark backdrop behind it.
+      const smokeMat = keep(new ShaderMaterial({
+        transparent: true, depthWrite: false,
+        vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(vec3(.012, .012, .02), .82 * pow(f, 1.3)); }`,
+      }));
+      const smoke = new Mesh(keep(new SphereGeometry(HEAD.r * 0.86, 24, 16)), smokeMat);
+      smoke.renderOrder = 39;
+      smoke.position.copy(HEAD.c);
+      smoke.position.z -= HEAD.r * 0.08;
+      smoke.updateMatrixWorld(true);
+      head.attach(smoke);
       cap = { ctx, tex, mat, gctx, gtex };
     }
   }

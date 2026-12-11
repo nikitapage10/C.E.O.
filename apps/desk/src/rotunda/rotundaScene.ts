@@ -38,6 +38,10 @@ import {
   Sprite,
   SpriteMaterial,
   TorusGeometry,
+  LatheGeometry,
+  MeshPhysicalMaterial,
+  RingGeometry,
+  SplineCurve,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -438,22 +442,35 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const cam = new PerspectiveCamera(40, 1, 0.1, 120);
   const disposables: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
+  // Concept: light shafts with no hard edge. Each fades out toward its silhouette (it is brightest where you look
+  // through the most of it) and at both ends, so it reads as lit haze, not a cone of glass.
+  const soften = (m: MeshBasicMaterial, y0: number, y1: number, top = 0.8) => {
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSN; varying vec3 vSV; varying float vSH;")
+        .replace("#include <project_vertex>", `#include <project_vertex>\nvSN = normalize(normalMatrix * normal); vSV = normalize(-mvPosition.xyz); vSH = (position.y - (${y0.toFixed(3)})) / (${(y1 - y0).toFixed(3)});`);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSN; varying vec3 vSV; varying float vSH;")
+        .replace("#include <opaque_fragment>", `diffuseColor.a *= pow(abs(dot(normalize(vSN), normalize(vSV))), 3.5) * smoothstep(0.0, 0.3, vSH) * smoothstep(1.0, ${top.toFixed(2)}, vSH) * 2.2;\n#include <opaque_fragment>`);
+    };
+    return m;
+  };
 
   // ---- the chamber ------------------------------------------------------------------------------------------------
   scene.add(new HemisphereLight(0x9aa4d0, 0x06060a, 0.3));
   const moon = new DirectionalLight(0xbfc8ff, 0.24);
   moon.position.set(-6, 14, 8);
   scene.add(moon);
-  const shaft = new SpotLight(0xffefcf, 160, 22, 0.24, 0.55, 1.2);
+  const shaft = new SpotLight(0xffefcf, 160, 22, 0.24, 0.95, 1.2);
   shaft.position.set(0, 16, 0);
   shaft.target.position.set(0, 0, 0);
   shaft.castShadow = !PH0;
   scene.add(shaft, shaft.target);
   const beamMat = keep(new MeshBasicMaterial({ color: 0xffe6b8, transparent: true, opacity: 0.045, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
+  soften(beamMat, -8, 8, 0.55);
   const beam = new Mesh(keep(new CylinderGeometry(0.6, 2.0, 16, 48, 1, true)), beamMat);
   beam.position.y = 8;
   const beam2Mat = keep(beamMat.clone());
   beam2Mat.opacity = 0.05;
+  soften(beam2Mat, -8, 8, 0.55);
   const beam2 = new Mesh(keep(new CylinderGeometry(0.3, 1.2, 16, 48, 1, true)), beam2Mat);
   beam2.position.y = 8;
   scene.add(beam, beam2);
@@ -470,12 +487,15 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   };
   // The floor's inlaid rings and the podium's steps.
   // Concept: the floor's inlaid rings give way to the neural web (neural.ts).
-  const stepMat = keep(new MeshStandardMaterial({ color: 0x15151d, metalness: 0.65, roughness: 0.32 }));
+  // Concept: the podium as turned, lacquered metal: each tier a chamfered lathe with a soft-edged lip and a fine gold
+  // seam round its waist, in place of three plain cylinders.
+  const stepMat = keep(new MeshPhysicalMaterial({ color: 0x0b0c11, metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.14 }));
   const steps: [number, number][] = [[1.9, 0.35], [1.45, 0.75], [1.05, 1.2]];
   steps.forEach(([r, h], i) => {
     const below = i ? steps[i - 1]![1] : 0;
-    const s = new Mesh(keep(new CylinderGeometry(r, r + 0.12, h - below, 72)), stepMat);
-    s.position.y = (h + below) / 2;
+    const prof = [new Vector2(0.001, below), new Vector2(r + 0.1, below), new Vector2(r + 0.125, below + 0.025), new Vector2(r + 0.03, h - 0.05), new Vector2(r + 0.012, h - 0.018), new Vector2(r - 0.01, h - 0.002), new Vector2(r - 0.05, h), new Vector2(0.001, h)];
+    const s = new Mesh(keep(new LatheGeometry(prof, 180)), stepMat);
+    gold(r + 0.078, below + (h - below) * 0.45, 0.32, 0.0035);
     s.castShadow = s.receiveShadow = true;
     scene.add(s);
   });
@@ -754,7 +774,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     // the members' bronze pod and its gold rim, two instanced draws for the whole gallery, in place of the plain seat.
     // Since #925 dark bronze, its rim a faint line of gold, sunk in the haze.
     const PS = 0.5;
-    const stands = new InstancedMesh(keep(new CylinderGeometry(0.78, 0.42, 0.42, 12)), keep(new MeshStandardMaterial({ color: 0x17130f, metalness: 0.8, roughness: 0.45 })), NS);
+    const stands = new InstancedMesh(keep(new CylinderGeometry(0.78, 0.42, 0.42, 24)), keep(new MeshStandardMaterial({ color: 0x17130f, metalness: 0.8, roughness: 0.45 })), NS);
     const rims = new InstancedMesh(keep(new TorusGeometry(0.78, 0.035, 4, 24)), keep(new MeshBasicMaterial({ color: 0xc9a85c, transparent: true, opacity: 0.32 })), NS);
     const M = new Matrix4();
     const q = new Quaternion();
@@ -794,10 +814,14 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
 
   // The pods: identical dark bronze, each floating on a field of particles in its room's colour.
   const R = 7.2;
-  const podMat = keep(new MeshStandardMaterial({ color: 0x3a3027, metalness: 0.8, roughness: 0.38 }));
+  // Concept: the pods turned like the podium: a deep smoked-bronze bowl curving up to a fine lip, lacquered, with an
+  // inlaid ring of the member's colour on its face.
+  const podMat = keep(new MeshPhysicalMaterial({ color: 0x3a3027, metalness: 0.85, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12 }));
   const rimMat = keep(new MeshStandardMaterial({ color: 0x8a6d43, metalness: 0.9, roughness: 0.3 }));
-  const shellG = keep(new CylinderGeometry(0.78, 0.42, 0.42, 40));
-  const rimG = keep(new TorusGeometry(0.78, 0.007, 6, 120));
+  const shellG = keep(new LatheGeometry([...new SplineCurve([new Vector2(0.001, -0.24), new Vector2(0.18, -0.235), new Vector2(0.34, -0.19), new Vector2(0.52, -0.07), new Vector2(0.68, 0.08), new Vector2(0.78, 0.17), new Vector2(0.805, 0.2)]).getPoints(40), new Vector2(0.8, 0.214), new Vector2(0.77, 0.218), new Vector2(0.72, 0.206), new Vector2(0.001, 0.2)], 160));
+  const inlayG = keep(new RingGeometry(0.55, 0.565, 160));
+  const beltG = keep(new TorusGeometry(0.61, 0.004, 5, 160));
+  const rimG = keep(new TorusGeometry(0.79, 0.006, 6, 160));
   const ringG = keep(new TorusGeometry(0.98, 0.006, 6, 120));
   const fieldTex = (() => {
     const c = document.createElement("canvas");
@@ -838,7 +862,13 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     const glow = new PointLight(0xffe2b8, 0, 3.2, 1.6);
     glow.position.y = 0.9;
     const can = makeCan(s.id, s.colour, 0.95, 0.62);
-    g.add(shell, rim, ring, glow, can.inner);
+    const inlay = new Mesh(inlayG, keep(new MeshBasicMaterial({ color: s.colour, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false })));
+    inlay.rotation.x = -Math.PI / 2;
+    inlay.position.y = 0.203;
+    const belt = new Mesh(beltG, keep(new MeshBasicMaterial({ color: s.colour, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false })));
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.0;
+    g.add(shell, rim, ring, glow, inlay, belt, can.inner);
     const pad = new Sprite(keep(new SpriteMaterial({ map: fieldTex, color: s.colour, transparent: true, opacity: 0.1, blending: AdditiveBlending, depthWrite: false })));
     pad.position.y = -0.34;
     pad.scale.set(1.5, 0.75, 1);
@@ -883,9 +913,10 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     const BR = 10.6;
     const ARC = Math.PI * 2 - 3.2;
     // A small bronze cup and its gold rim, like the members' own pods.
-    const cupG = keep(new CylinderGeometry(0.48, 0.26, 0.26, 28));
-    const plinthM = keep(new MeshStandardMaterial({ color: 0x1d1813, metalness: 0.8, roughness: 0.42 }));
-    const rimG2 = keep(new TorusGeometry(0.48, 0.014, 6, 64));
+    const cupG = keep(new LatheGeometry([...new SplineCurve([new Vector2(0.001, -0.24), new Vector2(0.18, -0.235), new Vector2(0.34, -0.19), new Vector2(0.52, -0.07), new Vector2(0.68, 0.08), new Vector2(0.78, 0.17), new Vector2(0.805, 0.2)]).getPoints(14), new Vector2(0.8, 0.214), new Vector2(0.72, 0.206), new Vector2(0.001, 0.2)], 64));
+    cupG.scale(0.6, 0.57, 0.6);
+    const plinthM = keep(new MeshStandardMaterial({ color: 0x1d1813, metalness: 0.88, roughness: 0.28 }));
+    const rimG2 = keep(new TorusGeometry(0.482, 0.005, 5, 96));
     const rimM2 = keep(new MeshBasicMaterial({ color: 0xc9a85c, transparent: true, opacity: 0.42 }));
     const src = body as SkinnedMesh | null;
     const benchMat = keep(((src?.material as MeshStandardMaterial | undefined) ?? new MeshStandardMaterial()).clone() as MeshStandardMaterial);
@@ -1005,16 +1036,16 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const SPOT = { u: new Vector3(-2.3, 2.4, 2.8), r: new Vector3(2.4, 2.9, 2.4), a: new Vector3(-3.0, 2.7, 2.0), b: new Vector3(3.0, 2.7, 2.0), c: new Vector3(0, 4.7, -1.7), d: new Vector3(-4.7, 3.7, 0.2) };
   type SpotId = keyof typeof SPOT;
   // A unit cone, narrow at the light, wide at the floor, pivoting from its top so it can be pointed and stretched.
-  const beamG = keep(new CylinderGeometry(0.12, 0.85, 1, 32, 1, true));
+  const beamG = keep(new CylinderGeometry(0.12, 0.85, 1, 64, 1, true));
   beamG.translate(0, -0.5, 0);
   const lightPool: Spot[] = [0, 1, 2, 3].map(() => {
     // Always in the scene, dark when unused (#973): a light that came and went changed how many lights every lit
     // material is built for, and each change recompiled them all on the spot, a stall as the first member took the
     // floor (seconds on a slow device, right as the chamber first showed). Four always, built for once, before the
     // first frame.
-    const l = new SpotLight(0xffffff, 0, 12, 0.3, 0.6, 1.3);
+    const l = new SpotLight(0xffffff, 0, 12, 0.3, 1.0, 1.3);
     scene.add(l, l.target);
-    const beam = new Mesh(beamG, keep(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide })));
+    const beam = new Mesh(beamG, keep(soften(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), -1, 0, 0.7)));
     beam.visible = false;
     scene.add(beam);
     return { l, beam, on: 0, to: 0, pod: null };
@@ -2061,7 +2092,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   disposables.push(neural);
   const spk = { id: "", at: new Vector3() };
   // Concept: the members (and the chair) drawn in nanites over their own glassy bodies (?skin=solid keeps them as they were).
-  const bodies: NaniteBody[] = new URLSearchParams(location.search).get("skin") === "solid" ? [] : cans.map((c, i) => naniteBody(c.sk, c.mat, c.colour, atlas, scene, c.id === "kernel" ? (PH0 ? 800 : 1300) : PH0 ? 500 : 1000, reduce, i));
+  const bodies: NaniteBody[] = new URLSearchParams(location.search).get("skin") === "solid" ? [] : cans.map((c, i) => naniteBody(c.sk, c.mat, c.colour, atlas, scene, c.id === "kernel" ? (PH0 ? 500 : 900) : PH0 ? 280 : 560, reduce, i));
   // The halo round the Chair's head stays up once formed (Nikita, 2026-11-05): it used to scatter 3.2 s after each
   // line, which read as the nanites exploding every few seconds. A line now only brightens it for a moment.
   let gather = 0;
@@ -2312,7 +2343,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
         L.beam.quaternion.setFromUnitVectors(beamUp, beamDir.divideScalar(len));
         L.beam.scale.set(1, len, 1);
         L.beam.material.color.copy(L.l.color);
-        L.beam.material.opacity = 0.035 * L.on;
+        L.beam.material.opacity = 0.05 * L.on;
       }
     }
     crowdU.t.value = T;
@@ -2328,7 +2359,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     beamMat.color.copy(shaftCol);
     beam2Mat.color.copy(shaftCol);
     shaft.color.copy(shaftCol);
-    beamMat.opacity = 0.022 + Math.sin(T * 0.7) * 0.005;
+    beamMat.opacity = 0.03 + Math.sin(T * 0.7) * 0.006;
     wallMat.uniforms.t!.value = T;
     shadowTick(reduce ? 0 : T);
     edgeU.t.value = reduce ? 0 : T;

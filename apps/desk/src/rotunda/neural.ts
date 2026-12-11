@@ -75,7 +75,7 @@ export function createNeural(o: NeuralOpts): Neural {
   const add = (p: Vector3, wall = 0) => NODES.push({ p, li: -1, col: GOLD, hub: 0, i: NODES.length, real: 0, wall });
   const onFloor = (x: number, z: number, lift = 0.06) => new Vector3(x, 0.04 + wave(x, z) + Math.abs(gauss()) * lift, z);
   // the floor's web: from the podium's foot out past the members, thinning with distance
-  for (let j = 0; j < 15000 * k; j++) { const a = rnd() * 6.283; const r = 2.05 + Math.pow(rnd(), 1.15) * 11; add(onFloor(Math.cos(a) * r, Math.sin(a) * r)); }
+  for (let j = 0; j < 11000 * k; j++) { const a = rnd() * 6.283; const r = 2.05 + Math.pow(rnd(), 1.15) * 11; add(onFloor(Math.cos(a) * r, Math.sin(a) * r)); }
   // a bright ring of neurons round the podium's foot
   for (let j = 0; j < 700 * k; j++) { const a = rnd() * 6.283; const r = 2.0 + Math.abs(gauss()) * 0.35; add(onFloor(Math.cos(a) * r, Math.sin(a) * r, 0.03)); }
   // the podium's steps: their gold lines become rings of neurons
@@ -237,8 +237,11 @@ export function createNeural(o: NeuralOpts): Neural {
   const ADJ = new Int32Array(NE * 2), fillA = DEG.slice(0, PN); for (let e = 0; e < NE; e++) { const a = EDGES[e * 2]!, b = EDGES[e * 2 + 1]!; ADJ[fillA[a]!++] = b; ADJ[fillA[b]!++] = a; }
   type Q = [number, number, number, number, number, number, number, Vector3 | null];
   let QUEUE: Q[] = []; let restless = 0;
+  // only the neurons in motion are simulated: the rest of the web costs nothing until something touches it
+  const ACT = new Uint8Array(PN); let LIST: number[] = [];
+  const wake = (i: number) => { if (!ACT[i]) { ACT[i] = 1; LIST.push(i); } };
   const fire = (i: number, e: number, ix: number, iy: number, iz: number, oi = i, aim: Vector3 | null = null) => {
-    const kk = i * 4, j = i * 3; offData[kk + 3] = Math.max(offData[kk + 3]!, e); REFR[i] = 2.2; velP[j]! += ix * e; velP[j + 1]! += iy * e; velP[j + 2]! += iz * e; restless = 1;
+    const kk = i * 4, j = i * 3; offData[kk + 3] = Math.max(offData[kk + 3]!, e); REFR[i] = 2.2; wake(i); velP[j]! += ix * e; velP[j + 1]! += iy * e; velP[j + 2]! += iz * e; restless = 1;
     const n = DEG[i + 1]! - DEG[i]!; if (!n || e < 0.2) return; const ox0 = HOMEP[oi * 3]!, oz0 = HOMEP[oi * 3 + 2]!;
     const score = aim ? (m: number) => -((HOMEP[m * 3]! - aim.x) ** 2 + (HOMEP[m * 3 + 2]! - aim.z) ** 2) : (m: number) => (HOMEP[m * 3]! - ox0) ** 2 + (HOMEP[m * 3 + 2]! - oz0) ** 2;
     const forks = Math.random() < 0.22 ? 2 + (Math.random() < 0.25 ? 1 : 0) : 1;
@@ -254,7 +257,7 @@ export function createNeural(o: NeuralOpts): Neural {
   let tap = false; const onDown = (e: PointerEvent) => { if (e.button === 0) { onMove(e); tap = true; restless = 1; } };
   host.addEventListener("pointerdown", onDown);
   // the Boiler's spotlight borders: each panel's edge lights where the cursor is
-  const SPOT = ".vdock__ask, .rt-sound, .rt-docket > .td-ni";
+  const SPOT = ".rt-sound, .rt-docket > .td-ni";
   const onDoc = (e: PointerEvent) => { for (const el of document.querySelectorAll<HTMLElement>(SPOT)) { const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`); } };
   document.addEventListener("pointermove", onDoc, { passive: true });
   host.addEventListener("pointermove", onMove); host.addEventListener("pointerleave", onLeave);
@@ -271,25 +274,30 @@ export function createNeural(o: NeuralOpts): Neural {
     if (!moving && restless <= 0 && !QUEUE.length) return;
     const sp = Math.min(cVel.length(), 14), ox = rO.x, oy = rO.y, oz = rO.z, dx = rD.x, dy = rD.y, dz = rD.z; let energy = 0;
     const g = Math.pow(Math.min(sp / 11, 1), 3), blast = 0.03 + 14 * g;
-    ACC.fill(0); sinceStrike += dt;
+    for (const i of LIST) { ACC[i * 3] = 0; ACC[i * 3 + 1] = 0; ACC[i * 3 + 2] = 0; } sinceStrike += dt;
     if (moving) { let best = -1, bd = 0.09; const fast = g > 0.05;
       for (let i = 0; i < PN; i++) { const j = i * 3, kk = i * 4; const wx = HOMEP[j]! + offData[kk]! - ox, wy = HOMEP[j + 1]! + offData[kk + 1]! - oy, wz = HOMEP[j + 2]! + offData[kk + 2]! - oz; const al = wx * dx + wy * dy + wz * dz; const qx = wx - dx * al, qy = wy - dy * al, qz = wz - dz * al; const d2 = qx * qx + qy * qy + qz * qz;
         if (d2 < bd && REFR[i]! <= 0) { bd = d2; best = i; }
-        if (fast && d2 < 0.04 + 0.1 * g) { const f = Math.exp(-d2 / (0.016 + 0.08 * g)) * (0.5 + Math.random()); const inv2 = 1 / Math.sqrt(d2 + 1e-4), im = f / MASS[i]!; ACC[j]! += (cVel.x * 0.8 * g + qx * inv2 * blast) * im; ACC[j + 1]! += (qy * inv2 * blast * 0.4 + blast * 0.15) * im; ACC[j + 2]! += (cVel.z * 0.8 * g + qz * inv2 * blast) * im; } }
+        if (fast && d2 < 0.04 + 0.1 * g) { const f = Math.exp(-d2 / (0.016 + 0.08 * g)) * (0.5 + Math.random()); const inv2 = 1 / Math.sqrt(d2 + 1e-4), im = f / MASS[i]!; if (!ACT[i]) { wake(i); ACC[j] = 0; ACC[j + 1] = 0; ACC[j + 2] = 0; } ACC[j]! += (cVel.x * 0.8 * g + qx * inv2 * blast) * im; ACC[j + 1]! += (qy * inv2 * blast * 0.4 + blast * 0.15) * im; ACC[j + 2]! += (cVel.z * 0.8 * g + qz * inv2 * blast) * im; } }
       const every = 0.1 - Math.min(sp, 9) * 0.008;
       if (best >= 0 && sinceStrike > every * (0.5 + Math.random())) { sinceStrike = 0; const u = 0.05 + 0.2 * g; fire(best, 1.5, (cVel.x * u) / Math.max(sp, 0.3), 0.03, (cVel.z * u) / Math.max(sp, 0.3)); } }
     if (QUEUE.length) { const next: Q[] = []; for (const qq of QUEUE) { qq[2] -= dt; if (qq[2] <= 0) fire(qq[0], qq[1], qq[3], qq[4], qq[5], qq[6], qq[7]); else next.push(qq); } QUEUE = next.length > 4000 ? next.slice(-4000) : next; }
-    const Kc = 6;
-    for (let e = 0; e < NE; e++) { const a = EDGES[e * 2]!, b = EDGES[e * 2 + 1]!, ka = a * 4, kb = b * 4, ja = a * 3, jb = b * 3; const ddx = offData[kb]! - offData[ka]!, ddy = offData[kb + 1]! - offData[ka + 1]!, ddz = offData[kb + 2]! - offData[ka + 2]!;
-      if (ddx || ddy || ddz) { ACC[ja]! += (ddx * Kc) / MASS[a]!; ACC[ja + 1]! += (ddy * Kc) / MASS[a]!; ACC[ja + 2]! += (ddz * Kc) / MASS[a]!; ACC[jb]! -= (ddx * Kc) / MASS[b]!; ACC[jb + 1]! -= (ddy * Kc) / MASS[b]!; ACC[jb + 2]! -= (ddz * Kc) / MASS[b]!; } }
-    const K = 1.4, damp = Math.exp(-2.4 * dt), fadeE = Math.exp(-3.2 * dt);
-    for (let i = 0; i < PN; i++) { const j = i * 3, kk = i * 4;
+    const Kc = 6, L0 = LIST.length;
+    for (let li = 0; li < L0; li++) { const a = LIST[li]!, ka = a * 4, ja = a * 3;
+      for (let q2 = DEG[a]!; q2 < DEG[a + 1]!; q2++) { const b = ADJ[q2]!, kb = b * 4; const ddx = offData[kb]! - offData[ka]!, ddy = offData[kb + 1]! - offData[ka + 1]!, ddz = offData[kb + 2]! - offData[ka + 2]!;
+        ACC[ja]! += (ddx * Kc) / MASS[a]!; ACC[ja + 1]! += (ddy * Kc) / MASS[a]!; ACC[ja + 2]! += (ddz * Kc) / MASS[a]!;
+        if (!ACT[b] && ddx * ddx + ddy * ddy + ddz * ddz > 4e-4) { wake(b); ACC[b * 3] = 0; ACC[b * 3 + 1] = 0; ACC[b * 3 + 2] = 0; } } }
+    const K = 1.4, damp = Math.exp(-2.4 * dt), fadeE = Math.exp(-3.2 * dt); const keep: number[] = [];
+    for (const i of LIST) { const j = i * 3, kk = i * 4;
       const ax = ACC[j]! - (K * offData[kk]!) / MASS[i]!, ay = ACC[j + 1]! - (K * offData[kk + 1]!) / MASS[i]!, az = ACC[j + 2]! - (K * offData[kk + 2]!) / MASS[i]!;
       const vx = (velP[j]! + ax * dt) * damp, vy = (velP[j + 1]! + ay * dt) * damp, vz = (velP[j + 2]! + az * dt) * damp; velP[j] = vx; velP[j + 1] = vy; velP[j + 2] = vz;
-      let nx = offData[kk]! + vx * dt, ny = offData[kk + 1]! + vy * dt, nz = offData[kk + 2]! + vz * dt; const m = nx * nx + ny * ny + nz * nz; if (m > 1.0) { const s = 1 / Math.sqrt(m); nx *= s; ny *= s; nz *= s; }
-      offData[kk] = nx; offData[kk + 1] = ny; offData[kk + 2] = nz; const ex = offData[kk + 3]! * fadeE; offData[kk + 3] = ex < 0.01 ? 0 : ex; if (REFR[i]! > 0) REFR[i]! -= dt;
-      energy += m + vx * vx + vy * vy + vz * vz + ex; }
-    offTex.needsUpdate = true; restless = energy > 1e-4 || QUEUE.length ? 1 : 0;
+      let nx = offData[kk]! + vx * dt, ny = offData[kk + 1]! + vy * dt, nz = offData[kk + 2]! + vz * dt; const m = nx * nx + ny * ny + nz * nz; if (m > 1.0) { const sc = 1 / Math.sqrt(m); nx *= sc; ny *= sc; nz *= sc; }
+      const ex0 = offData[kk + 3]! * fadeE, ex = ex0 < 0.01 ? 0 : ex0; if (REFR[i]! > 0) REFR[i]! -= dt;
+      const en = m + vx * vx + vy * vy + vz * vz + ex; energy += en;
+      if (en < 2e-6 && REFR[i]! <= 0) { offData[kk] = 0; offData[kk + 1] = 0; offData[kk + 2] = 0; offData[kk + 3] = 0; velP[j] = 0; velP[j + 1] = 0; velP[j + 2] = 0; ACT[i] = 0; }
+      else { offData[kk] = nx; offData[kk + 1] = ny; offData[kk + 2] = nz; offData[kk + 3] = ex; keep.push(i); } }
+    LIST = keep;
+    offTex.needsUpdate = true; void energy; restless = LIST.length || QUEUE.length ? 1 : 0;
   };
 
   let lastSpeaker: string | null = null; let spkT = -9; let T0 = 0;
@@ -385,7 +393,7 @@ export function naniteBody(sk: SkinnedMesh, mat: import("three").MeshStandardMat
       uni.time.value = reduce ? 0 : T;
       if (!sk.visible || !sk.parent?.visible) { pts.visible = links.visible = false; return; }
       pts.visible = links.visible = true;
-      if ((tick++ & 1) === 1 && !reduce) return; // every other frame is plenty for the skin
+      if ((tick++ + salt) % 3 !== 0 && !reduce) return; // every third frame, staggered across the members, is plenty for the skin
       sk.updateMatrixWorld();
       for (let j = 0; j < N; j++) { v.fromBufferAttribute(pos, pick[j]!); sk.applyBoneTransform(pick[j]!, v); v.applyMatrix4(sk.matrixWorld); P[j * 3] = v.x; P[j * 3 + 1] = v.y; P[j * 3 + 2] = v.z; }
       for (let e = 0; e < pairs.length; e++) { const s = pairs[e]! * 3; LPos[e * 3] = P[s]!; LPos[e * 3 + 1] = P[s + 1]!; LPos[e * 3 + 2] = P[s + 2]!; }

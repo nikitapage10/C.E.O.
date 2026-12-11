@@ -304,3 +304,9 @@
   background:linear-gradient(100deg,rgba(6,8,14,.75),rgba(6,8,14,.3) 70%,rgba(6,8,14,0));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 1px 0 0 rgba(227,201,141,.55)}
 .desk .rt-clear::after{content:"";position:absolute;left:-3px;bottom:-3px;width:6px;height:6px;border-radius:50%;background:#e3c98d;box-shadow:0 0 10px #e3c98d}
 .desk .rt-chair.on.bg{opacity:.72;font-size:clamp(12.5px,1.05vw,14px);letter-spacing:.02em}
+
+/* round 4: the spotlight border on the Senate's own panels; Sound up in the top-left, clear of Ask Skippy */
+.desk .rt-sound::after,.desk .rt-docket>.td-ni::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:radial-gradient(160px circle at var(--mx,-999px) var(--my,-999px),rgba(242,207,138,.85),rgba(242,207,138,0) 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+@media (min-width:761px){.desk .rt-sound{right:auto;bottom:auto;left:28px;top:84px}}

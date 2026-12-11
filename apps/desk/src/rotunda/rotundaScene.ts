@@ -38,6 +38,10 @@ import {
   Sprite,
   SpriteMaterial,
   TorusGeometry,
+  LatheGeometry,
+  MeshPhysicalMaterial,
+  RingGeometry,
+  SplineCurve,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -75,7 +79,7 @@ import {
   type RiteLine,
 } from "./rite.ts";
 import type { RotundaVoice } from "./voice.ts";
-import { makeActor, onSpeaker, startTalk, stepActor, type Actor, type SenateRig } from "./senateActor.ts";
+import { FACE_LIGHT, makeActor, onSpeaker, startTalk, stepActor, type Actor, type SenateRig } from "./senateActor.ts";
 import { senatePoses, senatorOf } from "./senators.ts";
 import { debateLines, debateOpen, type Stance } from "./debates.ts";
 import { bakePose, BENCH_HEAD_DECL, BENCH_HEAD_GLSL, BENCH_HEAD_NORMAL, type BakedPose } from "./benchBake.ts";
@@ -84,6 +88,7 @@ import { CAMERA_MAX_R, GALLERY_FADE, GALLERY_R0, KEEP_OUT, YAW_ARC, ZOOM, keepOu
 import { ambientKey } from "./heard.ts";
 import { whereClause } from "./floorSteer.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
+import { createNeural, naniteBody, type NaniteBody } from "./neural.ts";
 
 /**
  * The Senate in 3D (#740), Today's chamber: the round 3 concept (concepts/2026-11-04-today-boiler, r3/rotunda.js)
@@ -433,28 +438,43 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const scene = new Scene();
   scene.background = new Color(0x010103);
   // A thicker haze (#948, "so it isn't too clear"): the members still read; the bench softens; the gallery sinks into it.
-  scene.fog = new FogExp2(0x04050a, 0.038);
+  scene.fog = new FogExp2(0x020308, 0.032);
   const cam = new PerspectiveCamera(40, 1, 0.1, 120);
   const disposables: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
+  // Concept: light shafts with no hard edge. Each fades out toward its silhouette (it is brightest where you look
+  // through the most of it) and at both ends, so it reads as lit haze, not a cone of glass.
+  const soften = (m: MeshBasicMaterial, y0: number, y1: number, top = 0.8, bot = 0.3, low = 0) => {
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSN; varying vec3 vSV; varying float vSH;")
+        .replace("#include <project_vertex>", `#include <project_vertex>\nvSN = normalize(normalMatrix * normal); vSV = normalize(-mvPosition.xyz); vSH = (position.y - (${y0.toFixed(3)})) / (${(y1 - y0).toFixed(3)});`);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSN; varying vec3 vSV; varying float vSH;")
+        .replace("#include <opaque_fragment>", `diffuseColor.a *= pow(abs(dot(normalize(vSN), normalize(vSV))), 3.5) * smoothstep(0.0, ${bot.toFixed(3)}, vSH) * smoothstep(1.0, ${top.toFixed(2)}, vSH) * mix(1.0, 1.0 - vSH, ${low.toFixed(2)}) * 2.2;\n#include <opaque_fragment>`);
+    };
+    return m;
+  };
 
   // ---- the chamber ------------------------------------------------------------------------------------------------
   scene.add(new HemisphereLight(0x9aa4d0, 0x06060a, 0.3));
   const moon = new DirectionalLight(0xbfc8ff, 0.24);
   moon.position.set(-6, 14, 8);
   scene.add(moon);
-  const shaft = new SpotLight(0xffefcf, 160, 22, 0.24, 0.55, 1.2);
+  const shaft = new SpotLight(0xffefcf, 160, 22, 0.24, 0.95, 1.2);
   shaft.position.set(0, 16, 0);
   shaft.target.position.set(0, 0, 0);
   shaft.castShadow = !PH0;
   scene.add(shaft, shaft.target);
   const beamMat = keep(new MeshBasicMaterial({ color: 0xffe6b8, transparent: true, opacity: 0.045, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
-  const beam = new Mesh(keep(new CylinderGeometry(0.6, 2.0, 16, 48, 1, true)), beamMat);
-  beam.position.y = 8;
+  // round 8 (Nikita: the beam "doesn't really hit the Skippy ... only really above him" and hazes the gallery behind):
+  // it now runs down onto him and the podium's top, brightest at the bottom, and is gone before the upper tiers.
+  soften(beamMat, -6.9, 6.9, 0.35, 0.04, 0.75);
+  const beam = new Mesh(keep(new CylinderGeometry(0.55, 1.35, 13.8, 48, 1, true)), beamMat);
+  beam.position.y = 1.2 + 6.9;
   const beam2Mat = keep(beamMat.clone());
   beam2Mat.opacity = 0.05;
-  const beam2 = new Mesh(keep(new CylinderGeometry(0.3, 1.2, 16, 48, 1, true)), beam2Mat);
-  beam2.position.y = 8;
+  soften(beam2Mat, -6.9, 6.9, 0.35, 0.04, 0.75);
+  const beam2 = new Mesh(keep(new CylinderGeometry(0.25, 0.8, 13.8, 48, 1, true)), beam2Mat);
+  beam2.position.y = 1.2 + 6.9;
   scene.add(beam, beam2);
   const floor = new Mesh(keep(new CircleGeometry(44, 96)), keep(new MeshStandardMaterial({ color: 0x050609, roughness: 0.5, metalness: 0.4 })));
   floor.rotation.x = -Math.PI / 2;
@@ -468,16 +488,18 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     return m;
   };
   // The floor's inlaid rings and the podium's steps.
-  [2.2, 3.4, 5.2].forEach((r, i) => gold(r, 0.01, 0.35 - i * 0.08));
-  const stepMat = keep(new MeshStandardMaterial({ color: 0x15151d, metalness: 0.65, roughness: 0.32 }));
+  // Concept: the floor's inlaid rings give way to the neural web (neural.ts).
+  // Concept: the podium as turned, lacquered metal: each tier a chamfered lathe with a soft-edged lip and a fine gold
+  // seam round its waist, in place of three plain cylinders.
+  const stepMat = keep(new MeshPhysicalMaterial({ color: 0x0b0c11, metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.14 }));
   const steps: [number, number][] = [[1.9, 0.35], [1.45, 0.75], [1.05, 1.2]];
   steps.forEach(([r, h], i) => {
     const below = i ? steps[i - 1]![1] : 0;
-    const s = new Mesh(keep(new CylinderGeometry(r, r + 0.12, h - below, 72)), stepMat);
-    s.position.y = (h + below) / 2;
+    const prof = [new Vector2(0.001, below), new Vector2(r + 0.1, below), new Vector2(r + 0.125, below + 0.025), new Vector2(r + 0.03, h - 0.05), new Vector2(r + 0.012, h - 0.018), new Vector2(r - 0.01, h - 0.002), new Vector2(r - 0.05, h), new Vector2(0.001, h)];
+    const s = new Mesh(keep(new LatheGeometry(prof, 180)), stepMat);
+    gold(r + 0.078, below + (h - below) * 0.45, 0.32, 0.0035);
     s.castShadow = s.receiveShadow = true;
     scene.add(s);
-    gold(r, h + 0.002, 0.8, 0.012);
   });
   // The bowl's wall: the gallery's tiers, one inner wall with gold tier lines and a few lit windows.
   const wallMat = keep(
@@ -500,7 +522,8 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const wall = new Mesh(keep(new CylinderGeometry(GALLERY_R0 + 25, GALLERY_R0 + 1, 26, 128, 1, true)), wallMat);
   wall.position.y = 12.5;
   scene.add(wall);
-  for (let k = 0; k < TIERS; k++) gold(GALLERY_R0 - 0.5 + k * TIER_DR, 0.6 + k * TIER_DY, 0.2 - k * 0.011, 0.02);
+  // Concept: the tiers' gold lines give way to the background web (neural.ts).
+  void TIERS; void TIER_DR; void TIER_DY;
   // No light slants in from the oculus any more (Nikita, 2026-11-05): the only beams are the chair's shaft and a
   // spotlight on whoever has the floor.
 
@@ -642,6 +665,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   }
   const rig: SenateRig = { poses, capGeo, faceW: 512, faceH: 256, reduce, budget: 0 };
 
+  const cans: { sk: SkinnedMesh; mat: MeshStandardMaterial; colour: string | null; id: string }[] = [];
   const makeCan = (id: string, colour: string | null, scale: number, y0: number) => {
     const model = cloneSkinned(proto);
     let mesh: SkinnedMesh | null = null;
@@ -660,6 +684,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       sk.castShadow = !PH0;
       sk.frustumCulled = false;
     }
+    if (sk) cans.push({ sk, mat, colour, id });
     const inner = new Group();
     // Its face goes on while the clone still stands at the model's own origin, then it moves into place and takes its pose.
     const a = makeActor(id, model, inner, y0, mat, rig, keep);
@@ -741,7 +766,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
             float speck = step(1. - keep, r) * pip * (.35 + .65 * beat);
             vec3 gold = mix(vec3(.85, .62, .3), vec3(1., .86, .55), smoothstep(.6, .72, vU.y));
             float haze = 1. - exp(-pow(dens * .8 * vD, 2.));
-            float a = (speck * (.7 + rim * .5) + body * .05) * (1. - haze * .7) * vNear;
+            float a = (speck * (.7 + rim * .5) + body * .08) * (1. - haze * .5) * vNear * .95; // round 10: brighter (Nikita: couldn't see the background Skippies)
             gl_FragColor = vec4(mix(gold, fogC * 3., haze * .5) * a, 1.); }`,
       }),
     );
@@ -752,7 +777,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     // the members' bronze pod and its gold rim, two instanced draws for the whole gallery, in place of the plain seat.
     // Since #925 dark bronze, its rim a faint line of gold, sunk in the haze.
     const PS = 0.5;
-    const stands = new InstancedMesh(keep(new CylinderGeometry(0.78, 0.42, 0.42, 12)), keep(new MeshStandardMaterial({ color: 0x17130f, metalness: 0.8, roughness: 0.45 })), NS);
+    const stands = new InstancedMesh(keep(new CylinderGeometry(0.78, 0.42, 0.42, 24)), keep(new MeshStandardMaterial({ color: 0x17130f, metalness: 0.8, roughness: 0.45 })), NS);
     const rims = new InstancedMesh(keep(new TorusGeometry(0.78, 0.035, 4, 24)), keep(new MeshBasicMaterial({ color: 0xc9a85c, transparent: true, opacity: 0.32 })), NS);
     const M = new Matrix4();
     const q = new Quaternion();
@@ -792,11 +817,15 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
 
   // The pods: identical dark bronze, each floating on a field of particles in its room's colour.
   const R = 7.2;
-  const podMat = keep(new MeshStandardMaterial({ color: 0x3a3027, metalness: 0.8, roughness: 0.38 }));
+  // Concept: the pods turned like the podium: a deep smoked-bronze bowl curving up to a fine lip, lacquered, with an
+  // inlaid ring of the member's colour on its face.
+  const podMat = keep(new MeshPhysicalMaterial({ color: 0x3a3027, metalness: 0.85, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12 }));
   const rimMat = keep(new MeshStandardMaterial({ color: 0x8a6d43, metalness: 0.9, roughness: 0.3 }));
-  const shellG = keep(new CylinderGeometry(0.78, 0.42, 0.42, 40));
-  const rimG = keep(new TorusGeometry(0.78, 0.022, 8, 80));
-  const ringG = keep(new TorusGeometry(0.98, 0.022, 8, 90));
+  const shellG = keep(new LatheGeometry([...new SplineCurve([new Vector2(0.001, -0.24), new Vector2(0.18, -0.235), new Vector2(0.34, -0.19), new Vector2(0.52, -0.07), new Vector2(0.68, 0.08), new Vector2(0.78, 0.17), new Vector2(0.805, 0.2)]).getPoints(40), new Vector2(0.8, 0.214), new Vector2(0.77, 0.218), new Vector2(0.72, 0.206), new Vector2(0.001, 0.2)], 160));
+  const inlayG = keep(new RingGeometry(0.55, 0.565, 160));
+  const beltG = keep(new TorusGeometry(0.61, 0.004, 5, 160));
+  const rimG = keep(new TorusGeometry(0.79, 0.006, 6, 160));
+  const ringG = keep(new TorusGeometry(0.98, 0.006, 6, 120));
   const fieldTex = (() => {
     const c = document.createElement("canvas");
     c.width = c.height = 64;
@@ -812,6 +841,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     return t;
   })();
   const seats = opts.seats;
+  for (const s of seats) FACE_LIGHT.set(s.id, "#" + new Color(s.colour).lerp(new Color("#fff4dc"), 0.15).getHexString());
   // Each pod's recoloured skin is a full pixel pass over the model's texture: done here one at a time, yielding between
   // (#784), so the build is many short tasks instead of one long one. makeCan below finds each in recolor's cache.
   if (protoMap)
@@ -836,7 +866,13 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     const glow = new PointLight(0xffe2b8, 0, 3.2, 1.6);
     glow.position.y = 0.9;
     const can = makeCan(s.id, s.colour, 0.95, 0.62);
-    g.add(shell, rim, ring, glow, can.inner);
+    const inlay = new Mesh(inlayG, keep(new MeshBasicMaterial({ color: s.colour, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false })));
+    inlay.rotation.x = -Math.PI / 2;
+    inlay.position.y = 0.203;
+    const belt = new Mesh(beltG, keep(new MeshBasicMaterial({ color: s.colour, transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false })));
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.0;
+    g.add(shell, rim, ring, glow, inlay, belt, can.inner);
     const pad = new Sprite(keep(new SpriteMaterial({ map: fieldTex, color: s.colour, transparent: true, opacity: 0.1, blending: AdditiveBlending, depthWrite: false })));
     pad.position.y = -0.34;
     pad.scale.set(1.5, 0.75, 1);
@@ -881,16 +917,17 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     const BR = 10.6;
     const ARC = Math.PI * 2 - 3.2;
     // A small bronze cup and its gold rim, like the members' own pods.
-    const cupG = keep(new CylinderGeometry(0.48, 0.26, 0.26, 28));
-    const plinthM = keep(new MeshStandardMaterial({ color: 0x1d1813, metalness: 0.8, roughness: 0.42 }));
-    const rimG2 = keep(new TorusGeometry(0.48, 0.014, 6, 64));
+    const cupG = keep(new LatheGeometry([...new SplineCurve([new Vector2(0.001, -0.24), new Vector2(0.18, -0.235), new Vector2(0.34, -0.19), new Vector2(0.52, -0.07), new Vector2(0.68, 0.08), new Vector2(0.78, 0.17), new Vector2(0.805, 0.2)]).getPoints(14), new Vector2(0.8, 0.214), new Vector2(0.72, 0.206), new Vector2(0.001, 0.2)], 64));
+    cupG.scale(0.6, 0.57, 0.6);
+    const plinthM = keep(new MeshStandardMaterial({ color: 0x1d1813, metalness: 0.88, roughness: 0.28 }));
+    const rimG2 = keep(new TorusGeometry(0.482, 0.005, 5, 96));
     const rimM2 = keep(new MeshBasicMaterial({ color: 0xc9a85c, transparent: true, opacity: 0.42 }));
     const src = body as SkinnedMesh | null;
     const benchMat = keep(((src?.material as MeshStandardMaterial | undefined) ?? new MeshStandardMaterial()).clone() as MeshStandardMaterial);
-    benchMat.color.setScalar(0.5);
+    benchMat.color.setScalar(0.7);
     benchMat.emissive = new Color(0x3a2a12);
     benchMat.emissiveMap = benchMat.map;
-    benchMat.emissiveIntensity = 0.55;
+    benchMat.emissiveIntensity = 1.0;
     const headM = benchPose.head;
     const headInv = headM.clone().invert();
     benchMat.onBeforeCompile = (sh) => {
@@ -1003,16 +1040,16 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const SPOT = { u: new Vector3(-2.3, 2.4, 2.8), r: new Vector3(2.4, 2.9, 2.4), a: new Vector3(-3.0, 2.7, 2.0), b: new Vector3(3.0, 2.7, 2.0), c: new Vector3(0, 4.7, -1.7), d: new Vector3(-4.7, 3.7, 0.2) };
   type SpotId = keyof typeof SPOT;
   // A unit cone, narrow at the light, wide at the floor, pivoting from its top so it can be pointed and stretched.
-  const beamG = keep(new CylinderGeometry(0.12, 0.85, 1, 32, 1, true));
+  const beamG = keep(new CylinderGeometry(0.12, 0.85, 1, 64, 1, true));
   beamG.translate(0, -0.5, 0);
   const lightPool: Spot[] = [0, 1, 2, 3].map(() => {
     // Always in the scene, dark when unused (#973): a light that came and went changed how many lights every lit
     // material is built for, and each change recompiled them all on the spot, a stall as the first member took the
     // floor (seconds on a slow device, right as the chamber first showed). Four always, built for once, before the
     // first frame.
-    const l = new SpotLight(0xffffff, 0, 12, 0.3, 0.6, 1.3);
+    const l = new SpotLight(0xffffff, 0, 12, 0.3, 1.0, 1.3);
     scene.add(l, l.target);
-    const beam = new Mesh(beamG, keep(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide })));
+    const beam = new Mesh(beamG, keep(soften(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), -1, 0, 0.7)));
     beam.visible = false;
     scene.add(beam);
     return { l, beam, on: 0, to: 0, pod: null };
@@ -1159,7 +1196,9 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       let y = ((1 - proj.y) / 2) * h;
       const cw = c.offsetWidth;
       const chh = c.offsetHeight;
-      x = x < w / 2 ? x - cw + 40 : x - 40;
+      // Concept: beside the figure, never over it; the tag's leader line on the side that faces it.
+      const lft = x < w / 2; c.classList.toggle("lft", lft);
+      x = lft ? x - cw - 34 : x + 34;
       x = Math.max(10, Math.min(w - cw - 10, x));
       y = Math.max(150, y - chh);
       for (const r of placed) if (x < r.x + r.w && x + cw > r.x && y < r.y + r.h + 8 && y + chh + 8 > r.y) y = r.y + r.h + 10;
@@ -1904,55 +1943,205 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   veil.frustumCulled = false;
   veil.renderOrder = 20;
   scene.add(veil);
-  // The wires: the wall's verticals and tier rings, the floor's rings and spokes, a little inside the surfaces they trace.
+  let wiresRef: LineSegments | null = null;
+  // round 7 (Nikita: the wire grid "looks really basic ... not just a perfect grid ... almost as if the edges of the Senate
+  // floor are kind of degrading into wireframes"): an irregular triangulated skin laid over the floor's outer ring and the
+  // bowl's wall. Solid toward the middle, it comes apart outward: strands go missing, the ones left are broken and loose,
+  // and loose shards of the surface lift off the floor's rim and peel in off the wall, drifting. Gold, very faint.
   const wire: number[] = [];
   const wallR = (y: number) => 13 + ((y + 0.5) / 22) * 11;
-  const VERT = PH0 ? 40 : 72;
-  const RING = PH0 ? 64 : 128;
-  for (let k = 0; k < VERT; k++) {
-    const a = (k / VERT) * Math.PI * 2;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    wire.push(c * wallR(0.2) * 0.99, 0.2, s * wallR(0.2) * 0.99, c * wallR(16) * 0.99, 16, s * wallR(16) * 0.99);
-  }
-  const ring = (r: number, y: number) => {
-    for (let k = 0; k < RING; k++) {
-      const a0 = (k / RING) * Math.PI * 2;
-      const a1 = ((k + 1) / RING) * Math.PI * 2;
-      wire.push(Math.cos(a0) * r, y, Math.sin(a0) * r, Math.cos(a1) * r, y, Math.sin(a1) * r);
+  {
+    let sd = 9137;
+    const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
+    const ss = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const SP = PH0 ? 1.5 : 1;
+    type V = { x: number; y: number; z: number; d: number; a: number };
+    const rows: V[][] = [];
+    const ringRow = (r: number, y: number, d: (j: number) => number, jitR: number) => {
+      const n = Math.max(12, Math.round((Math.PI * 2 * r) / (0.95 * SP)));
+      const row: V[] = [];
+      for (let k = 0; k < n; k++) {
+        const a = ((k + rr() * 0.7) / n) * Math.PI * 2, rj = r + (rr() - 0.5) * jitR, yj = y > 0.1 ? y + (rr() - 0.5) * 0.5 : y;
+        const rad = y > 0.1 ? wallR(yj) * 0.99 : rj;
+        row.push({ x: Math.cos(a) * rad, y: yj, z: Math.sin(a) * rad, d: d(rad), a });
+      }
+      row.sort((p, q) => p.a - q.a);
+      rows.push(row);
+    };
+    // round 7b (Nikita: the wall skin hid the gallery, "way too overwhelming and jarring"): the floor's rim only.
+    for (let r = 8.6; r < 12.6; r += 0.62 * SP) ringRow(r, 0.02, (rad) => ss(9, 13, rad), 0.42);
+    ringRow(wallR(0) * 0.99, 0.02, () => 0.9, 0);
+    const pos: number[] = [], att: number[] = [];
+    const seen = new Set<string>();
+    const fp: number[] = [], fc: number[] = [], fa: number[] = [];
+    const edge = (ri: number, i: number, rj: number, j: number, p: V, q: V) => {
+      const key = ri * 1e5 + i < rj * 1e5 + j ? `${ri}:${i}-${rj}:${j}` : `${rj}:${j}-${ri}:${i}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const h = rr(), d = (p.d + q.d) / 2;
+      pos.push(p.x, p.y, p.z, q.x, q.y, q.z);
+      att.push(d, h, 0, d, h, 1);
+      wire.push(p.x, p.y, p.z, q.x, q.y, q.z);
+    };
+    const tri = (ri: number, ia: number, rj: number, ib: number, rk: number, ic: number) => {
+      const A = rows[ri]![ia]!, B = rows[rj]![ib]!, C = rows[rk]![ic]!;
+      edge(ri, ia, rj, ib, A, B);
+      edge(rj, ib, rk, ic, B, C);
+      edge(rk, ic, ri, ia, C, A);
+      const d = (A.d + B.d + C.d) / 3;
+      if (rr() < 0.08 + d * 0.32) {
+        const cx = (A.x + B.x + C.x) / 3, cy = (A.y + B.y + C.y) / 3, cz = (A.z + B.z + C.z) / 3, h = rr();
+        for (const v of [A, B, C]) { fp.push(v.x, v.y, v.z); fc.push(cx, cy, cz); fa.push(d, h); }
+      }
+    };
+    for (let r = 0; r + 1 < rows.length; r++) {
+      const A = rows[r]!, B = rows[r + 1]!, na = A.length, nb = B.length;
+      let i = 0, j = 0;
+      while (i < na || j < nb) {
+        const ai = i < na ? A[(i + 1) % na]!.a + (i + 1 >= na ? Math.PI * 2 : 0) : Infinity;
+        const bj = j < nb ? B[(j + 1) % nb]!.a + (j + 1 >= nb ? Math.PI * 2 : 0) : Infinity;
+        if (ai <= bj) { tri(r, i % na, r + 1, j % nb, r, (i + 1) % na); i++; }
+        else { tri(r, i % na, r + 1, j % nb, r + 1, (j + 1) % nb); j++; }
+      }
     }
-  };
-  for (let k = 0; k < 12; k++) {
-    const y = 0.6 + k * 1.35;
-    ring(wallR(y) * 0.99, y);
+    const wireGeo = keep(new BufferGeometry());
+    wireGeo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+    wireGeo.setAttribute("aw", new BufferAttribute(new Float32Array(att), 3));
+    const wires = new LineSegments(
+      wireGeo,
+      keep(
+        new ShaderMaterial({
+          uniforms: edgeU,
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          vertexShader: `attribute vec3 aw; varying vec3 vA; void main(){ vA = aw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+          fragmentShader: `uniform float t; varying vec3 vA; ${EDGE}
+            void main(){ float e = smoothstep(.25, .95, edgeOf()); float vis = vA.x * mix(.5, 1., e);
+              float h = vA.y; if (h > .18 + vis * .74) discard;
+              float len = .3 + .7 * fract(h * 7.31 + floor(t * .12 + h * 5.) * .37), st = fract(h * 3.17) * (1. - len);
+              if (vA.z < st || vA.z > st + len) discard;
+              float fl = .7 + .3 * sin(t * 2.1 + h * 40.);
+              gl_FragColor = vec4(vec3(.79, .66, .36) * fl, vis * .2 * smoothstep(0., .08, min(vA.z - st, st + len - vA.z) + .02)); }`,
+        }),
+      ),
+    );
+    wires.frustumCulled = false;
+    wires.renderOrder = 21;
+    scene.add(wires);
+    const shGeo = keep(new BufferGeometry());
+    shGeo.setAttribute("position", new BufferAttribute(new Float32Array(fp), 3));
+    shGeo.setAttribute("ac", new BufferAttribute(new Float32Array(fc), 3));
+    shGeo.setAttribute("ad", new BufferAttribute(new Float32Array(fa), 2));
+    const shards = new Mesh(
+      shGeo,
+      keep(
+        new ShaderMaterial({
+          uniforms: edgeU,
+          transparent: true,
+          depthWrite: false,
+          side: DoubleSide,
+          blending: AdditiveBlending,
+          vertexShader: `attribute vec3 ac; attribute vec2 ad; uniform float t; varying vec2 vD; varying float vB;
+            void main(){ vD = ad; float h = ad.y, d = ad.x;
+              vec3 p = mix(position, ac, .16 + .12 * h);
+              float lift = d * d * (.04 + .5 * h * h) * (.65 + .35 * sin(t * .22 + h * 30.));
+              vec3 c = ac;
+              if (ac.y < .1) { p.y += lift; } else { vec2 n = normalize(ac.xz); p.xz -= n * lift * .9; p.y -= lift * .25; }
+              vB = fract(h * 13.7);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+          fragmentShader: `uniform float t; varying vec2 vD; varying float vB; ${EDGE}
+            void main(){ float e = smoothstep(.2, .95, edgeOf()); float a = vD.x * mix(.45, 1., e);
+              float tw = .6 + .4 * sin(t * .9 + vB * 30.);
+              gl_FragColor = vec4(mix(vec3(.79, .66, .36), vec3(.95, .85, .62), vB) * tw, a * .06); }`,
+        }),
+      ),
+    );
+    shards.frustumCulled = false;
+    shards.renderOrder = 21;
+    scene.add(shards);
+    wiresRef = wires;
   }
-  for (let r = 6; r < 13; r += 1.4) ring(r, 0.02);
-  for (let k = 0; k < 48; k++) {
-    const a = (k / 48) * Math.PI * 2;
-    wire.push(Math.cos(a) * 5.6, 0.02, Math.sin(a) * 5.6, Math.cos(a) * 13, 0.02, Math.sin(a) * 13);
+  const wires = wiresRef!;
+  // round 10 (Nikita: the wall wireframe looked "the same thing across all of the back", too bright, and only on the
+  // back; it "should be all over, but very dim", "certain lines maybe brighter than other lines"): four levels, each
+  // its own STYLE, all very dim, with a rare line here and there lit brighter and a slow sweep of light:
+  //   floor - a faint irregular triangulated mesh across the whole floor, under the members;
+  //   low wall - a fine triangulated mesh in tall bays between the gallery's sections;
+  //   middle wall - broken contour strata, wavy horizontal lines like a topographic survey;
+  //   high wall - long dome ribs (meridians) and a few broken rings, converging up toward the oculus.
+  {
+    const bowlR = (y: number) => (GALLERY_R0 + 1 + ((y + 0.5) / 26) * 24) * 1.18; // round 11: well behind the bowl wall
+    type V = { x: number; y: number; z: number; a: number };
+    const mat = (alpha: number, seed: number, cut: number, mode: number, y1: number, floor: boolean) => keep(new ShaderMaterial({
+      uniforms: edgeU, transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: `attribute vec2 ah; varying vec2 vH; varying vec3 vW; void main(){ vH = ah; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: `uniform float t; varying vec2 vH; varying vec3 vW; ${EDGE}
+        void main(){ float a = atan(vW.z, vW.x); float q = ${floor ? "length(vW.xz) * .45" : "vW.y * .35"};
+          float n = sin(a * ${(3 + seed % 4).toFixed(1)} + t * .02 + ${(seed % 7).toFixed(1)}) * .55 + sin(a * ${(7 + seed % 5).toFixed(1)} - q + t * .015) * .3 + sin(q * 1.4 + ${(seed % 3).toFixed(1)}) * .25;
+          float pm = smoothstep(${cut.toFixed(2)}, ${(cut + 0.35).toFixed(2)}, n);
+          ${mode === 1 ? `float bay = fract(a * ${(18 / (2 * Math.PI)).toFixed(4)}); pm *= smoothstep(.0, .12, bay) * (1. - smoothstep(.62, .74, bay));` : ""}
+          if (pm < .01) discard;
+          float len = .8 + .2 * fract(vH.x * 9.7), st = fract(vH.x * 4.3) * (1. - len); if (vH.y < st || vH.y > st + len) discard;
+          float br = .3 + .7 * fract(vH.x * 23.1) + pow(fract(vH.x * 37.3), 14.) * 5.;
+          float sw = pow(.5 + .5 * sin(a * 2. - t * .12 + q * .3 + ${(seed % 5).toFixed(1)}), 16.);
+          float top = ${floor ? `smoothstep(2.5, 6., length(vW.xz)) * (1. - smoothstep(19., 22.5, length(vW.xz)))` : `1. - smoothstep(${(y1 - 3).toFixed(1)}, ${y1.toFixed(1)}, vW.y)`};
+          // round 12 (Nikita: wireframe distracting inside the background; "more at the edges ... very, very subliminally"):
+          // only toward the frame's edges, nothing in the middle of the view
+          float e = smoothstep(.62, 1.05, edgeOf());
+          gl_FragColor = vec4(mix(vec3(.6, .48, .26), vec3(.95, .8, .5), min(1., sw + pow(fract(vH.x * 37.3), 14.))), ${alpha.toFixed(3)} * pm * br * e * top * (1. + sw * 1.5)); }`,
+    }));
+    const add = (pos: number[], hh: number[], m: ShaderMaterial) => {
+      const g = keep(new BufferGeometry());
+      g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute("ah", new BufferAttribute(new Float32Array(hh), 2));
+      const l = new LineSegments(g, m);
+      l.frustumCulled = false;
+      l.renderOrder = 21;
+      scene.add(l);
+    };
+    // the triangulated skins (floor, low wall): rows of jittered points, zipped into triangles
+    const tri = (rows: V[][], seed: number) => {
+      let sd = seed;
+      const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
+      const pos: number[] = [], hh: number[] = [];
+      const seg = (p: V, q: V) => { const h = rr(); pos.push(p.x, p.y, p.z, q.x, q.y, q.z); hh.push(h, 0, h, 1); };
+      for (let r = 0; r + 1 < rows.length; r++) {
+        const A = rows[r]!, B = rows[r + 1]!, na = A.length, nb = B.length;
+        let i = 0, j = 0;
+        while (i < na || j < nb) {
+          const ai = i < na ? A[(i + 1) % na]!.a + (i + 1 >= na ? Math.PI * 2 : 0) : Infinity;
+          const bj = j < nb ? B[(j + 1) % nb]!.a + (j + 1 >= nb ? Math.PI * 2 : 0) : Infinity;
+          const a0 = A[i % na]!, b0 = B[j % nb]!;
+          if (rr() < 0.8) seg(a0, b0);
+          if (ai <= bj) { seg(a0, A[(i + 1) % na]!); i++; } else { seg(b0, B[(j + 1) % nb]!); j++; }
+        }
+      }
+      return { pos, hh };
+    };
+    const ringRows = (seed: number, from: number, to: number, step: number, at: (v: number, a: number, j: number) => V) => {
+      let sd = seed;
+      const rr = () => ((sd = (sd * 16807) % 2147483647), (sd - 1) / 2147483646);
+      const rows: V[][] = [];
+      for (let v = from; v <= to; v += step) {
+        const R = at(v, 0, 0), circ = Math.PI * 2 * Math.hypot(R.x, R.z);
+        const n = Math.max(12, Math.round(circ / step));
+        const row: V[] = [];
+        for (let k = 0; k < n; k++) row.push(at(v + (rr() - 0.5) * step * 0.5, ((k + rr() * 0.8) / n) * Math.PI * 2, 0));
+        row.sort((p, q) => p.a - q.a);
+        rows.push(row);
+      }
+      return rows;
+    };
+    const k = PH0 ? 1.5 : 1;
+    // floor
+    { const f = tri(ringRows(5501, 2.5, 22.5, 1.3 * k, (r, a) => ({ x: Math.cos(a) * r, y: 0.015, z: Math.sin(a) * r, a })), 5501);
+      add(f.pos, f.hh, mat(0.06, 5501, -0.6, 0, 0, true)); }
+    // low wall: fine mesh in bays
+    { const f = tri(ringRows(3301, 0.4, 9, 1.0 * k, (y, a) => { const R = bowlR(y) * 0.99; return { x: Math.cos(a) * R, y, z: Math.sin(a) * R, a }; }), 3301);
+      add(f.pos, f.hh, mat(0.05, 3301, -0.9, 1, 9, false)); }
+    // round 12: the middle (contour strata) and high (dome ribs) levels are gone; the wire lives only at the edges.
   }
-  const wireGeo = keep(new BufferGeometry());
-  wireGeo.setAttribute("position", new BufferAttribute(new Float32Array(wire), 3));
-  const wires = new LineSegments(
-    wireGeo,
-    keep(
-      new ShaderMaterial({
-        uniforms: edgeU,
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        vertexShader: `varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-        fragmentShader: `uniform float t; varying vec3 vW; ${EDGE}
-          void main(){ float e = smoothstep(.42, .95, edgeOf()); if (e < .01) discard;
-            vec3 cell = floor(vW * 2.2); float h = hash(cell + floor(t * .7 + hash(cell) * 4.));
-            if (h < .35 - e * .2) discard;
-            float fl = .75 + .25 * sin(t * 3. + h * 40.);
-            gl_FragColor = vec4(vec3(.79, .66, .36) * fl, e * .7); }`,
-      }),
-    ),
-  );
-  wires.frustumCulled = false;
-  wires.renderOrder = 21;
-  scene.add(wires);
   // The code nanites: glyphs strewn along the same wall and floor, rising slowly and winking in and out.
   const NE = PH0 ? 420 : 1200;
   const ep = new Float32Array(NE * 3);
@@ -2050,6 +2239,15 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   peel.frustumCulled = false;
   peel.renderOrder = 22;
   scene.add(peel);
+  // Concept (2026-12-11): the Boiler's neural network laid through the chamber; the edge wires give way to it.
+  // round 6 (Nikita: "very light, very loose"): the edge wires come back, faint, on the wall only.
+  wires.visible = true; // round 7: an irregular triangulated skin that comes apart toward the floor's rim
+  const neural = createNeural({ scene, cam, host: canvas, reduce, phone: PH0, atlas, glyphs: Math.min(64, GLYPHS.length),
+    seats: pods.map((p) => ({ id: p.s.id, colour: p.s.colour, alive: p.s.alive, working: p.s.working, home: p.home.clone() })) });
+  disposables.push(neural);
+  const spk = { id: "", at: new Vector3() };
+  // Concept: the members (and the chair) drawn in nanites over their own glassy bodies (?skin=solid keeps them as they were).
+  const bodies: NaniteBody[] = new URLSearchParams(location.search).get("skin") === "solid" ? [] : cans.map((c, i) => naniteBody(c.sk, c.mat, c.colour, atlas, scene, c.id === "kernel" ? (PH0 ? 500 : 900) : PH0 ? 280 : 560, reduce, i));
   // The halo round the Chair's head stays up once formed (Nikita, 2026-11-05): it used to scatter 3.2 s after each
   // line, which read as the nanites exploding every few seconds. A line now only brightens it for a moment.
   let gather = 0;
@@ -2300,7 +2498,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
         L.beam.quaternion.setFromUnitVectors(beamUp, beamDir.divideScalar(len));
         L.beam.scale.set(1, len, 1);
         L.beam.material.color.copy(L.l.color);
-        L.beam.material.opacity = 0.075 * L.on;
+        L.beam.material.opacity = 0.05 * L.on;
       }
     }
     crowdU.t.value = T;
@@ -2316,12 +2514,15 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     beamMat.color.copy(shaftCol);
     beam2Mat.color.copy(shaftCol);
     shaft.color.copy(shaftCol);
-    beamMat.opacity = 0.04 + Math.sin(T * 0.7) * 0.008;
+    beamMat.opacity = 0.03 + Math.sin(T * 0.7) * 0.006;
     wallMat.uniforms.t!.value = T;
     shadowTick(reduce ? 0 : T);
     edgeU.t.value = reduce ? 0 : T;
     renderer.getDrawingBufferSize(edgeU.res.value);
     stepAtmos(dt, T);
+    if (talker) { spk.id = talker.id; const tp = talker.id === "kernel" ? skG.position : byId(talker.id)?.g.position; if (tp) spk.at.copy(tp); }
+    neural.step(dt, T, talker ? spk : null, skG.position);
+    for (const b of bodies) b.step(T);
     renderer.render(scene, cam);
     placeCaps();
     place();

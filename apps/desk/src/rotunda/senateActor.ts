@@ -1,5 +1,8 @@
-import { CanvasTexture, Euler, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, type Bone, type Group, type Object3D, type SphereGeometry } from "three";
-import { drawFace, FACE_H, FACE_W } from "../hologram/face.ts";
+import { CanvasTexture, Euler, LinearFilter, AdditiveBlending, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Quaternion, ShaderMaterial, SphereGeometry, SRGBColorSpace, type Bone, type Group, type Object3D } from "three";
+import { FACE_H, FACE_W } from "../hologram/face.ts";
+import { ANIMATED, drawStyled, STYLE_OF } from "../hologram/faceStyles.ts";
+/** Concept: each member's face lit in its room's colour (rotundaScene sets these); Skippy's gold otherwise. */
+export const FACE_LIGHT = new Map<string, string>();
 import { FACES, type Face, type Pose } from "../hologram/persona.ts";
 import { ARMS, HEAD } from "../hologram/rig.ts";
 import { gestureAt, MOVE_ARMS, reactionTo, senatorOf, type Reaction, type Senator } from "./senators.ts";
@@ -35,7 +38,7 @@ export interface Actor {
   head: Bone | null;
   headBind: Quaternion;
   body: MeshStandardMaterial;
-  cap: { ctx: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshStandardMaterial } | null;
+  cap: { ctx: CanvasRenderingContext2D; tex: CanvasTexture; mat: MeshBasicMaterial; gctx: CanvasRenderingContext2D; gtex: CanvasTexture } | null;
   drawn: number;
   /** A fixed random number, so twelve watchers don't all react on the same frame. */
   seed: number;
@@ -86,19 +89,47 @@ export function makeActor(id: string, model: Object3D, inner: Group, y0: number,
       ctx.setTransform(rig.faceW / FACE_W, 0, 0, rig.faceH / FACE_H, 0, 0);
       const tex = keep(new CanvasTexture(c));
       tex.colorSpace = SRGBColorSpace;
+      // concept: no mipmaps, so a face's fine lines of light stay bright on a small head instead of averaging to grey
+      tex.generateMipmaps = false;
+      tex.minFilter = LinearFilter;
+      // concept: the face's light on a canvas of its own, as the cap's emissive map (faceStyles.ts)
+      const gc = document.createElement("canvas");
+      gc.width = rig.faceW;
+      gc.height = rig.faceH;
+      const gctx = gc.getContext("2d")!;
+      const gtex = keep(new CanvasTexture(gc));
+      gtex.colorSpace = SRGBColorSpace;
+      gtex.anisotropy = 4;
+      gtex.generateMipmaps = false;
+      gtex.minFilter = LinearFilter;
       // Self-lit (#878), softly (#889): the chamber is dark and lit from above, so a face that only took the room's light
       // sat black in its hat's shadow, and one lit at full strength washed out to flat white. A low, warm glow lifts it out
       // of the shadow and leaves the room's light to do the shading, so the eyes and mouth still read.
       const mat = keep(
-        new MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xf2e6d4, emissiveIntensity: 0.26, transparent: true, roughness: 0.35, metalness: 0, depthWrite: false }),
+        // round 9: the face is pure light added onto the glass head (black = nothing), no veil disc over it
+        new MeshBasicMaterial({ map: gtex, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
       );
       const m = new Mesh(rig.capGeo, mat);
-      m.renderOrder = 2;
+      m.renderOrder = 40;
       m.position.copy(HEAD.c);
       model.updateMatrixWorld(true);
       m.updateMatrixWorld(true);
       head.attach(m);
-      cap = { ctx, tex, mat };
+      // round 11 (Nikita: faces hard to read on the glass head, "there has to be a better way"): a smoked core INSIDE the
+      // head, not a mask on it: a sphere a little smaller than the head, dense smoke where it faces you and clear at its
+      // rim, so the glass shell and its outline still show and the light face has a dark backdrop behind it.
+      const smokeMat = keep(new ShaderMaterial({
+        transparent: true, depthWrite: false,
+        vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(vec3(.006, .006, .012), min(1., 1.05 * pow(f, .7))); }`,
+      }));
+      const smoke = new Mesh(keep(new SphereGeometry(HEAD.r * 0.93, 24, 16)), smokeMat);
+      smoke.renderOrder = 39;
+      smoke.position.copy(HEAD.c);
+      smoke.position.z -= HEAD.r * 0.08;
+      smoke.updateMatrixWorld(true);
+      head.attach(smoke);
+      cap = { ctx, tex, mat, gctx, gtex };
     }
   }
   const P = senatorOf(id);
@@ -335,10 +366,9 @@ export function stepActor(a: Actor, dt: number, now: number, rig: SenateRig) {
   // The face: its own, the one it pulls at a speaker, or its talking face; a blink now and then; eyes that lead the head.
   const cap = a.cap;
   if (!cap) return;
-  cap.mat.color.copy(a.body.color);
   // A pod's dimming still shows on its face, but never darker than a soft, warm glow (#878, #889).
-  const glow = 0.4 + 0.6 * a.body.color.r;
-  cap.mat.emissive.setRGB(0.95 * glow, 0.9 * glow, 0.83 * glow);
+  const glow = 0.8 + 0.4 * a.body.color.r;
+  cap.mat.color.setRGB(glow, glow, glow);
   const face: Face = talking ? P.face.speak : a.react && re > 0.15 ? a.react.face : P.face.rest;
   let oq = 0;
   if (talking) {
@@ -370,10 +400,13 @@ export function stepActor(a: Actor, dt: number, now: number, rig: SenateRig) {
   }
   const lxq = Math.round(lx / 6);
   const lyq = Math.round(ly / 6);
-  const key = ((((FACE_I.get(face) ?? 0) * 4 + oq) * 3 + bq) * 16 + (lxq + 8)) * 16 + (lyq + 8);
+  const style = STYLE_OF[a.id] ?? "admiral";
+  const key0 = ((((FACE_I.get(face) ?? 0) * 4 + oq) * 3 + bq) * 16 + (lxq + 8)) * 16 + (lyq + 8);
+  const key = ANIMATED.has(style) && !reduce ? key0 * 1000 + (Math.floor(now * 6) % 1000) : key0;
   if (key === a.drawn || rig.budget <= 0) return;
   rig.budget--;
   a.drawn = key;
-  drawFace(cap.ctx, face, oq / 3, bq / 2, lxq * 6, lyq * 6);
+  drawStyled(cap.gctx, cap.gctx, style, face, oq / 3, bq / 2, lxq * 6, lyq * 6, FACE_LIGHT.get(a.id) ?? "#ffd58f", now);
   cap.tex.needsUpdate = true;
+  cap.gtex.needsUpdate = true;
 }

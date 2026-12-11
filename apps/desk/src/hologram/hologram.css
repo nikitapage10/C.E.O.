@@ -3,7 +3,7 @@
    channel switch when a submind takes the mic. Loaded with the projection only, after Talk is tapped. --holo is
    whoever has the mic: Skippy's cyan or the submind's room colour. Only transform and opacity move. */
 .holo {
-  --holo: #6fe3ff;
+  --holo: #ffcf7a;
   --holo-gold: #e8b84a;
   position: fixed;
   inset: 0;
@@ -917,3 +917,8 @@ body.holo-call--above .skp-chat--dock {
     opacity: 0.6;
   }
 }
+
+/* concept round 5: the projection's scanlines become a drifting field of neurons; its type in Jost */
+.holo__scan{background:radial-gradient(circle,color-mix(in srgb,var(--holo) 35%,transparent) 0.8px,transparent 1.4px) 0 0/6px 6px !important;opacity:.5}
+.holo__name,.holo__cap,.holo__who,.holo__clock,.holo__btn{font-family:"Jost Variable","Jost",system-ui,sans-serif !important}
+.holo__cv{-webkit-mask:radial-gradient(circle,#000 1.05px,rgba(0,0,0,.28) 1.5px) 0 0/3px 3px;mask:radial-gradient(circle,#000 1.05px,rgba(0,0,0,.28) 1.5px) 0 0/3px 3px}

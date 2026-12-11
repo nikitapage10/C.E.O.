@@ -93,6 +93,21 @@ export function createNeural(o: NeuralOpts): Neural {
   const wallR = (y: number) => 13 + ((y + 0.5) / 22) * 11;
   for (let j = 0; j < 2600 * k; j++) { const y = 0.4 + Math.pow(rnd(), 1.3) * 11; const a = rnd() * 6.283; const r = wallR(y) - 0.4; add(new Vector3(Math.cos(a) * r, y, Math.sin(a) * r), 1); }
 
+  // the background: the web climbs the gallery's tiers behind the members, in segments of each member's colour (the
+  // Boiler Overview's regions), dense knots behind each seat, sparse bridges between, woven through the tiers' podiums
+  const BG: [number, Color][] = [];
+  const tierAt = (r: number) => 0.75 + ((r - 23) / 1.05) * 1.2;
+  const bgNode = (a: number, r: number, c: Color) => { const y = Math.max(0.5, tierAt(r) + gauss() * 0.35); BG.push([NODES.length, c]); add(new Vector3(Math.cos(a) * r, y, Math.sin(a) * r), 1); };
+  seats.forEach((s, li) => {
+    const a0 = Math.atan2(s.home.z, s.home.x); const c = cols[li]!.clone().lerp(new Color("#fff1d0"), 0.12);
+    const knots = 2 + (s.working ? 2 : s.alive ? 1 : 0);
+    for (let kk2 = 0; kk2 < knots; kk2++) { const ka = a0 + gauss() * 0.16, kr = 24 + rnd() * 11; const nn = (s.working ? 340 : s.alive ? 240 : 120) * k;
+      for (let j = 0; j < nn; j++) bgNode(ka + gauss() * 0.07, kr + gauss() * 1.3, c); }
+  });
+  for (let j = 0; j < 3600 * k; j++) { const a = Math.PI / 2 + Math.PI * 0.2 + rnd() * Math.PI * 1.6; const r = 22.5 + Math.pow(rnd(), 0.8) * 15;
+    let best = 0, bd = 9; seats.forEach((s, li) => { const d = Math.abs(Math.atan2(Math.sin(a - Math.atan2(s.home.z, s.home.x)), Math.cos(a - Math.atan2(s.home.z, s.home.x)))); if (d < bd) { bd = d; best = li; } });
+    bgNode(a, r, GOLD.clone().lerp(cols[best]!, Math.exp(-bd * bd / 0.03) * 0.8).multiplyScalar(0.8)); }
+
   // which member each neuron belongs to, and its colour: gold that warms into the room's colour near its pod
   const flat = seats.map((s) => new Vector2(s.home.x, s.home.z));
   for (const n of NODES) {
@@ -102,6 +117,7 @@ export function createNeural(o: NeuralOpts): Neural {
     n.li = w > 0.25 ? best : -1;
     n.col = GOLD.clone().lerp(cols[best]!, Math.min(1, w * 1.3)).multiplyScalar(n.wall ? 0.55 : 1);
   }
+  for (const [i, c] of BG) { NODES[i]!.col = c.clone().multiplyScalar(2.2); NODES[i]!.li = -1; }
   seats.forEach((s, li) => {
     const mine = NODES.filter((n) => n.li === li).sort((a, b) => a.p.distanceToSquared(s.home) - b.p.distanceToSquared(s.home));
     mine.slice(0, 14).forEach((n) => (n.real = 1));
@@ -125,11 +141,11 @@ export function createNeural(o: NeuralOpts): Neural {
   NODES.forEach((n, i) => { const kk = key(n.p.x, n.p.y, n.p.z); const g = grid.get(kk); if (g) g.push(i); else grid.set(kk, [i]); });
   const around = (p: Vector3, rad: number) => { const out: number[] = []; const c = Math.ceil(rad / cell); const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell), cz = Math.floor(p.z / cell); for (let x = -c; x <= c; x++) for (let y = -c; y <= c; y++) for (let z = -c; z <= c; z++) { const g = grid.get(`${cx + x},${cy + y},${cz + z}`); if (g) out.push(...g); } return out; };
   for (const a of NODES) {
-    const rad = a.hub ? 1.3 : a.wall ? 1.0 : 0.5; const near: [number, number][] = [];
+    const rad = a.hub ? 1.3 : a.wall ? (a.p.x * a.p.x + a.p.z * a.p.z > 400 ? 1.5 : 1.0) : 0.5; const near: [number, number][] = [];
     for (const j of around(a.p, rad)) { if (j === a.i) continue; const d = a.p.distanceToSquared(NODES[j]!.p); if (d < rad * rad) near.push([j, d]); }
     near.sort((x, y) => x[1] - y[1]);
     const take = a.hub ? near.filter((_, kk) => kk % 3 === 0).slice(0, 22) : near.slice(0, 3);
-    for (const [j] of take) { if (!a.hub && j < a.i) continue; filament(a, NODES[j]!, a.hub ? 1.05 : a.wall ? 0.55 : 0.8); }
+    for (const [j] of take) { if (!a.hub && j < a.i) continue; filament(a, NODES[j]!, a.hub ? 1.05 : a.wall ? (a.p.x * a.p.x + a.p.z * a.p.z > 400 ? 0.9 : 0.55) : 0.8); }
   }
 
   const PN = NODES.length, PW = 256, PH = Math.ceil(PN / PW);
@@ -156,7 +172,7 @@ export function createNeural(o: NeuralOpts): Neural {
   group.add(new LineSegments(lgeo, lineMat));
 
   const NP: number[] = [], NC: number[] = [], NR: number[] = [], NS: number[] = [], NH: number[] = [], NI: number[] = [];
-  for (const n of NODES) { NP.push(n.p.x, n.p.y, n.p.z); const c = n.real ? n.col.clone().lerp(new Color("#fff1d0"), 0.35) : n.col; NC.push(c.r, c.g, c.b); NR.push(rnd()); NS.push(n.hub ? 7 : n.real ? 3.6 : n.wall ? 2.2 : 1.5 + rnd() * 1.6); NH.push(n.hub); NI.push(n.i); }
+  for (const n of NODES) { NP.push(n.p.x, n.p.y, n.p.z); const c = n.real ? n.col.clone().lerp(new Color("#fff1d0"), 0.35) : n.col; NC.push(c.r, c.g, c.b); NR.push(rnd()); NS.push(n.hub ? 7 : n.real ? 3.6 : n.wall ? (n.p.x * n.p.x + n.p.z * n.p.z > 400 ? 4.2 + rnd() * 2 : 2.2) : 1.5 + rnd() * 1.6); NH.push(n.hub); NI.push(n.i); }
   const ngeo = new BufferGeometry();
   ngeo.setAttribute("position", new Float32BufferAttribute(NP, 3)); ngeo.setAttribute("color", new Float32BufferAttribute(NC, 3)); ngeo.setAttribute("rnd", new Float32BufferAttribute(NR, 1)); ngeo.setAttribute("size", new Float32BufferAttribute(NS, 1)); ngeo.setAttribute("hub", new Float32BufferAttribute(NH, 1)); ngeo.setAttribute("nid", new Float32BufferAttribute(NI, 1));
   const nodeMat = new ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: AdditiveBlending,

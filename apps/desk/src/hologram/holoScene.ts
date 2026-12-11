@@ -69,7 +69,7 @@ const MODEL = "lib/custom/Skippy.glb";
 export { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1, type Aims } from "./rig.ts";
 import { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1 } from "./rig.ts";
 /** Skippy's own hologram cyan. */
-export const SKIPPY_HOLO = "#6fe3ff";
+export const SKIPPY_HOLO = "#ffcf7a"; // concept: gold light, the network's, not a sci-fi cyan
 
 const HEAD_TURN: Record<Expression, [number, number, number]> = {
   listening: [0.02, 0, 0.04],

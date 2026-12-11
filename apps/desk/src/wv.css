@@ -1792,3 +1792,64 @@
   .desk .wv-subnav button,.desk .wv-subnav a{display:inline-flex;align-items:center;min-height:44px;padding-block:0}
 }
 
+
+/* ---------- concept round 5 (2026-12-11): the engine in the neural language ---------- */
+/* Nav: a glass band that melts into the scene; along its foot a neural strand, one node under each room, lit in the
+   room's colour; the page you're on is a lit neuron with a pool of light under its name. Jost, sentence case. */
+.desk .wv-nav{border-bottom:0;background:linear-gradient(rgba(4,5,9,.92),rgba(4,5,9,.55) 75%,rgba(4,5,9,0));backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1)}
+.desk .wv-nav::after{content:"";position:absolute;left:var(--wv-pad);right:var(--wv-pad);bottom:8px;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(227,201,141,.16) 12%,rgba(227,201,141,.22) 50%,rgba(227,201,141,.16) 88%,transparent)}
+.desk .wv-logo span{font-family:"Jost Variable","Jost",sans-serif;font-weight:300;letter-spacing:.18em;font-size:16px}
+.desk .wv-tabs{overflow:visible}
+.desk .wv-tab{font:300 14px "Jost Variable","Jost",sans-serif;letter-spacing:.03em;color:#9c968b;padding:0 13px;transition:color .35s}
+.desk .wv-tab::before{content:"";position:absolute;left:50%;bottom:6px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;z-index:1;
+  background:#2a2b31;box-shadow:0 0 0 1px rgba(227,201,141,.18);transition:background .35s,box-shadow .35s,transform .35s}
+.desk .wv-tabw>.wv-tab::before{margin-left:-5px}
+.desk .wv-tab::after{left:-6px;right:-6px;top:auto;bottom:-14px;height:46px;border-radius:50%;opacity:0;transform:scale(.6);
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--rc,#e3c98d) 30%,transparent),transparent);box-shadow:none;transition:opacity .45s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.desk .wv-tab:hover{color:#efe6d4}
+.desk .wv-tab:hover::before{background:var(--rc,#e3c98d);box-shadow:0 0 8px var(--rc,#e3c98d);transform:scale(1.15)}
+.desk .wv-tab:hover::after{opacity:.55;transform:scale(1)}
+.desk .wv-tab[aria-current="page"]{color:#fff3dc}
+.desk .wv-tab[aria-current="page"]::before{background:#fff1d0;box-shadow:0 0 0 2px color-mix(in srgb,var(--rc,#e3c98d) 55%,transparent),0 0 14px 2px var(--rc,#e3c98d);transform:scale(1.25)}
+.desk .wv-tab[aria-current="page"]::after{opacity:1;transform:scale(1)}
+.desk .wv-tabcaret{opacity:.45}
+.desk .wv-navbtn,.desk .wv-navlat{font-family:"Jost Variable","Jost",sans-serif;font-weight:300;letter-spacing:.04em}
+/* Drop-downs: a Boiler tag hanging from the room's node by a lit leader line; inside, the room's tabs on a spine of
+   neurons that light as you pass; each lands in reading order. */
+.desk .wv-drop{margin-top:6px;padding:12px 8px 10px 6px;min-width:250px;border:0;border-radius:0 12px 12px 12px;
+  background:linear-gradient(160deg,rgba(8,9,15,.94),rgba(8,9,15,.78));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:inset 1px 0 0 color-mix(in srgb,var(--wv-hot) 70%,transparent),0 0 0 1px rgba(255,236,205,.05),0 30px 60px -30px #000;animation:wv-drop-in .35s cubic-bezier(.2,.8,.2,1)}
+.desk .wv-drop::before{left:0;right:auto;top:-18px;width:1px;height:18px;opacity:1;background:linear-gradient(to top,var(--wv-hot),transparent)}
+.desk .wv-drop nav{position:relative;padding-left:22px}
+.desk .wv-drop nav::before{content:"";position:absolute;left:13px;top:14px;bottom:14px;width:1px;background:linear-gradient(transparent,rgba(227,201,141,.28) 12%,rgba(227,201,141,.28) 88%,transparent)}
+.desk .wv-drop a{padding:9px 14px 9px 12px;border-radius:0 8px 8px 0;font:300 15px/1.25 "Jost Variable","Jost",sans-serif;color:#d8d0c1;animation:wv-drop-item .45s cubic-bezier(.2,.8,.2,1) both}
+.desk .wv-drop a:nth-child(2){animation-delay:.04s}.desk .wv-drop a:nth-child(3){animation-delay:.08s}.desk .wv-drop a:nth-child(4){animation-delay:.12s}.desk .wv-drop a:nth-child(5){animation-delay:.16s}.desk .wv-drop a:nth-child(6){animation-delay:.2s}.desk .wv-drop a:nth-child(n+7){animation-delay:.24s}
+.desk .wv-drop a::before,.desk .wv-drop a[aria-current="page"]::before{content:"";position:absolute;left:-12px;top:17px;width:5px;height:5px;margin:0;border-radius:50%;background:#26272d;box-shadow:0 0 0 1px rgba(227,201,141,.25);transition:background .3s,box-shadow .3s}
+.desk .wv-drop a small{font:300 12px/1.3 "Jost Variable","Jost",sans-serif;color:#857f74;letter-spacing:.01em}
+.desk .wv-drop a:hover,.desk .wv-drop a:focus-visible{background:linear-gradient(90deg,rgba(227,201,141,.09),transparent);color:#fff3dc}
+.desk .wv-drop a:hover::before,.desk .wv-drop a:focus-visible::before{background:var(--wv-hot);box-shadow:0 0 10px var(--wv-hot)}
+.desk .wv-drop a[aria-current="page"]{color:#f2cf8a}
+.desk .wv-drop a[aria-current="page"]::before{background:#fff1d0;box-shadow:0 0 0 2px rgba(227,201,141,.45),0 0 12px #e3c98d}
+@keyframes wv-drop-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes wv-drop-item{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.desk .wv-drop a{animation:none}}
+/* Ask Skippy: Skippy himself, drawn in nanites in a lens of dark glass ringed with neurons, and his name as a tag
+   beside it. Hover: the ring's neurons fire round in turn. */
+.desk .vdock__ask{position:relative;height:60px;padding:0 22px 0 70px;border:0;border-radius:30px 12px 12px 30px;color:#f3ead8;
+  font:300 15px/1 "Jost Variable","Jost",sans-serif;letter-spacing:.04em;
+  background:linear-gradient(100deg,rgba(8,9,15,.9),rgba(8,9,15,.55));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:0 0 0 1px rgba(255,236,205,.06),0 20px 44px -22px #000;transition:box-shadow .35s,transform .35s}
+.desk .vdock__ask svg{display:none}
+.desk .vdock__ask::before{content:"";position:absolute;left:5px;top:5px;width:50px;height:50px;border-radius:50%;
+  background:url("../desk/skippy.webp") center 38%/118% no-repeat,radial-gradient(circle,#191c25,#07080c);
+  -webkit-mask:radial-gradient(circle,#000 1.1px,transparent 1.5px) 0 0/3px 3px;mask:radial-gradient(circle,#000 1.1px,transparent 1.5px) 0 0/3px 3px;
+  filter:sepia(.55) saturate(1.5) hue-rotate(-8deg) brightness(1.25) drop-shadow(0 0 6px rgba(242,207,138,.55))}
+.desk .vdock__ask::after{content:"";position:absolute;left:2px;top:2px;width:56px;height:56px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from var(--ring,0deg),#f2cf8a 0 3deg,transparent 3deg 60deg,#f2cf8a 60deg 63deg,transparent 63deg 120deg,#f2cf8a 120deg 123deg,transparent 123deg 180deg,#f2cf8a 180deg 183deg,transparent 183deg 240deg,#f2cf8a 240deg 243deg,transparent 243deg 300deg,#f2cf8a 300deg 303deg,transparent 303deg);
+  -webkit-mask:radial-gradient(circle,transparent 26.5px,#000 27px 28px,transparent 28.5px);mask:radial-gradient(circle,transparent 26.5px,#000 27px 28px,transparent 28.5px);
+  box-shadow:0 0 0 1px rgba(227,201,141,.22) inset;opacity:.7;transition:opacity .3s}
+@property --ring{syntax:"<angle>";inherits:false;initial-value:0deg}
+.desk .vdock__ask:hover{transform:translateY(-1px);box-shadow:0 0 0 1px rgba(227,201,141,.25),0 20px 50px -18px rgba(227,201,141,.3)}
+.desk .vdock__ask:hover::after{opacity:1;animation:ask-ring 2.4s linear infinite}
+@keyframes ask-ring{to{--ring:360deg}}

@@ -1,5 +1,7 @@
 import { CanvasTexture, Euler, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, type Bone, type Group, type Object3D, type SphereGeometry } from "three";
-import { drawFace, FACE_H, FACE_W } from "../hologram/face.ts";
+import { drawFace, FACE_H, FACE_W, setFaceLight } from "../hologram/face.ts";
+/** Concept: each member's face lit in its room's colour (rotundaScene sets these); Skippy's gold otherwise. */
+export const FACE_LIGHT = new Map<string, string>();
 import { FACES, type Face, type Pose } from "../hologram/persona.ts";
 import { ARMS, HEAD } from "../hologram/rig.ts";
 import { gestureAt, MOVE_ARMS, reactionTo, senatorOf, type Reaction, type Senator } from "./senators.ts";
@@ -90,7 +92,7 @@ export function makeActor(id: string, model: Object3D, inner: Group, y0: number,
       // sat black in its hat's shadow, and one lit at full strength washed out to flat white. A low, warm glow lifts it out
       // of the shadow and leaves the room's light to do the shading, so the eyes and mouth still read.
       const mat = keep(
-        new MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xf2e6d4, emissiveIntensity: 0.26, transparent: true, roughness: 0.35, metalness: 0, depthWrite: false }),
+        new MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 1.25, transparent: true, roughness: 0.35, metalness: 0, depthWrite: false }),
       );
       const m = new Mesh(rig.capGeo, mat);
       m.renderOrder = 2;
@@ -374,6 +376,7 @@ export function stepActor(a: Actor, dt: number, now: number, rig: SenateRig) {
   if (key === a.drawn || rig.budget <= 0) return;
   rig.budget--;
   a.drawn = key;
+  setFaceLight(FACE_LIGHT.get(a.id) ?? "#ffd58f");
   drawFace(cap.ctx, face, oq / 3, bq / 2, lxq * 6, lyq * 6);
   cap.tex.needsUpdate = true;
 }

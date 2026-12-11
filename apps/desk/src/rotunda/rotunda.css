@@ -310,3 +310,9 @@
   background:radial-gradient(160px circle at var(--mx,-999px) var(--my,-999px),rgba(242,207,138,.85),rgba(242,207,138,0) 70%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 @media (min-width:761px){.desk .rt-sound{right:auto;bottom:auto;left:28px;top:84px}}
+/* round 5: Sound, small and quiet, just left of Ask Skippy */
+@media (min-width:761px){.desk .rt-sound{left:auto;top:auto;right:200px;bottom:30px;height:26px;padding:0 10px;gap:6px;font-size:9.5px;letter-spacing:.22em;color:#8a8478;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:.7}
+  .desk .rt-sound:hover{opacity:1;color:#d9cfba}
+  .desk .rt-sound::before{display:none}
+  .desk .rt-sound.is-on{background:none;color:#e3c98d;opacity:.9}
+  .desk .rt-sound svg{width:13px;height:13px}}

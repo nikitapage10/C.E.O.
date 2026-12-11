@@ -79,7 +79,7 @@ import {
   type RiteLine,
 } from "./rite.ts";
 import type { RotundaVoice } from "./voice.ts";
-import { makeActor, onSpeaker, startTalk, stepActor, type Actor, type SenateRig } from "./senateActor.ts";
+import { FACE_LIGHT, makeActor, onSpeaker, startTalk, stepActor, type Actor, type SenateRig } from "./senateActor.ts";
 import { senatePoses, senatorOf } from "./senators.ts";
 import { debateLines, debateOpen, type Stance } from "./debates.ts";
 import { bakePose, BENCH_HEAD_DECL, BENCH_HEAD_GLSL, BENCH_HEAD_NORMAL, type BakedPose } from "./benchBake.ts";
@@ -520,7 +520,8 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const wall = new Mesh(keep(new CylinderGeometry(GALLERY_R0 + 25, GALLERY_R0 + 1, 26, 128, 1, true)), wallMat);
   wall.position.y = 12.5;
   scene.add(wall);
-  for (let k = 0; k < TIERS; k++) gold(GALLERY_R0 - 0.5 + k * TIER_DR, 0.6 + k * TIER_DY, 0.2 - k * 0.011, 0.02);
+  // Concept: the tiers' gold lines give way to the background web (neural.ts).
+  void TIERS; void TIER_DR; void TIER_DY;
   // No light slants in from the oculus any more (Nikita, 2026-11-05): the only beams are the chair's shaft and a
   // spotlight on whoever has the floor.
 
@@ -838,6 +839,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     return t;
   })();
   const seats = opts.seats;
+  for (const s of seats) FACE_LIGHT.set(s.id, "#" + new Color(s.colour).lerp(new Color("#fff4dc"), 0.45).getHexString());
   // Each pod's recoloured skin is a full pixel pass over the model's texture: done here one at a time, yielding between
   // (#784), so the build is many short tasks instead of one long one. makeCan below finds each in recolor's cache.
   if (protoMap)

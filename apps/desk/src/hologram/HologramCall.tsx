@@ -33,7 +33,10 @@ const STILL_LEAVE_MS = 300;
 
 export function HologramCall({ route }: { route: string }) {
   const phase = useTalk((s) => s.phase);
-  const on = phase === "starting" || phase === "live";
+  // Concept preview: ?holo shows the projection without a call, ?chat opens his chat (no API needed to look at them).
+  const q = typeof location === "undefined" ? "" : location.search;
+  useEffect(() => { if (/[?&](chat|holo)\b/.test(q)) useSkippy.getState().setOpen(true); }, [q]);
+  const on = phase === "starting" || phase === "live" || /[?&]holo\b/.test(q);
   // Kept up a moment after the call ends, so he sinks back down and the chat comes back (#538).
   const [up, setUp] = useState(on);
   useEffect(() => {

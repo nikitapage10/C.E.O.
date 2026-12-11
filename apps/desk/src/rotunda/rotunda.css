@@ -251,3 +251,56 @@
   .desk .rt-sound::after{content:"";position:absolute;inset:-8px -5px}
   .desk .rt-pres::after{content:"";position:absolute;inset:-4px -2px}
 }
+
+/* ---------- concept (2026-12-11): the Boiler Overview's type and tags in the Senate ---------- */
+/* Sleek Jost throughout, thin large titles, letter-spaced eyebrows; captions and labels as the Boiler's tags: a lit leader
+   line, a glass backing that fades out the way the line does, text that never fades. */
+.desk .rt-page{--rt-serif:"Jost Variable","Jost",system-ui,sans-serif;--rt-sans:"Jost Variable","Jost",system-ui,sans-serif}
+.desk .rt-h1.desk__title{font-weight:200;font-size:clamp(30px,3.4vw,46px);letter-spacing:-.01em}
+.desk .rt-h1 em,.desk .rt-h1 i{font-style:normal;color:#f2cf8a}
+.desk .rt-date{font:400 11.5px var(--rt-sans);letter-spacing:.34em;color:#a49c8f}
+.desk .rt-chair{font:300 clamp(15px,1.4vw,18px) var(--rt-sans);font-style:normal;color:#e8dcc0;letter-spacing:.01em}
+.desk .rt-cap-who{position:relative;font:400 10.5px var(--rt-sans);letter-spacing:.26em;padding-left:14px}
+.desk .rt-cap p{position:relative;margin:6px 0 0;padding:10px 16px 12px 14px;font:300 16.5px/1.45 var(--rt-sans);color:#f3ede2;border-left:0;
+  background:linear-gradient(100deg,rgba(5,7,13,.66),rgba(5,7,13,.3) 60%,rgba(5,7,13,0));backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  -webkit-mask-image:linear-gradient(90deg,#000 70%,rgba(0,0,0,.85));border-radius:0 6px 6px 0;text-shadow:0 1px 12px #000}
+.desk .rt-cap p::before{content:"";position:absolute;left:0;top:-26px;bottom:0;width:1px;background:linear-gradient(to top,currentColor,transparent);opacity:.8}
+.desk .rt-cap p::after{content:"";position:absolute;left:-3px;bottom:-3px;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor}
+.desk .rt-cap{color:inherit}
+.desk .rt-cap p b{font-weight:400}
+.desk .rt-cap.bg p{font:300 12px/1.35 var(--rt-sans);font-style:normal;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.desk .rt-cap.bg p::before,.desk .rt-cap.bg p::after{display:none}
+.desk .rt-mur{font:300 12px var(--rt-sans);font-style:normal;letter-spacing:.02em}
+.desk .rt-pres b{font:300 17px var(--rt-sans);letter-spacing:.01em}
+.desk .rt-pres span{font:400 9.5px var(--rt-sans);letter-spacing:.3em}
+.desk .rt-tip{font:300 13px var(--rt-sans);background:linear-gradient(100deg,rgba(5,7,13,.8),rgba(5,7,13,.35));border:0;border-left:1px solid rgb(var(--c));border-radius:0 6px 6px 0;backdrop-filter:blur(4px)}
+.desk .rt-tip b{font-weight:400;letter-spacing:.24em;text-transform:uppercase;font-size:10px}
+.desk .rt-order b{font:200 30px/1.1 var(--rt-sans)}
+.desk .rt-docket>.td-ni{background:linear-gradient(160deg,rgba(6,8,14,.78),rgba(6,8,14,.45));backdrop-filter:blur(6px);border:0;border-top:0;border-radius:0 10px 10px 10px;position:relative;box-shadow:inset 1px 0 0 color-mix(in srgb,var(--tc) 70%,transparent),0 0 0 1px rgba(255,236,205,.05);transition:box-shadow .3s,transform .3s}
+.desk .rt-docket>.td-ni:hover{transform:translateY(-2px);box-shadow:inset 1px 0 0 var(--tc),0 0 0 1px color-mix(in srgb,var(--tc) 30%,transparent),0 18px 40px -24px var(--tc)}
+.desk .rt-docket .td-ni-t b{font:300 18px/1.25 var(--rt-sans)}
+.desk .rt-act{border-radius:999px;font:400 12px var(--rt-sans);letter-spacing:.06em}
+.desk .rt-sound{font:400 10.5px var(--rt-sans);letter-spacing:.2em}
+
+/* ---------- concept round 3 (2026-12-11): legibility fixes from Nikita's render ---------- */
+.desk .rt-cap-who{white-space:nowrap}
+.desk .rt-cap.on.bg{opacity:.78}
+.desk .rt-cap.bg p{color:#d9d0bf;padding:6px 10px 7px;background:linear-gradient(100deg,rgba(5,7,13,.55),rgba(5,7,13,0));text-shadow:0 1px 8px #000,0 0 2px #000}
+.desk .rt-cap.bg .rt-cap-who{letter-spacing:.24em;font-weight:400}
+.desk .rt-sound{right:28px;bottom:104px;height:34px;padding:0 16px 0 14px;border:0;border-radius:0 8px 8px 0;font:400 10.5px var(--rt-sans);letter-spacing:.28em;color:#bfb6a6;
+  background:linear-gradient(100deg,rgba(6,8,14,.72),rgba(6,8,14,.25));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  box-shadow:inset 1px 0 0 rgba(227,201,141,.6),0 0 0 1px rgba(255,236,205,.05)}
+.desk .rt-sound::before{content:"";position:absolute;left:-3px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e3c98d;box-shadow:0 0 10px #e3c98d;opacity:.5;transition:opacity .3s}
+.desk .rt-sound.is-on::before{opacity:1}
+.desk .rt-sound.is-on{background:linear-gradient(100deg,rgba(24,19,10,.8),rgba(24,19,10,.25));color:#f2cf8a}
+.desk .rt-cap.lft{text-align:right}
+.desk .rt-cap.lft .rt-cap-who{padding-left:0;padding-right:14px}
+.desk .rt-cap.lft p{padding:10px 14px 12px 16px;border-radius:6px 0 0 6px;background:linear-gradient(260deg,rgba(5,7,13,.66),rgba(5,7,13,.3) 60%,rgba(5,7,13,0));-webkit-mask-image:linear-gradient(270deg,#000 70%,rgba(0,0,0,.85))}
+.desk .rt-cap.lft p::before{left:auto;right:0}
+.desk .rt-cap.lft p::after{left:auto;right:-3px}
+.desk .rt-cap.bg.lft p{background:linear-gradient(260deg,rgba(5,7,13,.55),rgba(5,7,13,0))}
+.desk .rt-chair{color:#d9cfba;text-shadow:0 1px 10px #000;background:none}
+.desk .rt-clear{position:relative;border:0;border-radius:0 8px 8px 0;font:300 15px/1.5 var(--rt-sans);font-style:normal;color:#e6dccb;letter-spacing:.01em;
+  background:linear-gradient(100deg,rgba(6,8,14,.75),rgba(6,8,14,.3) 70%,rgba(6,8,14,0));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 1px 0 0 rgba(227,201,141,.55)}
+.desk .rt-clear::after{content:"";position:absolute;left:-3px;bottom:-3px;width:6px;height:6px;border-radius:50%;background:#e3c98d;box-shadow:0 0 10px #e3c98d}
+.desk .rt-chair.on.bg{opacity:.72;font-size:clamp(12.5px,1.05vw,14px);letter-spacing:.02em}

@@ -84,6 +84,7 @@ import { CAMERA_MAX_R, GALLERY_FADE, GALLERY_R0, KEEP_OUT, YAW_ARC, ZOOM, keepOu
 import { ambientKey } from "./heard.ts";
 import { whereClause } from "./floorSteer.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
+import { createNeural, naniteBody, type NaniteBody } from "./neural.ts";
 
 /**
  * The Senate in 3D (#740), Today's chamber: the round 3 concept (concepts/2026-11-04-today-boiler, r3/rotunda.js)
@@ -433,7 +434,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const scene = new Scene();
   scene.background = new Color(0x010103);
   // A thicker haze (#948, "so it isn't too clear"): the members still read; the bench softens; the gallery sinks into it.
-  scene.fog = new FogExp2(0x04050a, 0.038);
+  scene.fog = new FogExp2(0x020308, 0.032);
   const cam = new PerspectiveCamera(40, 1, 0.1, 120);
   const disposables: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
@@ -468,7 +469,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     return m;
   };
   // The floor's inlaid rings and the podium's steps.
-  [2.2, 3.4, 5.2].forEach((r, i) => gold(r, 0.01, 0.35 - i * 0.08));
+  // Concept: the floor's inlaid rings give way to the neural web (neural.ts).
   const stepMat = keep(new MeshStandardMaterial({ color: 0x15151d, metalness: 0.65, roughness: 0.32 }));
   const steps: [number, number][] = [[1.9, 0.35], [1.45, 0.75], [1.05, 1.2]];
   steps.forEach(([r, h], i) => {
@@ -477,7 +478,6 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     s.position.y = (h + below) / 2;
     s.castShadow = s.receiveShadow = true;
     scene.add(s);
-    gold(r, h + 0.002, 0.8, 0.012);
   });
   // The bowl's wall: the gallery's tiers, one inner wall with gold tier lines and a few lit windows.
   const wallMat = keep(
@@ -642,6 +642,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   }
   const rig: SenateRig = { poses, capGeo, faceW: 512, faceH: 256, reduce, budget: 0 };
 
+  const cans: { sk: SkinnedMesh; mat: MeshStandardMaterial; colour: string | null; id: string }[] = [];
   const makeCan = (id: string, colour: string | null, scale: number, y0: number) => {
     const model = cloneSkinned(proto);
     let mesh: SkinnedMesh | null = null;
@@ -660,6 +661,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       sk.castShadow = !PH0;
       sk.frustumCulled = false;
     }
+    if (sk) cans.push({ sk, mat, colour, id });
     const inner = new Group();
     // Its face goes on while the clone still stands at the model's own origin, then it moves into place and takes its pose.
     const a = makeActor(id, model, inner, y0, mat, rig, keep);
@@ -741,7 +743,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
             float speck = step(1. - keep, r) * pip * (.35 + .65 * beat);
             vec3 gold = mix(vec3(.85, .62, .3), vec3(1., .86, .55), smoothstep(.6, .72, vU.y));
             float haze = 1. - exp(-pow(dens * .8 * vD, 2.));
-            float a = (speck * (.7 + rim * .5) + body * .05) * (1. - haze * .7) * vNear;
+            float a = (speck * (.7 + rim * .5) + body * .05) * (1. - haze * .7) * vNear * .5;
             gl_FragColor = vec4(mix(gold, fogC * 3., haze * .5) * a, 1.); }`,
       }),
     );
@@ -795,8 +797,8 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const podMat = keep(new MeshStandardMaterial({ color: 0x3a3027, metalness: 0.8, roughness: 0.38 }));
   const rimMat = keep(new MeshStandardMaterial({ color: 0x8a6d43, metalness: 0.9, roughness: 0.3 }));
   const shellG = keep(new CylinderGeometry(0.78, 0.42, 0.42, 40));
-  const rimG = keep(new TorusGeometry(0.78, 0.022, 8, 80));
-  const ringG = keep(new TorusGeometry(0.98, 0.022, 8, 90));
+  const rimG = keep(new TorusGeometry(0.78, 0.007, 6, 120));
+  const ringG = keep(new TorusGeometry(0.98, 0.006, 6, 120));
   const fieldTex = (() => {
     const c = document.createElement("canvas");
     c.width = c.height = 64;
@@ -1159,7 +1161,9 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       let y = ((1 - proj.y) / 2) * h;
       const cw = c.offsetWidth;
       const chh = c.offsetHeight;
-      x = x < w / 2 ? x - cw + 40 : x - 40;
+      // Concept: beside the figure, never over it; the tag's leader line on the side that faces it.
+      const lft = x < w / 2; c.classList.toggle("lft", lft);
+      x = lft ? x - cw - 34 : x + 34;
       x = Math.max(10, Math.min(w - cw - 10, x));
       y = Math.max(150, y - chh);
       for (const r of placed) if (x < r.x + r.w && x + cw > r.x && y < r.y + r.h + 8 && y + chh + 8 > r.y) y = r.y + r.h + 10;
@@ -2050,6 +2054,14 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   peel.frustumCulled = false;
   peel.renderOrder = 22;
   scene.add(peel);
+  // Concept (2026-12-11): the Boiler's neural network laid through the chamber; the edge wires give way to it.
+  wires.visible = false;
+  const neural = createNeural({ scene, cam, host: canvas, reduce, phone: PH0, atlas, glyphs: Math.min(64, GLYPHS.length),
+    seats: pods.map((p) => ({ id: p.s.id, colour: p.s.colour, alive: p.s.alive, working: p.s.working, home: p.home.clone() })) });
+  disposables.push(neural);
+  const spk = { id: "", at: new Vector3() };
+  // Concept: the members (and the chair) drawn in nanites over their own glassy bodies (?skin=solid keeps them as they were).
+  const bodies: NaniteBody[] = new URLSearchParams(location.search).get("skin") === "solid" ? [] : cans.map((c, i) => naniteBody(c.sk, c.mat, c.colour, atlas, scene, c.id === "kernel" ? (PH0 ? 800 : 1300) : PH0 ? 500 : 1000, reduce, i));
   // The halo round the Chair's head stays up once formed (Nikita, 2026-11-05): it used to scatter 3.2 s after each
   // line, which read as the nanites exploding every few seconds. A line now only brightens it for a moment.
   let gather = 0;
@@ -2300,7 +2312,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
         L.beam.quaternion.setFromUnitVectors(beamUp, beamDir.divideScalar(len));
         L.beam.scale.set(1, len, 1);
         L.beam.material.color.copy(L.l.color);
-        L.beam.material.opacity = 0.075 * L.on;
+        L.beam.material.opacity = 0.035 * L.on;
       }
     }
     crowdU.t.value = T;
@@ -2316,12 +2328,15 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     beamMat.color.copy(shaftCol);
     beam2Mat.color.copy(shaftCol);
     shaft.color.copy(shaftCol);
-    beamMat.opacity = 0.04 + Math.sin(T * 0.7) * 0.008;
+    beamMat.opacity = 0.022 + Math.sin(T * 0.7) * 0.005;
     wallMat.uniforms.t!.value = T;
     shadowTick(reduce ? 0 : T);
     edgeU.t.value = reduce ? 0 : T;
     renderer.getDrawingBufferSize(edgeU.res.value);
     stepAtmos(dt, T);
+    if (talker) { spk.id = talker.id; const tp = talker.id === "kernel" ? skG.position : byId(talker.id)?.g.position; if (tp) spk.at.copy(tp); }
+    neural.step(dt, T, talker ? spk : null, skG.position);
+    for (const b of bodies) b.step(T);
     renderer.render(scene, cam);
     placeCaps();
     place();

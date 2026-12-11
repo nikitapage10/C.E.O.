@@ -1791,3 +1791,30 @@
   .desk .wv-btn,.desk .wv-btn.is-sm{height:44px}
   .desk .wv-subnav button,.desk .wv-subnav a{display:inline-flex;align-items:center;min-height:44px;padding-block:0}
 }
+
+/* ---------- concept (2026-12-11): the Boiler Overview's neural chrome across the Desk ---------- */
+/* One quiet row: Jost, letter-spaced caps, a hairline baseline that fades out at both ends, a 1px ink stroke that slides
+   in under the page you're on; the bar itself a glass that fades into the scene. No nanites in the tabs. */
+.desk .wv-nav{font-family:"Jost Variable","Jost",system-ui,sans-serif;border-bottom:0;background:linear-gradient(rgba(3,4,8,.86),rgba(3,4,8,.35) 70%,rgba(3,4,8,0));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.desk .wv-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(227,201,141,.28) 20%,rgba(227,201,141,.28) 80%,transparent);pointer-events:none}
+.desk .wv-logo span{font-family:"Jost Variable","Jost",sans-serif;font-weight:300;letter-spacing:.32em;font-size:15px}
+.desk .wv-tab{font:400 11px "Jost Variable","Jost",sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#8d877c;padding:0 12px}
+.desk .wv-tab:hover{color:#e9e0cf}
+.desk .wv-tab[aria-current="page"]{color:#f2cf8a}
+.desk .wv-tab::after{left:12px;right:calc(12px + .24em);height:1px;background:var(--rc,#e3c98d);box-shadow:0 0 8px var(--rc,#e3c98d);transform:scaleX(0);transform-origin:left;transition:opacity .35s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.desk .wv-tab:hover::after{opacity:.45;transform:scaleX(1)}
+.desk .wv-tab[aria-current="page"]::after{opacity:1;transform:scaleX(1)}
+.desk .wv-navbtn,.desk .wv-nav a:not(.wv-tab):not(.wv-logo){font-family:"Jost Variable","Jost",sans-serif;letter-spacing:.2em;text-transform:uppercase;font-size:11px}
+/* Ask Skippy: a Boiler tag, glass that fades out to the right, a lit leader line and a dot, Jost caps; the cursor's
+   spotlight runs round its border. */
+.desk .vdock__ask{position:relative;height:50px;padding:0 24px 0 18px;border:0;border-radius:0 10px 10px 0;color:#f3ead8;
+  font:400 12px/1 "Jost Variable","Jost",sans-serif;letter-spacing:.28em;text-transform:uppercase;
+  background:linear-gradient(100deg,rgba(6,8,14,.82),rgba(6,8,14,.35));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  box-shadow:inset 1px 0 0 #e3c98d,0 0 0 1px rgba(255,236,205,.06),0 18px 40px -20px rgba(0,0,0,.8)}
+.desk .vdock__ask::before{content:"";position:absolute;left:-3px;bottom:-3px;width:7px;height:7px;border-radius:50%;background:#e3c98d;box-shadow:0 0 12px #e3c98d}
+.desk .vdock__ask svg{color:#e3c98d;width:22px;height:22px}
+.desk .vdock__ask:hover{transform:translateY(-1px);box-shadow:inset 1px 0 0 #f2cf8a,0 0 0 1px rgba(227,201,141,.22),0 18px 44px -18px rgba(227,201,141,.35)}
+/* The spotlight border (Boiler): a soft glow that follows the cursor round the edge of each panel (--mx/--my set by neural.ts). */
+.desk .vdock__ask::after,.desk .rt-sound::after,.desk .rt-docket>.td-ni::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:radial-gradient(160px circle at var(--mx,-999px) var(--my,-999px),rgba(242,207,138,.85),rgba(242,207,138,0) 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}

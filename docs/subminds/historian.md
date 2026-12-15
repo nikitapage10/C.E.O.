@@ -28,7 +28,7 @@ A war-table or Tide build, or connecting a real source. Lore questions stay here
 
 ## Open work
 
-- None in flight as of 2026-12-01. Waiting on Nikita to pick a source.
+- None in flight as of 2026-12-14. Waiting on Nikita to pick a source.
 
 ## Private side (project memory)
 

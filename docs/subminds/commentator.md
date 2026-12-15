@@ -38,7 +38,7 @@ A full roster audit or a Green build. A single start/sit or waiver question stay
 
 ## Open work
 
-- None in flight as of 2026-12-01. The weekly call runs itself from Azure.
+- None in flight as of 2026-12-14. The weekly call runs itself from Azure.
 
 ## Private side (project memory)
 

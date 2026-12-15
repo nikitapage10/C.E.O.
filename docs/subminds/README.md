@@ -111,8 +111,8 @@ so his thread doesn't become the new bloated one. He keeps the big picture inste
 - **A weekly pass** (Sunday evening, Mountain time, a scheduled task) where the Magnificent reviews every rule set: he
   prunes stale or unimportant lines, merges duplicates, drops shipped items from "Open work", keeps each file under its
   size, promotes cross-cutting lessons into OVERVIEW.md (and removes them from the room files), and flags anything
-  that contradicts a newer rule. He runs the pass in its own unit thread, ships it as one docs PR, and posts one short
-  line on what changed.
+  that contradicts a newer rule. He runs the pass in its own unit thread, pushes it to `main` in one commit, and posts one
+  short line on what changed.
 - **Thread cleanup** in the same pass: open threads that aren't subminds and have clearly finished are resolved (through
   the coordinator); unclear ones get a one-line question to Nikita. Submind threads are never touched.
 

@@ -26,8 +26,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Kernel responder (#501):** the always-on Azure agent answers facts; decisions, plans and judgment calls come to
   this thread. Its context is the private kernel brief (`PUT /api/kernel-brief`): refresh it when key memory changes,
   with no secrets or personal data (it returns 422 if it looks private).
-- **Automation is paused** (2026-11-17): the 5-hour hand-off sweep and keep-alive triggers stay disabled until Nikita
-  says otherwise. Direct asks still run.
+- **Automation is paused** (2026-11-17): the 5-hour hand-off sweep, keep-alive triggers and the Foundry's hourly
+  check stay off until Nikita says otherwise. Direct asks still run. On: the Studio's scheduled tasks (recreated
+  2026-12-09 on Nikita's ask) and this weekly pass.
 - **Spend:** Claude API spend is limited (Desk chat, Green Haiku up to $10/month, Senate $10/month). Keys only in
   Azure Key Vault.
 
@@ -45,7 +46,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Weekly pass** (scheduled task, Sundays about 6:43 PM Mountain): ask the coordinator for a unit thread
   "Weekly rule-set review". It reads OVERVIEW.md and every rule set, prunes stale or unimportant lines, merges
   duplicates, drops shipped items from "Open work", keeps each file short, promotes cross-cutting lessons into
-  OVERVIEW.md (removing them from the room files), flags contradictions, ships one docs PR, reports here and resolves.
+  OVERVIEW.md (removing them from the room files), flags contradictions, pushes the result straight to `main` (project instruction; no PR unless Nikita asks), reports
+  here and resolves.
   He posts one short line to Nikita on what changed, or nothing if nothing did.
 - **Thread cleanup, same weekly pass** (Nikita, 2026-12-01: "I really only have at the top only the subminds"): he
   lists the project's threads (`list_threads`) and looks at every open thread that isn't a submind thread. One that
@@ -60,7 +62,7 @@ coordinator for a unit thread (README.md, step 2) rather than working it here.
 
 ## Open work
 
-- Nothing in flight here as of 2026-12-01. Room work is with the room subminds and the Builder.
+- Nothing in flight here as of 2026-12-14. Room work is with the room subminds and the Builder.
 
 ## Private side (project memory)
 

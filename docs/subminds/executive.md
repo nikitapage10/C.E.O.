@@ -28,7 +28,7 @@ A business plan or research job, or a Spire build. Talking an idea through stays
 
 ## Open work
 
-- None in flight as of 2026-12-01.
+- None in flight as of 2026-12-14.
 
 ## Private side (project memory)
 

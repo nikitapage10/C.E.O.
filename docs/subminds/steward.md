@@ -39,7 +39,7 @@ Every Haven build or device integration (e.g. "Kitchen: phone layout 3"). Quick 
 
 ## Open work
 
-- None in flight as of 2026-12-01.
+- None in flight as of 2026-12-14.
 
 ## Private side (project memory)
 

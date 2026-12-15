@@ -35,12 +35,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 - Code: `rooms/boiler/web/b3/` (B3.tsx hub, net.js Overview network, topo.js Map, ui.tsx + pages.tsx dashboards,
   Resonate.tsx thread graphs). `?legacy` on /boiler shows the old pages.
-- Every number on it comes from a live feed; a feed that hasn't answered says so. Never put sample values on it.
 - Colour means health only on the Map and the thread graphs. Keep the Overview network as approved; new effects go
   on the Map and the inner-page graphs, and stay calm (no warps, no dramatic splits).
-- Keep the old working panels (switches, keys, connect buttons) reachable when a page is redesigned.
-- Test canvas and WebGL views at deviceScaleFactor 2 and on a phone width; a disposed WebGL renderer needs a fresh
-  canvas before it can mount again.
+- Live numbers only, old controls kept reachable, canvas/WebGL tested at deviceScaleFactor 2 and phone width
+  (OVERVIEW.md lessons). A disposed WebGL renderer needs a fresh canvas before it can mount again.
 
 ## What runs as a unit thread
 
@@ -48,7 +46,7 @@ Any Boiler Room build or a real incident investigation. Status reads and short a
 
 ## Open work
 
-- None in flight as of 2026-12-01.
+- None in flight as of 2026-12-14.
 
 ## Private side (project memory)
 

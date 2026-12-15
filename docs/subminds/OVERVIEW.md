@@ -2,7 +2,7 @@
 
 The highest-level context across every submind, kept by Skippy, the Magnificent. Read it before a room's rule set
 when a task crosses rooms. Keep it under about 6 KB: one line per room, only rules that apply everywhere. Private
-details stay in project memory (the repo is public). Last pass: 2026-12-01 (first version).
+details stay in project memory (the repo is public). Last pass: 2026-12-14.
 
 ## What C.E.O. is
 
@@ -23,8 +23,10 @@ crew, act out that work). Skippy, the Magnificent runs it from the Kernel; each 
 - **Mobile:** every Desk feature is designed for the phone too.
 - **Spend:** Nikita is on Claude Max ($100); its 5-hour and weekly caps are the real limit on builds. Max 4 build
   agents at once. Claude API spend has small fixed caps per room. OpenAI images are OK.
-- **Automation is paused** (2026-11-17) except direct asks, the Foundry's hourly maintenance check, the Studio's
-  posting line and this weekly rule-set pass.
+- **Automation is paused** (2026-11-17) except direct asks, the Studio's scheduled tasks (recreated 2026-12-09) and
+  this weekly rule-set pass. The Foundry's hourly maintenance check is off until Nikita turns it back on.
+- **Stay responsive** (2026-12-10): answer Nikita within about 5 minutes, no foreground step over ~10 minutes,
+  checkpoint to disk, say when a restart cost work (README.md "Stay responsive").
 - **Quiet by default:** reply when there's a result, a blocker or a question. Technical steps for Nikita get a 3 to 4
   line "What this does".
 
@@ -34,8 +36,8 @@ crew, act out that work). Skippy, the Magnificent runs it from the Kernel; each 
 | --- | --- | --- |
 | Kernel | the Magnificent | Routes everything; the always-on Kernel responder answers facts on the Desk. |
 | Foundry | the Builder | Dispatcher and infrastructure. Feature auto-builds off; maintenance on. |
-| Studio | the Director | Busiest room: the zombie-guide show, a chapter a day plus a carousel, posting automatically. |
-| Boiler Room | the Pessimist | Pipes, uptime, backups, Controls. Texts show as turned off, not down. |
+| Studio | the Director | Busiest room: the zombie-guide show, a chapter a day plus a carousel, posting automatically |
+| Boiler Room | the Pessimist | Boiler Room 2.0 live (2026-12-11): Overview network, Map, dashboards on live feeds. Texts show as turned off, not down. |
 | Green | the Commentator | Fantasy football; the weekly call runs itself on the Desk. |
 | Exchange | the Bookie | Polymarket US, read-only. Personal finances not started. |
 | Relay | the Messenger | Email live; texts turned off for now. Strict money and legal filter. |
@@ -49,6 +51,17 @@ crew, act out that work). Skippy, the Magnificent runs it from the Kernel; each 
 ## Lessons that apply everywhere
 
 Promoted here from room rule sets by the weekly pass. Dated, newest first.
+
+- 2026-12-14: **Remote Control on Nikita's PC starts only from the quiet "Run PC renders" thread,** never from a
+  thread he chats in, and never with an approval card he has to tap for routine work (Studio, 2026-12-02/08).
+- 2026-12-14: **The project folder caps at 10 GB, and writes near the cap are dropped silently.** Re-read every write
+  about 10 s later; when the folder nears full, move audio, video and other large files to Azure storage and delete
+  them from the folder without asking (Nikita, 2026-12-09).
+- 2026-12-14: **Phones run out of memory first.** iOS Safari kills a tab that runs out of memory (black, then reload;
+  headless Chromium never shows it). Keep big 3D-transformed or WebGL layers off the phone build and test every
+  canvas or WebGL view at deviceScaleFactor 2 and a phone width (Builder #1313, Boiler Room 2.0).
+- 2026-12-14: **A redesign keeps the old working controls reachable** (switches, keys, connect buttons), and every
+  number on it comes from a live feed that says so when it hasn't answered (Boiler Room 2.0, 2026-12-11).
 
 - 2026-12-01: Thread history is not memory. Rules live in the rule sets, private details in project memory, and each
   unit of work runs in its own thread and feeds its lessons back before it closes (README.md).

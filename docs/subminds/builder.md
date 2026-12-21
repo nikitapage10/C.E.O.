@@ -49,7 +49,7 @@ FOUNDRY.md, builds, ships, reports here and closes. This thread keeps the queue 
 
 ## Open work
 
-- None in flight as of 2026-12-14. Last shipped: Boiler Room 2.0 (#1341), the ink kit on every Desk page (#1343) and
+- None in flight as of 2026-12-21. Last shipped: Boiler Room 2.0 (#1341), the ink kit on every Desk page (#1343) and
   the Senate neural redesign, all 2026-12-11.
 
 ## Private side (project memory)

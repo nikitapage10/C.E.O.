@@ -62,7 +62,7 @@ coordinator for a unit thread (README.md, step 2) rather than working it here.
 
 ## Open work
 
-- Nothing in flight here as of 2026-12-14. Room work is with the room subminds and the Builder.
+- Nothing in flight here as of 2026-12-21. Room work is with the room subminds and the Builder.
 
 ## Private side (project memory)
 

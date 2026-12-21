@@ -46,7 +46,7 @@ Any Boiler Room build or a real incident investigation. Status reads and short a
 
 ## Open work
 
-- None in flight as of 2026-12-14.
+- None in flight as of 2026-12-21.
 
 ## Private side (project memory)
 

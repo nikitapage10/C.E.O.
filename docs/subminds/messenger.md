@@ -39,7 +39,7 @@ Any Relay build or a missing-mail investigation. A quick question about what Rel
 
 ## Open work
 
-- None in flight as of 2026-12-14. Texts stay off until Nikita turns them back on.
+- None in flight as of 2026-12-21. Texts stay off until Nikita turns them back on.
 
 ## Private side (project memory)
 

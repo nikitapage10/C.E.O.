@@ -69,7 +69,7 @@ Private story details (character names, the arc's secrets) stay in those files a
   decision card when one is.
 - **The thread is at its file-card cap:** deliver files by path (the coordinator posts them, up to 6 per post), on the
   Studio Desk, or as preview pages.
-- **Carousels:** brief from the newest template, `carousels/c18-19/`; lessons in `rules/carousels.md`.
+- **Carousels:** brief from the newest template (`carousels/c19-20/` as of 2026-12-21); lessons in `rules/carousels.md`.
 
 ## The working pattern for the Studio
 
@@ -93,6 +93,10 @@ rule updates, and one short line per chapter when it reports back.
 ## Open work
 
 - Kept in `SCHEDULE.md` (current phase table). Don't duplicate it here.
+- **Format change pending** (flagged by the weekly pass, 2026-12-21): Nikita is reshaping the next phase in this
+  thread (shorter chapters, a new arc). Once it settles, update the cadence and runtime lines above, `RULES-CORE.md`
+  (runtime, premise, arc), `rules/script.md` (format, word budget, phase openers, journey), the
+  `rules/review-checklist.md` runtime line and `SCHEDULE.md`. Until then the current rules stand.
 
 ## Private side (project memory)
 

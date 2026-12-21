@@ -34,7 +34,7 @@ A market scan or research job, or an Exchange build. A quick "what are the odds"
 
 ## Open work
 
-- None in flight as of 2026-12-14.
+- None in flight as of 2026-12-21.
 
 ## Private side (project memory)
 

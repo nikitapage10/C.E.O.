@@ -2,7 +2,7 @@
 
 The highest-level context across every submind, kept by Skippy, the Magnificent. Read it before a room's rule set
 when a task crosses rooms. Keep it under about 6 KB: one line per room, only rules that apply everywhere. Private
-details stay in project memory (the repo is public). Last pass: 2026-12-14.
+details stay in project memory (the repo is public). Last pass: 2026-12-21.
 
 ## What C.E.O. is
 
@@ -36,7 +36,7 @@ crew, act out that work). Skippy, the Magnificent runs it from the Kernel; each 
 | --- | --- | --- |
 | Kernel | the Magnificent | Routes everything; the always-on Kernel responder answers facts on the Desk. |
 | Foundry | the Builder | Dispatcher and infrastructure. Feature auto-builds off; maintenance on. |
-| Studio | the Director | Busiest room: the zombie-guide show, a chapter a day plus a carousel, posting automatically |
+| Studio | the Director | The zombie-guide show. Chapters paused after Ch 19 (2026-12-12) while Nikita reshapes the next phase with the Director; posting stays automatic once it resumes. |
 | Boiler Room | the Pessimist | Boiler Room 2.0 live (2026-12-11): Overview network, Map, dashboards on live feeds. Texts show as turned off, not down. |
 | Green | the Commentator | Fantasy football; the weekly call runs itself on the Desk. |
 | Exchange | the Bookie | Polymarket US, read-only. Personal finances not started. |

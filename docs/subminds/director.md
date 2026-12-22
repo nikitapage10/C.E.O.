@@ -20,7 +20,7 @@ the orchestrator's short form; a detail that matters to a build belongs in a `ru
 | --- | --- |
 | `RULES-CORE.md` | The core rules (look and feel, story and continuity, voice and tone, hard don'ts, how the work runs). Every builder reads it IN FULL. |
 | `LOOK-CANON.md` | The Ch 12 look, camera and engine master with reference frames (Nikita 2026-12-08). Every builder reads it IN FULL; it wins on look and engine detail. Engine: `master/`; regressions audit `master/REGRESSIONS.md`. |
-| `rules/*.md` | Topic files (script, audio, look-and-art, book-and-staging, checks-and-render, review-checklist, usage, covers, posting, carousels, growth, gallery), each read only by the step that needs it; `rules/MAPPING.md` maps the old sections. |
+| `rules/*.md` | Topic files (script, audio, art, staging, checks, review, usage, covers, posting, carousels, halcyon-ads, growth, gallery; rulebook v2 since 2026-12-22, trace in rules/TRACE.md), each read only by the step that needs it; `rules/MAPPING.md` maps the old sections. |
 | `PRODUCTION-RULES.md` | Only the index of the above (split 2026-12-08). Synced to the pinned Rulebook page and the Writer's Desk with `tools/rulebook-sync.py page\|desk`. |
 | `SCHEDULE.md` | Story arc, current phase table, name reveals, daily news check, topic backlog, finished phases. Synced to the pinned Standing Schedule page. |
 | `TOPIC-BACKLOG.md`, `series-bible.md`, `roadmap.md` | Topics, the world and the plan. |
@@ -32,7 +32,7 @@ Private story details (character names, the arc's secrets) stay in those files a
 
 ## Standing rules (short form; the rules files win on any detail)
 
-- **Cadence:** one chapter a day at 10 AM Mountain, one bridge carousel a day at 6 PM Mountain (IG and TikTok, no
+- **Cadence:** one chapter a day at 10 AM Mountain, one bridge carousel a day at 5 PM Mountain (IG and TikTok, no
   music). Chapters run under 3:00 (about 385-395 spoken words; `rules/script.md`).
 - **Posting is fully automatic** (2026-11-29) to Instagram, TikTok and YouTube Shorts; nothing blocks a post, and
   Nikita can delete a bad one. He only drops in notes for the next chapter. Hold the slot with `send_later`, never a
@@ -42,18 +42,18 @@ Private story details (character names, the arc's secrets) stay in those files a
 - **Review cap is HARD** (Nikita 2026-12-02): at most 4 in-depth model reviews per chapter, one of them a fresh-eyes
   reviewer with only the video and the rules; past the cap only the free PC checks, then post the best version, unless
   Nikita asks for more. Clean by v2: storyboard, plot check, rule ledger and full PC preflight before the first render
-  (`rules/checks-and-render.md`).
+  (`rules/checks.md`).
 - **Fresh agent per round** (Nikita 2026-12-08): every fix round and visual review runs in a FRESH background Opus
   subagent inside the chapter thread (never a new thread), brief under ~20k tokens, one per round. The chapter thread
   only dispatches, ships and relays, and logs usage in `tokenomics.md` (`rules/usage.md`, "Usage cuts").
 - **Every brief** (Nikita 2026-12-08): names `RULES-CORE.md` + `LOOK-CANON.md` to read in full plus only its step's
-  topic files (Fable = look-and-art + book-and-staging; script = script; fixes and reviews = checks-and-render +
-  review-checklist + the file of what they fix; posting = posting + covers). Builds start from `master/`. Briefs never
+  topic files (Fable = art + staging; script = script; fixes = checks + review + the file of what they fix;
+  reviews = the scoped bundle `rulebook-sync.py bundle --scope review`; posting = posting + covers). Builds start from `master/`. Briefs never
   set a minutes target, never say "hand off as soon as it plays", and never replace the rules with a short list.
 - **Art:** each build writes its art list first, every piece marked REUSE (from `library/`), SHEET (small objects,
   `pipeline/sheet.py`) or SOLO (`pipeline/img.py`) (Nikita 2026-12-10). Builds start with
   `library_harvest.py verify --prev <N>`; a chapter thread may not close until `library_harvest.py verify ep<N>f`
-  passes (`rules/checks-and-render.md`, "Library harvest"). The Director's daily check runs the same verify.
+  passes (`rules/checks.md`, "Library harvest"). The Director's daily check runs the same verify.
 - **Sound:** script -> mix 1 (voice, pacing) -> animation -> mix 2 (foley to the picture) -> v1 render
   (`rules/audio.md`). Every mix goes to the Mix Board and every takes round to the Writer's Desk (`rules/audio.md`,
   `rules/script.md`).
@@ -93,11 +93,11 @@ rule updates, and one short line per chapter when it reports back.
 ## Open work
 
 - Kept in `SCHEDULE.md` (current phase table). Don't duplicate it here.
-- **Rulebook v2 ready to swap in** (2026-12-22, Nikita's ask to condense it and weight review checks): `studio/zombie-guide/rulebook-v2/` (REPORT.md first). Rules by topic, one line each with an ID, review = one ordered pass with tiers T1/T2/T3, a "checked by script" table, a scoped fresh-eyes bundle, TRACE.md + `tools/trace_check.py` prove nothing was lost. Swap with `rulebook-v2/tools/swap-in.sh` (dry run, then `--go`), then sync desk/page and republish. After the swap, new rules go in as one ID'd, tiered line plus a review.md question, never a "Ch N lessons" block.
+- **Rulebook v2 is live** (swapped 2026-12-22, page v88): new rules go in as one ID'd, tiered line plus a review.md question, never a "Ch N lessons" block; re-run `rulebook-v2/tools/trace_check.py` before any restructure. Old names are stubs pointing to the new files.
 - **Format change pending** (flagged by the weekly pass, 2026-12-21): Nikita is reshaping the next phase in this
   thread (shorter chapters, a new arc). Once it settles, update the cadence and runtime lines above, `RULES-CORE.md`
   (runtime, premise, arc), `rules/script.md` (format, word budget, phase openers, journey), the
-  `rules/review-checklist.md` runtime line and `SCHEDULE.md`. Until then the current rules stand.
+  `rules/review.md` Q3/C48 lines and `SCHEDULE.md`. Until then the current rules stand.
 
 ## Private side (project memory)
 

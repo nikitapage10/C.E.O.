@@ -213,4 +213,27 @@ describe("the Studio's render kit (#1235)", () => {
     d.blob.readUrl = async () => null;
     expect((await kitGet(new Request(link, { headers: { "sec-fetch-dest": "video", Range: "bytes=0-1" } }), d)).status).toBe(206);
   });
+
+  it("plays a signed out/ cut inline with its real type instead of downloading \"studio-kit\"", async () => {
+    const d = deps();
+    d.blob.files.set("studio/kit/out/ep24-v2-720p.mp4", new Uint8Array(10));
+    const asked: { p: string; o?: { filename?: string; contentType?: string; inline?: boolean } }[] = [];
+    d.blob.readUrl = async (p, _ttl, o) => (asked.push({ p, o }), `https://acct.blob.core.windows.net/ceo-state/${p}?sig`);
+    const exp = Math.floor(NOW / 1000) + 3600, path = "out/ep24-v2-720p.mp4";
+    const link = `${URL_}?p=${encodeURIComponent(path)}&e=${exp}&s=${kitSig("GET", path, exp, env.FOUNDRY_DESK_KEY)}`;
+    const tapped = await kitGet(new Request(link, { headers: { "sec-fetch-dest": "document", accept: "text/html" } }), d);
+    expect(tapped.headers.get("content-type")).toContain("text/html");
+    expect(await tapped.text()).toContain("<video src=");
+    const played = await kitGet(new Request(link, { headers: { "sec-fetch-dest": "video", Range: "bytes=0-1" } }), d);
+    expect(played.status).toBe(302);
+    expect(asked[0]).toEqual({ p: "studio/kit/out/ep24-v2-720p.mp4", o: { filename: "ep24-v2-720p.mp4", contentType: "video/mp4", inline: true } });
+    d.blob.readUrl = async () => null;
+    const direct = await kitGet(new Request(link), d);
+    expect(direct.headers.get("content-type")).toBe("video/mp4");
+    // Non-media parts still come back as bytes.
+    d.blob.files.set("studio/kit/out/ep24.mp4.part00", new Uint8Array(3));
+    const pp = "out/ep24.mp4.part00";
+    const part = await kitGet(new Request(`${URL_}?p=${encodeURIComponent(pp)}&e=${exp}&s=${kitSig("GET", pp, exp, env.FOUNDRY_DESK_KEY)}`), d);
+    expect(part.headers.get("content-type")).toBe("application/octet-stream");
+  });
 });

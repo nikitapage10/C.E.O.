@@ -161,9 +161,13 @@ export const PLAY_TTL = 6 * 3600;
  * host buffered first, so previews loaded and seeked slowly. Storage allows any origin for GET (infra/resources.bicep),
  * which the Desk's player needs: it asks crossorigin, for the soundstage's video texture. Null when the store can't sign.
  */
-async function playLink(deps: KitDeps, name: string, ttl: number, dl = false): Promise<Response | null> {
+async function playLink(deps: KitDeps, name: string, ttl: number, dl = false, path = PREFIX + "media/" + name): Promise<Response | null> {
   if (!deps.blob?.readUrl) return null;
-  const to = await deps.blob.readUrl(PREFIX + "media/" + name, ttl, dl ? { filename: name } : {});
+  // Files outside media/ (uploaded parts, joined cuts under out/) are stored as octet-stream, so the link names the type
+  // and an inline .mp4 filename: otherwise iOS saves a file called "studio-kit" instead of playing it.
+  const base = name.slice(name.lastIndexOf("/") + 1);
+  const opts = path === PREFIX + "media/" + name ? (dl ? { filename: name } : {}) : { filename: base, contentType: mediaType(base), inline: !dl };
+  const to = await deps.blob.readUrl(path, ttl, opts);
   if (!to) return null;
   return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": dl ? "no-store" : "private, max-age=600", "Referrer-Policy": "no-referrer" } });
 }
@@ -226,10 +230,23 @@ export async function kitGet(request: Request, deps: KitDeps): Promise<Response>
     }
     return serveMedia(request, deps, name);
   }
+  // A signed link to a playable file elsewhere in the kit (out/ep24-v2-720p.mp4): the same player page and storage link
+  // as a review file, with its real type, so phones play it instead of downloading "studio-kit".
+  if (PLAYABLE.test(p) && !p.includes("..")) {
+    const dl = url.searchParams.get("dl") === "1";
+    if (!dl && pageLoad(request) && /\.(mp4|m4a|mp3)$/.test(p)) return playerPage(p.slice(p.lastIndexOf("/") + 1), url.pathname + url.search);
+    if (request.method === "GET") {
+      const left = Number(url.searchParams.get("e")) - Math.floor(deps.now / 1000);
+      const to = await playLink(deps, p, Math.max(60, Math.min(PLAY_TTL, left)), dl, PREFIX + p);
+      if (to) return to;
+    }
+  }
   const got = await deps.blob.get(PREFIX + p);
   if (!got) return json({ error: "gone" }, 404);
-  return new Response(got.stream, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  const type = PLAYABLE.test(p) ? mediaType(p) : "application/octet-stream";
+  return new Response(got.stream, { headers: { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
+const PLAYABLE = /\.(mp4|m4a|mp3|jpg|png)$/;
 
 export async function kitPut(request: Request, deps: KitDeps): Promise<Response> {
   if (!deps.blob) return json({ error: "not-set-up" }, 503);

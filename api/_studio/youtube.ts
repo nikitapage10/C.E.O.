@@ -171,6 +171,21 @@ export async function uploadShort(deps: YoutubeDeps, job: ShortJob): Promise<Sho
   return { ok: true, id, privacy, channel, thumbnail: thumb.ok, ...(thumb.ok ? {} : { thumbDetail: thumb.detail }) };
 }
 
+/** Sets (or replaces) the thumbnail of an earlier upload from its cover: an ad or chapter that went up without one (2026-12-22). */
+export async function setShortCover(deps: YoutubeDeps, id: string, cover: string): Promise<{ ok: boolean; detail?: string }> {
+  if (!deps.client || !deps.vault) return { ok: false, detail: "not-connected" };
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(id) || !isHttps(cover)) return { ok: false, detail: "bad-request" };
+  const grant = await deps.vault.read<StoredGrant>("google-youtube").catch(() => null);
+  if (!grant || grant.refused) return { ok: false, detail: grant?.refused ? "refused" : "not-connected" };
+  let token: string;
+  try {
+    token = await accessToken(deps.fetch, deps.client, "youtube", grant.refresh, deps.now());
+  } catch (e) {
+    return { ok: false, detail: `token: ${e instanceof Error ? e.message : "failed"}`.slice(0, 160) };
+  }
+  return setThumbnail(deps, token, id, cover);
+}
+
 /** The video: from the store when it's one of the Studio's own files, else fetched whole (a partial answer is refused). */
 async function openVideo(deps: YoutubeDeps, url: string): Promise<VideoSource | null> {
   const own = deps.open ? await deps.open(url).catch(() => null) : null;

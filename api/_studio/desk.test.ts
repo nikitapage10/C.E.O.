@@ -291,6 +291,34 @@ describe("studio-desk", () => {
     expect(after.youtube[1]).toMatchObject({ episode: "ep3", state: "up", replaces: "vidQueue01", thumbnail: false, thumbDetail: "no cover" });
   });
 
+  it("sets an earlier upload's thumbnail from the episode's cover with the feed key", async () => {
+    const { d } = deps();
+    const thumbs: string[] = [];
+    const yfetch = (async (url: string) => {
+      if (url.startsWith("https://oauth2.googleapis.com/token")) return new Response(JSON.stringify({ access_token: "at", expires_in: 3600 }), { status: 200 });
+      if (url.startsWith("https://media.zernio.test/")) return new Response(url.endsWith(".jpg") ? "jpg" : "vid", { status: 200, headers: { "content-length": "3", "content-type": url.endsWith(".jpg") ? "image/jpeg" : "video/mp4" } });
+      if (url.includes("uploadType=resumable")) return new Response(null, { status: 200, headers: { location: "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=t" } });
+      if (url.includes("upload_id=t")) return new Response(JSON.stringify({ id: "vidThumb01", status: { privacyStatus: "public" } }), { status: 200 });
+      if (url.includes("thumbnails/set")) return (thumbs.push(url), new Response("{}", { status: 200 }));
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    d.youtube = { fetch: yfetch, client: { clientId: "c", clientSecret: "s" }, vault: { read: async () => ({ refresh: "r-thumb-test-1234567", connectedAt: 1 }), write: async () => undefined } as never, now: () => NOW };
+    const ep = { ...EP3, stages: { ...EP3.stages, post: { status: "ready", media: "https://media.zernio.test/u/ep3.mp4", captions: ["cap"] } } };
+    await deskPut(req("PUT", { action: "episode", episode: ep }, bearer(FEED)), d);
+    expect((await deskPut(req("PUT", { action: "youtube-thumb", episode: "ep3" }, bearer(FEED)), d)).status).toBe(409);
+    expect((await deskPut(req("PUT", { action: "youtube", episode: "ep3" }, bearer(FEED)), d)).status).toBe(202);
+    await new Promise((r) => setTimeout(r, 20));
+    const withCover = { ...ep, stages: { ...ep.stages, post: { ...ep.stages.post, cover: "https://media.zernio.test/u/ep3-cover.jpg" } } };
+    await deskPut(req("PUT", { action: "episode", episode: withCover }, bearer(FEED)), d);
+    expect((await deskPut(req("PUT", { action: "youtube-thumb", episode: "ep3" }, bearer(LOG)), d)).status).toBe(401);
+    const ok = await deskPut(req("PUT", { action: "youtube-thumb", episode: "ep3" }, bearer(FEED)), d);
+    expect(ok.status).toBe(200);
+    expect(thumbs[0]).toContain("videoId=vidThumb01");
+    const got = await (await deskGet(req("GET", undefined, bearer(LOG)), d)).json();
+    expect(got.youtube[0]).toMatchObject({ episode: "ep3", state: "up", id: "vidThumb01", thumbnail: true });
+    expect(got.youtube[0].thumbDetail).toBeUndefined();
+  });
+
   it("drops only experiments and stand-ins with the feed key (#1274)", async () => {
     const { d } = deps();
     for (const id of ["ep3", "ep7x", "x-ep7-d1"]) await deskPut(req("PUT", { action: "episode", episode: { ...EP3, id } }, bearer(FEED)), d);

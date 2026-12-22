@@ -30,6 +30,8 @@
  *   PUT  /api/studio-desk { action: "youtube", episode, publishAt?,     the feed key: that episode's cut goes up public now,
  *                           replace? }                                  or private until publishAt (20 min to 60 days out),
  *                                                                       once; `replace` names a deleted earlier upload.
+ *   PUT  /api/studio-desk { action: "youtube-thumb", episode }        the feed key: sets an earlier upload's thumbnail from
+ *                                                                       the episode's post.cover (uploads that had none).
  *   PUT  /api/studio-desk { action: "episode-remove", id }              the feed key: drops an experiment (an `x-` id) or
  *                                                                       a stand-in like `ep7x`; a real chapter can't go.
  *   PUT  /api/studio-desk { action: "episode", episode }                the feed key: the Director's thread saves an
@@ -62,7 +64,7 @@ import { waitUntil } from "../_waitUntil.js";
 import { HomeVault, homeKey } from "../_haven/devices/vault.js";
 import { havenClientFrom } from "../_haven/google/oauth.js";
 import { isMediaUrl, PLATFORMS, publishDraft, SLIDES_MAX, SLIDES_MIN, type Platform, type ZernioDeps } from "./social.js";
-import { SHOW_CHANNEL as SHOW_CHANNEL_ID, uploadShort, type Privacy, type VideoSource, type YoutubeDeps } from "./youtube.js";
+import { SHOW_CHANNEL as SHOW_CHANNEL_ID, setShortCover, uploadShort, type Privacy, type VideoSource, type YoutubeDeps } from "./youtube.js";
 import { isMediaName, STUDIO_KIT_PATH } from "./kit.js";
 import { isSiteHost } from "../_site/hosts.js";
 import { readSocial, type Social } from "./stats.js";
@@ -670,6 +672,27 @@ export async function deskPut(request: Request, deps: StudioDeskDeps): Promise<R
     const got = await startYoutube(deps, deps.blob, b.episode, now, when, typeof b.replace === "string" ? b.replace : undefined);
     if (got.status === 202) console.log("studio: an episode is going up to YouTube from the Director's thread");
     return json(got.body, got.status);
+  }
+  if (b.action === "youtube-thumb") {
+    // An upload that went up without a cover (the Floor 1 ads, 2026-12-22): set its thumbnail from the episode's post.cover.
+    if (!Object.keys(b).every((k) => ["action", "episode"].includes(k)) || typeof b.episode !== "string" || !ID.test(b.episode)) return json({ error: "bad-request" }, 400);
+    const yt = deps.youtube;
+    if (!yt?.client || !yt.vault) return json({ error: "youtube-not-set-up" }, 503);
+    const st = await readState(deps.blob);
+    const e = st.episodes.find((x) => x.id === b.episode);
+    const up = [...st.youtube].reverse().find((y) => y.episode === b.episode && y.state === "up" && y.id);
+    const cover = e?.stages.post?.cover;
+    if (!e || !up?.id || !cover) return json({ error: "not-ready" }, 409);
+    const got = await setShortCover(yt, up.id, cover);
+    await change(deps.blob, (cur) => ({
+      ...cur,
+      youtube: cur.youtube.map((y) => {
+        if (y.episode !== up.episode || y.id !== up.id || y.at !== up.at) return y;
+        const { thumbDetail: _old, ...rest } = y;
+        return { ...rest, thumbnail: got.ok, ...(got.ok || !got.detail ? {} : { thumbDetail: got.detail }) };
+      }),
+    }));
+    return json({ ok: got.ok, id: up.id, ...(got.detail ? { detail: got.detail } : {}) }, got.ok ? 200 : 502);
   }
   if (b.action === "episode-remove") {
     // Only test cuts: an experiment (x-…) or an old stand-in (ep7x). A chapter (ep7) or an ad stays (#1274).

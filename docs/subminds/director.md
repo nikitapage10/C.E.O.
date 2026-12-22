@@ -93,6 +93,7 @@ rule updates, and one short line per chapter when it reports back.
 ## Open work
 
 - Kept in `SCHEDULE.md` (current phase table). Don't duplicate it here.
+- **Rulebook v2 ready to swap in** (2026-12-22, Nikita's ask to condense it and weight review checks): `studio/zombie-guide/rulebook-v2/` (REPORT.md first). Rules by topic, one line each with an ID, review = one ordered pass with tiers T1/T2/T3, a "checked by script" table, a scoped fresh-eyes bundle, TRACE.md + `tools/trace_check.py` prove nothing was lost. Swap with `rulebook-v2/tools/swap-in.sh` (dry run, then `--go`), then sync desk/page and republish. After the swap, new rules go in as one ID'd, tiered line plus a review.md question, never a "Ch N lessons" block.
 - **Format change pending** (flagged by the weekly pass, 2026-12-21): Nikita is reshaping the next phase in this
   thread (shorter chapters, a new arc). Once it settles, update the cadence and runtime lines above, `RULES-CORE.md`
   (runtime, premise, arc), `rules/script.md` (format, word budget, phase openers, journey), the

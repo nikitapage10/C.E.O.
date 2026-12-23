@@ -344,6 +344,12 @@ export function fullBody(raw: unknown): string {
   return plainMail(text, 200_000);
 }
 
+/** A Gmail message's body as it was sent, links and tags and all (up to 300,000 characters): for reading a link's own number by rule. */
+export function bodyWithLinks(raw: unknown): string {
+  const p = (raw as { payload?: Part } | null)?.payload;
+  return (findPart(p, "text/plain") ?? findPart(p, "text/html") ?? "").slice(0, 300_000);
+}
+
 /** A Gmail message (format=full) as the sort needs it; null when it isn't one. */
 export function readMessage(raw: unknown): MailForSort | null {
   const m = raw as { id?: unknown; internalDate?: unknown; labelIds?: unknown; snippet?: unknown; payload?: Part } | null;

@@ -33,8 +33,13 @@ async function stub(page: Page, some: boolean) {
     { ...made("000000000004", "B", { kind: "box", box: "7", size: "S" }, null, 60), cleared: { how: "account", at: now - 50 * HOUR } },
     { ...made("000000000005", "A", { kind: "room" }, null, 24 * 21), cleared: { how: "quiet", at: now - 24 * 20 * HOUR } },
   ];
+  const day = (d: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(now + d * 24 * HOUR);
+  const trips = [
+    { key: "aaaaaaaaaaaa", shop: "Amazon", stage: "out", count: 2, what: "Desk Lamps, Batteries", due: day(0), hours: "1:45 PM to 5:45 PM", at: now - 3 * HOUR },
+    { key: "bbbbbbbbbbbb", shop: "eBay", stage: "shipped", count: 1, what: "Brass desk clock", due: day(1), hours: "", at: now - 20 * HOUR },
+  ];
   let account = { state: "none", checkedAt: null as number | null, okAt: null as number | null, found: undefined as { waiting: number; collected: number } | undefined };
-  const view = () => ({ packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
+  const view = () => ({ onWay: some ? [] : trips, packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * HOUR, device: "Test device", devices: [] } }));
@@ -120,6 +125,10 @@ test("on a phone the lobby is a picture until it is asked for in 3D (#1353)", as
   const pk = page.locator(".pk");
   await expect(pk.locator('.pcl-place[data-of="lobby"][data-in]')).toBeVisible({ timeout: 20_000 });
   await expect(pk.locator("canvas")).toHaveCount(0);
+  // What is on its way is up by itself when nothing waits.
+  await expect(pk.locator(".pk-way summary")).toContainText("1 today, 1 later");
+  await expect(pk.locator(".pk-way li").first()).toContainText("Today, 1:45 PM to 5:45 PM");
+  await expect(pk.getByText("One package is due today.")).toBeVisible();
   await settle(page, "lobby-picture", 600);
   await pk.getByRole("button", { name: "See the lobby" }).click();
   await expect(pk).toHaveAttribute("data-gl", "on", { timeout: 40_000 });
@@ -136,8 +145,8 @@ test("nothing waiting, and the parcel account signed in (#1353)", async ({ page 
   const pk = page.locator(".pk");
   await expect(pk.getByRole("heading", { name: "Nothing waiting" })).toBeVisible({ timeout: 20_000 });
   await pk.getByText("Last 30 days").click();
-  await expect(pk.locator(".pk-had li")).toHaveCount(2);
-  await expect(pk.locator(".pk-had li").first()).toContainText("Box 7 · Kiosk B · USPS");
+  await expect(pk.locator(".pk-weeks li")).toHaveCount(2);
+  await expect(pk.locator(".pk-weeks li").first()).toContainText("Box 7 · Kiosk B · USPS");
   await settle(page, "history", 9_000);
   await pk.getByText("Last 30 days").click();
   await pk.getByRole("button", { name: "Sign in to Parcel Pending" }).click();

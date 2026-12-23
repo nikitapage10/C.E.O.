@@ -6,8 +6,8 @@ import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { spaced } from "./barcode.ts";
-import { accountLine, atKiosk, carriersText, clearedText, Kiosk, spotOf, weeksOf, whenText } from "./packageParts.tsx";
-import { byFee, feeClock, loadPackages, sendPackages, spotText, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
+import { accountLine, atKiosk, carriersText, clearedText, insideText, Kiosk, OnWay, spotOf, weeksOf, whenText } from "./packageParts.tsx";
+import { byFee, feeClock, homeDay, loadPackages, sendPackages, spotText, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
 import { Parcel } from "./Parcel.tsx";
 import type { PackageScene, SceneInsets } from "./packageScene.ts";
 import "./packages.css";
@@ -240,12 +240,20 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
   };
   const close = useCallback(() => setKiosk(null), []);
   const fee = chosen ? feeClock(chosen, now) : null;
+  const today = view.onWay.filter((t) => t.stage !== "delivered" && t.due === homeDay(now)).length;
 
   return (
     <div className="pk" ref={root} data-gl={gl} data-light={picture || undefined} data-leaving={(picture && gl === "on") || undefined} data-empty={!open.length || undefined}>
       {!light && <canvas ref={canvas} className="pk-gl" aria-hidden="true" />}
       <header className="pk-head" ref={head}>
-        <h2>{open.length === 0 ? "Nothing waiting" : open.length === 1 ? "One package waiting" : `${open.length} packages waiting`}</h2>
+        <div className="pk-title">
+          <h2>{open.length === 0 ? "Nothing waiting" : open.length === 1 ? "One package waiting" : `${open.length} packages waiting`}</h2>
+          {picture && (
+            <button type="button" className="pk-3d" disabled={!light} onPointerDown={() => void import("./packageScene.ts").catch(() => undefined)} onClick={() => setLight(false)}>
+              {light ? "See the lobby" : gl === "none" ? "No 3D here" : "Opening…"}
+            </button>
+          )}
+        </div>
         {open.length > 1 && (
           <div className="pk-tabs" role="group" aria-label="Packages">
             {open.map((p) => {
@@ -263,9 +271,6 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
       {picture && (
         <div className="pk-stage">
           <Parcel p={gone ?? chosen} going={gone !== null} />
-          <button type="button" className="pk-3d" disabled={!light} onPointerDown={() => void import("./packageScene.ts").catch(() => undefined)} onClick={() => setLight(false)}>
-            {light ? "See the lobby" : gl === "none" ? "The 3D didn't load" : "Opening the lobby…"}
-          </button>
         </div>
       )}
       <div className="pk-panel" ref={panel}>
@@ -275,6 +280,11 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
               <Private>{spotOf(chosen)}</Private>
             </h3>
             <p className="pk-where">{[atKiosk(chosen), chosen.carrier && `from ${chosen.carrier}`, `in since ${whenText(chosen.deliveredAt, now)}`].filter(Boolean).join(", ")}</p>
+            {chosen.inside && (
+              <p className="pk-inside">
+                Probably <Private>{insideText(chosen.inside)}</Private>
+              </p>
+            )}
             <p className="pk-fee" data-tone={fee.tone}>
               <b>{fee.text}</b>
               <span>{fee.tone === "fee" ? `Free pickup ended ${whenText(chosen.deliveredAt + chosen.freeDays * 86_400_000, now)}` : `Pick it up by ${whenText(chosen.deliveredAt + chosen.freeDays * 86_400_000, now)}`}</span>
@@ -299,7 +309,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             </div>
           </section>
         ) : (
-          <p className="pk-where">{view.ready ? "The lockers are shut. The next delivery opens one here and pings your phone." : "Reading the past month of parcel emails. It takes a minute."}</p>
+          <p className="pk-where">{view.ready ? today > 0 ? `${today === 1 ? "One package is" : `${today} packages are`} due today. A locker opens here and your phone is pinged when ${today === 1 ? "it lands" : "one lands"}.` : "The lockers are shut. The next delivery opens one here and pings your phone." : "Reading the past month of parcel emails. It takes a minute."}</p>
         )}
         {(undo.length > 0 || note) && (
           <p className="pk-note" role="status">
@@ -311,6 +321,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             )}
           </p>
         )}
+        <OnWay trips={view.onWay} now={now} open={!open.length} />
         {had.length > 0 && (
           <details className="pk-had">
             <summary>
@@ -326,6 +337,11 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
                       <li key={p.id}>
                         <span>
                           <Private>{[spotOf(p), p.kiosk && `Kiosk ${p.kiosk}`, p.carrier].filter(Boolean).join(" · ")}</Private>
+                          {p.inside?.what && (
+                            <small>
+                              Probably <Private>{insideText(p.inside)}</Private>
+                            </small>
+                          )}
                           <small>{clearedText(p, now)}</small>
                           <small>Arrived {whenText(p.deliveredAt, now)}</small>
                         </span>

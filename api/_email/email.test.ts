@@ -352,7 +352,7 @@ describe("the minute", () => {
     const card: FakeMail = { ...parcel, id: "18a1b2c3d4e5f622", subject: "Your credit card needs attention", body: "Update your card." };
     const google = () => fakeGoogle({ mails: [parcel, card], history: [page([parcel.id, card.id])] }).fetcher;
     const store = await connectedStore();
-    const kept: string[] = [], checked: number[] = [];
+    const kept: string[] = [], checked: number[] = [], ships: string[] = [];
     let broken = true;
     const packages: NonNullable<TickDeps["packages"]> = {
       add: async (p) => {
@@ -360,6 +360,8 @@ describe("the minute", () => {
         kept.push(p.id);
       },
       needsBackfill: async () => false,
+      needsShips: async () => false,
+      ship: async (ms) => void ships.push(...ms.map((m) => m.what)),
       backfill: async () => undefined,
       gap: async () => undefined,
       checked: async (at) => void checked.push(at),
@@ -374,6 +376,11 @@ describe("the minute", () => {
     expect(checked).toEqual([NOW + 60_000]);
     const { state } = await store.load();
     expect(state.seen).toContain(parcel.id);
+    // A shop's shipping mail tells the shelf, and is still sorted like any other mail.
+    const shipped: FakeMail = { ...parcel, id: "18a1b2c3d4e5f623", from: "Amazon.com <shipment-tracking@amazon.com>", subject: "Shipped 1 item: Desk Lamps", body: "Arriving Saturday\nSam - DENVER, CO\nhttps://www.amazon.com/progress-tracker/package?orderId=111-0000000-0000000&shipmentId=AbC123xyz" };
+    await tick(tickDeps(store, { packages, claude: c.call, fetcher: fakeGoogle({ mails: [shipped], history: [page([shipped.id])] }).fetcher, now: NOW + 120_000 }));
+    expect(ships).toEqual(["Desk Lamps"]);
+    expect((await store.load()).state.seen).toContain(shipped.id);
     // The card notice is money mail: it isn't a parcel, and it isn't on the list.
     expect(state.items).toEqual([]);
     expect(JSON.stringify([state, c.requests])).not.toContain("10203040");

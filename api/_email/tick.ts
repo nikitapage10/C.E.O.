@@ -30,14 +30,15 @@ import { monthOf } from "../_world/budget.js";
 import { addSpend, ADVISE_MODEL, budgetPct, canSpend, SORT_MODEL } from "./budget.js";
 import { emailPhotoHash } from "../_relay/photos.js";
 import { automatedMail, onSkipList, preFilter, selfSent, storedMailSkipped, storedNotAction } from "./filter.js";
-import { accessToken, catchUpIds, currentHistoryId, fullBody, headerOf, historySince, HistoryGoneError, INVITE_SUBJECT, lastHistoryId, newInboxIds, ownAddress, readMessage, readMessageRaw, searchIds, threadStarter, threadView, TokenRefusedError, type Fetcher, type OAuthClient, type ThreadMessage } from "./gmail.js";
+import { accessToken, bodyWithLinks, catchUpIds, currentHistoryId, fullBody, headerOf, historySince, HistoryGoneError, INVITE_SUBJECT, lastHistoryId, newInboxIds, ownAddress, readMessage, readMessageRaw, searchIds, threadStarter, threadView, TokenRefusedError, type Fetcher, type OAuthClient, type ThreadMessage } from "./gmail.js";
 import { LOGO_KEEP_MS, LOGOS_PER_TICK, type Logo } from "./logos.js";
 import { itemRuled, keysOf, ruleFor, ruleSends, senderKey } from "./reply.js";
 import { adviseMail, NO_ACTION, oneLine, sortMail, type ClaudeCall } from "./sort.js";
 import { EMAIL_STATUS_VERSION, type EmailStatus } from "./status.js";
 import type { EmailStore } from "./store.js";
 import { isParcelMail, PARCEL_QUERY, readParcelMail } from "../_haven/packageMail.js";
-import type { ParcelMail } from "../_haven/packageShape.js";
+import type { ParcelMail, ShipMail } from "../_haven/packageShape.js";
+import { readShipMail, readShipSubject, SHIP_QUERIES } from "../_haven/shipMail.js";
 import type { MailShelf } from "../_haven/packages.js";
 import { ITEM_KEEP_MS, MAX_ITEMS, MAX_PER_TICK, MAX_SEEN, type EmailItem, type EmailKind, type EmailState } from "./types.js";
 
@@ -75,6 +76,7 @@ export interface TickDeps {
 
 /** Parcel notices read back when the shelf starts, and how old one can be and still ping. */
 const PARCEL_BACKFILL_MAX = 150;
+const SHIP_BACKFILL_MAX = 80;
 const PARCEL_READ_AT_ONCE = 8;
 const PARCEL_PING_MS = 2 * 60 * 60_000;
 
@@ -84,6 +86,15 @@ export function parcelOf(terms: readonly string[], raw: unknown): ParcelMail | n
   if (!mail || !isParcelMail(headerOf(raw, "from"), mail.subject)) return null;
   const body = fullBody(raw);
   return onSkipList(terms, mail, body) ? null : readParcelMail(mail, body);
+}
+
+/** Where a shop's shipping mail says a shipment stands (#1353), or null for any other mail and anything on the skip list. */
+export function shipOf(terms: readonly string[], raw: unknown): ShipMail | null {
+  const mail = readMessage(raw);
+  const from = headerOf(raw, "from");
+  if (!mail || !readShipSubject(from, mail.subject)) return null;
+  const body = fullBody(raw);
+  return onSkipList(terms, mail, body) ? null : readShipMail({ at: mail.at, from, subject: mail.subject }, body, bodyWithLinks(raw));
 }
 
 /** The closing check looks at an open item's thread at most this often (#642)… */
@@ -367,6 +378,9 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
           }
           return null;
         }
+        // A shipping mail tells the shelf what is coming, and is still sorted like any other.
+        const ship = deps.packages ? shipOf(deps.skipTerms ?? [], raw) : null;
+        if (ship) await deps.packages!.ship([ship], deps.now).catch(() => undefined);
         const got = await sortOne(deps, state, raw, await contextFor(raw));
         state = { ...got.state, seen: [...got.state.seen, id].slice(-MAX_SEEN) };
         if (got.claudeFailed) claudeFailed = true;
@@ -375,18 +389,29 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
         return got.item;
       };
 
+      /** Every mail a fixed search finds, read by one rule, oldest first. */
+      const readAll = async <T>(q: string, max: number, rule: (terms: readonly string[], raw: unknown) => T | null): Promise<T[]> => {
+        const ids = await searchIds(deps.fetcher, access, q, max);
+        const out: T[] = [];
+        for (let i = 0; i < ids.length; i += PARCEL_READ_AT_ONCE)
+          for (const raw of await Promise.all(ids.slice(i, i + PARCEL_READ_AT_ONCE).map((id) => readMessageRaw(deps.fetcher, access, id)))) {
+            const got = rule(deps.skipTerms ?? [], raw);
+            if (got !== null) out.push(got);
+          }
+        return out;
+      };
+
       // The package shelf's first look (#1353), and again after a gap: the past month's parcel notices, oldest first.
       if (deps.packages) {
         try {
           if (await deps.packages.needsBackfill()) {
-            const ids = await searchIds(deps.fetcher, access, PARCEL_QUERY, PARCEL_BACKFILL_MAX);
-            const mails: { mail: ParcelMail; quiet: boolean }[] = [];
-            for (let i = 0; i < ids.length; i += PARCEL_READ_AT_ONCE)
-              for (const raw of await Promise.all(ids.slice(i, i + PARCEL_READ_AT_ONCE).map((id) => readMessageRaw(deps.fetcher, access, id)))) {
-                const mail = parcelOf(deps.skipTerms ?? [], raw);
-                if (mail) mails.push({ mail, quiet: deps.now - mail.at > PARCEL_PING_MS });
-              }
-            await deps.packages.backfill(mails, deps.now);
+            const mails = await readAll(PARCEL_QUERY, PARCEL_BACKFILL_MAX, parcelOf);
+            await deps.packages.backfill(mails.map((mail) => ({ mail, quiet: deps.now - mail.at > PARCEL_PING_MS })), deps.now);
+          } else if (await deps.packages.needsShips()) {
+            // A minute of its own: what is on its way, once.
+            const ships: ShipMail[] = [];
+            for (const q of SHIP_QUERIES) ships.push(...(await readAll(q, SHIP_BACKFILL_MAX, shipOf)));
+            await deps.packages.ship(ships, deps.now, true);
           }
         } catch (e) {
           if (e instanceof TokenRefusedError) throw e;

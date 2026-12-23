@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { barsOf, spaced } from "./barcode.ts";
-import { spotText, type ShelfPackage, type ShelfView } from "./packages.ts";
+import { homeDay, spotText, type Inside, type ShelfPackage, type ShelfView, type Trip } from "./packages.ts";
 import "./packages.css";
 
 /**
@@ -55,6 +55,57 @@ export function carriersText(had: readonly ShelfPackage[]): string {
   const n = new Map<string, number>();
   for (const p of had) n.set(p.carrier || "Other", (n.get(p.carrier || "Other") ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} ${k}`).join(", ");
+}
+
+/* ── on the way ── */
+
+const items = (n: number) => (n === 1 ? "1 item" : `${n} items`);
+/** "2 items: Adhesives, Fasteners"; an eBay title stands alone. */
+export const insideText = (i: Inside): string => (!i.what ? items(i.count) : i.count === 1 ? i.what : `${items(i.count)}: ${i.what}`);
+
+const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
+const monthDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+/** When a shipment is due, as the shop's mail put it: "Today, 1:45 PM to 5:45 PM", "Tomorrow", "Saturday", "Jan 4". */
+export function dueText(t: Trip, now: number): string {
+  if (t.stage === "delivered") return `Delivered ${whenText(t.at, now)}`;
+  if (!t.due) return t.stage === "out" ? "Out for delivery" : "No day given";
+  const days = Math.round((Date.parse(t.due) - Date.parse(homeDay(now))) / DAY);
+  const name = (Math.abs(days) < 7 ? weekday : monthDay).format(Date.parse(t.due));
+  if (days < 0) return `Was due ${name}`;
+  return `${days === 0 ? "Today" : days === 1 ? "Tomorrow" : name}${t.hours ? `, ${t.hours}` : ""}`;
+}
+
+/** The list's own line: "3 today, 2 later". */
+export function wayCount(trips: readonly Trip[], now: number): string {
+  const coming = trips.filter((t) => t.stage !== "delivered"), today = coming.filter((t) => t.due === homeDay(now)).length;
+  const later = coming.length - today;
+  return [today && `${today} today`, later && `${later} ${today ? "later" : "coming"}`, !coming.length && "delivered elsewhere"].filter(Boolean).join(", ");
+}
+
+/** What the shops' mail says is coming. Each has its own rail: shipped, out for delivery, here. */
+export function OnWay({ trips, now, open }: { trips: readonly Trip[]; now: number; open: boolean }) {
+  if (!trips.length) return null;
+  return (
+    <details className="pk-had pk-way" open={open || undefined}>
+      <summary>
+        On the way <small>{wayCount(trips, now)}</small>
+      </summary>
+      <ul>
+        {trips.map((t) => (
+          <li key={t.key}>
+            <span className="pk-wayIn" data-stage={t.stage}>
+              <Private>{t.what || `${t.shop} order`}</Private>
+              <small>
+                {dueText(t, now)}
+                {t.stage === "delivered" ? ", but no locker notice came. Try the mailbox or the front desk." : ` · ${t.shop}${t.count > 1 ? `, ${items(t.count)}` : ""}`}
+              </small>
+              <i className="pk-rail" role="img" aria-label={t.stage === "out" ? "Out for delivery" : t.stage === "shipped" ? "Shipped" : "Delivered"} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }
 
 /** What the page can say about pickups, in one line. */

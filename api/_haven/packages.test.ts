@@ -410,3 +410,25 @@ describe("the endpoint", () => {
     expect(await w.vault.read("parcel-account")).toBeNull();
   });
 });
+
+describe("what is on its way", () => {
+  it("is read once, sealed, sent to the page, and told to Skippy as counts and days only", async () => {
+    const blob = fakeBlob(), store = new ShelfStore(blob, sealKey(SECRET, "packages")!);
+    const shelf = mailShelf(store, async () => 1);
+    expect(await shelf.needsShips()).toBe(true);
+    const trip = { key: "a", shop: "Amazon" as const, stage: "out" as const, count: 1, what: "Desk Lamps", due: "2026-11-10", hours: "", at: T0 };
+    await shelf.ship([trip], T0, true);
+    expect(await shelf.needsShips()).toBe(false);
+    expect(await new Response((await blob.get(SHELF_PATH))!.stream).text()).not.toContain("Lamps");
+    const s = await store.read();
+    expect(viewOf(s, T0).onWay).toEqual([trip]);
+    expect(shelfText(s, T0)).toContain("1, 1 of them due today");
+    expect(shelfText(s, T0)).not.toContain("Lamps");
+    // Its locker notice and the shop's own word meet on the package, whichever comes first.
+    await shelf.ship([{ ...trip, stage: "delivered", at: T0 + MINUTE }], T0 + MINUTE);
+    await shelf.add(mail(T0));
+    expect(viewOf(await store.read(), T0 + 2 * HOUR)).toMatchObject({ onWay: [], packages: [{ inside: { count: 1, what: "Desk Lamps" } }] });
+    await shelf.gap();
+    expect(await shelf.needsShips()).toBe(true);
+  });
+});

@@ -34,11 +34,9 @@
   margin: -40px 0 -44px;
 }
 .pk-3d {
-  position: absolute;
-  right: 16px;
-  bottom: 46px;
+  flex: none;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 14px;
   border: 1px solid rgb(244 245 246 / 0.34);
   border-radius: 6px;
   background: rgb(32 35 39 / 0.82);
@@ -62,9 +60,9 @@
   user-select: none;
   -webkit-user-select: none;
 }
-/* The locker clear of the button under it. */
+/* The locker clear of the words under it. */
 .pcl[data-spot] {
-  inset: 16px 0 88px;
+  inset: 10px 0 70px;
 }
 .pcl-place {
   position: absolute;
@@ -282,10 +280,6 @@
   }
   .pcl[data-spot] {
     right: 60px;
-  }
-  .pk-3d {
-    right: 84px;
-    bottom: 24px;
   }
   .pcl-place[data-of="lobby"] {
     width: 100%;

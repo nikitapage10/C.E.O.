@@ -77,7 +77,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   or its phone view means `node scripts/package-stills.mjs`, and one to a drawn surface (`packageSheets.ts`) `node scripts/haven-surfaces.mjs pk-`.
   `join` makes one mesh a material of everything still (356 draws to 83), a frame where nothing moved isn't drawn, and the open locker's
   light is one that is always there: a light more or less, or a shadow type three.js has dropped, compiles every shader twice. **Never say a package is still there without proof:** a
-  mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
+  mail only proves it arrived, so a ping asks. What is on the way, and what is probably in a parcel, comes from the shops' own mail by rule
+  (`shipMail.ts`), so he types nothing (his ask: as much automated as possible): name a parcel only when one parcel fits, and say "probably". Nothing on the light picture may cover
+  the label's code. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
 - **Monkey Bars** (#1379, `/train`) **is the Gym** (#1382): the Haven's Gym button and `/haven/gym` open it (`route.ts`, the static config),
   and there is no Gym page. It is the workout app, plain modules in `apps/world/public/train/` with its own look, on purpose
   outside the Desk's bundle so a guest's phone loads only it. The workout two people share is one place in time kept by the server

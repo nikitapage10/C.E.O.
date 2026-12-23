@@ -1,4 +1,4 @@
-import type { AccountStatus, Cleared, Spot } from "../../../api/_haven/packageShape.ts";
+import type { AccountStatus, Cleared, Inside, Spot, Trip } from "../../../api/_haven/packageShape.ts";
 
 export * from "../../../api/_haven/packageShape.ts";
 
@@ -23,10 +23,14 @@ export interface ShelfPackage {
   fee: number | null;
   cleared: Cleared | null;
   seenAt: number | null;
+  /** What is probably in it, from the shop's delivery mail of the same time. */
+  inside?: Inside;
 }
 
 export interface ShelfView {
   packages: ShelfPackage[];
+  /** What the shops' own mail says is coming, the soonest first. */
+  onWay: Trip[];
   account: AccountStatus;
   /** The past month of parcel mail has been read. */
   ready: boolean;
@@ -34,7 +38,7 @@ export interface ShelfView {
 
 export type ShelfLoad = { state: "idle" } | { state: "ready"; view: ShelfView } | { state: "out" } | { state: "off" } | { state: "failed" };
 
-const viewOf = (got: unknown): ShelfView | null => (got && typeof got === "object" && Array.isArray((got as ShelfView).packages) && (got as ShelfView).account ? (got as ShelfView) : null);
+const viewOf = (got: unknown): ShelfView | null => (got && typeof got === "object" && Array.isArray((got as ShelfView).packages) && (got as ShelfView).account ? { ...(got as ShelfView), onWay: (got as Partial<ShelfView>).onWay ?? [] } : null);
 
 export async function loadPackages(f: typeof fetch = fetch): Promise<ShelfLoad> {
   try {

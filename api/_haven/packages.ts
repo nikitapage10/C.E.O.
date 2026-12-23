@@ -30,6 +30,7 @@ import { HomeVault, homeKey } from "./devices/vault.js";
 import { updateJson, readJson } from "./json.js";
 import {
   addMail,
+  addShip,
   ASK_BEFORE_MS,
   byFee,
   clearQuiet,
@@ -42,7 +43,11 @@ import {
   OPENED_ASK_MS,
   prune,
   foundOf,
+  homeDay,
+  nameInside,
   nextReminder,
+  onWay,
+  pruneTrips,
   REMINDER_LATE_MS,
   settleAccount,
   spotText,
@@ -50,6 +55,7 @@ import {
   type Package,
   type ParcelMail,
   type Shelf,
+  type ShipMail,
 } from "./packageShape.js";
 import { AccountRefused, readAccount, signIn, type Fetch, type StoredAccount } from "./parcelAccount.js";
 
@@ -136,6 +142,10 @@ export interface MailShelf {
   backfill(mails: readonly { mail: ParcelMail; quiet: boolean }[], now: number): Promise<void>;
   /** Everything in the mailbox up to now has been read: missing reminders count, new arrivals ping. */
   checked(now: number): Promise<void>;
+  /** Whether the shops' recent shipping mail still has to be read once. */
+  needsShips(): Promise<boolean>;
+  /** What the shops say is on its way or has come. `first` marks that one read done. */
+  ship(mails: readonly ShipMail[], now: number, first?: boolean): Promise<void>;
   /** Some of Gmail's history was lost: the month is read again. */
   gap(): Promise<void>;
 }
@@ -153,10 +163,17 @@ export function mailShelf(store: ShelfStore, ping: (text: PingText) => Promise<n
       });
     },
     add: async (mail, quiet = false) => {
-      await store.update((s) => ({ ...s, packages: addMail(s.packages, mail, newId(), quiet) }));
+      await store.update((s) => ({ ...s, packages: nameInside(addMail(s.packages, mail, newId(), quiet), s.trips ?? []) }));
+    },
+    needsShips: async () => !(await store.read()).shipped,
+    ship: async (mails, now, first = false) => {
+      await store.update((s) => {
+        const trips = [...mails].sort((a, b) => a.at - b.at).reduce(addShip, s.trips ?? []);
+        return { ...s, packages: nameInside(s.packages, trips), trips: pruneTrips(trips, now), ...(first && { shipped: true }) };
+      });
     },
     gap: async () => {
-      await store.update((s) => (s.backfilled ? { ...s, backfilled: false } : null));
+      await store.update((s) => (s.backfilled || s.shipped ? { ...s, backfilled: false, shipped: false } : null));
     },
     checked: async (now) => {
       let fresh = 0;
@@ -254,16 +271,27 @@ export async function runShelfTick(ping: (text: PingText) => Promise<number>, en
 const KNOWN = /^(amazon|usps|ups|fedex|dhl|ontrac|lasership|doordash|walmart|target)\b/i;
 const mt = (at: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", weekday: "short", hour: "numeric", minute: "2-digit" }).format(at);
 
+/** What is on its way, as counts and days: what is in it stays on the page. */
+function comingText(shelf: Shelf, now: number): string[] {
+  const trips = onWay(shelf, now).filter((t) => t.stage !== "delivered");
+  if (!trips.length) return [];
+  const today = homeDay(now);
+  const due = trips.filter((t) => t.due === today).length;
+  const dated = [...new Set(trips.map((t) => t.due).filter((d): d is string => d !== null && d > today))].sort();
+  return [`On the way by the shops' own emails: ${trips.length}, ${due} of them due today${dated.length ? `; the next day after that is ${dated[0]}` : ""}.`];
+}
+
 export function shelfText(shelf: Shelf, now: number): string {
   const open = waiting(shelf).sort(byFee);
-  if (!open.length) return "No packages are waiting.";
+  const coming = comingText(shelf, now);
+  if (!open.length) return ["No packages are waiting.", ...coming].join("\n");
   const lines = open.map((p) => {
     const left = feeAt(p) - now;
     const carrier = KNOWN.exec(p.carrier)?.[0];
     return `- ${p.kiosk ? `Kiosk ${p.kiosk}, ` : ""}${spotText(p.spot).toLowerCase()}${carrier ? `, ${carrier}` : ""}, delivered ${mt(p.deliveredAt)}; ${left > 0 ? `free until ${mt(feeAt(p))}` : "past its free pickup"}`;
   });
   const sure = shelf.account.state === "ok" && shelf.account.okAt !== null && now - shelf.account.okAt < HOUR;
-  return [`${open.length} package${open.length === 1 ? "" : "s"} on the shelf${sure ? ", checked with the parcel account" : " (not confirmed: he may have picked them up already)"}:`, ...lines, "The pickup codes are on the Haven's Packages page; never read them out."].join("\n");
+  return [`${open.length} package${open.length === 1 ? "" : "s"} on the shelf${sure ? ", checked with the parcel account" : " (not confirmed: he may have picked them up already)"}:`, ...lines, "The pickup codes are on the Haven's Packages page; never read them out.", ...coming].join("\n");
 }
 
 export async function markPicked(store: ShelfStore, ids: readonly string[] | "all", now: number): Promise<number> {
@@ -290,12 +318,12 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 }
 
-/** What the page gets: the waiting ones with their codes, and thirty days of the ones he has. */
+/** What the page gets: the waiting ones with their codes, thirty days of the ones he has, and what is on its way. */
 export function viewOf(s: Shelf, now: number) {
   const packages = s.packages
     .filter((p) => !p.cleared || now - p.cleared.at < HISTORY_MS)
-    .map((p) => ({ id: p.id, kiosk: p.kiosk, spot: p.spot, code: p.cleared ? null : p.code, undo: Boolean(p.cleared && p.code), carrier: p.carrier, deliveredAt: p.deliveredAt, freeDays: p.freeDays, fee: p.fee, cleared: p.cleared, seenAt: p.seenAt }));
-  return { packages, account: s.account, ready: s.backfilled };
+    .map((p) => ({ id: p.id, kiosk: p.kiosk, spot: p.spot, code: p.cleared ? null : p.code, undo: Boolean(p.cleared && p.code), carrier: p.carrier, deliveredAt: p.deliveredAt, freeDays: p.freeDays, fee: p.fee, cleared: p.cleared, seenAt: p.seenAt, ...(p.inside && { inside: p.inside }) }));
+  return { packages, onWay: onWay(s, now), account: s.account, ready: s.backfilled };
 }
 export type ShelfView = ReturnType<typeof viewOf>;
 

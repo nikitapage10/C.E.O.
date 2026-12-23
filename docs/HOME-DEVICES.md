@@ -961,6 +961,13 @@ controls. With no plan it is a plain floor that says why, and the rooms are chip
   refused sign-in forgets the login, so it never locks him out.
 - **History.** The page lists the last 30 days. The first run reads 31 days of parcel mail in one go; the account then gives the
   real pickup times, and adds a parcel no mail told of with its times only.
+- **On the way.** Amazon's and eBay's own shipping mail (`api/_haven/shipMail.ts`: exact senders and subjects, by rule, no model)
+  says what is coming, how far it is and when it is due. The mail still goes to Relay like any other. The first run reads ten
+  days of it once, and the month's delivery mail. Only a hash of the shop's number is kept; a shipment to another town is left out.
+  It moves forward only, and drops off after 12 quiet days, or 2 once it was out or delivered.
+- **Probably inside.** A shop's "delivered" mail from 15 minutes before to an hour after a locker notice, with the same kind
+  of carrier, names what is in that parcel. If it could be either of two parcels it names neither. A delivery with no notice to match
+  after an hour is listed as "no locker notice came".
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
 - **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.

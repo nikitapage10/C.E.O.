@@ -63,7 +63,7 @@
 .pk-head {
   position: absolute;
   inset: 0 0 auto;
-  padding: 16px 20px 40px;
+  padding: 10px 20px 40px;
   background: linear-gradient(to top, rgb(32 35 39 / 0), rgb(32 35 39 / 0.9) 48px);
   pointer-events: none;
 }
@@ -76,6 +76,13 @@
   text-wrap: balance;
   text-shadow: 0 2px 24px rgb(20 22 25 / 0.7);
   pointer-events: none;
+}
+.pk-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
 }
 .pk-tabs {
   display: flex;
@@ -273,6 +280,61 @@
 .pk-had .pk-link {
   flex: none;
 }
+/* ── on the way: each shipment's name, when, and how far along its rail it is ── */
+.pk-inside {
+  margin-top: 6px !important;
+  text-wrap: pretty;
+}
+.pk-way + .pk-had {
+  margin-top: 0;
+}
+.pk-way[open] {
+  padding-bottom: 12px;
+}
+.pk-way li {
+  border-top: 0;
+}
+.pk-wayIn {
+  flex: 1;
+  min-width: 0;
+}
+.pk-rail {
+  --at: 34%;
+  position: relative;
+  display: block;
+  height: 2px;
+  margin: 10px 5px 4px 0;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--ink) var(--at), rgb(244 245 246 / 0.18) var(--at));
+}
+.pk-rail::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: calc(var(--at) - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #c79a68;
+}
+[data-stage="out"] .pk-rail {
+  --at: 76%;
+}
+[data-stage="delivered"] .pk-rail {
+  --at: 100%;
+}
+.pk-way[open] .pk-rail {
+  transform-origin: left;
+  animation: pk-rail 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+@keyframes pk-rail {
+  from {
+    clip-path: inset(-6px 100% -6px 0);
+  }
+  to {
+    clip-path: inset(-6px -6px -6px 0);
+  }
+}
 .pk-acct {
   margin-top: 12px;
   padding-top: 12px;
@@ -331,6 +393,12 @@
   border: 0;
   background: none;
   cursor: pointer;
+}
+/* On a phone the way to the lobby shares the title's line. */
+@media (max-width: 760px) {
+  .pk h2 {
+    font-size: 22px;
+  }
 }
 /* On a phone the pass opens between the Desk's two bars, so its way out sits under the top one. */
 @media (max-width: 760px) {
@@ -465,7 +533,8 @@
   .pk-btn {
     transition: none;
   }
-  .pk-kCode {
+  .pk-kCode,
+  .pk-way[open] .pk-rail {
     animation: none;
   }
 }

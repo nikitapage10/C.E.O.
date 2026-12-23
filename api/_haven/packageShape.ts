@@ -73,6 +73,98 @@ export interface Package {
   asked: boolean;
   feePinged: boolean;
   openedAt: number | null;
+  /** What a shop's own delivery mail says came at that time (nameInside). An inference, worded as one. */
+  inside?: Inside;
+}
+
+/* ── on the way ── */
+
+/** Every day here is a day at home, wherever he reads it. */
+export const HOME_ZONE = "America/Denver";
+const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: HOME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+/** "2026-12-24", the day it is at home. */
+export const homeDay = (at: number): string => DAY_FORMAT.format(at);
+
+export type Stage = "shipped" | "out" | "delivered";
+const STAGES: readonly Stage[] = ["shipped", "out", "delivered"];
+export interface Inside {
+  count: number;
+  what: string;
+}
+
+/** One shipment on its way, as the shop's last mail about it left it (./shipMail.ts). */
+export interface Trip {
+  /** A hash of the shop's own number for it. */
+  key: string;
+  shop: "Amazon" | "eBay";
+  stage: Stage;
+  count: number;
+  /** The shop's words for it: Amazon's categories, eBay's title cut short. "" when it gave none. */
+  what: string;
+  /** The day it is due (homeDay), and the hours when the mail gave them. */
+  due: string | null;
+  hours: string;
+  /** When the last mail about it came. */
+  at: number;
+}
+export type ShipMail = Trip;
+
+export const MAX_TRIPS = 120;
+/** A shipment nobody has said a word about for this long is dropped: 12 days, 2 once it was out or has come. */
+const QUIET_TRIP_MS: Readonly<Record<Stage, number>> = { shipped: 12 * DAY, out: 2 * DAY, delivered: 2 * DAY };
+/** A shop says "delivered" from a few minutes before the locker's own notice to about an hour after it. */
+const SHOP_BEFORE_MS = 15 * MINUTE;
+const SHOP_AFTER_MS = HOUR;
+
+/** One shipping mail onto the list: a shipment only ever moves forward, whatever order its mail is read in. */
+export function addShip(trips: readonly Trip[], m: ShipMail): Trip[] {
+  const was = trips.find((t) => t.key === m.key);
+  if (!was) return [...trips, m];
+  if (STAGES.indexOf(m.stage) < STAGES.indexOf(was.stage)) return [...trips];
+  return trips.map((t) => (t === was ? { ...m, what: m.what || t.what, due: m.due ?? t.due, hours: m.hours || (m.due === t.due ? t.hours : ""), at: Math.max(m.at, t.at) } : t));
+}
+
+export const pruneTrips = (trips: readonly Trip[], now: number): Trip[] =>
+  trips.filter((t) => now - t.at < QUIET_TRIP_MS[t.stage]).sort((a, b) => a.at - b.at).slice(-MAX_TRIPS);
+
+/** The parcels in the lockers that a delivered shipment could be: the right carrier, at about that time. */
+function couldBe<P extends Pick<Package, "deliveredAt" | "carrier">>(t: Trip, packages: readonly P[]): P[] {
+  return packages.filter((p) => {
+    const after = t.at - p.deliveredAt;
+    return p.carrier !== "" && /amazon/i.test(p.carrier) === (t.shop === "Amazon") && after >= -SHOP_BEFORE_MS && after <= SHOP_AFTER_MS;
+  });
+}
+
+/**
+ * Says what is probably in a parcel, from the shop's delivery mail of the same time. One locker notice can cover a whole
+ * drop, so several shipments may name one parcel; a shipment that could be in either of two names neither.
+ */
+export function nameInside(packages: readonly Package[], trips: readonly Trip[]): Package[] {
+  const by = new Map<Package, Trip[]>();
+  const unsure = new Set<Package>();
+  for (const t of trips) {
+    if (t.stage !== "delivered") continue;
+    const hits = couldBe(t, packages);
+    if (hits.length === 1) by.set(hits[0]!, [...(by.get(hits[0]!) ?? []), t]);
+    else hits.forEach((p) => unsure.add(p));
+  }
+  return packages.map((p) => {
+    if (unsure.has(p)) {
+      const { inside: _, ...rest } = p;
+      return rest;
+    }
+    const got = by.get(p);
+    if (!got) return p;
+    const names = [...new Set(got.flatMap((t) => (t.shop === "Amazon" ? t.what.split(", ").map((w) => w.replace(/^and more$/i, "")) : [t.what])).filter(Boolean))];
+    return { ...p, inside: { count: got.reduce((n, t) => n + t.count, 0), what: names.length > 4 ? `${names.slice(0, 4).join(", ")} and more` : names.join(", ") } };
+  });
+}
+
+/** What the page lists: what is still coming, and what a shop says came with no locker notice to match. */
+export function onWay(s: Pick<Shelf, "packages" | "trips">, now: number): Trip[] {
+  return pruneTrips(s.trips ?? [], now)
+    .filter((t) => t.stage !== "delivered" || (now - t.at > SHOP_AFTER_MS && !couldBe(t, s.packages).length))
+    .sort((a, b) => STAGES.indexOf(b.stage) - STAGES.indexOf(a.stage) || (a.due ?? "9").localeCompare(b.due ?? "9") || a.at - b.at);
 }
 
 export type AccountState = "none" | "ok" | "failing" | "refused";
@@ -95,6 +187,9 @@ export interface Shelf {
   /** The month's parcel mail was read once, and the account's own list then filled in what it knew better. */
   history?: boolean;
   filled?: boolean;
+  /** Shipments on their way, and whether the shops' recent mail was read once to start the list. */
+  trips?: Trip[];
+  shipped?: boolean;
 }
 
 export const emptyShelf = (): Shelf => ({ v: 1, packages: [], backfilled: false, mailAt: null, account: { state: "none", checkedAt: null, okAt: null } });

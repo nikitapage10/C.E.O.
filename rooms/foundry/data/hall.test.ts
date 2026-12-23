@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Change, Crate, FoundryData } from "../../../apps/world/src/foundry.ts";
+import type { Change, Crate, FoundryData, Landing } from "../../../apps/world/src/foundry.ts";
 import type { HallRead, HallThread } from "../../../api/_foundry/line.ts";
-import { hallJobs, inOrder, LEFT_MS, modelWords, nameOf, progressAt, QUIET_MS, replay, stationAt } from "./hall.ts";
+import { hallJobs, inOrder, LEFT_MS, modelWords, nameOf, progressAt, QUIET_MS, replay, SETTLE_MS, stationAt } from "./hall.ts";
 
 /** Where each job stands in the factory hall (#1372). Every job, title and figure is made up. */
 
@@ -9,6 +9,7 @@ const NOW = Date.parse("2026-12-23T12:00:00Z"), HOUR = 3_600_000;
 const crate = (number: number, o: Partial<Crate> = {}): Crate => ({ number, title: `Haven: job number ${number}`, kind: "build", state: "working", rung: null, url: `https://github.com/x/issues/${number}`, updatedAt: NOW - HOUR, createdAt: NOW - 5 * HOUR, pitch: "", size: "small", revising: false, builder: "tessellate", ...o });
 const ship = (number: number, at: number): Change => ({ key: `i${number}`, at, title: `Relay: shipped ${number}`, kind: "build", issue: { number, url: "" }, landed: null, by: null, short: "", approval: "none", origin: "chat" });
 const data = (crates: Crate[]) => ({ crates, prs: [], branches: [], timings: [] }) as unknown as FoundryData;
+const land = (when: number, o: Partial<Landing> = {}): Landing => ({ sha: "abc1234", url: "", at: when, issues: [3], thread: null, ...o });
 const thread = (id: string, o: Partial<HallThread> = {}): HallThread => ({ id, title: `Thread ${id}`, state: "working", steps: [{ s: "done", t: "Read it" }, { s: "now", t: "Build it" }, { s: "todo", t: "Paint it" }, { s: "todo", t: "Ship it" }], log: [], issue: null, model: "claude-opus-5-6", usd: 3, usdAt: NOW, tokens: 9, started: NOW - 3 * HOUR, at: NOW - 60_000, ...o });
 const read = (...threads: HallThread[]): HallRead => ({ threads, days: [], usageAt: NOW });
 const at = (jobs: ReturnType<typeof hallJobs>["jobs"], id: string) => jobs.find((j) => j.id === id);
@@ -52,12 +53,52 @@ describe("which station a job stands at", () => {
     expect(done[0]!.steps).toHaveLength(4);
   });
 
-  it("goes quiet when nobody has said anything for a while, and leaves the belt after a week", () => {
-    const quiet = hallJobs(data([crate(3, { updatedAt: NOW - QUIET_MS - 1 })]), [], [], [], null, NOW);
-    expect(at(quiet.jobs, "i3")!.on).toBe(false);
-    const left = hallJobs(data([crate(3, { updatedAt: NOW - LEFT_MS - 1 })]), [], [], [], null, NOW);
-    expect(left.jobs).toEqual([]);
-    expect(left.left.map((c) => c.number)).toEqual([3]);
+  it("takes silent work off the belt, whatever its label or its last checklist says", () => {
+    const old = NOW - QUIET_MS - 1;
+    const label = hallJobs(data([crate(3, { updatedAt: old })]), [], [], [], null, NOW);
+    expect(label.jobs).toEqual([]);
+    expect(label.left.map((c) => c.number)).toEqual([3]);
+    expect(hallJobs(data([]), [], [], [], read(thread("aaaaaaaa1", { at: old })), NOW).jobs).toEqual([]);
+    // One asked for and not started waits its turn for a week.
+    const asked = (updatedAt: number) => hallJobs(data([crate(4, { state: "queued", updatedAt })]), [], [], [], null, NOW);
+    expect(at(asked(old).jobs, "i4")!.stage).toBe(0);
+    expect(asked(NOW - LEFT_MS - 1).left).toHaveLength(1);
+  });
+
+  it("keeps what waits for Nikita, however long it has been quiet, and never at Building once its steps are done", () => {
+    const steps = [{ s: "done" as const, t: "Read it" }, { s: "done" as const, t: "Build it" }];
+    const { jobs } = hallJobs(data([]), [], [], [], read(thread("aaaaaaaa1", { state: "waiting", steps, at: NOW - 9 * HOUR })), NOW);
+    expect(at(jobs, "taaaaaaaa1")).toMatchObject({ stage: 3, on: false, needs: "Waiting for you" });
+  });
+
+  it("moves a job to Live when its work is on main and nothing was said since, with no pull request or label", () => {
+    const go = (landedAt: number, o: Partial<HallThread> | null, l: Partial<Landing> = {}) => hallJobs({ ...data([crate(3)]), landings: [land(landedAt, l)] }, [], [], [], o ? read(thread("bbbbbbbb2", { issue: 3, ...o })) : null, NOW);
+    expect(at(go(NOW - HOUR, null).jobs, "i3")).toMatchObject({ stage: 4, on: false, landed: { sha: "abc1234" } });
+    expect(go(NOW - HOUR, null).live).toBe(1);
+    // The commit names no issue, only its thread.
+    expect(at(go(NOW - HOUR, { at: NOW - 2 * HOUR }, { issues: [], thread: "bbbbbbbb2" }).jobs, "i3")!.stage).toBe(4);
+    // Still talking after the push, or only just pushed: it is being built.
+    expect(at(go(NOW - HOUR, { at: NOW - 60_000 }).jobs, "i3")!.stage).toBe(2);
+    expect(at(go(NOW - SETTLE_MS / 2, { at: NOW - HOUR }).jobs, "i3")!.stage).toBe(2);
+    // Every step ticked is its own word that it is finished.
+    expect(at(go(NOW - 120_000, { at: NOW - 60_000, steps: [{ s: "done", t: "Ship it" }] }).jobs, "i3")!.stage).toBe(4);
+    expect(at(go(NOW - HOUR, { state: "waiting" }).jobs, "i3")).toMatchObject({ stage: 2, needs: "Waiting for you" });
+  });
+
+  it("doesn't call a queued issue shipped because a commit mentions it", () => {
+    expect(at(hallJobs({ ...data([crate(3, { state: "queued" })]), landings: [land(NOW - HOUR)] }, [], [], [], null, NOW).jobs, "i3")!.stage).toBe(0);
+  });
+
+  it("puts a finished thread with no issue on the shelf when it pushed something, and lets it go when it didn't", () => {
+    const r = read(thread("aaaaaaaa1", { state: "done" }));
+    expect(at(hallJobs({ ...data([]), landings: [land(NOW - HOUR, { issues: [], thread: "aaaaaaaa1" })] }, [], [], [], r, NOW).jobs, "taaaaaaaa1")!.stage).toBe(4);
+    expect(hallJobs(data([]), [], [], [], r, NOW).jobs).toEqual([]);
+  });
+
+  it("shows the next round of a thread whose issue has shipped, until that round is done", () => {
+    const go = (o: Partial<HallThread>) => hallJobs(data([]), [ship(4, NOW - 5 * HOUR)], [], [], read(thread("aaaaaaaa1", { issue: 4, ...o })), NOW).jobs.map((j) => [j.id, j.stage]);
+    expect(go({})).toEqual([["i4", 4], ["taaaaaaaa1", 1]]);
+    expect(go({ state: "done" })).toEqual([["i4", 4]]);
   });
 
   it("says nothing about usage it doesn't know", () => {

@@ -191,13 +191,23 @@ working on it"). `rooms/foundry/data/hall.ts` decides where each job stands, fro
 | Asked | An idea waiting for a pick, or an issue nobody works on yet |
 | Designing | A thread with no issue, in the first half of its steps |
 | Building | An issue in hand or whose thread has started, or a thread with no issue past half its steps |
-| Checking | A pull request open, or a thread in the second half of its steps on one that checks or ships |
-| Live | Shipped in the last day (at least the newest nine stand on the shelf) |
+| Checking | A pull request open, a thread in the second half of its steps on one that checks or ships, or one with every step done that waits for Nikita |
+| Live | Shipped in the last day (at least the newest nine stand on the shelf): by its label, or because its work is on `main` |
 
 A job is solid as far as its own steps are done; with no steps sent, as far as GitHub's milestones say ("Build progress").
-Light pours to it from the wall of computers, thicker the more it has used, gold for Opus and violet for Fable. An open job
-with no word for a week leaves the belt and is listed under Asked as left open. Nothing in the hall is made up: what isn't
+Light pours to it from the wall of computers, thicker the more it has used, gold for Opus and violet for Fable. Nothing in the hall is made up: what isn't
 known isn't shown.
+
+**The belt corrects itself (Nikita, 2026-12-23: "it shows things still building").** Most work is pushed straight to `main`
+with no pull request, and a thread may stop without saying it is done, so neither a label nor an old checklist is taken as
+proof that anyone is building:
+
+- What landed on `main` counts. A commit belongs to a job when it names the issue (`#12`) or carries the thread's
+  `Claude-Session` line. With nothing said for half an hour after it (or every step ticked), the job is Live.
+- Two hours with no word (no checklist, no commit, nothing on the issue) and it leaves the belt; an issue is then listed
+  under Asked as left open. What waits for Nikita stays a week, and so does an issue nobody has started.
+- Every hour `foundry-tidy.yml` closes, as `foundry:shipped`, each `foundry:working` issue whose work is on `main` and that
+  has been quiet for six hours (`scripts/foundry-tidy-lib.mjs`). Reopen it and put the label back if there is more to do.
 
 Working parts, all tied to a real job: a pair of robot arms and a parts cart for each job someone is on at Building, a
 scanner walking what is at Checking (it stands clear of the job you open), and a drone that carries a job from the end of

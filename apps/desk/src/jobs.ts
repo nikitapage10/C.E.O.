@@ -23,6 +23,7 @@ export const JOBS: JobDef[] = [
   { file: "world-step.yml", name: "World step", when: "hourly at :05", cron: "5 * * * *" },
   { file: "desk-pings.yml", name: "Desk pings", when: "on each Foundry label change, and hourly", cron: "2 * * * *", events: true },
   { file: "live-watch.yml", name: "Live watch", when: "hourly at :23", cron: "23 * * * *" },
+  { file: "foundry-tidy.yml", name: "Foundry tidy-up", when: "hourly at :38", cron: "38 * * * *" },
   { file: "codeql.yml", name: "CodeQL scan", when: "Mondays, 04:29 UTC", cron: "29 4 * * 1" },
   { file: "scorecard.yml", name: "Scorecard", when: "Mondays, 05:41 UTC", cron: "41 5 * * 1" },
   { file: "security-alerts.yml", name: "Security alert counts", when: "every two hours at :41", cron: "41 */2 * * *" },

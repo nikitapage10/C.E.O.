@@ -189,8 +189,8 @@ working on it"). `rooms/foundry/data/hall.ts` decides where each job stands, fro
 | Station | What stands there |
 | --- | --- |
 | Asked | An idea waiting for a pick, or an issue nobody works on yet |
-| Designing | A thread at work with no issue yet |
-| Building | An issue in hand, or one whose thread has started |
+| Designing | A thread with no issue, in the first half of its steps |
+| Building | An issue in hand or whose thread has started, or a thread with no issue past half its steps |
 | Checking | A pull request open, or a thread in the second half of its steps on one that checks or ships |
 | Live | Shipped in the last day (at least the newest nine stand on the shelf) |
 

@@ -65,7 +65,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   parcel account is read twice a day at most, plus once when it settles a question (Nikita: a "low pull").
   Each waiting parcel comes out of
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
-  the drawing, never in the stored plan. **Never say a package is still there without proof:** a
+  the drawing, never in the stored plan. On a phone the page opens on a light locker and parcel (`Parcel.tsx`, no three.js) and
+  loads the 3D only for "See the lobby": he likes the animation, it took too long to load (2026-12-23). **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
 - **The device pages** (#1369; Nikita, 2026-12-23: the old ones were "super basic", the pages "shouldn't all just look the
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of

@@ -117,6 +117,12 @@ export const offeredOf = (places: readonly Place[], today: string): Place[] => {
   const d = (p: Place) => p.when?.d ?? p.offer?.from ?? "", ahead = (p: Place) => (p.when?.d ?? p.offer?.to ?? "") >= today;
   return places.filter((p) => p.from).sort((a, b) => +ahead(b) - +ahead(a) || (ahead(a) ? d(a).localeCompare(d(b)) : d(b).localeCompare(d(a))) || a.n.localeCompare(b.n));
 };
+/** A suggestion he said yes to. What he had there on a day gone by is a visit, so the fog clears round it. */
+export function keptOf(p: Place, today: string): Place {
+  const { from: _f, offer: _o, ...own } = p;
+  const d = p.when?.d;
+  return d && d < today && !p.been.includes(d) ? { ...own, been: [...p.been, d].sort() } : own;
+}
 export const memoriesOf = (items: Items): Memory[] =>
   each(items, "memory", (id, v) => {
     const n = text(v.n, 90), at = spotOf(v);

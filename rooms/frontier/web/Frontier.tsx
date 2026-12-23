@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { dayKey, finishTodo, itemNow, navigateTo, newId, put, undoTodo, useFrontierFeed } from "@ceo/desk/frontier/feed.ts";
+import { dayKey, finishTodo, itemNow, navigateTo, newId, put, shortDate, undoTodo, useFrontierFeed } from "@ceo/desk/frontier/feed.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { sunAt } from "@ceo/engine/web/home/daylight.ts";
 import { useLite } from "@ceo/engine/web/lite.ts";
@@ -11,7 +11,7 @@ import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
 import { drive, endDrives, joined, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
 import { MemoriesPanel, MemoryCard, NextUp, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
-import { colorOf, facing, HOME_COLOR, HOME_ID, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
+import { colorOf, facing, HOME_COLOR, HOME_ID, keptOf, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
 
@@ -449,17 +449,24 @@ export function Frontier() {
   };
   /** A suggestion becomes his. A trip joins the ones on Home and ends on the map here; its new id comes back. One Undo takes it all back. */
   const keep = (p: Place): string | undefined => {
-    const { from: _f, offer, ...own } = p;
+    const { offer } = p;
     if (!offer) {
-      save(own, `${p.n} is yours`);
+      const own = keptOf(p, today), went = own.been.length > p.been.length;
+      save(own, `${p.n} is yours${went ? `, with your visit on ${shortDate(p.when!.d)}` : ""}`);
       world.current?.built(p);
       return undefined;
     }
+    const { from: _f, offer: _o, ...own } = p;
     const id = newId(), was = itemNow(`place:${p.id}`);
-    put(`trip:${id}`, { n: offer.n, st: "Booked", from: offer.from, to: offer.to, o: Date.now() });
+    put(`trip:${id}`, { n: offer.n, st: offer.to < today ? "Past" : "Booked", from: offer.from, to: offer.to, o: Date.now() });
     put(`place:${p.id}`, placeValue({ ...own, n: offer.n, trip: id }));
     setToast({ text: `${offer.n} is one of your trips`, undo: () => (put(`trip:${id}`, null), put(`place:${p.id}`, was)) });
     return id;
+  };
+  const keepAll = (list: Place[]) => {
+    const was = list.map((p) => [`place:${p.id}`, itemNow(`place:${p.id}`)] as const);
+    for (const p of list) put(`place:${p.id}`, placeValue(keptOf(p, today)));
+    setToast({ text: `${list.length} places are yours`, undo: () => was.forEach(([k, v]) => put(k, v)) });
   };
   const drop = (p: Place) => change(`place:${p.id}`, null, `${p.offer?.n ?? p.n} is off your map`);
   const wayProps = { way, ride, onRide: () => world.current?.ride(), onStop: () => world.current?.stop(), onClear: clearWay };
@@ -503,7 +510,7 @@ export function Frontier() {
   ) : view === "memories" ? (
     <MemoriesPanel memories={memories} today={today} onOpen={(id) => show({ type: "memory", id })} />
   ) : (
-    <PlacesPanel onKeep={keep} onDrop={drop} places={places} ready={feed.ready} today={today} me={me ?? home} onOpen={(id) => show({ type: "place", id })} />
+    <PlacesPanel onKeepAll={keepAll} onKeep={keep} onDrop={drop} places={places} ready={feed.ready} today={today} me={me ?? home} onOpen={(id) => show({ type: "place", id })} />
   );
   // On a phone the map is the page: nothing covers it until something is open.
   const bare = phone && view === "map" && !open && !searched && !feed.signedOut;

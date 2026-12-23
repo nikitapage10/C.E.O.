@@ -1,21 +1,20 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type PointerEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { THERMO_MAX_F, THERMO_MIN_F, useHome, type DeviceReading } from "@ceo/desk/homeDevices.ts";
-import { angleOf, dialOf, DIAL_A0, DIAL_SWEEP, orderGauges, turnTo, type Gauge, type GaugeId } from "./plinth.ts";
+import { angleOf, cardOf, dialOf, DIAL_A0, DIAL_SWEEP, turnTo, type Gauge, type GaugeId, type PopId } from "./plinth.ts";
+import { HousePicture } from "./HousePicture.tsx";
+import { renderUrl, type Render } from "./plates.ts";
 import { moodOf, sameAs, useClimateQueue, type ClimateMood } from "./climateQueue.ts";
 
-/** A reading in words ("Washing the mop"), not a number: set smaller and allowed to wrap so it never runs over its name. */
-const longValue = (v: string): boolean => v.length > 7 && /[a-z]{3}/i.test(v);
-
 /**
- * The instrument plinth (#680, Nikita's pick of four): the house-wide readings as a hi-fi faceplate in the dark. Since
- * #729 it is a glass rail down the right side of the house on a wide screen, its gauges top to bottom in the order their
- * rooms stand on screen and each thread leaving its lamp sideways into the house; on a phone it runs under the house
- * and scrolls sideways. One engraved gauge per reading, its lamp lit
- * amber (ember when the device is down, dim while it waits), and a thread of nanites from each lamp to its device in
- * the scene (house.ts). Since #718 it is docked along the foot of the house, its gauges in the order their rooms stand
- * left to right on screen, so no two threads cross. Climate is the rotary dial: tap it for the Climate control
- * (ClimatePop), or turn it to move the set point; a change is held three seconds after the last turn and then sent
- * once (climateQueue.ts), through the same thermostat.set action and its rails (60 to 80 °F).
+ * The house-wide controls down the right of the house (#680, #729, redrawn 2026-12-23): one glass console with the
+ * climate on its dial, then a card for each machine with its own picture and what it is doing, the Gym and the packages
+ * as small views of those rooms in his own house, and the Lists closed up at the foot. A card opens its controls beside
+ * the console; while one is under the cursor (or open) a line runs from it to its thing in the house (house.ts,
+ * `setPointer`), and there is no line otherwise. On a phone the same cards stand in one column under the lights.
+ *
+ * Climate is the rotary dial: tap it for the Climate control (ClimatePop), or turn it to move the set point; a change is
+ * held three seconds after the last turn and then sent once (climateQueue.ts), through the same thermostat.set action
+ * and its rails (60 to 80 °F).
  */
 
 const STEP = DIAL_SWEEP / (THERMO_MAX_F - THERMO_MIN_F);
@@ -37,7 +36,14 @@ function Weather({ mood }: { mood: ClimateMood }) {
   }
   return (
     <g className="hv-wx" data-mood={mood}>
-      <circle cx={C} cy={C} r={R + 12} className="hv-wxGlow" />
+      <defs>
+        <radialGradient id="hv-wx-ring">
+          <stop offset="62%" stopColor="currentColor" stopOpacity="0" />
+          <stop offset="76%" stopColor="currentColor" stopOpacity="1" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx={C} cy={C} r={R + 24} className="hv-wxGlow" />
       {mood !== "hold" && <g className="hv-wxMotes">{motes}</g>}
     </g>
   );
@@ -74,7 +80,7 @@ function DialFace({ inside, set, live, heat, mood }: { inside: string; set: numb
   );
 }
 
-function ClimateDial({ g, thermo, open, onToggle, lamp }: { g: Gauge; thermo: DeviceReading | null; open: boolean; onToggle: () => void; lamp: Ref<HTMLElement> }) {
+function ClimateDial({ g, thermo, open, onToggle, point }: { g: Gauge; thermo: DeviceReading | null; open: boolean; onToggle: () => void; point: PointProps }) {
   const busy = useHome((s) => s.busy);
   const pending = useClimateQueue((s) => s.pending);
   const hold = useClimateQueue((s) => s.hold);
@@ -139,23 +145,22 @@ function ClimateDial({ g, thermo, open, onToggle, lamp }: { g: Gauge; thermo: De
   const set = turning ?? held ?? dial?.set ?? null;
   const heat = thermo?.mode !== "cool";
   const mood = moodOf(thermo, turning ?? held);
-  const state = turning !== null ? `set to ${turning}°` : held !== null ? `${held}° · sending soon` : g.state;
+  const state = turning !== null ? "Let go to set it" : held !== null ? "Sending in a moment" : set !== null ? (mood === "heat" ? "Heating now" : mood === "cool" ? "Cooling now" : "Holding") : g.state;
   const body = (
     <>
       <span className="hv-dialWrap">
-        <i className="hv-lamp" ref={lamp as Ref<HTMLElement>} data-tone={g.tone} />
-        <DialFace inside={g.value} set={set} live={g.tone === "on"} heat={heat} mood={thermo ? mood : "off"} />
+        <DialFace inside={g.tone === "wait" ? "–" : g.value} set={set} live={g.tone === "on"} heat={heat} mood={thermo ? mood : "off"} />
       </span>
       <span className="hv-gTxt">
         <span className="hv-gName">{g.name}</span>
+        <b className="hv-gV">{set !== null ? `${heat ? "Heat" : "Cool"} to ${set}°` : g.value}</b>
         <span className="hv-gState">{state}</span>
-        {thermo && <span className="hv-gHint">{dial ? "tap · turn to set" : "tap for controls"}</span>}
       </span>
     </>
   );
   if (!thermo)
     return (
-      <div className="hv-gauge is-dial" data-tone={g.tone} data-gauge="climate">
+      <div className="hv-gauge is-dial" data-tone={g.tone} data-gauge="climate" {...point}>
         {body}
       </div>
     );
@@ -166,6 +171,7 @@ function ClimateDial({ g, thermo, open, onToggle, lamp }: { g: Gauge; thermo: De
       className="hv-gauge is-dial is-btn"
       data-tone={g.tone}
       data-gauge="climate"
+      {...point}
       data-mood={mood}
       data-turning={turning !== null || held !== null ? "" : undefined}
       aria-expanded={open}
@@ -221,95 +227,109 @@ export function ClimateHeld({ thermo }: { thermo: DeviceReading | null }) {
   );
 }
 
+/** Tells the page which control is under the cursor (or has the keyboard), so the house can point at its thing. */
+export type OnPoint = (id: string | null, el?: HTMLElement) => void;
+export const pointAt = (id: string, onPoint?: OnPoint) => ({
+  onPointerEnter: (e: PointerEvent<HTMLElement>) => e.pointerType !== "touch" && onPoint?.(id, e.currentTarget),
+  onPointerLeave: () => onPoint?.(null),
+  onFocus: (e: FocusEvent<HTMLElement>) => e.currentTarget.matches(":focus-visible") && onPoint?.(id, e.currentTarget),
+  onBlur: () => onPoint?.(null),
+});
+type PointProps = ReturnType<typeof pointAt>;
+
+/** Each machine's own picture (our renders, `/desk/haven/`) and what he calls it. */
+const MACHINE: Partial<Record<GaugeId, { title: string; art: Render }>> = {
+  roborock: { title: "Vacuum", art: "vacuum" },
+  petlibro: { title: "Food & water", art: "dry" },
+  whisker: { title: "Litter box", art: "litter" },
+};
+
 export interface PlinthProps {
   gauges: Gauge[];
-  /** The gauges left to right by where their rooms stand on screen (house.ts, `order`), so the threads never cross. */
-  order?: GaugeId[] | null;
+  /** The devices' full readings, signed in; the cards say more with them. */
+  devices: DeviceReading[] | null;
   thermo: DeviceReading | null;
-  /** The gauge whose pop-up is open (Climate's control, a device's controls, the To-dos panel, #1056). */
-  pop: GaugeId | null;
+  /** What is open beside the console (Climate's control, a device's controls, the to-dos, #1056, or the Lists). */
+  pop: PopId | null;
   onPop: (id: GaugeId) => void;
-  /** Does this gauge open a pop-up of controls? */
+  /** Does this card open a pop-up of controls? */
   canPop: (id: GaugeId) => boolean;
-  /** A gauge that opens something: the Kitchen and Gym tabs (signed in). */
-  onOpen: (id: GaugeId) => void;
-  canOpen: (id: GaugeId) => boolean;
-  lamp: (id: GaugeId) => (el: HTMLElement | null) => void;
-  onScroll?: () => void;
-  stripRef?: Ref<HTMLElement>;
-  /** The open pop-up, laid over the strip above its gauge. */
+  onGym?: () => void;
+  /** How many packages wait; null until read (signed in only). */
+  parcels: number | null;
+  onPackages?: () => void;
+  /** The rooms the two views show, by id in the plan. */
+  views: { gym: string | null; packages: string | null };
+  onPoint?: OnPoint;
+  consoleRef?: Ref<HTMLElement>;
+  /** The Lists, closed up at the foot of the console. */
+  lists?: ReactNode;
+  /** The open pop-up, laid beside the console. */
   children?: ReactNode;
 }
 
-/** Wide enough for the side rail (#729); narrower, the gauges run along the foot of the house and scroll sideways. */
-export const RAIL_MQ = "(min-width: 861px)";
-const railNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(RAIL_MQ).matches;
+function Machine({ g, devices, open, onPop, point }: { g: Gauge; devices: DeviceReading[] | null; open: boolean; onPop: (() => void) | null; point: PointProps }) {
+  const { title, art } = MACHINE[g.id]!;
+  const says = g.tone === "on" ? cardOf(g.id, devices) : null;
+  const value = says?.value ?? g.value, line = says?.line ?? g.state;
+  const inner = (
+    <>
+      <span className="hv-mArt">
+        <img src={renderUrl(art)} alt="" loading="lazy" decoding="async" draggable={false} />
+      </span>
+      <span className="hv-gTxt">
+        <span className="hv-gName">{title}</span>
+        <b className="hv-gV">{value}</b>
+        {line && <span className="hv-gState">{line}</span>}
+      </span>
+    </>
+  );
+  const attrs = { className: `hv-gauge is-machine${onPop ? " is-btn" : ""}`, "data-tone": g.tone, "data-needs": says?.needs ? "" : undefined, "data-gauge": g.id, ...point };
+  return onPop ? (
+    <button type="button" {...attrs} aria-expanded={open} aria-label={`${title}: ${value}${line ? `, ${line}` : ""}. Opens its controls.`} onClick={onPop}>
+      {inner}
+    </button>
+  ) : (
+    <div {...attrs}>{inner}</div>
+  );
+}
 
-export function Plinth({ gauges, order, thermo, pop, onPop, canPop, onOpen, canOpen, lamp, onScroll, stripRef, children }: PlinthProps) {
-  const plate = useRef<HTMLDivElement>(null);
-  const [anchor, setAnchor] = useState<number | null>(null);
-  const [side, setSide] = useState(railNow);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia(RAIL_MQ);
-    const on = () => setSide(mq.matches);
-    mq.addEventListener?.("change", on);
-    return () => mq.removeEventListener?.("change", on);
-  }, []);
-  // The pop-up sits over its gauge (clamped to the strip): measured when it opens and when the strip scrolls.
-  useEffect(() => {
-    const p = plate.current;
-    if (!pop || !p) return setAnchor(null);
-    const place = () => {
-      const el = p.querySelector<HTMLElement>(`[data-gauge="${pop}"]`);
-      if (!el) return;
-      const pb = p.parentElement!.getBoundingClientRect(), b = el.getBoundingClientRect();
-      setAnchor(Math.round(b.left + b.width / 2 - pb.left));
-    };
-    place();
-    p.addEventListener("scroll", place, { passive: true });
-    window.addEventListener("resize", place);
-    return () => {
-      p.removeEventListener("scroll", place);
-      window.removeEventListener("resize", place);
-    };
-  }, [pop, order]);
-  const list = orderGauges(gauges, order ?? null);
+/** A room as a small view of itself in his own house, with its one number under it. */
+function View({ id, of, title, says, onOpen, point }: { id: string; of: string | null; title: string; says: string; onOpen?: () => void; point?: PointProps }) {
   return (
-    <aside className="hv-plinth" aria-label="House-wide" ref={stripRef} data-rail={side ? "side" : "foot"}>
-      <div className="hv-plate" ref={plate} onScroll={onScroll}>
-        {list.map((g) => {
-          if (g.id === "climate") return <ClimateDial key={g.id} g={g} thermo={thermo} open={pop === "climate"} onToggle={() => onPop("climate")} lamp={lamp(g.id)} />;
-          const inner = (
-            <>
-              <i className="hv-lamp" ref={lamp(g.id)} data-tone={g.tone} />
-              <b className="hv-gV" data-long={longValue(g.value) ? "" : undefined}>{g.value}</b>
-              <span className="hv-gName">{g.name}</span>
-              <span className="hv-gState">{g.state}</span>
-            </>
-          );
-          if (canPop(g.id))
-            return (
-              <button key={g.id} type="button" className="hv-gauge is-btn" data-tone={g.tone} data-gauge={g.id} aria-expanded={pop === g.id} aria-label={`${g.name}: ${g.value}, ${g.state}. ${g.id === "todos" ? "Opens your to-dos." : "Opens its controls."}`} onClick={() => onPop(g.id)}>
-                {inner}
-              </button>
-            );
-          if (g.id === "kitchen" || g.id === "gym")
-            return (
-              <button key={g.id} type="button" className="hv-gauge is-btn" data-tone={g.tone} data-gauge={g.id} disabled={!canOpen(g.id)} onClick={() => onOpen(g.id)}>
-                {inner}
-              </button>
-            );
-          return (
-            <div key={g.id} className="hv-gauge" data-tone={g.tone} data-gauge={g.id}>
-              {inner}
-            </div>
-          );
-        })}
+    <button type="button" className="hv-gauge is-view is-btn" data-gauge={id} disabled={!onOpen} onClick={onOpen} {...point}>
+      {of && <HousePicture of={`room:${of}`} />}
+      <span className="hv-gName">{title}</span>
+      <b className="hv-gV">{says}</b>
+    </button>
+  );
+}
+
+export function Plinth({ gauges, devices, thermo, pop, onPop, canPop, onGym, parcels, onPackages, views, onPoint, consoleRef, lists, children }: PlinthProps) {
+  const gym = gauges.find((g) => g.id === "gym");
+  return (
+    <aside className="hv-plinth" aria-label="House-wide" ref={consoleRef}>
+      {/* The glass stands still and the cards scroll inside it: Safari paints a scrolling box's own glass short of its
+          scrollbar, which left the old panel with a square corner and a gap (Nikita's Mac, 2026-12-23). */}
+      <div className="hv-console">
+        <div className="hv-plate">
+          {gauges.map((g) =>
+            g.id === "climate" ? (
+              <ClimateDial key={g.id} g={g} thermo={thermo} open={pop === "climate"} onToggle={() => onPop("climate")} point={pointAt(g.id, onPoint)} />
+            ) : MACHINE[g.id] ? (
+              <Machine key={g.id} g={g} devices={devices} open={pop === g.id} onPop={canPop(g.id) ? () => onPop(g.id) : null} point={pointAt(g.id, onPoint)} />
+            ) : null,
+          )}
+          <div className="hv-views">
+            {gym && <View id="gym" of={views.gym} title="Gym" says={gym.tone === "wait" ? "No week yet" : `${gym.value} ${gym.state}`} onOpen={onGym} point={pointAt("gym", onPoint)} />}
+            {onPackages && <View id="packages" of={views.packages} title="Packages" says={parcels === null ? "Reading" : parcels ? `${parcels} waiting` : "None waiting"} onOpen={onPackages} />}
+          </div>
+        </div>
+        {lists}
       </div>
       <ClimateHeld thermo={thermo} />
       {children && (
-        <div className="hv-popAt" data-pop={pop ?? undefined} style={anchor !== null && !side ? { ["--at" as string]: `${anchor}px` } : undefined}>
+        <div className="hv-popAt" data-pop={pop ?? undefined}>
           {children}
         </div>
       )}

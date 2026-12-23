@@ -7,13 +7,17 @@ import { canSpeak, docUrl, stopSpeaking, useSkippy, type ActionState, type Confi
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { SkippyComposer } from "./SkippyChat.tsx";
-import { SKIPPY_PORTRAIT } from "./SkippyAvatar.tsx";
+import { SKIPPY_CALL_PORTRAIT } from "./SkippyAvatar.tsx";
 import { SkippyLine, TalkUsage } from "./SkippyLine.tsx";
 import { texting } from "./rooms.ts";
 import { useTalk } from "./talk.ts";
+import { submindOf } from "../../../../packages/simulator/src/subminds.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
+import { spokenShare } from "../hologram/captions.ts";
+import { useHolo } from "../hologram/signal.ts";
 import { stripTags } from "../hologram/tags.ts";
 import "./skippy.css";
+import "./chat.css";
 
 /** The open dialogue, its own download: the Desk loads it the first time Skippy is opened (first-load budget). */
 
@@ -172,6 +176,39 @@ const MemoryPanel = lazy(() => import("./MemoryPanel.tsx"));
 /** Call history (#1160), its own download: opened from the header's clock. */
 const HistoryPanel = lazy(() => import("./HistoryPanel.tsx"));
 
+const voiceOf = (room: string) => submindOf(room as Parameters<typeof submindOf>[0]);
+
+const setSlot = (slot: HTMLDivElement | null) => useHolo.setState({ slot });
+
+/**
+ * On a call the conversation follows the speech (#952): a line longer than the list scrolls as it is spoken, so what
+ * he is saying is what is in view. It moves only while he speaks, and not once Nikita has scrolled away himself.
+ */
+function useFollowSpeech(list: React.RefObject<HTMLOListElement | null>, talking: boolean, turns: Turn[]) {
+  const last = turns.at(-1);
+  const id = last?.who === "skippy" && !last.note ? last.id : 0;
+  const chars = id ? spoken(last!).length : 0;
+  useEffect(() => {
+    if (!talking || !id) return;
+    let said = 0;
+    let put = -1;
+    const timer = window.setInterval(() => {
+      const el = list.current;
+      const turn = el?.lastElementChild;
+      if (!el || !(turn instanceof HTMLElement) || turn.offsetHeight <= el.clientHeight - 24) return;
+      if (useTalk.getState().mode !== "speaking" && put >= 0) return;
+      if (put >= 0 && Math.abs(el.scrollTop - put) > 4) return;
+      said += 200;
+      const top = turn.offsetTop - 12;
+      const line = 24;
+      const lines = Math.floor((spokenShare(said, chars) * turn.offsetHeight) / line) * line - el.clientHeight / 2;
+      el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, top + Math.max(0, lines));
+      put = el.scrollTop;
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [list, talking, id, chars]);
+}
+
 export interface SkippyChatProps {
   /** Where it sits: "dock" floats over the page's corner (a sheet at phone width), "inline" fills its container. */
   placement?: "dock" | "inline";
@@ -200,6 +237,9 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
   const historyBtn = useRef<HTMLButtonElement>(null);
   const shown = placement === "inline" || open;
   const talking = useTalk((s) => s.phase !== "idle");
+  const calling = useTalk((s) => s.phase === "starting");
+  const staged = useHolo((s) => s.staged);
+  useFollowSpeech(list, talking, turns);
   const signedIn = useDeskAuth((s) => s.auth.status === "in");
   // Whether talking is set up and the plan's credits (#434, #532), asked for when the chat opens signed in.
   useEffect(() => {
@@ -210,6 +250,19 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [turns, busy, shown, historyOpen]);
+  // When the call's stage takes room (or gives it back), the newest line stays in view.
+  useEffect(() => {
+    const el = list.current;
+    if (!el || typeof ResizeObserver !== "function") return;
+    let foot = el.scrollHeight - el.clientHeight;
+    const watch = new ResizeObserver(() => {
+      const next = el.scrollHeight - el.clientHeight;
+      if (el.scrollTop >= foot - 40) el.scrollTop = next;
+      foot = next;
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [shown, historyOpen]);
   const closeHistory = () => {
     setHistoryOpen(false);
     historyBtn.current?.focus();
@@ -237,15 +290,16 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
 
   if (!shown) return null;
   const dialog = (
-    <section id="skippy-chat" className={`skp-chat skp-chat--${placement} ${className}`} role="dialog" aria-modal="false" data-shot-skip="" aria-labelledby={titleId}>
+    <section id="skippy-chat" className={`skp-chat skp-chat--${placement}${talking ? " skp-chat--call" : ""} ${className}`} role="dialog" aria-modal="false" data-shot-skip="" aria-labelledby={titleId}>
       <header className="skp-chat__head">
-        <img className="skp-chat__face" src={SKIPPY_PORTRAIT} alt="" width={40} height={40} />
+        <img className="skp-chat__face" src={SKIPPY_CALL_PORTRAIT} alt="" width={44} height={44} />
         <div className="skp-chat__who">
-          <h2 id={titleId}>Skippy, the Magnificent</h2>
-          <p>{talking ? "On the line, magnificently" : busy ? "Thinking, magnificently…" : "Runs C.E.O. Routes anything you ask."}</p>
-          {signedIn && <SpendGauge />}
+          <h2 id={titleId} aria-label="Skippy, the Magnificent">
+            Skippy<span className="skp-chat__rank">, the Magnificent</span>
+          </h2>
+          <p>{calling ? "Calling…" : talking ? "On the line" : busy ? "Thinking…" : "Ask me anything"}</p>
         </div>
-        {signedIn && (
+        {signedIn && !talking && (
           <button
             type="button"
             ref={historyBtn}
@@ -260,7 +314,7 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
             </svg>
           </button>
         )}
-        {signedIn && (
+        {signedIn && !talking && (
           <button
             type="button"
             className={`skp-chat__icon${memoryOpen ? " on" : ""}`}
@@ -277,7 +331,7 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
             </svg>
           </button>
         )}
-        {canSpeak() && (
+        {canSpeak() && !talking && (
           <button
             type="button"
             className={`skp-chat__icon${voice ? " on" : ""}`}
@@ -296,7 +350,7 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
             </svg>
           </button>
         )}
-        {turns.length > 0 && (
+        {turns.length > 0 && !talking && (
           <button type="button" className="skp-chat__icon" onClick={clear} title="Start over" aria-label="Start a new conversation">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path d="M5 12a7 7 0 1 0 2.1-5M5 4v4h4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -311,12 +365,14 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
           </button>
         )}
       </header>
-      {memoryOpen && signedIn && (
+      {/* Where he stands on a call (hologram/HologramStage.tsx): empty, and no height at all, the rest of the time. */}
+      <div className="skp-chat__slot" ref={setSlot} />
+      {memoryOpen && signedIn && !talking && (
         <Suspense fallback={<p className="skp-mem skp-mem--loading">Opening the vault…</p>}>
           <MemoryPanel onClose={() => setMemoryOpen(false)} />
         </Suspense>
       )}
-      {historyOpen && signedIn ? (
+      {historyOpen && signedIn && !talking ? (
         <Suspense fallback={<p className="skp-hist__muted skp-hist--loading">Pulling up the history…</p>}>
           <HistoryPanel onClose={closeHistory} />
         </Suspense>
@@ -332,11 +388,18 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
               key={t.id}
               className={`skp-turn skp-turn--${t.who}${t.note ? " skp-turn--note" : ""}${t.pending ? " skp-turn--pending" : ""}${t.from ? " skp-turn--answer" : ""}`}
               aria-busy={t.pending ? true : undefined}
+              style={t.voice ? ({ "--turn": voiceOf(t.voice).colour } as React.CSSProperties) : undefined}
             >
-              <span className="skp-sr">{t.who === "nikita" ? "You:" : t.note ? "Desk:" : t.from ? (t.from === "skippy" ? "Skippy:" : `${handedName(t.from)}:`) : "Skippy:"}</span>
+              <span className="skp-sr">{t.who === "nikita" ? "You:" : t.note ? "Desk:" : t.from ? (t.from === "skippy" ? "Skippy:" : `${handedName(t.from)}:`) : t.voice ? `Skippy, the ${voiceOf(t.voice).job}:` : "Skippy:"}</span>
               {t.from && t.from !== "skippy" && (
                 <p className="skp-turn__from" aria-hidden="true">
                   {handedName(t.from)} {t.pending ? "says, still pondering" : "answered"}
+                </p>
+              )}
+              {/* A submind that chimes in on a call is named on its own line, in its room's colour. */}
+              {t.voice && (
+                <p className="skp-turn__from" aria-hidden="true">
+                  The {voiceOf(t.voice).job}
                 </p>
               )}
               {t.text && <p>{t.note || (t.pending && !t.from) ? t.text : <Private>{spoken(t)}</Private>}</p>}
@@ -362,11 +425,16 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
         </ol>
       )}
       {talking ? (
-        <SkippyLine />
+        !staged && <SkippyLine />
       ) : historyOpen && signedIn ? null : (
         <>
           <SkippyComposer autoFocus />
-          {signedIn && <TalkUsage />}
+          {signedIn && (
+            <footer className="skp-foot">
+              <TalkUsage />
+              <SpendGauge />
+            </footer>
+          )}
         </>
       )}
     </section>

@@ -183,174 +183,15 @@
   color: var(--amber, #ffd08f);
 }
 
-/* ── The dialogue ── */
-.skp-chat {
-  /* Set here too, since the dock sits at the page's body, outside the Desk's own styles. */
-  font-family: var(--sans, "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
-  color: var(--text, #e8f1ff);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border: 1px solid rgba(127, 216, 255, 0.3);
-  border-radius: 8px;
-  background: rgba(7, 11, 20, 0.97);
-  box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(0, 0, 0, 0.4);
-  color: var(--text, #e8f1ff);
-  overflow: hidden;
-}
-.skp-chat--dock {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 40;
-  width: min(420px, calc(100vw - 32px));
-  height: min(600px, calc(100dvh - 48px));
-  animation: skp-rise 0.28s var(--ease, ease-out);
-}
-.skp-chat--inline {
-  height: 100%;
-  min-height: 360px;
-}
-.skp-chat__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 12px 12px 14px;
-  border-bottom: 1px solid var(--hair, rgba(255, 255, 255, 0.13));
-  background: linear-gradient(90deg, rgba(10, 46, 98, 0.55), rgba(10, 46, 98, 0));
-}
-.skp-chat__face {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(127, 216, 255, 0.35), rgba(10, 46, 98, 0.6));
-  box-shadow: 0 0 0 1px rgba(127, 216, 255, 0.4);
-}
-.skp-chat__who {
-  flex: 1;
-  min-width: 0;
-}
-.skp-chat__who h2 {
-  margin: 0;
-  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.15;
-}
-.skp-chat__who p {
-  margin: 1px 0 0;
-  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--skp-gold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.skp-chat__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: none;
-  color: var(--muted, #aab5c9);
-}
-.skp-chat__icon:hover,
-.skp-chat__icon.on {
-  color: var(--text, #e8f1ff);
-  border-color: var(--hair-strong, rgba(255, 255, 255, 0.3));
-}
-.skp-chat__icon.on {
-  color: var(--skp-ice);
-}
-.skp-chat__icon:focus-visible,
-.skp-chip:focus-visible,
-.skp-chat__list:focus-visible {
+/* The dialogue itself (the box, its header, the turns) is chat.css, loaded with it. */
+.skp-chip:focus-visible {
   outline: 2px solid var(--skp-ice);
   outline-offset: 2px;
-}
-.skp-chat__list {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: 16px 14px;
-  list-style: none;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.skp-turn {
-  max-width: 88%;
-}
-.skp-turn p {
-  margin: 0;
-  padding: 9px 12px;
-  border-radius: 10px;
-  font-size: 14px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.skp-turn--nikita {
-  align-self: flex-end;
-}
-.skp-turn--nikita p {
-  border-bottom-right-radius: 3px;
-  background: rgba(232, 241, 255, 0.1);
-  border: 1px solid var(--hair, rgba(255, 255, 255, 0.13));
-}
-.skp-turn--skippy {
-  align-self: flex-start;
-}
-.skp-turn--skippy p {
-  border-bottom-left-radius: 3px;
-  background: rgba(10, 46, 98, 0.55);
-  border: 1px solid rgba(127, 216, 255, 0.22);
-}
-.skp-turn--hello p {
-  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
-  font-style: italic;
-  font-size: 16px;
-}
-.skp-turn--note p {
-  background: rgba(255, 208, 143, 0.06);
-  border-color: rgba(255, 208, 143, 0.35);
-  color: var(--amber, #ffd08f);
-  font-size: 13px;
-}
-/* A hand-off waiting on its room (#341): the bubble breathes until the answer replaces it. */
-.skp-turn--pending p {
-  border-style: dashed;
-  color: var(--skp-ice);
-  font-style: italic;
-  animation: skp-wait 1.6s ease-in-out infinite;
 }
 @keyframes skp-wait {
   50% {
     opacity: 0.55;
   }
-}
-.skp-turn__from {
-  margin: 0 0 3px;
-  padding: 0 !important;
-  border: 0 !important;
-  background: none !important;
-  font-size: 11px !important;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--skp-ice);
-}
-.skp-turn--answer > p:not(.skp-turn__from) {
-  border-color: rgba(127, 216, 255, 0.5);
-  animation: skp-rise 0.3s ease-out;
 }
 .skp-card {
   margin-top: 6px;
@@ -422,26 +263,6 @@
   border-radius: 50%;
   background: var(--skp-gold, #e8b84a);
   box-shadow: 0 0 0 2px rgba(10, 46, 98, 0.9);
-}
-.skp-turn--typing {
-  display: flex;
-  gap: 5px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: rgba(10, 46, 98, 0.4);
-}
-.skp-turn--typing i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--skp-ice);
-  animation: skp-dot 1.2s ease-in-out infinite;
-}
-.skp-turn--typing i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.skp-turn--typing i:nth-child(3) {
-  animation-delay: 0.3s;
 }
 .skp-chips {
   display: flex;
@@ -521,15 +342,6 @@
 
 /* ── Phone width: the dialogue is a sheet from the bottom, the box stacks ── */
 @media (max-width: 640px) {
-  .skp-chat--dock {
-    right: 0;
-    left: 0;
-    bottom: 0;
-    width: 100%;
-    height: min(82dvh, 640px);
-    border-radius: 12px 12px 0 0;
-    border-bottom: 0;
-  }
   .skp-ask {
     flex-wrap: wrap;
     gap: 6px;
@@ -538,9 +350,6 @@
   .skp-ask__label {
     flex-basis: 100%;
   }
-  .skp-turn {
-    max-width: 94%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -548,7 +357,7 @@
   .skp-avatar--busy .skp-avatar__glow,
   .skp-turn--typing i,
   .skp-turn--pending p,
-  .skp-turn--answer > p,
+  .skp-turn--answer,
   .skp-chat--dock {
     animation: none;
   }
@@ -771,11 +580,6 @@
 .skp-confirm--failed {
   border-color: var(--hair, rgba(255, 255, 255, 0.14));
   background: none;
-}
-.skp-chat__who .skp-gauge {
-  letter-spacing: 0.04em;
-  text-transform: none;
-  color: var(--muted, #aab5c9);
 }
 .skp-gauge {
   display: flex;
@@ -1087,65 +891,13 @@
   outline-offset: 1px;
 }
 
-/* On a phone every tap target in the dialogue's header and the history is at least 44px (docs/ROOMS.md, #1049); the
-   portrait steps aside on the narrowest screens so the buttons keep their room. */
+/* On a phone every tap target in the history is at least 44px (docs/ROOMS.md, #1049); the header's are in chat.css. */
 @media (max-width: 760px) {
-  .skp-chat__head {
-    gap: 2px;
-  }
-  .skp-chat__who {
-    margin-left: 8px;
-  }
-  .skp-chat__icon,
   .skp-hist__back {
     min-width: 44px;
     min-height: 44px;
-  }
-  .skp-chat__icon {
-    width: 44px;
-    height: 44px;
   }
   .skp-hist__item {
     min-height: 56px;
   }
 }
-@media (max-width: 420px) {
-  .skp-chat__face {
-    display: none;
-  }
-  .skp-chat__who {
-    margin-left: 0;
-  }
-  .skp-chat__who h2 {
-    font-size: 17px;
-  }
-}
-
-/* ---------- concept round 5 (2026-12-11): Skippy's chat in the neural language ---------- */
-/* Dark glass hanging off a lit leader line, his portrait in nanites, every line a tag: his with a gold leader and a
-   lit dot, yours set right with a quiet one. Jost throughout; text never fades. */
-html .desk .skp-chat{font-family:"Jost Variable","Jost",system-ui,sans-serif;border:0;border-radius:0 14px 14px 14px;
-  background:linear-gradient(165deg,rgba(7,8,13,.95),rgba(7,8,13,.84));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-  box-shadow:inset 1px 0 0 rgba(227,201,141,.7),0 0 0 1px rgba(255,236,205,.05),0 40px 80px -40px #000}
-html .desk .skp-chat__head{border-bottom:0;padding:16px 14px 14px 18px;background:none;position:relative}
-html .desk .skp-chat__head::after{content:"";position:absolute;left:18px;right:14px;bottom:0;height:1px;background:linear-gradient(90deg,rgba(227,201,141,.35),transparent)}
-html .desk .skp-chat__face{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:center 38%;box-shadow:none;background:#0b0c11;
-  -webkit-mask:radial-gradient(circle,#000 1.1px,transparent 1.5px) 0 0/3px 3px;mask:radial-gradient(circle,#000 1.1px,transparent 1.5px) 0 0/3px 3px;
-  filter:sepia(.55) saturate(1.5) hue-rotate(-8deg) brightness(1.3) drop-shadow(0 0 6px rgba(242,207,138,.6))}
-html .desk .skp-chat__who h2{font:300 18px/1.2 "Jost Variable","Jost",sans-serif;letter-spacing:.02em;color:#f3ead8}
-html .desk .skp-chat__who p{font:400 10px/1.4 "Jost Variable","Jost",sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#a49c8f}
-html .desk .skp-chat__icon{color:#8f897e;border-radius:50%}
-html .desk .skp-chat__icon:hover,html .desk .skp-chat__icon.on{color:#f2cf8a;background:rgba(227,201,141,.08)}
-html .desk .skp-chat__list{gap:14px;padding:18px 18px 10px}
-html .desk .skp-turn p{position:relative;font:300 15px/1.5 "Jost Variable","Jost",sans-serif;border:0;border-radius:0;color:#ece4d5}
-html .desk .skp-turn--skippy p{padding:8px 14px 10px 16px;border-radius:0 8px 8px 0;background:linear-gradient(100deg,rgba(227,201,141,.08),rgba(227,201,141,0) 85%);border:0}
-html .desk .skp-turn--skippy p::before{content:"";position:absolute;left:0;top:-10px;bottom:0;width:1px;background:linear-gradient(to top,#e3c98d,transparent)}
-html .desk .skp-turn--skippy p::after{content:"";position:absolute;left:-3px;bottom:-3px;width:6px;height:6px;border-radius:50%;background:#e3c98d;box-shadow:0 0 10px #e3c98d}
-html .desk .skp-turn--nikita p{padding:8px 16px 10px 14px;border-radius:8px 0 0 8px;background:linear-gradient(260deg,rgba(255,255,255,.06),rgba(255,255,255,0) 85%);border:0;text-align:right}
-html .desk .skp-turn--nikita p::before{content:"";position:absolute;right:0;top:-10px;bottom:0;width:1px;background:linear-gradient(to top,rgba(236,228,213,.5),transparent)}
-html .desk .skp-turn--hello p{font:300 16px/1.5 "Jost Variable","Jost",sans-serif;font-style:normal}
-html .desk .skp-turn--typing i{background:#e3c98d;box-shadow:0 0 8px #e3c98d}
-html .desk .skp-compose__box{border:0;border-bottom:1px solid rgba(227,201,141,.3);border-radius:0;background:rgba(255,255,255,.03);font:300 15px "Jost Variable","Jost",sans-serif;color:#f3ead8}
-html .desk .skp-compose__box:focus-visible{outline:none;border-bottom-color:#f2cf8a;background:rgba(227,201,141,.05)}
-html .desk .skp-compose__send{border-radius:50%;background:radial-gradient(circle,rgba(242,207,138,.25),rgba(242,207,138,.05));color:#f2cf8a;box-shadow:0 0 0 1px rgba(227,201,141,.4)}
-html .desk .skp-chip{font-family:"Jost Variable","Jost",sans-serif;font-weight:400;letter-spacing:.04em;border-radius:999px}

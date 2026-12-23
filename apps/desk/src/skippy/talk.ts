@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { readCrew } from "../hologram/crew.ts";
-import { setCrew, setSpeaker } from "../hologram/signal.ts";
+import { setCrew, setSpeaker, useHolo } from "../hologram/signal.ts";
 import { setCallLive } from "./liveCall.ts";
 import { stopSpeaking, useSkippy } from "./chat.ts";
 import { texting as roomTexting } from "./rooms.ts";
@@ -481,7 +481,7 @@ export const useTalk = create<TalkStore>((set, get) => {
             holdHeard();
             // Nikita's own words are the only thing a spoken "send" counts from (texts/compose.ts).
             if (who === "nikita") tx?.heard(text);
-            useSkippy.getState().say(who, text);
+            useSkippy.getState().say(who, text, false, who === "skippy" ? (useHolo.getState().speaker ?? undefined) : undefined);
           },
           onMode: (mode) => {
             quiet?.heard();

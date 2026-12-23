@@ -25,13 +25,43 @@ function openHaven(back) {
     s.add(m);
     return m;
   };
-  const lamp = (x, z, c, y = 2) => {
-    const l = new THREE.PointLight(c, 40, 13, 1.8);
+  const lamp = (x, z, c, y = 2, bare) => {
+    const l = new THREE.PointLight(c, 46, 13, 1.8);
     l.position.set(x, y, z);
     s.add(l);
+    if (bare) return;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.5), new THREE.MeshBasicMaterial({ color: c }));
+    m.position.set(x, y, z);
+    s.add(m);
+    box(x, z, 0.1, 0.1, 0, y - 0.35, 0x222222, 0);
   };
   box(0, 0, 26, 17, -0.4, 0.4, 0x3a2f27);
-  for (let f = 1; f < 7; f++) box(0, 0, 26, 17, -0.4 - f * 3.2, 2.7, 0x10141f, 0.32);
+  // the floors below, with some windows lit
+  const lit = [],
+    dim = [];
+  for (let f = 1; f < 8; f++) {
+    const y = -0.4 - f * 3.2;
+    box(0, 0, 26, 17, y, 2.9, 0x1a2134, 0.4);
+    for (let i = 0; i < 9; i++) (Math.sin(f * 37 + i * 91) > 0.1 ? lit : dim).push([-11.6 + i * 2.9, y + 1.45, 8.56, 0]);
+    for (let i = 0; i < 6; i++) (Math.sin(f * 53 + i * 71) > 0.2 ? lit : dim).push([13.06, y + 1.45, -7 + i * 2.8, 1]);
+  }
+  for (const [set, c] of [
+    [lit, 0xffc877],
+    [dim, 0x33415f],
+  ]) {
+    const w = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ color: c }), set.length),
+      o = new THREE.Object3D();
+    set.forEach(([x, y, z, side], i) => {
+      o.position.set(x, y, z);
+      o.rotation.y = side ? Math.PI / 2 : 0;
+      o.updateMatrix();
+      w.setMatrixAt(i, o.matrix);
+    });
+    s.add(w);
+  }
+  const grid = new THREE.GridHelper(260, 40, 0x6b5a38, 0x232b40);
+  grid.position.y = -26;
+  s.add(grid);
   for (const w of [
     [0, -8.4, 26, 0.3],
     [-12.9, 0, 0.3, 17],
@@ -50,10 +80,40 @@ function openHaven(back) {
   box(10.8, -4.6, 1.6, 2.6, 0, 2, 0x343d54);
   box(9.4, 6, 4.4, 1.4, 0, 1, 0x2f3850);
   box(1.6, 7.4, 4, 1, 0, 2.1, 0x3b3340);
-  lamp(-6.5, -3.6, 0x7dffb0, 0.6);
+  // the smaller things
+  for (const x of [-8, -6.5, -5]) box(x, -2, 0.7, 0.7, 0, 0.8, 0x1c2231, 0.4);
+  box(-6.4, 5.4, 6.4, 5, 0, 0.05, 0x7a4a38, 0.2);
+  box(-7.4, 7.7, 4.6, 1.3, 0, 0.9, 0x4a5570);
+  box(-10.5, 5.4, 0.5, 4.4, 0.9, 0.7, 0x56627f, 0.3);
+  box(-2.2, 5.6, 0.8, 3.6, 0, 0.6, 0x2a2f3f);
+  const glow = (x, z, w, d, y, h, c) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c }));
+    m.position.set(x, y + h / 2, z);
+    s.add(m);
+  };
+  glow(-2.2, 5.6, 0.12, 3, 0.8, 1.5, 0x5f7fd0);
+  glow(8.6, 6.3, 1.9, 0.1, 1.1, 0.9, 0x7fa8ff);
+  glow(10.7, 6.3, 1.7, 0.1, 1.1, 0.9, 0xf0ca86);
+  glow(-6.5, -3.6, 4.6, 1.3, -0.02, 0.06, 0x7dffb0);
+  box(9.4, 4.4, 1, 1, 0, 1, 0x39435c);
+  for (const x of [5, 7]) box(x, -7, 1.5, 0.8, 0.7, 0.35, 0xe9edf6, 0.3);
+  box(6, -4.7, 4.05, 2.2, 0.68, 0.12, 0x7d6bb0, 0.2);
+  for (const [x, z] of [
+    [-11.8, -0.4],
+    [2.2, 3.2],
+  ]) {
+    box(x, z, 0.8, 0.8, 0, 0.7, 0x6e5a44, 0.3);
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.6, 4), new THREE.MeshLambertMaterial({ color: 0x4f9a5f }));
+      m.position.set(x + Math.cos(i) * 0.35, 1.4, z + Math.sin(i) * 0.35);
+      m.rotation.set(Math.sin(i) * 0.5, i, -Math.cos(i) * 0.5);
+      s.add(m);
+    }
+  }
+  lamp(-6.5, -3.6, 0x7dffb0, 0.6, 1);
   lamp(-10.5, 3, 0xffc070);
   lamp(3, -6.5, 0xffc070);
-  lamp(8, 4, 0x7fa8ff);
+  lamp(8, 4, 0x7fa8ff, 2, 1);
   const N = 1600,
     P = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) P.set([(Math.random() - 0.5) * 46, -20 + Math.random() * 36, (Math.random() - 0.5) * 36], i * 3);
@@ -65,9 +125,9 @@ function openHaven(back) {
   );
   s.add(dust);
   const tags = [
-    ["Kitchen", "Chicken tonight", -7, -5.5],
-    ["Living room", "Two lamps on", -8, 5],
-    ["Bedroom", "Quiet", 6.4, -5],
+    ["Kitchen", "Chicken tonight", -7, -7.6],
+    ["Living room", "Two lamps on", -8, 8],
+    ["Bedroom", "Quiet", 9.6, -7],
     ["Studio", "Nothing rendering", 9, 5],
     ["Closet", "Warm coat, by the door", 1, 6],
   ].map(([n, t, x, z]) => {

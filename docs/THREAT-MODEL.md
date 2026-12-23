@@ -148,8 +148,10 @@ The Annex's Election night (#618) reads one more public source, civicAPI (civica
 key), from the Azure function only: the browser never calls it. The function keeps one shared copy for every viewer
 (pull on request, at most about once a minute), treats civicAPI's answer as untrusted data (closed office and party
 sets, clamped numbers, trimmed strings, `api/_annex/elections.ts`), sends no model anything, and serves only those
-public results, which the site gate lets through on GET. The Annex's own record (pop-up statuses, followed race ids)
-is written only in a passkey session (TB1).
+public results, which the site gate lets through on GET. The Annex's own record (pop-up statuses, followed race ids,
+and up to seven planted ideas of 280 characters each, #1375) is written only in a passkey session (TB1). The statuses are
+public; the follows and the ideas are read back only in a session, and an idea's words are never logged and leave the
+store only when Nikita sends one to the Foundry, through its own privacy check.
 
 The Annex's Job search (#1000) calls SerpApi (serpapi.com, Google Jobs) from the Azure function only: the browser never
 calls it. SerpApi's key is the Key Vault secret `serpapi-key`, set from Cloud Shell and not settable from the site

@@ -1,136 +1,77 @@
 import { createPortal } from "react-dom";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { POPUPS, useAnnex, type Popup, type PopupStatus } from "../data/annex.ts";
 import { useRoomReady } from "@ceo/engine/web/roomReady.ts";
-import { GlassStage } from "./GlassStage.tsx";
-import type { BedState, GlassView } from "./glasshouse.ts";
-import { PaneSigils } from "./PaneSigils.tsx";
+import { useScreenContext } from "@ceo/engine/web/screen.ts";
+import { ideaName, POPUPS, useAnnex, type Popup, type PopupStatus } from "../data/annex.ts";
+import { lanternJobs, matchOf, useJobs, type JobState } from "../data/jobs.ts";
+import { GlassStage, type StageName, type Tip } from "./GlassStage.tsx";
+import type { BedState, GlassFocus, GlassHit, GlassView } from "./glasshouse.ts";
+import { NurseryCard } from "./NurseryCard.tsx";
+import { PopupCard } from "./PopupCard.tsx";
+import { ShelfCard } from "./ShelfCard.tsx";
 import "./annex.css";
 
 /**
- * The Annex (#618), as the Glasshouse since #829, filling the screen since #932: the Desk's staging room. Short-lived
- * pop-ups run here on the C.E.O. engine, each a small module of its own (an api route, a page section, a feed); one
- * that proves itself can graduate into a full room. The Glasshouse fills the screen and shows each one where it is:
- * growing in a bed on the carousel while it runs (its crystals are its real count, Election night's the races called),
- * a seed in the vault under the glass floor while it is on the Shelf, out on its own plot once it has graduated. Under
- * it, one console behind glass: a tab for each running pop-up's own section, and the beds and the Shelf with Shelve and
- * Re-spin. Shelving a pop-up stops it whole: its section unmounts, so its feed and timers stop, and the server stops
- * reading for it; its timers skip it and its connections are off (#1079, api/_annex/route.ts `gateOf`); its keys, code
- * and settings stay, and one tap re-spins it as it was. Skippy, the Stagehand, keeps it.
+ * The Annex (#618), the Glasshouse since #829, stood inside of since #1375: the Desk's staging room. Short-lived
+ * pop-ups run here on the C.E.O. engine, each a small module of its own (an api route, a page section, a feed); one that
+ * proves itself can graduate into a full room. The house fills the screen and every plant in it is a real thing: the Job
+ * search is a tree with a lantern for each job, Election night a bed with a flower for each race called, an idea for a
+ * new pop-up a seedling under a bell jar in the nursery bed, and a shelved pop-up a small dried plant in a jar in the
+ * vault under the floor. Touch one, or its label on the rail, and the house brings it round with a card beside it.
+ *
+ * Shelving a pop-up stops it whole: its section unmounts, so its feed and timers stop, and the server stops reading for
+ * it; its timers skip it and its connections are off (#1079, api/_annex/route.ts `gateOf`); its keys, code and settings
+ * stay, and one tap re-spins it as it was. Skippy, the Stagehand, keeps it.
  */
 
 const ElectionNight = lazy(() => import("./ElectionNight.tsx").then((m) => ({ default: m.ElectionNight })));
 const JobSearch = lazy(() => import("./JobSearch.tsx").then((m) => ({ default: m.JobSearch })));
 
-const STATUS_WORD: Record<PopupStatus, string> = {
-  live: "Growing",
-  ended: "Ended",
-  archived: "Seed",
-  graduated: "Graduated",
-};
-const BED_OF: Record<PopupStatus, BedState> = {
-  live: "bed",
-  ended: "bed",
-  archived: "vault",
-  graduated: "plot",
-};
-const reduced = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const STATUS_WORD: Record<PopupStatus, string> = { live: "Growing", ended: "Ended", archived: "On the Shelf", graduated: "Graduated" };
+const BED_OF: Record<PopupStatus, BedState> = { live: "bed", ended: "bed", archived: "vault", graduated: "plot" };
+const STATE_WORD: Partial<Record<JobState, string>> = { new: "New", saved: "Saved", applied: "Applied" };
 
-function Section({ popup }: { popup: Popup }) {
-  if (popup.id === "elections") return <ElectionNight />;
-  if (popup.id === "jobs") return <JobSearch />;
-  return null;
+function Section({ popup, shown }: { popup: Popup; shown: boolean }) {
+  return popup.id === "elections" ? <ElectionNight /> : <JobSearch shown={shown} />;
 }
 
-function Row({ popup, status, note, lit, onSet }: { popup: Popup; status: PopupStatus; note?: string; lit: boolean; onSet: (s: PopupStatus) => void }) {
-  const shelved = status === "archived";
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The rail's marks: a tree, a flower, a bell jar and a stoppered jar, drawn in one line each. */
+const MARK = {
+  jobs: "M12 21v-7m0 0-4-3m4 3 4-4M12 3a5 5 0 0 0-5 5 4 4 0 0 0 1 7h8a4 4 0 0 0 1-7 5 5 0 0 0-5-5Z",
+  elections: "M12 21v-9m0 5c-3 0-5-1.5-5-4 3 0 5 1.5 5 4Zm0 2c3 0 5-1.5 5-4-3 0-5 1.5-5 4ZM8 4l2 2 2-3 2 3 2-2v4a4 4 0 0 1-8 0Z",
+  nursery: "M5 20h14M7 20v-8a5 5 0 0 1 10 0v8M12 7V5m0 15v-5m0 1c-2 0-3-1-3-3 2 0 3 1 3 3Zm0-1c1.5 0 2.5-1 2.5-2.5-1.5 0-2.5 1-2.5 2.5Z",
+  vault: "M9 3h6v3H9zM8 9c0-1.5 1-2 1-3h6c0 1 1 1.5 1 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2ZM8 14h8",
+} as const;
+
+function RailTab({ mark, name, note, on, onPick }: { mark: keyof typeof MARK; name: string; note: string; on: boolean; onPick: () => void }) {
   return (
-    <li className={`an-row${lit ? " is-lit" : ""}`} id={`an-${popup.id}`} data-status={status}>
-      <span className="an-status">{STATUS_WORD[status]}</span>
-      <div className="an-row-text">
-        <b>{popup.name}</b>
-        <span>{popup.line}</span>
-        {shelved && (
-          <span className="an-paused" title={`Paused: ${popup.pauses}. Its keys and settings are kept; Re-spin turns them back on.`}>
-            Paused: no scheduled runs, connections off · keys and settings kept
-          </span>
-        )}
-      </div>
-      {!shelved && <span className="an-until">{note || (popup.until ? `Runs to ${popup.until}` : "Runs until shelved")}</span>}
-      {shelved ? (
-        <button type="button" className="an-btn an-btn--go" onClick={() => onSet("live")} title="Back up into its bed, as it was: its schedules and connections come back on">
-          Re-spin
-        </button>
-      ) : (
-        <button type="button" className="an-btn" onClick={() => onSet("archived")} title="Back to seed on the Shelf: stops its scheduled runs and turns its connections off, keeps its keys, code and settings">
-          Shelve
-        </button>
-      )}
-    </li>
-  );
-}
-
-/** The Glasshouse's beds (glasshouse.ts BEDS): the console shows the same four, a cloche each (#932). */
-const BED_COUNT = 4;
-/** The seed vault's drawers shown under the glass: at least this many, the empty ones dark. */
-const DRAWERS = 6;
-
-/**
- * One bed under its cloche (#932): the pop-up growing in it, its crystals as the bed's glow, and its plaque with its
- * state, its line, how long it runs and Shelve. An empty bed is a cloche with nothing under it.
- */
-function Bed({ popup, status, note, lit, onSet, onOpen, n }: { popup?: Popup; status?: PopupStatus; note?: string; lit: boolean; onSet?: (s: PopupStatus) => void; onOpen?: () => void; n: number }) {
-  if (!popup || !status || !onSet)
-    return (
-      <li className="an-bed is-free">
-        <span className="an-cloche" aria-hidden="true">
-          <i />
+    <li>
+      <button type="button" className="an-tab" aria-pressed={on} onClick={onPick}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={MARK[mark]} />
+        </svg>
+        <span>
+          <b>{name}</b>
+          <small>{note}</small>
         </span>
-        <span className="an-bed-n">Bed {n}</span>
-        <b className="an-bed-free">Free bed</b>
-      </li>
-    );
-  return (
-    <li className={`an-bed${lit ? " is-lit" : ""}`} id={`an-${popup.id}`} data-status={status}>
-      <span className="an-cloche" aria-hidden="true">
-        <i />
-      </span>
-      <span className="an-bed-n">
-        Bed {n} · <span className="an-status">{STATUS_WORD[status]}</span>
-      </span>
-      <b>{popup.name}</b>
-      <span className="an-bed-line">{popup.line}</span>
-      <span className="an-until">{note || (popup.until ? `Runs to ${popup.until}` : "Runs until shelved")}</span>
-      {onOpen && (
-        <button type="button" className="an-btn an-btn--go" onClick={onOpen} title="Open its own dashboard">
-          Open
-        </button>
-      )}
-      <button type="button" className="an-btn" onClick={() => onSet("archived")} title="Back to seed on the Shelf: stops its scheduled runs and turns its connections off, keeps its keys, code and settings">
-        Shelve
       </button>
     </li>
   );
 }
 
+const hashId = () => (typeof window !== "undefined" && window.location.hash.length > 1 ? decodeURIComponent(window.location.hash.slice(1)) : null);
+
 export function Annex() {
-  const status = useAnnex((s) => s.status);
-  const load = useAnnex((s) => s.load);
+  const { status, load, signedIn, setStatus, follows, growth, ideas } = useAnnex();
   useRoomReady(load !== "idle");
-  const signedIn = useAnnex((s) => s.signedIn);
-  const setStatus = useAnnex((s) => s.setStatus);
-  const follows = useAnnex((s) => s.follows);
-  const growth = useAnnex((s) => s.growth);
-  const [lit, setLit] = useState<string | null>(null);
-  const deck = useRef<HTMLElement>(null);
+  const jobsView = useJobs((s) => s.view);
+  const pickJob = useJobs((s) => s.pickJob);
+  const [focus, setFocus] = useState<GlassFocus>(null);
   useEffect(() => {
     void useAnnex.getState().refresh();
   }, []);
-  useEffect(() => {
-    if (!lit) return;
-    const t = window.setTimeout(() => setLit(null), 2400);
-    return () => window.clearTimeout(t);
-  }, [lit]);
 
   const running = POPUPS.filter((p) => status[p.id] === "live" || status[p.id] === "ended");
   const shelf = POPUPS.filter((p) => status[p.id] === "archived");
@@ -138,7 +79,7 @@ export function Annex() {
   // The pop-ups with a dashboard: each running (or graduated) one opens in a glass pane over the Glasshouse.
   const shown = [...running, ...out];
   // The pane open is kept in the address (/annex#jobs), so a pop-up's dashboard can be linked.
-  const [openWant, setOpenWant] = useState<string | null>(() => (typeof window !== "undefined" && window.location.hash.length > 1 ? decodeURIComponent(window.location.hash.slice(1)) : null));
+  const [openWant, setOpenWant] = useState<string | null>(hashId);
   const openId = shown.some((p) => p.id === openWant) ? openWant : null;
   const setAddress = (id: string | null) => {
     try {
@@ -148,149 +89,135 @@ export function Annex() {
     }
   };
   const back = useRef<HTMLElement | null>(null);
-  const open = (id: string) => {
+  const open = (id: string, job: string | null = null) => {
     back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    pickJob(job);
     setOpenWant(id);
     setAddress(id);
   };
   const close = () => {
     setOpenWant(null);
     setAddress(null);
+    pickJob(null);
     back.current?.focus({ preventScroll: true });
   };
   // Open: Esc closes, the page under it holds still, and focus starts on the pane's close.
   useEffect(() => {
     if (!openId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
     const was = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.setTimeout(() => document.querySelector<HTMLElement>(`#an-pane-${openId} .an-pane-x`)?.focus({ preventScroll: true }), 30);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = was;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => void (document.body.style.overflow = was);
   }, [openId]);
+  // Esc steps back once: out of a pane, then away from whatever was brought round.
+  const stepBack = useRef(() => {});
+  stepBack.current = () => (openId ? close() : setFocus(null));
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) stepBack.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
+  const lanterns = useMemo(() => lanternJobs(jobsView), [jobsView]);
   const view: GlassView = useMemo(
     () => ({
-      popups: POPUPS.map((p) => {
-        const g = growth[p.id];
-        return {
-          id: p.id,
-          name: p.name,
-          state: BED_OF[status[p.id]],
-          ended: status[p.id] === "ended",
-          staked: follows[p.id].length > 0,
-          growth: g ? { parts: g.parts, share: g.share } : null,
-        };
-      }),
+      popups: POPUPS.map((p) => ({
+        id: p.id,
+        name: p.name,
+        kind: p.id === "jobs" ? ("tree" as const) : ("flowers" as const),
+        state: BED_OF[status[p.id]],
+        ended: status[p.id] === "ended",
+        staked: follows[p.id].length > 0,
+        parts: growth[p.id]?.parts ?? [],
+        fruits: p.id === "jobs" ? lanterns.map((j) => ({ id: j.id, tone: j.state as "new" | "saved" | "applied", score: matchOf(j) })) : [],
+      })),
+      ideas: ideas.map((i) => ({ id: i.id, name: ideaName(i.text) })),
     }),
-    [status, follows, growth],
+    [status, follows, growth, lanterns, ideas],
   );
-  const notes = useMemo(() => Object.fromEntries(POPUPS.map((p) => [p.id, growth[p.id]?.note ?? ""])), [growth]);
-  // A tag or a bed in the Glasshouse opens its pop-up's pane when it is growing (or out the door); a seed on the
-  // Shelf lights its row in the console below, with Re-spin.
-  const pick = (id: string) => {
-    if (shown.some((p) => p.id === id)) return open(id);
-    setLit(id);
-    window.setTimeout(() => {
-      const row = document.getElementById(`an-${id}`);
-      (row ?? deck.current)?.scrollIntoView({
-        behavior: reduced() ? "auto" : "smooth",
-        block: "center",
-      });
-      row?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-    }, 30);
+
+  const isOn = (f: GlassFocus) => JSON.stringify(f) === JSON.stringify(focus);
+  const go = (f: GlassFocus) => setFocus(isOn(f) ? null : f);
+  const near = focus?.kind === "popup" ? POPUPS.find((p) => p.id === focus.id) : undefined;
+  const onHit = (hit: GlassHit) => {
+    if (hit.kind !== "popup") return setFocus({ kind: hit.kind });
+    if (status[hit.id as Popup["id"]] === "archived") return setFocus({ kind: "vault" });
+    // A lantern opens its job. Under a finger the tree has to be near first, or a tap meant for the tree lands on one.
+    if (hit.fruit && (near?.id === hit.id || !window.matchMedia("(pointer: coarse)").matches)) return open(hit.id, hit.fruit);
+    setFocus({ kind: "popup", id: hit.id });
   };
-  const onSet = (p: Popup) => (s: PopupStatus) => void setStatus(p.id, s);
+  const tip = (hit: GlassHit): Tip | null => {
+    if (hit.kind === "popup" && hit.fruit) {
+      const j = lanterns.find((x) => x.id === hit.fruit);
+      return j ? { title: j.title, line: `${j.company}${j.location ? ` · ${j.location}` : ""}`, mark: `${matchOf(j)} match · ${STATE_WORD[j.state] ?? j.state}` } : null;
+    }
+    if (hit.kind === "nursery" && hit.idea) {
+      const i = ideas.find((x) => x.id === hit.idea);
+      return i ? { title: ideaName(i.text, 60), line: i.issue ? `At the Foundry, #${i.issue}` : "Planted, not sent yet" } : null;
+    }
+    return null;
+  };
+
+  const noteOf = (p: Popup) => growth[p.id]?.note || (status[p.id] === "live" ? "Growing" : STATUS_WORD[status[p.id]]);
+  const seeds = shelf.length ? plural(shelf.length, "seed") : "Empty";
+  const planted = ideas.length ? plural(ideas.length, "idea") : "Plant an idea";
+  const names: StageName[] = focus
+    ? focus.kind === "nursery"
+      ? ideas.map((i) => ({ id: `idea:${i.id}`, name: ideaName(i.text, 22), onPick: () => {} }))
+      : focus.kind === "vault"
+        ? shelf.map((p) => ({ id: p.id, name: p.name, onPick: () => {} }))
+        : []
+    : [...shown.map((p) => ({ id: p.id, name: p.name, note: noteOf(p), onPick: () => setFocus({ kind: "popup", id: p.id }) })), { id: "nursery", name: "The nursery", note: planted, onPick: () => setFocus({ kind: "nursery" }) }];
+
+  const change = (p: Popup, s: PopupStatus) => {
+    void setStatus(p.id, s);
+    // Follow it to where it lands: a jar in the vault, or its bed.
+    setFocus(s === "archived" ? { kind: "vault" } : { kind: "popup", id: p.id });
+  };
+
+  // What Nikita is looking at (#1027). A pane open over the house reports itself; the ideas' words are private.
+  useScreenContext(
+    openId
+      ? null
+      : {
+          room: "annex",
+          tab: near?.name ?? (focus?.kind === "nursery" ? "Nursery" : focus?.kind === "vault" ? "The Shelf" : "The Glasshouse"),
+          fields: { growing: running.length, shelved: shelf.length, graduated: out.length, ideas: ideas.length },
+          ...(focus?.kind === "nursery" && ideas.length && { private: { ideas: ideas.map((i) => i.text) } }),
+        },
+  );
 
   return (
     <div className="an" data-room="annex">
-      <GlassStage view={view} notes={notes} onPick={pick}>
+      <GlassStage view={view} focus={focus} paused={!!openId} names={names} tip={tip} onPick={onHit}>
         <header className="an-head">
-          <p className="an-eyb">
-            The Annex <i /> the Glasshouse
-          </p>
-          <h1 className="an-h1 desk__title">
-            Pop-ups, <em>grown under glass.</em>
-          </h1>
+          <h1 className="an-h1 desk__title">The Glasshouse</h1>
           <p className="an-sub">
-            Short-run projects on the C.E.O. engine. Running ones grow in the beds; a shelved one drops to seed in the vault under the floor; one that earns it is transplanted out the door to a room
-            of its own. Tap a bed to open its dashboard. Kept by Skippy, the Stagehand.
+            {running.length} growing, {shelf.length} on the Shelf{out.length ? `, ${out.length} graduated` : ""}
           </p>
-          <dl className="an-stats">
-            <div>
-              <dt>In the beds</dt>
-              <dd>{running.length}</dd>
-            </div>
-            <div>
-              <dt>Seeds</dt>
-              <dd>{shelf.length}</dd>
-            </div>
-            <div>
-              <dt>Graduated</dt>
-              <dd>{out.length}</dd>
-            </div>
-          </dl>
         </header>
+
+        {near && status[near.id] !== "archived" && (
+          <PopupCard key={near.id} popup={near} status={status[near.id]} growth={growth[near.id]} onOpen={(job) => open(near.id, job)} onShelve={() => change(near, "archived")} onClose={() => setFocus(null)} />
+        )}
+        {focus?.kind === "nursery" && <NurseryCard onClose={() => setFocus(null)} />}
+        {focus?.kind === "vault" && <ShelfCard shelf={shelf} signedIn={signedIn} onRespin={(p) => change(p, "live")} onClose={() => setFocus(null)} />}
+
+        <nav className="an-rail" aria-label="In the Glasshouse">
+          <ul>
+            {shown.map((p) => (
+              <RailTab key={p.id} mark={p.id} name={p.name} note={noteOf(p)} on={near?.id === p.id} onPick={() => go({ kind: "popup", id: p.id })} />
+            ))}
+            <RailTab mark="nursery" name="Nursery" note={planted} on={focus?.kind === "nursery"} onPick={() => go({ kind: "nursery" })} />
+            <RailTab mark="vault" name="The Shelf" note={seeds} on={focus?.kind === "vault"} onPick={() => go({ kind: "vault" })} />
+          </ul>
+        </nav>
       </GlassStage>
 
-      {/* Under the glass, one console (#932): the beds and the Shelf. Each pop-up's dashboard opens in its pane above. */}
-      <section ref={deck} className="an-deck" aria-label="The Glasshouse's console">
-        <PaneSigils />
-        <div className="an-deck-p" id="an-panel-beds">
-          <div className="an-beds">
-            <section className="an-bench" aria-label="In the beds">
-              <h2 className="an-h2">In the beds</h2>
-              <ol className="an-cloches">
-                {Array.from({ length: Math.max(BED_COUNT, running.length) }, (_, i) => {
-                  const p = running[i];
-                  return p ? (
-                    <Bed key={p.id} n={i + 1} popup={p} status={status[p.id]} note={growth[p.id]?.note} lit={lit === p.id} onSet={onSet(p)} onOpen={() => open(p.id)} />
-                  ) : (
-                    <Bed key={`free-${i}`} n={i + 1} lit={false} />
-                  );
-                })}
-              </ol>
-              {!running.length && <p className="an-note">Every bed is free. Re-spin a seed from the Shelf to grow it here again.</p>}
-              {out.length > 0 && (
-                <>
-                  <h2 className="an-h2 an-h2--out">Out the door</h2>
-                  <ol className="an-list">
-                    {out.map((p) => (
-                      <Row key={p.id} popup={p} status="graduated" lit={lit === p.id} onSet={onSet(p)} />
-                    ))}
-                  </ol>
-                </>
-              )}
-            </section>
-            <section className="an-shelf" aria-label="The Shelf">
-              <h2 className="an-h2">The Shelf · the seed vault</h2>
-              {/* The vault under the glass floor (#932): a drawer per seed, the rest of the drawers dark. */}
-              <ol className="an-list an-drawers">
-                {shelf.map((p) => (
-                  <Row key={p.id} popup={p} status="archived" lit={lit === p.id} onSet={onSet(p)} />
-                ))}
-                {Array.from({ length: Math.max(0, DRAWERS - shelf.length) }, (_, i) => (
-                  <li key={`empty-${i}`} className="an-drawer-empty" aria-hidden="true">
-                    <i />
-                  </li>
-                ))}
-              </ol>
-              {!shelf.length && <p className="an-note">No seeds in the vault. A shelved pop-up waits here with nothing running, and grows back as it was.</p>}
-              <p className="an-note">{signedIn ? "Shelving applies on every device." : "Signed out, shelving and follows are kept on this device only."}</p>
-            </section>
-          </div>
-        </div>
-      </section>
-
       {/* Each pop-up's dashboard, in a pane of the Glasshouse's own glass laid over it (Nikita, 2026-11-10). Every pane
-          stays mounted once the page is up, so its feed keeps its bed's crystals growing while it is closed; only
-          Shelve stops it. */}
+          stays mounted once the page is up, so its feed keeps its plant growing while it is closed; only Shelve stops it. */}
       {load !== "idle" &&
         typeof document !== "undefined" &&
         createPortal(
@@ -310,7 +237,7 @@ export function Annex() {
                 </header>
                 <div className="an-pane-body">
                   <Suspense fallback={<div className="desk__loading" role="status" aria-label="Loading" />}>
-                    <Section popup={p} />
+                    <Section popup={p} shown={openId === p.id} />
                   </Suspense>
                 </div>
               </div>

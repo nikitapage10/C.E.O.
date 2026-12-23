@@ -205,6 +205,7 @@ function JobCard({
   fitOn,
   busy,
   i,
+  startOpen = false,
 }: {
   job: Job;
   profile: JobsProfile;
@@ -213,8 +214,9 @@ function JobCard({
   fitOn: boolean;
   busy: boolean;
   i: number;
+  startOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   return (
     <li className={`jb-job is-${job.state}${job.hidden ? " is-hidden" : ""}`} style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}>
       <div className="jb-job-top">
@@ -780,8 +782,9 @@ function Switcher({ who, people, onPick }: { who: Person; people: { id: Person; 
   );
 }
 
-export function JobSearch() {
-  const { load, view, busy, said, refresh, send, who, pick } = useJobs();
+/** `shown` is whether its pane is open: only then is it what Nikita is looking at. */
+export function JobSearch({ shown: paneOpen = true }: { shown?: boolean }) {
+  const { load, view, busy, said, refresh, send, who, pick, picked, pickJob } = useJobs();
   // The names, kept from the last view so the switcher doesn't blank while the other search loads.
   const [people, setPeople] = useState<{ id: Person; name: string }[] | undefined>(undefined);
   useEffect(() => {
@@ -840,7 +843,7 @@ export function JobSearch() {
   // What Nikita is looking at (#1027): the tab, the filters and the counts; the jobs themselves (titles, companies,
   // the search) only in the private part, never in a public Foundry issue.
   useScreenContext(
-    view
+    view && paneOpen
       ? {
           room: "annex",
           tab: "Job search",
@@ -888,6 +891,7 @@ export function JobSearch() {
   const check = (j: Job) => () => void send({ action: "fit", id: j.id });
   const fitOn = !!view.fitCheck && !view.fitCheck.paused;
   const saved = view.profile.searches.length;
+  const off = picked ? view.jobs.find((j) => j.id === picked) : undefined;
 
   return (
     <section className="jb" aria-label="Job search">
@@ -897,11 +901,25 @@ export function JobSearch() {
           <p className="jb-k">Google Jobs · SerpApi · filtered by place and pay · scored by an AI read of your resume</p>
           <h2 className="jb-hero">
             <b>{live.filter((j) => j.state === "new").length}</b> new matches
-            {view.profile.searches.length ? <span> across {saved} searches</span> : null}
+            {view.profile.searches.length ? <span> across {saved} {saved === 1 ? "search" : "searches"}</span> : null}
           </h2>
         </div>
         {said && <span className="jb-said">{said}</span>}
       </header>
+
+      {off && (
+        <section className="jb-picked" aria-label="Picked off the tree">
+          <p className="jb-k">
+            Picked off the tree
+            <button type="button" className="jb-link" onClick={() => pickJob(null)}>
+              Hang it back
+            </button>
+          </p>
+          <ol className="jb-list">
+            <JobCard key={off.id} job={off} profile={view.profile} i={0} busy={busy} onMark={mark(off)} onCheck={check(off)} fitOn={fitOn} startOpen />
+          </ol>
+        </section>
+      )}
 
       <div className="jb-top">
         <Bloom job={best} profile={view.profile} onMark={(s) => best && mark(best)(s)} onCheck={() => best && check(best)()} fitOn={fitOn} busy={busy} />

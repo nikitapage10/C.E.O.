@@ -6,6 +6,7 @@ import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { FLOORS, type Floor } from "../data/floors.ts";
 import { BASE, fill, furnish, paintScreen, type Filled, type Room, type Rooms, type TowerFacts } from "./towerFloors.ts";
+import { skyAt } from "./towerSky.ts";
 import { buildShell, climb, FH, HAZE, stuff, type Shell, type Stuff } from "./towerShell.ts";
 
 /**
@@ -18,6 +19,11 @@ export interface Insets {
   right: number;
   bottom: number;
   left: number;
+}
+/** What the pointer is on. */
+export interface Tip {
+  name: string;
+  says: string;
 }
 const FOV = 28;
 interface View {
@@ -51,6 +57,11 @@ export class TowerScene {
   private readonly rooms: Rooms;
   private readonly key = new THREE.SpotLight(0xffe3b8, 900, 60, 0.62, 0.8, 1.7);
   private readonly lamps: Partial<Record<Room, THREE.PointLight>> = {};
+  private readonly air = new THREE.HemisphereLight();
+  private readonly sun = new THREE.DirectionalLight();
+  private readonly cool = new THREE.DirectionalLight();
+  private readonly ring: THREE.Mesh;
+  private marked: string | null = null;
   private live: { kit: Kit; it: Filled; t: Ease } | null = null;
   private facts: TowerFacts | null = null;
   private factsKey = "";
@@ -83,7 +94,7 @@ export class TowerScene {
 
   constructor(
     private readonly el: HTMLCanvasElement,
-    private readonly hooks: { onGo: (f: Floor) => void; onPick: (id: string) => void },
+    private readonly hooks: { onGo: (f: Floor) => void; onPick: (id: string) => void; onOver: (tip: Tip | null, x: number, y: number) => void },
     private readonly still: boolean,
   ) {
     const v = VIEWS.tower;
@@ -109,7 +120,10 @@ export class TowerScene {
     this.shell = buildShell(this.kit, this.mats, this.scene);
     this.rooms = furnish(this.kit, this.mats, this.scene);
     for (const { o, go } of this.rooms.picks) o.userData.go = go;
+    this.ring = this.kit.mesh(new THREE.TorusGeometry(1, 0.035, 8, 64).rotateX(Math.PI / 2), this.kit.keep(new THREE.MeshBasicMaterial({ color: 0xffdf9e })), 0, 0, 0, this.scene, false);
+    this.ring.visible = false;
     this.light();
+    this.setTime(new Date());
     paintScreen(this.rooms.screen, null);
     this.bind();
     this.resize();
@@ -118,13 +132,10 @@ export class TowerScene {
 
   private light() {
     const s = this.scene;
-    s.add(new THREE.HemisphereLight(0x7d84c8, 0x6a4036, 0.6));
-    // The last of the sun, low on the left, and the cold sky on the right.
-    const sun = new THREE.DirectionalLight(0xff9a62, 1.35);
-    sun.position.set(-40, 14, 26);
-    const cold = new THREE.DirectionalLight(0x7f96e0, 0.8);
-    cold.position.set(34, 30, 16);
-    s.add(sun, cold);
+    // The sun (or the moon) low on the left, and the open sky on the right; setTime colours them.
+    this.sun.position.set(-40, 14, 26);
+    this.cool.position.set(34, 30, 16);
+    s.add(this.air, this.sun, this.cool);
     for (const [id, color] of [["costs", 0xff9a55], ["invoices", 0xffd9a0], ["show", 0xffb27c], ["ideas", 0xffe0b0]] as const) {
       const l = new THREE.PointLight(color, 34, 13, 1.6);
       l.position.set(0, BASE[id] + 4.4, -2.6);
@@ -160,7 +171,35 @@ export class TowerScene {
     old?.it.group.removeFromParent();
     old?.kit.dispose();
     paintScreen(this.rooms.screen, f);
+    this.mark(this.marked);
     this.shade = 60;
+  }
+
+  /** The hour outside: the sky, the clouds, the stone and the light on them. */
+  setTime(when: Date) {
+    const q = skyAt(when);
+    this.shell.paint(q);
+    this.shell.beacon.material.opacity = 0.12 + 0.88 * Math.min(1, q.stars * 1.2);
+    this.haze.color.set(q.haze);
+    (this.scene.background as THREE.Color).set(q.haze);
+    this.air.color.set(q.over);
+    this.air.groundColor.set(q.under);
+    this.air.intensity = q.ambient;
+    this.sun.color.set(q.sun);
+    this.sun.intensity = q.sunlight;
+    this.cool.color.set(q.cool);
+    this.cool.intensity = q.coolth;
+  }
+  /** A gold ring round the thing in hand. */
+  mark(id: string | null) {
+    this.marked = id;
+    const it = id ? this.live?.it.things.get(id) : undefined;
+    this.ring.visible = !!it;
+    if (!it) return;
+    it.o.updateWorldMatrix(true, false);
+    this.ring.position.setFromMatrixPosition(it.o.matrixWorld);
+    this.ring.position.y += 0.03;
+    this.ring.scale.set(it.r, 1, it.r);
   }
 
   /* ── hands ── */
@@ -200,10 +239,16 @@ export class TowerScene {
     });
     on("pointerdown", (e) => {
       Object.assign(g, { held: true, x: e.clientX, y: e.clientY, moved: 0 });
+      this.hooks.onOver(null, 0, 0);
       el.setPointerCapture(e.pointerId);
     });
     on("pointermove", (e) => {
-      if (!g.held) return void (e.pointerType === "mouse" && (el.style.cursor = this.hit(e.clientX, e.clientY) ? "pointer" : ""));
+      if (!g.held) {
+        if (e.pointerType !== "mouse") return;
+        const h = this.hit(e.clientX, e.clientY);
+        el.style.cursor = h ? "pointer" : "";
+        return this.hooks.onOver(h?.tip ?? null, e.clientX, e.clientY);
+      }
       const dx = e.clientX - g.x, dy = e.clientY - g.y;
       Object.assign(g, { x: e.clientX, y: e.clientY, moved: g.moved + Math.abs(dx) + Math.abs(dy) });
       if (g.moved > 5) this.nudge(-dx * 0.005, dy * 0.004, 0);
@@ -219,6 +264,7 @@ export class TowerScene {
     };
     on("pointerup", up);
     on("pointercancel", up);
+    on("pointerleave", () => this.hooks.onOver(null, 0, 0));
     // The wheel rides the lift, one floor a turn.
     on("wheel", (e) => {
       if (e.ctrlKey) return;
@@ -246,16 +292,17 @@ export class TowerScene {
     s.at = this.t;
   }
 
-  private hit(x: number, y: number): { go: Floor; pick: string | null } | null {
+  private hit(x: number, y: number): { go: Floor; pick: string | null; tip: Tip | null } | null {
     const b = this.el.getBoundingClientRect(), ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.cam);
     const at = [...this.rooms.picks, ...(this.live?.it.picks ?? [])].map((p) => p.o);
-    let o: THREE.Object3D | null = ray.intersectObjects(at, true)[0]?.object ?? null, pick: string | null = null;
+    let o: THREE.Object3D | null = ray.intersectObjects(at, true)[0]?.object ?? null, pick: string | null = null, tip: Tip | null = null;
     for (; o; o = o.parent) {
       pick ??= (o.userData.pick as string | undefined) ?? null;
+      tip ??= (o.userData.tip as Tip | undefined) ?? null;
       const go = o.userData.go as Room | undefined;
       // From outside a tap only rides to the floor; on it, a tap picks the thing.
-      if (go) return go !== this.at ? { go, pick: null } : pick ? { go, pick } : null;
+      if (go) return go !== this.at ? { go, pick: null, tip: { name: FLOORS.find((f) => f.id === go)!.name, says: this.facts?.signs[go] ?? "" } } : pick ? { go, pick, tip } : null;
     }
     return null;
   }

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { V, clamp, lerp, rnd } from "./plantLeaves.ts";
+import { V, clamp, lerp, rnd } from "@ceo/engine/web/home/leaves.ts";
 import { smooth, type Toy } from "./plantProps.ts";
 
 /**

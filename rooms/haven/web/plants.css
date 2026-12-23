@@ -165,7 +165,7 @@
 }
 [data-room="haven"] .pl .pl-places button {
   min-height: 44px;
-  color: var(--pl-mute);
+  color: var(--pl-soft);
   border-bottom: 1px solid transparent;
 }
 [data-room="haven"] .pl .pl-places button[aria-pressed="true"] {
@@ -382,6 +382,7 @@
   position: absolute;
   left: var(--pl-gap);
   bottom: clamp(14px, 3vh, 28px);
+  text-shadow: 0 0 6px #07080b, 0 0 14px #07080b;
   width: min(360px, calc(100% - 36px));
   transition: opacity 0.3s;
 }
@@ -394,24 +395,24 @@
 [data-room="haven"] .pl-ahead output {
   color: var(--pl-gold);
 }
-[data-room="haven"] .pl-ahead input {
+[data-room="haven"] .pl :is(.pl-ahead, .pl-reel) input {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 34px;
+  height: 44px;
   margin: 0;
   background: none;
   cursor: pointer;
 }
-[data-room="haven"] .pl-ahead input::-webkit-slider-runnable-track {
+[data-room="haven"] .pl :is(.pl-ahead, .pl-reel) input::-webkit-slider-runnable-track {
   height: 2px;
   background: rgba(255, 255, 255, 0.28);
 }
-[data-room="haven"] .pl-ahead input::-moz-range-track {
+[data-room="haven"] .pl :is(.pl-ahead, .pl-reel) input::-moz-range-track {
   height: 2px;
   background: rgba(255, 255, 255, 0.28);
 }
-[data-room="haven"] .pl-ahead input::-webkit-slider-thumb {
+[data-room="haven"] .pl :is(.pl-ahead, .pl-reel) input::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 20px;
   height: 20px;
@@ -420,12 +421,39 @@
   border-radius: 50%;
   background: var(--pl-gold);
 }
-[data-room="haven"] .pl-ahead input::-moz-range-thumb {
+[data-room="haven"] .pl :is(.pl-ahead, .pl-reel) input::-moz-range-thumb {
   width: 20px;
   height: 20px;
   border: 0;
   border-radius: 50%;
   background: var(--pl-gold);
+}
+/* Why a date moved by itself, under the big line. */
+[data-room="haven"] .pl .pl-why {
+  margin-top: 6px;
+  color: var(--pl-soft);
+  font-size: 14px;
+}
+[data-room="haven"] .pl-film img {
+  display: block;
+  /* As wide or as tall as the plants were cut out. */
+  max-width: 100%;
+  max-height: 420px;
+  margin: 8px auto 0;
+  border-radius: 10px;
+}
+[data-room="haven"] .pl .pl-film p {
+  margin-top: 8px;
+  color: var(--pl-soft);
+  font-size: 14px;
+}
+[data-room="haven"] .pl-reel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+[data-room="haven"] .pl[data-phone] .pl-reel .pl-act {
+  flex: none;
 }
 [data-room="haven"] .pl-toast {
   position: absolute;
@@ -557,7 +585,7 @@
   border-top: 1px solid var(--pl-line);
 }
 [data-room="haven"] .pl[data-phone] .pl-stage::after {
-  background: linear-gradient(rgba(7, 8, 11, 0.82), transparent 190px);
+  background: linear-gradient(rgba(7, 8, 11, 0.9), rgba(7, 8, 11, 0.74) 128px, transparent 240px);
 }
 [data-room="haven"] .pl[data-phone] .pl-act {
   flex: 1 1 auto;

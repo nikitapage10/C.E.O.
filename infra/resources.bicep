@@ -87,6 +87,7 @@ var secrets = [
   // hand before they were here, and the template replaces the whole settings list, so they must be listed.
   { setting: 'ELEVENLABS_API_KEY', secret: 'elevenlabs' }
   { setting: 'OPENAI_STUDIO_KEY', secret: 'openai' }
+  { setting: 'ECOWITT_CAMERA', secret: 'ecowitt-camera' } // the plants' camera, once there is one (#1352)
   // Nikita's Polymarket US key (#253), for the Exchange's private positions board: read-only by code (the key itself
   // could trade; api/_exchange/positions.ts only ever signs GETs to the two portfolio paths). Optional: without it the
   // board waits.

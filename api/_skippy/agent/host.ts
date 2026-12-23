@@ -130,7 +130,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
             await syncPlants(blob, Date.now()).catch(() => undefined);
             return plantWords(await plantView(blob), Date.now());
           },
-          fill: async (which) => (await import("../../_haven/plants.js")).fillByWord(blob, which, Date.now()),
+          fill: async (which, damp) => (await import("../../_haven/plants.js")).fillByWord(blob, which, Date.now(), damp),
         }
       : null,
     // The closet's wish list (api/_haven/wishlist.ts): what he wants to buy for his wardrobe, never the grocery list.

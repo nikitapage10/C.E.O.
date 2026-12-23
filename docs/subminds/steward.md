@@ -56,6 +56,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   and living roots on the plinth. The plant houses are organic and their own: no Syntherion, Great Houses or Tide in them
   (Nikita, 2026-12-23). A new plant needs a house, arms, regalia and a seat. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
   (Nikita, 2026-12-23): its tank level can't be read, so don't promise it.
+  The page must ask nothing of Nikita (2026-12-23: "the whole goal is to automate as much of that as possible"; he has no time for a checkup,
+  a photo journal, a light check or a sitter link, so don't build chores like those). Dates adjust themselves and say why (`plantPace.ts`), near days become one trip,
+  and Skippy logs what he says he did. A camera is the one idea he liked, "something simple": one still a day, a nudge only for a change that lasts two days
+  (`plantCam.ts`), and it never claims to see whether a plant is dry.
 - **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
   with black locks, standing in the building's lobby (`packageLobby.ts`: charcoal panels, patterned paper, oak parquet, pressed tin,
   wire globes, plants; plain white walls were "lame and boring"). Kiosk A is the big bank, Kiosk B a shorter one round the corner, the package room a little

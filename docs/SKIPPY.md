@@ -433,9 +433,8 @@ Nikita can say "this", "here" or "that" and Skippy knows what he means.
   - *Draft:* the night's recipe, its per-step amounts and the planned shopping list follow.
   - *Finalized or cooking:* only the recipe and its steps change (text, ingredients, amounts). The Kitchen list, the
     cart and any order stay as they were, the week stays finalized, and a new non-pantry ingredient is mentioned in a
-    sentence ("Not bought this week: …"), never added unless he asks. Changed steps get their step pictures queued
-    under the images cap (`queueStepPhotos`, only the missing ones), never made on open. Cook mode reads the edited
-    steps live.
+    sentence ("Not bought this week: …"), never added unless he asks. The cook view reads
+    the edited steps live. No step pictures are made any more (#1357).
 
 ## One brain on every surface (#926)
 

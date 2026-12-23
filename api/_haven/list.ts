@@ -215,15 +215,15 @@ export class PrivateList {
     });
   }
 
-  /** Ticks an item off (or back on). False when there is no such item. */
-  async tick(id: unknown, done: boolean, now: number): Promise<boolean> {
-    if (typeof id !== "string") return false;
-    return updateJson(this.blob, this.path, [] as unknown, (raw) => {
+  /** Ticks an item off (or back on): the item, or null when there is no such one. */
+  async tick(id: unknown, done: boolean, now: number): Promise<ListItem | null> {
+    if (typeof id !== "string") return null;
+    return updateJson<unknown, ListItem | null>(this.blob, this.path, [] as unknown, (raw) => {
       const cur = cleanItems(raw, now);
       const found = cur.find((i) => i.id === id);
-      if (!found) return { next: null, result: false };
+      if (!found) return { next: null, result: null };
       const changed: ListItem = done ? { ...found, done: true, doneAt: new Date(now).toISOString() } : { id: found.id, name: found.name, addedAt: found.addedAt, source: found.source, done: false };
-      return { next: cur.map((i) => (i === found ? changed : i)), result: true };
+      return { next: cur.map((i) => (i === found ? changed : i)), result: changed };
     });
   }
 

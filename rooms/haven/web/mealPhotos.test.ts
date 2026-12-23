@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fakeMeals } from "../../../api/_haven/meals.fixture.ts";
 import { applyEdit } from "../../../api/_haven/mealShape.ts";
@@ -57,7 +56,7 @@ describe("cook mode's step pictures (#1010)", () => {
     });
   });
 
-  it("cook mode only reads them: it asks the library to find, never to confirm or generate (#1016)", async () => {
+  it("reading them asks the library to find, never to confirm or generate (#1016)", async () => {
     const sent: Array<Record<string, unknown>> = [];
     const f = (async (_url: string, init: RequestInit) => {
       sent.push(JSON.parse(String(init.body)) as Record<string, unknown>);
@@ -72,9 +71,5 @@ describe("cook mode's step pictures (#1010)", () => {
     expect(await findPhotos(shots, answer({ photos: [{ id: "Bad Id", status: "ready" }, { id: "ok-id", status: "nope" }] }))).toEqual([null, null]);
     expect(await findPhotos([], f)).toEqual([]);
     expect(sent).toHaveLength(1);
-    // And cook mode itself holds no way to queue a picture or poll for one.
-    const src = readFileSync(new URL("./CookMode.tsx", import.meta.url), "utf8");
-    expect(src).toContain("findPhotos(");
-    expect(src).not.toMatch(/confirmPhotos|photoStates|setTimeout\(|setInterval\(/);
   });
 });

@@ -30,6 +30,13 @@ export default tseslint.config(
   // Boiler Room 2.0's two canvas engines (#1341, rooms/boiler/web/b3): plain browser modules ported from the approved
   // concepts, typed through their .d.ts files.
   { files: ["rooms/boiler/web/b3/*.js"], languageOptions: { globals: { ...globals.browser } } },
+  // The kitchen's recipes and its 3D dish (#1357), ported the same way from the approved mockup.
+  {
+    files: ["rooms/haven/web/kitchen/*.js"],
+    languageOptions: { globals: { ...globals.browser } },
+    // Every action takes the same arguments whether it uses them all or not, and the drawing code is written short.
+    rules: { "@typescript-eslint/no-unused-vars": "off", "@typescript-eslint/no-unused-expressions": "off" },
+  },
   // ESLint 10's new no-useless-assignment flags the guard's `let reason = null` default. The guard is Nikita's to
   // change (never-list, docs/FOUNDRY.md), so the rule stays off for that one file rather than editing it.
   { files: [".claude/hooks/guard-hook.mjs"], rules: { "no-useless-assignment": "off" } },

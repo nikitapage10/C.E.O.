@@ -358,21 +358,6 @@ timer("haven_photos_tick", {
   },
 });
 
-// The cook steps' pictures backfill (#1026, api/_haven/meals.ts `backfillStepPhotos`): hourly at :05, a finalized week's
-// step pictures that were never queued (a week finalized before #1016) go into the photo library, then a run makes
-// them under the steps' own $3 cap. Never finalize again, never on a cook mode read; a no-op once they are all there.
-timer("haven_step_backfill", {
-  schedule: "0 5 * * * *",
-  runOnStartup: false,
-  useMonitor: false,
-  handler: async (_timer, context) => {
-    await keysFresh();
-    const queued = await havenmeals.runStepBackfill().catch(() => "failed" as const);
-    if (queued === "failed") context.warn("haven step backfill: failed");
-    else if (typeof queued === "number" && queued > 0) context.log(`haven step backfill: ${queued} step pictures queued`);
-  },
-});
-
 // Skippy learns from talking to Nikita (#1126, api/_skippy/agent/distill.ts): once a night at 11:00 UTC, the turns his
 // journal kept since the last pass become facts, a refreshed core card and a few things to ask. Counts only.
 timer("skippy_distill", {

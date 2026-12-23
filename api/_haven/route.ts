@@ -84,7 +84,7 @@ import { classify, itemsOf, sayAdded, sayRemoved, sayTodo, spokenOf } from "./cl
 import { PhoneConvo, type ConvoTurn } from "./convo.js";
 import { privateParts } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
-import { mealCountsOf } from "./meals.js";
+import { boughtForWeek, mealCountsOf } from "./meals.js";
 import { fillPlants, plantView, seedPlants, repotPlant, setAbsent, setJourneys, setPlantEvery, syncPlants, undoPlants, waitPlants } from "./plants.js";
 import { PhoneKeys, KEY_SHAPE } from "./phones.js";
 import { phoneKeyOf } from "./links.js";
@@ -334,6 +334,8 @@ export async function havenPost(request: Request, deps: HavenDeps): Promise<Resp
     if (body.action === "tick") {
       if (typeof body.done !== "boolean") return reply({ error: "bad-request" }, 400);
       const ok = await list.tick(body.id, body.done, now);
+      // What the week's shopping put there is in the house once it's ticked (#1357). The tick stands if that fails.
+      if (ok?.source === "meals" && (!def || def.id === "kitchen")) await boughtForWeek(deps.blob, ok.name, body.done).catch(() => undefined);
       return ok ? reply({ ok: true }) : reply({ error: "not-found" }, 404);
     }
     if (body.action === "list-add") {

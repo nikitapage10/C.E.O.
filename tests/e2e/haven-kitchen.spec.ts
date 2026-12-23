@@ -1,0 +1,248 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { execSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Server } from "node:http";
+import { startDistServer } from "./dist-server.ts";
+import { fakeMeals } from "../../api/_haven/meals.fixture.ts";
+import { allComponents, applyEdit, readEdit, readMeals, shopLine, shoppingList, type MealEdit, type MealsFile } from "../../api/_haven/mealShape.ts";
+
+/**
+ * The kitchen (#1357) on the built site, with its endpoints stubbed in the browser: the made-up week as plates on the
+ * table, dragging, the cook view changing as things run out, and the shopping going to DoorDash. The stub changes the
+ * file with the same edits the server runs, so what's on the page is what would be stored. The page's clock says it's
+ * Wednesday of the made-up week. E2E_SHOTS=<dir> also saves pictures.
+ */
+
+const PORT = Number(process.env.E2E_KITCHEN_PORT ?? 5196);
+const SHOTS = process.env.E2E_SHOTS ?? "";
+const BASE = `http://localhost:${PORT}`;
+let server: Server;
+
+test.beforeAll(async () => {
+  const dist = fileURLToPath(new URL("../../apps/world/dist/index.html", import.meta.url));
+  if (!existsSync(dist)) execSync("npm run build", { cwd: fileURLToPath(new URL("../..", import.meta.url)), stdio: "ignore" });
+  server = await startDistServer(PORT);
+});
+test.afterAll(() => new Promise<void>((done) => server.close(() => done())));
+
+const shoot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/kitchen-1357-${name}.png` });
+};
+
+/** The made-up week, with one dish the kitchen can act out on Wednesday (its name and steps are the site's own). */
+function week(): MealsFile {
+  const raw = JSON.parse(JSON.stringify(fakeMeals()));
+  const i = (item: string, qty: number, unit: string) => ({ item, qty, unit });
+  raw.catalog.push({ ...raw.catalog[0], id: "gochujang-beef", name: "Gochujang beef bowls", photo: null, minutes: 25, parts: [{ role: "protein", option: "ground-beef", alts: [] }], ingredients: [i("Jasmine rice", 0.5, "cup"), i("Kimchi", 0.5, "cup"), i("Garlic", 3, "clove"), i("Eggs", 1, "each"), i("Gochujang", 1.5, "tbsp")] });
+  const got = applyEdit(readMeals(raw)!, { op: "table", put: [{ day: "wed", course: "dinner", meal: "gochujang-beef" }] }, 0);
+  if (!got.ok) throw new Error(got.error);
+  return got.file;
+}
+
+async function open(page: Page, path = "/haven/kitchen") {
+  const now = new Date("2026-11-11T12:00:00").getTime();
+  await page.clock.setFixedTime(now);
+  const store = { file: week(), items: [{ id: "k0", name: "Dish soap", addedAt: new Date(now).toISOString(), source: "phone", done: false }], edits: [] as MealEdit[], actions: [] as string[], ticked: [] as string[] };
+  await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
+  await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
+  await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * 3_600_000, device: "Test device", devices: [] } }));
+  await page.route(`${BASE}/api/haven-plan`, (r) => r.fulfill({ json: { plan: null } }));
+  await page.route(/\/api\/haven\/devices(\?.*)?$/, (r) => r.fulfill({ json: { vendors: {}, devices: [] } }));
+  await page.route(/\/api\/haven(\?.*)?$/, (r) => {
+    if (r.request().method() === "POST") {
+      const body = r.request().postDataJSON() as { action: string; id: string; done: boolean };
+      if (body.action === "tick") {
+        store.ticked.push(store.items.find((i) => i.id === body.id)!.name);
+        store.items = store.items.map((i) => (i.id === body.id ? { ...i, done: body.done } : i));
+      }
+      return r.fulfill({ json: { ok: true } });
+    }
+    const view = new URL(r.request().url()).searchParams.get("view");
+    return r.fulfill({ json: view === "list" ? { items: store.items } : { kitchen: { open: 1, done: 0 }, todos: 0, ready: true } });
+  });
+  await page.route(`${BASE}/api/haven-meals`, (r) => {
+    const answer = (more = {}) => r.fulfill({ json: { ok: true, meals: store.file, components: allComponents(store.file), ...more } });
+    if (r.request().method() !== "POST") return answer();
+    const body = r.request().postDataJSON() as { action: string; edit?: unknown };
+    store.actions.push(body.action);
+    const edit = body.action === "confirm" ? ({ op: "confirm" } as const) : readEdit(body.edit);
+    const got = edit ? applyEdit(store.file, edit, now) : null;
+    if (!got?.ok) return r.fulfill({ status: 409, json: { error: got && !got.ok ? got.error : "bad-request" } });
+    if (body.action === "edit") store.edits.push(edit!);
+    else for (const l of shoppingList(got.file, 2)) store.items.push({ id: `m${store.items.length}`, name: shopLine(l), addedAt: new Date(now).toISOString(), source: "meals", done: false });
+    store.file = got.file;
+    return answer({ changes: got.changes });
+  });
+  await page.goto(BASE + path);
+  await expect(page.getByRole("dialog", { name: "Kitchen" })).toBeVisible();
+  return store;
+}
+
+const place = (page: Page, day: string, course = "dinner") => page.getByRole("button", { name: new RegExp(`^${day} ${course}:`) });
+
+/** Picks a plate up and puts it down, the way a hand does. */
+async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
+  const a = (await from.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2 - 30, { steps: 3 });
+  await expect(page.locator(".kt-ghost")).toHaveCount(1);
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+}
+const middle = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
+test("the week is a table: a dish drags up from the rack, two plates trade places, one drags off, and Undo brings it back", async ({ page }) => {
+  const store = await open(page);
+  await expect(page.getByText("Today", { exact: true })).toBeVisible();
+  await expect(place(page, "Wednesday")).toHaveAttribute("aria-label", "Wednesday dinner: Gochujang beef bowls");
+  await shoot(page, "week");
+  // Never a second menu under the Desk's own: the page has no nav, tabs or tablist of its own.
+  await expect(page.locator(".kt-page nav, .kt-page [role=tablist]")).toHaveCount(0);
+
+  const dish = page.locator(".rack .ri.sel, .rack .ri").nth(5);
+  const name = (await dish.getAttribute("aria-label"))!;
+  await drag(page, dish, await middle(place(page, "Thursday")));
+  await expect(place(page, "Thursday")).toHaveAttribute("aria-label", `Thursday dinner: ${name}`);
+
+  await drag(page, place(page, "Thursday"), await middle(place(page, "Wednesday")));
+  await expect(place(page, "Wednesday")).toHaveAttribute("aria-label", `Wednesday dinner: ${name}`);
+  await expect(place(page, "Thursday")).toHaveAttribute("aria-label", "Thursday dinner: Gochujang beef bowls");
+
+  await drag(page, place(page, "Thursday"), { x: 200, y: 640 });
+  await expect(place(page, "Thursday")).toHaveAttribute("aria-label", "Thursday dinner: empty");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(place(page, "Thursday")).toHaveAttribute("aria-label", "Thursday dinner: Gochujang beef bowls");
+  await expect.poll(() => store.edits.map((e) => e.op)).toEqual(["table", "move", "night", "undo"]);
+
+  // A day that's over takes nothing.
+  await drag(page, dish, await middle(place(page, "Monday")));
+  await expect(place(page, "Monday")).toHaveAttribute("aria-label", "Monday dinner: beef bowl");
+});
+
+test("tapping works too: a dish then a day, and a day's own options", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Options for Friday" }).click();
+  await page.getByRole("menuitem", { name: "Clear it" }).click();
+  await expect(place(page, "Friday")).toHaveAttribute("aria-label", "Friday dinner: empty");
+  await page.locator(".rack .ri").nth(5).click();
+  await expect(page.getByText("Now tap a day")).toBeVisible();
+  const name = (await page.locator(".rack .ri.sel").getAttribute("aria-label"))!;
+  await place(page, "Friday").click();
+  await expect(place(page, "Friday")).toHaveAttribute("aria-label", `Friday dinner: ${name}`);
+  await page.getByRole("button", { name: "Options for Saturday" }).click();
+  await page.getByRole("menuitem", { name: "Order in on DoorDash" }).click();
+  await expect(place(page, "Saturday")).toHaveAttribute("aria-label", "Saturday dinner: DoorDash");
+});
+
+test("cooking bends: portions, a thing that ran out and a swap change the steps as he goes, and no line goes without its number", async ({ page }) => {
+  const store = await open(page);
+  await page.getByRole("button", { name: "Cook tonight" }).click();
+  const cook = page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" });
+  await expect(cook.getByRole("heading", { name: "Gochujang beef bowls" })).toBeVisible();
+  // Thursday's lunch is this dinner's leftovers, so it's already cooked for two.
+  await cook.getByRole("button", { name: "One more" }).click();
+  await cook.getByRole("button", { name: "Start cooking" }).click();
+  await expect(cook.getByRole("heading", { name: "Rice" })).toBeVisible();
+  await expect(cook.getByRole("button", { name: /1½ cups of jasmine rice/ })).toBeVisible();
+  // Four lines, and the numbers on the pictures are 1, 2, 3 and 4.
+  const lines = cook.locator(".do li");
+  const n = await lines.count();
+  await expect.poll(async () => (await cook.locator(".tags b").allTextContents()).join(", "), { timeout: 60_000 }).toBe([...Array(n)].map((_, i) => i + 1).join(", "));
+  await shoot(page, "rice");
+
+  await cook.getByRole("textbox", { name: "Tell Skippy what changed" }).fill("we're out of kimchi");
+  await cook.getByRole("button", { name: "Tell" }).click();
+  await expect(page.getByText("Done: no kimchi")).toBeVisible();
+  await cook.getByRole("button", { name: /jasmine rice/ }).click();
+  await cook.getByRole("dialog", { name: "Change Jasmine rice" }).getByRole("button", { name: /^Noodles/ }).click();
+  await expect(cook.getByRole("button", { name: /jasmine rice/ })).toHaveCount(0);
+  await expect(cook.getByRole("button", { name: /noodles/ }).first()).toBeVisible();
+
+  await cook.getByRole("button", { name: /timer/ }).first().click();
+  await expect(cook.getByRole("button", { name: "Stop" })).toBeVisible();
+  while (await cook.getByRole("button", { name: /^(Next|It's on the table)/ }).count()) await cook.getByRole("button", { name: /^(Next|It's on the table)/ }).click();
+  await expect(cook.getByRole("heading", { name: "Eat." })).toBeVisible();
+  await cook.getByRole("button", { name: "Keep it", exact: true }).click();
+  await cook.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(cook).toHaveCount(0);
+  const mine = () => store.file.catalog.find((m) => m.id === "gochujang-beef")!.mine;
+  await expect.poll(() => mine()?.sub?.kimchi).toBeNull();
+  expect(store.file.week!.slots[2]!.custom.n).toBe(3);
+});
+
+test("shopping is the rest of the week less what's in the house, and the whole list goes to DoorDash", async ({ page }) => {
+  const store = await open(page, "/haven/kitchen/shopping");
+  await page.route(/\/api\/haven\/doordash.*/, (r) => r.fulfill({ status: 503, json: { error: "not-set-up" } }));
+  const shop = page.getByRole("region", { name: "Shopping" });
+  await expect(shop.getByText("Dish soap")).toBeVisible();
+  const kimchi = shop.getByRole("button", { name: /^Got Kimchi/ });
+  await kimchi.click();
+  await expect(kimchi).toHaveCount(0);
+  await expect.poll(() => store.file.stock?.kimchi).toBe(2);
+  await shop.getByRole("button", { name: "Kimchi: plenty" }).click();
+  await expect(kimchi).toContainText("running low");
+  await shop.getByRole("button", { name: "Got Dish soap" }).click();
+  await expect.poll(() => store.ticked).toEqual(["Dish soap"]);
+  await shoot(page, "shopping");
+  await shop.getByRole("button", { name: "Order it on DoorDash" }).click();
+  await expect(page.getByRole("dialog", { name: "DoorDash" })).toBeVisible();
+  expect(store.actions).toContain("confirm");
+  expect(store.items.filter((i) => i.source === "meals").length).toBeGreaterThan(5);
+  await page.keyboard.press("Escape");
+  await shop.getByRole("button", { name: "Shop at King Soopers instead" }).click();
+  await expect(page.getByRole("dialog", { name: "King Soopers" }).getByRole("tablist", { name: "Shopping" })).toBeVisible();
+});
+
+test("what Skippy changes shows on the table at once (#698)", async ({ page }) => {
+  const store = await open(page);
+  await page.route(`${BASE}/api/skippy`, (r) => {
+    if (r.request().method() !== "POST") return r.fulfill({ json: { ready: true } });
+    const got = applyEdit(store.file, { op: "swap", day: "thu", meal: "kofta" }, Date.now());
+    if (got.ok) store.file = got.file;
+    return r.fulfill({ json: { reply: "Kofta on Thursday.", actions: [], did: [got.ok ? got.changes[0] : ""], wrote: ["meals_swap"], spend: { usd: 1, cap: 60, warn: 50 } } });
+  });
+  await page.evaluate(() => (document.querySelector(".desk__skippy") as HTMLElement | null)?.click());
+  const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
+  await chat.getByRole("textbox", { name: "Message to Skippy" }).fill("swap Thursday for kofta");
+  await chat.getByRole("textbox", { name: "Message to Skippy" }).press("Enter");
+  await expect(place(page, "Thursday")).toHaveAttribute("aria-label", "Thursday dinner: kofta");
+});
+
+test("a week ahead is its own empty table, and the counter's tablet opens on tonight", async ({ page }) => {
+  const store = await open(page);
+  await page.getByRole("button", { name: "The week after" }).click();
+  await expect(page.getByText("Next week")).toBeVisible();
+  await expect(place(page, "Monday")).toHaveAttribute("aria-label", "Monday dinner: empty");
+  await page.getByRole("button", { name: "Fill my week" }).click();
+  await expect(place(page, "Monday")).not.toHaveAttribute("aria-label", "Monday dinner: empty");
+  await expect.poll(() => store.file.ahead).toHaveLength(1);
+  await expect(page.getByText(/meals? added/)).toBeVisible();
+
+  await page.goto(`${BASE}/haven/kitchen/screen`);
+  await expect(page.getByRole("heading", { name: "Gochujang beef bowls" })).toBeVisible();
+  await expect(page.getByText(/^Start at 6:30 to eat at 7/)).toBeVisible();
+  await shoot(page, "screen");
+  await page.getByRole("button", { name: "Start cooking" }).click();
+  await expect(page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" })).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("the week scrolls, the rack stays, and nothing runs off the side", async ({ page }) => {
+    await open(page);
+    for (const at of ["/haven/kitchen", "/haven/kitchen/shopping", "/haven/kitchen/screen"]) {
+      await page.goto(BASE + at);
+      await expect(page.locator(".kt").first()).toBeVisible();
+      await page.waitForTimeout(400);
+      const over = await page.evaluate(() => [...document.querySelectorAll(".kt h1, .kt h2, .kt .gold, .kt .dd, .kt .ways button, .kt .it, .kt .din")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.left < -1 || b.right > innerWidth + 1); }).map((e) => e.className || e.tagName));
+      expect(over, at).toEqual([]);
+      await shoot(page, `phone${at.replace(/\//g, "-")}`);
+    }
+  });
+});

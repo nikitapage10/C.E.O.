@@ -72,10 +72,16 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **The room bar** (`RoomBar.tsx`) runs along the bottom, in the same spot in every Haven room: a new room adds a line in `sections.ts` and
   an icon there (on a phone, where only four rooms and More fit, it goes under More), and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second
   menu bar under the Desk's own at the top, anywhere on the site** (Nikita, 2026-12-23): a room's own menu goes at the bottom.
+- **Recipe steps** (Nikita, 2026-12-23): no semicolons, one short action to a line, small prep grouped into one step (at
+  most 6 steps), and the pictures show the step being done. At most three pictures at once, big and overlapping a
+  little, and every line's number is on one of them. A test in `rooms/haven/web/kitchen/kitchen.test.ts` holds it.
+- **Groceries:** DoorDash first, King Soopers second.
 - **Mobile first:** design every Haven change for the phone too.
 
 ## Where things live
 
+- Kitchen: `rooms/haven/web/kitchen/` (the table, cooking, shopping, the counter screen), the plan's rules in
+  `api/_haven/mealShape.ts` (shared with the browser), `meals.ts`. How it works: docs/HOME-DEVICES.md, "The kitchen page".
 - Closet: `api/_haven/closetShape.ts` (the outfit, packing and gap rules, shared with the browser), `closet.ts` (storage,
   tagging, cutouts), `rooms/haven/web/closetScene.ts` (the 3D stage), `closetMotion.ts` (springs and rail layout),
   `closetMesh.ts` (a garment's body from its picture), `ClosetWorn.tsx` and `closetWorn.ts` (the wear history and saved

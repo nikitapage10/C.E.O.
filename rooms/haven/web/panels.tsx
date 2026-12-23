@@ -5,7 +5,6 @@ import { removeItem, undoRemoveItem, type KitchenItem } from "@ceo/desk/haven.ts
 import type { HavenPlan, Lit, PlanRoom, SheetTab } from "./data.ts";
 import { Shopping } from "./Groceries.tsx";
 import { DryDay, FountainDay, WetDay } from "./PetDay.tsx";
-import { MealPlanner } from "./MealPlanner.tsx";
 import { DryStage, FountainStage, LitterStage, Plate, VacuumStage, WetStage } from "./DevicePlates.tsx";
 import { flowing, frontBowl } from "./plates.ts";
 import { chipsBeside, useFlash, VacuumModes, type Suction, type Water } from "./DevicePops.tsx";
@@ -13,12 +12,14 @@ import { RoomMap, vacuumName } from "./RoomMap.tsx";
 import { HallLive } from "./LiveRun.tsx";
 
 /** The DoorDash tab (#1195): loaded when it is first opened, so the Haven's first load doesn't carry it. */
+/** The kitchen itself (#1357), with its plates and its 3D cooking. */
+const KitchenPage = lazy(() => import("./kitchen/KitchenPage.tsx"));
 const DoorDashDash = lazy(() => import("./DoorDashTab.tsx"));
 
 /**
  * The Haven's room content (#616), shown over the blurred house in the backdrop layout Nikita picked: Kitchen, Hall,
  * DoorDash, Pets and Gym, or a room's own sheet. Real readings only. A part with no source yet says it is waiting, in plain
- * type, and invents nothing. The Kitchen is the meal planner (#678, MealPlanner.tsx) with the list and King Soopers beside it.
+ * type, and invents nothing. The Kitchen is the meal planner (#678, #1357, kitchen/) with the list and King Soopers beside it.
  */
 
 export const TAB_NAME: Record<SheetTab, string> = { kitchen: "Kitchen", hall: "Hall", pets: "Pets", gym: "Gym", closet: "Closet", plants: "Plants", packages: "Packages" };
@@ -95,7 +96,6 @@ const find = (devices: DeviceReading[] | null, kind: DeviceReading["kind"]) => d
 /* ── Kitchen ── */
 
 export function KitchenTab({ items, onTick, onDrop, onReread }: { items: KitchenItem[] | null; onTick: (i: KitchenItem) => void; onDrop: (i: KitchenItem) => void; onReread: () => void }) {
-  const open = items?.filter((i) => !i.done) ?? [];
   // The last item removed, kept five seconds so Undo can bring it back (#673, as Today's Kitchen chip does, #657).
   const [undo, setUndo] = useState<KitchenItem | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
@@ -140,15 +140,13 @@ export function KitchenTab({ items, onTick, onDrop, onReread }: { items: Kitchen
     />
   );
   return (
-    <>
-      <p className="hv-say">{items === null ? "Reading the Kitchen list…" : open.length ? `${open.length} thing${open.length === 1 ? "" : "s"} on the list.` : "Nothing on the list."}</p>
-      {/* The meal planner (#678) with the list and King Soopers as its rail. Ordering out is the Kitchen's DoorDash side (#1195, #1206). */}
-      <MealPlanner onListChanged={onReread} rail={rail} items={items} />
-    </>
+    <Suspense fallback={<p className="hv-note">Setting the table…</p>}>
+      <KitchenPage items={items} onTick={onTick} onReread={onReread} kingSoopers={rail} />
+    </Suspense>
   );
 }
 
-/* ── DoorDash: ordering out (#1195), the Kitchen's other side (#1206), its dashboard in DoorDashTab.tsx ── */
+/* ── DoorDash: ordering out (#1195), inside the Kitchen (#1206), its dashboard in DoorDashTab.tsx ── */
 
 export function DoorDashTab() {
   return (
@@ -161,27 +159,6 @@ export function DoorDashTab() {
     >
       <DoorDashDash />
     </Suspense>
-  );
-}
-
-/**
- * The Kitchen's two sides (#1206): meal prep (plan, customize, shop, cook) and DoorDash (ordering out), as one segmented
- * switch under the Kitchen's title. Each side has its own address, so either can be linked to and reloaded.
- */
-export function KitchenSwitch({ mode, onPick }: { mode: "prep" | "doordash"; onPick: (m: "prep" | "doordash") => void }) {
-  const list = [
-    { v: "prep", name: "Meal prep" },
-    { v: "doordash", name: "DoorDash" },
-  ] as const;
-  return (
-    <div className="hv-kmode" role="group" aria-label="Kitchen" style={{ ["--n" as string]: list.length, ["--i" as string]: mode === "doordash" ? 1 : 0 }}>
-      <i aria-hidden="true" />
-      {list.map((x) => (
-        <button key={x.v} type="button" aria-pressed={mode === x.v} onClick={() => onPick(x.v)}>
-          {x.name}
-        </button>
-      ))}
-    </div>
   );
 }
 

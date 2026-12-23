@@ -1,0 +1,218 @@
+import "@fontsource-variable/bodoni-moda";
+import "@fontsource-variable/jost";
+import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { KitchenItem } from "@ceo/desk/haven.ts";
+import { useScreenContext } from "@ceo/engine/web/screen.ts";
+import { navigateTo, usePathname } from "../../../../apps/world/src/route.ts";
+import { MEALS_NOTE, mealsAction, weekStage, type MealsFile } from "../meals.ts";
+import { Cook } from "./Cook.tsx";
+import { Likes } from "./Likes.tsx";
+import { useStone } from "./Plate.tsx";
+import { Screen } from "./Screen.tsx";
+import { Shop, toBuy } from "./Shop.tsx";
+import { dishStage, dropStage } from "./stage.ts";
+import { Table, type Look } from "./Table.tsx";
+import { useMeals } from "./useMeals.ts";
+import { dateOf, plateOf, sumOf, todayIn } from "./week.ts";
+import "./kitchen.css";
+
+/**
+ * The kitchen (#1357): the week as plates on a dark table, with every dish in a rack under it to drag up onto a day.
+ * No menu of its own: the week is the page, "to buy" opens Shopping, a dish opens the cook view, and
+ * /haven/kitchen/screen is the tablet on the counter. Rules and the plan itself live in api/_haven/mealShape.ts.
+ */
+
+export const KITCHEN = "/haven/kitchen";
+export const KITCHEN_SHOP = "/haven/kitchen/shopping";
+export const KITCHEN_SCREEN = "/haven/kitchen/screen";
+
+const span = (start: string) => {
+  const d = (i: number) => dateOf(start, i).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  return `${d(0)} to ${d(6)}`;
+};
+
+export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { items: KitchenItem[] | null; onTick: (i: KitchenItem) => void; onReread: () => void; kingSoopers: ReactNode }) {
+  const path = usePathname().replace(/\/+$/, "");
+  const page = path === KITCHEN_SHOP ? "shop" : path === KITCHEN_SCREEN ? "screen" : "week";
+  const meals = useMeals(onReread);
+  const { view: f, file } = meals;
+  const [open, setOpen] = useState<{ look: Look; from?: DOMRect } | null>(null);
+  /** A dish picked up in the cook view ("Put it on a day"): the table waits for the day. */
+  const [hold, setHold] = useState<{ meal: string } | null>(null);
+  const [likes, setLikes] = useState(false);
+  const stone = useStone();
+  // Midnight moves "today" along on a page that stays open.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  // The 3D dish is fetched while he's looking at the week, so the first one opens at once.
+  useEffect(() => {
+    const t = window.setTimeout(() => void dishStage().catch(() => undefined), 2500);
+    return () => {
+      window.clearTimeout(t);
+      dropStage();
+    };
+  }, []);
+
+  const w = f?.week ?? null;
+  const today = w ? todayIn(w.start, now) : -1;
+  const count = useMemo(() => (f?.week ? toBuy(f, items, today) : null), [f, items, today]);
+  const n = count ? count.needs.length + count.others.length : 0;
+  const sum = f ? sumOf(f, today) : null;
+  const look = useCallback((l: Look, from?: DOMRect) => setOpen({ look: l, from }), []);
+  const close = useCallback(() => setOpen(null), []);
+
+  useScreenContext(
+    f && w && !open
+      ? {
+          room: "haven",
+          tab: "Kitchen",
+          item: page === "shop" ? "Shopping" : "The week's meal plan",
+          stage: weekStage(w),
+          fields: { week: w.start, page },
+          private: { nights: w.slots.map((s) => { const p = plateOf(f, s, "dinner"); return `${s.day}: ${p.kind === "dish" ? p.name : p.kind === "away" ? p.why : "nothing"}`; }) },
+        }
+      : null,
+  );
+
+  const weeks = file?.week ? [file.week.start, ...file.ahead.map((x) => x.start)] : [];
+  const k = w ? weeks.indexOf(w.start) : -1;
+  const later = () => {
+    if (k < weeks.length - 1) return meals.show(weeks[k + 1]!);
+    meals.edit({ op: "plan-ahead", empty: true });
+    const last = weeks[weeks.length - 1]!;
+    meals.show(dateOf(last, 7).toISOString().slice(0, 10));
+  };
+
+  const foot = (
+    <>
+      <button type="button" onClick={() => setLikes(true)}>
+        What you like
+      </button>
+      <button type="button" onClick={() => navigateTo(KITCHEN_SCREEN)}>
+        Kitchen screen
+      </button>
+    </>
+  );
+  return (
+    <div className="kt kt-page" style={{ ["--stone" as string]: stone }}>
+      {!f || !w ? (
+        <div className="kt-none">
+          {meals.load === "ready" && !file ? <Seed onSeeded={meals.seeded} /> : <p>{meals.load === "failed" || meals.load === "off" ? "The plan isn't answering. It tries again when you come back. Your list is here." : "Setting the table…"}</p>}
+          {/* The list never waits on the plan. */}
+          {meals.load === "idle" || (meals.load === "ready" && file) ? null : <div className="kt-list">{kingSoopers}</div>}
+        </div>
+      ) : (
+        <>
+          <header className="top">
+            <h1>{page === "shop" ? "Shopping" : "Kitchen"}</h1>
+            <div className="sum">
+              {page === "shop" ? null : (
+                <span className="wk">
+                  <button type="button" aria-label="The week before" disabled={k <= 0} onClick={() => meals.show(k > 1 ? weeks[k - 1]! : null)}>
+                    ‹
+                  </button>
+                  <span>{k === 0 ? "This week" : k === 1 ? "Next week" : span(w.start)}</span>
+                  <button type="button" aria-label="The week after" disabled={k >= 3} onClick={later}>
+                    ›
+                  </button>
+                </span>
+              )}
+              {sum && page !== "shop" ? (
+                <span className="count">
+                  <b>{sum.cook}</b> <i>{sum.cook === 1 ? "dinner " : "dinners "}</i>to cook{sum.cook ? <>, <b>{sum.protein} g</b> protein<i> a day</i></> : null}
+                </span>
+              ) : null}
+            </div>
+            <div className="ways">
+              {page === "shop" ? (
+                <button type="button" onClick={() => navigateTo(KITCHEN)}>
+                  Back to the week
+                </button>
+              ) : (
+                <button type="button" onClick={() => navigateTo(KITCHEN_SHOP)}>
+                  <b>{n || "Nothing"}</b> to buy
+                </button>
+              )}
+            </div>
+          </header>
+          <main>
+            {page === "shop" ? (
+              <Shop f={f} meals={meals} items={items} today={today} onTick={onTick} onLook={(meal, from) => look({ meal }, from)} kingSoopers={kingSoopers} />
+            ) : (
+              <>
+                <Table key={w.start} f={f} meals={meals} today={today} onOpen={look} hold={hold} foot={foot} />
+                <div className="foot">{foot}</div>
+              </>
+            )}
+          </main>
+          {page === "screen" ? <Screen f={f} today={today} onOpen={look} onLeave={() => navigateTo(KITCHEN)} /> : null}
+          {open ? (
+            <Cook
+              f={f}
+              look={open.look}
+              from={open.from}
+              meals={meals}
+              onClose={close}
+              onPlan={(meal) => {
+                close();
+                setHold({ meal });
+                if (page !== "week") navigateTo(KITCHEN);
+              }}
+            />
+          ) : null}
+          {likes ? <Likes f={f} meals={meals} onClose={() => setLikes(false)} /> : null}
+          {createPortal(
+            <div data-room="haven" className="kt kt-toastHost">
+              <div role="status">
+                {meals.said ? (
+                  <div key={meals.said.id} className={`kt-toast${open || page === "screen" ? " is-up" : ""}`}>
+                    <span>{meals.said.text}</span>
+                    {meals.said.undo ? (
+                      <button type="button" onClick={meals.undo}>
+                        Undo
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>,
+            document.body,
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Nothing planned yet: the private planner file is loaded once, by hand. */
+function Seed({ onSeeded }: { onSeeded: (f: MealsFile) => void }) {
+  const [note, setNote] = useState("The meal planner isn't loaded yet. Its file is private, so it never comes with the site.");
+  return (
+    <>
+      <p>{note}</p>
+      <label className="gold">
+        Load a planner file
+        <input
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={async (e) => {
+            const got = e.target.files?.[0];
+            if (!got || got.size > 600_000) return setNote(MEALS_NOTE["bad-meals"]!);
+            const meals = await got
+              .text()
+              .then((t) => JSON.parse(t) as unknown)
+              .catch(() => null);
+            const r = await mealsAction({ action: "seed", meals });
+            if (r.ok && r.file) onSeeded(r.file);
+            else setNote(MEALS_NOTE[r.error ?? "failed"] ?? MEALS_NOTE.failed!);
+          }}
+        />
+      </label>
+    </>
+  );
+}

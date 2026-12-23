@@ -178,5 +178,8 @@ describe("hands-free", () => {
     expect(orderOf("Skippy, next")).toEqual({ do: "next" });
     expect(orderOf("skippy how do I know the steak is done")).toEqual({ do: "tell", text: "how do i know the steak is done" });
     expect(orderOf("Skippy")).toBeNull();
+    // How a phone often hears his name.
+    expect(orderOf("stupid can you make it milder")).toEqual({ do: "tell", text: "can you make it milder" });
+    expect(orderOf("stupid knife")).toBeNull();
   });
 });

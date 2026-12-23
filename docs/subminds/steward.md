@@ -68,7 +68,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the drawing, never in the stored plan. On a phone the page opens on a light locker and parcel (`Parcel.tsx`, no three.js) and
   loads the 3D only for "See the lobby": he likes the animation, it took too long to load (2026-12-23). **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
-- **Monkey Bars** (#1379, `/train`): the workout app, plain modules in `apps/world/public/train/` with its own look, on purpose
+- **Monkey Bars** (#1379, `/train`) **is the Gym** (#1382): the Haven's Gym button and `/haven/gym` open it (`route.ts`, the static config),
+  and there is no Gym page. It is the workout app, plain modules in `apps/world/public/train/` with its own look, on purpose
   outside the Desk's bundle so a guest's phone loads only it. The workout two people share is one place in time kept by the server
   (`api/_haven/trainRoom.ts`); `room.js` is the same sum on the phone, and a test holds them equal, so change both. Names, the
   trainer's days, weights and history live only in the private store. Muscles light only for what a workout trains. The

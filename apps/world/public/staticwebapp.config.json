@@ -11,6 +11,7 @@
     { "route": "/sw.js", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
     { "route": "/topside-google/*", "headers": { "Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'unsafe-eval' https://maps.googleapis.com https://*.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' blob: data: https://*.googleapis.com https://*.google.com https://*.gstatic.com; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" } },
+    { "route": "/haven/gym", "redirect": "/train", "statusCode": 302 },
     { "route": "/train", "rewrite": "/train/index.html", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
     { "route": "/train/*", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
     { "route": "/relay", "rewrite": "/index.html" },
@@ -21,7 +22,7 @@
   ],
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/api/*", "/relay/*.{sh,mjs,sha256}", "/assets/*", "/models/*", "/desk/*", "/gym/*", "/closet/*", "/kitchen/*", "/tide/*", "/*.{js,css,json,map,png,webp,jpg,svg,ico,glb,wasm,webmanifest,woff,woff2,txt}"]
+    "exclude": ["/api/*", "/relay/*.{sh,mjs,sha256}", "/assets/*", "/models/*", "/desk/*", "/closet/*", "/kitchen/*", "/tide/*", "/*.{js,css,json,map,png,webp,jpg,svg,ico,glb,wasm,webmanifest,woff,woff2,txt}"]
   },
   "mimeTypes": {
     ".glb": "model/gltf-binary",

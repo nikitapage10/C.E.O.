@@ -108,7 +108,7 @@ export async function gymCounts(blob: BlobBackend, now: number): Promise<GymCoun
   return { perWeek: bars.brief?.w ?? planOf(f).plan.sessions.length, doneThisWeek: logOf(f.log).filter((e) => Date.parse(e.at) >= start).length + bars.done.filter((d) => dayAt(d) >= start).length };
 }
 
-/* ── Monkey Bars (api/_haven/train.ts), the Gym since #1384: its log and its program count here too ── */
+/* ── Monkey Bars (api/_haven/train.ts), the Gym since #1382: its log and its program count here too ── */
 
 /** The program he's on, as the page last wrote it down: its name, times a week, minutes and the days still to come. */
 export interface GymBrief {

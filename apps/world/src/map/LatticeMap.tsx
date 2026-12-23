@@ -421,7 +421,7 @@ export function LatticeMap({ active }: { active: boolean }) {
           onClick={(e) => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey) return;
             e.preventDefault();
-            navigate("today");
+            navigate("home");
           }}
         >
           <img src={`${import.meta.env.BASE_URL}tide/syntherion-sigil.webp`} alt="" />

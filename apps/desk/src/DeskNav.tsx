@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { loadLattice, navigateTo, NAV_ORDER, usePathname, type Route, type RoomRoute } from "../../world/src/route.ts";
+import { loadLattice, navigateTo, NAV_ORDER, PATHS, usePathname, type Route, type RoomRoute } from "../../world/src/route.ts";
 import { sectionOf, type RoomSection } from "@ceo/engine/web/sections.ts";
 import { mountainHour, PART } from "./ilyrTime.ts";
 import { link } from "./nav.ts";
@@ -43,7 +43,7 @@ export const ROOM_TABS: Record<RoomRoute, { line: string }> = {
 export const KEY_ORDER: Exclude<Route, "lattice">[] = [...NAV_ORDER];
 export const labelOf = pageName;
 
-export const pathOf = (id: Exclude<Route, "lattice">) => (id === "today" ? "/" : `/${id}`);
+export const pathOf = (id: Exclude<Route, "lattice">) => PATHS[id];
 
 /**
  * The C.E.O. mark (#640): the Lattice C. A pointy-top hexagon of silver lines and nodes, open on the right so it reads
@@ -325,7 +325,7 @@ export function DeskNav({ route, owed }: { route: Exclude<Route, "lattice">; owe
 
   return (
     <header className="wv-nav" ref={head}>
-      <a className="wv-logo" href="/" onClick={link("today")} aria-label="C.E.O., the Desk: Today">
+      <a className="wv-logo" href="/" onClick={link("home")} aria-label="C.E.O., the Desk: Home">
         <LatticeMark />
         <span>C.E.O.</span>
       </a>

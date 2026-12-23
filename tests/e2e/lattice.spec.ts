@@ -309,7 +309,7 @@ test("the Lattice opens on its map, and a room picked there loads on its own", a
 test("the Desk opens first without loading the Lattice", async ({ page }) => {
   const scripts: string[] = [];
   page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()));
-  await page.goto("/");
+  await page.goto("/senate");
   await expect(page.locator(".today .desk__title")).toBeVisible();
   // Relay's number key follows the bar's order (route.ts NAV_ORDER, reordered in #700), not a fixed digit.
   await page.keyboard.press(String(NAV_ORDER.indexOf("relay") + 1));

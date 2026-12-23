@@ -2,12 +2,12 @@ import { defineRoom } from "@ceo/engine/manifest";
 import { nav } from "./nav.ts";
 import { TOOLS } from "./tools.ts";
 
-/** The Senate (once Today, #775): the Desk's front page, run by Skippy from the Kernel (docs/SKIPPY.md). Data only (docs/ROOMS.md). */
+/** The Senate (once Today, #775): the Desk's second page, run by Skippy from the Kernel (docs/SKIPPY.md). Data only (docs/ROOMS.md). */
 export default defineRoom({
   id: "today",
   ...nav,
-  path: "/",
-  navKey: "1",
+  path: "/senate",
+  navKey: "2",
   accent: "--ice",
   submind: "skippy",
   live: true,

@@ -53,7 +53,7 @@ or tap and sends it once, with Cancel and Send now while it waits.
 - `GET /api/haven/devices/map?device=<id>`: passkey session only (a bearer or phone key is refused). The vacuum's live
   run (#814): `{ state: "idle" }` when it isn't out, else `{ map }` (rooms, walls, path, robot, dock), decoded from
   `get_map_v1` ([`roborockMap.ts`](../api/_haven/devices/roborockMap.ts)). It is the home's floor plan: read on request
-  while the Hall is open and the vacuum is out (every 4 s), never stored or logged. The Hall draws it
+  while the Hall is open and the vacuum is out (every 4 s), never stored or logged. The Hall page draws it
   ([`LiveRun.tsx`](../rooms/haven/web/LiveRun.tsx)) and shows nothing when there is no run. The 3D house reads it too
   (#1358), only while it is on screen with nothing open over it and the vacuum is out: the page lines the map up with the
   floor plan by the rooms' names ([`vacuumPlace.ts`](../rooms/haven/web/vacuumPlace.ts)) and the robot drives from
@@ -873,6 +873,30 @@ reports its tank, so every level is counted from the last fill.
   hourly ping has it. Ticking it off logs the fill two minutes later at the soonest, so Today's Undo still works; the
   five-minute `haven_tasks` timer, the page and every change run the sync.
 - **Skippy.** `plants_read` and `plants_fill`.
+
+## The machines in 3D (#1369)
+
+`rooms/haven/web/machines/` draws the real devices in code, one unit to 10 cm: the Litter-Robot 5 Pro (`litterRobot.ts`), Petlibro's
+Granary (`granary.ts`, dry food), Polar (`polar.ts`, wet food) and Dockstream (`dockstream.ts`, the fountain), and the Roborock
+Qrevo with its dock (`qrevo.ts`). Shapes and sizes come from the makers' photos and dimensions; no photo or logo is in the repo.
+Each is a `Machine`: `set(state)` from its reading, `open(on)` to show its inside, `step(dt)` which says whether it is still moving.
+`kit.ts` holds the materials, the studio light and the shape tools. The pop-ups' pictures (`public/desk/haven/*.webp`) are rendered
+from the same models; `plates.ts` says where a reading sits on each.
+
+## The Pets page
+
+`/haven/pets` is four painted sets in a row, one a machine, with its main reading printed on the wall behind it. Tapping one walks the
+camera to it, opens the machine and puts its day and buttons beside it. A phone starts on the first machine that needs a look.
+`petBooths.ts` holds the paint, the words and the camera (pure, tested), `petStage.ts` draws, `PetsPage.tsx` has the controls. The
+fountain runs only while it flows, the wet feeder's lid is open only while it really is, and two eyes show in the globe only while
+the Litter-Robot says the cat is inside. With no reading a wall says "waiting" and prints nothing.
+
+## The Hall page
+
+`/haven/hall` is the apartment's own floor in window light, from the private plan, with the Qrevo on its dock about twice life size
+so it can be seen. Tapping rooms polishes their floor and they are cleaned together. While it cleans, the robot stands where its own
+map puts it (about one reading behind) and leaves a shining lane. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall,
+`floorStage.ts` draws, `HallPage.tsx` has the controls. With no plan it is a plain floor and the rooms are chips in the panel.
 
 ## The package room (#1353)
 

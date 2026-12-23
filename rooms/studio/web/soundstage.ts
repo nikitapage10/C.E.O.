@@ -47,8 +47,10 @@ import {
   Vector3,
   VideoTexture,
   WebGLRenderer,
+  PMREMGenerator,
   type Material,
 } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CSS3DObject, CSS3DRenderer } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { edgeFactor, wasdPan } from "@ceo/engine/web/wasdPan.ts";
@@ -90,7 +92,7 @@ export interface StudioOpts {
   phone: boolean;
   reduce: boolean;
   view: StudioView;
-  /** Where each label's anchor is on screen (host CSS pixels), whenever it moves: suite, stage, camera. */
+  /** Where each label's anchor is on screen (host CSS pixels), whenever it moves: the stage. */
   onPlace: (id: string, x: number, y: number, on: boolean) => void;
   /** The tall frame on the riser was clicked (the cut playing there). */
   onFrame?: () => void;
@@ -112,6 +114,8 @@ export interface Soundstage {
   set: (view: StudioView) => void;
   /** The cut on the page's player, shown in the tall frame and on the desk's tall monitor; null puts the plan back. */
   setVideo: (video: HTMLVideoElement | null, marks?: Mark[]) => void;
+  /** The picture the tall frame shows until the cut plays: its cover, filling the frame (null: none). */
+  setPoster: (url: string | null) => void;
   /** The element each working screen's page renders into, laid on the monitor in 3D; none on a phone (#1313). */
   screens: Partial<Record<ScreenId, HTMLElement>>;
   /** Dolly in until that screen fills the view (shifted right by `shift`, a share of the width), or back out with null. */
@@ -190,14 +194,25 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   };
 
   // ---- light ------------------------------------------------------------------------------------------------------
-  scene.add(new HemisphereLight(0x8d9bc4, 0x140c06, 0.55));
+  // A soft room to reflect: without it the truss, the lamps and the brass are black shapes (#1376).
+  {
+    const pm = new PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    const env = pm.fromScene(room, 0.04);
+    scene.environment = env.texture;
+    scene.environmentIntensity = 0.32;
+    room.dispose();
+    pm.dispose();
+    disposables.push(env);
+  }
+  scene.add(new HemisphereLight(0xa3aecf, 0x2a1c10, 0.8));
   const rim = new DirectionalLight(0x9fb4ff, 0.55);
   rim.position.set(-6, 9, -12);
-  const fill = new DirectionalLight(0xffe2c0, 0.45);
+  const fill = new DirectionalLight(0xffe2c0, 0.75);
   fill.position.set(5, 6, 12);
   scene.add(rim, fill);
   // The key: one fresnel off the front truss does the real lighting, with the shadows.
-  const key = new SpotLight(0xfff0d8, 120, 22, 0.42, 0.6, 1.4);
+  const key = new SpotLight(0xfff0d8, 190, 22, 0.42, 0.6, 1.4);
   key.position.set(-2.6, 6, -0.9);
   key.target.position.copy(MARK).setY(0.6);
   key.castShadow = !PH;
@@ -432,6 +447,41 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   vidPlane.position.set(0, FRAME_H / 2 + 0.04, 0.03);
   vidPlane.visible = false;
   tallFrame.add(vidPlane);
+  // The cut's cover, over the player's still first frame until it plays.
+  const posterMat = keep(new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  const posterPlane = mesh(new PlaneGeometry(FRAME_W, FRAME_H), posterMat);
+  posterPlane.position.set(0, FRAME_H / 2 + 0.04, 0.036);
+  posterPlane.visible = false;
+  tallFrame.add(posterPlane);
+  const posterLoader = new TextureLoader();
+  let posterUrl: string | null = null;
+  let posterOn = false;
+  const setPoster = (url: string | null) => {
+    if (url === posterUrl) return;
+    posterUrl = url;
+    posterOn = false;
+    if (!url) return;
+    posterLoader.load(
+      url,
+      (t) => {
+        // A slower answer for a cover he has already left.
+        if (posterUrl !== url) return t.dispose();
+        t.colorSpace = SRGBColorSpace;
+        t.anisotropy = 4;
+        const { width, height } = t.image as { width: number; height: number };
+        const k = width / height / (FRAME_W / FRAME_H);
+        if (k > 1) t.repeat.set(1 / k, 1);
+        else t.repeat.set(1, k);
+        t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2);
+        posterMat.map?.dispose();
+        posterMat.map = t;
+        posterMat.needsUpdate = true;
+        posterOn = true;
+      },
+      undefined,
+      () => undefined,
+    );
+  };
   // The frame's foot: where the cut is up to, and the notes on it.
   const footC = document.createElement("canvas");
   footC.width = 1024;
@@ -461,7 +511,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
           board.scale.x = img.width / img.height;
         }));
         tex.colorSpace = SRGBColorSpace;
-        const m = mesh(new PlaneGeometry(h, h), keep(new MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 0.92 })));
+        const m = mesh(new PlaneGeometry(h, h), keep(new MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 0.92, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.16 })));
         m.position.set(0, h / 2, back ? -0.012 : 0);
         if (back) m.rotation.y = Math.PI;
         m.castShadow = true;
@@ -637,8 +687,8 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     box.lookAt(MARK.clone().setY(2.1));
     // A softbox: a four-sided cone, its open face a white diffuser glowing at the mark.
     const sb = solid(mesh(new ConeGeometry(0.75, 0.7, 4, 1, true), keep(new MeshStandardMaterial({ color: 0x141416, roughness: 0.85, side: DoubleSide }))));
-    sb.rotation.x = Math.PI / 2;
-    sb.rotation.y = Math.PI / 4;
+    // Its point at the back, its open face at the diffuser.
+    sb.rotation.set(-Math.PI / 2, Math.PI / 4, 0);
     sb.position.z = 0.3;
     box.add(skin(sb, 0.3));
     const diff = mesh(new PlaneGeometry(1.04, 1.04), keep(new MeshStandardMaterial({ color: 0xfaf5ec, emissive: 0xfff1dc, emissiveIntensity: 1.3, side: DoubleSide })));
@@ -1598,12 +1648,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   window.addEventListener("pointerup", onUp);
 
   const anchors: [string, Vector3][] = [
-    ["suite", new Vector3(-0.55, 2.3, DESK_Z - 0.3)],
-    ["stage", new Vector3(0, 0.26 + FRAME_H + 0.55, -3.95)],
-    ["camera", new Vector3(1.9, 2.05, 0.4)],
-    ["writers", new Vector3(WRITER.x - 0.1, 2.75, WRITER.z - 0.1)],
-    ["mixer", new Vector3(MIXER.x + 0.1, 2.85, MIXER.z - 0.1)],
-    ["analytics", new Vector3(ANALYTICS.x, 2.8, ANALYTICS.z)],
+    ["stage", new Vector3(0, 0.26 + FRAME_H + 0.42, -3.95)],
   ];
   const placed = new Map<string, string>();
   const tmpV = new Vector3();
@@ -1689,10 +1734,10 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   let camSet = false;
   let focused: ScreenId | null = null;
   let focusShift = 0;
-  // Room kept clear over a dollied-in screen for the monitors' nav (top: 14px + one 44px row + a gap), and under it for
-  // the Talk and Ask Skippy buttons in the corner.
-  const FOCUS_TOP = 76;
-  const FOCUS_FOOT = 56;
+  // Room kept clear under a dollied-in screen for the monitors' nav and the Talk and Ask Skippy buttons, which share the
+  // foot of the view; over it, only a gap under the Desk's own menu.
+  const FOCUS_TOP = 18;
+  const FOCUS_FOOT = 88;
   const draw = (dt: number) => {
     TT += dt * (reduce ? 0.12 : 1);
     edgeU.t.value = reduce ? 0 : TT;
@@ -1700,6 +1745,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
     beamMat.uniforms.t!.value = TT;
     renderer.getDrawingBufferSize(edgeU.res.value);
     if (!reduce) for (const p of swayers) p.o.rotation.z = Math.sin(TT * p.rate + p.ph) * p.amp;
+    posterPlane.visible = posterOn && (!video || (video.paused && video.currentTime < 0.05));
     if (video && (footAt += dt) > 0.12) {
       footAt = 0;
       drawFoot();
@@ -1739,10 +1785,9 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
       const p = screenPose[focused];
       const fov = (cam.fov * Math.PI) / 180;
       const room = 1 - focusShift;
-      // The monitors' nav sits over the top of the view and the dock's buttons over its foot (#1306): the screen fits
-      // the band between them, so neither covers its title row or its last buttons.
-      const top = Math.min(FOCUS_TOP, h * 0.2);
-      const foot = Math.min(FOCUS_FOOT, h * 0.08);
+      // The screen fits the band over the nav (#1306), so nothing covers its title row or its last buttons.
+      const top = FOCUS_TOP;
+      const foot = Math.min(FOCUS_FOOT, h * 0.14);
       const band = Math.max(1, h - top - foot) / h;
       const dist = Math.max((p.h * 1.04) / 2 / Math.tan(fov / 2) / band, (p.w * 1.04) / 2 / Math.tan(fov / 2) / (cam.aspect * room));
       wantPos.copy(p.at).addScaledVector(p.normal, dist);
@@ -1798,6 +1843,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
       drawScreens();
     },
     setVideo,
+    setPoster,
     screens: cssScreens,
     focus: (id, shift = 0) => {
       focused = id;
@@ -1815,6 +1861,8 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
       window.removeEventListener("pointerup", onUp);
       pan.dispose();
       vtex?.dispose();
+      posterUrl = null;
+      posterMat.map?.dispose();
       for (const d of disposables) d.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

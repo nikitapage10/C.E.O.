@@ -14,6 +14,8 @@ export const PANELS = [
   ".hv-plate", // Haven: the side plate
   ".fo-bn-row", // Foundry: what is being built now
   ".fl-panel", // any page on the flow kit
+  ".hm .pg:not([data-edit]) .c:not(.hm-hero)", // Home: its panels
+  ".hm .hm-rail", // and its rail
   ".wv-panel", // any page on the Desk's own panels
 ].join(",");
 

@@ -33,7 +33,7 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   await expect(bar).toBeVisible();
   // No desktop bar, no sideways row of words.
   await expect(page.locator(".wv-tabs")).toHaveCount(0);
-  await expect(bar.getByRole("link")).toHaveText(["Senate", "Haven", "Relay"]);
+  await expect(bar.getByRole("link")).toHaveText(["Home", "Senate", "Haven", "Relay"]);
   // The room on screen takes the last slot; the top bar names it and its tab.
   await expect(bar.getByRole("button", { name: "Boiler Room" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".ph-title")).toContainText("Boiler Room");
@@ -65,7 +65,7 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   await page.locator(".ph-title").tap();
   const sheet = page.getByRole("dialog", { name: "Rooms" });
   await expect(sheet.getByRole("navigation", { name: "Boiler Room tabs" }).getByRole("link", { name: /^Controls/ })).toHaveAttribute("aria-current", "page");
-  await expect(sheet.getByRole("navigation", { name: "Every room" }).getByRole("link")).toHaveCount(12);
+  await expect(sheet.getByRole("navigation", { name: "Every room" }).getByRole("link")).toHaveCount(13);
   await sheet.getByRole("navigation", { name: "Every room" }).getByRole("link", { name: /^Studio/ }).tap();
   await expect(page).toHaveURL(`${BASE}/studio`);
   await expect(sheet).toHaveCount(0);
@@ -130,7 +130,7 @@ test("the Haven on a phone: controls first, the house behind them and still to t
 test("every tap target in the rooms is at least 44px on a phone, by its box or its hit area", async ({ page }) => {
   test.setTimeout(120_000);
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
-  for (const path of ["/", "/relay", "/archive", "/annex", "/spire", "/workshop", "/foundry", "/boiler", "/boiler/controls", "/boiler/security", "/boiler/compliance"]) {
+  for (const path of ["/", "/senate", "/relay", "/archive", "/annex", "/spire", "/workshop", "/foundry", "/boiler", "/boiler/controls", "/boiler/security", "/boiler/compliance"]) {
     await page.goto(`${BASE}${path}`);
     await page.waitForTimeout(1500);
     // A target under 44px passes when a finger 21px either side of its centre still lands on it (a padded hit area

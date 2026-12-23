@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -82,6 +82,14 @@ async function stub(page: Page, opts: { signedIn: boolean; plan: unknown }) {
     return r.fulfill({ json: { vendors: VENDORS, devices: all, feedCap: 2, roborockConnected: true } });
   });
   await page.route(`${BASE}/api/haven-plan`, (r) => (opts.signedIn ? r.fulfill({ json: { plan: opts.plan } }) : r.fulfill({ status: 401, json: { error: "signed-out" } })));
+}
+
+/** One of the cat's machines on the Pets page: from the four, or from the row of four once one is open. */
+async function toMachine(sheet: Locator, name: string): Promise<Locator> {
+  await sheet.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  const one = sheet.getByRole("region", { name });
+  await expect(one).toBeVisible();
+  return one;
 }
 
 /** To a room by the room bar: on a phone, half of them are under More. */
@@ -212,14 +220,15 @@ for (const [label, size] of [
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText(/^Dry food is low/)).toBeVisible();
     // The Petlibro day (#685): the fountain's overdue filter in ember, the wet bowls, the dry schedule's next meal.
-    await expect(sheet.getByText("3 days overdue")).toBeVisible();
-    await expect(sheet.getByText("Today's bowls")).toBeVisible();
-    await expect(sheet.getByText("Feeding now").first()).toBeVisible();
-    await expect(sheet.getByText("bowl 2 in front")).toBeVisible();
-    await expect(sheet.getByText("next 7:30 PM")).toBeVisible();
     await page.waitForTimeout(600);
     await shoot(page, `room-${label}`);
-    await sheet.getByText("Today's bowls").scrollIntoViewIfNeeded();
+    await expect((await toMachine(sheet, "Water fountain")).getByText("3 days overdue")).toBeVisible();
+    await expect((await toMachine(sheet, "Dry feeder")).getByText(/^next 7:30 PM/)).toBeVisible();
+    const wet = await toMachine(sheet, "Wet feeder");
+    await expect(wet.getByText("Today's bowls")).toBeVisible();
+    await expect(wet.getByText("Feeding now").first()).toBeVisible();
+    await expect(wet.getByText("bowl 2 in front")).toBeVisible();
+    await wet.getByText("Today's bowls").scrollIntoViewIfNeeded();
     await shoot(page, `pets-day-${label}`);
 
     // The room bar is in the same place over a room's page as over the house.
@@ -287,7 +296,7 @@ test("signed in: each page has the machine to itself, and going back to the Have
   test.setTimeout(180_000);
   const draws = await countDraws(page);
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/senate`);
   const mains = page.locator("main.desk__main"), haven = page.locator('main.desk__main[data-room="haven"]');
   await expect(page.locator(".rt-stage")).toHaveAttribute("data-gl", /^(on|off)$/, { timeout: 90_000 });
   // Nothing is mounted behind the first page, then or once it is idle.
@@ -310,7 +319,7 @@ test("signed in: each page has the machine to itself, and going back to the Have
   await expect.poll(draws.house, { timeout: 60_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(2500);
   await haven.evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
-  for (const away of ["/", "/relay"]) {
+  for (const away of ["/senate", "/relay"]) {
     await tab(away);
     await expect(haven).toBeHidden();
     // Only the last room left stays, and it draws nothing.
@@ -401,8 +410,8 @@ test("the Island: the table draws, answers a touch, and holds still under reduce
   await page.locator(".isl-gl").click();
   await expect.poll(drawn).toBeGreaterThan(at);
   await still();
-  await page.getByRole("button", { name: "Fog of war" }).click();
-  await expect(page.getByRole("button", { name: "Fog of war" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Fog", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Fog", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }) => {
@@ -604,6 +613,7 @@ test("signed in: the wet tray says when it closes itself, and Close shuts it now
   await page.goto(`${BASE}/haven`);
   await toRoom(page, "Pets");
   const sheet = page.getByRole("dialog", { name: "Pets" });
+  await toMachine(sheet, "Wet feeder");
   await expect(sheet.getByTestId("wet-state")).toHaveText("Open, closes at 6:15pm");
   await expect(sheet.getByRole("button", { name: "Two more hours" })).toBeEnabled();
   const close = sheet.getByRole("button", { name: "Close", exact: true });
@@ -617,46 +627,28 @@ test("signed in: the wet tray says when it closes itself, and Close shuts it now
   expect(sent[0]).toMatchObject({ action: "wet.close", device: "a00000000005" });
 });
 
-test("signed in: each device on its own plate, its reading drawn on the render (#766)", async ({ page }) => {
+test("signed in: the cat's machines and the vacuum's floor, each drawn in 3D with its reading (#1369)", async ({ page }) => {
+  test.setTimeout(120_000);
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
-  await page.goto(`${BASE}/haven`);
-  await toRoom(page, "Pets");
+  await page.goto(`${BASE}/haven/pets`);
   const sheet = page.getByRole("dialog", { name: "Pets" });
-  for (const name of ["Dry feeder", "Wet feeder", "Water fountain", "Litter-Robot"]) await expect(sheet.getByRole("region", { name })).toBeVisible();
-  // The made-up readings, drawn where they live: food low in the hopper, bowl 2 in front of the tray, 58% in the tank.
-  const dry = sheet.getByRole("region", { name: "Dry feeder" });
-  await expect(dry.locator(".hv-plNum")).toHaveText("Low");
-  const wet = sheet.getByRole("region", { name: "Wet feeder" });
-  await expect(wet.locator(".hv-plNum")).toHaveText("Bowl 2");
-  await expect(wet.locator('.hv-plChip.is-on[data-bowl="2"]')).toBeVisible();
-  await expect(sheet.getByRole("region", { name: "Water fountain" }).locator(".hv-plOv text")).toContainText("58");
-  await expect(sheet.getByRole("region", { name: "Litter-Robot" }).locator(".hv-plOv text")).toContainText("drawer 30%");
-  // Every render is the Desk's own image, loaded.
-  await expect.poll(() => sheet.locator(".hv-plRd img").evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
-  if (SHOTS) {
-    await page.waitForTimeout(2000);
-    await sheet.getByRole("region", { name: "Dry feeder" }).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${SHOTS}/devices-a1-pets.png` });
-    await sheet.getByRole("region", { name: "Litter-Robot" }).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${SHOTS}/devices-a1-pets-2.png` });
-    await sheet.locator(".hv-plates").screenshot({ path: `${SHOTS}/devices-a1-plates.png` });
-  }
-  await page.keyboard.press("Escape");
+  // The made-up readings, one a set, and which two want a hand.
+  for (const name of [/^Dry feeder: LOW, next 7:30 PM, needs a look$/, /^Wet feeder: BOWL 2, in front$/, /^Water fountain: 58%, flowing, needs a look$/, /^Litter-Robot: 30%, full$/]) await expect(sheet.getByRole("button", { name })).toBeVisible();
+  await expect(sheet.locator('[data-gl="on"]')).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.locator("canvas.hv-gl")).toHaveCount(0);
+  if (SHOTS) await page.waitForTimeout(3000);
+  await shoot(page, "pets-1369");
+  await expect((await toMachine(sheet, "Litter-Robot")).getByRole("button", { name: "Clean now" })).toBeVisible();
+  await sheet.getByRole("button", { name: "All four" }).click();
+  await expect(sheet.getByRole("button", { name: /^Dry feeder: LOW/ })).toBeVisible();
+
   await toRoom(page, "Hall");
   const hall = page.getByRole("dialog", { name: "Hall" });
-  const vac = hall.getByRole("region", { name: "Vacuum" });
-  await expect(vac.locator(".hv-plOv")).toHaveAttribute("data-dock", "away");
-  await expect(vac.locator(".hv-plOv text")).toContainText("81");
-  if (SHOTS) {
-    await page.waitForTimeout(1000);
-    await vac.screenshot({ path: `${SHOTS}/devices-a1-vacuum.png` });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.keyboard.press("Escape");
-    await toRoom(page, "Pets");
-    await page.getByRole("dialog", { name: "Pets" }).getByRole("region", { name: "Wet feeder" }).scrollIntoViewIfNeeded();
-    await page.waitForTimeout(2000);
-    await page.screenshot({ path: `${SHOTS}/devices-a1-phone.png` });
-  }
+  await expect(hall.getByRole("region", { name: "Vacuum" })).toContainText("81%");
+  await expect(hall.locator('[data-gl="on"]')).toHaveCount(1, { timeout: 60_000 });
+  await expect(hall.getByRole("checkbox", { name: "Clean Bedroom" })).toBeVisible();
+  if (SHOTS) await page.waitForTimeout(3000);
+  await shoot(page, "hall-1369");
 });
 
 test("signed in: each device gauge opens its controls, and they send the existing actions (#718)", async ({ page }) => {

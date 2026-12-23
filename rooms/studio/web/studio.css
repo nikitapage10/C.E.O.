@@ -67,7 +67,6 @@
 .desk .st-jump button:hover{color:#fff0c8;background:rgba(201,168,92,.12)}
 .desk .st-jump .st-back{color:var(--st-gold)}
 .desk .st-jump kbd{margin-left:6px;padding:1px 5px;border:1px solid var(--st-gl);border-radius:3px;font-size:9.5px;color:var(--wv-faint)}
-.desk .st-page[data-focus] .st-jump{top:14px;bottom:auto}
 /* One row, always: a wrapped nav ran down over the screen's title (#1306). */
 .desk .st-jump button{white-space:nowrap}
 .desk .st-page[data-focus] .st-jump{max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
@@ -78,7 +77,7 @@
 /* The reference monitor: the cut's own player, docked left of the edit screen; stowed (still playing into the stage's
    frame) otherwise, and the thing that goes full screen. */
 .desk .st-ref{position:absolute;z-index:5;left:0;top:0;width:2px;height:2px;opacity:0;overflow:hidden;pointer-events:none}
-.desk .st-ref[data-on]{left:clamp(12px,1.6vw,28px);top:76px;bottom:20px;width:calc(var(--st-ref-w,38%) - clamp(24px,3.2vw,56px));height:auto;opacity:1;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:opacity .4s ease .25s}
+.desk .st-ref[data-on]{left:clamp(12px,1.6vw,28px);top:18px;bottom:84px;width:calc(var(--st-ref-w,38%) - clamp(24px,3.2vw,56px));height:auto;opacity:1;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:opacity .4s ease .25s}
 .desk .st-ref-v{display:block;max-width:100%;max-height:calc(100% - 28px);aspect-ratio:9/16;background:#000;border:1px solid rgba(255,241,214,.5);border-radius:3px;box-shadow:0 0 0 6px #0d0e13,0 0 0 7px var(--st-gl),0 30px 60px rgba(0,0,0,.7);cursor:pointer}
 .desk .st-ref[data-on] .st-ref-v{height:100%;width:auto}
 .desk .st-ref-k{margin:0;font-family:var(--wv-mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--st-gold)}
@@ -744,3 +743,77 @@
 .desk .sx.is-phone .sx-ref-src .sx-hint{margin:0}
 .desk .sx.is-phone .sx-ref-src select{min-height:44px;font-size:16px}
 .desk .sx.is-phone .sx-go{min-height:44px}
+
+/* ---------- #1376: the menu along the foot, the glances, the schedule ---------- */
+/* One menu at the top of a page, ever (Nikita, 2026-12-23): the monitors' own stays along the foot, clear of Ask Skippy. */
+.desk .st-page[data-focus] .st-jump{bottom:22px;max-width:calc(100% - 540px)}
+@media (max-width:1240px){.desk .st-page[data-focus] .st-jump{left:16px;transform:none;max-width:calc(100% - 290px)}}
+.desk .st-page[data-focus] .st-said{bottom:92px}
+.desk .st-here{display:flex;border-inline:1px solid rgba(227,201,141,.22);margin:0 6px;padding:0 4px}
+.desk .st-jump button[aria-current]{color:#ffe9b8}
+.desk .st-jump button[aria-current]::after{opacity:1;transform:none}
+.desk .st-stats dd small{margin-left:8px}
+
+/* A page that isn't being looked at isn't painted: the glance stands in for it. */
+.desk .st-live{position:absolute;inset:0;visibility:hidden}
+.desk .st-live[data-on]{visibility:visible}
+.desk .gl{position:absolute;inset:0;z-index:3;display:flex;align-items:stretch;gap:44px;width:100%;padding:0;border:0;overflow:hidden;background:radial-gradient(120% 130% at 100% 0,#1d1a14 0,#101015 46%,#0a0a0d 100%);color:var(--wv-ink);text-align:left;cursor:zoom-in}
+.desk .gl:focus-visible{outline:6px solid var(--st-gold);outline-offset:-10px}
+.desk .gl::after{content:"";position:absolute;inset:0;border:5px solid transparent;transition:border-color .2s}
+.desk .gl:hover::after{border-color:rgba(227,201,141,.6)}
+.desk .gl-pics{flex:none;display:flex;height:100%}
+.desk .gl-pics img{height:100%;aspect-ratio:9/16;object-fit:cover}
+.desk .gl-text{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:40px 48px}
+.desk .gl-pics+.gl-text{padding-left:8px}
+.desk .gl small{font-family:var(--wv-mono);font-size:38px;letter-spacing:.08em;text-transform:uppercase;color:var(--st-gold)}
+.desk .gl b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-family:var(--wv-serif);font-weight:400;font-size:82px;line-height:1.04;color:#fff3dc;text-wrap:balance}
+.desk .gl b[data-num]{font-size:230px;line-height:.9;font-variant-numeric:lining-nums}
+.desk .gl em{font-style:normal;font-size:44px;line-height:1.2;color:#cfc6b2}
+.desk .gl:is([data-screen=ref],[data-screen=publish],[data-screen=pitch]) b:not([data-num]){font-size:104px}
+.desk .gl:is([data-screen=ref],[data-screen=publish],[data-screen=pitch]) :is(small,em){font-size:46px}
+.desk .gl:is([data-screen=writers],[data-screen=mix],[data-screen=stats]) small{font-size:64px}
+.desk .gl:is([data-screen=writers],[data-screen=mix],[data-screen=stats]) b{font-size:190px}
+.desk .gl:is([data-screen=writers],[data-screen=mix],[data-screen=stats]) b[data-num]{font-size:330px}
+.desk .gl:is([data-screen=writers],[data-screen=mix],[data-screen=stats]) em{font-size:62px}
+.desk .gl[data-screen=queue] :is(small,em){font-size:52px}
+
+/* The cuts' folders on Program. */
+.desk .sx-folderlist{width:max-content;max-width:640px;max-height:500px;overflow-y:auto}
+.desk .sx-foldergroup button{display:flex;align-items:baseline;gap:12px}
+.desk .sx-foldergroup button i{flex:none;width:48px;font-style:normal;color:var(--st-gold)}
+.desk .sx-foldergroup button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--wv-sans,"IBM Plex Sans",system-ui,sans-serif);font-size:13.5px}
+.desk .sx-foldergroup button em{flex:none;font-style:normal;font-size:11px;color:#b5ad9c}
+.desk .sx-cut{flex:1;min-height:0;display:flex;gap:18px;margin-top:4px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+.desk .sx-cut>img{flex:none;height:100%;max-height:272px;aspect-ratio:9/16;object-fit:cover;border-radius:4px;border:1px solid rgba(201,168,92,.35)}
+.desk .sx-cut>div{flex:1;min-width:0;overflow:auto;display:grid;align-content:start;gap:8px}
+.desk .sx-cut p{margin:0}
+.desk .sx-cut-when b{font-family:var(--wv-serif);font-weight:400;font-size:24px;color:#fff3dc}
+.desk .sx-cut-when small{margin-left:10px;font-size:13px;color:var(--st-gold)}
+.desk .sx-cut-new{font-size:13.5px;color:var(--wv-soft)}
+.desk .sx-cut-cap{white-space:pre-wrap;font-size:14px;line-height:1.5;color:#d9d0bd}
+
+/* The schedule on Up next. */
+.desk .sx .sch{display:grid;gap:14px;margin-bottom:14px}
+.desk .sx .sch h4{margin:0 0 6px;color:var(--st-gold)}
+.desk .sx .sch ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.desk .sch-post{display:flex;gap:12px;width:100%;min-height:92px;padding:8px;border:1px solid rgba(255,255,255,.08);border-radius:5px;background:#111218;text-align:left}
+.desk .sch-post:hover{border-color:rgba(227,201,141,.5)}
+.desk .sch-face{flex:none;width:52px;border-radius:3px;overflow:hidden;background:#1b1c22}
+.desk .sch-face img{display:block;width:100%;height:100%;object-fit:cover}
+.desk .sch-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.desk .sch-text small{font-size:12px;color:#b5ad9c}
+.desk .sch-text b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:500;font-size:14px;line-height:1.3;color:#fff3dc}
+.desk .sch-text em{margin-top:auto;font-style:normal;font-size:12px;color:#b5ad9c}
+.desk .sch-post[data-state=approved] em,.desk .sch-post[data-state=sent] em{color:#8fd39b}
+.desk .sch-post[data-state=problem] em{color:#f0938f}
+.desk .sch-car{display:grid;gap:12px}
+.desk .sch-car header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:#b5ad9c}
+.desk .sch-car header button{padding:7px 12px;border:1px solid rgba(201,168,92,.3);border-radius:4px;background:#121318;color:#fff0c8}
+.desk .sch-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}
+.desk .sch-strip img{flex:none;height:330px;max-width:82vw;aspect-ratio:4/5;object-fit:cover;border-radius:4px;scroll-snap-align:start}
+.desk .sch-car p{margin:0;white-space:pre-wrap;font-size:14px;line-height:1.5;color:#d9d0bd}
+/* The numbers hang in front of the lighting rig, so they get a plate of their own. */
+@media (min-width:761px){.desk .st-page .st-stats{padding:12px 18px 12px 6px;border-radius:6px;background:rgba(7,7,11,.8);box-shadow:0 0 0 1px rgba(227,201,141,.12)}}
+.desk .st-stats dd small{white-space:nowrap}
+@media (max-width:760px){.desk .st-stats dd small{display:block;margin:4px 0 0}.desk .st-stats .st-lined{display:none}}
+.desk .st-here:last-child{border-right:0;margin-right:0;padding-right:0}

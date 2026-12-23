@@ -5,7 +5,7 @@ import globals from "globals";
 import rooms from "./scripts/eslint-rooms.mjs";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "playwright-report/**", "test-results/**", ".claude/*", "!.claude/hooks/"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "playwright-report/**", "test-results/**", "apps/world/public/topside-google/{three.min,skippy}.js", ".claude/*", "!.claude/hooks/"] },
   // The builder guard's hooks (#119): Node.
   { files: [".claude/hooks/*.mjs"], languageOptions: { globals: { ...globals.node } } },
   js.configs.recommended,

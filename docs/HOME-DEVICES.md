@@ -259,6 +259,13 @@ there: it seals the Google grants.
 2. **Connect Google Tasks** → pick the account → **Continue** → **Allow**. The list read is "Shopping"; change the name
    under it if yours is called something else. **Check now** runs it at once; otherwise every five minutes.
 
+3. **Connect Google Calendar** (Boiler Room → Controls → the house setup) → pick the account → **Continue** → **Allow**.
+   One permission, `calendar.events`: Skippy reads what is on his own calendar and adds appointments when asked
+   (`api/_haven/google/calendar.ts`, tools `calendar_read` and `calendar_add`). The Google Calendar API must be enabled
+   in the Google Cloud project, and the scope added to its consent screen. Events about money or legal matters are read
+   back as "Busy" with no words, and Skippy won't add one. `GET /api/haven/calendar?days=7` (passkey) gives the Desk's
+   pages the days ahead.
+
 If "Hey Google, add … to my shopping list" lands in Google Keep instead of Tasks for your account, say "… to my
 Shopping list in Google Tasks", or make Tasks the default shopping list in the Google Home app if it offers it.
 

@@ -58,6 +58,7 @@ import * as senaterecord from "../../api/senate-record.js";
 import * as sitelogin from "../../api/_site/login.js";
 import * as sitepassword from "../../api/_site/control.js";
 import * as skippy from "../../api/skippy.js";
+import * as topsidegoogle from "../../api/_topside/google.js";
 import { DISTILL_SCHEDULE, UPKEEP_SCHEDULE, runDistill, runUpkeep } from "../../api/_skippy/agent/distill.js";
 import * as todaytodos from "../../api/_today/route.js";
 import * as skippyvoice from "../../api/skippy-voice.js";
@@ -140,6 +141,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The weather outside the Haven's windows (api/_haven/sky.ts): the nearest weather station's latest reading, keyless,
   // passkey session only (it is the home's town's weather).
   ["haven/sky", havensky.skyRoute],
+  // The Topside test page's Google map (api/_topside/google.ts): the free demo key, a passkey session only, counted.
+  ["topside-google", topsidegoogle.topsideRoute],
   // The Haven's lights (#931): SwitchBot and Govee's cloud APIs, read and switched with their keys from this Key Vault.
   // A passkey session only, for the list and every switch.
   ["haven/lights", havenlights.lightsRoute, { settleMs: 2_500 }],

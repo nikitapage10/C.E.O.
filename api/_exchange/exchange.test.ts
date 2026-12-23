@@ -37,7 +37,7 @@ function fakePolymarket(markets: ReturnType<typeof raw>[]) {
     calls.push(url);
     const u = new URL(url);
     const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
-    if (u.hostname === "clob.polymarket.com") return ok({ history: [{ t: 1, p: 0.4 }, { t: 2, p: 0.45 }] });
+    if (u.hostname === "data-api.polymarket.com") return ok({ data: [{ timestamp: 1, price: 0.4 }, { timestamp: 2, price: 0.45 }] });
     if (u.pathname === "/markets" && u.searchParams.has("id")) return ok(markets.filter((m) => u.searchParams.getAll("id").includes(m.id)));
     if (u.pathname === "/markets" && u.searchParams.has("slug")) return ok(markets.filter((m) => m.slug === u.searchParams.get("slug")));
     if (u.pathname === "/events") return ok(markets.some((m) => m.events[0]!.slug === u.searchParams.get("slug")) ? [{ markets: markets.filter((m) => m.events[0]!.slug === u.searchParams.get("slug")) }] : []);
@@ -107,8 +107,8 @@ describe("Polymarket's answers, trimmed and checked", () => {
   });
 
   it("thins a day of prices for the sparkline", () => {
-    expect(sparkOf({ history: [{ p: 0.1 }, { p: "x" }, { p: 2 }, { p: 0.2 }] })).toEqual([0.1, 0.2]);
-    expect(sparkOf({ history: Array.from({ length: 200 }, (_, i) => ({ p: i / 200 })) })).toHaveLength(48);
+    expect(sparkOf({ data: [{ price: 0.1 }, { price: "x" }, { price: 2 }, { price: 0.2 }] })).toEqual([0.1, 0.2]);
+    expect(sparkOf({ data: Array.from({ length: 200 }, (_, i) => ({ price: i / 200 })) })).toHaveLength(48);
     expect(sparkOf(null)).toEqual([]);
   });
 

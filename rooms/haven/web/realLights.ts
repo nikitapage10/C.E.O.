@@ -3,7 +3,7 @@ import { centreOf, type HavenPlan, type PlanRoom } from "./data.ts";
 import { deskRoom, fixtureOf, placeLights, roomLightOf, type Fixture, type Light, type PlacedLight } from "./lights.ts";
 import { bedLampSpots, inBedroom, inStudio, kindOf, placeFixture, rowIndex, studioLampCorner, studioLampSpots, type FixturePlace, type LightKind } from "./fixtures.ts";
 import type { PlanLight } from "../../../api/_haven/planShape.ts";
-import { LIGHT } from "./style.ts";
+import { LIGHT, RISE } from "./style.ts";
 
 /**
  * The house's real lights (#974): every placed SwitchBot or Govee light drawn where it stands, lighting its room only
@@ -57,18 +57,18 @@ const DESK_ID = "desk-studio";
 /** A backlight's line: just under the wall cabinets (they hang from 0.64), over the counter's top (0.36). */
 const BACK_TOP = 0.625, BACK_LOW = 0.37;
 
-/** Where each kind of fixture shines from, how far, and how bright at full. */
+/** Where each kind of fixture shines from (`y` in the house's own heights, inches over 100), how far, and how bright at full. */
 const KIND: Record<DrawFixture, { y: number; pool: number; dist: number; power: number }> = {
-  ceiling: { y: 1.3, pool: 0.95, dist: 4.2, power: 4.2 },
+  ceiling: { y: 1, pool: 0.95, dist: 4.6, power: 5 },
   // A room's own lights: the pool and the reach come from the room's size (`RoomBox`), these are the floor.
-  room: { y: 1.3, pool: 0.8, dist: 1.6, power: 4.6 },
+  room: { y: 1, pool: 0.8, dist: 2.2, power: 5.5 },
   floor: { y: LINE_H + 0.02, pool: 0.6, dist: 3, power: 2.6 },
   under: { y: 0.1, pool: 0.55, dist: 1.4, power: 1.2 },
   // #1020: an overhead zone's one lamp (its reach from the zone's size, this the floor), the backlight's, the hall's
   // glow, and the living room's spill from next door.
-  spots: { y: 1.25, pool: 0, dist: 3, power: 4.2 },
+  spots: { y: 1, pool: 0, dist: 3.4, power: 5 },
   backlight: { y: 0.52, pool: 0.3, dist: 1.5, power: 2.6 },
-  glow: { y: 1.2, pool: 0, dist: 1.8, power: 3.2 },
+  glow: { y: 1, pool: 0, dist: 2.2, power: 3.8 },
   spill: { y: 0.85, pool: 0, dist: 2.4, power: 3.2 },
 };
 
@@ -277,14 +277,14 @@ export class RealLights {
       // The living room's lamp, lit with the room next door (#1020): a soft glow round its shade.
       haloMat = this.halo();
       const halo = new THREE.Sprite(haloMat);
-      halo.scale.set(0.7, 0.7, 1);
+      halo.scale.set(0.7, 0.7 / RISE, 1);
       halo.position.set(this.wx(glowAt.x) - this.wx(x), 0.8, this.wz(glowAt.y) - this.wz(y));
       halo.renderOrder = 9;
       g.add(halo);
     } else if (fixture === "under") {
       haloMat = this.halo();
       const halo = new THREE.Sprite(haloMat);
-      halo.scale.set(0.7, 0.22, 1);
+      halo.scale.set(0.7, 0.22 / RISE, 1);
       halo.position.y = 0.08;
       halo.renderOrder = 9;
       g.add(halo);

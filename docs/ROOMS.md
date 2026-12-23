@@ -34,6 +34,7 @@ means `apps/desk/src/<file>`.
 | `@ceo/engine/web/*` | The sign-in shell: `signin.ts`, `SignIn.tsx`, `SitePassword.tsx`, the Hide veil (`hide.ts`, `Private.tsx`) and the device pings (`pings.ts`, `PingSwitch.tsx`) | the same names in `desk/` |
 | `@ceo/engine/web/RoomParts.tsx`, `web/roomParts.css` | The pieces room pages share (step 5): `Waits` (what a room waits on), `KeeperLine` (the keeper's portrait, line and name, handed in by the room; `desk/rooms/parts.tsx` `Keeper` reads them from the room's banner, so the engine reaches no lore), and the shared rules for them and the room head (`rm-head`, `rm-h2`, `rm-guard`) | `desk/rooms/parts.tsx`, `desk/rooms/rooms.css` |
 | `@ceo/engine/web/sections.ts`, `web/RoomSections.tsx` | A room's sub-menu: which section a path opens, the tab's title, and the links (see `sections` under "The manifest") | `rooms/boiler/web/SystemsNav.tsx` |
+| `@ceo/engine/web/ViewBar.tsx` | A room's sections as one bar along the bottom (#1370), for a page that is one screen with views: an icon and the name, at most five, over the Desk's tabs on a phone. Keep `--rv-bar` clear at the page's foot. A second menu never goes at the top | The Green, the Exchange |
 | `@ceo/engine/web/phone.ts`, `web/phone.css` | The phone layout (#1045): `PHONE_QUERY` (`(max-width: 760px)`, the one width every room uses), `useIsPhone()`, `isPhone()` and `sceneDpr()` (a scene's pixel ratio: at most 1.25x on a phone, 1.75x elsewhere); the CSS gives `--ph-top` and `--ph-bot` (the heights of the phone's fixed bars, 0 on a desktop), keeps a canvas from taking the page's scroll, and `.ph-scene` lays a room's scene behind its controls, still to the touch until the room sets `data-ph-live`. The Desk's phone frame itself is `desk/PhoneNav.tsx`. On a phone every tap target is at least 44px, by its box or a hit area round a smaller face (#1049, checked in `tests/e2e/phone.spec.ts`) | |
 | `@ceo/engine/web/RoomLoader.tsx`, `web/roomReady.ts`, `sigils/roomSigils.ts` | The room loader (#752): see "The room loader" below | |
 
@@ -58,6 +59,11 @@ A room with a 3D scene holds the cover until that scene's first real frame (Toda
 not its flat stand-in), up to 7 s. Switching is kept warm (#759):
 
 - **Prefetched:** in idle time after first paint, every page's chunk, then the scenes and the shared three.js chunk.
+- **Quick views (phone only, `desk/quick/`):** opened on a phone, the Desk is for something quick (Nikita, 2026-12-23). `<QuickRow>`
+  is one row of tiles with live counts (Packages, Groceries, Lights, Cuts), at the top of the phone's menu; each opens a sheet over
+  whatever page he is on, kept in `history.state.quick`, so a swipe back shuts it. A sheet shows only what is pending and its few
+  actions, loads no three.js, and links to the full page. A new one is an id in `quick.ts`, a count in `counts.ts` and a lazy part
+  in `QuickSheet.tsx`; its room owns the part. Checked in `tests/e2e/phone-quick.spec.ts`.
 - **Kept:** each page has the machine to itself (`desk/keptRooms.ts`). On a phone, or a machine short of memory, only
   the page on screen is mounted. On a computer the last of the Senate (Today), the Haven and Relay to be left also stays
   mounted, hidden, inert and stopped, so going back is instant and shows no cover. Nothing is mounted or built for a

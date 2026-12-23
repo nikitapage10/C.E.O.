@@ -65,9 +65,9 @@ describe("the bowl's view of the board (#824)", () => {
       }),
     );
     expect(got.map((c) => [c.tag, c.text, c.go])).toEqual([
-      ["Start", "Ace Starter, WR · over Benchwarmer", "calls"],
-      ["Watch", "Bo Benchwarmer Jr. · late-game risk", "calls"],
-      ["Claim", "Wire Guy, RB · bid 14", "wire"],
+      ["Start", "Ace Starter, WR · over Benchwarmer", "lineup"],
+      ["Watch", "Bo Benchwarmer Jr. · late-game risk", "lineup"],
+      ["Claim", "Wire Guy, RB · bid 14", "moves"],
     ]);
   });
 });

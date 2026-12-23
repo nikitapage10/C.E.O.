@@ -1,6 +1,9 @@
 /* Boiler Room 2.0 > Map (#1341): the topology with lenses, drawn on a 2D canvas. Ported from the concept Nikita
    approved on 2026-12-11 (sketch rounds 1-9, Resonate pull). Every part and connection is real (rooms/boiler/data/
    topology.ts) and every state is live; there are no sample faults and no made-up history here. */
+import { isLite } from "@ceo/engine/web/lite.ts";
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
+
 export function mountTopo(root, G) {
 const $ = (id) => root.querySelector("#" + id); const OFF = [];
 const on = (t, ev, f, o) => { t.addEventListener(ev, f, o); OFF.push(() => t.removeEventListener(ev, f, o)); };
@@ -94,7 +97,7 @@ function targets() { const tE = E.map(() => 1), tN = N.map(() => 1), tA = AU.map
 /* ---------- canvas, camera, lens ---------- */
 const cv = $("cv"), g = cv.getContext("2d"), tip = $("tip"); let W = 0, H = 0, DPR = 1; const cam = { s: 1, x: 0, y: 0 }, goal = { s: 1, x: 0, y: 0 };
 function fit(snap) { const m = { l: 40, r: 40, t: 110, b: 200 }; const s = Math.min((W - m.l - m.r) / 1600, (H - m.t - m.b) / 900); goal.s = s; goal.x = m.l + (W - m.l - m.r - 1600 * s) / 2; goal.y = m.t + (H - m.t - m.b - 900 * s) / 2; if (snap) Object.assign(cam, goal); }
-const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = root.clientWidth; H = root.clientHeight; const rr = root.getBoundingClientRect(); OX = rr.left; OY = rr.top; cv.width = W * DPR; cv.height = H * DPR; fit(true); }; resize(); const RO = new ResizeObserver(resize); RO.observe(root); OFF.push(() => RO.disconnect());
+const resize = () => { DPR = canvasDpr(); W = root.clientWidth; H = root.clientHeight; const rr = root.getBoundingClientRect(); OX = rr.left; OY = rr.top; cv.width = W * DPR; cv.height = H * DPR; fit(true); }; resize(); const RO = new ResizeObserver(resize); RO.observe(root); OFF.push(() => RO.disconnect());
 const dust = Array.from({ length: 900 }, () => [rnd() * 2100 - 250, rnd() * 1200 - 150, rnd() * 900 - 450, rnd() * 0.9 + 0.3, rnd() * 0.2 + 0.03]);
 const F = 1900; let cyw = 1, syw = 0, cpt = 1, spt = 0;
 const tour = { a: 0, t: 0, v: 1, z: 1, fx: 0, fy: 0, cx: 0, cy: 0 };
@@ -118,7 +121,9 @@ const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 *
 const breakT = (e) => (stateOf(e) === "leak" ? 0.56 : 0.5);
 
 let T0 = performance.now(), last = 0, drag = null, moved = 0, tlPlay = false; const tipP = { x: 0, y: 0, on: false, key: "" };
-function frame() { if (dead) return; requestAnimationFrame(frame); const t = (performance.now() - T0) / 1000, dt = Math.min(0.05, t - last || 0.016); last = t; TT = t;
+// the light version (lite.ts): full speed only while the map is being used, else four times a second
+let touched = 0, drew = 0; for (const e of ["pointermove", "pointerdown", "wheel", "keydown"]) on(e === "keydown" ? window : root, e, () => { touched = performance.now(); }, { passive: true });
+function frame() { if (dead) return; requestAnimationFrame(frame); { const p = performance.now(); if (isLite() && p - touched > 1500 && p - drew < 250) return; drew = p; } const t = (performance.now() - T0) / 1000, dt = Math.min(0.05, t - last || 0.016); last = t; TT = t;
   const ca = 1 - Math.exp(-dt * 6); cam.s += (goal.s - cam.s) * ca; cam.x += (goal.x - cam.x) * ca; cam.y += (goal.y - cam.y) * ca;
   // a slow drifting camera with a little parallax from the pointer: never a full orbit
   amp += (AMP[solo ? "solo" : lens] - amp) * (1 - Math.exp(-dt * 1.5));

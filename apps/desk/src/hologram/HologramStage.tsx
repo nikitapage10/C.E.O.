@@ -1,3 +1,4 @@
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { playGlitchIn } from "./glitchSound.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -105,7 +106,7 @@ export default function HologramStage({ leaving = false }: { leaving?: boolean }
       setFailed(true);
     };
     el.addEventListener("webglcontextlost", gone);
-    const fit = () => holo.current?.resize(el.clientWidth, el.clientHeight, Math.min(window.devicePixelRatio || 1, 1.75));
+    const fit = () => holo.current?.resize(el.clientWidth, el.clientHeight, canvasDpr(1.75));
     const watch = new ResizeObserver(() => el.clientWidth && fit());
     import("./holoScene.ts")
       .then((m) => m.createHolo(el))

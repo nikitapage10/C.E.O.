@@ -282,3 +282,16 @@ room data in it.
   `scripts/eslint-rooms.test.mjs` fails on an entry no Desk file imports, and checks the rule on a few imports.
 - **Errors** everywhere outside `apps/desk`: a relative path into `apps/desk`. The Desk is reached through `@ceo/desk`
   (its entry, which exports `Desk`) or `@ceo/desk/<file>`.
+
+## The light version
+
+On a machine that can't keep up, every page has a lighter version (Nikita, 2026-12-23, on a 2019 MacBook Pro: "removes
+some of the heavy animations that focus mostly on functionality"). `packages/engine/src/web/lite.ts` decides it: by itself
+on an Intel Mac, or on a Mac or iPhone where a page has struggled; never by itself on Windows, whose show stays whole;
+and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in any address. What a room does for it:
+
+- Honour `prefers-reduced-motion`, in CSS and with `matchMedia`. It reads true in the light version, so that is most of it.
+- Size every canvas with `sceneDpr` or `canvasDpr` (`phone.ts`), never `devicePixelRatio` itself.
+- In a scene's animation frame, wait `liteStep()` between two frames (0 as usual). A still scene that draws 60 times a
+  second costs as much as a moving one.
+- Don't lean on `backdrop-filter` to make words readable: the light version drops it.

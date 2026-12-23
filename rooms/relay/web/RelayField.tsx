@@ -1,3 +1,4 @@
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { useEffect, useRef } from "react";
 import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
@@ -27,7 +28,7 @@ export function RelayField() {
     let inView = true;
     const t0 = performance.now();
     const size = () => {
-      field.resize(window.innerWidth, window.innerHeight, Math.min(phone ? 1.5 : 2, window.devicePixelRatio || 1));
+      field.resize(window.innerWidth, window.innerHeight, canvasDpr(phone ? 1.5 : 2));
       field.frame(still ? 12 : (performance.now() - t0) / 1000);
     };
     const tick = (now: number) => {

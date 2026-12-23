@@ -21,6 +21,7 @@ import { skipTermsFrom } from "../../_email/filter.js";
 import { BlobTraces, type TraceLog } from "../trace.js";
 import { isNoteId, isNoteKind, NOTE_STATES, SkippyNotes, type NoteSaved, type NoteState } from "./notes.js";
 import { bodyOf } from "./routes.js";
+import { readsWithLogKey } from "../../_site/roomkeys.js";
 import { ALL_TOOLS } from "./tools.js";
 import { claudeKey } from "../../_world/claude.js";
 import { BlobChatLedger, KERNEL_LEDGER_PATH, skippySpent } from "../budget.js";
@@ -87,6 +88,27 @@ const liveDeps = (): CortexDeps => {
     spar: blob && key && ledger ? { deps: { call: sparModel(key), ledger, spent: () => skippySpent(ledger, new BlobChatLedger(blob, KERNEL_LEDGER_PATH), now), env, now }, memory: new BlobMemory(blob, terms) } : null,
   };
 };
+
+/**
+ * GET /api/skippy-requests: what Skippy wrote down to be built and isn't done yet, for the project that builds him
+ * (Nikita, 2026-12-23: a thing he can't do "should be able to send to you automatically"). The subminds' read key
+ * or the Desk's passkey session; nothing can be changed here.
+ */
+export async function requestsGet(request: Request, deps: Pick<CortexDeps, "desk" | "notes"> & { env: Record<string, string | undefined> }): Promise<Response> {
+  if (request.method !== "GET" || new URL(request.url).search) return json({ error: "bad-request" }, 400);
+  const signed = readsWithLogKey(request, deps.env) ? null : await requireSession(request, deps.desk);
+  if (signed && !signed.ok) return signed.response;
+  const reply = (body: unknown, status = 200) => (signed ? withCookie(json(body, status), signed) : json(body, status));
+  if (!deps.notes) return reply({ error: "not-set-up" }, 503);
+  try {
+    const requests = (await deps.notes.list()).filter((n) => n.kind === "request" && n.state !== "done").map(({ id, text, at, state }) => ({ id, text, at, state }));
+    return reply({ requests });
+  } catch {
+    return reply({ error: "unreadable" }, 502);
+  }
+}
+
+export const requestsRoute = { GET: (request: Request) => requestsGet(request, { ...liveDeps(), env: process.env }) };
 
 export const cortexRoute = {
   GET: (request: Request) => cortexGet(request, liveDeps()),

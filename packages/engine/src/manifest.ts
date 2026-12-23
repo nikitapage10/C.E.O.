@@ -192,6 +192,8 @@ export const ENGINE_ENDPOINTS: readonly string[] = [
   "skippy-history",
   // The Boiler Room's Cortex: Skippy's last answers step by step, his rules and requests; the passkey session only.
   "skippy-cortex",
+  // What Skippy wrote down to be built, for the cloud threads (read key) and the Desk.
+  "skippy-requests",
   "kernel-brief",
   "kernel-agent",
   "capture",

@@ -111,6 +111,8 @@ export const LOG_READS: Readonly<Record<string, QueryRule>> = {
   [STUDIO_DESK_PATH]: {},
   // Desk chats kept whole (#1097, api/_skippy/chatlog.ts), for Skippy, the Magnificent's thread: since a time.
   "/api/skippy-journal": { since: { ok: (v) => v.length <= 40 && !Number.isNaN(Date.parse(v)) } },
+  // What Skippy wrote down to be built (api/_skippy/agent/cortex.ts requestsGet), for the project that builds him.
+  "/api/skippy-requests": {},
   // The setup asks (#324): whether Nikita approved one, so the thread knows when to go on.
   [SETUP_ASKS_PATH]: { room: { ok: (v) => (KEY_LOG_ROOMS as readonly string[]).includes(v) } },
 };

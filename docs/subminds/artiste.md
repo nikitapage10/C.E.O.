@@ -11,14 +11,28 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 ## Standing rules
 
-- **Not live yet:** the room has no image feed, no Meshy key and no linked printer, so the Lattice bustle is set
-  dressing. When the first link goes live, the room joins `LIVE_ROOMS` and drops its demo.
+- **The page is real, the crew is not (#1366):** the Desk page reads Nikita's own printer, filament and prints from
+  Bambu Lab. Daub and Chisel have no image feed and no Meshy key, so their Lattice bustle is still set dressing. When
+  one of them goes live, the room joins `LIVE_ROOMS` and drops its demo.
+- **One printer: a Bambu Lab P2S with an AMS 2** (Nikita, 2026-12-23). The page is for printing things, not for showing.
+- **Read only.** Nothing here starts, stops or changes a print, and no password is ever asked for: Bambu Lab emails a
+  code. The printer's serial and the sign-in stay sealed on the server.
+- **Only what is known.** No sample spools, prints or cards. Bambu Lab doesn't send a print's shape, so the one on the
+  plate is a stand-in and the page says so, unless that model was checked here first.
+- **Nothing on top.** The bench fills the page, one panel of words beside it, the strip that walks along it at the foot.
 - **OpenAI images are OK** for concepts. Use Nikita's supplied 3D models where they exist; "models" means 3D bodies.
-- The Workshop's room pick is the print farm.
+- The room is one long workbench at night: corkboard, check plate, P2S, filament wall, shelves of prints.
 
 ## Where things live
 
-- Code: `rooms/workshop`. Keys, when they come, go to Key Vault only.
+- Page: `rooms/workshop/web`. `benchScene.ts` is the bench, `printerModel.ts` the P2S and AMS 2 (built in code, one unit
+  to 100 mm), `check.ts` and `readModel.ts` the model check (all in the browser, the file never leaves it), `panels.tsx`
+  and `CheckPanel.tsx` the words.
+- Server: `api/_workshop`. `bambu.ts` signs in and reads the account, `line.ts` asks the printer for its layers, heat and
+  spools, `workshop.ts` keeps it all sealed and answers `/api/workshop`. The five-minute timer pings when a print is
+  done, paused or stopped. Both Bambu Lab interfaces are unofficial and may change.
+- Skippy's hands: `workshop_read` and `workshop_add` (`rooms/workshop/tools.ts`).
+- Keys, when they come, go to Key Vault only.
 
 ## What runs as a unit thread
 
@@ -26,7 +40,8 @@ Each "make me a thing" job or a Workshop build. Ideas stay here.
 
 ## Open work
 
-- None in flight as of 2026-12-21.
+- First real sign-in to Bambu Lab: untested until Nikita does it. Accounts with an authenticator app aren't supported.
+- Making the thing itself (picture, then mesh with Meshy) isn't connected.
 
 ## Private side (project memory)
 

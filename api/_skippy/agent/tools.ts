@@ -25,6 +25,7 @@ import { TOOLS as FOUNDRY } from "../../../rooms/foundry/tools.js";
 import { TOOLS as GREEN } from "../../../rooms/green/tools.js";
 import { TOOLS as HAVEN } from "../../../rooms/haven/tools.js";
 import { TOOLS as RELAY } from "../../../rooms/relay/tools.js";
+import { TOOLS as WORKSHOP } from "../../../rooms/workshop/tools.js";
 import { TOOLS as TODAY } from "../../../rooms/today/tools.js";
 import { PRIVATE_LABEL, privateParts } from "../../_privacy.js";
 import { cleanGist, cleanWho } from "../../_relay/compose.js";
@@ -44,7 +45,7 @@ import { usualStore, type AddInput, type DoorDashTools, type PrepareInput, type 
 import { componentFor, DAY_NAME, DAYS, findMeal, ingredientLine, mealNamed, readEdit, recipeWords, ROLES, weekStage, weekWords, type Day, type EditResult, type Ingredient, type MealEdit, type MealsFile, type Role, type SkipReason, type Spice } from "../../_haven/mealShape.js";
 
 /** Every room's tools, in one fixed order (the prompt cache needs the same bytes every time). */
-export const ALL_TOOLS: readonly RoomTool[] = [...TODAY, ...FOUNDRY, ...RELAY, ...GREEN, ...EXCHANGE, ...BOILER, ...HAVEN];
+export const ALL_TOOLS: readonly RoomTool[] = [...TODAY, ...FOUNDRY, ...RELAY, ...GREEN, ...EXCHANGE, ...BOILER, ...HAVEN, ...WORKSHOP];
 const BY_NAME = new Map(ALL_TOOLS.map((t) => [t.name, t]));
 export const toolNamed = (name: string): RoomTool | undefined => BY_NAME.get(name);
 
@@ -86,6 +87,8 @@ export interface ToolHost {
   notes?: Pick<SkippyNotes, "list" | "add" | "remove"> | null;
   /** The package room (#1353, api/_haven/packages.ts): what waits, in words with no code, and all of it cleared; absent or null with no store. */
   packages?: { read: () => Promise<string>; picked: () => Promise<number> } | null;
+  /** The Workshop's bench (#1366, api/_workshop/workshop.ts): the printer, filament and to-print list in words, and one more thing to print; absent or null with no store. */
+  workshop?: { read: () => Promise<string>; add: (title: string) => Promise<string | null> } | null;
   /** The Things to buy list (#735, api/_haven/list.ts); absent or null where there's no private store. */
   buyAdd?: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
   /** The Kitchen's meal planner (#678, api/_haven/meals.ts): the same store and edits as the Kitchen's buttons. */
@@ -767,6 +770,14 @@ const EXECUTORS: Record<string, Executor> = {
     },
   },
   packages_read: { run: async (_i, host) => (host.packages ? { ok: true, text: await host.packages.read() } : { ok: false, text: "The package room isn't set up on this copy." }) },
+  workshop_read: { run: async (_i, host) => (host.workshop ? { ok: true, text: await host.workshop.read() } : { ok: false, text: "The Workshop isn't set up on this copy." }) },
+  workshop_add: {
+    run: async (i, host) => {
+      if (!host.workshop) return { ok: false, text: "The Workshop isn't set up on this copy." };
+      const title = await host.workshop.add(String(i.what ?? ""));
+      return title ? { ok: true, text: `"${title}" is on the Workshop's to-print list.`, did: "Added to the to-print list" } : { ok: false, text: "That didn't go on the list. It needs a few plain words, and the list may be full." };
+    },
+  },
   packages_picked: {
     run: async (_i, host) => {
       if (!host.packages) return { ok: false, text: "The package room isn't set up on this copy." };

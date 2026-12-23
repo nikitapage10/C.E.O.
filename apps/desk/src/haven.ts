@@ -74,7 +74,8 @@ export const loadKitchen = (f: typeof fetch = fetch) => load<{ items: KitchenIte
 export const loadLists = (f: typeof fetch = fetch) => load<{ lists: ListView[] }>("/api/haven?view=lists", f);
 export const loadPhones = (f: typeof fetch = fetch) => load<PhonesView>("/api/haven?view=phones", f);
 
-async function post<T>(body: unknown, f: typeof fetch): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+export type Posted<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
+async function post<T>(body: unknown, f: typeof fetch): Promise<Posted<T>> {
   try {
     const res = await f("/api/haven", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
     const data = (await res.json().catch(() => ({}))) as T & { error?: unknown };

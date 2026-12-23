@@ -7,7 +7,7 @@ export default defineRoom({
   id: "green",
   ...nav,
   path: "/green",
-  navKey: "4",
+  navKey: "5",
   accent: "--room-green",
   submind: "turf",
   live: true,

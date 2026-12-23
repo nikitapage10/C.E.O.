@@ -1,0 +1,871 @@
+:root {
+  color-scheme: dark;
+  --ink: #f6efe2;
+  --soft: #cfc7b8;
+  --mute: #a49c8f;
+  --gold: #e7c58a;
+  --rc: #e7c58a;
+  --f: Jost, Futura, "Century Gothic", system-ui, sans-serif;
+  --h: var(--f);
+  --line: rgba(227, 201, 141, 0.16);
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: #07080d;
+  color: var(--ink);
+  font: 300 17px/1.45 var(--f);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+/* the Desk's quiet band */
+#bar {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  background: #07080d;
+  box-shadow: inset 0 -1px 0 var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#bar button {
+  flex: none;
+  position: relative;
+  padding: 16px 22px;
+  min-height: 52px;
+  font: 400 13px var(--f);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #a49c8f;
+}
+#bar button:hover {
+  color: #f3ead8;
+}
+#bar button::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 1px;
+  background: var(--gold);
+  box-shadow: 0 0 10px var(--gold);
+  opacity: 0;
+  transform: scaleX(0);
+  transition:
+    opacity 0.35s,
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#bar [aria-pressed="true"] {
+  color: #fff6e4;
+}
+#bar [aria-pressed="true"]::after {
+  opacity: 1;
+  transform: none;
+}
+main {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+/* Google's map fills the page. Everything of ours stops 34px short of the bottom, so Google's logo and credits stay as Google draws them. */
+#stage,
+#stage gmp-map-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#grade,
+#ov {
+  position: absolute;
+  inset: 0 0 34px;
+  pointer-events: none;
+  overflow: hidden;
+}
+#ov canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+#ov canvas:active {
+  cursor: grabbing;
+}
+#ov > * {
+  pointer-events: auto;
+}
+#ov .tags,
+#ov #ti,
+#ov #cr {
+  pointer-events: none;
+}
+/* Blue Hour: Google's daylight city, taken to just after sunset */
+#grade i {
+  position: absolute;
+  inset: 0;
+}
+#grade i:nth-child(1) {
+  -webkit-backdrop-filter: saturate(0.7) contrast(1.35) brightness(0.74);
+  backdrop-filter: saturate(0.7) contrast(1.35) brightness(0.74);
+}
+#grade i:nth-child(2) {
+  mix-blend-mode: multiply;
+  background: linear-gradient(180deg, #b59cec 0%, #7f93e6 40%, #5b72c6 100%);
+}
+#grade i:nth-child(3) {
+  mix-blend-mode: screen;
+  background: linear-gradient(180deg, rgba(255, 132, 96, 0.42), rgba(150, 74, 120, 0.24) 26%, transparent 50%);
+}
+[data-s="chamber"] #grade i:nth-child(3) {
+  display: none;
+}
+[data-s="tide"] #grade i:nth-child(1) {
+  -webkit-backdrop-filter: grayscale(0.9) contrast(1.4) brightness(0.8);
+  backdrop-filter: grayscale(0.9) contrast(1.4) brightness(0.8);
+}
+[data-s="tide"] #grade i:nth-child(2) {
+  background: linear-gradient(180deg, #a9b8dc, #8fa0c8);
+}
+[data-s="tide"] #grade i:nth-child(3) {
+  display: none;
+}
+.raw #ov canvas {
+  opacity: 0;
+}
+.raw #grade,
+.raw #ov .tags,
+.raw #ti {
+  display: none;
+}
+#card .g {
+  padding: 6px 0 12px;
+  color: var(--soft);
+}
+#src {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  display: none;
+}
+#wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #07080d;
+  z-index: 9;
+  color: var(--soft);
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+#wait a {
+  color: var(--gold);
+}
+#ti {
+  position: absolute;
+  left: 34px;
+  top: 28px;
+  width: min(560px, 46%);
+  pointer-events: none;
+  text-shadow:
+    0 1px 14px #000,
+    0 0 34px #000;
+}
+.e,
+.k,
+#cal h3 {
+  font: 400 12.5px/1.4 var(--f);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #b9a98a;
+}
+#ti h1 {
+  font: 200 clamp(34px, 3.5vw, 52px)/1.1 var(--h);
+  letter-spacing: -0.01em;
+  margin: 10px 0 12px;
+  text-wrap: balance;
+}
+#ti i {
+  font-style: normal;
+  color: var(--gold);
+}
+#ti .l {
+  color: var(--soft);
+  max-width: 29em;
+}
+#raw {
+  position: absolute;
+  right: 20px;
+  bottom: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 14.5px;
+  color: #f6efe2;
+  background: rgba(7, 8, 13, 0.8);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+#cr {
+  position: absolute;
+  left: 34px;
+  bottom: 10px;
+  font-size: 14px;
+  color: #cfc7b8;
+  background: rgba(7, 8, 13, 0.62);
+  padding: 2px 10px;
+  margin-left: -10px;
+  max-width: calc(100% - 300px);
+}
+/* tags: a lit dot, a leader rising from it, glass that fades away */
+.tags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.t {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  white-space: nowrap;
+  padding: 3px 14px 26px 11px;
+  text-shadow:
+    0 1px 8px #000,
+    0 0 14px #000;
+  will-change: transform;
+  background: linear-gradient(90deg, rgba(7, 8, 13, 0.62), rgba(7, 8, 13, 0.34) 70%, transparent) 0 0/100% calc(100% - 22px) no-repeat;
+}
+.t.near {
+  background-size: 100% calc(100% - 9px);
+}
+.t::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(0deg, var(--rc), transparent);
+}
+.t::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  bottom: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9px;
+  border: 1px solid var(--rc);
+  background: #07080d;
+}
+.t.lit::after,
+.t.home::after,
+.t.sel::after {
+  background: var(--rc);
+  box-shadow: 0 0 14px var(--rc);
+}
+.t.left {
+  text-align: right;
+  padding: 3px 11px 26px 14px;
+  background: linear-gradient(270deg, rgba(7, 8, 13, 0.62), rgba(7, 8, 13, 0.34) 70%, transparent) 0 0/100% calc(100% - 22px) no-repeat;
+}
+.t.left::before {
+  left: auto;
+  right: 0;
+}
+.t.left::after {
+  left: auto;
+  right: -3px;
+}
+.t b {
+  display: block;
+  font: 300 18px/1.2 var(--f);
+}
+.t small {
+  display: block;
+  font: 400 11.5px/1.4 var(--f);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--rc);
+}
+.t em {
+  display: none;
+  font: 300 14.5px/1.3 var(--f);
+  color: var(--soft);
+}
+.t.sel b {
+  font-weight: 400;
+  color: #fff;
+}
+.t.near {
+  pointer-events: none;
+  font: 300 14.5px/1.2 var(--f);
+  color: #c4baa8;
+  padding-bottom: 12px;
+  --rc: #8f8672;
+}
+.t.near::after {
+  width: 4px;
+  height: 4px;
+  left: -2px;
+  bottom: -2px;
+}
+/* the quest in full */
+#card {
+  position: absolute;
+  right: 34px;
+  top: 30px;
+  width: 344px;
+  max-height: calc(100% - 120px);
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 18px 20px 20px 22px;
+  background: linear-gradient(90deg, rgba(7, 8, 13, 0.86), rgba(7, 8, 13, 0.72));
+  border-left: 1px solid;
+  border-image: linear-gradient(180deg, transparent, var(--rc)) 1;
+}
+#card .k {
+  color: var(--rc);
+  padding-right: 60px;
+}
+#card h2 {
+  font: 300 29px/1.15 var(--h);
+  margin: 8px 0 10px;
+  text-wrap: balance;
+}
+#card .say {
+  color: var(--soft);
+  font-size: 18px;
+  margin-bottom: 16px;
+}
+#card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+dt {
+  color: var(--mute);
+}
+dd {
+  text-align: right;
+  font-weight: 400;
+}
+#card summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--soft);
+  box-shadow: inset 0 1px 0 var(--line);
+}
+#card details p {
+  color: var(--soft);
+  font-size: 16px;
+  padding-bottom: 8px;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+.b {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid rgba(231, 197, 138, 0.36);
+  border-radius: 99px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 400;
+}
+.b:hover {
+  border-color: var(--gold);
+}
+.b.p {
+  background: linear-gradient(#f0d6a2, #d6ad67);
+  border-color: #e7c58a;
+  color: #1b1408;
+  font-weight: 500;
+}
+#cl {
+  position: absolute;
+  right: 12px;
+  top: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--mute);
+  font-size: 15px;
+}
+#cal {
+  position: absolute;
+  scrollbar-width: none;
+}
+#cal button {
+  position: relative;
+  display: block;
+}
+#cal b {
+  display: block;
+  font-weight: 400;
+  line-height: 1.25;
+}
+#cal small {
+  display: block;
+  font-size: 14.5px;
+  color: var(--mute);
+}
+#cal em {
+  display: none;
+  font-style: normal;
+}
+#cal [aria-pressed="true"] b {
+  color: var(--rc);
+}
+/* 1 network: the Boiler's dock, and full readouts out in the field */
+[data-s="net"] #cal {
+  left: 0;
+  right: 0;
+  margin: auto;
+  width: max-content;
+  bottom: 52px;
+  display: flex;
+  background: rgba(7, 8, 13, 0.74);
+  box-shadow: inset 0 -1px 0 var(--line);
+  max-width: calc(100% - 40px);
+  overflow-x: auto;
+}
+[data-s="net"] #cal button {
+  flex: none;
+  padding: 12px 13px;
+  min-height: 48px;
+}
+[data-s="net"] #cal b,
+[data-s="net"] #cal small {
+  display: none;
+}
+[data-s="net"] #cal em {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #c9c0b0;
+  font-size: 15.5px;
+  font-weight: 300;
+}
+[data-s="net"] #cal em::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--rc);
+}
+[data-s="net"] #cal .lit em::after {
+  background: var(--rc);
+  box-shadow: 0 0 9px var(--rc);
+}
+[data-s="net"] #cal [aria-pressed="true"] em {
+  color: #fff6e4;
+}
+[data-s="net"] #cal [aria-pressed="true"] {
+  box-shadow: inset 0 -1px 0 var(--rc);
+}
+[data-s="net"] .t em {
+  display: block;
+}
+/* 2 chamber: a session of the Senate */
+[data-s="chamber"] #ti {
+  width: min(480px, 36%);
+}
+[data-s="chamber"] #cal {
+  right: 34px;
+  top: 30px;
+  width: 236px;
+  text-align: right;
+}
+[data-s="chamber"] #cal h3 {
+  margin-bottom: 8px;
+}
+[data-s="chamber"] #cal button {
+  width: 100%;
+  text-align: right;
+  padding: 8px 16px 8px 0;
+  text-shadow: 0 0 10px #000;
+}
+[data-s="chamber"] #cal button::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--rc);
+  opacity: 0.45;
+}
+[data-s="chamber"] #cal [aria-pressed="true"]::after {
+  opacity: 1;
+  box-shadow: 0 0 12px var(--rc);
+  width: 2px;
+}
+[data-s="chamber"] #cal b {
+  font-weight: 300;
+}
+[data-s="chamber"] #ti .l {
+  display: none;
+}
+[data-s="chamber"] #card {
+  left: 34px;
+  right: auto;
+  top: auto;
+  bottom: 40px;
+  width: 350px;
+}
+[data-s="chamber"] .t b {
+  font-size: 16px;
+}
+/* 3 wire: a build sheet and a row of readouts */
+[data-s="wire"] #cal {
+  left: 34px;
+  top: 236px;
+  width: 272px;
+  max-height: calc(100% - 290px);
+  overflow: auto;
+  background: linear-gradient(90deg, rgba(7, 8, 13, 0.72), rgba(7, 8, 13, 0.3) 80%, transparent);
+}
+[data-s="wire"] #cal button {
+  width: 100%;
+  padding: 9px 0 13px 14px;
+}
+[data-s="wire"] #cal i {
+  position: absolute;
+  left: 14px;
+  right: 20px;
+  bottom: 4px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(231, 197, 138, 0.55) 0 3px, transparent 3px 7px);
+}
+[data-s="wire"] #cal .lit i {
+  background: var(--gold);
+  box-shadow: 0 0 9px rgba(231, 197, 138, 0.6);
+}
+[data-s="wire"] #cal [aria-pressed="true"] {
+  background: linear-gradient(90deg, rgba(231, 197, 138, 0.13), transparent);
+}
+[data-s="wire"] #card {
+  top: auto;
+  bottom: 40px;
+  width: min(760px, calc(100% - 380px));
+  padding: 16px 24px 18px;
+}
+[data-s="wire"] #card h2 {
+  font-size: 32px;
+}
+[data-s="wire"] #card .say {
+  margin-bottom: 10px;
+}
+[data-s="wire"] #card dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 30px;
+}
+[data-s="wire"] #card dl div {
+  display: block;
+  box-shadow: none;
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid;
+  border-image: linear-gradient(0deg, var(--gold), transparent) 1;
+}
+[data-s="wire"] dd {
+  text-align: left;
+  font-size: 18px;
+}
+[data-s="wire"] dt {
+  font-size: 14.5px;
+}
+[data-s="wire"] #card summary {
+  box-shadow: none;
+}
+[data-s="wire"] .acts {
+  margin-top: 0;
+}
+/* 4 tide: the Archive's silver and its face */
+[data-s="tide"] {
+  --h: "Bodoni Moda", Didot, serif;
+  --ink: #eef1f6;
+  --soft: #c3cad5;
+  --mute: #97a0ae;
+  --line: rgba(214, 224, 240, 0.18);
+}
+[data-s="tide"] #card,
+[data-s="tide"] .t,
+[data-s="tide"] #cal button {
+  --rc: #dbe5f5 !important;
+}
+[data-s="tide"] #ti h1 {
+  font-weight: 400;
+  font-size: clamp(34px, 3.6vw, 54px);
+}
+[data-s="tide"] #ti i {
+  font-style: italic;
+  color: #fff;
+}
+[data-s="tide"] .e {
+  color: #aeb7c5;
+}
+[data-s="tide"] #card {
+  right: 0;
+  top: 0;
+  bottom: 0;
+  max-height: none;
+  width: 372px;
+  padding: 30px 30px 40px;
+  background: rgba(8, 9, 13, 0.86);
+  border: 0;
+  box-shadow: inset 1px 0 0 rgba(214, 224, 240, 0.3);
+}
+[data-s="tide"] #card h2 {
+  font-weight: 400;
+  font-size: 33px;
+}
+[data-s="tide"] #card .say {
+  font-family: var(--h);
+  font-style: italic;
+}
+[data-s="tide"] #cl {
+  top: 20px;
+  right: 20px;
+}
+[data-s="tide"] #cal {
+  left: 34px;
+  bottom: 52px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: calc(100% - 450px);
+  counter-reset: n;
+}
+[data-s="tide"] #cal button {
+  counter-increment: n;
+  padding: 8px 14px 9px 44px;
+  background: rgba(10, 12, 17, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(214, 224, 240, 0.2);
+}
+[data-s="tide"] #cal button::before {
+  content: "0" counter(n);
+  position: absolute;
+  left: 14px;
+  top: 9px;
+  color: var(--mute);
+  font-size: 15px;
+}
+[data-s="tide"] #cal [aria-pressed="true"] {
+  background: rgba(214, 224, 240, 0.16);
+  box-shadow: inset 0 0 0 1px #dbe5f5;
+}
+[data-s="tide"] #cal b {
+  font-size: 16px;
+}
+[data-s="tide"] #raw {
+  right: 392px;
+}
+/* 5 underside: six rooms along the bottom */
+[data-s="under"] #cal {
+  left: 34px;
+  right: 34px;
+  bottom: 52px;
+  display: flex;
+  gap: 2px;
+}
+[data-s="under"] #cal button {
+  flex: 1;
+  padding: 12px 10px 4px 13px;
+  background: linear-gradient(180deg, rgba(7, 8, 13, 0.72), rgba(7, 8, 13, 0.35));
+}
+[data-s="under"] #cal button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--rc), transparent);
+}
+[data-s="under"] #cal [aria-pressed="true"]::before {
+  height: 2px;
+  box-shadow: 0 0 14px var(--rc);
+}
+[data-s="under"] #card {
+  top: 20px;
+  width: 330px;
+}
+.t:hover b {
+  color: #fff;
+}
+@media (max-width: 860px) {
+  #bar {
+    justify-content: flex-start;
+  }
+  #bar button {
+    padding: 16px 12px;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+  }
+  #bar button::after {
+    left: 12px;
+    right: 12px;
+  }
+  body[data-s] #ti {
+    left: 18px;
+    right: 18px;
+    top: 16px;
+    width: auto;
+    translate: none;
+    text-align: left;
+  }
+  body[data-s] #ti h1 {
+    font-size: 28px;
+    margin: 6px 0;
+  }
+  #ti .l {
+    display: none;
+  }
+  body[data-s] #card {
+    left: 12px;
+    right: 12px;
+    top: 12px;
+    bottom: auto;
+    width: auto;
+    max-height: min(47%, 360px);
+    padding: 14px 16px;
+    background: rgba(7, 8, 13, 0.92);
+    border-left: 1px solid;
+    border-image: linear-gradient(180deg, transparent, var(--rc)) 1;
+    box-shadow: none;
+  }
+  body[data-s] #card h2 {
+    font-size: 25px;
+    margin: 4px 0 6px;
+  }
+  #card .say {
+    font-size: 16.5px;
+    margin-bottom: 10px;
+  }
+  #card dl div {
+    padding: 5px 0;
+  }
+  body[data-s] #cl {
+    right: 6px;
+    top: 2px;
+  }
+  .acts {
+    position: sticky;
+    bottom: -14px;
+    background: #090a0f;
+    padding: 8px 0 12px;
+    margin-bottom: -14px;
+  }
+  body[data-s]:has(#card:not([hidden])) #ti {
+    display: none;
+  }
+  body[data-s] #cal {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 42px;
+    width: auto;
+    max-height: none;
+    max-width: none;
+    margin: 0;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    background: none;
+    box-shadow: none;
+  }
+  #cal h3 {
+    display: none;
+  }
+  body[data-s] #cal button {
+    flex: 0 0 196px;
+    width: 196px;
+    text-align: left;
+    padding: 10px 12px 12px 14px;
+    background: rgba(7, 8, 13, 0.86);
+    box-shadow: inset 1px 0 0 var(--rc);
+  }
+  body[data-s] #cal button::before,
+  body[data-s] #cal button::after,
+  body[data-s] #cal i {
+    display: none;
+  }
+  body[data-s] #cal b,
+  body[data-s] #cal small {
+    display: block;
+  }
+  body[data-s] #cal em {
+    display: none;
+  }
+  body[data-s] #cal [aria-pressed="true"] {
+    background: rgba(36, 31, 24, 0.95);
+  }
+  body[data-s] #cr {
+    display: none;
+  }
+  body[data-s] #raw {
+    left: 12px;
+    right: auto;
+    bottom: 2px;
+    font-size: 13.5px;
+  }
+  body[data-s] .t em {
+    display: none;
+  }
+  .t b {
+    font-size: 16px;
+  }
+  .t.room small {
+    display: none;
+  }
+}

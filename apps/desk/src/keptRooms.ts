@@ -8,7 +8,7 @@ import { isPhone } from "@ceo/engine/web/phone.ts";
  * memory, and building them out of sight froze the page on screen for seconds on a slow device.
  *
  * - On a phone, or a machine that reports little memory: only the page on screen.
- * - On a computer with room to spare: that page, and the last of the Senate, the Haven and Relay to be left, so going
+ * - On a computer with room to spare: that page, and the last of Home, the Senate, the Haven and Relay to be left, so going
  *   back is instant. It is hidden and stopped: out of the layout its scene draws nothing (each scene's
  *   IntersectionObserver), and its keys stay quiet (`useRoomShown`, @ceo/engine/web/roomReady.ts).
  *
@@ -16,7 +16,7 @@ import { isPhone } from "@ceo/engine/web/phone.ts";
  */
 
 /** The rooms that may stay mounted once left: the ones written to sit hidden, stopped and quiet. */
-export const KEEPABLE = ["today", "haven", "relay"] as const;
+export const KEEPABLE = ["home", "today", "haven", "relay"] as const;
 
 type Machine = { deviceMemory?: number };
 

@@ -586,7 +586,7 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
     if (!deps.traces || paceId === "probe") return;
     await deps.traces.add({ at: new Date(deps.now).toISOString(), via: surface, q: t.q ?? "", tier: t.tier, ms: Date.now() - began, usd: t.usd ?? 0, ...(t.room && t.room !== "none" && { room: t.room }), steps: t.steps }).catch(() => undefined);
   };
-  // The privacy check (#127), on what would reach Claude: a card, bank or ID number holds the turn back whole.
+  // The privacy check (#127), on what would reach Claude: a card or Social Security number holds the turn back whole.
   // Nothing else does: that is ordinary talk with his own assistant (./_privacy.ts, chatHeld).
   const held = [...new Set([said.message, ...said.history.map((t) => t.text)].flatMap((t) => chatHeld(t)))];
   if (held.length) return json({ error: "private", held: held.map((k) => PRIVATE_LABEL[k]) }, 422);

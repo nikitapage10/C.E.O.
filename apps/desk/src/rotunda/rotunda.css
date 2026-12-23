@@ -331,3 +331,5 @@
 /* round 6: nothing below the floor (the deck, "Not worth knowing now"): the Senate is the page */
 .desk .rt-page .td-later{display:none}
 .desk .wv-page.rt-page{padding-bottom:0}
+/* A finger's height on a phone: the glass edge above took the place of its hit area. */
+@media (max-width:760px){.desk .rt-sound{height:44px}}

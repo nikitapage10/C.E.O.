@@ -58,7 +58,7 @@ for (const width of [1280, 400]) {
     page.on("pageerror", (e) => errors.push(e.message));
     const asked = await stub(page, true);
 
-    await page.goto(BASE + "/");
+    await page.goto(BASE + "/senate");
     await expect(page.locator(".today .desk__title")).toBeVisible();
     // Today's avatar went with the Confluence (#413); the bar's Ask Skippy opens the same dialogue on every page.
     await page.locator(".desk__skippy").click();
@@ -90,7 +90,7 @@ for (const width of [1280, 400]) {
 
 test("signed out, Skippy's box is off with a sign-in hint", async ({ page }) => {
   await stub(page, false);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await page.locator(".desk__skippy").click();
   const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
   const box = chat.getByRole("textbox", { name: "Message to Skippy" });
@@ -130,7 +130,7 @@ test("the agent's chips, a call waiting for the tap, the month, and the memory p
     posted.push(r.request().postDataJSON());
     return r.fulfill({ json: { ok: true } });
   });
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await page.locator(".desk__skippy").click();
   const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
   const box = chat.getByRole("textbox", { name: "Message to Skippy" });
@@ -233,7 +233,7 @@ for (const width of [1280, 390]) {
         },
       });
     });
-    await page.goto(BASE + "/");
+    await page.goto(BASE + "/senate");
     await page.locator(".desk__skippy").click();
     const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
     await chat.getByRole("button", { name: "Call history" }).click();
@@ -279,7 +279,7 @@ test("Talk has no site budget: it shows the plan's credits left, and falls back 
     }
     return r.fulfill({ json: { ready: true, credits: { used: 100370, limit: 122113, resetAt: "2026-11-05", tier: "creator" } } });
   });
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   // Signed in, Skippy's button starts Talk from the same tap (#1120): here the plan's credits are used up.
   await expect(signedIn(page)).toBeAttached();
   await page.getByRole("button", { name: "Ask Skippy", exact: true }).first().click();
@@ -360,7 +360,7 @@ test("Talk projects Skippy as a hologram, and nothing of it loads before the tap
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const asked = await startCall(page);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await expect(page.locator(".today .desk__title")).toBeVisible();
   await page.waitForTimeout(1500);
   // The Council of Skippies on Today loads his model since #666 (the Senate since #740, rotunda/rotundaScene.ts), but never the hologram itself.
@@ -656,7 +656,7 @@ for (const width of [1280, 400]) {
     await stub(page, true);
     await page.route(`${BASE}/api/skippy`, (r) => r.fulfill({ json: r.request().method() === "POST" ? TEXT_REPLY : { ready: true } }));
     const posts = await relayStub(page, true);
-    await page.goto(BASE + "/");
+    await page.goto(BASE + "/senate");
     await page.locator(".desk__skippy").click();
     const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
     const box = chat.getByRole("textbox", { name: "Message to Skippy" });
@@ -697,7 +697,7 @@ test("a locked device unlocks first, and Cancel sends nothing (#536)", async ({ 
   await stub(page, true);
   await page.route(`${BASE}/api/skippy`, (r) => r.fulfill({ json: r.request().method() === "POST" ? TEXT_REPLY : { ready: true } }));
   const posts = await relayStub(page, false);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await page.locator(".desk__skippy").click();
   const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
   const box = chat.getByRole("textbox", { name: "Message to Skippy" });
@@ -717,7 +717,7 @@ test("on a call Skippy reads the card aloud and it sends only after Nikita says 
   test.setTimeout(120_000);
   await startCall(page);
   const posts = await relayStub(page, true);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await tapToCall(page);
   const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
   await page.waitForFunction(() => Boolean((window as { __holoCall?: { clientTools?: unknown } }).__holoCall?.clientTools));

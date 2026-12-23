@@ -296,7 +296,7 @@ test("signed in: each page has the machine to itself, and going back to the Have
   test.setTimeout(180_000);
   const draws = await countDraws(page);
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/senate`);
   const mains = page.locator("main.desk__main"), haven = page.locator('main.desk__main[data-room="haven"]');
   await expect(page.locator(".rt-stage")).toHaveAttribute("data-gl", /^(on|off)$/, { timeout: 90_000 });
   // Nothing is mounted behind the first page, then or once it is idle.
@@ -319,7 +319,7 @@ test("signed in: each page has the machine to itself, and going back to the Have
   await expect.poll(draws.house, { timeout: 60_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(2500);
   await haven.evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
-  for (const away of ["/", "/relay"]) {
+  for (const away of ["/senate", "/relay"]) {
     await tab(away);
     await expect(haven).toBeHidden();
     // Only the last room left stays, and it draws nothing.

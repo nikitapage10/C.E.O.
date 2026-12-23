@@ -153,7 +153,7 @@ for (const width of [1440, 400]) {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const api = await stub(page);
-    await page.goto(BASE + "/");
+    await page.goto(BASE + "/senate");
     const held = page.locator(".td-now");
     await expect(held.getByText("Setup, only you can do")).toBeVisible();
     // No capture line and no list of his own here since #1056.

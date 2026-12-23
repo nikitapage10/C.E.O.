@@ -1,24 +1,24 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The app's few addresses. The Desk lives at `/` (Today), `/foundry`, `/relay` and one page per room: `/boiler` (with
+ * The app's few addresses. The Desk opens on `/` (Home, also at `/home`, #1360), with the Senate at `/senate`, `/foundry`, `/relay` and one page per room: `/boiler` (with
  * its Security and Compliance subpages), `/archive`, `/spire`, `/exchange`, `/green`, `/workshop`, `/studio`, `/annex` (the staging room for pop-ups, #618) and `/haven` (home and health, #616); the 3D Lattice
  * at `/lattice`. The old `/systems` and `/chronicle` addresses still open the Boiler Room and the Archive (#225).
  * Kept free of imports on purpose: the Desk loads this, and must not pull in anything from the Lattice.
  */
-export type Route = "today" | "foundry" | "relay" | "boiler" | "archive" | "spire" | "exchange" | "green" | "workshop" | "studio" | "annex" | "haven" | "lattice";
+export type Route = "home" | "today" | "foundry" | "relay" | "boiler" | "archive" | "spire" | "exchange" | "green" | "workshop" | "studio" | "annex" | "haven" | "lattice";
 
-/** The rooms with a page of their own past Today, the Foundry and Relay. */
+/** The rooms with a page of their own past Home, the Senate, the Foundry and Relay. */
 export const ROOM_ROUTES = ["haven", "green", "exchange", "archive", "annex", "spire", "workshop", "studio", "boiler"] as const;
 export type RoomRoute = (typeof ROOM_ROUTES)[number];
 /**
- * The Desk's pages in the bar's order: the Senate (Today), the Haven and Relay first, the priorities (Nikita,
- * 2026-11-06 01:05Z, #934), then the Green, the Exchange, the Archive, the Annex, the Spire, the Workshop, the Studio,
- * and the Foundry beside the Boiler Room, last, far right. Keys 1 to 9 then 0 open the first ten; the Foundry and the
- * Boiler Room have none. The one list:
+ * The Desk's pages in the bar's order: Home first and the Senate (Today) second (Nikita, 2026-12-23, #1360), then the Haven and
+ * Relay, the priorities (Nikita, 2026-11-06 01:05Z, #934), then the Green, the Exchange, the Archive, the Annex, the Spire, the Workshop, the Studio,
+ * and the Foundry beside the Boiler Room, last, far right. Keys 1 to 9 then 0 open the first ten; the Studio, the
+ * Foundry and the Boiler Room have none. The one list:
  * the bar, the keys and the room manifests' `navKey` all follow it.
  */
-export const NAV_ORDER = ["today", "haven", "relay", "green", "exchange", "archive", "annex", "spire", "workshop", "studio", "foundry", "boiler"] as const satisfies readonly Exclude<Route, "lattice">[];
+export const NAV_ORDER = ["home", "today", "haven", "relay", "green", "exchange", "archive", "annex", "spire", "workshop", "studio", "foundry", "boiler"] as const satisfies readonly Exclude<Route, "lattice">[];
 /** Desk pages with no room in the Lattice behind them, so no still, banner or simulator room: the Annex (#618) and the Haven (#616; its Lattice room comes later). */
 export const DESK_ONLY_ROUTES: readonly RoomRoute[] = ["annex", "haven"];
 
@@ -27,12 +27,13 @@ const first = (pathname: string) => pathname.split("/")[1] ?? "";
 export function routeOf(pathname: string): Route {
   const p = first(pathname);
   if (p === "lattice") return "lattice";
+  if (p === "senate") return "today";
   if (p === "relay") return "relay";
   if (p === "foundry") return "foundry";
   if (p === "boiler" || p === "systems") return "boiler";
   if (p === "archive" || p === "chronicle") return "archive";
   if ((ROOM_ROUTES as readonly string[]).includes(p)) return p as RoomRoute;
-  return "today";
+  return "home";
 }
 
 /** An old address's new spelling (`/systems/security` is `/boiler/security` now), or null when it is current. */
@@ -44,7 +45,8 @@ export function renamedPath(pathname: string): string | null {
 }
 
 export const PATHS: Record<Route, string> = {
-  today: "/",
+  home: "/home",
+  today: "/senate",
   foundry: "/foundry",
   relay: "/relay",
   boiler: "/boiler",

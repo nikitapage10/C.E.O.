@@ -204,6 +204,12 @@ feed key may PUT a seed and hears back counts. Every body is checked as untruste
 units and days, clamped numbers, plain capped text), the weekly budget lives only there (never in the repo), and the
 Haven's public status view carries counts only (nights planned, cooking, HelloFresh, confirmed), never a meal or a taste.
 
+Home's own items (#1360: habits, goals, trips, links to papers, how each to-do is sorted, and which panels he uses) are
+one JSON file in the private store (`desk/home/items.json`), read and changed only through `/api/home` in a passkey
+session (TB1); the write-only feed key may add items that aren't there yet and hears back counts. Every item is checked
+against its kind's closed shape, with plain capped text and https links only. Papers keeps a name and an address, never a
+document. Nothing about any of it is in a public view.
+
 The plants' water routine (#1352: fill dates, the days between, when each was potted, and the stories of the plants, here or gone, which can name people) is one JSON file in the private store
 (`haven/plants.json`), read and changed only through `/api/haven` in a passkey session (TB1) or by Skippy's own tools; the
 write-only feed key may add a first fill or potting date where a plant has none, or replace those stories, and hears back counts. Bodies are checked against a closed

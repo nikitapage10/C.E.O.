@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ramp, softDisc, softSheet } from "./finish.ts";
 import { centreOf, type HavenPlan, type PlanRoom } from "./data.ts";
 import { deskRoom, fixtureOf, placeLights, roomLightOf, type Fixture, type Light, type PlacedLight } from "./lights.ts";
 import { bedLampSpots, inBedroom, inStudio, kindOf, placeFixture, rowIndex, studioLampCorner, studioLampSpots, type FixturePlace, type LightKind } from "./fixtures.ts";
@@ -187,12 +188,12 @@ export const roomReach = (b: RoomBox, u = 100) => Math.max(KIND.room.dist, (0.62
 export class RealLights {
   readonly group = new THREE.Group();
   private drawn = new Map<string, Drawn>();
-  private poolTex: THREE.CanvasTexture;
+  private poolTex: THREE.DataTexture;
   /** A room's pool: even over most of the floor, soft only at its walls (#1002). */
-  private roomTex: THREE.CanvasTexture;
-  private haloTex: THREE.CanvasTexture;
+  private roomTex: THREE.DataTexture;
+  private haloTex: THREE.DataTexture;
   /** Bright along one edge, fading to nothing at the other (#1007): a backlight's wash and the counter in front of it. */
-  private fadeTex: THREE.CanvasTexture;
+  private fadeTex: THREE.DataTexture;
   private lineGeo = new THREE.BoxGeometry(0.024, LINE_H, 0.024);
   private baseGeo = new THREE.CylinderGeometry(0.04, 0.045, 0.014, 20);
   private baseMat = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.5, metalness: 0.4 });
@@ -201,10 +202,10 @@ export class RealLights {
     private wx: (x: number) => number,
     private wz: (y: number) => number,
   ) {
-    this.poolTex = new THREE.CanvasTexture(radial([[0, 1], [0.35, 0.42], [1, 0]]));
-    this.haloTex = new THREE.CanvasTexture(radial([[0, 0.9], [0.3, 0.28], [1, 0]]));
-    this.roomTex = new THREE.CanvasTexture(radial([[0, 1], [0.55, 0.75], [0.95, 0.12], [1, 0]]));
-    this.fadeTex = new THREE.CanvasTexture(fade());
+    this.poolTex = softDisc(128, [[0, 1], [0.35, 0.42], [1, 0]]);
+    this.haloTex = softDisc(128, [[0, 0.9], [0.3, 0.28], [1, 0]]);
+    this.roomTex = softDisc(128, [[0, 1], [0.55, 0.75], [0.95, 0.12], [1, 0]]);
+    this.fadeTex = fade();
   }
 
   /** The lights as they are now: new ones built, moved or gone ones rebuilt or dropped, the rest only re-coloured. */
@@ -421,41 +422,6 @@ export class RealLights {
   }
 }
 
-/** A soft white disc on a canvas, from the centre out: [stop, alpha] pairs. */
-function radial(stops: [number, number][]): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const x = c.getContext("2d");
-  if (x) {
-    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    for (const [at, a] of stops) g.addColorStop(at, `rgba(255,255,255,${a})`);
-    x.fillStyle = g;
-    x.fillRect(0, 0, 128, 128);
-  }
-  return c;
-}
-
 /** White along the top fading to nothing at the bottom, soft at the left and right ends (#1007). */
-function fade(): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 64;
-  const x = c.getContext("2d");
-  if (x) {
-    const g = x.createLinearGradient(0, 0, 0, 64);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.35, "rgba(255,255,255,0.55)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 128, 64);
-    x.globalCompositeOperation = "destination-in";
-    const h = x.createLinearGradient(0, 0, 128, 0);
-    h.addColorStop(0, "rgba(0,0,0,0)");
-    h.addColorStop(0.08, "rgba(0,0,0,1)");
-    h.addColorStop(0.92, "rgba(0,0,0,1)");
-    h.addColorStop(1, "rgba(0,0,0,0)");
-    x.fillStyle = h;
-    x.fillRect(0, 0, 128, 64);
-  }
-  return c;
-}
+const fade = () =>
+  softSheet(128, 64, (u, v) => ramp([[0, 1], [0.35, 0.55], [1, 0]], v) * ramp([[0, 0], [0.08, 1], [0.92, 1], [1, 0]], u));

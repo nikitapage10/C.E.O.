@@ -128,6 +128,14 @@ export function dryHost(live: ToolHost, rec: DryRecord): ToolHost {
         }
       : null,
     listRemove: live.listRemove ? async (_list, items) => (note("list.remove"), { removed: items.slice(0, 20), missing: [], ambiguous: [] }) : null,
+    // The drive is really looked up (a read), so the probe times the lookup; nothing is added or watched.
+    tripAdd: live.tripAdd
+      ? async (ask) => {
+          note("trip.add");
+          const drive = await live.driveTime?.(ask.from, ask.to).catch(() => null);
+          return { ok: true, text: `Dry run: the trip would be added and watched. ${drive ? `The drive is ${drive.minutes} minutes${drive.live ? " with traffic" : " in usual traffic"}.` : "The drive time could not be looked up: say you don't know it yet."}` };
+        }
+      : null,
     tripWatch: live.tripWatch ? async () => (note("trip.watch"), { ok: true, text: "Dry run: the trip would be watched, and the calendar kept right as the flight and the traffic change." }) : null,
     // DoorDash never runs from the probe: no cart, no read-back, no order (#1195).
     doordash: null,

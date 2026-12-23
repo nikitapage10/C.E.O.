@@ -43,13 +43,17 @@ FOUNDRY.md, builds, ships, reports here and closes. This thread keeps the queue 
 
 ## Where things live
 
-- The queue and the crew: GitHub issues (`foundry:*` labels), the Desk's Foundry "Building now" board.
+- The queue and the crew: GitHub issues (`foundry:*` labels), and the Desk's Foundry page, a 3D factory hall (#1372,
+  docs/FOUNDRY.md "The factory hall"). Its scene is `rooms/foundry/web/hall/`, its rules for where a job stands
+  `rooms/foundry/data/hall.ts`. What Nikita wants of it: one deep 3D scene, nothing piled above it, real jobs only, never
+  flat. He turned down the Deep Furnace, a "Building now" list on top, and a flat line (2026-12-23).
+- A thread shows on the belt only when it sends its checklist (`scripts/foundry-line.mjs`, CLAUDE.md).
 - Azure: rg-ceo-prod; docs/AZURE.md. Deploys: `deploy-azure.yml` from `main`.
 - Studio plumbing (studio-kit, the Desk player, YouTube queue) is the Builder's; the Director asks for it here.
 
 ## Open work
 
-- None in flight as of 2026-12-21. Last shipped: Boiler Room 2.0 (#1341), the ink kit on every Desk page (#1343) and
+- Foundry factory hall (#1372) live 2026-12-23, awaiting Nikita's word. Last shipped: Boiler Room 2.0 (#1341), the ink kit on every Desk page (#1343) and
   the Senate neural redesign, all 2026-12-11.
 
 ## Private side (project memory)

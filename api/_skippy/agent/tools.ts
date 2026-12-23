@@ -73,6 +73,7 @@ export interface ToolHost {
   driveTime?: ((from: string, to: string, leaveAt?: string) => Promise<{ minutes: number; live: boolean } | null>) | null;
   /** A flight's status in words, and a trip set to be watched (./trip.ts); absent or null with no store. */
   flightStatus?: ((flight: string, near: string) => Promise<{ ok: boolean; text: string }>) | null;
+  tripAdd?: ((ask: { title: string; start: string; minutes?: number; from: string; to: string; flight?: string; who?: string }) => Promise<{ ok: boolean; text: string }>) | null;
   tripWatch?: ((ask: { title: string; start: string; from: string; to: string; flight?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>) | null;
   /** His to-do list, the one Today shows (api/_today/skippyTodos.ts): read, add, tick off; absent or null with no store. */
   todos?: {
@@ -415,6 +416,13 @@ const EXECUTORS: Record<string, Executor> = {
   },
   flight_status: {
     run: async (i, host) => (host.flightStatus ? host.flightStatus(str(i.flight), str(i.near)) : { ok: false, text: "Flights can't be checked on this copy. Say you don't know its status." }),
+  },
+  trip_add: {
+    run: async (i, host) => {
+      if (!host.tripAdd) return { ok: false, text: "Nothing was added: trips can't be set up on this copy." };
+      const got = await host.tripAdd({ title: str(i.title), start: str(i.start), from: str(i.from), to: str(i.to), ...(typeof i.minutes === "number" && { minutes: i.minutes }), ...(typeof i.flight === "string" && i.flight && { flight: i.flight }), ...(typeof i.who === "string" && i.who && { who: i.who }) });
+      return got.ok ? { ok: true, text: got.text, did: "Added the trip and set a watch on it" } : got;
+    },
   },
   trip_watch: {
     run: async (i, host) => {

@@ -16,7 +16,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   graduates follows the live-room rule (its own thread, `LIVE_ROOMS`, no demo).
 - **The Annex is the inside of the Glasshouse, and the house is the whole page** (2026-12-23, #1375, after Nikita called
   the old one "a little too simple, a little too basic"). No console, list of beds or second menu above or under it: a
-  brass rail at the bottom, and one arched card beside whatever was brought round.
+  brass rail at the bottom (on a phone the Desk's own bar opens the views instead, `useRoomViews`), and one arched card
+  beside whatever was brought round.
 - **Everything growing is a real thing.** Job search is a tree with a lantern for each job (gold new, green saved, blue
   applied; bigger, brighter and lower for a better match); Election night is a bed of flowers in the winners' colours; an
   idea is a seedling under a bell jar; a shelved pop-up is a dried plant in a jar under the floor. A new pop-up gets its

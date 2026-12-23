@@ -37,20 +37,36 @@ export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, on
   const drag = useRef<{ x: number; from: number; width: number; at: number | null } | null>(null);
   const dragged = useRef(false);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      timer.current = 0;
+    },
+    [],
+  );
   const dims = l.look?.brightness === true && l.online;
   const on = l.online && l.on === true;
   const now = on ? (l.brightness ?? 100) : 0;
   const fill = level ?? now;
 
+  const letGo = () => {
+    window.clearTimeout(timer.current);
+    timer.current = 0;
+  };
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
     if (e.button !== 0) return;
     if (onHold)
       timer.current = window.setTimeout(() => {
-        drag.current = null;
-        dragged.current = true;
-        onHold();
+        // On a busy page a drag's first move can still be waiting its turn: it comes in before the next frame, and wins.
+        const held = timer.current;
+        requestAnimationFrame(() => {
+          if (timer.current !== held) return;
+          timer.current = 0;
+          drag.current = null;
+          dragged.current = true;
+          onHold();
+        });
       }, HOLD);
     if (!dims || sending) return;
     drag.current = { x: e.clientX, from: now, width: e.currentTarget.offsetWidth, at: null };
@@ -61,14 +77,14 @@ export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, on
     const dx = e.clientX - d.x;
     if (d.at === null) {
       if (Math.abs(dx) < SLOP) return;
-      window.clearTimeout(timer.current);
+      letGo();
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
     d.at = dimTo(d.from, dx, d.width);
     setLevel(d.at);
   };
   const end = (send: boolean) => () => {
-    window.clearTimeout(timer.current);
+    letGo();
     const d = drag.current;
     drag.current = null;
     setLevel(null);
@@ -96,14 +112,14 @@ export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, on
       onPointerUp={end(true)}
       onPointerCancel={end(false)}
       onPointerLeave={() => {
-        window.clearTimeout(timer.current);
+        letGo();
         leave?.();
       }}
       onContextMenu={(e) => {
         if (!onHold) return;
         // A phone sends this on a long press too, after or instead of the timer: once is enough.
         e.preventDefault();
-        window.clearTimeout(timer.current);
+        letGo();
         if (dragged.current) return;
         drag.current = null;
         dragged.current = (e.nativeEvent as globalThis.PointerEvent).pointerType === "touch";

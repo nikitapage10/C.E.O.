@@ -125,6 +125,8 @@ test("signed in: rooms and lamps, the scenes apart, Edit for a Govee colour, the
 });
 
 test("a drag along a lamp dims it once, when it is let go, and a light on its way holds up no other", async ({ page }) => {
+  // Still, so this machine's slow drawing doesn't stretch the time between the press and the move.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   const posts: unknown[] = [];
   await stub(page, posts);
@@ -157,6 +159,8 @@ test("a drag along a lamp dims it once, when it is let go, and a light on its wa
 });
 
 test("press and hold opens a lamp's colors without switching it, and without Edit", async ({ page }) => {
+  // Still, so this machine's slow drawing doesn't stretch the time between the press and the move.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   const posts: unknown[] = [];
   await stub(page, posts);
@@ -166,12 +170,12 @@ test("press and hold opens a lamp's colors without switching it, and without Edi
   const box = (await lamp.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await expect(panel.getByRole("button", { name: "Aurora" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Test Floor Lamp: Green" })).toBeVisible();
   await page.mouse.up();
   await expect(lamp).toHaveAttribute("aria-pressed", "true");
   expect(posts).toEqual([]);
-  await panel.getByRole("button", { name: "Close" }).click();
-  await expect(panel.getByRole("button", { name: "Aurora" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Test Floor Lamp: color and mood" }).click();
+  await expect(panel.getByRole("button", { name: "Test Floor Lamp: Green" })).toHaveCount(0);
 });
 
 test("the house opens before the lights and the machines answer, and lights that don't answer can be asked again", async ({ page }) => {

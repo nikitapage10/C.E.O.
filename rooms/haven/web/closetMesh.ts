@@ -148,6 +148,23 @@ export function garment(cover: Cover, category: Category, w: number, h: number):
       }
     }
 
+  // The grid leaves steps along a slanting edge: a few passes of each edge point drawn towards its neighbours take them out.
+  const next = new Map<number, number[]>();
+  for (let t = 0; t < index.length; t += 3)
+    for (let k = 0; k < 3; k++) {
+      const [p, q] = [index[t + k]!, index[t + ((k + 1) % 3)]!];
+      if (side[p] === 0 && side[q] === 0) next.set(p, [...(next.get(p) ?? []), q].filter((x, i, l) => l.indexOf(x) === i));
+    }
+  for (const by of [0.5, 0.5, 0.5, -0.36, 0.4]) {
+    const was = pos.slice();
+    for (const [p, near] of next) {
+      if (near.length !== 2) continue;
+      for (let k = 0; k < 3; k++) pos[p * 3 + k]! += ((was[near[0]! * 3 + k]! + was[near[1]! * 3 + k]!) / 2 - was[p * 3 + k]!) * by;
+      uv[p * 2] = pos[p * 3]! / w + 0.5;
+      uv[p * 2 + 1] = pos[p * 3 + 1]! / h + 1;
+    }
+  }
+
   const normal = new Float32Array(pos.length);
   for (let t = 0; t < index.length; t += 3) {
     const [p, q, r] = [index[t]! * 3, index[t + 1]! * 3, index[t + 2]! * 3];

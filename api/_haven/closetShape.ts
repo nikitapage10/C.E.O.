@@ -40,6 +40,8 @@ export interface ClosetItem {
   tagged: boolean;
   /** Days worn (YYYY-MM-DD), newest last, at most WORN_KEEP. */
   worn: string[];
+  /** In the wash: kept off the outfits until it's clean. */
+  wash?: boolean;
   added: string;
   updated: string;
   error?: string;
@@ -94,6 +96,7 @@ export function readItem(v: unknown): ClosetItem | null {
     clean: b.clean === true,
     tagged: b.tagged === true,
     worn: (Array.isArray(b.worn) ? b.worn : []).filter((d): d is string => typeof d === "string" && DAY.test(d)).slice(-WORN_KEEP),
+    ...(b.wash === true && { wash: true }),
     added,
     updated: typeof b.updated === "string" && Number.isFinite(Date.parse(b.updated)) ? b.updated : added,
     ...(typeof b.error === "string" && b.error && { error: plainText(b.error, 80) }),
@@ -110,12 +113,14 @@ export interface Look {
   id: string;
   items: string[];
   added: string;
+  /** Laid out for this day (YYYY-MM-DD), rather than kept to wear again. */
+  day?: string;
 }
 
 export const readLooks = (v: unknown): Look[] =>
   (Array.isArray(v) ? v : []).map(o).flatMap((l) => {
     const items = (Array.isArray(l.items) ? l.items : []).filter((i): i is string => typeof i === "string" && ITEM_ID.test(i));
-    return typeof l.id === "string" && /^[a-f0-9]{12}$/.test(l.id) && items.length > 1 ? [{ id: l.id, items, added: typeof l.added === "string" ? l.added : "" }] : [];
+    return typeof l.id === "string" && /^[a-f0-9]{12}$/.test(l.id) && items.length > 1 ? [{ id: l.id, items, added: typeof l.added === "string" ? l.added : "", ...(typeof l.day === "string" && DAY.test(l.day) && { day: l.day }) }] : [];
   });
 
 /** What Nikita may change on a piece by hand. */
@@ -126,6 +131,7 @@ export interface ItemPatch {
   warmth?: number;
   formality?: number;
   seasons?: Season[];
+  wash?: boolean;
 }
 
 export function readPatch(v: unknown): ItemPatch | null {
@@ -144,6 +150,7 @@ export function readPatch(v: unknown): ItemPatch | null {
   if (b.warmth !== undefined) p.warmth = level(b.warmth, 2);
   if (b.formality !== undefined) p.formality = level(b.formality, 2);
   if (b.seasons !== undefined) p.seasons = seasonsOf(b.seasons);
+  if (b.wash !== undefined) p.wash = b.wash === true;
   return Object.keys(p).length ? p : null;
 }
 
@@ -297,7 +304,7 @@ function reasonOf(plan: WarmthPlan, w: DayWeather, pieces: ClosetItem[]): string
  */
 export function suggestOutfits(all: ClosetItem[], ask: OutfitAsk): Outfit[] {
   const skip = new Set(ask.skip ?? []);
-  const items = all.filter((i) => i.status !== "failed" && !skip.has(i.id));
+  const items = all.filter((i) => i.status !== "failed" && !i.wash && !skip.has(i.id));
   const plan = warmthFor(ask.weather);
   const occ = OCCASION_LEVEL[ask.occasion];
   const season = seasonOf(new Date(`${ask.today}T12:00:00`));

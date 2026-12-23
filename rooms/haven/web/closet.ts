@@ -73,10 +73,11 @@ const sendWish = (body: unknown) => sendList(body, (got) => readWishes(got.wishe
 export const addWish = (text: string) => sendWish({ action: "wish", text });
 export const dropWish = (id: string) => sendWish({ action: "unwish", id });
 const sendLook = (body: unknown) => sendList(body, (got) => readLooks(got.looks));
-export const saveLook = (items: string[]) => sendLook({ action: "look", items });
+/** Kept to wear again, or with a day, laid out for it. */
+export const saveLook = (items: string[], day?: string) => sendLook({ action: "look", items, ...(day && { day }) });
 export const dropLook = (id: string) => sendLook({ action: "unlook", id });
 
-export const editItem = (id: string, patch: Partial<Pick<ClosetItem, "name" | "category" | "colors" | "warmth" | "formality" | "seasons">>) => send({ action: "edit", id, patch });
+export const editItem = (id: string, patch: Partial<Pick<ClosetItem, "name" | "category" | "colors" | "warmth" | "formality" | "seasons" | "wash">>) => send({ action: "edit", id, patch });
 export const recleanItem = (id: string) => send({ action: "clean", id });
 export const woreItem = (id: string, day: string, undo = false) => send({ action: "wore", id, day, undo });
 export const removeItem = (id: string) => send({ action: "remove", id });
@@ -96,9 +97,9 @@ export interface HomeWeather extends DayWeather {
   sky: string;
 }
 
-export async function loadWeather(f: typeof fetch = fetch): Promise<HomeWeather | null> {
+export async function loadWeather(tomorrow = false, f: typeof fetch = fetch): Promise<HomeWeather | null> {
   try {
-    const res = await f(`${PATH}?view=weather`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+    const res = await f(`${PATH}?view=weather${tomorrow ? "&day=tomorrow" : ""}`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
     if (!res.ok || !isJson(res)) return null;
     const got = (await res.json().catch(() => null)) as { weather?: HomeWeather | null } | null;
     const w = got?.weather;

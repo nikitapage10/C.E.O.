@@ -39,7 +39,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.
   The closet has no bar of its own at the top: on a phone one button in the bottom corner opens the views, on a desktop
   they are a list down the left side. A garment is one closed 3D skin; it fades in and never breaks up into threads or
-  dots (Nikita, 2026-12-23: bad shoulders, hard edges).
+  dots (Nikita, 2026-12-23: bad shoulders, hard edges). The 3D stops drawing about ten seconds
+  after the last touch, so anything that changes the stage must call `wake()`. A piece in the wash stays off outfits;
+  an outfit laid out for a day comes first on that day, on the page and from Skippy (`closetTalk.ts`).
 - **The plants** (`/haven/plants`, #1352): the cabinet and the office pair in 3D, drawn in code. Nothing measures a pot, so
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts
@@ -77,8 +79,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
   lamp-lit niches trimmed in brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
-  at his real speed: never slid, never turned on the spot. His gaits are worked out on his own
-  skeleton (`myshkaPose.ts`): never go back to a walk baked from another cat's rig, which folded his legs back under him (Nikita, twice). The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
+  at his real speed: never slid, never turned on the spot. His walk, run and washing are real cat
+  clips played exactly as baked (`myshkaPose.ts`): Nikita liked the October ones best. A "head up, chest in" correction on top of them pushed his
+  chest out, and a walk worked out from scratch was worse (2026-12-23). Show him a clip before any other walk goes live. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
   pet machines are drawn black, a guess he can change. A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".

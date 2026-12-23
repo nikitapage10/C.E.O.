@@ -1,9 +1,9 @@
-import { Bone, Group, Vector3 } from "three";
+import { AnimationClip, Bone, Group, Quaternion, QuaternionKeyframeTrack, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { MYSHKA_BONES as B, MyshkaRig } from "./myshkaPose.ts";
 
 /** His skeleton's joints at rest, measured from the model: along him, and up. */
-function cat() {
+function cat(clips: AnimationClip[] = []) {
   const model = new Group(), all = new Map<string, Bone>(), at = new Map<string, [number, number, number]>();
   const chain = (parent: string | null, names: readonly string[], spots: readonly [number, number, number][]) =>
     names.forEach((n, i) => {
@@ -21,10 +21,11 @@ function cat() {
     chain(B.hips, hind, [[x, 0.94, -0.3], [x, 0.54, -0.37], [x, 0.31, -0.69], [x, 0.09, -0.7], [x, 0.06, -0.66]]);
   }
   chain(B.hips, B.tail, [[0, 1, -0.5], [0, 0.9, -0.7], [0, 0.7, -0.8], [0, 0.5, -0.95], [0, 0.35, -1.1], [0, 0.2, -1.2]]);
-  const rig = new MyshkaRig(model, []), spot = (n: string) => all.get(n)!.getWorldPosition(new Vector3());
+  const rig = new MyshkaRig(model, clips), spot = (n: string) => all.get(n)!.getWorldPosition(new Vector3());
   let t = 0;
   return {
     spot,
+    bone: (n: string) => all.get(n)!,
     go(speed: number, seconds: number, seen?: () => void) {
       for (let i = 0; i < seconds * 120; i++) {
         rig.update(speed ? "walk" : "idle", (t += 1 / 120), 1 / 120, speed);
@@ -35,7 +36,7 @@ function cat() {
   };
 }
 
-describe("Myshka's legs", () => {
+describe("how Myshka moves", () => {
   it("stands with each paw under its own shoulder or hip", () => {
     const c = cat();
     c.go(0, 3);
@@ -45,22 +46,13 @@ describe("Myshka's legs", () => {
     }
   });
 
-  it.each([0.8, 1.3, 1.9, 2.8])("walking at %f, a paw reaches ahead of the shoulder, leaves behind it, and never slides while it is down", (speed) => {
-    const c = cat();
-    c.go(speed, 3);
-    let ahead = -9, behind = 9, was: Vector3 | null = null;
-    const slid: number[] = [];
-    c.go(speed, 3, () => {
-      const p = c.spot(B.foreL[4]), top = c.spot(B.foreL[0]);
-      ahead = Math.max(ahead, p.z - top.z);
-      behind = Math.min(behind, p.z - top.z);
-      if (was && p.y < 0.104 && was.y < 0.104) slid.push(Math.abs((was.z - p.z) * 120 - speed));
-      was = p;
-    });
-    expect(ahead).toBeGreaterThan(0.25);
-    expect(behind).toBeLessThan(-0.05);
-    slid.sort((a, b) => a - b);
-    expect(slid.length).toBeGreaterThan(60);
-    expect(slid[Math.floor(slid.length * 0.9)]!).toBeLessThan(speed * 0.12);
+  it("plays his walk exactly as baked, with nothing leaning on his neck or chest", () => {
+    // A clip that turns his chest by a known amount: walking, the chest ends up just there, give or take his breathing.
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.2), held = [...turn.toArray(), ...turn.toArray()];
+    const walk = new AnimationClip("Walk", 1, [B.chest2, B.shoulders].map((n) => new QuaternionKeyframeTrack(`${n}.quaternion`, [0, 1], held)));
+    walk.userData = { stride: 1.3 };
+    const c = cat([walk]);
+    c.go(1.3, 3);
+    for (const n of [B.chest2, B.shoulders]) expect(c.bone(n).quaternion.angleTo(turn)).toBeLessThan(0.01);
   });
 });

@@ -49,7 +49,7 @@ export function maquette(plan: HavenPlan, at: (x: number, y: number) => [number,
       if (!one.isMesh || !was) return void (o.type.includes("Light") && (o.visible = false));
       if (was.transparent || was.type === "MeshBasicMaterial") one.visible = false;
       else {
-        const c = (was as THREE.MeshStandardMaterial).color, l = c ? c.r * 0.3 + c.g * 0.59 + c.b * 0.11 : 0.1;
+        const c = (was as THREE.MeshStandardMaterial).color, l = was === M.leaf ? 0.1 : c ? c.r * 0.3 + c.g * 0.59 + c.b * 0.11 : 0.1;
         one.material = tones[l < 0.035 ? 0 : l < 0.3 ? 1 : 2];
       }
     });

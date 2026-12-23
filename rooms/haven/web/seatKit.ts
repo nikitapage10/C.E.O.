@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { drape, pillow } from "./bedding.ts";
 import type { Kind, PlanItem } from "./data.ts";
 import type { GymGeo } from "./gymKit.ts";
 import type { HomeMats } from "./homeKit.ts";
@@ -61,17 +62,29 @@ export function seatModel(G: GymGeo, M: HomeMats, S: SeatMats, k: Kind, L: numbe
   switch (k) {
     case "bed": {
       // A low black platform and headboard, the mattress, the duvet turned back at the top, two pairs of pillows.
-      const base = H * 0.42, top = H;
+      const base = H * 0.42, top = H, made: THREE.BufferGeometry[] = [];
+      const lay = (mat: THREE.Material, geo: THREE.BufferGeometry, x: number, y: number, z: number, tip = 0) => {
+        const o = new THREE.Mesh(geo, mat);
+        o.position.set(x, y, z);
+        o.rotation.x = tip;
+        made.push(geo);
+        g.add(o);
+      };
       b(M.black, L, base, D - 0.05, 0, base / 2, -0.025);
       b(M.soft, L + 0.04, H * 2.3, 0.07, 0, H * 1.15, D / 2 - 0.035);
-      b(S.linen, L - 0.05, top - base, D - 0.13, 0, base + (top - base) / 2 - 0.01, -0.03);
-      const long = (D - 0.1) * 0.66;
-      b(S.duvet, L, top - base * 0.9, long, 0, base * 0.9 + (top - base * 0.9) / 2 + 0.018, -D / 2 + long / 2 + 0.005);
-      b(S.linen, L + 0.004, 0.05, 0.24, 0, top + 0.012, -D / 2 + long + 0.02);
+      // The headboard's upright panels.
+      const n = Math.max(3, Math.round(L / 0.24)), panel = (L + 0.04) / n;
+      for (let i = 0; i < n; i++) b(M.soft, panel - 0.008, H * 1.5, 0.035, -(L + 0.04) / 2 + panel * (i + 0.5), H * 1.5, D / 2 - 0.08);
+      b(S.linen, L - 0.03, top - base, D - 0.13, 0, base + (top - base) / 2 - 0.01, -0.03);
+      const foot = -D / 2 + 0.035, back = foot + (D - 0.1) * 0.64, drop = (top - base * 0.55) * RISE;
+      lay(S.duvet, drape(L - 0.01, foot, back, drop, 0.045), 0, top - 0.01, 0);
+      // Turned back at the top: the white underside, lying double over the rest.
+      lay(S.linen, drape(L + 0.012, back - 0.14, back + 0.05, drop * 0.92, 0.075, false), 0, top - 0.008, 0);
       for (const s of [-1, 1]) {
-        b(S.duvet, L * 0.4, 0.1, 0.24, s * L * 0.235, top + 0.075, D / 2 - 0.17).rotation.x = 0.5;
-        b(S.linen, L * 0.38, 0.09, 0.26, s * L * 0.235, top + 0.045, D / 2 - 0.34).rotation.x = 0.24;
+        for (const geo of pillow(L * 0.43, 0.27, 0.17)) lay(S.duvet, geo, s * L * 0.235, top + 0.1, D / 2 - 0.19, 0.5);
+        for (const geo of pillow(L * 0.41, 0.29, 0.17)) lay(S.linen, geo, s * L * 0.23, top + 0.062, D / 2 - 0.37, 0.2);
       }
+      g.userData.dispose = () => made.forEach((x) => x.dispose());
       return g;
     }
     case "night": {

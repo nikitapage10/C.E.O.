@@ -446,9 +446,9 @@ export function Studio() {
     const film = <video ref={videoRef} className="px-video" src={play} poster={cover} crossOrigin="anonymous" playsInline preload="metadata" />;
     return (
       <div className="wv-page rm rm-studio st-page" data-room="studio" data-phone>
-        <h1 className="desk__title pr-h1">The Studio</h1>
+        <h1 className="desk__title st-pr-h1">The Studio</h1>
         {!signedIn || !desk ? (
-          <div className="pr pr-gate">
+          <div className="st-pr st-pr-gate">
             <p className="sx-gate">{!signedIn ? (auth === "checking" ? "Opening the desk…" : "Sign in with your passkey to open the desk.") : down ? "The desk is out of reach right now. It'll try again in a minute." : "Opening the desk…"}</p>
           </div>
         ) : tool === null ? (
@@ -465,7 +465,7 @@ export function Studio() {
           <section className="px" aria-label="The Studio desk">
             <button
               type="button"
-              className="pr-back"
+              className="st-pr-back"
               onClick={() => {
                 // Back on the cut, whichever stage he was reading.
                 if (ep) setSel(watchOn(ep));

@@ -60,3 +60,5 @@ Moved out of the Builder's rule set (docs/subminds/builder.md) by the weekly rul
   board sit behind the dots. New phone features go behind the dots, never on that screen. The phone menu's Cuts tile
   goes to this page; `tests/e2e/phone-quick.spec.ts` covers it. A sheet is drawn on `.desk` itself, or the phone's bars
   cover its bottom.
+- **Class names carry the Studio's prefix** (`st-`, `sx-`, `px-`): a room's styles stay loaded on every page, and a bare
+  `.gl` here once covered Home on his phone.

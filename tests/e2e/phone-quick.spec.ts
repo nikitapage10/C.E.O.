@@ -159,7 +159,7 @@ test("Cuts opens the phone's Studio: the video, one comment box, and nothing els
   page.on("request", (r) => /soundstage/i.test(r.url()) && scenes.push(r.url()));
   await (await openRow(page)).getByRole("link", { name: /Cuts/ }).tap();
   await expect(page).toHaveURL(`${BASE}/studio`);
-  const pr = page.locator(".pr");
+  const pr = page.locator(".st-pr");
   await expect(pr.getByRole("button", { name: /A made-up chapter/ })).toBeVisible();
   // One screen: the page doesn't scroll, and the comment box is in sight.
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);

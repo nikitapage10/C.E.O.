@@ -30,7 +30,7 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
   // Approve asks once: a thumb lands there easily.
   const [sure, setSure] = useState(false);
   useEffect(() => setSure(false), [ep?.id, p.version]);
-  if (!ep) return <p className="px-empty pr-none">No cut to watch yet. The Director puts the next one here.</p>;
+  if (!ep) return <p className="px-empty st-pr-none">No cut to watch yet. The Director puts the next one here.</p>;
   const { timed, text, setText, here, drafts, versions, stage } = e;
   const when = isPosted(ep) ? "Posted" : ep.out ? `${whenText(ep.out.at)} · ${OUT_TEXT[ep.out.state]}` : "Not scheduled yet";
   const pause = () => {
@@ -49,21 +49,21 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
   };
 
   return (
-    <div className="pr" aria-label="Review a cut">
-      <header className="pr-top">
-        <button type="button" className="pr-pick" onClick={() => setSheet("cuts")} aria-label={`${epLabel(ep)}, ${ep.title}. Choose another cut`}>
+    <div className="st-pr" aria-label="Review a cut">
+      <header className="st-pr-top">
+        <button type="button" className="st-pr-pick" onClick={() => setSheet("cuts")} aria-label={`${epLabel(ep)}, ${ep.title}. Choose another cut`}>
           <b>
             {epLabel(ep)} · {ep.title}
           </b>
           <small>{when}</small>
           <i aria-hidden="true">⌄</i>
         </button>
-        <button type="button" className="pr-dots" onClick={() => setSheet("more")} aria-label="More">
+        <button type="button" className="st-pr-dots" onClick={() => setSheet("more")} aria-label="More">
           •••
         </button>
       </header>
 
-      <div className="pr-view">
+      <div className="st-pr-view">
         {timed ? (
           <>
             {p.video}
@@ -72,7 +72,7 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
                 ▶
               </span>
             </button>
-            <button type="button" className="px-full pr-full" onClick={p.fullscreen} aria-label="Full screen">
+            <button type="button" className="px-full st-pr-full" onClick={p.fullscreen} aria-label="Full screen">
               ⛶
             </button>
           </>
@@ -80,15 +80,15 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
           <p className="px-empty">No video for this one yet.</p>
         )}
         {here.length > 0 && (
-          <button type="button" className="pr-count" onClick={() => setSheet("notes")}>
+          <button type="button" className="st-pr-count" onClick={() => setSheet("notes")}>
             {here.length} comment{here.length === 1 ? "" : "s"}
           </button>
         )}
       </div>
 
-      <div className="pr-dock">
+      <div className="st-pr-dock">
         {timed && (
-          <div className="pr-line">
+          <div className="st-pr-line">
             <span>{clock(player.t)}</span>
             <Scrub player={player} notes={here} mark={{}} setMark={() => undefined} />
             <span>{clock(player.dur)}</span>
@@ -121,7 +121,7 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
         </form>
         {/* At most one big button: send what he wrote, or say the cut is good. */}
         {e.asking ? (
-          <div className="pr-ask" role="group" aria-label="A render is under way">
+          <div className="st-pr-ask" role="group" aria-label="A render is under way">
             <button type="button" className="px-send" disabled={busy} onClick={() => e.sendNow(false)}>
               Stop the render, fix now
             </button>
@@ -130,12 +130,12 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
             </button>
           </div>
         ) : drafts.length > 0 ? (
-          <button type="button" className="px-send pr-act" disabled={busy} onClick={() => (e.asks ? e.setAsking(true) : e.sendNow(false))}>
+          <button type="button" className="px-send st-pr-act" disabled={busy} onClick={() => (e.asks ? e.setAsking(true) : e.sendNow(false))}>
             Send {drafts.length} comment{drafts.length === 1 ? "" : "s"} to the Director
           </button>
         ) : e.canApprove && stage.id !== "post" ? (
           sure ? (
-            <div className="pr-ask" role="group" aria-label="Approve this cut?">
+            <div className="st-pr-ask" role="group" aria-label="Approve this cut?">
               <button type="button" className="px-go" disabled={busy} onClick={e.approve}>
                 Yes, approve it
               </button>
@@ -144,7 +144,7 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
               </button>
             </div>
           ) : (
-            <button type="button" className="px-go pr-act" disabled={busy} onClick={() => setSure(true)}>
+            <button type="button" className="px-go st-pr-act" disabled={busy} onClick={() => setSure(true)}>
               Looks good
             </button>
           )
@@ -176,7 +176,7 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
       {sheet === "more" && (
         <Sheet title="More" close={() => setSheet(null)}>
           {versions.length > 1 && (
-            <label className="pr-ver">
+            <label className="st-pr-ver">
               Version
               <select value={p.version} onChange={(x) => p.setVersion(Number(x.target.value))}>
                 {[...versions].reverse().map((v, i) => (
@@ -188,7 +188,7 @@ export function PhoneReview(p: EditProps & { video: ReactNode; openTool: (id: Sc
               </select>
             </label>
           )}
-          <ul className="pr-tools">
+          <ul className="st-pr-tools">
             {TOOLS.map((t) => (
               <li key={t.id}>
                 <button type="button" onClick={() => p.openTool(t.id)}>
@@ -211,7 +211,7 @@ function Cuts({ episodes, on, open, close }: { episodes: readonly Episode[]; on:
   const folder = folders.find((f) => f.id === id);
   return (
     <Sheet title="Choose a cut" close={close}>
-      <div className="pr-folders" role="tablist" aria-label="Folders">
+      <div className="st-pr-folders" role="tablist" aria-label="Folders">
         {folders.map((f) => (
           <button key={f.id} type="button" role="tab" aria-selected={f.id === id} onClick={() => setId(f.id)}>
             {f.t}
@@ -221,7 +221,7 @@ function Cuts({ episodes, on, open, close }: { episodes: readonly Episode[]; on:
       {folder?.groups.map((g) => (
         <section key={g.t}>
           {g.t && <h3>{g.t}</h3>}
-          <ul className="pr-cuts">
+          <ul className="st-pr-cuts">
             {g.items.map((x) => (
               <li key={x.id}>
                 <button
@@ -232,7 +232,7 @@ function Cuts({ episodes, on, open, close }: { episodes: readonly Episode[]; on:
                     close();
                   }}
                 >
-                  <span className="pr-thumb">
+                  <span className="st-pr-thumb">
                     <Pic src={x.stages.post?.cover} />
                   </span>
                   <span>
@@ -268,15 +268,15 @@ function Sheet({ title, close, children }: { title: string; close: () => void; c
   }, []);
   // On the Desk itself: inside the page it would lie under the phone's own bars.
   return createPortal(
-    <div className="pr-shade" data-room="studio" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="pr-sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
+    <div className="st-pr-shade" data-room="studio" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div className="st-pr-sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
         <header>
           <h2>{title}</h2>
           <button type="button" onClick={close} aria-label="Close">
             ×
           </button>
         </header>
-        <div className="pr-in">{children}</div>
+        <div className="st-pr-in">{children}</div>
       </div>
     </div>,
     document.querySelector(".desk") ?? document.body,

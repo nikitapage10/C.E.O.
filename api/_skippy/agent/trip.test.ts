@@ -98,13 +98,13 @@ describe("a watched trip", () => {
     expect((await addTrip(c.deps(), { ...ASK })).text).toMatch(/CANCELLED/);
     expect(c.adds).toEqual([]);
     const n = world({ drive: null });
-    expect((await addTrip(n.deps(), { title: ASK.title, start: ASK.start, from: ASK.from, to: ASK.to })).text).toMatch(/could NOT be looked up/);
+    expect((await addTrip(n.deps(), { title: ASK.title, start: ASK.start, from: ASK.from, to: ASK.to })).text).toMatch(/isn.t known yet/);
     expect(n.adds[0]).not.toHaveProperty("travel");
   });
 
   it("says so when the drive can't be looked up, and refuses a street address", async () => {
     const w = world({ drive: null });
-    expect((await startWatch(w.deps(), ASK)).text).toMatch(/could NOT be looked up/);
+    expect((await startWatch(w.deps(), ASK)).text).toMatch(/isn.t known yet/);
     expect((await startWatch(w.deps(), { ...ASK, from: "12 Sample Street, Sampleton, NJ" })).ok).toBe(false);
   });
 

@@ -4,8 +4,8 @@ import { labels } from "../data/hall.ts";
 import { isPmWorld, money, move, moveTone, pct, PIN_ERROR, PM_WATCH_MAX, sparkAgo, sparkPath, sparkY, usePolymarket, type PmBoard, type PmMarket, type PmStatus } from "../data/polymarket.ts";
 
 /**
- * One market open beside the floor (its chance, the day's move and price, what's traded, its link and pin), and under it
- * the rest of the view's markets as rows that swap it out. The floor, the world and the watchlist all open this way.
+ * One market read in full (its chance, the day's move and price, what's traded, its link and pin): beside the columns
+ * when one is pressed, and under its own row in the page's lists, which open in place.
  * Read-only public data: nothing here trades, and every word in it came from Polymarket, so it is drawn as text only.
  */
 
@@ -36,16 +36,17 @@ export function Move({ c }: { c: number | null }) {
   );
 }
 
-/** Markets as rows: the name, the chance, the day's move. `among`: the view they belong to, so two alike are told apart. */
-export function Rows({ markets, among = markets, onPick }: { markets: readonly PmMarket[]; among?: readonly PmMarket[]; onPick: (id: string) => void }) {
-  const called = labels(among);
+/** Markets as rows, each opening in place to the whole market: the name, the chance, the day's move. */
+export function Rows({ markets, open, onOpen }: { markets: readonly PmMarket[]; open: string | null; onOpen: (id: string | null) => void }) {
+  const called = labels(markets);
   return (
     <ul className="xc-rows">
       {markets.map((m) => {
         const { name, note } = called.get(m.id)!;
+        const on = m.id === open;
         return (
-          <li key={m.id}>
-            <button type="button" onClick={() => onPick(m.id)} title={m.question}>
+          <li key={m.id} data-open={on || undefined}>
+            <button type="button" aria-expanded={on} onClick={() => onOpen(on ? null : m.id)} title={m.question}>
               <span>
                 {name}
                 {note && `, ${note}`}
@@ -53,6 +54,7 @@ export function Rows({ markets, among = markets, onPick }: { markets: readonly P
               <b>{pct(m.prob)}</b>
               <Move c={m.change24h} />
             </button>
+            {on && <MarketView m={m} />}
           </li>
         );
       })}
@@ -126,31 +128,28 @@ function Day({ m }: { m: PmMarket }) {
   );
 }
 
-export function MarketView({ markets, sel, onSel, also, onClose }: { markets: readonly PmMarket[]; sel: string | null; onSel: (id: string) => void; also: string; onClose?: () => void }) {
+/** `onClose`: it stands beside the columns with its own name, chance and way back; without it, its row says those. */
+export function MarketView({ m, onClose }: { m: PmMarket; onClose?: () => void }) {
   const board = usePolymarket((s) => s.board);
   const busy = usePolymarket((s) => s.busy);
   const error = usePolymarket((s) => s.error);
   const pin = usePolymarket((s) => s.pin);
   const unpin = usePolymarket((s) => s.unpin);
-  const m = markets.find((x) => x.id === sel) ?? markets[0];
-  if (!m) return null;
   const pinned = !!board?.watchlist.includes(m.id);
   const world = isPmWorld(m) ? m : null;
-  const rest = markets.filter((x) => x.id !== m.id);
   return (
-    <>
-      <article key={m.id} className="xc-one">
+      <article key={m.id} className={onClose ? "xc-one" : "xc-one is-row"}>
+        {onClose && (
+          <>
         <p className="xc-kick">
           <span>{world ? KIND_LABEL[world.kind] : "Polymarket"}</span>
-          {onClose && (
             <button type="button" className="xc-x" onClick={onClose} aria-label="Back to the floor">
               <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
                 <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
               </svg>
             </button>
-          )}
         </p>
-        <h1 className="xc-q">{m.question}</h1>
+        <h2 className="xc-q">{m.question}</h2>
         <div className="xc-fig">
           <strong>{pct(m.prob)}</strong>
           <p>
@@ -166,6 +165,8 @@ export function MarketView({ markets, sel, onSel, also, onClose }: { markets: re
             </span>
           </p>
         </div>
+          </>
+        )}
         <Day m={m} />
         {world && (
           <blockquote className="xc-say">
@@ -205,19 +206,11 @@ export function MarketView({ markets, sel, onSel, also, onClose }: { markets: re
           </p>
         )}
       </article>
-      {rest.length > 0 && (
-        <section aria-label={also}>
-          <h2 className="xc-h3">{also}</h2>
-          <Rows markets={rest} among={markets} onPick={onSel} />
-        </section>
-      )}
-      <p className="xc-note">Odds are the market&apos;s price, not financial advice.</p>
-    </>
   );
 }
 
 /** Pin a market by its Polymarket link, behind the passkey; and what to do while nothing is pinned. */
-export function PinForm({ empty, ideas = [], onOpen }: { empty: boolean; ideas?: readonly PmMarket[]; onOpen?: (id: string) => void }) {
+export function PinForm({ empty, ideas = [] }: { empty: boolean; ideas?: readonly PmMarket[] }) {
   const board = usePolymarket((s) => s.board);
   const busy = usePolymarket((s) => s.busy);
   const error = usePolymarket((s) => s.error);
@@ -228,12 +221,7 @@ export function PinForm({ empty, ideas = [], onOpen }: { empty: boolean; ideas?:
   return (
     <>
       {empty && (
-        <>
-          <h1 className="xc-h1 desk__title">
-            Nothing <em>pinned</em> yet.
-          </h1>
-          <p className="xc-lead">{board?.canPin ? "Pin a market from the floor or paste its link here, and it stands in the hall." : board ? "Pins need the private store, which isn't connected here." : "The watchlist loads with the odds."}</p>
-        </>
+        <p className="xc-lead">{board?.canPin ? "Open any market here and pin it, or paste its link." : board ? "Pins need the private store, which isn't connected here." : "The watchlist loads with the odds."}</p>
       )}
       {board?.canPin && (
         <form
@@ -259,17 +247,17 @@ export function PinForm({ empty, ideas = [], onOpen }: { empty: boolean; ideas?:
       )}
       {ideas.length > 0 && (
         <section aria-label="Worth pinning">
-          <h2 className="xc-h3">Worth pinning</h2>
-          <p className="xc-note xc-tight">In the hall now: what moved most since yesterday.</p>
+          <h3 className="xc-h3">Worth pinning</h3>
+          <p className="xc-note xc-tight">What moved most since yesterday.</p>
           <ul className="xc-ideas">
             {ideas.map((m) => (
               <li key={m.id}>
-                <button type="button" className="xc-idea" onClick={() => onOpen?.(m.id)} title={m.question}>
+                <p className="xc-idea" title={m.question}>
                   <span>{called.get(m.id)!.name}</span>
                   <small>
                     {pct(m.prob)} <Move c={m.change24h} />
                   </small>
-                </button>
+                </p>
                 {board?.canPin && (
                   <button type="button" className="xc-btn" disabled={busy !== null} aria-label={`Pin ${m.question}`} onClick={() => void pin(m.id)}>
                     {busy === m.id ? "Pinning" : "Pin"}

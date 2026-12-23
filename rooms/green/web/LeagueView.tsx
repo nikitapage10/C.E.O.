@@ -143,18 +143,6 @@ export function LeagueView({ board, now }: { board: GreenBoard; now: number }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("table");
   return (
     <>
-      <h1 className="gd-h1 desk__title">
-        {board.me.rank ? (
-          <>
-            <em>{ordinal(board.me.rank)}</em> of {board.league.teams}.
-          </>
-        ) : (
-          board.league.name
-        )}
-      </h1>
-      <p className="gd-lead">
-        {board.league.name}, {board.league.scoring} scoring.
-      </p>
       <Race board={board} />
       <div className="gd-seg" role="group" aria-label="What to show">
         {TABS.map((t) => (

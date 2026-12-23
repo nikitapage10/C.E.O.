@@ -1,6 +1,6 @@
 /*
- * The Exchange (Exchange.tsx): the hall fills the screen under the bar; the floor's words sit in its corner, or the open
- * view beside it as one sheet. Everything is .xc-*, scoped to the page, in the Green's hand: gold is the accent, green
+ * The Exchange (Exchange.tsx): one page. The hall on top with the floor's words, or the open market, beside the columns,
+ * and the page's parts under it (`@ceo/engine/web/roomPart.css` lays them out). Everything is .xc-*, scoped to the page, in the Green's hand: gold is the accent, green
  * and rose only ever mean up and down. Thin Jost figures, Bodoni for the headline. Text sits on solid dark, never on a
  * blur; nothing moves under prefers-reduced-motion, which the light version turns on.
  */
@@ -16,6 +16,12 @@
   --xc-disp: var(--fl-disp);
   --xc-sans: var(--fl-text);
   --rc: var(--xc-gold);
+  --rp-ink: var(--xc-ink);
+  --rp-mute: var(--xc-mute);
+  --rp-line: var(--xc-line);
+  --rp-disp: var(--xc-disp);
+  --rp-sans: var(--xc-sans);
+  background: #07070a;
   color: var(--xc-ink);
   font-family: var(--xc-sans);
   font-variant-numeric: lining-nums tabular-nums;
@@ -24,7 +30,7 @@
 .desk .desk__main > .wv-page.fl-page.xc {
   padding: 0;
 }
-.desk .xc :is(p, ol, ul, dl, dd, h1, h2, figure, blockquote) {
+.desk .xc :is(p, ol, ul, dl, dd, h1, h2, h3, figure, blockquote) {
   margin: 0;
 }
 .desk .xc :is(ol, ul) {
@@ -57,7 +63,8 @@
   position: relative;
   isolation: isolate;
   overflow: clip;
-  height: max(620px, calc(100svh - 64px));
+  /* The first of the parts under it shows at the foot of the screen. */
+  height: clamp(600px, calc(100svh - 176px), 900px);
   background: radial-gradient(60% 46% at 62% 58%, rgba(232, 199, 122, 0.07), transparent 70%), #050508;
 }
 .desk .xc-hall-host {
@@ -86,10 +93,7 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(0deg, rgba(5, 5, 8, 0.8), transparent 18%);
-}
-.desk .xc-hall[data-view="floor"]::after {
-  background: linear-gradient(90deg, rgba(5, 5, 8, 0.97), rgba(5, 5, 8, 0.9) 24%, transparent 42%), linear-gradient(0deg, rgba(5, 5, 8, 0.8), transparent 18%);
+  background: linear-gradient(90deg, rgba(5, 5, 8, 0.97), rgba(5, 5, 8, 0.9) 24%, transparent 42%), linear-gradient(0deg, #07070a, transparent 14%);
 }
 
 /* ---------- a column's tag: its chance and its name; the button reaches down over the whole column ---------- */
@@ -176,9 +180,6 @@
   align-items: stretch;
   justify-content: center;
   gap: 14px;
-}
-.desk .xc-hall:not([data-gl="on"], [data-view="floor"]) .xc-tags {
-  inset: 60px 49% 130px 3%;
 }
 .desk .xc-hall:not([data-gl="on"]) .xc-tags li {
   flex: 0 1 120px;
@@ -307,7 +308,7 @@
 }
 
 /* markets as rows */
-.desk .xc-rows button {
+.desk .xc-rows > li > button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 52px 62px;
   align-items: center;
@@ -323,48 +324,40 @@
   text-align: left;
   cursor: pointer;
 }
-.desk .xc-rows li:first-child button {
+.desk .xc-rows > li:first-child > button {
   border-top: 0;
 }
-.desk .xc-rows button:hover {
+.desk .xc-rows > li > button:hover {
   background: rgba(232, 199, 122, 0.06);
 }
-.desk .xc-rows b {
+.desk .xc-rows > li[data-open] > button {
+  color: var(--xc-hi);
+}
+.desk .xc-rows > li > button b {
   font-size: 18px;
   font-weight: 400;
   text-align: right;
 }
-.desk .xc-rows .xc-move {
+.desk .xc-rows > li > button .xc-move {
   text-align: right;
 }
 
-/* ---------- an open view ---------- */
-.desk .xc-sheet {
-  position: absolute;
-  z-index: 2;
-  top: 20px;
-  right: 20px;
-  max-height: calc(100% - 20px - var(--rv-bar));
-  width: min(520px, 42vw);
-  padding: 28px 32px 32px;
+/* ---------- one market, beside the columns or under its row ---------- */
+.desk .xc-hud.is-open {
+  top: 24px;
+  max-height: calc(100% - 40px);
+  width: min(420px, 33vw);
   overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(232, 199, 122, 0.3) transparent;
-  border: 1px solid rgba(255, 236, 205, 0.09);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(15, 15, 18, 0.96), rgba(8, 9, 12, 0.96));
-  box-shadow: 0 40px 90px -40px #000;
-  animation: xc-sheet 0.6s var(--fl-ease) backwards;
-}
-@keyframes xc-sheet {
-  from {
-    opacity: 0;
-    transform: translateX(26px);
-  }
+  scrollbar-width: none;
 }
 .desk .xc-one {
   animation: xc-in 0.45s var(--fl-ease) backwards;
+}
+.desk .xc-one.is-row {
+  padding: 0 0 22px;
+}
+.desk .xc-one.is-row > :first-child {
+  margin-top: 4px !important;
 }
 .desk .xc-kick {
   display: flex;
@@ -579,7 +572,8 @@
   border-color: var(--xc-gold);
 }
 .desk .xc-keeper {
-  margin-top: 28px;
+  order: 9;
+  margin-top: 56px;
 }
 
 /* the book */
@@ -612,6 +606,15 @@
   display: grid;
   gap: 2px;
   align-content: start;
+}
+.desk .xc-share {
+  grid-column: 1 / -1;
+  height: 3px;
+  margin-top: -8px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #a9833c, var(--xc-gold));
+  transform: scaleX(var(--share));
+  transform-origin: 0 50%;
 }
 .desk .xc-pos-n {
   justify-items: end;
@@ -687,10 +690,6 @@
   color: var(--xc-ink);
   font: 400 15.5px/1.35 var(--xc-sans);
   text-align: left;
-  cursor: pointer;
-}
-.desk .xc-idea:hover span {
-  color: var(--xc-hi);
 }
 .desk .xc-idea small {
   font-size: 14.5px;
@@ -699,9 +698,6 @@
 
 /* A shorter window: the open market closes up so its buttons are never cut off at the foot. */
 @media (min-width: 761px) and (max-height: 960px) {
-  .desk .xc-sheet {
-    padding: 18px 28px 20px;
-  }
   .desk .xc-q {
     margin-top: 2px !important;
     font-size: 26px;
@@ -712,8 +708,8 @@
   .desk .xc-fig strong {
     font-size: 60px;
   }
-  .desk .xc-day svg {
-    height: 88px;
+  .desk .is-open .xc-day svg {
+    height: 84px;
   }
   .desk .xc-say {
     font-size: 17px;
@@ -723,21 +719,14 @@
   }
 }
 
-/* ---------- phone: the words, the columns under them and the news at the foot; a view runs as the page below the columns ---------- */
+/* ---------- phone: the words, the columns under them, the open market under those, then the parts as rows ---------- */
 @media (max-width: 760px) {
   .desk .xc-hall {
-    height: auto;
-    min-height: calc(100svh - var(--ph-top));
-    overflow: visible;
-  }
-  .desk .xc-hall-host,
-  .desk .xc-hall::after,
-  .desk .xc-tags {
-    position: fixed;
-    inset: var(--ph-top) 0 var(--ph-bot);
+    height: clamp(500px, calc(100svh - var(--ph-top) - var(--ph-bot) - 150px), 640px);
+    min-height: 0;
   }
   .desk .xc-hall::after {
-    display: none;
+    background: linear-gradient(0deg, #07070a, transparent 8%);
   }
   .desk .xc-tag {
     top: calc(var(--gy, -999px) - 100px);
@@ -758,22 +747,15 @@
     margin-left: 3px;
     font-size: 11.5px;
   }
-  .desk .xc-hall[data-view="sheet"] .xc-tag i,
-  .desk .xc-hall[data-view="sheet"] .xc-tag > :nth-child(n + 2) {
-    display: none;
-  }
-  .desk .xc-hall[data-view="floor"] .xc-tags {
-    z-index: 3;
-  }
   .desk .xc-hud {
-    position: relative;
-    left: 0;
-    top: 0;
-    display: flex;
-    flex-direction: column;
+    left: 18px;
+    right: 18px;
+    top: 18px;
     width: auto;
-    min-height: calc(100svh - var(--ph-top) - var(--ph-bot));
-    padding: 18px 18px calc(var(--rv-bar) + 62px);
+  }
+  .desk .xc-under {
+    padding: 4px 18px 30px;
+    scroll-margin-bottom: calc(var(--ph-bot) + 8px);
   }
   .desk .xc-h1 {
     font-size: clamp(33px, 9.4vw, 42px);
@@ -785,43 +767,14 @@
   .desk .xc-key {
     display: none;
   }
-  .desk .xc-hud-foot {
-    margin-top: auto;
-    padding-right: 0;
-  }
   .desk .xc-h3 {
     margin-top: 26px !important;
-  }
-  .desk .xc-hud-foot li:nth-child(3) {
-    display: none;
-  }
-  .desk .xc-hud-foot .xc-h3 {
-    margin: 0 0 2px !important;
-    font-size: 19px;
   }
   .desk .xc-rows span {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-  }
-  .desk .xc-sheet {
-    position: relative;
-    inset: auto;
-    width: auto;
-    max-height: none;
-    margin-top: 224px;
-    min-height: calc(100svh - var(--ph-top) - 224px);
-    padding: 18px 18px calc(var(--rv-bar) + var(--ph-bot) + 66px);
-    overflow: visible;
-    border-width: 1px 0 0;
-    border-radius: 18px 18px 0 0;
-    background: #0a0a0d;
-    box-shadow: 0 -24px 40px -20px #050508;
-    animation-name: xc-in;
-  }
-  .desk .xc-hall:not([data-view="floor"]) {
-    padding-top: 0.1px;
   }
   .desk .xc-fig strong {
     font-size: 62px;
@@ -838,12 +791,8 @@
     display: none;
   }
   .desk .xc-hall:not([data-gl="on"]) .xc-tags {
-    inset: calc(var(--ph-top) + 190px) 12px calc(var(--ph-bot) + 290px);
+    inset: 190px 12px 20px;
     gap: 8px;
-  }
-  .desk .xc-hall:not([data-gl="on"], [data-view="floor"]) .xc-tags {
-    inset: calc(var(--ph-top) + 8px) 12px auto;
-    height: 200px;
   }
 }
 

@@ -64,15 +64,14 @@ for (const [name, paths] of Object.entries(PAGES))
 test("a room's button opens its views, Rooms among them, and one tap goes there", async ({ page }) => {
   test.setTimeout(90_000);
   await stubHome(page);
-  await page.goto(`${BASE}/green`);
+  await page.goto(`${BASE}/boiler`);
   const bar = page.locator(".ph-bar"), menu = page.getByRole("menu", { name: "Tabs" });
-  await bar.getByRole("button", { name: "Green" }).tap();
-  await expect(menu.getByRole("menuitem")).toHaveText(["Game", "Lineup", "Moves", "League", "Booth", "Rooms"]);
-  await menu.getByRole("menuitem", { name: "Lineup" }).tap();
-  await expect(page).toHaveURL(`${BASE}/green/lineup`);
-  await expect(page.locator(".ph-title")).toContainText("Lineup");
-  await bar.getByRole("button", { name: "Green" }).tap();
-  await expect(menu.getByRole("menuitem", { name: "Lineup" })).toHaveAttribute("aria-current", "page");
+  await bar.getByRole("button", { name: "Boiler" }).tap();
+  await menu.getByRole("menuitem", { name: "Controls" }).tap();
+  await expect(page).toHaveURL(`${BASE}/boiler/controls`);
+  await expect(page.locator(".ph-title")).toContainText("Controls");
+  await bar.getByRole("button", { name: "Boiler" }).tap();
+  await expect(menu.getByRole("menuitem", { name: "Controls" })).toHaveAttribute("aria-current", "page");
   await menu.getByRole("menuitem", { name: "Rooms" }).tap();
   await expect(page.getByRole("dialog", { name: "Rooms" })).toBeVisible();
   // The Workshop's stops have no addresses: it hands them to the bar.
@@ -82,6 +81,26 @@ test("a room's button opens its views, Rooms among them, and one tap goes there"
   await expect(page.getByRole("dialog", { name: "Rooms" })).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Filament" }).tap();
   await expect(page.locator(".ph-title")).toContainText("Filament");
+});
+
+test("the Green and the Exchange are one page each: no views to pick, and an old view's link opens the page there (#1370)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await stubHome(page);
+  for (const [path, label] of [
+    ["/exchange/book", "My book"],
+    ["/green/booth", "Booth"],
+  ] as const) {
+    await page.goto(BASE + path);
+    const head = page.getByRole("region", { name: label }).getByRole("button", { name: label });
+    await expect(head).toHaveAttribute("aria-expanded", "true");
+    await expect(head).toBeInViewport();
+    await head.tap();
+    await expect(head).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".rv-bar")).toHaveCount(0);
+  }
+  // With no views of its own, the room's button opens Rooms.
+  await page.locator(".ph-bar").getByRole("button", { name: "Green" }).tap();
+  await expect(page.getByRole("dialog", { name: "Rooms" })).toBeVisible();
 });
 
 test("the room's mic is in the top bar, and nothing floats over the page", async ({ page }) => {

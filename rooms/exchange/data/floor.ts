@@ -41,6 +41,14 @@ export function waterline(ps: readonly Pick<BookIn, "pnl">[]): { above: number; 
 /** The price a position marks at now, per contract: its value over its size. */
 export const nowPrice = (p: Pick<BookIn, "value" | "contracts">): number | null => (p.contracts > 0 ? Math.max(0, Math.min(1, p.value / p.contracts)) : null);
 
+/** Each open position's share of the book's worth, 0..1; an expired one has none. */
+export function bookShares<P extends Pick<BookIn, "value"> & { expired: boolean }>(ps: readonly P[]): Map<P, number> {
+  const open = ps.filter((p) => !p.expired);
+  const size = (p: P) => (Number.isFinite(p.value) ? Math.abs(p.value) : 0);
+  const total = open.reduce((x, p) => x + size(p), 0);
+  return new Map(open.map((p) => [p, total > 0 ? size(p) / total : 1 / open.length]));
+}
+
 /* ── the marquee ── */
 
 export interface TapeItem {

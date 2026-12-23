@@ -56,7 +56,7 @@ import { facemask, helmetGeometry, helmetMaterial, nightEnv, TEAM_COLORS } from 
  * carries the week. An empty board is an empty field.
  *
  * The calmer pass (Nikita, 2026-12-23: "a little bit overwhelming"): a darker field under pools of light, the wire and
- * the nanites turned well down so the lineups are what shines, and a shot for each of the page's views (`shot`).
+ * the nanites turned well down so the lineups are what shines.
  *
  * The Senate's look (#856, #878): solid models with a gold wire skin and the frame's edges coming undone into gold wire
  * and code (`@ceo/engine/sigils/undone.ts`). The second pass (#987) keeps the design and fills it in: denser wire on
@@ -71,19 +71,14 @@ export interface BowlOpts {
   phone: boolean;
   reduce: boolean;
   view: BowlView;
-  shot: BowlShot;
+  /** How far the picture slides sideways, a share of the width (+ to the left), to stay clear of the words. */
   shift: number;
   /** Where each anchor is on screen (host CSS pixels): each starter by his id. */
   onPlace: (id: string, x: number, y: number, on: boolean) => void;
 }
 
-/** The page's views, each with its own place to watch from. */
-export type BowlShot = "game" | "lineup" | "moves" | "league" | "booth";
-
 export interface Bowl {
   set: (view: BowlView) => void;
-  /** Fly to a view's shot. `shift` slides the picture sideways (a share of the width, + to the left) clear of what the page lays over it. */
-  shot: (to: BowlShot, shift: number) => void;
   /** The starter pointed at: his helmet lifts. */
   hover: (id: string | null) => void;
   dispose: () => void;
@@ -128,25 +123,11 @@ const MAX_MEN = 24;
 const HEAD = 0.46;
 const LIFT = 0.52;
 /**
- * Where each view watches from: the angle round the field (0 the near sideline), how far, how high, and the point looked
- * at (x along the field, y up). The game from the sideline; your lineup from low beside your half; the moves from the
- * other corner; the league from the blimp; the booth from the press box, across the field.
+ * Where the game is watched from: the angle round the field (0 the near sideline), how far, how high, and the point
+ * looked at (x along the field, y up). From the sideline; behind your end zone on a phone's tall screen.
  */
-const SHOTS: Record<BowlShot, { th: number; D: number; y: number; lx: number; ly: number }> = {
-  game: { th: -0.14, D: 23.5, y: 9.2, lx: 0, ly: 3.1 },
-  lineup: { th: -0.5, D: 17, y: 6.6, lx: -3.4, ly: 1.5 },
-  moves: { th: 0.62, D: 20, y: 8.4, lx: 1.5, ly: 1.6 },
-  league: { th: -0.3, D: 25, y: 27, lx: 0, ly: 0 },
-  booth: { th: Math.PI, D: 15.5, y: 10.4, lx: 0, ly: 0.8 },
-};
-/** The same from behind your end zone, for a phone's tall screen. */
-const PHONE_SHOTS: Record<BowlShot, { th: number; D: number; y: number; lx: number; ly: number }> = {
-  game: { th: -Math.PI / 2, D: 30, y: 15, lx: 2, ly: -0.6 },
-  lineup: { th: -Math.PI / 2, D: 25, y: 10, lx: 0, ly: 1 },
-  moves: { th: -1.1, D: 28, y: 8, lx: 2, ly: 2 },
-  league: { th: -Math.PI / 2, D: 30, y: 30, lx: 0, ly: 0 },
-  booth: { th: Math.PI, D: 17, y: 12, lx: 0, ly: 0.8 },
-};
+const SHOT = { th: -0.14, D: 23.5, y: 9.2, lx: 0, ly: 3.1 };
+const PHONE_SHOT = { th: -Math.PI / 2, D: 30, y: 15, lx: 2, ly: 1.5 };
 
 function swing(v: number, d: number, lim: number): number {
   const out = d !== 0 && Math.sign(d) === Math.sign(v);
@@ -1312,11 +1293,6 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   let yawTo = 0;
   let zoom = 1;
   let zoomTo = 1;
-  let shotTo = opts.shot;
-  let slideTo = opts.shift;
-  let slide = opts.shift;
-  const shotNow = { ...SHOTS[shotTo] };
-  let settled = false;
   // WASD swivels the view round the field within a set arc (a locked swivel, not free roam): A/D and the arrows orbit,
   // W/S dolly in and out within tight bounds, both resisted past the soft edge and eased back inside it when the keys
   // let go; Escape snaps home. Ignored while typing (the shared helper's rules). Dragging swivels the same arc.
@@ -1472,19 +1448,16 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     const ck = reduce ? 1 : 1 - Math.exp(-dt * 4);
     yaw += (yawTo - yaw) * ck;
     zoom += (zoomTo - zoom) * ck;
-    const S = shotNow;
-    const go = (phone() ? PHONE_SHOTS : SHOTS)[shotTo];
-    const sk = reduce || !settled ? 1 : 1 - Math.exp(-dt * 2.2);
-    for (const k of ["th", "D", "y", "lx", "ly"] as const) S[k] += (go[k] - S[k]) * sk;
-    slide += (slideTo - slide) * sk;
-    settled = true;
+    const S = phone() ? PHONE_SHOT : SHOT;
     const th = S.th + yaw + (reduce ? 0 : Math.sin(T * 0.05) * 0.05);
     const D = S.D * zoom * (phone() && cam.aspect < 0.6 ? 1.1 : 1);
     cam.position.set(S.lx * 0.5 + Math.sin(th) * D, S.y * (0.65 + 0.35 * zoom), Math.cos(th) * D);
     cam.lookAt(S.lx, S.ly, 0);
     const vw = host.clientWidth;
     const vh = host.clientHeight;
-    if (Math.abs(slide) > 1e-3) cam.setViewOffset(vw, vh, slide * vw, 0, vw, vh);
+    // A phone's words stand over the field, so it sits lower there.
+    const drop = phone() ? -0.09 : 0;
+    if (opts.shift || drop) cam.setViewOffset(vw, vh, opts.shift * vw, drop * vh, vw, vh);
     else cam.clearViewOffset();
     sky.position.copy(cam.position);
     clock.value = T;
@@ -1534,11 +1507,6 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     set: (next) => {
       view = next;
       apply(false);
-    },
-    shot: (to, shift) => {
-      if (to !== shotTo) yawTo = 0;
-      shotTo = to;
-      slideTo = shift;
     },
     hover: (id) => {
       hot = id ?? "";

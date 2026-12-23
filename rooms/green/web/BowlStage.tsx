@@ -2,13 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
 import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import { onBye, pts } from "../data/league.ts";
-import type { Bowl, BowlShot } from "./bowl.ts";
+import type { Bowl } from "./bowl.ts";
 import { fpPts, manId, surname, type BowlView, type Man } from "./bowlView.ts";
 
 /**
- * The Green's stage (#824): the bowl in 3D (bowl.ts, lazy loaded with three.js) filling the screen under the bar, and
- * over it what the page lays there (this week's game, or the open view) as children. Each of your starters carries his
- * points and his name, in the game and lineup views; theirs show when pointed at, so the field stays quiet. Any helmet
+ * The Green's stage (#824): the bowl in 3D (bowl.ts, lazy loaded with three.js) filling the top of the page, with this
+ * week's game beside the field as children. Each of your starters carries his points and his name; theirs show when pointed at, so the field stays quiet. Any helmet
  * opens that starter's row. Until the 3D is up, and on a device without WebGL, a flat drawing of the bowl stands in, so
  * the room is whole and usable at once.
  */
@@ -24,14 +23,12 @@ export interface StageProps {
   ups: { mine: Man[]; theirs: Man[] };
   week: number;
   label: string;
-  /** The view on screen: where the stadium is watched from. */
-  shot: BowlShot;
   /** A starter was picked on the field. */
   onMan: (id: string) => void;
   children: ReactNode;
 }
 
-export function BowlStage({ view, ups, week, label, shot, onMan, children }: StageProps) {
+export function BowlStage({ view, ups, week, label, onMan, children }: StageProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Bowl | null>(null);
@@ -41,8 +38,6 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
   useSceneReady(gl === "on" || gl === "off");
   const live = useRef(view);
   live.current = view;
-  const from = useRef(shot);
-  from.current = shot;
   const [hot, setHot] = useState<string | null>(null);
   const hotNow = useRef<string | null>(null);
   const settle = useRef(0);
@@ -50,7 +45,7 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
   // would cover a tag already placed is lifted above it, and dropped if it still can't fit.
   const spread = () => {
     settle.current = 0;
-    const words = from.current === "game" && !isPhone() ? host.current?.parentElement?.querySelector<HTMLElement>(".gd-hud") : null;
+    const words = !isPhone() ? host.current?.parentElement?.querySelector<HTMLElement>(".gd-hud") : null;
     const clear = words ? words.offsetLeft + words.offsetWidth + 6 : -Infinity;
     // The nearest to the camera first: he keeps his place, and the man behind him is the one who gives way.
     const low = (id: string) => at.current.get(id)?.[1] ?? 0;
@@ -111,8 +106,8 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
             phone: isPhone(),
             reduce: reducedMotion(),
             view: live.current,
-            shot: from.current,
-            shift: slideFor(from.current),
+            // Clear of the words in the corner.
+            shift: isPhone() ? 0 : -0.16,
             onPlace: (id, x, y, on) => {
               at.current.set(id, [x, y, on]);
               respread.current();
@@ -144,10 +139,6 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
     scene.current?.set(live.current);
   }, [sig, gl]);
 
-  useEffect(() => {
-    scene.current?.shot(shot, slideFor(shot));
-  }, [shot, gl]);
-
   // Pointing at a helmet lifts it and shows its tag; pressing it opens that starter. The nearest one within reach.
   const near = (e: { clientX: number; clientY: number }, reach: number): string | null => {
     const box = host.current?.getBoundingClientRect();
@@ -173,7 +164,7 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
   const press = useRef<[number, number] | null>(null);
   useEffect(() => {
     if (at.current.size) respread.current();
-  }, [hot, shot]);
+  }, [hot]);
 
   const ref = (id: string) => (el: HTMLElement | null) => {
     if (!el) {
@@ -185,7 +176,7 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
   };
 
   return (
-    <section className="gd-bowl" data-gl={gl} data-shot={shot} aria-label={`The bowl: this week's matchup. ${label}`}>
+    <section className="gd-bowl" data-gl={gl} aria-label={`The bowl: this week's matchup. ${label}`}>
       <div className="gd-bowl-flat" aria-hidden="true">
         <i className="gd-bowl-sky" />
         <i className="gd-bowl-stands" />
@@ -234,6 +225,3 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
 }
 
 const rankOf = (id: string) => (id.startsWith("t:") ? 1 : 0);
-
-/** How far the picture slides to stay clear of what is laid over it: right for the game's corner, left for an open view. */
-const slideFor = (shot: BowlShot) => (isPhone() ? 0 : shot === "game" ? -0.16 : 0.19);

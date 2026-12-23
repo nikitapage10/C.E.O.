@@ -1,6 +1,7 @@
+import type { ReactNode } from "react";
 import { onBye, pct, pts, type GreenFeed, type GreenPlayer } from "../data/league.ts";
 
-/** Small pieces every view of the Green shares: a player's tags, his ranks in words, times, the feeds' lines. */
+/** Small pieces every part of the Green shares: a player's tags, his ranks in words, times, the feeds' lines. */
 
 const INJ_WORD: Record<string, string> = { Q: "Questionable", D: "Doubtful", O: "Out", IR: "On IR", SUS: "Suspended", PUP: "PUP", NA: "Not active" };
 
@@ -84,5 +85,19 @@ export function WinBar({ win, me, them }: { win: number; me: string; them: strin
     <div className="gd-win" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={mine} aria-label={`Win chance: ${me} ${pct(win)}, ${them} ${100 - mine}%`}>
       <i style={{ width: `${mine}%` }} />
     </div>
+  );
+}
+
+/** What few visits need, folded to one line that opens in place. */
+export function Fold({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <details className="gd-from gd-fold">
+      <summary>
+        {title}
+        {note && <small>{note}</small>}
+        <span>Show</span>
+      </summary>
+      {children}
+    </details>
   );
 }

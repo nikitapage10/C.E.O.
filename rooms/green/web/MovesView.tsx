@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { sleeperLeagueUrl, tradeDeadlineLine, type GreenBid, type GreenBoard } from "../data/league.ts";
 import { Face, Logo } from "./faces.tsx";
 
 /** The moves worth making: waiver bids with what is left to spend, one trade idea while trades are open, the byes ahead. */
 
+/** Bids before "Show all". */
+const FIRST = 3;
 const CLOSED = "Trades are closed";
 
 function Bid({ b, faab, left }: { b: GreenBid; faab: boolean; left: number | null }) {
@@ -50,6 +53,7 @@ function Bid({ b, faab, left }: { b: GreenBid; faab: boolean; left: number | nul
 }
 
 export function MovesView({ board }: { board: GreenBoard }) {
+  const [all, setAll] = useState(false);
   const bids = board.bids ?? [];
   const faab = board.league.faab !== null;
   const left = board.me.faabLeft;
@@ -58,16 +62,7 @@ export function MovesView({ board }: { board: GreenBoard }) {
   const byes = (board.byeWeeks ?? []).filter((w) => w.out.length > 0);
   return (
     <>
-      <h1 className="gd-h1 desk__title">
-        {bids.length ? (
-          <>
-            <em>{bids.length === 1 ? "One bid" : `${bids.length} bids`}</em> worth placing.
-          </>
-        ) : (
-          "Nobody on the wire stands out."
-        )}
-      </h1>
-      <p className="gd-lead">Each is priced against who else needs the position and what they can pay.</p>
+      {bids.length > 0 && <p className="gd-lead">Each is priced against who else needs the position and what they can pay.</p>}
       {faab && left !== null && (
         <div className="gd-purse">
           <p>
@@ -80,19 +75,24 @@ export function MovesView({ board }: { board: GreenBoard }) {
       )}
       {bids.length > 0 && (
         <ol className="gd-bids">
-          {bids.map((b) => (
+          {(all ? bids : bids.slice(0, FIRST)).map((b) => (
             <Bid key={b.player.id} b={b} faab={faab} left={left} />
           ))}
         </ol>
       )}
-      <p>
+      <p className="gd-acts">
         <a className="gd-btn" href={sleeperLeagueUrl(board)} target="_blank" rel="noopener noreferrer">
           Make the moves in Sleeper
         </a>
+        {bids.length > FIRST && (
+          <button type="button" className="gd-txt" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+            {all ? "Show the best three" : `Show all ${bids.length} bids`}
+          </button>
+        )}
       </p>
       {t && (
         <>
-          <h2 className="gd-h2">A trade to offer</h2>
+          <h3 className="gd-h3">A trade to offer</h3>
           <div className="gd-trade">
             {[
               { k: "You send", ps: t.give },
@@ -112,7 +112,7 @@ export function MovesView({ board }: { board: GreenBoard }) {
           <p className="gd-note">{t.why}</p>
         </>
       )}
-      <h2 className="gd-h2">Byes and trades</h2>
+      <h3 className="gd-h3">Byes and trades</h3>
       <p className="gd-note">
         {byes.length ? "" : "None of your players has a bye coming. "}
         {deadline ? `${deadline}.` : ""}

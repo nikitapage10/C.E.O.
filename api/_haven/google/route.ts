@@ -180,12 +180,15 @@ export async function googlePost(request: Request, deps: GoogleRouteDeps): Promi
 /** GET /api/haven/google-callback. */
 export async function googleCallback(request: Request, deps: GoogleRouteDeps): Promise<Response> {
   const url = new URL(request.url);
-  const back = (result: string) => redirect(`/?haven=${result}`, [stateCookie("", 0)]);
+  // The calendar is connected from the plain page (/connect), so Google sends him back there, not into the Desk.
+  let home = "/";
+  const back = (result: string) => redirect(`${home}?haven=${result}`, [stateCookie("", 0)]);
   const checked = await checkState(deps.desk.deskKey, readCookie(request, STATE_COOKIE), url.searchParams.get("state"), deps.now).catch(() => null);
   if (!checked || !deps.desk.store) return back("refused");
   const enrolled = (await deps.desk.store.passkeys().catch(() => [])).some((p) => p.id === checked.passkey);
   if (!enrolled) return back("refused");
   const { grant } = checked;
+  if (grant === "calendar") home = "/connect";
   if (url.searchParams.get("error")) return back(`${grant}-cancelled`);
   const code = url.searchParams.get("code");
   if (!code || code.length > 2048 || !deps.client || !deps.vault) return back(`${grant}-failed`);

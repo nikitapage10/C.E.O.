@@ -4,7 +4,9 @@
  *
  * Turn by turn: it listens, a pause sends the words to Skippy's one mind (POST /api/skippy-room as "listen"), the answer
  * shows and plays in his voice, and it listens again for the follow-up. A quiet stretch stops it; a tap starts it again.
- * It never listens while Skippy talks, so he can't hear himself. The conversation is the one every surface shares, kept
+ * While Skippy talks it keeps an ear open so Nikita can talk over him ("I should be able to interrupt him as he's
+ * speaking. It should be conversational"): words that aren't Skippy's own coming back from the speaker cut the answer
+ * and become the next ask. The conversation is the one every surface shares, kept
  * on the server; the page holds only the lines on screen.
  *
  * Answers are spoken unless he turned the voice off, which this browser remembers. The browser may refuse what no tap
@@ -14,7 +16,7 @@
 
 import { create } from "zustand";
 import { hush, play, unlock, wake } from "./player.ts";
-import { listen, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
+import { listen, micSupported, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
 
 export type ListenPhase = "idle" | "listening" | "thinking" | "speaking";
 
@@ -84,6 +86,24 @@ export interface ListenDeps {
   /** Without a tap: gets the sound ready while the answer is on its way. */
   wake: () => Promise<void>;
   hush: () => void;
+  /** An ear kept open while an answer plays, where the browser gives words as they come; absent or null where it can't. */
+  overhear?: ((onWords: (words: string) => void, onOver: () => void) => Listener) | null;
+}
+
+const wordsIn = (t: string): string[] => t.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+/** Words that cut in on their own, however few. */
+const HALT = /^(?:hey |ok(?:ay)? |no |skippy |wait |hold on |stop )*(?:stop|wait|hold on|skippy|shut up|quiet|enough|never ?mind|actually)\b/i;
+/**
+ * Whether what the microphone caught over an answer is Nikita cutting in, not the answer coming back from the speaker:
+ * a word that halts, or at least two words Skippy isn't saying.
+ */
+export function cutsIn(heard: string, saying: string): boolean {
+  const said = wordsIn(heard);
+  if (!said.length) return false;
+  const own = new Set(wordsIn(saying));
+  const fresh = said.filter((w) => !own.has(w));
+  if (HALT.test(heard.trim()) && said.length <= 4 && fresh.length) return true;
+  return fresh.length >= 2 && fresh.length / said.length >= 0.4;
 }
 
 const TRAILING = /(?:^|\s)(?:and|but|so|or|because|cause|if|when|then|that|which|like|um+|uh+|er+|the|a|an|to|of|with|for|my|is|was|in|on|at|from|about|maybe|also|plus|well)[,.…]*$/i;
@@ -91,7 +111,8 @@ const TRAILING = /(?:^|\s)(?:and|but|so|or|because|cause|if|when|then|that|which
 export const quietFor = (words: string): number => (TRAILING.test(words.trim()) ? THINKING_MS : QUIET_MS);
 const within = <T,>(p: Promise<T>, ms: number): Promise<T | "late"> => Promise.race([p, new Promise<"late">((r) => setTimeout(() => r("late"), ms))]);
 
-export const browserDeps: ListenDeps = { listen, fetch: (input, init) => fetch(input, init), play, unlock, wake, hush };
+const hasWords = (): boolean => typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window) && micSupported();
+export const browserDeps: ListenDeps = { listen, fetch: (input, init) => fetch(input, init), play, unlock, wake, hush, overhear: (w, o) => listen(w, o) };
 
 let deps: ListenDeps = browserDeps;
 export const setDeps = (d: ListenDeps) => void (deps = d);
@@ -218,6 +239,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   patch({ waiting: null });
   if (sound && useListen.getState().voice) {
     patch({ phase: "speaking" });
+    overhear(say, n);
     try {
       // A sound that never says it ended must not hold the page: past the longest answer, it is let go.
       if ((await within(deps.play(sound), SPEAK_MAX_MS)) === "late") deps.hush();
@@ -230,6 +252,37 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   }
   // Straight on to the follow-up.
   start({ empty: NEXT_EMPTY_MS });
+}
+
+/**
+ * The ear kept open while turn `n`'s answer plays. When Nikita talks over it the answer stops and this same listen
+ * carries on as his next ask, so the words that cut in aren't lost.
+ */
+function overhear(saying: string, n: number): void {
+  if (!deps.overhear || (deps === browserDeps && !hasWords())) return;
+  let cut = false;
+  let mine = 0;
+  const end = () => cut && turn === mine && void finish(false);
+  try {
+    listener = deps.overhear((words) => {
+      if (cut) {
+        if (turn !== mine) return;
+        patch({ heard: words });
+        clear();
+        timer = setTimeout(end, quietFor(words));
+        return;
+      }
+      if (turn !== n || !cutsIn(words, saying)) return;
+      cut = true;
+      mine = ++turn;
+      deps.hush();
+      clear();
+      patch({ phase: "listening", heard: words, waiting: null });
+      timer = setTimeout(end, quietFor(words));
+    }, end);
+  } catch {
+    listener = null;
+  }
 }
 
 /** The big button: talk, send what's been said, or cut in on the answer. */

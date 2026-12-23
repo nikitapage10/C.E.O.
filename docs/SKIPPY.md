@@ -944,3 +944,14 @@ easy start and finish (both ends are above every head, so it needs no path round
 out, a soft glow and ring in its colour mark the floor beneath it (`apps/world/src/rooms/HoverGlow.tsx`). Once in
 a while it also swoops down to check on someone up close, then goes home. Subminds don't nap and don't join gatherings. Rivet, back on the
 Foundry bench, does the first-try fixes; the Builder conducts.
+
+## Never "I can't" (2026-12-23)
+
+Nikita: he "should never be able to say I can't do that". When no tool does an ask, Skippy does the nearest part, writes
+the missing ability down himself (`skippy_note`, kind request) and says it went to be built. If an answer still gives
+up and he filed nothing, the chat files his words for him and adds the line (`saysCant`, `CANT_FILED` in
+`api/skippy.ts`). `list_remove` takes things off the grocery list and Things to buy by name.
+
+The plain page `/connect` (in the Listen page's small build) holds only the passkey sign-in and Connect Google
+Calendar, for when the Boiler Room is too slow to reach. On `/listen` he can talk over an answer: words that aren't
+Skippy's own coming back from the speaker stop it and become the next ask (`cutsIn` in `apps/desk/src/listen/session.ts`).

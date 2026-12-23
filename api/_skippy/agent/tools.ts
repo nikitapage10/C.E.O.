@@ -55,6 +55,8 @@ export interface ToolHost {
   /** The scoreboard (#1130); ESPN's own when left out (tests pass a stand-in). */
   scores?: (league: unknown, team: unknown, now: number) => Promise<string>;
   memory: MemoryStore | null;
+  /** Things taken off the grocery list or Things to buy, by name (api/_haven/list.ts removeByName); absent or null with no store. */
+  listRemove?: ((list: "buy" | "kitchen", items: string[]) => Promise<{ removed: string[]; missing: string[]; ambiguous: { said: string; could: string[] }[] }>) | null;
   /** His Google Calendar (api/_haven/google/calendar.ts): what is on, and an appointment added; absent or null with no store. */
   calendar?: {
     read: (from?: string, to?: string) => Promise<{ ok: boolean; text: string }>;
@@ -355,6 +357,22 @@ const EXECUTORS: Record<string, Executor> = {
       if (!host.memory) return { ok: false, text: "My memory isn't set up on this copy." };
       const hits = search(await host.memory.load(), str(i.query));
       return { ok: true, text: hits.length ? hits.map((h) => `[${h.id}] ${h.line}`).join("\n") : "Nothing in memory on that." };
+    },
+  },
+  list_remove: {
+    run: async (i, host) => {
+      if (!host.listRemove) return { ok: false, text: "The lists aren't set up on this copy." };
+      const list = i.list === "kitchen" ? "kitchen" : "buy";
+      const name = list === "kitchen" ? "the grocery list" : "Things to buy";
+      const items = (i.items as string[]).map((x) => plainLine(x, 60)).filter(Boolean);
+      if (!items.length) return { ok: false, text: "Nothing named to take off." };
+      const r = await host.listRemove(list, items);
+      const text = [
+        r.removed.length && `Took ${r.removed.join(", ")} off ${name}.`,
+        r.missing.length && `Not on ${name}: ${r.missing.join(", ")}.`,
+        ...r.ambiguous.map((a) => `"${a.said}" could be ${a.could.join(" or ")}: ask him which.`),
+      ].filter(Boolean).join(" ");
+      return { ok: r.removed.length > 0 || !r.missing.length, text: text || "Nothing changed.", ...(r.removed.length && { did: `Took ${r.removed.length === 1 ? r.removed[0] : `${r.removed.length} things`} off ${name}` }) };
     },
   },
   calendar_read: {

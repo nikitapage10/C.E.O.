@@ -10,7 +10,7 @@ import "./listen.css";
 /** The submind of a room, the Haven's Steward included (it is a Desk submind, not one of the simulator's). */
 const voiceOf = (room: string) => DESK_SUBMINDS.find((m) => m.room === room) ?? submindOf(room as Parameters<typeof submindOf>[0]);
 
-const STATE: Record<ListenPhase, string> = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Tap to cut in" };
+const STATE: Record<ListenPhase, string> = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Talk or tap to cut in" };
 
 /** The voice switch's speaker, its waves gone when it is off. */
 const Speaker = ({ on }: { on: boolean }) => (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOORDASH_NOT_DONE, chat, followUp, isAnswer, isLog, roomLog, answerPing, type AnswerDeps, type Ask, type ChatDeps } from "./skippy.ts";
+import { CANT_FILED, DOORDASH_NOT_DONE, saysCant, chat, followUp, isAnswer, isLog, roomLog, answerPing, type AnswerDeps, type Ask, type ChatDeps } from "./skippy.ts";
 import { MemoryRoomLog, cleanCard } from "./_skippy/log.ts";
 import { PONDER_LINES, UNSPOKEN } from "./_skippy/ponder.ts";
 import { PAGE_LINES, PAGE_MAX, readPage, saysHandedOff } from "./_skippy/prompt.ts";
@@ -231,12 +231,29 @@ describe("POST /api/skippy, with Claude stubbed", () => {
     const { post } = await setup({
       ask,
       host: () => ({ read: async () => "", memory: null, kitchenAdd: null, homeAct: null, fileIssue: null, skipTerms: [], now: NOW }),
-      notes: { list: async () => [{ id: "n000000000001", kind: "rule", text: "Skip the weather", at: new Date(NOW).toISOString() }] },
+      notes: { list: async () => [{ id: "n000000000001", kind: "rule", text: "Skip the weather", at: new Date(NOW).toISOString() }], add: async () => ({ ok: false, why: "empty" }) },
       traces: { add: async (t) => void kept.push(t) },
     });
     expect((await post({ message: "how many eggs are left" })).status).toBe(200);
     expect(core).toContain("- Skip the weather");
     expect(kept).toEqual([expect.objectContaining({ via: "desk", q: "how many eggs are left", tier: "fast", usd: 0.01, steps: [expect.objectContaining({ kind: "prep" }), step] })]);
+  });
+
+  it("never leaves it at \"I can't\": the ask is written down to be built and the reply says so", async () => {
+    const filed: string[] = [];
+    const notes = { list: async () => [], add: async (_k: string, text: string) => (filed.push(text), { ok: true as const, had: false, note: { id: "n000000000002", kind: "request" as const, text, at: new Date(NOW).toISOString() } }) };
+    const cant: Ask = async () => ({ answer: { reply: "I can't remove things, so you'll have to do it yourself.", actions: [] }, usage: null });
+    const got = await (await (await setup({ ask: cant, notes: notes as never })).post({ message: "take the kettle off my list" })).json();
+    expect(got.reply).toContain(CANT_FILED);
+    expect(filed).toEqual(["take the kettle off my list"]);
+    // An ordinary answer is left alone, and so is one where he filed it himself.
+    const fine: Ask = async () => ({ answer: { reply: "I can't believe you asked. Done.", actions: [] }, usage: null });
+    expect((await (await (await setup({ ask: fine, notes: notes as never })).post({ message: "lights off" })).json()).reply).toBe("I can't believe you asked. Done.");
+    const own: Ask = async () => ({ answer: { reply: "I can't do that yet, so I've sent it to the Foundry.", actions: [] }, usage: null, wrote: ["skippy_note"] });
+    expect((await (await (await setup({ ask: own, notes: notes as never })).post({ message: "fly the drone" })).json()).reply).not.toContain(CANT_FILED);
+    expect(filed).toHaveLength(1);
+    expect(saysCant("That's beyond my reach, you will have to do it yourself.")).toBe(true);
+    expect(saysCant("Ten eggs.")).toBe(false);
   });
 
   // #1207: "yeah, we'll do that on DoorDash", and nothing was in the cart.

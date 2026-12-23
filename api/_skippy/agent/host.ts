@@ -31,6 +31,12 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
     },
     memory: blob ? new BlobMemory(blob, skipTerms) : null,
     notes: blob ? new SkippyNotes(blob, skipTerms) : null,
+    listRemove: blob
+      ? async (list, items) => {
+          const { listOf } = await import("../../_haven/list.js");
+          return listOf(blob, list).removeByName(items, Date.now());
+        }
+      : null,
     calendar: blob
       ? {
           read: async (from, to) => (await import("../../_haven/google/live.js")).calendarFor(env).read(from, to),

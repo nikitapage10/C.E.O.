@@ -42,6 +42,20 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "read",
   },
   {
+    name: "list_remove",
+    room: "today",
+    title: "Took it off the list",
+    description:
+      "Take things off one of his lists when he asks (\"take the rain jacket off my Amazon list\", \"remove milk from the groceries\", \"I already bought the charger\"): list \"buy\" is Things to buy (his Amazon list), \"kitchen\" is the grocery list. Items in plain words; close matches are found. The closet's wish list has its own tool (closet_wish). He can put one back from the list for ten minutes.",
+    input: {
+      type: "object",
+      properties: { list: { type: "string", enum: ["buy", "kitchen"] }, items: { type: "array", items: { type: "string", maxLength: 60 }, maxItems: 12 } },
+      required: ["list", "items"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
     name: "calendar_read",
     room: "today",
     title: "Looked at the calendar",

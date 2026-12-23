@@ -237,6 +237,12 @@ export const foundryIssues = memo(30_000, async () => {
   return { open, shipped };
 });
 
+/** An answer that gives up: "I can't", "you'll have to do it yourself". Not "I can't believe" and the like. */
+const CANT = /\b(?:i (?:can(?:'|\u2019)?t|cannot|can not)(?! (?:believe|wait|help but|imagine|stand|stress|overstate|say (?:i|that)|tell you how|argue|complain|blame))|i(?:'m| am) (?:not able|unable) to|you(?:'ll| will) (?:have|need) to (?:do|remove|delete|change|handle|sort|add|fix) (?:it|that|this|them)? ?(?:yourself|by hand|manually)|do (?:it|that) yourself|not something i can|beyond (?:my|what i can))\b/i;
+export const saysCant = (reply: string): boolean => CANT.test(reply);
+/** What Skippy adds when the chat files the ask for him. */
+export const CANT_FILED = "I've sent that down to the Foundry to be built into me, so next time I will.";
+
 export interface ChatDeps {
   deskKey: string;
   store: AuthStore | null;
@@ -247,7 +253,7 @@ export interface ChatDeps {
   /** Skippy's private memory of Nikita (#646): its core card rides in every turn; the journal keeps the turns. */
   memory?: MemoryStore | null;
   /** The rules Nikita gave Skippy (api/_skippy/agent/notes.ts), in every turn beside the core card. */
-  notes?: Pick<SkippyNotes, "list"> | null;
+  notes?: Pick<SkippyNotes, "list" | "add"> | null;
   /** How each answer came together (api/_skippy/trace.ts), for the Boiler Room's Cortex. */
   traces?: Pick<TraceLog, "add"> | null;
   /** The world's lane (#1124): Gemini with Google Search, when the Function App has its key. */
@@ -670,6 +676,16 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   // in). When his own words asked for it (doordashAddAsk) and no DoorDash tool changed anything this turn, the chat runs
   // doordash_add_to_cart itself, through callTool's words check; its "Added …" line is then the reply. It never prices
   // or places. Not on a Talk call (the add isn't there yet), and never over a read-back or a confirm's outcome.
+  // "I can't" is never the end of it (Nikita, 2026-12-23: he "should never be able to say I can't do that"). When the
+  // answer still says so and Skippy didn't write the ask down himself, the chat does: his own words go on the list to
+  // be built, and the reply says where they went.
+  if (deps.notes && paceId !== "probe" && got.answer && typeof got.answer === "object" && !got.wrote?.includes("skippy_note")) {
+    const a = got.answer as { reply?: unknown };
+    if (typeof a.reply === "string" && saysCant(a.reply)) {
+      const filed = await deps.notes.add("request", plainLine(said.message, 280), deps.now).catch(() => null);
+      if (filed?.ok) got = { ...got, answer: { ...a, reply: `${a.reply.trim()} ${CANT_FILED}` }, did: [...(got.did ?? []), "Sent it to be built"] };
+    }
+  }
   let ddMiss: string | null = null;
   const ddAsk = who && deps.host && surface !== "call" && !who.prepared && who.outcome === undefined && !doordashDid(got.wrote) ? doordashAddAsk(said.message) : null;
   if (who && ddAsk) {

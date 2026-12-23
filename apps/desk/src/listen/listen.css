@@ -292,3 +292,33 @@
     transition: none !important;
   }
 }
+
+/* The plain connect page (/connect): no figure, no motion. */
+.ls--plain {
+  justify-content: center;
+  gap: 28px;
+}
+.ls__plainhead h1 {
+  margin: 0 0 10px;
+  font: 500 30px/1.1 "Jost Variable", system-ui, sans-serif;
+  color: var(--ls);
+}
+.ls__plainhead p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: #cbc3b5;
+}
+.ls__plainbody {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ls--plain .ls__note {
+  text-align: left;
+}
+.ls__plainlink {
+  align-self: center;
+  color: #cbc3b5;
+  font-size: 16px;
+}

@@ -18,6 +18,7 @@ import { BlobTodoStore, type TodoStore } from "../_today/store.js";
 import type { Todo } from "../_today/todos.js";
 import { readJson, updateJson } from "./json.js";
 import { BACK_DAYS, GROUP_NAME, PLANTS, PLANT_GROUPS, PLANT_IDS, dayKey, dayNumber, daysLeft, dueWord, inGroup, isEvery, isPlantId, levelOf, noonOf, readAbsent, readJourneys, repotOf, roundOf, statesOf, type Absent, type Journeys, type PlantEntry, type PlantGroup, type PlantId, type PlantState, type PlantVia, type Tales } from "./plantShape.js";
+import { sunDays } from "./plantLight.js";
 import { keepTale, talesFor } from "./tales.js";
 
 export * from "./plantShape.js";
@@ -158,8 +159,8 @@ export interface PlantView {
   tales: Tales;
 }
 export async function plantView(blob: BlobBackend): Promise<PlantView> {
-  const f = await load(blob);
-  return { plants: statesOf(f.every, f.log), absent: f.absent, journeys: f.journeys, tales: await talesFor(blob, f.absent, f.journeys).catch(() => ({})) };
+  const [f, sun] = await Promise.all([load(blob), sunDays(blob).catch(() => ({}))]);
+  return { plants: statesOf(f.every, f.log, sun), absent: f.absent, journeys: f.journeys, tales: await talesFor(blob, f.absent, f.journeys).catch(() => ({})) };
 }
 
 /** Files a recording of one tale, from the feed key: `{ id, job }` or a finished mix (tales.ts). */
@@ -268,19 +269,33 @@ export function plantWords(view: PlantView, now: number): string {
       if (n === null || p.last === null || p.due === null) return `${who}: no ${did} date yet, every ${p.every} days`;
       const left = g === "humidifier" || level === null ? "" : `, by the calendar about ${Math.round(level * 20) * 5}% of its water left (an estimate, nothing measures it)`;
       const r = repotOf(p), pot = r ? `, in its pot since about ${monthWords(p.potted!)}, so have a look at its roots from ${monthWords(r.look)} in case it wants a bigger one` : "";
-      return `${who}: last ${did} ${dayWords(p.last)}, next ${dayWords(p.due)} (${dueWord(n)})${left}${pot}`;
+      return `${who}: last ${did} ${dayWords(p.last)}, next ${dayWords(p.due)} (${dueWord(n)}${p.why ? `; ${p.why.replace(/\.$/, "")}` : ""})${left}${pot}`;
     });
     return `${GROUP_NAME[g]}. ${lines.join("; ")}.`;
   }).join("\n");
 }
 
-/** Skippy logs a fill for one plant or a whole group; says when the next one is. */
-export async function fillByWord(blob: BlobBackend, which: unknown, now: number): Promise<string | null> {
-  const plants = isPlantId(which) ? [which] : which === "cabinet" || which === "office" ? inGroup(which) : null;
+/** What Nikita told Skippy he did: `ok` when it was logged, and what to say. */
+export type ByWord = { ok: boolean; text: string };
+
+/**
+ * Skippy logs what Nikita says he did: a fill, or with `damp` that the soil was still wet. `which` is one plant, a
+ * group, "all" the pots, or "due" for "I watered the plants": the pots whose day has come. Null for no such plant.
+ */
+export async function fillByWord(blob: BlobBackend, which: unknown, now: number, damp = false): Promise<ByWord | null> {
+  const pots = [...inGroup("cabinet"), ...inGroup("office")];
+  let plants: PlantId[] | null = isPlantId(which) ? [which] : which === "cabinet" || which === "office" ? inGroup(which) : which === "all" ? pots : null;
+  if (which === "due") {
+    const states = (await plantView(blob)).plants;
+    plants = pots.filter((id) => (daysLeft(states.find((p) => p.id === id)!, now) ?? 1) <= 0);
+    if (!plants.length) return { ok: false, text: "No pot was due, so nothing is logged yet. Ask him which: the cabinet, the office or all of them?" };
+  }
   if (!plants) return null;
-  const got = await fillPlants(blob, plants, "skippy", now);
+  if (damp && plants.includes("humidifier")) return { ok: false, text: "The humidifier has no soil to be damp. Nothing is logged." };
+  const got = damp ? await waitPlants(blob, plants, now) : await fillPlants(blob, plants, "skippy", now);
   if (!got.ok) return null;
   await syncPlants(blob, now).catch(() => undefined);
-  const next = Math.min(...(await plantView(blob)).plants.filter((p) => plants.includes(p.id) && p.due !== null).map((p) => p.due!));
-  return `Logged ${which === "humidifier" ? "fresh water for the humidifier" : `a fill for ${names(plants)}`}. Next is ${dayWords(next)}.`;
+  const next = dayWords(Math.min(...(await plantView(blob)).plants.filter((p) => plants.includes(p.id) && p.due !== null).map((p) => p.due!)));
+  if (damp) return { ok: true, text: `Noted, ${names(plants)} still damp. I'll ask again ${next}, and give that pot longer from now on.` };
+  return { ok: true, text: `Logged ${which === "humidifier" ? "fresh water for the humidifier" : `a fill for ${names(plants)}`}. Next is ${next}.` };
 }

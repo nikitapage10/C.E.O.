@@ -24,12 +24,16 @@ export function LookPic({ pieces, src }: { pieces: ClosetItem[]; src: Src }) {
 const say = (day: string, opts: Intl.DateTimeFormatOptions) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", opts);
 const waits = (n: number | null) => (n === null ? "Never worn" : n > 59 ? `${Math.round(n / 30)} months ago` : `${n} days ago`);
 
-export function ClosetWorn({ items, src, today, onWear, onOpen }: { items: ClosetItem[]; src: Src; today: string; onWear: (ids: string[], undo: boolean, day: string) => Promise<void>; onOpen: (id: string) => void }) {
+export function ClosetWorn({ items, src, today, laid, onWear, onWash, onOpen }: { items: ClosetItem[]; src: Src; today: string; /** Outfits laid out for a day ahead. */ laid: Look[]; onWear: (ids: string[], undo: boolean, day: string) => Promise<void>; onWash: (ids: string[], on: boolean) => Promise<void>; onOpen: (id: string) => void }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState(false);
   const sum = useMemo(() => wearSum(items, today), [items, today]);
   const worn = wornOn(items, day);
+  const washing = items.filter((i) => i.wash);
+  /** A coat, shoes or a belt isn't washed after a wear. */
+  const toWash = worn.filter((i) => !i.wash && ["top", "bottom", "dress"].includes(i.category)).map((i) => i.id);
+  const plan = (d: string) => (d > today ? (laid.find((l) => l.day === d)?.items ?? []).flatMap((id) => items.filter((i) => i.id === id)) : []);
   const all = useMemo(() => items.toSorted((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category)), [items]);
   const row = (i: ClosetItem, note: string) => (
     <li key={i.id}>
@@ -62,9 +66,10 @@ export function ClosetWorn({ items, src, today, onWear, onOpen }: { items: Close
             .flat()
             .map((d, i) => {
               if (!d) return <span key={i} />;
-              const had = wornOn(items, d);
+              const next = plan(d);
+              const had = next.length ? next : wornOn(items, d);
               return (
-                <button key={d} type="button" disabled={d > today} aria-pressed={d === day} aria-label={`${say(d, { month: "long", day: "numeric" })}, ${had.length ? `${had.length} worn` : "nothing logged"}`} onClick={() => (setDay(d), setAdding(false))}>
+                <button key={d} type="button" disabled={d > today} aria-pressed={d === day} aria-label={`${say(d, { month: "long", day: "numeric" })}, ${next.length ? "laid out" : had.length ? `${had.length} worn` : "nothing logged"}`} onClick={() => (setDay(d), setAdding(false))}>
                   <i>{Number(d.slice(8))}</i>
                   {had.length > 0 && <LookPic pieces={had} src={src} />}
                 </button>
@@ -87,8 +92,31 @@ export function ClosetWorn({ items, src, today, onWear, onOpen }: { items: Close
         <button type="button" className="cl-btn" onClick={() => setAdding(!adding)}>
           {adding ? "Done" : worn.length ? "Change" : "Add what you wore"}
         </button>
+        {!adding && toWash.length > 0 && (
+          <button type="button" className="cl-btn is-quiet" onClick={() => void onWash(toWash, true)}>
+            Put in the wash
+          </button>
+        )}
       </div>
       <div className="cw-sums">
+        {washing.length > 0 && (
+          <div>
+            <h4>In the wash</h4>
+            <p className="cw-note">Kept off your outfits until they're clean.</p>
+            <ul className="cw-pieces">
+              {washing.map((i) => (
+                <li key={i.id}>
+                  <button type="button" aria-label={`${i.name} is clean`} onClick={() => void onWash([i.id], false)}>
+                    <img src={src(i)} alt="" loading="lazy" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="cl-btn" onClick={() => void onWash(washing.map((i) => i.id), false)}>
+              All clean
+            </button>
+          </div>
+        )}
         <div>
           <h4>
             {sum.used} of {items.length}

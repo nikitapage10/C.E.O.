@@ -31,6 +31,32 @@ export function clearedText(p: ShelfPackage, now: number): string {
   return `Picked up ${whenText(c.at, now)}`;
 }
 
+const DAY = 86_400_000;
+/** The past packages by the week they came, newest first. A week starts on Sunday. */
+export function weeksOf(had: readonly ShelfPackage[], now: number): { name: string; packages: ShelfPackage[] }[] {
+  const start = (at: number) => {
+    const d = new Date(at);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime();
+  };
+  const out: { at: number; name: string; packages: ShelfPackage[] }[] = [];
+  for (const p of [...had].sort((a, b) => b.deliveredAt - a.deliveredAt)) {
+    const at = start(p.deliveredAt);
+    // Rounded: a week with a clock change in it is an hour off seven days.
+    const ago = Math.round((start(now) - at) / (7 * DAY));
+    const last = out.at(-1);
+    if (last?.at === at) last.packages.push(p);
+    else out.push({ at, name: ago <= 0 ? "This week" : ago === 1 ? "Last week" : `Week of ${date.format(at)}`, packages: [p] });
+  }
+  return out.map(({ name, packages }) => ({ name, packages }));
+}
+
+/** Who brought them, most first: "Amazon 14, USPS 6, UPS 2". */
+export function carriersText(had: readonly ShelfPackage[]): string {
+  const n = new Map<string, number>();
+  for (const p of had) n.set(p.carrier || "Other", (n.get(p.carrier || "Other") ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} ${k}`).join(", ");
+}
+
 /** What the page can say about pickups, in one line. */
 export function accountLine(v: ShelfView, now: number): string {
   const a = v.account;
@@ -51,8 +77,17 @@ export function Barcode({ code }: { code: string }) {
   );
 }
 
-/** The whole screen as the pass: white, the barcode as wide as the phone, kept awake while it is up. */
-export function Kiosk({ p, busy, onGot, onClose }: { p: ShelfPackage; busy: boolean; onGot: () => void; onClose: () => void }) {
+/**
+ * The whole screen as the pass: white, the barcode as wide as the phone, kept awake while it is up. `all` are the codes for
+ * this kiosk: a swipe or Next brings another up, and Got it goes on to the next by itself.
+ */
+export function Kiosk({ p, all, busy, note, onShow, onGot, onClose }: { p: ShelfPackage; all: readonly ShelfPackage[]; busy: boolean; note: string | null; onShow: (p: ShelfPackage) => void; onGot: () => void; onClose: () => void }) {
+  const at = all.indexOf(p);
+  const step = (by: number) => {
+    const to = all[(at + by + all.length) % all.length];
+    if (to && to !== p) onShow(to);
+  };
+  const from = useRef<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
@@ -75,7 +110,11 @@ export function Kiosk({ p, busy, onGot, onClose }: { p: ShelfPackage; busy: bool
     };
   }, [onClose]);
   return (
-    <div className="pk-kiosk" role="dialog" aria-modal="true" aria-label="Pickup code" ref={box}>
+    <div className="pk-kiosk" role="dialog" aria-modal="true" aria-label="Pickup code" ref={box} onTouchStart={(e) => void (from.current = e.touches.length === 1 ? e.touches[0]!.clientX : null)} onTouchEnd={(e) => {
+      const by = e.changedTouches[0]!.clientX - (from.current ?? e.changedTouches[0]!.clientX);
+      from.current = null;
+      if (Math.abs(by) > 60) step(by < 0 ? 1 : -1);
+    }}>
       <button type="button" className="pk-x" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 5l14 14M19 5L5 19" />
@@ -85,14 +124,31 @@ export function Kiosk({ p, busy, onGot, onClose }: { p: ShelfPackage; busy: bool
         <Private>{spotOf(p)}</Private>
         <span>{atKiosk(p)}</span>
       </p>
-      <Private as="div" block className="pk-kCode">
+      {all.length > 1 && (
+        <p className="pk-kOf" aria-live="polite">
+          {at + 1} of {all.length} at this kiosk
+        </p>
+      )}
+      <Private as="div" block className="pk-kCode" key={p.id}>
         <Barcode code={p.code ?? ""} />
         <strong>{spaced(p.code ?? "")}</strong>
       </Private>
       <p className="pk-kHint">Tap or scan it at the locker screen.</p>
-      <button type="button" className="pk-btn is-dark" disabled={busy} onClick={onGot}>
-        Got it
-      </button>
+      {note && (
+        <p className="pk-kHint" role="status">
+          {note}
+        </p>
+      )}
+      <div className="pk-kActs">
+        <button type="button" className="pk-btn is-dark" disabled={busy} onClick={onGot}>
+          Got it
+        </button>
+        {all.length > 1 && (
+          <button type="button" className="pk-btn is-line" onClick={() => step(1)}>
+            Next code
+          </button>
+        )}
+      </div>
     </div>
   );
 }

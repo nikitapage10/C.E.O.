@@ -5,11 +5,11 @@ import type { Agent } from "../../data/agents.ts";
 import type { RoomSection } from "../../data/rooms.ts";
 import type { SecurityFeed } from "../../../../api/security-feed.ts";
 import type { UsageSpan } from "../../../../api/_usage/aggregate.ts";
-import { budgetsLeft, capTone, columns, credits, inDays, lasts, leftOf, nextAt, PROVIDER_NAME, sayClaudeWeek, shortDay, SPAN_NAMES, spanWords, studioNote, usd, type UsageState } from "../../data/tokenomics.ts";
+import { budgetsLeft, capTone, columns, credits, inDays, lasts, leftOf, monthBefore, nextAt, paceOf, paceWords, PROVIDER_NAME, sayClaudeWeek, shortDay, SPAN_NAMES, spanWords, studioNote, usd, type Pace, type UsageState } from "../../data/tokenomics.ts";
 import { complianceScore, FLOOR, governanceScore, securityScore } from "../../data/posture.ts";
 import { ControlDesk } from "./ControlDesk.tsx";
 import { ResonateGraph, type RLink } from "./Resonate.tsx";
-import { Al, ago, Capsule, Dash, DayBars, Donut, Dots, Fig, HBars, HeroRow, Kpi, Legend, Meter, PAL, Pill, Pnl, RED, Rings, Row2, Row3, Seg, Table, Ticks } from "./ui.tsx";
+import { Al, ago, Burn, Capsule, Dash, DayBars, Donut, Dots, Fig, HBars, HeroRow, Kpi, Legend, Meter, PAL, Pill, Pnl, RED, Rings, Row2, Row3, Seg, Table, Ticks, tip, useCount } from "./ui.tsx";
 
 /**
  * The five inner pages of Boiler Room 2.0 (#1341), on live numbers only: the threat model, the security feed, the
@@ -400,10 +400,11 @@ export function ControlsDash({ sections, links, now }: { sections: RoomSection[]
 
 /* ================================ TOKENOMICS ================================ */
 const PROV_COL: Record<string, string> = { anthropic: PAL.gold, google: PAL.sky, openai: PAL.mint };
+const WEEK = 7 * 86_400_000;
 /** Day, week, month or all time: what every figure on the page covers. */
 function SpanSwitch({ span, onSpan }: { span: UsageSpan; onSpan: (s: UsageSpan) => void }) {
   return (
-    <div className="spsw" role="group" aria-label="Time span">
+    <div className="spsw" role="group" aria-label="Time span" style={{ "--i": SPAN_NAMES.findIndex(([id]) => id === span) } as CSSProperties}>
       {SPAN_NAMES.map(([id, name]) => (
         <button key={id} type="button" aria-pressed={span === id} onClick={() => onSpan(id)}>
           {name}
@@ -413,23 +414,29 @@ function SpanSwitch({ span, onSpan }: { span: UsageSpan; onSpan: (s: UsageSpan) 
   );
 }
 
-/** One plan or budget: what is left, large, with its bar, its reset and one plain sentence. */
-function LeftCard({ name, big, unit, pct, tone, line, reset, note, c, children }: { name: string; big: string; unit: string; pct: number | null; tone: "ok" | "warn" | "over"; line: string; reset: string; note?: string; c: string; children?: ReactNode }) {
+/** One plan or budget: what is left, large, with a bar, whether it lasts and when it resets. The rest folds away. */
+function LeftCard({ name, pre, unit, pct, tone, pace, says, line, reset, note, c, open, children }: { name: string; pre?: string; unit: string; pct: number | null; tone: "ok" | "warn" | "over"; pace: Pace | null; says?: string; line: string; reset: string; note?: string; c: string; open?: boolean; children?: ReactNode }) {
+  const shown = Math.round(useCount(pct ?? 0));
   const col = tone === "over" ? RED : tone === "warn" ? PAL.amber : c;
   return (
     <section className="cd lft" style={{ "--a": c, "--c": col } as CSSProperties}>
       <h3>{name}</h3>
       <div className="lfv">
-        {big}
-        <small>{unit}</small>
+        {pct === null ? "–" : `${shown}%`}
+        <small>{pct !== null && pre ? `${unit}, ${pre}` : unit}</small>
       </div>
       <div className="lfb" role="img" aria-label={pct === null ? "Not known" : `${Math.round(pct)}% left`}>
-        <b style={{ width: `${pct ?? 0}%` }} />
+        <span><b style={{ width: `${pct ?? 0}%` }} /></span>
+        {pct !== null && pace ? <i style={{ left: `${pace.even}%` }} {...tip({ t: "An even pace", foot: `${Math.round(pace.even)}% of the time is left. A bar past this mark lasts.` })} /> : null}
       </div>
-      <p>{line}</p>
+      {says ? <p className={`lfs ${pace?.out ? "out" : ""}`}>{says}</p> : null}
       <p className="lfr">{reset}</p>
-      {note ? <p className="lfn">{note}</p> : null}
-      {children}
+      <details className="lfd" open={open}>
+        <summary>More</summary>
+        <p>{line}</p>
+        {note ? <p className="lfn">{note}</p> : null}
+        {children}
+      </details>
     </section>
   );
 }
@@ -448,7 +455,7 @@ function WeekForm({ resetsAt, open, onSaid }: { resetsAt: number | null; open: b
   const ok = used.trim() !== "" && n >= 0 && n <= 100;
   return (
     <details className="wkf" open={open}>
-      <summary>{open ? "Tell the Desk where you are" : "Update it"}</summary>
+      <summary>{open ? "Tell the Desk where you are" : "Type in a newer number"}</summary>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -507,7 +514,6 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
   const turns = new Date(`${r.to}T00:00:00Z`).toLocaleTimeString("en-US", { hour: "numeric" });
   const chart = r.days > 62 ? "each week" : "each day";
   const unseen = r.truth.filter((t) => (t.gap ?? 0) > 0.005).map((t) => [`${PROVIDER_NAME[t.provider]}, only on its bill`, t.gap ?? 0, PROV_COL[t.provider] ?? PAL.gold, "spent outside the Desk's and the Studio's own counts"] as [string, number, string, string]);
-  const provs = (["anthropic", "google", "openai"] as const).map((p) => [PROVIDER_NAME[p], r.spent.byProvider[p] ?? 0, PROV_COL[p]] as [string, number, string]);
 
   const week = r.claudeWeek;
   const claudeLeft = week?.left ?? null;
@@ -519,6 +525,13 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
   const known = [["Claude", claudeLeft], ["ElevenLabs", elevenPct], [budget.tight?.label ?? "", budget.tight?.cap ? Math.max(0, 1 - budget.tight.usd / budget.tight.cap) * 100 : null]].filter((x): x is [string, number] => x[1] !== null) as [string, number][];
   const low = known.length ? known.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
   const lowTone = low ? leftOf(low[1]).tone : "ok";
+  const claudePace = week?.resetsAt && week.saidAt && claudeLeft !== null ? paceOf(claudeLeft, week.resetsAt - WEEK, week.resetsAt, week.state === "said" ? week.saidAt : r.now, r.now) : null;
+  const elevenReset = plan?.resetAt ? Date.parse(plan.resetAt) : null;
+  const elevenPace = elevenReset && elevenPct !== null ? paceOf(elevenPct, monthBefore(elevenReset), elevenReset, r.now, r.now) : null;
+  const budgetPace = budgetPct !== null ? paceOf(budgetPct, monthBefore(budget.resetsAt), budget.resetsAt, r.now, r.now) : null;
+  const early = claudePace?.out ? "Claude" : elevenPace?.out ? "ElevenLabs" : budgetPace?.out ? "A Desk budget" : null;
+  const bands = (["anthropic", "google", "openai"] as const).filter((p) => (r.spent.byProvider[p] ?? 0) > 0);
+  const dayName = (at: number) => new Date(at).toLocaleDateString("en-US", { weekday: "long" });
   const day = (at: number) => new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   const utcDay = (at: number) => shortDay(new Date(at).toISOString().slice(0, 10));
   return (
@@ -526,8 +539,8 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
       name="Tokenomics"
       accent={PAL.gold}
       h="AI usage."
-      em={!low ? "Nothing read yet." : lowTone === "over" ? `${low[0]} is used up.` : lowTone === "warn" ? `${low[0]} is running low.` : claudeLeft === null ? "Claude's week isn't known yet." : "Nothing is running low."}
-      emTone={lowTone === "over" ? RED : lowTone === "warn" ? PAL.amber : PAL.gold}
+      em={!low ? "Nothing read yet." : lowTone === "over" ? `${low[0]} is used up.` : lowTone === "warn" ? `${low[0]} is running low.` : early ? `${early} is on pace to run out early.` : claudeLeft === null ? "Claude's week isn't known yet." : "Everything lasts."}
+      emTone={lowTone === "over" ? RED : lowTone === "warn" || early ? PAL.amber : PAL.gold}
       sub="What you have left on each plan, then what you've used."
       kpis={[]}
     >
@@ -535,7 +548,10 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
         <LeftCard
           name="Claude, this week"
           c={PAL.coral}
-          big={claudeLeft === null ? "–" : `${week?.state === "estimate" ? "about " : ""}${claudeLeft}%`}
+          pre={week?.state === "estimate" ? "estimated" : undefined}
+          pace={claudePace}
+          says={claudePace && week?.resetsAt ? paceWords(claudePace, claudeLeft ?? 0, week.resetsAt, r.now) : undefined}
+          open={claudeLeft === null}
           unit={claudeLeft === null ? "not known yet" : "left"}
           pct={claudeLeft}
           tone={claudeLeft === null ? "ok" : leftOf(claudeLeft).tone}
@@ -548,7 +564,8 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
         <LeftCard
           name="ElevenLabs, this month's plan"
           c={PAL.violet}
-          big={elevenPct === null ? "–" : `${Math.round(elevenPct)}%`}
+          pace={elevenPace}
+          says={elevenPace && elevenReset ? paceWords(elevenPace, elevenPct ?? 0, elevenReset, r.now) : undefined}
           unit={elevenPct === null ? "no answer yet" : "left"}
           pct={elevenPct}
           tone={elevenPct === null ? "ok" : leftOf(elevenPct).tone}
@@ -559,44 +576,54 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
         <LeftCard
           name="The Desk's AI budgets, this month"
           c={PAL.gold}
-          big={budgetPct === null ? "–" : `${Math.round(budgetPct)}%`}
+          pace={budgetPace}
+          says={budgetPace ? paceWords(budgetPace, budgetPct ?? 0, budget.resetsAt, r.now) : undefined}
           unit="left"
           pct={budgetPct}
           tone={budget.tight ? (capTone(budget.tight.usd, budget.tight.cap) === "ok" ? "ok" : capTone(budget.tight.usd, budget.tight.cap)) : "ok"}
           line={`${money(budget.left)} left of ${money(budget.cap)}, about ${money(budget.perWeek)} a week.`}
           reset={`Resets ${utcDay(budget.resetsAt)}, ${inDays(budget.resetsAt, r.now)}`}
-          note={budget.tight ? `These are limits you set for Skippy, email and the rest. Closest to its limit: ${budget.tight.label}, ${Math.round((budget.tight.cap ? budget.tight.usd / budget.tight.cap : 0) * 100)}% used.` : undefined}
+          note={budget.tight ? `These are limits you set for Skippy, email and the rest.${budget.tight.usd > 0 ? ` Closest to its limit: ${budget.tight.label}, ${Math.round((budget.tight.cap ? budget.tight.usd / budget.tight.cap : 0) * 100)}% used.` : ""}` : undefined}
         />
       </div>
-      <header className="usd2">
+      {week?.resetsAt && week.readings.length ? (
+        <Pnl title="Claude's week" sub={`percent left, ${dayName(week.resetsAt - WEEK)} to ${dayName(week.resetsAt)}`} a={PAL.coral}>
+          <Burn start={week.resetsAt - WEEK} end={week.resetsAt} now={r.now} points={week.readings.map((x) => ({ at: x.at, left: 100 - x.used }))} out={claudePace?.out ?? null} c={PAL.coral} />
+          <div className="lgd bky">
+            <span><i className="k1" />Each reading</span>
+            <span><i className="k2" />If the pace holds</span>
+            <span><i className="k3" />An even pace</span>
+          </div>
+        </Pnl>
+      ) : null}
+      <header className="usd2" aria-busy={r.span !== null && r.span !== span}>
         <div>
           <h2>What you&apos;ve used</h2>
           <p>{when.charAt(0).toUpperCase() + when.slice(1)}{r.span === "day" ? `. A day here starts at ${turns}.` : ""}</p>
         </div>
         <SpanSwitch span={span} onSpan={onSpan} />
       </header>
-      <div className="kgrid" style={{ "--n": 3 } as CSSProperties}>
+      <div key={`k${r.span}`} className="kgrid tkk" style={{ "--n": 3 } as CSSProperties}>
         <Kpi i={0} label="Paid by the call" value={money(r.spent.usd)} sub={r.span === "month" ? `real money; on pace for ${money(r.month.projected)}` : "real money, mostly OpenAI images"} />
         <Kpi i={3} label="Claude threads" value={r.claude ? money(r.claude.usd) : "–"} sub={r.claude ? `${r.claude.undated ? "at least, " : ""}at list price; your Max plan covers it` : "no reading yet"} c={PAL.coral} />
         <Kpi i={4} label="ElevenLabs" value={r.eleven ? credits(r.eleven.total) : "–"} sub={r.eleven ? "credits, covered by your plan" : "no reading yet"} c={PAL.violet} />
       </div>
-      <Row2>
-        <Pnl title={r.days > 62 ? "Money by week" : "Money by day"} sub={`dollars by provider, ${when}`} a={PAL.gold} cls="grow">
-        <DayBars days={columns(r.byDay.map((d) => ({ day: d.day, parts: (["anthropic", "google", "openai"] as const).map((p) => d.usd[p]) })))} bands={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} fmt={(n) => (showcase ? "" : usd(n))} />
-        <Legend items={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} />
-      </Pnl>
-        <Pnl title="Who billed it" sub={when} a={PAL.gold} cls="side2">
-          <Donut parts={provs} center={money(r.spent.usd)} sub={r.span === "month" ? "this month" : r.span === "week" ? "7 days" : r.span === "all" ? "all time" : "today"} fmt={money} />
-        </Pnl>
-      </Row2>
-      <Row2 cls="even">
-        <Pnl title="Claude threads" sub={`${when}, at list price; your Max plan covers them`} a={PAL.coral} cls="grow">
-          {r.claude?.top.length ? <HBars items={r.claude.top.slice(0, 8).map((t, k) => [showcase ? `Thread ${k + 1}` : t.title, t.usd, PAL.coral, `${shortDay(t.created.slice(0, 10))} to ${shortDay(t.last.slice(0, 10))} · ${fmtTok(t.tokensOut)} written`])} fmt={money} /> : <p className="rs">{r.claude ? "No thread has a reading in this span yet." : "No reading has come in yet."}</p>}
+      <Row2 key={`m${r.span}`} cls="even">
+        <Pnl title={r.days > 62 ? "Money by week" : "Money by day"} sub={`real dollars, ${when}`} a={PAL.gold} cls="grow">
+          {bands.length ? (
+            <>
+              <DayBars days={columns(r.byDay.map((d) => ({ day: d.day, parts: bands.map((p) => d.usd[p]) })))} bands={bands.map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} fmt={(n) => (showcase ? "" : usd(n))} axis={(n) => (showcase ? "" : n === 0 || n >= 1 ? `$${Number(n.toFixed(1)).toLocaleString("en-US")}` : usd(n))} />
+              <Legend items={bands.map((p) => [PROV_COL[p] ?? PAL.gold, `${PROVIDER_NAME[p]} ${money(r.spent.byProvider[p])}`] as [string, string])} />
+            </>
+          ) : <p className="rs">Nothing was paid by the call {when}.</p>}
         </Pnl>
         <Pnl title="ElevenLabs credits" sub={`credits ${chart}, ${when}`} a={PAL.violet} cls="grow">
           {r.eleven && r.eleven.total > 0 ? <DayBars days={columns(r.eleven.byDay.map((d) => ({ day: d.day, parts: [d.credits] })))} bands={[[PAL.violet, "Credits"]]} fmt={credits} /> : <p className="rs">{r.eleven?.permission ? "The ElevenLabs key isn't allowed to read usage. Turn on its usage permission at ElevenLabs and the days fill in." : r.eleven?.state === "refused" ? "ElevenLabs didn't share its daily usage last time." : r.eleven ? "No credits spent in this span." : "No reading has come in yet."}</p>}
         </Pnl>
       </Row2>
+      <Pnl key={`t${r.span}`} title="Claude threads" sub={`the biggest, ${when}, at list price`} a={PAL.coral} cls="tkt">
+        {r.claude?.top.length ? <HBars items={r.claude.top.slice(0, 10).map((t, k) => [showcase ? `Thread ${k + 1}` : t.title, t.usd, PAL.coral, `${shortDay(t.created.slice(0, 10))} to ${shortDay(t.last.slice(0, 10))} · ${fmtTok(t.tokensOut)} written`])} fmt={money} /> : <p className="rs">{r.claude ? "No thread has a reading in this span yet." : "No reading has come in yet."}</p>}
+      </Pnl>
       <More label="All the details">
         <div className="body">
           <Row2>

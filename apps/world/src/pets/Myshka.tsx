@@ -37,12 +37,14 @@ export function Myshka({ drive }: { drive: RefObject<PetDrive> }) {
   useFrame((_, dt) => {
     const d = drive.current;
     if (!d || !holder.current) return;
+    // How fast he goes is read from the time that really passed; only his pose is kept from leaping after a slow frame.
+    const real = dt;
     dt = Math.min(dt, 0.1);
     holder.current.getWorldPosition(here);
     const moved = last.current ? here.distanceTo(last.current) : 0;
     (last.current ??= new Vector3()).copy(here);
     // A jump (crossing rooms on the stream) isn't walking. Smooth the reading so the gait doesn't flicker.
-    const raw = dt > 0 && moved < 1 ? moved / dt / scale : 0;
+    const raw = real > 0 && moved < 1 ? moved / real / scale : 0;
     speed.current += (raw - speed.current) * (1 - Math.exp(-dt * 10));
     rig.update(d.mode, d.t, dt, speed.current);
   });

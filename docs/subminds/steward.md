@@ -39,7 +39,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.
   The closet has no bar of its own at the top: on a phone one button in the bottom corner opens the views, on a desktop
   they are a list down the left side. A garment is one closed 3D skin; it fades in and never breaks up into threads or
-  dots (Nikita, 2026-12-23: bad shoulders, hard edges).
+  dots (Nikita, 2026-12-23: bad shoulders, hard edges). The 3D stops drawing about ten seconds
+  after the last touch, so anything that changes the stage must call `wake()`. A piece in the wash stays off outfits;
+  an outfit laid out for a day comes first on that day, on the page and from Skippy (`closetTalk.ts`).
 - **The plants** (`/haven/plants`, #1352): the cabinet and the office pair in 3D, drawn in code. Nothing measures a pot, so
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts
@@ -56,6 +58,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   and living roots on the plinth. The plant houses are organic and their own: no Syntherion, Great Houses or Tide in them
   (Nikita, 2026-12-23). A new plant needs a house, arms, regalia and a seat. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
   (Nikita, 2026-12-23): its tank level can't be read, so don't promise it.
+  The page must ask nothing of Nikita (2026-12-23: "the whole goal is to automate as much of that as possible"; he has no time for a checkup,
+  a photo journal, a light check or a sitter link, so don't build chores like those). Dates adjust themselves and say why (`plantPace.ts`), near days become one trip,
+  and Skippy logs what he says he did. A camera is the one idea he liked, "something simple": one still a day, a nudge only for a change that lasts two days
+  (`plantCam.ts`), and it never claims to see whether a plant is dry.
 - **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
   with black locks, standing in the building's lobby (`packageLobby.ts`: charcoal panels, patterned paper, oak parquet, pressed tin,
   wire globes, plants; plain white walls were "lame and boring"). Kiosk A is the big bank, Kiosk B a shorter one round the corner, the package room a little
@@ -65,8 +71,12 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   parcel account is read twice a day at most, plus once when it settles a question (Nikita: a "low pull").
   Each waiting parcel comes out of
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
-  the drawing, never in the stored plan. On a phone the page opens on a light locker and parcel (`Parcel.tsx`, no three.js) and
-  loads the 3D only for "See the lobby": he likes the animation, it took too long to load (2026-12-23). **Never say a package is still there without proof:** a
+  the drawing, never in the stored plan. On a phone, and in the light version, the page opens on
+  pictures of the 3D scene with one CSS door and parcel (`Parcel.tsx`, no three.js) and loads the 3D only for "See the lobby", which fades in
+  over the picture from the same view: he likes the animation, it took too long to load (2026-12-23). So a change to the scene's look
+  or its phone view means `node scripts/package-stills.mjs`, and one to a drawn surface (`packageSheets.ts`) `node scripts/haven-surfaces.mjs pk-`.
+  `join` makes one mesh a material of everything still (356 draws to 83), a frame where nothing moved isn't drawn, and the open locker's
+  light is one that is always there: a light more or less, or a shadow type three.js has dropped, compiles every shader twice. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
 - **Monkey Bars** (#1379, `/train`): the workout app, plain modules in `apps/world/public/train/` with its own look, on purpose
   outside the Desk's bundle so a guest's phone loads only it. The workout two people share is one place in time kept by the server
@@ -77,8 +87,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
   lamp-lit niches trimmed in brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
-  at his real speed: never slid, never turned on the spot. His gaits are worked out on his own
-  skeleton (`myshkaPose.ts`): never go back to a walk baked from another cat's rig, which folded his legs back under him (Nikita, twice). The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
+  at his real speed: never slid, never turned on the spot. His walk, run and washing are real cat
+  clips played exactly as baked (`myshkaPose.ts`): Nikita liked the October ones best. A "head up, chest in" correction on top of them pushed his
+  chest out, and a walk worked out from scratch was worse (2026-12-23). Show him a clip before any other walk goes live. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
   pet machines are drawn black, a guess he can change. A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".
@@ -167,7 +178,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   log, and `syncPlants`, which keeps Today's to-dos in step), `rooms/haven/web/plantScene.ts` (the 3D), `PlantsTab.tsx`.
 - Packages: `api/_haven/packageShape.ts` (the rules, shared with the browser), `packageMail.ts` (reading the notices),
   `parcelAccount.ts` (Parcel Pending's unofficial API, reads only), `packages.ts` (store, pings, endpoint);
-  `rooms/haven/web/packageScene.ts` (the 3D), `PackagesTab.tsx`, `barcode.ts` (Code 128 C from the digits).
+  `rooms/haven/web/packageScene.ts` (the 3D), `packageSheets.ts` (its surfaces), `PackagesTab.tsx`, `packageParts.tsx` (the pass, the weeks), `barcode.ts` (Code 128 C from the digits).
 - The cat's machines and the vacuum: `rooms/haven/web/machines/` (the 3D devices), `petBooths.ts`, `petStage.ts`, `catWalk.ts`, `sheen.ts` and
   `PetsPage.tsx` (Pets), `floorPlace.ts`, `floorStage.ts`, `maquette.ts`,
   `lidar.ts` and `HallPage.tsx` (Hall), `sheetfull.css` (both pages' frame).

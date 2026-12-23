@@ -2717,8 +2717,9 @@
     mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
     transition: opacity 0.35s ease;
   }
-  [data-room="haven"] .hv-labs {
-    opacity: 0.4;
+  /* The house's labels wait for Explore the house: under the controls they only read as smudges. */
+  [data-room="haven"]:not([data-explore]) .hv-labs {
+    opacity: 0;
   }
   [data-room="haven"] .hv-head {
     max-width: none;
@@ -2782,6 +2783,13 @@
   }
   [data-room="haven"][data-explore] .hv-head {
     pointer-events: none;
+  }
+  /* On so small a house the devices' tags covered each other and the rooms' names, which already say what needs doing: a dot each. */
+  [data-room="haven"] .hv-dev.has-tag span {
+    display: none;
+  }
+  [data-room="haven"] .hv-lab b {
+    color: rgba(236, 223, 203, 0.85);
   }
   /* The threads' overlay canvas sits over the house: the engine's live-scene rule (phone.css) would make it take the
      touch, so a drag never reached the house (#1051). It stays see-through to the finger. */

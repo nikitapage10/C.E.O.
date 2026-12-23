@@ -15,6 +15,7 @@ import {
   type Gap,
   type HomeWeather,
   type ItemPatch,
+  type Look,
   type Occasion,
   type PackList,
   type Season,
@@ -77,6 +78,13 @@ export interface ShopProps {
   wearing: boolean;
   swap: (id: string) => void;
   saved: Saved;
+  /** Dressing for tomorrow rather than today. */
+  ahead: boolean;
+  setAhead: (on: boolean) => void;
+  layOut: () => Promise<void>;
+  isLaid: boolean;
+  laid: Look[];
+  wash: (ids: string[], on: boolean) => Promise<void>;
   trip: Trip;
   setTrip: Dispatch<SetStateAction<Trip>>;
   forecast: TripWeather | "wait" | "none" | null;
@@ -103,6 +111,7 @@ function morph(change: () => void) {
 }
 
 const wornLine = (i: ClosetItem, today: string) => {
+  if (i.wash) return "In the wash";
   const last = i.worn[i.worn.length - 1];
   if (!last) return "Not worn yet";
   return last === today ? "Worn today" : `Last worn ${new Date(`${last}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
@@ -206,6 +215,9 @@ function Piece(p: ShopProps & { item: ClosetItem; onOpen: (id: string | null) =>
         </p>
         <button type="button" className="sh-btn is-pri" onClick={() => void p.wear([item.id], worn)}>
           {worn ? "Worn today. Undo" : "Wear today"}
+        </button>
+        <button type="button" className="sh-link" onClick={() => void p.wash([item.id], !item.wash)}>
+          {item.wash ? "It's clean" : "Put in the wash"}
         </button>
         <dl>
           <dt>Warmth</dt>
@@ -407,7 +419,11 @@ export function ClosetShop(p: ShopProps) {
   const browsing = view === "rail" && !openItem;
   const front = browsing && cat === "all" && !find && !season && !family;
 
-  const wearIt = (
+  const wearIt = p.ahead ? (
+    <button type="button" className="sh-link" disabled={!pieces.length || p.isLaid} onClick={() => void p.layOut()}>
+      {p.isLaid ? "Laid out for tomorrow" : "Lay it out for tomorrow"}
+    </button>
+  ) : (
     <button type="button" className="sh-link" disabled={!pieces.length || p.wearing} onClick={() => void p.wear(look.ids)}>
       {p.wearing ? "Wearing it today" : "Wear this today"}
     </button>
@@ -568,8 +584,9 @@ export function ClosetShop(p: ShopProps) {
         <section className="sh-look" aria-label="Today's outfit">
           <Outfit pieces={pieces} src={srcOf} onPick={(i) => p.swap(i.id)} label="Swap" />
           <div className="sh-buy">
-            <h3>{p.weather === "wait" ? "Reading the forecast" : sky ? `${Math.round(sky.high)}° in ${sky.place}` : "Today"}</h3>
-            <p className="sh-sub">{sky ? `${sky.sky ? sky.sky.charAt(0) + sky.sky.slice(1).toLowerCase() : "Clear"}, down to ${Math.round(sky.low)}° tonight.` : p.weather === "wait" ? "" : "The forecast didn't answer, so this is for a cool, dry day."}</p>
+            <h3>{p.weather === "wait" ? "Reading the forecast" : sky ? `${Math.round(sky.high)}° in ${sky.place}` : p.ahead ? "Tomorrow" : "Today"}</h3>
+            <p className="sh-sub">{sky ? `${sky.sky ? sky.sky.charAt(0) + sky.sky.slice(1).toLowerCase() : "Clear"}, down to ${Math.round(sky.low)}° ${p.ahead ? "at night" : "tonight"}.` : p.weather === "wait" ? "" : "The forecast didn't answer, so this is for a cool, dry day."}</p>
+            <Chips all={["today", "tomorrow"] as const} names={{ today: "Today", tomorrow: "Tomorrow" }} label="Day" on={(d) => (d === "tomorrow") === p.ahead} onPick={(d) => p.setAhead(d === "tomorrow")} />
             <Chips all={OCCASIONS} names={OCCASION_NAME} label="Occasion" on={(o) => p.occasion === o} onPick={p.onOccasion} />
             <p>{look.why}</p>
             <div className="sh-row">
@@ -598,7 +615,7 @@ export function ClosetShop(p: ShopProps) {
         </section>
       ) : view === "worn" ? (
         <>
-          <ClosetWorn items={items} src={srcOf} today={today} onWear={p.wear} onOpen={open} />
+          <ClosetWorn items={items} src={srcOf} today={today} laid={p.laid} onWear={p.wear} onWash={p.wash} onOpen={open} />
           {p.demo && <p className="sh-foot">Sample clothes and days, until you add yours.</p>}
         </>
       ) : view === "pack" ? (

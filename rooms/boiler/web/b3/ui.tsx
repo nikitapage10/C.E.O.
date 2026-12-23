@@ -42,6 +42,8 @@ export function Dash({ name, accent, h, em, emTone, sub, updated, act, kpis, chi
         c.style.setProperty("--ly", `${(y - r.top).toFixed(1)}px`);
       });
     };
+    // A finger has no hover: a tap shows the tip above it, and the next tap or a scroll puts it away.
+    const touch = (e: PointerEvent) => e.pointerType === "touch";
     const move = (e: PointerEvent) => {
       x = e.clientX;
       y = e.clientY;
@@ -59,10 +61,18 @@ export function Dash({ name, accent, h, em, emTone, sub, updated, act, kpis, chi
         setT(null);
       }
       const w = tp.offsetWidth || 200, hgt = tp.offsetHeight || 80;
-      tp.style.left = `${Math.min(innerWidth - w - 12, x + 16)}px`;
-      tp.style.top = `${Math.max(8, Math.min(innerHeight - hgt - 12, y + 16))}px`;
+      tp.style.left = `${touch(e) ? Math.max(8, Math.min(innerWidth - w - 12, x - w / 2)) : Math.min(innerWidth - w - 12, x + 16)}px`;
+      tp.style.top = `${Math.max(8, Math.min(innerHeight - hgt - 12, touch(e) ? y - hgt - 26 : y + 16))}px`;
     };
-    const leave = () => setT(null);
+    const leave = (e: PointerEvent) => {
+      if (!touch(e)) setT(null);
+    };
+    const down = (e: PointerEvent) => {
+      if (touch(e)) move(e);
+    };
+    const away = () => setT(null);
+    el.addEventListener("pointerdown", down, { passive: true });
+    addEventListener("scroll", away, { passive: true, capture: true });
     el.addEventListener("pointermove", move, { passive: true });
     el.addEventListener("pointerleave", leave);
     // Widening KPIs need their resting width to lay their details out beside them.
@@ -80,6 +90,8 @@ export function Dash({ name, accent, h, em, emTone, sub, updated, act, kpis, chi
     return () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerleave", leave);
+      el.removeEventListener("pointerdown", down);
+      removeEventListener("scroll", away, { capture: true });
       ro.disconnect();
       cancelAnimationFrame(raf);
     };
@@ -531,7 +543,7 @@ export function Al({ c, title, line, right, href }: { c: string; title: string; 
 }
 
 /** Stacked day bars (the ledger's days): each column a day, each band a provider. */
-export function DayBars({ days, bands, fmt, h = 220 }: { days: { label: string; parts: number[] }[]; bands: [string, string][]; fmt: (n: number) => string; h?: number }) {
+export function DayBars({ days, bands, fmt, axis, h = 220 }: { days: { label: string; parts: number[] }[]; bands: [string, string][]; fmt: (n: number) => string; axis?: (n: number) => string; h?: number }) {
   // Drawn at the size it shows, so its labels never stretch or squash.
   const el = useRef<SVGSVGElement>(null);
   const [W, setW] = useState(1000);
@@ -542,24 +554,25 @@ export function DayBars({ days, bands, fmt, h = 220 }: { days: { label: string; 
     return () => ro.disconnect();
   }, []);
   const L = 56, B = 22, T = 10, n = Math.max(1, days.length);
-  const top = Math.max(1e-9, ...days.map((d) => d.parts.reduce((s, x) => s + x, 0))) * 1.12;
+  const step4 = niceStep(Math.max(1e-9, ...days.map((d) => d.parts.reduce((s, x) => s + x, 0))) / 4);
+  const top = step4 * 4 * 1.04;
   const Y = (val: number) => T + (1 - val / top) * (h - T - B);
   const bw = (W - L) / n;
   const step = Math.ceil(n / Math.max(2, Math.min(8, Math.floor((W - L) / 56))));
   return (
     <svg ref={el} className="ch3" viewBox={`0 0 ${W} ${h}`} preserveAspectRatio="none" style={{ height: h }}>
-      {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+      {[0, 1, 2, 3, 4].map((f) => (
         <g key={f}>
-          <line x1={L} x2={W} y1={Y((top / 1.12) * f)} y2={Y((top / 1.12) * f)} className="gl" />
-          <text x={L - 8} y={Y((top / 1.12) * f) + 3} className="ax" textAnchor="end">
-            {fmt((top / 1.12) * f)}
+          <line x1={L} x2={W} y1={Y(step4 * f)} y2={Y(step4 * f)} className="gl" />
+          <text x={L - 8} y={Y(step4 * f) + 3} className="ax" textAnchor="end">
+            {(axis ?? fmt)(step4 * f)}
           </text>
         </g>
       ))}
       {days.map((d, i) => {
         let acc = 0;
         return (
-          <g key={d.label} className="gb" {...tip({ t: d.label, rows: bands.map(([c, nm], k) => [c, nm, fmt(d.parts[k] ?? 0)] as [string, string, string]) })}>
+          <g key={d.label} className="gb" style={{ animationDelay: `${Math.round((i / n) * 420)}ms` }} {...tip({ t: d.label, rows: bands.map(([c, nm], k) => [c, nm, fmt(d.parts[k] ?? 0)] as [string, string, string]) })}>
             {d.parts.map((val, k) => {
               const y1 = Y(acc + val), y0 = Y(acc);
               acc += val;
@@ -570,12 +583,108 @@ export function DayBars({ days, bands, fmt, h = 220 }: { days: { label: string; 
         );
       })}
       {days.map((d, i) =>
-        (i % step === 0 && n - 1 - i >= step / 2) || i === n - 1 ? (
-          <text key={d.label} x={L + i * bw + bw / 2} y={h - 4} className="ax" textAnchor="middle">
+        (i % step === 0 && n - 1 - i >= step * 0.8) || i === n - 1 ? (
+          <text key={d.label} x={i === n - 1 && n > 8 ? W : L + i * bw + bw / 2} y={h - 4} className="ax" textAnchor={i === n - 1 && n > 8 ? "end" : "middle"}>
             {d.label}
           </text>
         ) : null,
       )}
+    </svg>
+  );
+}
+
+/** The round step (1, 2, 2.5 or 5 times a power of ten) at or above a number, so an axis reads in plain figures. */
+export function niceStep(x: number): number {
+  const p = 10 ** Math.floor(Math.log10(x));
+  return ([1, 2, 2.5, 5].find((m) => m * p >= x * 0.999) ?? 10) * p;
+}
+
+const still = () => isLite() || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** A number that counts up to its value when it first shows, and moves to a new one when it changes. */
+export function useCount(to: number): number {
+  const [x, setX] = useState(() => (still() ? to : 0));
+  const from = useRef(0);
+  useEffect(() => {
+    if (still()) {
+      from.current = to;
+      setX(to);
+      return;
+    }
+    const a = from.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const q = Math.min(1, Math.max(0, (now - t0) / 1100));
+      from.current = a + (to - a) * (1 - (1 - q) ** 4);
+      setX(from.current);
+      if (q < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return x;
+}
+
+/**
+ * A plan's period as a line running down: full at its start, a dot for each reading, the pace carried on in dots, and
+ * a dashed line where an even pace would be. Percent left up the side, days along the bottom.
+ */
+export function Burn({ start, end, now, points, out, c, h = 190 }: { start: number; end: number; now: number; points: { at: number; left: number }[]; out: number | null; c: string; h?: number }) {
+  const el = useRef<SVGSVGElement>(null);
+  const [W, setW] = useState(1000);
+  useEffect(() => {
+    if (!el.current) return;
+    const ro = new ResizeObserver(([e]) => e && e.contentRect.width > 0 && setW(Math.round(e.contentRect.width)));
+    ro.observe(el.current);
+    return () => ro.disconnect();
+  }, []);
+  const L = 42, B = 22, T = 10, R = 8;
+  const X = (at: number) => L + ((at - start) / (end - start)) * (W - L - R);
+  const Y = (left: number) => T + (1 - left / 100) * (h - T - B);
+  const line = [{ at: start, left: 100 }, ...points];
+  const last = line[line.length - 1]!;
+  // Where the pace leads: empty at `out`, or whatever is left by the reset.
+  const gone = last.at - start;
+  const to = out !== null ? { at: Math.max(out, last.at), left: 0 } : { at: end, left: gone > 0 ? Math.max(0, 100 - ((100 - last.left) * (end - start)) / gone) : 100 };
+  const days: number[] = [];
+  for (let d = new Date(start).setHours(24, 0, 0, 0); d < end; d = new Date(d).setHours(24, 0, 0, 0)) days.push(d);
+  const d = (ps: { at: number; left: number }[]) => ps.map((p, i) => `${i ? "L" : "M"}${X(p.at).toFixed(1)} ${Y(p.left).toFixed(1)}`).join(" ");
+  const when = (at: number) => new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+  return (
+    <svg ref={el} className="ch3 brn" viewBox={`0 0 ${W} ${h}`} preserveAspectRatio="none" style={v({ height: h, "--c": c })} role="img" aria-label={`${Math.round(last.left)}% left at the last reading, ${when(last.at)}`}>
+      {[0, 50, 100].map((p) => (
+        <g key={p}>
+          <line x1={L} x2={W - R} y1={Y(p)} y2={Y(p)} className="gl" />
+          <text x={L - 8} y={Y(p) + 4} className="ax" textAnchor="end">
+            {p}%
+          </text>
+        </g>
+      ))}
+      {days.map((at, i) => {
+        const mid = (X(at) + X(Math.min(end, days[i + 1] ?? end))) / 2;
+        return (
+          <g key={at}>
+            <line x1={X(at)} x2={X(at)} y1={T} y2={h - B} className="gv2" />
+            {(days[i + 1] ?? end) - at > 43_200_000 ? (
+              <text x={mid} y={h - 5} className="ax" textAnchor="middle">
+                {new Date(at).toLocaleDateString("en-US", { weekday: "short" })}
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
+      <path d={d([{ at: start, left: 100 }, { at: end, left: 0 }])} className="bev" />
+      <path d={`${d(line)} L${X(last.at).toFixed(1)} ${Y(0)} L${X(start)} ${Y(0)} Z`} className="bfl" />
+      <path d={d([last, to])} className="bpr" />
+      <path d={d(line)} className="bln" pathLength={1} />
+      {now > start && now < end ? <line x1={X(now)} x2={X(now)} y1={T} y2={h - B} className="bnw" /> : null}
+      {points.map((p, i) => (
+        <g key={p.at} {...tip({ t: when(p.at), rows: [[c, "Left", `${Math.round(p.left)}%`], ["", "Used", `${Math.round(100 - p.left)}%`]] })}>
+          <circle cx={X(p.at)} cy={Y(p.left)} r={i === points.length - 1 ? 5 : 3.5} className={i === points.length - 1 ? "bdt on" : "bdt"} />
+          <circle cx={X(p.at)} cy={Y(p.left)} r="18" fill="transparent" />
+        </g>
+      ))}
     </svg>
   );
 }

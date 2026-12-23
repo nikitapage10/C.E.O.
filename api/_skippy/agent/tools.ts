@@ -87,10 +87,12 @@ export interface ToolHost {
   kitchenAdd: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
   /** Every list's open items (#1131, api/_haven/list.ts allLists); absent or null where there's no private store. */
   lists?: (() => Promise<{ name: string; items: string[] }[]>) | null;
-  /** The plants (#1352, api/_haven/plants.ts): their dates in words, and a fill logged; absent or null with no store. */
-  plants?: { read: () => Promise<string>; fill: (which: string) => Promise<string | null> } | null;
+  /** The plants (#1352, api/_haven/plants.ts): their dates in words, and a fill or a "still damp" logged; absent or null with no store. */
+  plants?: { read: () => Promise<string>; fill: (which: string, damp: boolean) => Promise<{ ok: boolean; text: string } | null> } | null;
   /** The closet's wish list (api/_haven/wishlist.ts): read in words, add, and take one off; absent or null with no store. */
   wishes?: { read: () => Promise<string>; add: (items: string[]) => Promise<{ added: string[]; had: string[]; full: boolean }>; remove: (which: string) => Promise<string | null> } | null;
+  /** The closet itself (api/_haven/closetTalk.ts): an outfit in words, and pieces logged as worn, washing or clean; absent or null with no store. */
+  closet?: { outfit: (day: string, occasion: string) => Promise<string>; log: (action: string, pieces: string[]) => Promise<{ done: string[]; unsure: string[] }> } | null;
   /** His rules for Skippy and what waits to be built (./notes.ts); absent or null with no store. */
   notes?: Pick<SkippyNotes, "list" | "add" | "remove"> | null;
   /** The package room (#1353, api/_haven/packages.ts): what waits, in words with no code, and all of it cleared; absent or null with no store. */
@@ -777,6 +779,19 @@ const EXECUTORS: Record<string, Executor> = {
       return got.had.length ? { ok: true, text: `Already on the closet's wish list: ${got.had.join("; ")}.` } : { ok: false, text: got.full ? "The closet's wish list is full; take something off first." : "Nothing was added." };
     },
   },
+  closet_outfit: { run: async (i, host) => (host.closet ? { ok: true, text: await host.closet.outfit(str(i.day), str(i.occasion)) } : { ok: false, text: "The closet isn't set up on this copy." }) },
+  closet_log: {
+    run: async (i, host) => {
+      if (!host.closet) return { ok: false, text: "The closet isn't set up on this copy." };
+      const action = str(i.action);
+      if (!["wore", "washing", "clean"].includes(action)) return { ok: false, text: "Nothing changed: say wore, washing or clean." };
+      const got = await host.closet.log(action, str(i.pieces).split(/\s*;\s*/).filter(Boolean).slice(0, 12));
+      const unsure = got.unsure.length ? ` Not sure which piece, so nothing changed for: ${got.unsure.join("; ")}.` : "";
+      if (!got.done.length) return { ok: false, text: `Nothing changed.${unsure}` };
+      const how = action === "wore" ? "Logged as worn today" : action === "washing" ? "In the wash" : "Clean again";
+      return { ok: true, text: `${how}: ${got.done.join("; ")}.${unsure}`, did: action === "wore" ? "Logged what he wore" : "Updated the laundry" };
+    },
+  },
   skippy_notes: { run: async (_i, host) => (host.notes ? { ok: true, text: noteWords(await host.notes.list()) } : { ok: false, text: "My rules aren't set up on this copy." }) },
   skippy_note: {
     run: async (i, host) => {
@@ -799,8 +814,8 @@ const EXECUTORS: Record<string, Executor> = {
   plants_fill: {
     run: async (i, host) => {
       if (!host.plants) return { ok: false, text: "The plants aren't set up on this copy." };
-      const said = await host.plants.fill(str(i.which));
-      return said ? { ok: true, text: said, did: "Logged the plants' water" } : { ok: false, text: "I don't know that plant. It's the cabinet, the office, one of the plants by name, or the humidifier." };
+      const damp = i.still_damp === true, got = await host.plants.fill(str(i.which), damp);
+      return got ? { ...got, ...(got.ok && { did: damp ? "Noted the plants are damp" : "Logged the plants' water" }) } : { ok: false, text: "I don't know that plant. It's the cabinet, the office, one of the plants by name, or the humidifier." };
     },
   },
   packages_read: { run: async (_i, host) => (host.packages ? { ok: true, text: await host.packages.read() } : { ok: false, text: "The package room isn't set up on this copy." }) },

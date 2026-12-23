@@ -58,8 +58,9 @@ async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
       return r.fulfill({ json: { ok: true, id: "fill-1", plants: statesOf({}, log) } });
     }
     const view = new URL(r.request().url()).searchParams.get("view");
+    if (view === "plant-day") return r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#486"/></svg>' });
     if (view === "tale") return r.fulfill({ contentType: "audio/wav", body: hush(60) });
-    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }, { name: "Lord Swiss", title: "", species: "Monstera deliciosa", fate: "away", lore: ["He is on the mend."] }, { name: "Lady Palm", title: "", species: "Majesty palm", fate: "gone", lore: ["She is not."] }], journeys: { fig: ["He came through it."] }, tales: { fig: { at: 1, secs: 60, starts: [0, 0.2, 0.4, 0.6] } } } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
+    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log).map((p) => (p.id === "pothos" ? { ...p, why: "Short winter days mean it drinks less." } : p)), film: [{ day: "2027-01-01", seen: {} }, { day: "2027-01-02", seen: { fig: { sign: "droop", note: "" } } }], absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }, { name: "Lord Swiss", title: "", species: "Monstera deliciosa", fate: "away", lore: ["He is on the mend."] }, { name: "Lady Palm", title: "", species: "Majesty palm", fate: "gone", lore: ["She is not."] }], journeys: { fig: ["He came through it."] }, tales: { fig: { at: 1, secs: 60, starts: [0, 0.2, 0.4, 0.6] } } } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
   });
   return posts;
 }
@@ -114,6 +115,12 @@ test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ p
   expect(posts[0]).toEqual({ action: "plant-fill", plants: ["pothos", "philodendron"] });
   await pl.getByRole("button", { name: "Undo" }).click();
   await expect(pl.locator(".pl-sum")).toHaveText("2 pots need filling.");
+  // The camera's days: the newest first, what was seen on it, and played through from the start.
+  await expect(pl.locator(".pl-film")).toContainText("Archduke Figginton: it looks droopy.");
+  await pl.getByRole("slider", { name: "Day" }).fill("0");
+  await expect(pl.locator(".pl-film")).toContainText("Nothing new to see.");
+  await pl.getByRole("button", { name: "Play" }).click();
+  await expect(pl.locator(".pl-film")).toContainText("Jan 2, 2027");
   await pl.getByRole("button", { name: /Lord Fern/ }).click();
   await expect(pl).toContainText("He wilted nobly.");
   await pl.getByRole("button", { name: /All plants/ }).click();
@@ -138,6 +145,7 @@ test("on a phone: the list under the cabinet, and a plant opened from it (#1352)
   await settle(page, "phone");
   await pl.getByRole("button", { name: /Lady Pothos/ }).click();
   await expect(pl.getByRole("button", { name: "Filled it" })).toBeInViewport();
+  await expect(pl.locator(".pl-why")).toHaveText("Short winter days mean it drinks less.");
   await settle(page, "phone-pothos");
   await pl.getByRole("heading", { name: "Doesn't like" }).scrollIntoViewIfNeeded();
   await settle(page, "phone-lore");

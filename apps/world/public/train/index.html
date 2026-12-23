@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Monkey Bars</title>
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#05070b">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preload" as="font" type="font/woff2" href="/train/jost-latin-wght-normal.woff2" crossorigin>
+<link rel="stylesheet" href="/train/app.css"><link rel="icon" href="/train/coach-bongo.jpg"><link rel="apple-touch-icon" href="/train/coach-bongo.jpg"></head>
+<body>
+<aside id="rail"><h1>Monkey Bars</h1><p>Made for your phone. Open this page there when you train.</p><small>The monkey is <a href="https://sketchfab.com/3d-models/bongo-zero-bananas-given-552f205f95ef4fb7bcfd4314a87c9c27" target="_blank" rel="noopener">BONGO // Zero Bananas Given</a> by 6 (Atahan3D), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. His head is the original, put on a new body that can move. Bonga is made from him, with a new face, coat and bow. Human figure from MakeHuman, CC0.</small></aside>
+<div id="fit"><div id="phone"><div id="screen" data-s="today">
+  <canvas id="c" aria-label="3D coach showing the exercise. Drag to turn it."></canvas>
+  <svg id="lines" aria-hidden="true"></svg><div id="tags" aria-hidden="true"></div>
+
+  <section id="today"><header><p><a id="home" href="/haven/gym" aria-label="Back to the Haven"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></a><span id="tdate"></span></p><h2 class="big" id="tname"></h2><button class="ghost coach" aria-label="Change coach"></button></header>
+    <div class="kps" id="tkps"></div>
+    <footer id="tfoot"></footer></section>
+
+  <section id="join" hidden><header><h2 class="big" id="jt">You’re in</h2><p id="jp"></p></header><footer><button class="go" id="jgo" hidden>Join in</button><p class="cred">The monkey is <a href="https://sketchfab.com/3d-models/bongo-zero-bananas-given-552f205f95ef4fb7bcfd4314a87c9c27" target="_blank" rel="noopener">BONGO // Zero Bananas Given</a> by 6 (Atahan3D), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. His head is the original, put on a new body that can move. Bonga is made from him, with a new face, coat and bow. Human figure from MakeHuman, CC0.</p></footer></section>
+
+  <section id="programs" class="page" hidden><header><h2 class="big">Programs</h2><p>Published by the American Council on Exercise</p></header><div class="scroll" id="plist"></div></section>
+
+  <section id="program" hidden><header class="top"><button class="ic" data-go="programs" aria-label="Back to programs"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button></header>
+    <div class="sheet" id="psheet"><h2 class="big" id="pname"></h2><p id="plead"></p><div class="tabs" id="pweeks" role="group" aria-label="Week"></div><div class="tabs sub" id="pturn" role="group" aria-label="Routine"></div><div id="pblocks"></div><a class="src gl" id="psrc" target="_blank" rel="noopener"></a><p class="note" id="pnote"></p><p class="note" id="pcoached"></p></div><div class="stick"><button class="go" id="pstart"></button></div></section>
+
+  <section id="built" hidden><header class="top"><button class="ic" data-go="programs" aria-label="Back to programs"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button class="ghost" id="again">Another one</button></header>
+    <div class="sheet" id="bsheet"><h2 class="big" id="bname"></h2><p id="blead"></p><div class="heads" id="bheads"></div><div id="bblocks"></div><div class="last" id="blast"></div><a class="src gl" id="bsrc" target="_blank" rel="noopener"></a></div><div class="stick"><button class="go" id="bstart"></button></div></section>
+
+  <section id="moves" class="page" hidden><header><h2 class="big">Moves</h2><button class="ghost coach" aria-label="Change coach"></button></header><div class="tabs" id="mfilter" role="group" aria-label="Show"></div><div class="scroll" id="list"></div></section>
+
+  <section id="gym" class="page" hidden><header class="top"><button class="ic" id="gback" aria-label="Back to moves"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button></header><div class="scroll"><h2 class="big">My gym</h2><p class="soft" id="gymn"></p><div id="gymlist"></div><p class="cred">The monkey is <a href="https://sketchfab.com/3d-models/bongo-zero-bananas-given-552f205f95ef4fb7bcfd4314a87c9c27" target="_blank" rel="noopener">BONGO // Zero Bananas Given</a> by 6 (Atahan3D), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. His head is the original, put on a new body that can move. Bonga is made from him, with a new face, coat and bow. Human figure from MakeHuman, CC0.</p></div></section>
+
+  <section id="move" hidden><header class="top"><button class="ic" id="mback" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><span><button class="ic" id="prev" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button><button class="ic" id="next" aria-label="Next move"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></span></header>
+    <div class="sheet" id="msheet"><h2 class="big" id="mname"></h2><div class="tabs" id="form" role="group" aria-label="Form"><button aria-pressed="true">Good form</button><button aria-pressed="false">Common mistake</button></div><div id="mtext"></div><div id="mus"></div><p class="note" id="msrc"></p></div></section>
+
+  <section id="live" hidden><div id="segs" aria-hidden="true"></div><header class="top"><button class="ic" id="end" aria-label="End session"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button><p id="lname"></p></header><p id="mate" hidden></p>
+    <button id="tap" aria-label="Pause or resume"></button><p id="cue"></p>
+    <div id="log" class="gl" hidden><small id="logn"></small><div><button data-l="w,-1" aria-label="Less weight">−</button><b id="logw"></b><button data-l="w,1" aria-label="More weight">+</button><span></span><button data-l="r,-1" aria-label="Fewer reps">−</button><b id="logr"></b><button data-l="r,1" aria-label="More reps">+</button></div></div>
+    <div class="count"><svg id="dial" viewBox="0 0 220 220" aria-hidden="true"></svg><b id="num">10</b><span id="unit"></span></div>
+    <div class="kps" id="lkps"></div>
+    <div id="talk"><button data-t="slow">“Slower”</button><button data-t="rest">“More rest”</button><button data-t="skip">“Skip”</button><button id="lask" aria-label="Ask Skippy"><svg viewBox="0 0 24 24"><path d="M9 5.500V12a3 3 0 0 0 6 0V5.500a3 3 0 0 0-6 0ZM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button></div><p id="heard" role="status"></p></section>
+
+  <section id="done" hidden><header><p id="dday"></p><h2 class="big">Good work.</h2></header><div class="kps" id="dkps"></div><footer><p class="cap" id="dcapt"></p><div class="card gl"><p id="felt" role="status">How was it?</p><div class="tabs" id="feel" role="group" aria-label="How was it"><button aria-pressed="false">Easy</button><button aria-pressed="false">Right</button><button aria-pressed="false">Hard</button></div></div><button class="go" data-go="days">See the 30 days</button></footer></section>
+
+  <section id="days" hidden><header><p id="dwhen"></p><h2 class="big" id="dname"></h2><p id="dtext"></p></header>
+    <div class="cal gl"><div id="gauge" aria-hidden="true"></div><div class="wk" aria-hidden="true"><i>S</i><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i><i>S</i></div><div id="grid"></div><p class="key"><span><i></i>Program</span><span id="ktr"><i class="c"></i></span><span><i class="r"></i>Free</span></p></div></section>
+
+  <nav id="tabs" aria-label="App"><button data-go="today">Today</button><button data-go="programs">Programs</button><button data-go="moves">Moves</button><button data-go="days">30 days</button><button id="ask" aria-label="Ask Skippy"><svg viewBox="0 0 24 24"><path d="M9 5.500V12a3 3 0 0 0 6 0V5.500a3 3 0 0 0-6 0ZM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button></nav>
+
+  <div id="guests" hidden><button id="guestx" aria-label="Close"></button><div class="gl" id="gsheet"><h2>Train together</h2><p>They get the same workout on their own phone, at the same moment. The link opens that and nothing else.</p><div id="glist"></div><form id="gadd"><input id="gname" maxlength="30" autocomplete="off" aria-label="Name" placeholder="Add someone"><button>Add</button></form><p id="gsaid" role="status"></p></div></div>
+  <div id="skip" hidden><button id="skipx" aria-label="Close"></button><form class="gl" id="skf"><small>Skippy</small><p id="sksay">What should I change?</p><div id="skdid" hidden><span></span><button type="button" id="skundo">Undo</button></div><div class="chips" id="skch"></div><label><input id="skin" autocomplete="off" aria-label="Ask Skippy" placeholder="Ask for any change"><button class="ic" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></label></form></div>
+  <div id="pick" hidden><button id="pickx" aria-label="Close"></button><div class="gl" id="pickf" role="group" aria-label="Pick your coach"><button data-w="bongo"><img alt="" src="/train/coach-bongo.jpg"><b>Monkey</b></button><button data-w="human"><img alt="" src="/train/coach-human.jpg"><b>Human</b></button></div></div>
+  <div class="home" aria-hidden="true"></div><p id="loading">Loading the coach</p><div id="stop" hidden><h2 class="big"></h2><p></p><a class="ghost" hidden></a></div>
+</div></div></div>
+<script type="module" src="/train/app.js"></script></body></html>

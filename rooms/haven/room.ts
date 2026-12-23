@@ -26,6 +26,10 @@ export default defineRoom({
     "haven-closet": ["passkey"],
     // The package room (#1353): pickup codes, a passkey session only.
     "haven-packages": ["passkey"],
+    // Monkey Bars (#1379): Nikita's side is a passkey session; the feed key may PUT figure files and first settings.
+    "haven-train": ["passkey", "token"],
+    // A guest's signed link: the workout running now, and nothing else.
+    "train-guest": ["token"],
   },
   keys: [],
   usesClaude: false,

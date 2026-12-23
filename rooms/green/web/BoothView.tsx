@@ -17,6 +17,7 @@ export function BoothView({ board, now }: { board: GreenBoard | null; now: numbe
     void useGreenAnalysis.getState().load();
   }, []);
   const wait = refreshAfter !== null && refreshAfter > now ? refreshAfter - now : 0;
+  const down = (board?.feeds ?? []).filter((f) => f.state === "failed");
   return (
     <>
       <h1 className="gd-h1 desk__title">{a ? a.headline : "The Commentator's call."}</h1>
@@ -88,8 +89,18 @@ export function BoothView({ board, now }: { board: GreenBoard | null; now: numbe
         </p>
       )}
       <SetupAsks room="green" />
-      <h2 className="gd-h2">Where the board's numbers come from</h2>
-      {board?.feeds?.length ? <SourcesList feeds={board.feeds} now={now} /> : <p className="gd-note">Sleeper's public league data.</p>}
+      {board?.feeds?.length ? (
+        <details className="gd-from">
+          <summary data-state={down.length ? "failed" : "live"}>
+            <i aria-hidden="true" />
+            {down.length ? `${down.map((f) => f.name).join(" and ")} not answering` : `All ${board.feeds.length} sources answering`}
+            <span>Show sources</span>
+          </summary>
+          <SourcesList feeds={board.feeds} now={now} />
+        </details>
+      ) : (
+        <p className="gd-note">Sleeper's public league data.</p>
+      )}
       <p className="gd-note">Read-only: the Desk never makes a move in your league. The win and playoff chances are worked out here from both teams' projections.</p>
       <Keeper page="green" className="gd-keeper" />
     </>

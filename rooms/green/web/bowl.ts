@@ -1,4 +1,4 @@
-import { liteStep } from "@ceo/engine/web/lite.ts";
+import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -47,7 +47,7 @@ import { facemask, helmetGeometry, helmetMaterial, nightEnv, TEAM_COLORS } from 
  * the sideline (from behind your end zone on a phone). A horseshoe of solid stands round a lit field, open on the near
  * side so the field reads; floodlight towers at the corners, a ribbon board along the fascia and a jumbotron over the
  * far stands. One section of the upper deck is still being raised: only its gold wire stands there, with sigil
- * nanites streaming up off the ground into it. The crowd in the stands is sigils.
+ * nanites streaming up off the ground into it. The crowd in the stands is people, each end wearing its side's metal.
  *
  * Everything that moves is the league's own (bowlView.ts): both lineups stand on the turf in formation, each starter a
  * helmet in his NFL team's colours (helmet.ts) on a column of light, solid for what he has scored and light alone for what
@@ -940,47 +940,75 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     p.g.position.set(fieldX(m.along), 0, fieldZ(m.across));
   };
 
-  // ---- the crowd: sigils in the stands; the section going up streams nanites off the ground --------------------------
-  const crowdN = LITE ? 1100 : 3400;
-  const cPos = new Float32Array(crowdN * 3);
-  const cTint = new Float32Array(crowdN * 3);
-  const cAlpha = new Float32Array(crowdN);
-  const cGlyph = new Float32Array(crowdN);
-  const cSz = new Float32Array(crowdN);
-  const cBase = new Float32Array(crowdN);
-  const cPh = new Float32Array(crowdN);
-  /** Which end each sigil sits nearer: −1 yours, +1 theirs, 0 along the sides. */
-  const cEnd = new Float32Array(crowdN);
+  // ---- the crowd: people in the rows, one draw on the GPU ------------------------------------------------------------
+  // Heads and shoulders in winter coats, more of them in gold toward your end and in steel toward theirs. They shift in
+  // their seats, a wave goes round the bowl now and then, a phone flashes here and there, and each end sits brighter as
+  // its side's chance grows. In a live game the side whose starter just scored gets to its feet.
+  const crowdU = { t: clock, px, win: { value: 0.5 }, up: { value: 0 }, down: { value: 0 } };
   {
-    const gold = new Color(GOLD_HI);
-    const cream = new Color(0xf2ead6);
-    for (let i = 0; i < crowdN; ) {
-      const upper = rnd() < 0.5;
+    const n = PH || isLite() ? 7000 : LITE ? 12000 : 21000;
+    const pos = new Float32Array(n * 3);
+    const coat = new Float32Array(n * 3);
+    const who = new Float32Array(n * 3);
+    const COATS = [0x2b3242, 0x39404f, 0x4a3b33, 0x24262d, 0x514b45, 0x33424a, 0x5a5550, 0x3d2f38].map((c) => new Color(c));
+    const yours = new Color(0xc9963f);
+    const theirs = new Color(0x93a0ba);
+    const ROWS = 22;
+    for (let i = 0; i < n; ) {
+      const upper = rnd() < 0.56;
       const t = upper ? UPPER : LOWER;
       const th = rnd() * TAU;
-      if (!inArcs(th, upper ? UPPER_ARCS : LOWER_ARCS)) continue;
-      const f = rnd();
-      const [x, y, z] = ell(t.r0 + (t.r1 - t.r0) * f, th, t.y0 + (t.y1 - t.y0) * f + 0.22);
-      cPos.set([x, y, z], i * 3);
-      const c = rnd() < 0.6 ? gold : cream;
-      cTint.set([c.r, c.g, c.b], i * 3);
-      cGlyph[i] = Math.floor(rnd() * NG);
-      cSz[i] = 0.75 + rnd() * 0.5;
-      cBase[i] = 0.12 + rnd() * rnd() * 0.5;
-      cPh[i] = rnd() * TAU;
-      cEnd[i] = Math.abs(Math.sin(th)) > 0.75 ? Math.sign(x) : 0;
+      const arc = (upper ? UPPER_ARCS : LOWER_ARCS).find((a) => inArcs(th, [a]));
+      if (!arc) continue;
+      // Nobody sits in an aisle: the dark left edge of each tile of seats.
+      const tiles = Math.max(2, Math.round(((upper ? 64 : 56) * arc[1]) / TAU));
+      if ((((th - arc[0]) / arc[1]) * tiles) % 1 < 0.11) continue;
+      // The good seats fill first.
+      const f = (Math.floor(Math.pow(rnd(), 1.15) * ROWS) + 0.5) / ROWS;
+      const [x, y, z] = ell(t.r0 + (t.r1 - t.r0) * f - 0.006, th, t.y0 + (t.y1 - t.y0) * f + 0.13);
+      pos.set([x, y, z], i * 3);
+      const end = Math.sin(th);
+      const fan = rnd() < 0.12 + Math.max(0, Math.abs(end) - 0.35) * 0.75;
+      const c = fan ? (end < 0 ? yours : theirs) : COATS[Math.floor(rnd() * COATS.length)]!;
+      const k = 0.7 + rnd() * 0.5;
+      coat.set([c.r * k, c.g * k, c.b * k], i * 3);
+      who.set([rnd(), end, ((th % TAU) + TAU) % TAU], i * 3);
       i++;
     }
+    const g = keep(new BufferGeometry());
+    g.setAttribute("position", new BufferAttribute(pos, 3));
+    g.setAttribute("coat", new BufferAttribute(coat, 3));
+    g.setAttribute("who", new BufferAttribute(who, 3));
+    const people = new Points(
+      g,
+      keep(
+        new ShaderMaterial({
+          uniforms: crowdU,
+          vertexShader: `attribute vec3 coat, who; uniform float t, px, win, up, down; varying vec3 vC; varying float vS; varying float vF;
+            void main(){ float r = who.x; vec3 p = position;
+              float at = mod(t * .55, 18.85); float d = abs(who.z - at); float wave = smoothstep(.42, 0., d) * step(.12, r);
+              float cheer = who.y < -.15 ? up : who.y > .15 ? down : max(up, down) * .4;
+              float stand = max(wave, cheer * step(.2, r));
+              p.y += stand * .16 + abs(sin(t * (5. + r * 3.) + r * 40.)) * .07 * cheer + sin(t * (.5 + r) + r * 60.) * .012;
+              vec4 mv = modelViewMatrix * vec4(p, 1.);
+              float side = who.y < 0. ? win : 1. - win; float lit = mix(1., .6 + side * .8, smoothstep(.1, .6, abs(who.y)));
+              float slot = floor(t * 1.6 + r * 97.); float h = fract(sin(slot * 12.9898 + r * 7823.3) * 43758.5453);
+              vF = step(.9988 - cheer * .006, h) * smoothstep(1., .55, fract(t * 1.6 + r * 97.));
+              vC = coat * lit * (.95 + stand * .5) * exp(-pow(length(mv.xyz) * .0085, 2.)); vS = r;
+              gl_PointSize = clamp(px * (vF > .01 ? 300. : 215.) * (.9 + r * .25) / -mv.z, 1.5, 34. * px) ; gl_Position = projectionMatrix * mv; }`,
+          fragmentShader: `varying vec3 vC; varying float vS; varying float vF;
+            void main(){ vec2 q = gl_PointCoord - .5;
+              if (vF > .01) { float s = exp(-dot(q, q) * 70.) + exp(-abs(q.x) * 60.) * exp(-abs(q.y) * 9.) * .6; if (s * vF < .12) discard; gl_FragColor = vec4(vec3(.92, .95, 1.) * s * vF, 1.); return; }
+              float head = length((q - vec2((vS - .5) * .06, -.2)) * vec2(1.15, 1.)); vec2 b = (q - vec2(0., .34)) * vec2(1., 1.05);
+              bool isHead = head < .15; if (!isHead && (length(b) > .36 || q.y < -.06)) discard;
+              vec3 skin = mix(vec3(.2, .12, .08), vec3(.5, .36, .27), fract(vS * 13.7));
+              vec3 c = isHead ? (q.y < -.24 ? skin * .25 : skin * .8) : vC * (1.15 - length(b) * 1.3); gl_FragColor = vec4(pow(c, vec3(.4545)) * .72, 1.); }`,
+        }),
+      ),
+    );
+    people.frustumCulled = false;
+    scene.add(people);
   }
-  const crowdGeo = keep(new BufferGeometry());
-  crowdGeo.setAttribute("position", new BufferAttribute(cPos, 3));
-  crowdGeo.setAttribute("tint", new BufferAttribute(cTint, 3));
-  crowdGeo.setAttribute("alpha", new BufferAttribute(cAlpha, 1));
-  crowdGeo.setAttribute("glyph", new BufferAttribute(cGlyph, 1));
-  crowdGeo.setAttribute("sz", new BufferAttribute(cSz, 1));
-  const crowd = new Points(crowdGeo, keep(farGlyphs(22)));
-  crowd.frustumCulled = false;
-  scene.add(crowd);
 
   const riseN = LITE ? 240 : 720;
   const rPos = new Float32Array(riseN * 3);
@@ -1331,7 +1359,10 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     if (!snap && view.live) {
       for (const m of view.men.slice(0, MAX_MEN)) {
         const was = seen.get(m.id);
-        if (was !== undefined && m.banked > was + 0.05) burst(fieldX(m.along), Math.max(0.3, height(m.banked)) + 0.2, fieldZ(m.across), m.mine, LITE ? 28 : 64);
+        if (was !== undefined && m.banked > was + 0.05) {
+          burst(fieldX(m.along), Math.max(0.3, height(m.banked)) + 0.2, fieldZ(m.across), m.mine, LITE ? 28 : 64);
+          if (!reduce) crowdU[m.mine ? "up" : "down"].value = 1;
+        }
       }
     }
     seen.clear();
@@ -1409,13 +1440,10 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     // The ribbon scrolls.
     if (!reduce) ribbonTex.offset.x = (T * 0.012) % 1;
     raisedLines.material.opacity = 0.32 + (reduce ? 0 : 0.1 * Math.sin(T * 1.3));
-    // The crowd: your end brightens with your chance, theirs with theirs.
-    const w = view.win ?? 0.5;
-    for (let i = 0; i < crowdN; i++) {
-      const lift = cEnd[i]! < 0 ? 0.55 + w * 0.7 : cEnd[i]! > 0 ? 0.55 + (1 - w) * 0.7 : 0.9;
-      cAlpha[i] = cBase[i]! * lift * (0.65 + 0.35 * Math.sin(T * 1.4 + cPh[i]!));
-    }
-    crowdGeo.attributes.alpha!.needsUpdate = true;
+    // The crowd: your end brightens with your chance, theirs with theirs, and a cheer settles back down.
+    crowdU.win.value = damp(crowdU.win.value, view.win ?? 0.5, 2, dt);
+    crowdU.up.value = Math.max(0, crowdU.up.value - dt * 0.22);
+    crowdU.down.value = Math.max(0, crowdU.down.value - dt * 0.22);
     // The section going up: nanites stream off the ground into their seats, and settle.
     for (let i = 0; i < riseN; i++) {
       let l = rLife[i]! + (reduce ? 0 : dt * rSpeed[i]!);

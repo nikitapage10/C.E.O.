@@ -360,6 +360,17 @@ export function GymTab({ onCounts }: { onCounts?: (gym: { perWeek: number; doneT
           )}
         </header>
 
+        <a className="gy-train" href="/train">
+          <img alt="" src="/train/coach-bongo.jpg" width={112} height={112} />
+          <span>
+            <b>Monkey Bars</b>
+            <small>Press play and follow Bongo. Send someone a link and you train together.</small>
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" />
+          </svg>
+        </a>
+
         <ol className="gy-week" aria-label="This week">
           {weekOf(plan).map(({ wd, session: s }) => {
             const isDone = s ? doneIds.has(s.id) : false;

@@ -72,36 +72,48 @@ function Row({ p, open, onToggle }: { p: PmPosition; open: boolean; onToggle: ()
   );
 }
 
-const KIND: Record<PmTrade["kind"], string> = { trade: "Filled", settled: "Settled", voided: "Voided" };
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** The activity by market, newest first: each market once, with everything that happened in it. */
+export function byMarket(ts: readonly PmTrade[]): { market: string; rows: PmTrade[] }[] {
+  const out = new Map<string, PmTrade[]>();
+  for (const t of ts) out.set(t.market, [...(out.get(t.market) ?? []), t]);
+  return [...out].map(([market, rows]) => ({ market, rows }));
+}
 
 function Fills({ ts }: { ts: PmTrade[] }) {
   const [all, setAll] = useState(false);
+  const groups = byMarket(ts);
   return (
     <section aria-label="Latest trades and settlements">
       <h2 className="xc-h3">Latest</h2>
       <ol className="xc-fills">
-        {(all ? ts : ts.slice(0, FILLS)).map((t, i) => (
-          <li key={`${t.at}-${i}`} data-kind={t.kind}>
-            <span>{when(t.at)}</span>
-            <span>
-              <b>{t.market}</b>
-              <small>
-                {KIND[t.kind]}
-                {t.kind !== "settled" && (
-                  <>
-                    {" "}
-                    <Private>{`${contracts(t.contracts)} @ ${cents(t.price)}`}</Private>
-                  </>
-                )}
-              </small>
-            </span>
-          </li>
-        ))}
+        {(all ? groups : groups.slice(0, FILLS)).map(({ market, rows }) => {
+          const done = rows.find((t) => t.kind === "settled");
+          const fills = rows.filter((t) => t.kind !== "settled");
+          return (
+            <li key={market} data-kind={!done && fills.every((t) => t.kind === "voided") ? "voided" : undefined}>
+              <span>{when(rows[0]!.at)}</span>
+              <span>
+                <b>{market}</b>
+                <small>
+                  {done && "Settled"}
+                  {done && fills.length > 0 && ". "}
+                  {fills.length > 0 && (
+                    <>
+                      {done ? "" : "Filled "}
+                      <Private label="fills hidden">{fills.map((t) => `${contracts(t.contracts)} @ ${cents(t.price)}${t.kind === "voided" ? " (voided)" : ""}`).join(", ")}</Private>
+                    </>
+                  )}
+                </small>
+              </span>
+            </li>
+          );
+        })}
       </ol>
-      {ts.length > FILLS && (
+      {groups.length > FILLS && (
         <button type="button" className="xc-txt" aria-expanded={all} onClick={() => setAll((a) => !a)}>
-          {all ? "Show fewer" : `Show all ${ts.length}`}
+          {all ? "Show fewer" : `Show all ${groups.length}`}
         </button>
       )}
     </section>

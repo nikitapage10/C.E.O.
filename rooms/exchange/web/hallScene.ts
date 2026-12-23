@@ -251,6 +251,24 @@ const FILL_F = `uniform float t, hot, dim; varying vec3 vN; varying vec3 vV; var
     vec3 c = mix(vec3(.62, .4, .13), vec3(1., .8, .42), clamp(n * .8 + top, 0., 1.)) * (body + top * (.35 + .65 * nv));
     gl_FragColor = vec4(c * dim * (1. + hot * .35), 1.); }`;
 
+/** The top of the fill: a skin of molten light, rings crossing it, a bright lip where it meets the glass. It churns while more pours in. */
+const TOP_V = `varying vec2 vP; void main(){ vP = position.xy / .88; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const TOP_F = `uniform float t, dim, hot, pour, seed; varying vec2 vP;
+  void main(){ float r = length(vP);
+    float k = .35 + pour * 1.4;
+    float w = sin(r * 26. - t * (2.2 + pour * 9.) + seed) * exp(-r * 1.6) * k;
+    w += sin(dot(vP, vec2(7.3, 4.1)) + t * 1.1 + seed * 3.) * .22 + sin(dot(vP, vec2(-5.2, 8.7)) - t * .9 + seed) * .22;
+    float lip = smoothstep(.86, 1., r); float heart = exp(-r * r * 5.) * pour;
+    float a = .34 + w * .24 + lip * .75 + heart * 1.2;
+    gl_FragColor = vec4(mix(vec3(.95, .62, .2), vec3(1., .9, .62), clamp(a, 0., 1.)) * max(a, 0.) * dim * (1. + hot * .3), 1.); }`;
+
+/** Gold pouring in from the cap while a column rises to its chance. */
+const POUR_V = `varying vec2 vU; varying float vE; uniform float len; void main(){ vU = vec2(uv.x, uv.y * len); vec4 mv = modelViewMatrix * vec4(position, 1.);
+  vE = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`;
+const POUR_F = `uniform float t, pour, dim; varying vec2 vU; varying float vE;
+  void main(){ float s = sin(vU.y * 9. + t * 26. + sin(vU.x * 12.57) * 2.) * .5 + .5; float f = sin(vU.y * 23. + t * 41. + vU.x * 25.) * .5 + .5;
+    gl_FragColor = vec4(vec3(1., .78, .4) * pow(vE, 1.4) * (.35 + s * .5 + f * .3) * pour * dim, 1.); }`;
+
 /** The nanites in every column at once: they climb inside the glass and thin out where the fill ends. */
 const NANO_V = `attribute float col; attribute vec4 seed; uniform float t, px; uniform vec3 at[${COLUMNS}]; uniform vec3 st[${COLUMNS}];
   varying float vA; varying float vS; varying vec2 vCell;
@@ -282,8 +300,11 @@ interface Column {
   mirror: Group;
   glassU: { hot: { value: number }; dim: { value: number }; was: { value: number }; level: { value: number }; tone: { value: Color } };
   fillU: { t: { value: number }; hot: { value: number }; dim: { value: number }; tall: { value: number } };
+  topU: { pour: { value: number } };
+  pourU: { len: { value: number } };
   body: Mesh[];
   disc: Mesh;
+  stream: Mesh;
   strip: MeshBasicMaterial;
   pool: Mesh;
   col: HallCol | null;
@@ -428,14 +449,21 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   const capG = keep(new LatheGeometry(p(1.01, 0, 1.1, 0.01, 1.12, 0.07, 1.1, 0.14, 1.0, 0.17, 0.9, 0.17, 0.9, 0.03, 1.01, 0), 72));
   const stripG = keep(new TorusGeometry(1.59, 0.022, 8, 96));
   const poolG = keep(new PlaneGeometry(1, 1));
-  const columns: Column[] = Array.from({ length: COLUMNS }, () => {
+  const streamG = keep(new CylinderGeometry(0.035, 0.05, 1, 12, 1, true));
+  const columns: Column[] = Array.from({ length: COLUMNS }, (_, at) => {
     const glassU = { hot: { value: 0 }, dim: { value: 1 }, was: { value: -1 }, level: { value: 0 }, tone: { value: new Color(TONE.flat) } };
     const fillU = { t: time, hot: glassU.hot, dim: glassU.dim, tall: { value: 1 } };
     const add = { transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide };
     const glass = keep(new ShaderMaterial({ ...add, uniforms: glassU, vertexShader: GLASS_V, fragmentShader: GLASS_F }));
     const fill = keep(new ShaderMaterial({ ...add, uniforms: fillU, vertexShader: FILL_V, fragmentShader: FILL_F }));
     const strip = keep(new MeshBasicMaterial({ color: TONE.flat, toneMapped: false }));
-    const discM = keep(new MeshBasicMaterial({ map: glowTex, color: 0xffd58a, transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }));
+    const topU = { t: time, hot: glassU.hot, dim: glassU.dim, pour: { value: 0 }, seed: { value: at * 1.7 } };
+    const pourU = { t: time, dim: glassU.dim, pour: topU.pour, len: { value: 1 } };
+    const discM = keep(new ShaderMaterial({ ...add, uniforms: topU, vertexShader: TOP_V, fragmentShader: TOP_F }));
+    const stream = new Mesh(streamG, keep(new ShaderMaterial({ ...add, uniforms: pourU, vertexShader: POUR_V, fragmentShader: POUR_F })));
+    stream.renderOrder = 2;
+    stream.visible = false;
+    scene.add(stream);
     const body: Mesh[] = [];
     let disc!: Mesh;
     const build = (mirrored: boolean) => {
@@ -473,7 +501,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
     pool.rotation.x = -Math.PI / 2;
     pool.position.y = 0.02;
     scene.add(pool);
-    return { g, mirror, glassU, fillU, body, disc, strip, pool, col: null, x: 0, r: R0, level: 0, was: -1, on: 0, hot: 0 };
+    return { g, mirror, glassU, fillU, topU, pourU, body, disc, stream, strip, pool, col: null, x: 0, r: R0, level: 0, was: -1, on: 0, hot: 0 };
   });
 
   // ---- the nanites in them, and the dust in the hall -----------------------------------------------------------------
@@ -639,7 +667,11 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
       // A column coming in rises where it belongs, not from where it last stood.
       c.x = was < 0.02 ? x : go(c.x, live ? x : c.x, 4);
       c.r = go(c.r, R0 + (R1 - R0) * Math.sqrt(c.col?.share ?? 0.3), 4);
-      c.level = go(c.level, c.col?.fill ?? 0, 2.6);
+      const fill = c.col?.fill ?? 0;
+      c.level = go(c.level, fill, 1.9);
+      // How hard it is pouring: with what is still to come, and only on the way up.
+      const pour = reduce ? 0 : Math.min(1, Math.max(0, (fill - c.level - 0.004) * 14));
+      c.topU.pour.value += (pour - c.topU.pour.value) * Math.min(1, dt * 7);
       c.was = c.col?.was == null ? -1 : c.was < 0 ? c.col.was : go(c.was, c.col.was, 2.6);
       const hot = !!c.col && c.col.id === focusId;
       c.hot = go(c.hot, hot ? 1 : 0, 7);
@@ -657,6 +689,11 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
       }
       c.disc.position.y = FOOT + tall;
       c.disc.visible = c.level > 0.0005;
+      const drop = Math.max(0.01, H - tall);
+      c.stream.visible = c.topU.pour.value > 0.01 && c.on > 0.9;
+      c.stream.scale.set(1, drop, 1);
+      c.stream.position.set(c.x, FOOT + tall + drop / 2, z);
+      c.pourU.len.value = drop;
       for (const g of [c.g, c.mirror]) {
         g.visible = c.on > 0.02;
         g.position.set(c.x, 0, z);

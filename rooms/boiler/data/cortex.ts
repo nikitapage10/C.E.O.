@@ -140,6 +140,27 @@ const noted = (got: Record<string, unknown>, m: Mind): Partial<Mind> => {
   const note = got.note as MindNote;
   return { notes: m.notes.some((n) => n.id === note.id) ? m.notes.map((n) => (n.id === note.id ? note : n)) : [...m.notes, note] };
 };
+/** One sparring round (api/_skippy/agent/spar.ts): a sample ask and Skippy's two ways of answering it. */
+export interface SparRound {
+  ask: string;
+  about: string;
+  a: { text: string; rule: string };
+  b: { text: string; rule: string };
+}
+const sparSide = (v: unknown): SparRound["a"] | null => {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return typeof o.text === "string" && typeof o.rule === "string" && o.text && o.rule ? { text: o.text, rule: o.rule } : null;
+};
+/** A round, or why there isn't one, in words. */
+export async function sparRound(ask?: string): Promise<SparRound | string> {
+  const got = await send(CORTEX, { action: "spar", ...(ask?.trim() && { ask: ask.trim() }) }).catch(() => null);
+  const r = (got?.body.round ?? {}) as Record<string, unknown>;
+  const a = sparSide(r.a);
+  const b = sparSide(r.b);
+  if (got?.status === 200 && a && b && typeof r.ask === "string") return { ask: r.ask, about: typeof r.about === "string" ? r.about : "style", a, b };
+  return got?.status === 401 ? "Sign in again to spar." : got?.status === 429 ? "Skippy's month is spent, so no sparring until it resets." : "He fumbled that round. Try again.";
+}
+
 export const addNote = (kind: MindNote["kind"], text: string) => change(CORTEX, { action: "add", kind, text }, noted);
 export const setNoteState = (id: string, state: NonNullable<MindNote["state"]>) => change(CORTEX, { action: "state", id, state }, noted);
 export const removeNote = (id: string) => change(CORTEX, { action: "remove", id }, (_g, m) => ({ notes: m.notes.filter((n) => n.id !== id) }));

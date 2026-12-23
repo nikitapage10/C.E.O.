@@ -69,7 +69,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
 - **The device pages** (#1369; Nikita, 2026-12-23: the old ones were "super basic", the pages "shouldn't all just look the
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
-  bright painted sets, the Hall is the real floor in window light, and any new page gets a look of its own. Every movement is a
+  lamp-lit walnut and brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
+  its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
+  at his real speed: never slid, never turned on the spot. Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. All the machines are drawn black, a guess he can change.
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
   invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
@@ -119,8 +121,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Packages: `api/_haven/packageShape.ts` (the rules, shared with the browser), `packageMail.ts` (reading the notices),
   `parcelAccount.ts` (Parcel Pending's unofficial API, reads only), `packages.ts` (store, pings, endpoint);
   `rooms/haven/web/packageScene.ts` (the 3D), `PackagesTab.tsx`, `barcode.ts` (Code 128 C from the digits).
-- The cat's machines and the vacuum: `rooms/haven/web/machines/` (the 3D devices), `petBooths.ts`, `petStage.ts` and
-  `PetsPage.tsx` (Pets), `floorPlace.ts`, `floorStage.ts` and `HallPage.tsx` (Hall), `sheetfull.css` (both pages' frame).
+- The cat's machines and the vacuum: `rooms/haven/web/machines/` (the 3D devices), `petBooths.ts`, `petStage.ts`, `catWalk.ts`, `sheen.ts` and
+  `PetsPage.tsx` (Pets), `floorPlace.ts`, `floorStage.ts`, `maquette.ts`,
+  `lidar.ts` and `HallPage.tsx` (Hall), `sheetfull.css` (both pages' frame).
 - Island: `rooms/haven/web/islandKit.ts` (the rig in the 3D house), `islandPlan.ts` (which wall, the real size, the stools),
   `tideTable.ts` (the chart, water and fog), `islandScene.ts`, `islandRoom.ts` (the real island, its stools and floor), `islandBirds.ts`, `islandPieces.ts`, `IslandTab.tsx` (the page).
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every

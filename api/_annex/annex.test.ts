@@ -262,7 +262,7 @@ describe("the Annex's endpoints", () => {
   });
 
   it("reads a stored record defensively", () => {
-    expect(readState({ popups: { elections: { status: "exploded" } }, follows: { elections: [1, 1, -2, "x", 3] } })).toEqual({ popups: { elections: { status: "live", at: null }, jobs: { status: "live", at: null } }, follows: { elections: [1, 3], jobs: [] } });
+    expect(readState({ popups: { elections: { status: "exploded" } }, follows: { elections: [1, 1, -2, "x", 3] } })).toEqual({ popups: { elections: { status: "live", at: null }, jobs: { status: "live", at: null } }, follows: { elections: [1, 3], jobs: [] }, ideas: [] });
     expect(readState("junk").popups.elections.status).toBe("live");
   });
 });

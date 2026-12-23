@@ -256,6 +256,41 @@ export async function finishReady(apple = appleBrowser()): Promise<void> {
   );
 }
 
+/**
+ * A soft see-through sheet (a pool of light, a glow, a shadow), worked out as plain numbers and never on a canvas: Safari's
+ * noise there showed as coloured dots on the floor wherever such a sheet lay (Nikita's iPhone, 2026-12-23), because these
+ * sheets are added in plain light, where a step of one or two on a dark floor is a step you can see. `alpha` is asked at each
+ * pixel's middle, `u` across and `v` down, both 0 to 1; `shade` is the sheet's grey.
+ */
+export function softSheet(w: number, h: number, alpha: (u: number, v: number) => number, shade = 255): THREE.DataTexture {
+  const d = new Uint8Array(w * h * 4);
+  for (let j = 0, k = 0; j < h; j++)
+    for (let i = 0; i < w; i++, k += 4) {
+      d[k] = d[k + 1] = d[k + 2] = shade;
+      d[k + 3] = Math.round(255 * Math.max(0, Math.min(1, alpha((i + 0.5) / w, (j + 0.5) / h))));
+    }
+  const t = new THREE.DataTexture(d, w, h);
+  // As a canvas would be laid: its first row at the top, smooth near and far.
+  t.flipY = true;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+/** A gradient's value at `t`: `stops` are [where, how much], in order, as a canvas gradient takes them. */
+export function ramp(stops: readonly (readonly [number, number])[], t: number): number {
+  let [a, va] = stops[0]!;
+  if (t <= a) return va;
+  for (const [b, vb] of stops) {
+    if (t < b) return va + ((vb - va) * (t - a)) / (b - a);
+    [a, va] = [b, vb];
+  }
+  return va;
+}
+/** A round pool, brightest in the middle, `stops` from the middle out to the edge. */
+export const softDisc = (px: number, stops: readonly (readonly [number, number])[]) => softSheet(px, px, (u, v) => ramp(stops, Math.hypot(u - 0.5, v - 0.5) * 2));
+
 /** A tiling texture whose picture covers `w` by `h` of the house's units. */
 function tiling(cv: HTMLCanvasElement | HTMLImageElement, w: number, h: number, colour: boolean, plain: boolean): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(cv as HTMLCanvasElement);
@@ -515,7 +550,7 @@ export function floorLook(floor: Floor, plain = false): { mat: THREE.MeshStandar
  * The dark where things meet the floor, as one soft sheet over it. `paint` fills the shapes at a third of a pixel a plan unit;
  * the blur is worked out here, since a canvas can't blur on every phone. Nothing falls outside `within`.
  */
-export function contactShadows(w: number, h: number, within: readonly (readonly [number, number, number, number])[], paint: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture | null {
+export function contactShadows(w: number, h: number, within: readonly (readonly [number, number, number, number])[], paint: (c: CanvasRenderingContext2D) => void): THREE.DataTexture | null {
   const S = 1 / 3, W = Math.ceil(w * S), H = Math.ceil(h * S);
   const cv = sheet(W, H, (c) => {
     c.scale(S, S);
@@ -523,7 +558,7 @@ export function contactShadows(w: number, h: number, within: readonly (readonly 
   }, true);
   const c = cv.getContext("2d");
   if (!c) return null;
-  const img = c.getImageData(0, 0, W, H), d = img.data;
+  const d = c.getImageData(0, 0, W, H).data;
   const src = new Float32Array(W * H);
   for (let i = 0; i < src.length; i++) src[i] = d[i * 4 + 3]!;
   // A tight shadow where they touch, and a wide faint one round it.
@@ -531,12 +566,11 @@ export function contactShadows(w: number, h: number, within: readonly (readonly 
   const inside = new Uint8Array(W * H);
   for (const [x, y, rw, rh] of within)
     for (let j = Math.max(0, Math.floor(y * S)); j < Math.min(H, Math.ceil((y + rh) * S)); j++) inside.fill(1, j * W + Math.max(0, Math.floor(x * S)), j * W + Math.min(W, Math.ceil((x + rw) * S)));
-  for (let i = 0; i < src.length; i++) {
-    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 0;
-    d[i * 4 + 3] = inside[i] ? Math.min(255, near[i]! * 0.72 + far[i]! * 0.5) : 0;
-  }
-  c.putImageData(img, 0, 0);
-  return new THREE.CanvasTexture(cv);
+  // Black all over but how much of it there is: straight from the numbers, not back through the canvas (`softSheet`).
+  return softSheet(W, H, (u, v) => {
+    const i = Math.floor(v * H) * W + Math.floor(u * W);
+    return inside[i] ? (near[i]! * 0.72 + far[i]! * 0.5) / 255 : 0;
+  }, 0);
 }
 
 /** Two passes of a box blur `r` pixels either way: close to a gaussian, and quick. */

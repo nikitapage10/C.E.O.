@@ -61,8 +61,8 @@ const WALL_X = SIDE - 0.62;
 const ROOM = { x: -9.95, w: 2.3, h: 3.05, d: 2.5 };
 const NIGHT = 0x1d1c1c;
 const FOV = 30;
-/** Nothing chosen: far enough back, and `wide` enough across the free part of the page, for the package room, both kiosks and the lounge. */
-const ALL = { x: -0.3, z: 0.4, turn: 0.4, back: 12.4, wide: (64 * Math.PI) / 180 };
+/** Nothing chosen: far enough back, and `wide` enough across the free part of the page, for the package room and both kiosks, the lounge just at the edge. */
+const ALL = { x: -2.8, z: -1, turn: 0.52, back: 11, wide: (57 * Math.PI) / 180 };
 
 interface Slot {
   bank: "A" | "B";

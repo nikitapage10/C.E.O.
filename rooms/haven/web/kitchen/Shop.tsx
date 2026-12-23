@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { KitchenItem } from "@ceo/desk/haven.ts";
 import { ShopWeek } from "../shopWeek.ts";
@@ -170,7 +170,8 @@ export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { 
 export function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const stone = useStone();
   const phone = useHandheld();
-  useEffect(() => {
+  // Before the first paint: an Escape right after it opens must close this, not the kitchen behind it.
+  useLayoutEffect(() => {
     if (phone) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;

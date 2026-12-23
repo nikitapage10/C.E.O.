@@ -28,6 +28,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Code: `api/_exchange`, `rooms/exchange`. Desk hand-offs: submind id `ticker`, `POST /api/skippy-answer`
   (docs/SKIPPY.md "The round trip").
 
+- The page (#1370): one screen, four views on the bottom bar (Floor, World, Watchlist, My book). Each market in the
+  open view is a glass column filled to its chance (`hallScene.ts`), and the open one reads in the sheet beside it.
+  Nothing goes above the hall, and nothing is said twice: the marquee runs only what isn't standing.
+
 ## What runs as a unit thread
 
 A market scan or research job, or an Exchange build. A quick "what are the odds" stays here.

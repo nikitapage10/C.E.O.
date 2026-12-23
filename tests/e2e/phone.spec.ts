@@ -33,7 +33,7 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   await expect(bar).toBeVisible();
   // No desktop bar, no sideways row of words.
   await expect(page.locator(".wv-tabs")).toHaveCount(0);
-  await expect(bar.getByRole("link")).toHaveText(["Home", "Senate", "Haven", "Relay"]);
+  await expect(bar.getByRole("link")).toHaveText(["Home", "Senate", "Haven"]);
   // The room on screen takes the last slot; the top bar names it and its tab.
   await expect(bar.getByRole("button", { name: "Boiler Room" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".ph-title")).toContainText("Boiler Room");
@@ -89,7 +89,24 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   await drag(200, top + 20, 640);
   await expect(sheet).toHaveCount(0);
 
+  // Every room of the Haven is in sight at once, each with its icon, clear of the bar.
+  await bar.getByRole("link", { name: "Haven" }).tap();
+  const fan = page.getByRole("menu", { name: "Tabs" });
+  await expect(fan.locator("svg path[d]")).toHaveCount(9);
+  await page.waitForTimeout(700);
+  for (const a of await fan.getByRole("menuitem").all()) {
+    const b = (await a.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(b.y + b.height).toBeLessThan(box!.y);
+    // Nothing floats over it.
+    expect(await a.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x!, y!)), [b.x + b.width / 2, b.y + b.height / 2])).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+
   // Skippy is the middle slot.
+  const face = (await bar.getByRole("button", { name: "Skippy" }).boundingBox())!;
+  expect(face.x + face.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
   await bar.getByRole("button", { name: "Skippy" }).tap();
   await expect(page.getByRole("dialog", { name: "Skippy, the Magnificent" })).toBeVisible();
 });

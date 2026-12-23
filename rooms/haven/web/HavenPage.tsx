@@ -15,6 +15,9 @@ import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_ID
 import { lightKey, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { isRun, kindOf } from "./fixtures.ts";
 import { ClimatePop } from "./ClimatePop.tsx";
+import { lookOf, skyLine, useSky } from "./skyNow.ts";
+import { useLiveMap } from "./liveRun.ts";
+import { runOnPlan } from "./vacuumPlace.ts";
 import { PetlibroPop, VacuumPop, WhiskerPop } from "./DevicePops.tsx";
 import { TodosPop } from "./TodosPop.tsx";
 import { Plinth } from "./Plinth.tsx";
@@ -407,6 +410,25 @@ export function Haven() {
     h.setPackages(parcels ?? 0);
   }, [lit, devices, thePlan, gl, climate, parcels]);
 
+  // The weather outside and the vacuum's place (#1358), read only while the house itself is on screen: the Hall has its
+  // own map of a run, and a page over the house has the machine to itself.
+  const watching = signedIn && onScreen && !!thePlan && gl === "on";
+  const sky = useSky(watching);
+  useEffect(() => {
+    if (gl === "on") house.current?.setSky(lookOf(sky));
+  }, [gl, sky]);
+  const vac = devices?.find((d) => d.kind === "vacuum") ?? null;
+  const vacOut = !!vac?.online && ["cleaning", "returning", "paused"].includes(vac.state);
+  const live = useLiveMap(vac?.id ?? null, watching && !open && vacOut);
+  useEffect(() => {
+    const h = house.current;
+    if (!h || gl !== "on" || !thePlan) return;
+    // Out, and its map not read yet: it stays where it was last seen.
+    if (vacOut && (!live || live.kind === "off")) return;
+    const run = vacOut && live?.kind === "map" ? runOnPlan(thePlan, live.map) : null;
+    h.setVacuum(!vacOut || live?.kind === "idle" ? null : (run ?? "unknown"));
+  }, [gl, thePlan, live, vacOut]);
+
   // The lights on the house (#931, #974, #1020): each placed light drawn and lit as it really is, with no marker over
   // it (the Lights panel switches and moves them). Until the lights are read (or without their keys), the rooms'
   // activity glow stands in.
@@ -558,6 +580,7 @@ export function Haven() {
             </p>
             <h1 className="hv-h1">The Haven</h1>
             <p className="hv-sum">{summary}</p>
+            {watching && sky && <p className="hv-sum hv-out-now">{skyLine(sky)}</p>}
             {phone && gl === "on" && !explore && (
               <button type="button" className="hv-explore" onClick={() => setExplore(true)}>
                 Explore the house

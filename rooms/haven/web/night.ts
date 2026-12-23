@@ -4,7 +4,7 @@ import * as THREE from "three";
  * The Haven's Denver night, in the house's own scene (#665, after #658's flat sky "didn't line up"). The house stands
  * on a dark plain, and the city's lights are points on that plain, laid along a street grid out into the haze. A dome
  * round it all holds the Front Range on the west horizon (three higher summits, foothills in front), a low warm city
- * glow, stars and a thin moon. The plain fades into the dome's horizon colour, so its vanishing line is the horizon:
+ * glow, stars and the moon. The plain fades into the dome's horizon colour, so its vanishing line is the horizon:
  * turn or tilt the house and everything moves together. At the default three-quarter view the horizon is above the
  * frame (the lights run out to the top edge); tilt the house down to bring the range and the moon into view.
  *
@@ -16,12 +16,31 @@ import * as THREE from "three";
  * By day (#1002) the same dome and plain turn to a daytime sky (`day` 0 night to 1 day, from daylight.ts): a blue sky
  * paling to the horizon, the range blue-grey, the plain a sunlit haze, and the stars, moon and city lights gone. The
  * sky stays put at dusk; only its colours ease.
+ *
+ * The sky is the real one (#1358): the sun's glow and the moon stand where they are over Denver (daylight.ts), the moon
+ * lit from the sun's side so its phase is tonight's, and the weather (skyNow.ts) puts its clouds over them, hides the
+ * stars, and lets fog in from the horizon.
  */
+
+/** The sky's bodies and weather this frame: directions in the house's world, shares 0 to 1. */
+export interface SkyState {
+  sun: readonly [number, number, number];
+  moon: readonly [number, number, number];
+  /** How warm the horizon is under the sun. */
+  glow: number;
+  cloud: number;
+  fog: number;
+  /** A lightning flash. */
+  flash: number;
+  /** How far the clouds have blown. */
+  blown: readonly [number, number];
+}
+export const STILL_SKY: SkyState = { sun: [0, -1, 0], moon: [0, -1, 0], glow: 0, cloud: 0, fog: 0, flash: 0, blown: [0, 0] };
 
 export interface Night {
   group: THREE.Group;
   /** Per frame: the canvas size (device px), the time (s, frozen under reduced motion), the camera and daylight (0 to 1). */
-  update(w: number, h: number, t: number, camera: THREE.PerspectiveCamera, dpr: number, day?: number): void;
+  update(w: number, h: number, t: number, camera: THREE.PerspectiveCamera, dpr: number, day?: number, sky?: SkyState): void;
   dispose(): void;
 }
 
@@ -41,10 +60,14 @@ export const HUSH_NIGHT = 0.7, HUSH_DAY = 0.36;
 /** The day's horizon (#1002): the sky's pale rim, which the sunlit plain fades into. */
 const DAY_HAZE = "vec3(0.62,0.69,0.78)";
 
+/** What the fog looks like: the city's own light caught in it by night, a flat white by day. */
+const FOG_NIGHT = "vec3(0.11,0.1,0.115)", FOG_DAY = "vec3(0.66,0.69,0.73)";
+
 const GROUND_VS = `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const GROUND_FS = `${GLSL_COMMON}
 uniform float uDay;
 uniform float uHush;
+uniform float uFog;
 varying vec3 vW;
 void main(){
   float d=length(vW.xz-cameraPosition.xz);
@@ -52,12 +75,15 @@ void main(){
   vec3 col=mix(vec3(0.03,0.032,0.044),${HAZE},pow(hz,0.75));
   col+=vec3(1.,0.6,0.32)*0.035*smoothstep(80.,600.,d);
   vec3 sun=mix(vec3(0.27,0.28,0.26),${DAY_HAZE},pow(hz,0.75));
-  gl_FragColor=vec4(mix(col,sun,uDay)*uHush,edgeA());
+  col=mix(col,sun,uDay);
+  col=mix(col,mix(${FOG_NIGHT},${FOG_DAY},uDay),uFog*smoothstep(10.,70.,d));
+  gl_FragColor=vec4(col*uHush,edgeA());
 }`;
 
 const LIGHTS_VS = `
 uniform float uT;
 uniform float uPx;
+uniform float uFog;
 attribute vec3 aSeed;
 varying float vB;
 varying float vWarm;
@@ -69,7 +95,7 @@ void main(){
   // Never under 3 device pixels (#974): a smaller sprite lands its bright core on a pixel centre one frame and between
   // them the next, so while the house turns it pops on and off. The light it would have had is spread, not lost.
   float px=max(want,3.);
-  vB=min(1.,aSeed.x*tw*(1.-0.75*smoothstep(120.,520.,d))*mix(1.5,1.,smoothstep(20.,90.,d)))*(want*want)/(px*px)*0.8;
+  vB=min(1.,aSeed.x*tw*(1.-0.75*smoothstep(120.,520.,d))*mix(1.5,1.,smoothstep(20.,90.,d)))*(want*want)/(px*px)*0.8*(1.-uFog*smoothstep(10.,70.,d));
   vWarm=aSeed.y;
   gl_PointSize=px;
   gl_Position=projectionMatrix*viewMatrix*w;
@@ -94,6 +120,13 @@ uniform float uWest;
 uniform float uPix;
 uniform float uDay;
 uniform float uHush;
+uniform float uFog;
+uniform float uCloud;
+uniform float uGlow;
+uniform float uFlash;
+uniform vec3 uSun;
+uniform vec3 uMoon;
+uniform vec2 uBlown;
 varying vec3 vW;
 float wrapA(float a){return mod(a+PI,TAU)-PI;}
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -122,6 +155,8 @@ vec3 dots(vec2 q,float cell,float n,float dens,float scale,float sharp,float pea
   float d=length(q-c*cell-o)*scale;
   return vec3(exp(-d*d*sharp)*peak,h1(cw+1.9),h1(cw+5.3));
 }
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<OCT;i++){s+=a*vn(p);p=p*2.03+vec2(17.3,9.1);a*=.5;}return s/(1.-pow(.5,float(OCT)));}
 void main(){
   vec3 dir=normalize(vW-cameraPosition);
   float alt=asin(clamp(dir.y,-1.,1.));
@@ -138,21 +173,51 @@ void main(){
   col+=vec3(0.82,0.87,1.)*s.x*(0.12+0.88*pow(s.y,4.))*(0.72+0.28*sin(uT*(1.+3.*s.z)+s.z*40.))*mask;
   vec3 s2=dots(q+0.37,0.043,floor(TAU/0.043),0.09,px*0.55,1.6,1.);
   col+=vec3(1.,0.95,0.86)*s2.x*s2.y*0.9*mask*(0.85+0.15*sin(uT*2.+s2.z*30.));
-  vec2 dm=vec2(wrapA(a+0.32),alt-0.075);
-  float R=0.0085,ld=length(dm);
-  float disc=smoothstep(R,R-1.5*uPix,ld);
-  float bite=smoothstep(R*1.02,R*1.02-1.5*uPix,length(dm-vec2(-0.0055,0.0016)));
-  col+=vec3(0.96,0.92,0.84)*disc*(1.-bite)*0.95+vec3(0.6,0.62,0.7)*0.05*exp(-ld/0.03);
+  // The clouds, on a flat deck overhead that runs out to the horizon: more of the noise shows as more sky is covered.
+  float cl=0.,thick=0.;
+  if(uCloud>0.01&&alt>0.){
+    vec2 cp=dir.xz/(dir.y+0.14)*1.5+uBlown;
+    float n=fbm(cp);
+    float edge=mix(0.74,0.12,uCloud);
+    cl=smoothstep(edge,edge+0.2,n)*mix(0.85,1.,uCloud);
+    thick=smoothstep(edge,edge+0.5,n);
+  }
+  col*=1.-0.985*cl*mask;
+  // The moon where it is, lit from the sun's side: its phase is the real one.
+  float R=0.0085,ld=acos(clamp(dot(dir,uMoon),-1.,1.));
+  float full=0.5-0.5*dot(uMoon,uSun),up1=smoothstep(-0.02,0.02,uMoon.y);
+  if(ld<R*1.3){
+    vec3 mx=normalize(cross(uMoon,vec3(0.,1.,0.))),my=cross(mx,uMoon);
+    vec2 mp=vec2(dot(dir,mx),dot(dir,my))/R;
+    vec3 mn=mx*mp.x+my*mp.y-uMoon*sqrt(max(0.,1.-dot(mp,mp)));
+    float disc=smoothstep(R,R-1.5*uPix,ld),lit=smoothstep(-0.05,0.2,dot(mn,uSun));
+    float seas=0.82+0.18*vn(mp*2.3+4.);
+    col=mix(col,vec3(0.96,0.92,0.84)*(0.03+0.92*lit*seas),disc*up1*(1.-0.9*cl));
+  }
+  col+=vec3(0.6,0.62,0.7)*(0.05*exp(-ld/0.03)+0.03*exp(-ld/0.16)*(0.4+uCloud))*full*up1;
+  // Night clouds carry the city's own warm light.
+  col+=mix(vec3(0.05,0.046,0.058),warm*0.075+0.012,exp(-up/0.35))*cl*(0.55+0.45*thick);
+  // The sun's side of the horizon: orange low, rose above it, under the clouds too.
+  float sa=dot(normalize(dir.xz+1e-5),normalize(uSun.xz+1e-5));
+  vec3 dusk=(vec3(1.,0.46,0.16)*exp(-up/0.1)+vec3(0.75,0.24,0.3)*0.6*exp(-up/0.28))*uGlow*(0.25+0.75*smoothstep(-0.4,1.,sa))*(1.-0.75*uCloud);
+  col+=dusk*0.55*(1.+0.8*cl);
+  col+=vec3(0.55,0.6,0.8)*uFlash*(0.25+cl);
   float rr=range(a),hh=hills(a);
   if(alt<rr)col=mix(vec3(0.028,0.031,0.05),vec3(0.05,0.05,0.075),smoothstep(0.,rr,alt)*0.55)+warm*0.012;
   if(alt<hh)col=vec3(0.018,0.019,0.03);
   if(alt<0.)col=${HAZE}+warm*0.035;
   // By day (#1002): blue overhead, pale at the horizon, the range and foothills blue-grey, no stars, moon or city glow.
   vec3 sky=mix(${DAY_HAZE},vec3(0.3,0.5,0.8),smoothstep(0.,0.7,up));
+  sky=mix(sky,mix(vec3(0.93,0.94,0.96),vec3(0.5,0.54,0.6),clamp(thick*0.55+uCloud*uCloud*0.6,0.,1.)),cl);
+  float sd=acos(clamp(dot(dir,uSun),-1.,1.));
+  sky+=vec3(1.,0.9,0.7)*(smoothstep(0.013,0.009,sd)*1.2+0.35*exp(-sd/0.09))*(1.-0.95*cl)*smoothstep(-0.02,0.02,uSun.y);
+  sky=mix(sky,sky*vec3(1.,0.86,0.72)+dusk*0.7,uGlow*(1.-0.7*uCloud));
   if(alt<rr)sky=mix(vec3(0.47,0.53,0.62),vec3(0.55,0.61,0.7),smoothstep(0.,rr,alt));
   if(alt<hh)sky=vec3(0.4,0.44,0.47);
   if(alt<0.)sky=${DAY_HAZE};
-  gl_FragColor=vec4(mix(col,sky,uDay)*uHush,edgeA());
+  col=mix(col,sky,uDay);
+  col=mix(col,mix(${FOG_NIGHT},${FOG_DAY},uDay),uFog*(1.-0.45*smoothstep(0.05,0.7,up)));
+  gl_FragColor=vec4(col*uHush,edgeA());
 }`;
 
 /** The lights on the plain: a street grid round the house, thinning nowhere, fading into the haze. */
@@ -186,10 +251,12 @@ export function makeNight(o: { centre: [number, number]; keep: { x0: number; x1:
   const uT = { value: 0 };
   const uDay = { value: 0 };
   const uHush = { value: 1 };
+  const uFog = { value: 0 };
+  const sky = { uCloud: { value: 0 }, uGlow: { value: 0 }, uFlash: { value: 0 }, uSun: { value: new THREE.Vector3(0, -1, 0) }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uBlown: { value: new THREE.Vector2() } };
 
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(1000, 48, 24),
-    new THREE.ShaderMaterial({ uniforms: { uRes: res, uT, uDay, uHush, uWest: { value: o.west }, uPix: { value: 0.001 } }, vertexShader: DOME_VS, fragmentShader: DOME_FS, side: THREE.BackSide, transparent: true, depthWrite: false }),
+    new THREE.ShaderMaterial({ defines: { OCT: o.phone ? 3 : 5 }, uniforms: { uRes: res, uT, uDay, uHush, uFog, ...sky, uWest: { value: o.west }, uPix: { value: 0.001 } }, vertexShader: DOME_VS, fragmentShader: DOME_FS, side: THREE.BackSide, transparent: true, depthWrite: false }),
   );
   dome.renderOrder = -20;
   dome.frustumCulled = false;
@@ -197,7 +264,7 @@ export function makeNight(o: { centre: [number, number]; keep: { x0: number; x1:
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(2400, 2400),
-    new THREE.ShaderMaterial({ uniforms: { uRes: res, uDay, uHush }, vertexShader: GROUND_VS, fragmentShader: GROUND_FS, transparent: true, depthWrite: false }),
+    new THREE.ShaderMaterial({ uniforms: { uRes: res, uDay, uHush, uFog }, vertexShader: GROUND_VS, fragmentShader: GROUND_FS, transparent: true, depthWrite: false }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(o.centre[0], -0.012, o.centre[1]);
@@ -216,7 +283,7 @@ export function makeNight(o: { centre: [number, number]; keep: { x0: number; x1:
   const lg = new THREE.BufferGeometry();
   lg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   lg.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 3));
-  const lm = new THREE.ShaderMaterial({ uniforms: { uRes: res, uT, uDay, uHush, uPx: { value: 1 } }, vertexShader: LIGHTS_VS, fragmentShader: LIGHTS_FS, transparent: true, depthWrite: false });
+  const lm = new THREE.ShaderMaterial({ uniforms: { uRes: res, uT, uDay, uHush, uFog, uPx: { value: 1 } }, vertexShader: LIGHTS_VS, fragmentShader: LIGHTS_FS, transparent: true, depthWrite: false });
   const lights = new THREE.Points(lg, lm);
   lights.position.set(o.centre[0], 0, o.centre[1]);
   lights.renderOrder = -5;
@@ -225,11 +292,18 @@ export function makeNight(o: { centre: [number, number]; keep: { x0: number; x1:
 
   return {
     group,
-    update(w, h, t, camera, dpr, day = 0) {
+    update(w, h, t, camera, dpr, day = 0, now = STILL_SKY) {
       res.value.set(w, h);
       uT.value = t;
       uDay.value = Math.max(0, Math.min(1, day));
       uHush.value = HUSH_NIGHT + (HUSH_DAY - HUSH_NIGHT) * uDay.value;
+      uFog.value = now.fog;
+      sky.uCloud.value = now.cloud;
+      sky.uGlow.value = now.glow;
+      sky.uFlash.value = now.flash;
+      sky.uSun.value.set(...now.sun);
+      sky.uMoon.value.set(...now.moon);
+      sky.uBlown.value.set(...now.blown);
       lights.visible = uDay.value < 0.99;
       (dome.material as THREE.ShaderMaterial).uniforms.uPix!.value = ((camera.fov * Math.PI) / 180) / Math.max(1, h);
       lm.uniforms.uPx!.value = dpr;

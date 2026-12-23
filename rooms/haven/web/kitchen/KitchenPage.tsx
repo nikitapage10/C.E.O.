@@ -9,6 +9,7 @@ import { MEALS_NOTE, mealsAction, weekStage, type MealsFile } from "../meals.ts"
 import { Cook } from "./Cook.tsx";
 import { Likes } from "./Likes.tsx";
 import { useHandheld } from "./handheld.ts";
+import { KITCHEN_SHOP } from "./paths.ts";
 import { stove } from "./places.ts";
 import { PhoneKitchen } from "./Phone.tsx";
 import { useStone } from "./Plate.tsx";
@@ -27,7 +28,6 @@ import "./kitchen.css";
  */
 
 export const KITCHEN = "/haven/kitchen";
-export const KITCHEN_SHOP = "/haven/kitchen/shopping";
 export const KITCHEN_SCREEN = "/haven/kitchen/screen";
 
 const span = (start: string) => {

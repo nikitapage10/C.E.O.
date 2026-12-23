@@ -154,10 +154,28 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     } else setLoose({ ...plan, ...(h.n && { n: h.n }), ...(h.heat !== undefined && { heat: h.heat }), sub: { ...plan.sub, ...Object.fromEntries(h.subs.map((x) => [x.name, x.to])) } });
     meals.say(`Done: ${h.did.join(", ")}`);
   };
+  /** One tap after eating, and the planner knows: a dish he liked comes first next time, one he didn't stays away. */
+  const term = r.name.toLowerCase();
+  const loves = f.profile.likes.includes(term);
+  const was = meal.passed ? "no" : loves ? "yes" : null;
+  const [again, setAgain] = useState<"yes" | "no" | null>(was);
+  const rate = (v: "yes" | "no") => setAgain((a) => (a === v ? null : v));
+  const verdict = (): MealEdit[] => {
+    if (again === was) return [];
+    return [
+      ...((again === "yes") !== loves ? [{ op: "like" as const, term, liked: again === "yes" }] : []),
+      ...((again === "no") !== meal.passed ? [{ op: "pass" as const, meal: r.id, passed: again === "no", ...(slot && again === "no" && { eaten: { day: slot.day, course } }) }] : []),
+    ];
+  };
   const finish = () => {
     if (slot) {
       const used = usedUp(f, slot.day, course);
       if (Object.keys(used).length) edit({ op: "stock", set: used });
+    }
+    const told = verdict();
+    if (told.length) {
+      edit(told);
+      meals.say(again === "yes" ? "It comes first next time" : again === "no" ? "It won't be planned again. What you like brings it back" : "Noted");
     }
     places.delete(place);
     onClose();
@@ -434,6 +452,14 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
                     ) : null}
                   </div>
                   <p className="cue">{plan.n > (slot && course === "dinner" ? eaters(slot) : 1) ? "The extra portion is tomorrow's lunch, and it's already on the table for you." : "Nothing left over, so tomorrow's lunch is still yours to pick."}</p>
+                  <div className="again">
+                    <button type="button" aria-pressed={again === "yes"} onClick={() => rate("yes")}>
+                      Make it again
+                    </button>
+                    <button type="button" aria-pressed={again === "no"} onClick={() => rate("no")}>
+                      Not for me
+                    </button>
+                  </div>
                   {slot && changed.length && !kept ? (
                     <>
                       <p className="cue">You changed {changed.map((c) => low(c)).join(", ")}. Keep it that way next time?</p>

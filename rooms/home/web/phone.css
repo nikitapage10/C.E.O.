@@ -75,7 +75,7 @@
   }
 
   /* To do */
-  .hm .td .clr {
+  .hm .hm-td .clr {
     display: none;
   }
   .hm .pn .tk.lead {
@@ -284,13 +284,13 @@
   }
 
   /* The calendar's own tools in three rows, not five */
-  .hm[data-page="calendar"] .pt > * + *,
-  .hm[data-page="calendar"] .pt .acts {
+  .hm[data-page="calendar"] .hm-pt > * + *,
+  .hm[data-page="calendar"] .hm-pt .acts {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
-  .hm[data-page="calendar"] .pt .fnd {
+  .hm[data-page="calendar"] .hm-pt .fnd {
     flex: 1 1 120px;
     min-width: 0;
     width: auto;

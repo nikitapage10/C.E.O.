@@ -27,6 +27,9 @@ const SWATCHES: { name: string; css: string; look: (l: Light) => Look }[] = [
   { name: "Blue", css: "#3a7bff", look: () => ({ rgb: "#3a7bff" }) },
 ];
 
+/** A lamp's look opens under it, which can be past the panel's edge: bring all of it in. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 export interface LightsPanelProps {
   view: LightsView;
   /** Ids of the lights that are on the house. */
@@ -101,8 +104,8 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
             {!editing && l.vendor === "switchbot" && placed.has(l.id) && <HousePicture of={`light:${l.id}`} />}
           </Lamp>
           {look && (
-            <button type="button" className="hv-lt-mini" aria-expanded={!!shown} aria-label={`${l.name}: colour and mood`} onClick={() => setOpen(shown ? null : l.id)}>
-              Colour
+            <button type="button" className="hv-lt-mini" aria-expanded={!!shown} aria-label={`${l.name}: color and mood`} onClick={() => setOpen(shown ? null : l.id)}>
+              Color
             </button>
           )}
           {editing && <button type="button" className="hv-lt-mini" aria-pressed={placing === l.id} disabled={!canPlace} aria-label={placing === l.id ? `Stop placing ${l.name}` : `${placed.has(l.id) ? "Move" : "Place"} ${l.name} on the house`} onClick={() => onPlace(placing === l.id ? null : l.id)}>
@@ -110,13 +113,13 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
           </button>}
         </div>
         {shown && (
-          <div className="hv-lt-look" role="group" aria-label={`${l.name}: colour and mood`}>
+          <div className="hv-lt-look" ref={intoView} role="group" aria-label={`${l.name}: color and mood`}>
             {(look.color || look.kelvin) && (
               <div className="hv-lt-sw">
                 {SWATCHES.filter((s) => look.color || /white/i.test(s.name)).map((s) => (
-                  <button key={s.name} type="button" title={s.name} aria-label={`${l.name}: ${s.name}`} disabled={busy !== null} style={{ background: s.css }} onClick={() => onLook(l.id, s.look(l))} />
+                  <button key={s.name} type="button" title={s.name} aria-label={`${l.name}: ${s.name}`} aria-pressed={l.on === true && !!l.rgb && l.rgb.toLowerCase() === s.css} disabled={busy !== null} style={{ background: s.css }} onClick={() => onLook(l.id, s.look(l))} />
                 ))}
-                {look.color && <input type="color" className="hv-lt-pick" title="Any colour" aria-label={`${l.name}: any colour`} defaultValue={l.rgb ?? "#ffd29a"} disabled={busy !== null} onChange={(e) => onLook(l.id, { rgb: e.currentTarget.value.toLowerCase() })} />}
+                {look.color && <input type="color" className="hv-lt-pick" title="Any color" aria-label={`${l.name}: any color`} defaultValue={l.rgb ?? "#ffd29a"} disabled={busy !== null} onChange={(e) => onLook(l.id, { rgb: e.currentTarget.value.toLowerCase() })} />}
               </div>
             )}
             {look.brightness && (
@@ -127,7 +130,7 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
             )}
             {look.moods.length > 0 && (
               <select className="hv-lt-mood" aria-label={`${l.name}: mood`} value="" disabled={busy !== null} onChange={(e) => e.currentTarget.value && onLook(l.id, { mood: e.currentTarget.value })}>
-                <option value="">Mood…</option>
+                <option value="">Choose a mood</option>
                 {look.moods.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -146,7 +149,7 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
       <div className="hv-lt-top">
         <h3 className="hv-lt-h">Lights</h3>
         <span className="hv-lt-n">{lit ? `${lit} on` : "all off"}</span>
-        <button type="button" className="hv-lt-mini" aria-pressed={edit} aria-label={edit ? "Done editing the lights" : "Edit the lights: colour, place, groups"} onClick={() => {
+        <button type="button" className="hv-lt-mini" aria-pressed={edit} aria-label={edit ? "Done editing the lights" : "Edit the lights: color, place, groups"} onClick={() => {
             setEdit(!edit);
             setOpen(null);
             if (edit && placing) onPlace(null);

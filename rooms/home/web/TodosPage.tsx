@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TEXT_MAX } from "../../../api/_today/parse.ts";
-import { addLine, finish, firstFit, isPlaced, place, putOff, removeTask, reword, setDue, setTask, startFocus, taskLength, useHome } from "./data.ts";
+import { addLine, finish, firstFit, isPlaced, place, putBack, putOff, removeTask, reword, setDue, setTask, startFocus, taskLength, useHome } from "./data.ts";
 import { pickUp } from "./drag.ts";
 import { Icon } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, sortTasks, WHENS, type Area, type Repeat, type Task, type When } from "./model.ts";
@@ -91,10 +91,10 @@ export function TodosPage() {
                 </h6>
                 <div className="dnl">
                   {h.done.map((d) => (
-                    <span key={d.id} style={css({ "--c": d.c })}>
+                    <button type="button" key={d.id} title="Put it back on the list" aria-label={`Not done yet: ${titleOf(d.t)}`} style={css({ "--c": d.c })} onClick={() => putBack(d.id)}>
                       <Icon n="check" />
-                      {d.t}
-                    </span>
+                      {titleOf(d.t)}
+                    </button>
                   ))}
                 </div>
               </>

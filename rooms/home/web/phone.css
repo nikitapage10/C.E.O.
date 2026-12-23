@@ -329,6 +329,47 @@
     background: rgba(255, 255, 255, 0.09);
     text-align: center;
   }
+  .hm .dnl button {
+    min-height: 44px;
+  }
+  /* Finished today: still there, crossed out, a tap puts it back */
+  .hm .hm-th .hm-dn {
+    padding-left: 88px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm .hm-th .hm-dn button {
+    display: grid;
+    grid-template-columns: 27px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 4px 0 8px;
+    color: var(--mu);
+  }
+  .hm .hm-th .hm-dn i {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--c) 55%, #141824);
+  }
+  .hm .hm-th .hm-dn svg {
+    width: 14px;
+    color: #10121e;
+    stroke-width: 3;
+  }
+  .hm .hm-th .hm-dn s {
+    overflow: hidden;
+    font-size: 16.5px;
+    text-decoration: line-through;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hm .hm-th .hm-dn small {
+    color: var(--g);
+    font-size: 15px;
+  }
   .hm .hm-th .mr1 {
     padding-left: 88px;
     grid-template-columns: 1fr;

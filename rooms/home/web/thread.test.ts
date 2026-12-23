@@ -6,8 +6,8 @@ import { AHEAD, threadOf, TITLE, titleOf, TODOS, type Stop } from "./thread.ts";
 const D = "2026-10-14", T = "2026-10-15";
 const ev = (n: string, a: number, b: number, d = D, more: Partial<Ev> = {}): Ev => ({ id: n + a, d, a, b, n, c: "busy", ...more });
 const task = (t: string, m = 15, more: Partial<Task> = {}): Task => ({ id: t, t, at: 0, a: "home", m, p: 3, w: "now", st: [], ...more });
-const run = (o: { evs?: Ev[]; bars?: Bar[]; now?: Task[]; eve?: Task[]; hour?: number }) =>
-  threadOf({ today: D, hour: o.hour ?? 13, now: o.now ?? [], eve: o.eve ?? [], due: () => "", cal: { day: (k) => (o.evs ?? []).filter((e) => e.d === k), bars: (k) => (o.bars ?? []).filter((b) => b.from <= k && k <= b.to) } });
+const run = (o: { evs?: Ev[]; bars?: Bar[]; now?: Task[]; eve?: Task[]; later?: number; hour?: number }) =>
+  threadOf({ today: D, hour: o.hour ?? 13, now: o.now ?? [], eve: o.eve ?? [], later: o.later, due: () => "", cal: { day: (k) => (o.evs ?? []).filter((e) => e.d === k), bars: (k) => (o.bars ?? []).filter((b) => b.from <= k && k <= b.to) } });
 const names = (s: Stop[]) => s.map((x) => (x.k === "more" ? `+${x.n}` : x.n));
 
 describe("a short title for what was said", () => {
@@ -48,6 +48,8 @@ describe("the line from now on", () => {
     const [today] = run({ now: many });
     expect(today!.stops).toHaveLength(TODOS + 1);
     expect(names(today!.stops).at(-1)).toBe(`+${9 - TODOS}`);
+    // What waits for another day is counted too, never left out unsaid.
+    expect(names(run({ now: many.slice(0, 1), later: 2 })[0]!.stops)).toEqual(["Thing 0", "+2"]);
     expect(names(run({ now: [many[0]!], evs: [ev("Thing 0", 15, 16, D, { todo: "Thing 0" })] })[0]!.stops)).toEqual(["Thing 0"]);
   });
   it("goes on to the next days with something on them", () => {

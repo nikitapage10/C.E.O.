@@ -131,9 +131,9 @@ test("a phone opens on one line of the day, and nothing in it overlaps, however 
   await expect(line).not.toContainText("Stupid");
   await expect(page.locator(".hm-hero")).toHaveCount(0);
   expect(await clashes()).toEqual([]);
-  // The quick tiles are on the first screen, above the bar.
-  const tiles = (await page.getByRole("group", { name: "Quick views" }).boundingBox())!;
-  expect(tiles.y + tiles.height).toBeLessThan(844 - 60);
+  // Every to-do on the line is on the first screen, above the bar: they come before anything else.
+  const last = (await line.locator(".td1").last().boundingBox())!;
+  expect(last.y + last.height).toBeLessThan(844 - 60);
   // All he said is one tap away.
   await line.getByRole("button", { name: /^Send me two or three/ }).click();
   await expect(line).toContainText("even though it says ready");
@@ -207,11 +207,15 @@ test("a to-do is carried onto the day on a computer, and swiped away on a phone"
     for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * i) / 8, y }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
-  await draw("Call the vet", 40);
+  await draw("Call the vet", 90);
   await phone.waitForTimeout(600);
   expect(kept.todos.find((t) => t.text === "Call the vet")?.done).toBeFalsy();
   await draw("Call the vet", 140);
   await expect.poll(() => !!kept.todos.find((t) => t.text === "Call the vet")?.done).toBe(true);
+  // Finished by a slip: it stays in sight, and one tap brings it back.
+  await phone.getByRole("button", { name: "Not done yet: Call the vet" }).click();
+  await expect.poll(() => !!kept.todos.find((t) => t.text === "Call the vet")?.done).toBe(false);
+  await expect(phone.locator(".hm-th .td1", { hasText: "Call the vet" })).toBeVisible();
   await draw("Send the photos", -140);
   await expect.poll(() => !!kept.todos.find((t) => t.text === "Send the photos")?.due).toBe(true);
   await phone.getByRole("button", { name: "Undo" }).click();

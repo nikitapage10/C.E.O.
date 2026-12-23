@@ -6,7 +6,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
  * there and it happens. Up and down stays a scroll (`touch-action: pan-y` on the row, phone.css). The class names on
  * the row's holder: `hm-sw` while it moves, `hm-left` for that side, `hm-far` past the point.
  */
-export const FAR = 88;
+export const FAR = 120;
 /** A pull gets heavier past the point, so the row never leaves the finger behind. */
 export const pull = (dx: number): number => {
   const d = Math.abs(dx);
@@ -21,8 +21,10 @@ export function swipe(e: ReactPointerEvent<HTMLElement>, o: { right: () => void;
     if (m.pointerId !== id) return;
     dx = m.clientX - x0;
     if (!going) {
-      if (Math.abs(m.clientY - y0) > 10) return stop();
-      if (Math.abs(dx) < 10) return;
+      const dy = Math.abs(m.clientY - y0);
+      if (dy > 10) return stop();
+      // A slanted scroll is not a swipe.
+      if (Math.abs(dx) < 14 || Math.abs(dx) < dy * 2) return;
       going = true;
       holder.classList.add("hm-sw");
     }

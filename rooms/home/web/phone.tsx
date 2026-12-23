@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useTodos } from "@ceo/desk/todos/todos.ts";
 import { googleNote, useGoogleCalendar } from "./calendar.ts";
-import { finish, logHabit, noteUse, putOff, useHome } from "./data.ts";
+import { finish, logHabit, noteUse, putBack, putOff, useHome } from "./data.ts";
 import { Icon } from "./icons.tsx";
 import { useHomeItems } from "./homeStore.ts";
 import { colorOf, logged, sortTasks, type Habit, type Task } from "./model.ts";
@@ -24,6 +24,9 @@ import { open, pathOf, pick } from "./ui.ts";
 /** Where the line of light stands across the screen: the sea's own "now" falls into it (phone.css, .hm-th). */
 const NOW_AT = 0.205;
 
+/** The last few finished today stay in sight, crossed out: one ticked off by a slip of the thumb is a tap from coming back. */
+const DONE = 4;
+
 /** `children` stand between today and the days after it: what he reaches for most is on the first screen. */
 export function PhoneHome({ children }: { children: ReactNode }) {
   const h = useHome();
@@ -31,7 +34,7 @@ export function PhoneHome({ children }: { children: ReactNode }) {
   const [items, todos] = [useHomeItems((s) => s.status), useTodos((s) => s.status)];
   const reading = items === "idle" || todos === "idle";
   const by = (w: Task["w"]) => sortTasks(h.tasks.filter((t) => t.w === w), "smart", h.facts.energy);
-  const line = threadOf({ today: h.today, hour: h.hour, now: by("now"), eve: by("eve"), cal: h.cal, due: (t) => (t.due ? dueWord(t, h.today) : "") });
+  const line = threadOf({ today: h.today, hour: h.hour, now: by("now"), eve: by("eve"), later: h.tasks.filter((t) => t.w === "week" || t.w === "some").length, cal: h.cal, due: (t) => (t.due ? dueWord(t, h.today) : "") });
   const [today, ...later] = line;
   const note = googleNote(google);
   const booked = line.some((s) => s.stops.some((x) => x.k === "ev" || x.k === "all"));
@@ -62,6 +65,19 @@ export function PhoneHome({ children }: { children: ReactNode }) {
           <b>{quiet ?? "Now"}</b>
         </li>
         {today!.stops.map(row)}
+        {h.done.slice(0, DONE).map((d) => (
+          <li key={`done-${d.id}`} className="hm-dn" style={css({ "--c": d.c })}>
+            <button type="button" aria-label={`Not done yet: ${titleOf(d.t)}`} onClick={() => putBack(d.id)}>
+              <i>
+                <Icon n="check" />
+              </i>
+              <s>
+                <Private>{titleOf(d.t)}</Private>
+              </s>
+              <small>Put back</small>
+            </button>
+          </li>
+        ))}
       </ol>
       <Needs />
       {children}
@@ -127,13 +143,16 @@ function Row({ s }: { s: Stop }) {
   );
 }
 
+let lastDone = -800;
 /** A to-do on the line: a tap on the ring finishes it, a tap on its words opens everything it says. */
 function TodoStop({ t, n, s }: { t: Task; n: string; s: string }) {
   const h = useHome();
   const [full, show] = useState(false), [going, go] = useState(false);
   const tomorrow = () => putOff(t, h.today);
   const did = () => {
-    if (going) return;
+    // The row below slides up under the thumb as this one closes: a second tap there is not meant for it.
+    if (going || performance.now() - lastDone < 800) return;
+    lastDone = performance.now();
     go(true);
     noteUse("todo");
     window.setTimeout(() => finish(t), 460);

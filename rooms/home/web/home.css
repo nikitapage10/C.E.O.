@@ -3151,10 +3151,17 @@
   color: var(--mu);
   font-size: 15.5px;
 }
-.hm .dnl span {
+.hm .dnl button {
   display: flex;
   gap: 7px;
   align-items: center;
+  min-height: 34px;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+}
+.hm .dnl button:hover {
+  color: #fff;
 }
 .hm .dnl svg.i {
   width: 15px;

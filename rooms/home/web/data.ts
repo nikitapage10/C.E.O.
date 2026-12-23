@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
 import type { Items } from "../../../api/_home/shape.ts";
+import type { Todo } from "../../../api/_today/todos.ts";
 import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import type { PageProps } from "@ceo/desk/roomPages.ts";
 import { calendarOf, ownOf, ownValue, freeOf, useGoogleCalendar, type Calendar, type Own } from "./calendar.ts";
@@ -25,7 +26,7 @@ export interface HomeData {
   trips: Trip[];
   papers: Paper[];
   tasks: Task[];
-  /** Done since this morning. */
+  /** Done since this morning, the newest first. */
   done: Array<{ id: string; t: string; c: string }>;
   cal: Calendar;
   arranged: Arranged;
@@ -48,7 +49,7 @@ export function useHomeData(desk: PageProps): HomeData {
   const list = useMemo(
     () => ({
       tasks: tasksOf(items, openTodos(todos, now), now),
-      done: todos.todos.filter((t) => t.done && dayKey(Date.parse(t.done)) === today).map((t) => ({ id: t.id, t: t.text, c: colorOf(taskOf(items, t, now).a) })),
+      done: todos.todos.filter((t) => t.done && dayKey(Date.parse(t.done)) === today).sort((a, b) => Date.parse(b.done!) - Date.parse(a.done!)).map((t) => ({ id: t.id, t: t.text, c: colorOf(taskOf(items, t, now).a) })),
     }),
     [items, todos, now, today],
   );
@@ -115,6 +116,15 @@ export function finish(t: Task) {
     two?.back();
     one.back();
   });
+}
+/** Ticked off by mistake: back on the list as it was. */
+export function putBack(id: string) {
+  const had = useTodos.getState().state.todos.find((x) => x.id === id);
+  if (!had?.done) return;
+  const as = (t: Todo) => restore({ line: "", at: Date.now(), undo: { todos: [{ ...t, updated: new Date().toISOString() }] } });
+  const { done: _done, ...open } = had;
+  as(open);
+  say("Back on the list", () => as(had));
 }
 export function removeTask(t: Task) {
   const todo = useTodos.getState().state.todos.find((x) => x.id === t.id);

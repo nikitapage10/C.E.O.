@@ -90,13 +90,15 @@ export interface Said {
   /** Best first: for now, then for this evening. */
   now: readonly Task[];
   eve: readonly Task[];
+  /** How many more wait for another day: counted at the end, so nothing is out of sight unsaid. */
+  later?: number;
   cal: { day: (k: string) => Ev[]; bars: (k: string) => Bar[] };
   due: (t: Task) => string;
 }
 /** To-dos shown on the line, and events of days to come. */
-export const TODOS = 3, AHEAD = 3;
+export const TODOS = 5, AHEAD = 3;
 
-export function threadOf({ today, hour, now, eve, cal, due }: Said): Stretch[] {
+export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): Stretch[] {
   const bars = (d: string): Stop[] => cal.bars(d).slice(0, 2).map((b) => ({ k: "all", b, n: titleOf(b.n) }));
   const left = events(cal.day(today)).filter((x) => x.e.b > hour);
   const placed = new Set(left.flatMap((x) => (x.e.todo ? [x.e.todo] : [])));
@@ -128,7 +130,8 @@ export function threadOf({ today, hour, now, eve, cal, due }: Said): Stretch[] {
     at = Math.max(at, x.e.b);
   }
   fill(24, null);
-  if (all.length > TODOS) stops.push({ k: "more", n: all.length - TODOS });
+  const more = Math.max(0, all.length - TODOS) + later;
+  if (more) stops.push({ k: "more", n: more });
 
   const out: Stretch[] = [{ day: today, stops }];
   let room = AHEAD;

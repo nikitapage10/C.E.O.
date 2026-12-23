@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeVertices, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { createActs } from "./acts3d.js";
+import { readyFirst } from "../readyFirst.ts";
 
 /*
  * A bowl of food built from its ingredients, so it can change while you cook: another protein, no kimchi, two bowls.
@@ -336,15 +337,16 @@ export function createDish(canvas) {
   }
 
   /* The graphics card prepares each new material once, and drawing before it has stops the page. So a picture waits for its materials, and the next one's are prepared while this one plays. */
+  const looks = readyFirst(gl, scene, () => wake());
   let cold = false, preparing = false, first = null;
-  const prepare = () => { cold = false; preparing = true; const go = () => { preparing = false; wake(); }; gl.compileAsync(scene, cam).then(go, go); };
+  const prepare = () => { cold = false; preparing = true; const go = () => { preparing = false; wake(); }; looks.all(cam).then(go, go); };
   function warm(scenes) {
     acts ??= createActs(KIT); const g = new T.Group(), was = seed; g.visible = false;
     for (const spec of scenes.flat()) if (spec) { seed = 77; const a = acts(spec); a.tick(0); g.add(a.g); }
     seed = was; scene.add(g); const done = () => free({ g });
     // Before the canvas is on the page, one small drawing nobody sees gets the shadows and the pictures onto the card as well.
     const once = () => { if (raf < 0 || canvas.isConnected) return; gl.setSize(64, 64, false); W = 0; cam.position.set(0, 4, 4); cam.lookAt(0, 0, 0); g.visible = true; gl.render(scene, cam); };
-    return gl.compileAsync(scene, cam).then(once).then(done, done);
+    return looks.all(cam).then(once).then(done, done);
   }
 
   const inset = { l: 0, t: 0, r: 0, b: 0 };

@@ -1,5 +1,6 @@
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
+import { readyFirst } from "./readyFirst.ts";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { barsOf, spaced } from "./barcode.ts";
@@ -368,13 +369,13 @@ export class PackageScene {
     this.lamps();
     this.bind();
     this.resize();
-    // Shaders are made ready off to the side where the browser can, so the page isn't held for them.
     const go = () => {
       if (this.dead) return;
       this.ready = true;
       if (this.shown) this.raf = requestAnimationFrame(this.tick);
     };
-    void this.gl.compileAsync(this.scene, this.cam).then(go, go);
+    const looks = readyFirst(this.gl, this.scene, () => (this.fresh = true));
+    void looks.first(this.cam).then(go);
   }
 
   /** Builds the room once its surfaces have come. `from` a picture of this same view, it starts there and doesn't walk in. */

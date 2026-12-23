@@ -463,7 +463,8 @@ test("signed in: the plinth's Climate dial opens the control and turns the set p
   // Cancel drops a held change: nothing more is sent.
   await dial.focus();
   await page.keyboard.press("ArrowDown");
-  await strip.getByRole("status").getByRole("button", { name: "Cancel" }).click();
+  // Forced, as above: waiting for "stable" on the slow renderer can outlast the three seconds it is held.
+  await strip.getByRole("status").getByRole("button", { name: "Cancel" }).click({ force: true });
   await page.waitForTimeout(3500);
   expect(sent.length).toBe(1);
 });

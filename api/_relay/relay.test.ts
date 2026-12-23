@@ -54,6 +54,7 @@ class Desk {
   readonly passkey = new SoftPasskey();
   calls: ClaudeBody[] = [];
   pings = 0;
+  textsOff = false;
   now = NOW;
   answer: unknown = { needsReply: true, sort: "normal", gist: "Asks about the weekend plan" };
   hubToken = "";
@@ -75,6 +76,7 @@ class Desk {
         return 1;
       },
       now: this.now,
+      textsOff: this.textsOff,
     };
   }
   headers(extra: Record<string, string> = {}) {
@@ -252,6 +254,22 @@ describe("the hub's token", () => {
     expect(d.relay.statusRec).toBeNull();
     expect((await d.hub("POST", "", { ...emptyRelayStatus(NOW), hub: "listening" })).status).toBe(200);
     expect(d.relay.statusRec?.hub).toBe("listening");
+  });
+
+  it("pings \"replies owed\" at the nudge while texts are on; turned off, never, and the Desk sees no texts or counts", async () => {
+    for (const off of [false, true]) {
+      const d = await ready();
+      d.textsOff = off;
+      d.now = NOW + 10 * HOUR; // mid-afternoon, outside quiet hours
+      const status = (at: number, nextNudgeAt: number) => ({ ...emptyRelayStatus(at), hub: "listening", owed: 52, nextNudgeAt });
+      expect((await d.hub("POST", "", status(d.now - 60_000, d.now - 30_000))).status).toBe(200);
+      expect((await d.hub("POST", "", status(d.now, d.now + 6 * HOUR))).status).toBe(200);
+      expect(d.pings).toBe(off ? 0 : 1);
+      const shown = (await (await GET(new Request(`${ORIGIN}${RELAY_PATH}?view=status`), d.deps())).json()) as { status: { hub: string; owed: number } };
+      expect(shown.status).toMatchObject(off ? { hub: "off", owed: 0 } : { hub: "listening", owed: 52 });
+      await d.signIn();
+      expect((await d.listed()).texts).toHaveLength(off ? 0 : 1);
+    }
   });
 
   it("refuses a texts list with anything extra", async () => {

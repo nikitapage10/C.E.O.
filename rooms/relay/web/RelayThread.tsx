@@ -3,6 +3,7 @@ import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
+import { TEXTS_TURNED_OFF } from "@ceo/core";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { gmailHref } from "./EmailSection.tsx";
@@ -1341,7 +1342,7 @@ function Codex({ now, t, back, goTo, openGroup }: { now: number; t: ReturnType<t
               )}
             </div>
             <div className="cx-body">
-              <Rows rows={c.texts} cur={ex?.key ?? null} goTo={goTo} empty={textsView?.paired ? "Nobody's waiting on a text." : "The MacBook isn't paired."} />
+              <Rows rows={c.texts} cur={ex?.key ?? null} goTo={goTo} empty={textsView?.paired ? "Nobody's waiting on a text." : TEXTS_TURNED_OFF ? "Texts are turned off for now." : "The MacBook isn't paired."} />
               {older.count > 0 && (
                 <p className="cx-ex">
                   {older.count} older unanswered{" "}
@@ -1486,7 +1487,7 @@ function Codex({ now, t, back, goTo, openGroup }: { now: number; t: ReturnType<t
                     </p>
                   </>
                 ) : (
-                  <p className="cx-quiet">{textsView?.paired ? "Not learned yet from your texts." : "Waiting on the MacBook."}</p>
+                  <p className="cx-quiet">{textsView?.paired ? "Not learned yet from your texts." : TEXTS_TURNED_OFF ? "Texts are turned off for now." : "Waiting on the MacBook."}</p>
                 )}
                 {textsView?.paired && (
                   <p className="cx-ex">
@@ -1515,7 +1516,7 @@ function Codex({ now, t, back, goTo, openGroup }: { now: number; t: ReturnType<t
                         </button>
                       )
                     ) : (
-                      "waiting on the MacBook"
+                      TEXTS_TURNED_OFF ? "turned off for now" : "waiting on the MacBook"
                     )}
                   </span>
                 </div>
@@ -1538,7 +1539,7 @@ function Codex({ now, t, back, goTo, openGroup }: { now: number; t: ReturnType<t
           </div>
         </div>
         {/* Paired, the texts are the Texts list above; the section only pairs (once is enough). */}
-        {!textsView?.paired && <TextsSection now={now} />}
+        {!textsView?.paired && !TEXTS_TURNED_OFF && <TextsSection now={now} />}
       </details>
     </section>
   );

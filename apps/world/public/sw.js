@@ -12,7 +12,7 @@
 
 /** The Desk's tabs: the only places a ping may open. Anything else opens the Desk's front page. */
 const PACKAGES = "/haven/packages";
-const TABS = ["/", "/relay", "/foundry", "/systems", "/chronicle", PACKAGES];
+const TABS = ["/", "/relay", "/foundry", "/systems", "/chronicle", "/workshop", PACKAGES];
 
 const OFFLINE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

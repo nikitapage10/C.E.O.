@@ -119,6 +119,22 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
             },
           }
         : null,
+    // The Workshop (#1366): the bench is sealed under the home key.
+    workshop:
+      blob && env.HOME_TOKEN_KEY
+        ? {
+            read: async () => {
+              const { benchFromEnv, benchText } = await import("../../_workshop/workshop.js");
+              const bench = await benchFromEnv(env)?.read();
+              return bench ? benchText(bench, Date.now()) : "The Workshop isn't set up on this copy.";
+            },
+            add: async (title) => {
+              const { benchFromEnv, addJob } = await import("../../_workshop/workshop.js");
+              const store = benchFromEnv(env);
+              return store ? addJob(store, title, Date.now()) : null;
+            },
+          }
+        : null,
     buyAdd: blob
       ? async (items) => {
           const { listOf } = await import("../../_haven/list.js");

@@ -22,6 +22,9 @@
  *                                        preview, total, who and where it was read to, two minutes (#1195, phase 4)
  *   haven/devices/parcel-account.json    the parcel lockers' account login and its token (the package shelf, #1353),
  *                                        typed by Nikita on the shelf's page; read-only calls only
+ *   haven/devices/bambu-account.json     the Bambu Lab account's token, user number and printer serial (the Workshop,
+ *                                        #1366), from an emailed code; read-only calls only
+ *   haven/devices/bambu-pending.json     a Bambu Lab sign-in in progress: the email its code went to, 15 minutes
  *
  * The Petlibro and Whisker emails and login digests are never written here: they live only in the Key Vault
  * (`petlibro-email`, `petlibro-login-digest`, `whisker-email`, `whisker-srp-digest`) and reach the app as settings.
@@ -43,7 +46,7 @@ export const MIN_HOME_KEY = 32;
  * Each vendor's login, Connect Roborock's pending code, the Haven's two Google grants (#637), the King Soopers cart
  * grant (#664), and DoorDash's token, pending sign-in, ordering state and placement lease (#1195).
  */
-export type VaultName = Vendor | "roborock-pending" | "google-nest" | "google-tasks" | "google-youtube" | "google-calendar" | "google-drive" | "kroger" | "doordash" | "doordash-pending" | "doordash-order" | "doordash-place" | "doordash-voice" | "parcel-account";
+export type VaultName = Vendor | "roborock-pending" | "google-nest" | "google-tasks" | "google-youtube" | "google-calendar" | "google-drive" | "kroger" | "doordash" | "doordash-pending" | "doordash-order" | "doordash-place" | "doordash-voice" | "parcel-account" | "bambu-account" | "bambu-pending";
 export const vaultPath = (name: VaultName) => `haven/devices/${name}.json`;
 /** A short lease beside a login (#683): it holds only when it runs out, nothing sealed or secret. */
 export const leasePath = (name: VaultName) => `haven/devices/${name}.lease.json`;

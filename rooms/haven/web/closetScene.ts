@@ -1031,8 +1031,9 @@ export class ClosetScene {
     const up = mode === "look" || mode === "pack" ? 1.1 : 0;
     this.rail.position.y += (RAIL_Y + up - this.rail.position.y) * ease(5);
     this.suitcase.visible = this.caseIn.v > 0.01;
-    this.suitcase.position.set(this.caseX, -2.4 * (1 - this.caseIn.v), WALL_Z + 0.03);
-    this.suitcase.rotation.z = (1 - this.caseIn.v) * 0.25;
+    // Lowered in from above, so it never crosses the words beneath.
+    this.suitcase.position.set(this.caseX, 2.6 * (1 - this.caseIn.v), WALL_Z + 0.03);
+    this.suitcase.rotation.z = (1 - this.caseIn.v) * 0.12;
     this.lid.rotation.y = -this.lidOpen.v * 3.02;
 
     for (const h of this.hangs.values()) {

@@ -11,7 +11,7 @@ import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
 import { drive, endDrives, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
 import { MemoriesPanel, MemoryCard, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
-import { colorOf, HOME_COLOR, HOME_ID, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
+import { colorOf, facing, HOME_COLOR, HOME_ID, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
 
@@ -77,6 +77,7 @@ export function Frontier() {
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [tracking, setTracking] = useState(false);
   const [gl, setGl] = useState<"wait" | "on" | "none">("wait");
+  const [traffic, setTraffic] = useState(false);
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
   useSceneReady(gl !== "wait");
@@ -91,6 +92,7 @@ export function Frontier() {
   const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60;
   const quests = useMemo(() => questsOf({ places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [places, feed.events, feed.todos, today, hourNow, no]);
   const pins = useMemo(() => tripPins(trips, places), [trips, places]);
+  const offers = useMemo(() => places.filter((p) => p.offer), [places]);
   const home = places.find((p) => p.id === HOME_ID) ?? null;
 
   const spots = useMemo(() => {
@@ -98,7 +100,7 @@ export function Frontier() {
       const q = quests.find((x) => x.kind !== "rumour" && x.guess?.sure && x.guess.place.id === p.id);
       return {
         id: p.id, name: p.n, lng: p.lng, lat: p.lat, up: p.own?.h ?? (p.trip ? 0 : 26), color: colorOf(p), on: p.id === HOME_ID || p.been.length > 0, n: Math.max(p.id === HOME_ID ? 6 : 0, p.been.length),
-        ...(p.trip && { flat: true }), ...(q && p.id !== HOME_ID && { tag: q.n.length > 34 ? `${q.n.slice(0, 32).trimEnd()}…` : q.n }), ...(p.from && { maybe: true }), ...(p.own && { own: p.own }),
+        ...((p.trip || p.offer) && { flat: true }), ...(q && p.id !== HOME_ID && { tag: q.n.length > 34 ? `${q.n.slice(0, 32).trimEnd()}…` : q.n }), ...(p.from && { maybe: true }), ...(p.own && { own: p.own }),
       };
     };
     // Hide means someone else is looking: none of his places are drawn.
@@ -115,10 +117,10 @@ export function Frontier() {
   const tapped = useRef<(p: { lat: number; lng: number; name?: string; kind?: string }) => void>(() => {});
   const picked = useRef<(id: string) => void>(() => {});
   const moment = useRef<Date | null>(null);
-  const begin = useRef<{ lng: number; lat: number; zoom: number } | null>(null);
+  const begin = useRef<{ lng: number; lat: number; zoom: number; bearing?: number } | null>(null);
   // The store answers within a moment of the page: the map waits for it, so it opens on his own street.
   const settled = feed.ready;
-  if (settled && !begin.current) begin.current = home && !hide ? { lng: home.lng, lat: home.lat, zoom: 14.9 } : { lng: -98, lat: 36, zoom: 2.2 };
+  if (settled && !begin.current) begin.current = home && !hide ? { lng: home.lng, lat: home.lat, zoom: 14.9, ...(home.own && { bearing: facing(home.own) }) } : { lng: -98, lat: 36, zoom: 2.2 };
   const pad = useCallback(() => {
     const none = { left: 0, right: 0, top: 0, bottom: 0 }, h = hall.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect();
     if (!h || !p || !p.height) return none;
@@ -140,7 +142,7 @@ export function Frontier() {
               return r && r.height ? [[r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top] as [number, number, number, number]] : [];
             });
           },
-          onPick: (id) => picked.current(id), onTap: (p) => tapped.current(p), onRide: setRide, onLost: () => setGl("none"), gone: () => gone,
+          onPick: (id) => picked.current(id), onTap: (p) => tapped.current(p), onRide: setRide, onTraffic: setTraffic, onLost: () => setGl("none"), gone: () => gone,
         }),
       )
       .then((w) => {
@@ -164,13 +166,14 @@ export function Frontier() {
   }, [settled, lite, pad]);
   const w = gl === "on" ? world.current : null;
   useEffect(() => w?.pause(!shown), [w, shown]);
+  useEffect(() => w?.setTraffic(!feed.signedOut), [w, feed.signedOut]);
   useEffect(() => w?.setPlaces({ home: spots.home, spots: spots.list }), [w, spots]);
   const openId = open?.type === "place" ? open.id : open?.type === "memory" ? `m:${open.id}` : open?.type === "spot" ? "tap" : open?.type === "trip" ? (pins.find((p) => p.trip.id === open.id)?.place?.id ?? null) : null;
   useEffect(() => w?.setOpen(openId), [w, openId, spots]);
   useEffect(() => w?.setFog(fog), [w, fog]);
   useEffect(() => {
-    if (w) w.setArcs(home && !hide ? pins.flatMap((p) => (p.place ? [{ a: point(home), b: point(p.place), color: p.trip.st === "Idea" ? "#9fb4e8" : HOME_COLOR, w: TRIP_LIGHT[p.trip.st] }] : [])) : []);
-  }, [w, pins, home, hide]);
+    if (w) w.setArcs(home && !hide ? [...pins.flatMap((p) => (p.place ? [{ a: point(home), b: point(p.place), color: p.trip.st === "Idea" ? "#9fb4e8" : HOME_COLOR, w: TRIP_LIGHT[p.trip.st] }] : [])), ...offers.map((p) => ({ a: point(home), b: point(p), color: "#9fb4e8", w: 0.3 }))] : []);
+  }, [w, pins, offers, home, hide]);
 
   /* ── the hour and the weather there ── */
   const asked = useRef<{ lat: number; lng: number } | null>(null);
@@ -240,7 +243,8 @@ export function Frontier() {
   }, []);
   const save = useCallback((p: Place, say?: string) => change(`place:${p.id}`, placeValue(p), say), [change]);
   const setting = (k: string, v: unknown) => put(UI, { ...(itemNow(UI) ?? {}), [k]: v });
-  const goTo = useCallback((p: { lat: number; lng: number }, near = false) => void world.current?.fly(p, { near }), []);
+  const face = home?.own && facing(home.own);
+  const goTo = useCallback((p: { lat: number; lng: number }, near = false) => void world.current?.fly(p, { near, ...(near && face !== undefined && { bearing: face }) }), [face]);
   const clearWay = useCallback(() => {
     setWay(null);
     world.current?.stop();
@@ -255,7 +259,7 @@ export function Frontier() {
       if (panel.current) panel.current.scrollTop = 0;
       if (!x || !fly) return;
       const at = x.type === "spot" ? x : x.type === "place" ? places.find((p) => p.id === x.id) : x.type === "memory" ? memories.find((m) => m.id === x.id) : pins.find((p) => p.trip.id === x.id)?.place;
-      if (at) window.setTimeout(() => (x.type === "trip" ? void world.current?.goTo({ lat: at.lat, lng: at.lng, zoom: 11.5 }) : goTo(at, x.type === "place" && x.id === HOME_ID)), 60);
+      if (at) window.setTimeout(() => (x.type === "trip" || (x.type === "place" && at && "offer" in at && at.offer) ? void world.current?.goTo({ lat: at.lat, lng: at.lng, zoom: 11.5 }) : goTo(at, x.type === "place" && x.id === HOME_ID)), 60);
     },
     [places, memories, pins, clearWay, goTo],
   );
@@ -341,7 +345,7 @@ export function Frontier() {
     const [lng, lat] = home.own?.at ?? point(home);
     clearWay();
     setLeaving(true);
-    void world.current?.fly({ lng, lat }, { dive: true, ms: 2200 });
+    void world.current?.fly({ lng, lat }, { dive: true, ms: 2200, ...(face !== undefined && { bearing: face }) });
     window.setTimeout(() => navigateTo("/haven"), world.current && !calmNow() ? 2100 : 0);
   };
   useEffect(() => {
@@ -408,7 +412,15 @@ export function Frontier() {
         show(null);
       }}
       onKeep={() => {
-        const { from: _f, ...own } = here;
+        const { from: _f, offer, ...own } = here;
+        if (offer) {
+          // The trip joins the ones on Home, and this is where it ends on the map. One Undo takes both back.
+          const id = newId(), was = itemNow(`place:${here.id}`);
+          put(`trip:${id}`, { n: offer.n, st: "Booked", from: offer.from, to: offer.to, o: Date.now() });
+          put(`place:${here.id}`, placeValue({ ...own, n: offer.n, trip: id }));
+          setToast({ text: `${offer.n} is one of your trips`, undo: () => (put(`trip:${id}`, null), put(`place:${here.id}`, was)) });
+          return show({ type: "trip", id }, false);
+        }
         save(own, `${here.n} is yours`);
         world.current?.built(here);
       }}
@@ -434,7 +446,7 @@ export function Frontier() {
   ) : view === "quests" ? (
     <QuestsPanel quests={quests} today={today} onOpen={(q) => q.guess && show({ type: "place", id: q.guess.place.id })} onKeep={keepGuess} onDrop={dropGuess} onTick={tick} onFind={(q) => void look(q.where ?? q.n, { quest: q })} />
   ) : view === "trips" ? (
-    <TripsPanel pins={pins} today={today} onOpen={(id) => show({ type: "trip", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} />
+    <TripsPanel pins={pins} offers={offers} today={today} onOffer={(id) => show({ type: "place", id })} onOpen={(id) => show({ type: "trip", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} />
   ) : view === "memories" ? (
     <MemoriesPanel memories={memories} today={today} onOpen={(id) => show({ type: "memory", id })} />
   ) : (
@@ -492,7 +504,7 @@ export function Frontier() {
         <SkyChip weather={weather} hour={hour ?? localHour} real={hour === null} close={(there?.zoom ?? 0) >= 11} onHour={setHour} />
         <div className="fr-tools" ref={tools} role="group" aria-label="The map">
           <button type="button" title="The whole world" aria-label="The whole world" onClick={() => (clearWay(), void world.current?.world())}>{ICONS.world}</button>
-          <button type="button" title="Home" aria-label="Home" disabled={!home || hide} onClick={() => home && goTo(home)}>{ICONS.home}</button>
+          <button type="button" title="Home" aria-label="Home" disabled={!home || hide} onClick={() => home && goTo(home, true)}>{ICONS.home}</button>
           <button type="button" title={tracking ? "Stop showing where I am" : "Where am I"} aria-label="Where am I" aria-pressed={tracking} onClick={() => setTracking(!tracking)}>{ICONS.me}</button>
           <button type="button" title={flat ? "Tilt the city" : "Look straight down"} aria-label={flat ? "Tilt the city" : "Look straight down"} aria-pressed={flat} onClick={() => setFlat(world.current?.tilt() ?? false)}>{ICONS.flat}</button>
           <button type="button" title={fog ? "Lift the fog from places you haven't been" : "Bring the fog of war back"} aria-label="Fog of war" aria-pressed={fog} onClick={() => setting("fog", fog ? 0 : 1)}>{ICONS.fog}</button>
@@ -521,6 +533,7 @@ export function Frontier() {
         <p className="fr-credit">
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>
           {weather && <> Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></>}
+          {traffic && <> Live traffic <a href="https://www.tomtom.com/" target="_blank" rel="noreferrer">©TomTom</a></>}
         </p>
       </div>
     </div>

@@ -449,7 +449,7 @@
   right: 20px;
   top: 20px;
   display: flex;
-  background: rgb(10 11 17 / 0.82);
+  background: rgb(10 11 17 / 0.95);
   border-top: 1px solid var(--fr-line);
 }
 .desk .fr-hall .fr-tools button {
@@ -481,6 +481,7 @@
   top: 76px;
   width: 322px;
   text-align: right;
+  background: radial-gradient(closest-side at 78% 50%, rgb(7 8 13 / 0.8), transparent);
   text-shadow: 0 1px 4px #000, 0 0 12px #000, 0 0 24px #000;
 }
 .desk .fr-hall .fr-sky > button {
@@ -553,7 +554,9 @@
   position: absolute;
   z-index: 2;
   left: 20px;
-  bottom: 10px;
+  bottom: 8px;
+  padding: 1px 12px 2px 0;
+  background: linear-gradient(90deg, rgb(7 8 13 / 0.9) 85%, transparent);
   color: rgb(208 200 185 / 0.75);
   font-size: 12.5px;
   text-shadow: 0 0 5px #000;
@@ -611,7 +614,7 @@
 }
 .desk .fr-pin.fr-maybe u {
   border-style: dashed;
-  box-shadow: none;
+  background: color-mix(in srgb, var(--c) 45%, #07080d);
 }
 .desk .fr-pin.fr-lo {
   --s: 16px !important;

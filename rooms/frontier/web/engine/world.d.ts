@@ -43,7 +43,7 @@ export interface Options {
   pad: () => Pad;
   /** Boxes on the screen no name may sit under. */
   bars: () => Array<[number, number, number, number]>;
-  /** The sun over a point, in degrees. */
+  /** The sun over a point, in radians. */
   sun: (when: Date, lat: number, lng: number) => { alt: number; az: number };
   /** The moment to show, when it isn't now. */
   when?: () => Date;
@@ -52,6 +52,8 @@ export interface Options {
   /** 0 to 1 along a ride, null when it ends. */
   onRide?: (at: number | null) => void;
   onLost?: () => void;
+  /** Live traffic is really on the map (true), or it has stopped answering (false). */
+  onTraffic?: (on: boolean) => void;
   gone?: () => boolean;
 }
 export interface SkyFacts {
@@ -68,6 +70,7 @@ export interface World {
   setFog(on: boolean): void;
   setArcs(list: Array<{ a: [number, number]; b: [number, number]; color: string; w: number }>): void;
   setSky(s: Partial<SkyFacts>): void;
+  setTraffic(on: boolean): void;
   setMe(p: At | null): void;
   shade(): void;
   goTo(p: At & { zoom?: number; pitch?: number; bearing?: number }, ms?: number): Promise<void>;

@@ -210,7 +210,8 @@ pulses read the pop-up store from `rooms/annex/data/annex.ts` directly, so no re
 Frontier (#1381) sits beside the Haven at `/frontier`: the whole world as the Lattice draws a city, with his places,
 quests, trips and memories in it. `web/engine/` is the map: `world.js` (the camera, the ground and the names, on
 MapLibre with OpenFreeMap's tiles), `city.js` (three.js: buildings, streets, water and nanites round where he looks),
-`builder.js` and `paths.js` (two workers: a square's shapes, and a drive's route). `web/places.ts` is what his items mean
+`builder.js` and `paths.js` (two workers: a square's shapes, and a drive's route), `flow.js` (live traffic: only slow
+streets, through `/api/frontier-traffic`; when it can't answer, nothing says "live"). `web/places.ts` is what his items mean
 and how his calendar and to-dos become quests; a place it guesses is only ever offered. `web/outside.ts` is every
 request that isn't a map square. His items live with Home's (`api/_home`), and the Desk hands them over in
 `apps/desk/src/frontier/feed.ts`. Map credits stay on screen. Rules from Nikita: black and gold like the first network

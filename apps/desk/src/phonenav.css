@@ -384,7 +384,7 @@
   width: 16px;
   height: 16px;
 }
-/* Five to a row, the last row centred: all thirteen in sight on the smallest phone. */
+/* Five to a row, the last row centred: all fourteen in sight on the smallest phone. */
 .desk .ph-rooms {
   display: flex;
   flex-wrap: wrap;
@@ -393,6 +393,7 @@
   padding: 4px 0 8px;
 }
 .desk .ph-rooms a {
+  position: relative;
   display: flex;
   flex: 0 0 20%;
   flex-direction: column;
@@ -420,6 +421,9 @@
 .desk .ph-rooms span {
   font: 500 12px/1.2 var(--wv-sans);
   white-space: nowrap;
+}
+.desk .ph-rooms .ph-n {
+  left: calc(50% + 14px);
 }
 .desk .ph-rooms a:active i {
   transform: scale(0.94);

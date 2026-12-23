@@ -1,9 +1,10 @@
 // Bongo's own head, sculpted and painted by its artist, and the coat on the body under it.
 import * as THREE from './three.js';
 import { figure as file, picture } from './files.js';
+const paints = ['bongo-paint.jpg', 'bongo-bumps.jpg'].map(async u => [u, await new THREE.TextureLoader().loadAsync(await picture(u))]);
 const [{ meta: H, data: hdata }, { meta: M, data }, { meta: K, data: kdata }] = await Promise.all(['bongo-head', 'bongo-hair', 'bongo-scalp'].map(file));
 const un = d => Uint8Array.from(atob(d), c => c.charCodeAt(0)).buffer, raw = un(data), hraw = un(hdata), kraw = un(kdata), at = (T, k) => new T(raw, M.off[k][0], M.off[k][1]), hat = (T, k) => new T(hraw, H.off[k][0], H.off[k][1]);
-const pics = {}; await Promise.all(['bongo-paint.jpg', 'bongo-bumps.jpg'].map(async u => { const t = pics[u] = await new THREE.TextureLoader().loadAsync(await picture(u)); t.flipY = false; t.anisotropy = 4; })); pics['bongo-paint.jpg'].colorSpace = THREE.SRGBColorSpace;
+const pics = Object.fromEntries(await Promise.all(paints)); for (const u in pics) { pics[u].flipY = false; pics[u].anisotropy = 4; } pics['bongo-paint.jpg'].colorSpace = THREE.SRGBColorSpace;
 const touch = matchMedia('(pointer:coarse)').matches;
 // how much of his body hair is left, so the coat is short where the work shows, and how flat it lies
 export const trim = { value: .66 }, lay = { value: .74 };

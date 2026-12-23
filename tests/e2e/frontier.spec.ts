@@ -9,6 +9,7 @@ async function open(page: Page, phone = false) {
   put("place:market", { n: "Corner Market", la: 39.7551, ln: -104.9915, c: "shop", been: ["2026-10-01", "2026-10-08"], q: ["t:todo-shoes1"] });
   put("place:dentist", { n: "Sample Dentist", la: 39.7401, ln: -104.9822, c: "health" });
   put("place:clinic", { n: "Sample Clinic", la: 39.7301, ln: -104.9722, c: "pet", s: "email", w: { d: "2026-10-20", a: 9, n: "Check-up" } });
+  put("place:chicago", { n: "Chicago", la: 41.88, ln: -87.63, c: "travel", s: "email", tp: { n: "Chicago trip", from: "2026-11-02", to: "2026-11-06" } });
   put("memory:rain", { n: "Caught in the rain", d: "2026-08-02", la: 39.75, ln: -105, t: "Worth it." });
   await page.route(/openfreemap\.org|open-meteo\.com/, (r) => r.abort());
   await page.route(/nominatim\.openstreetmap\.org/, (r) => r.fulfill({ json: [{ lat: "38.7223", lon: "-9.1393", name: "Lisbon", display_name: "Lisbon, Portugal", place_rank: 14, type: "city" }] }));
@@ -44,6 +45,20 @@ test("quests: a guess is offered, a tie is kept, and trips are put on the map by
   await page.locator(".fr-quest", { hasText: "Lisbon" }).getByRole("button", { name: "Put it on the map" }).click();
   await page.getByRole("button", { name: /Lisbon Portugal/ }).click();
   await expect.poll(() => Object.values(stub.saved).some((v) => (v as { tr?: string } | null)?.tr === "trip0001")).toBe(true);
+});
+
+test("trips: one found in his email becomes a trip on Home, and one Undo takes it back", async ({ page }) => {
+  const stub = await open(page);
+  await expect(page.locator(".fr-panel").getByRole("button", { name: /Chicago/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Trips" }).click();
+  await page.getByRole("button", { name: /Chicago trip/ }).click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await expect(page.getByRole("button", { name: "Open the plan" })).toBeVisible();
+  const trip = () => Object.entries(stub.saved).find(([k, v]) => k.startsWith("trip:") && (v as { n?: string } | null)?.n === "Chicago trip");
+  await expect.poll(() => trip()?.[1]).toMatchObject({ st: "Booked", from: "2026-11-02", to: "2026-11-06" });
+  expect((stub.saved["place:chicago"] as { tr?: string; s?: string }).tr).toBe(trip()![0].slice(5));
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: /Chicago trip/ })).toContainText("Nov 2 to Nov 6");
 });
 
 test("phone: the map is the page, and the Desk's bar is the only bar", async ({ page }) => {

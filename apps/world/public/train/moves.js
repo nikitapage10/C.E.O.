@@ -17,7 +17,7 @@ const hipAng = o => angle(mid(o, 'upperarm01'), mid(o, 'upperleg01'), mid(o, 'lo
 const SUPINE = cols(n(Y), n(Z), X), PRONE = cols(Y, Z, X), PSTAND = cols([1, 0, 0], Y, Z);
 
 export const moves = [
-{ id: 'dead-bug', name: 'Dead bug', kind: 'Core', reps: 10, unit: 'reps, alternating', beat: [1.7, .5, 1.5, .35], alt: true, view: [16, 6, 2.95, [-.02, 0, .42]], src: 'NASM',
+{ id: 'dead-bug', fit: [2.95, 1.6], name: 'Dead bug', kind: 'Core', reps: 10, unit: 'reps, alternating', beat: [1.7, .5, 1.5, .35], alt: true, view: [16, 6, 2.95, [-.02, 0, .42]], src: 'NASM',
   why: 'Your abs hold your back still while an arm and a leg pull away from it.',
   cues: ['Press your low back into the floor and keep it there.', 'Reach one arm back as the opposite leg goes long.', 'Stop just short of the floor, then come back slowly.'],
   wrong: 'Low back lifts off the floor', fix: 'Reach less far. The rep ends where your back wants to lift.',

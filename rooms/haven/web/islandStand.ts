@@ -7,3 +7,37 @@ export const STAND: readonly { kind: Traveller; u: number; v: number; face: numb
   { kind: "bow", u: 0.37, v: 0.6, face: -1.1 },
   { kind: "staff", u: 0.6, v: 0.7, face: 0.7 },
 ];
+
+const KEPT = "ceo:island-pieces";
+type Spot = { u: number; v: number; face: number };
+
+/** Where they were left on this device; where they start, if nothing sound is kept. */
+export function keptSpots(raw: string | null): Spot[] {
+  const start = STAND.map(({ u, v, face }) => ({ u, v, face }));
+  try {
+    const got = JSON.parse(raw ?? "null") as unknown;
+    const ok = (s: unknown): s is Spot => !!s && typeof s === "object" && ["u", "v", "face"].every((k) => Number.isFinite((s as Record<string, unknown>)[k]));
+    if (!Array.isArray(got) || got.length !== start.length || !got.every(ok)) return start;
+    return got.map(({ u, v, face }) => ({ u: Math.max(0.03, Math.min(0.97, u)), v: Math.max(0.06, Math.min(0.94, v)), face }));
+  } catch {
+    return start;
+  }
+}
+
+export function readSpots(): Spot[] {
+  try {
+    return keptSpots(localStorage.getItem(KEPT));
+  } catch {
+    return keptSpots(null);
+  }
+}
+
+/** Keeps them, or with null forgets them. */
+export function keepSpots(spots: Spot[] | null) {
+  try {
+    if (spots) localStorage.setItem(KEPT, JSON.stringify(spots));
+    else localStorage.removeItem(KEPT);
+  } catch {
+    /* blocked storage: they start over next time */
+  }
+}

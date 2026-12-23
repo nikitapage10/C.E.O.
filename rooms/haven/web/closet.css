@@ -907,6 +907,10 @@
   aspect-ratio: 3 / 4;
   justify-self: center;
 }
+/* A month fills in day by day. */
+[data-room="haven"] .cw-days .cw-pic {
+  animation: cl-rise 0.6s calc(80ms + var(--n, 0) * 16ms) var(--slow, ease-out) both;
+}
 [data-room="haven"] .cw-pic img {
   position: absolute;
   top: 0;

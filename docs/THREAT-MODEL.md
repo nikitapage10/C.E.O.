@@ -218,7 +218,9 @@ Frontier (#1381) is Home's items again: his places, visits, notes, home building
 `memory:` items in the same private file, behind the same passkey session. What goes outside is asked by the browser with
 no cookie: OpenFreeMap gets the numbers of the map squares on screen, OpenStreetMap's Nominatim the words he searched for
 (only on Enter or a Find button, never a saved place by itself), and Open-Meteo the middle of the map to a tenth of a
-degree. Drives are worked out on the device. All three answers are untrusted: read into closed shapes, drawn as text or
+degree. Live traffic comes through `/api/frontier-traffic` (passkey session only): TomTom gets the number of one map
+square from our server, the key never leaves it, nothing is kept, and a counter in the private store stops it at 60,000
+squares a month, well under their free 200,000. Drives are worked out on the device. All four answers are untrusted: read into closed shapes, drawn as text or
 geometry, never as markup. His position is asked for only while he turns "Where am I" on, stays in the page, and is
 never sent or kept. With Hide on, none of his places are drawn. Skippy's `frontier_add` looks a place up from the server
 with the words he said alone.

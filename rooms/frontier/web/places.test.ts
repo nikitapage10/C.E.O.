@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { guessPlace, kmBetween, memoriesOf, miles, placesOf, placeValue, questsOf } from "./places.ts";
+import { facing, guessPlace, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf } from "./places.ts";
 import { readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
@@ -56,5 +56,22 @@ describe("what comes from outside", () => {
   it("measures the world", () => {
     expect(kmBetween({ lat: 39.74, lng: -104.99 }, { lat: 40.71, lng: -74.01 })).toBeCloseTo(2614, -2);
     expect([0.03, 5, 2620].map(miles)).toEqual(["100 ft", "3.1 mi", "1,628 mi"]);
+  });
+  it("reads a suggested trip, and drops one whose days make no sense", () => {
+    const v = { n: "New York", la: 40.7, ln: -74, s: "email", tp: { n: "New York trip", from: "2027-02-01", to: "2027-02-05" } };
+    const [p] = placesOf({ "place:t": put(v) });
+    expect(p!.offer).toEqual({ n: "New York trip", from: "2027-02-01", to: "2027-02-05" });
+    expect(placesOf({ "place:t": put(placeValue(p!) as Record<string, unknown>) })[0]!.offer).toEqual(p!.offer);
+    expect(placesOf({ "place:t": put({ ...v, tp: { n: "x", from: "2027-02-05", to: "2027-02-01" } }) })[0]!.offer).toBeUndefined();
+  });
+  it("puts what is still ahead first among suggestions", () => {
+    const at = (n: string, d?: string) => put({ n, la: 39.7, ln: -105, s: "email", ...(d && { w: { d, n } }) });
+    expect(offeredOf(placesOf({ "place:a": at("Old", "2026-10-01"), "place:b": at("Later", "2027-03-01"), "place:c": at("Soon", "2026-12-28"), "place:d": at("Mine") }), "2026-12-23").map((p) => p.n)).toEqual(["Soon", "Later", "Old", "Mine"]);
+  });
+  it("looks at his building with his windows toward the camera", () => {
+    const r: [number, number][] = [[-105, 39.7], [-104.99, 39.7], [-104.99, 39.71], [-105, 39.71]];
+    const south: [number, number][] = [[-104.996, 39.7], [-104.994, 39.7], [-104.994, 39.701], [-104.996, 39.701]];
+    expect(facing({ r: [r], unit: south } as never)).toBeCloseTo(0, 0);
+    expect(facing({ r: [r] } as never)).toBeUndefined();
   });
 });

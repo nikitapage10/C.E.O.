@@ -9,7 +9,7 @@ import { Die, throwD20 } from "./islandDie.ts";
 import { traveller } from "./islandPieces.ts";
 import { islandRoom, IN, RIM, shadeMaterial, STOOL_TOPS } from "./islandRoom.ts";
 import { ISLAND_IN, PICTURE_LONG } from "./islandSize.ts";
-import { STAND } from "./islandStand.ts";
+import { keepSpots, readSpots, STAND } from "./islandStand.ts";
 import { feetMoved, slideView } from "./islandView.ts";
 import { chart, RING, tableMaterial, Waves, type Chart } from "./tideTable.ts";
 
@@ -83,8 +83,11 @@ export class IslandScene {
   private moved: Piece | null = null;
   private trail = 0;
   /** A pointer looking round, from the floor. */
+  /** Fingers on the glass that hold no piece, and how far apart the first two were when last measured: a pinch. */
+  private fingers = new Map<number, { x: number; y: number }>();
+  private pinch = { gap: 0, on: false };
   private look: { id: number; x: number; y: number } | null = null;
-  private swing = { turn: 0, lift: 0, near: 1 };
+  private swing = { turn: 0, lift: 0, near: 1, x: 0, z: 0 };
   private keys: WasdPan;
   private guard: { frame: (now: number) => void };
   private off: (() => void)[] = [];
@@ -123,7 +126,7 @@ export class IslandScene {
       orbit: {
         turn: (k) => this.nudge(() => (this.swing.turn = Math.max(-0.5, Math.min(0.5, this.swing.turn + k)))),
         zoom: (k) => this.zoom(k),
-        home: () => this.nudge(() => (this.swing = { turn: 0, lift: 0, near: 1 })),
+        home: () => this.nudge(() => (this.swing = { turn: 0, lift: 0, near: 1, x: 0, z: 0 })),
       },
     });
     this.bind();
@@ -193,7 +196,9 @@ export class IslandScene {
     const grey = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.1, envMapIntensity: 1.6 });
     const soft = shadeMaterial();
     const flat = new THREE.PlaneGeometry(0.15, 0.15);
-    for (const p of STAND) {
+    const spots = readSpots();
+    for (const [i, { kind }] of STAND.entries()) {
+      const p = { kind, ...spots[i]! };
       const mesh = new THREE.Mesh(traveller(p.kind, TALL), grey), shade = new THREE.Mesh(flat, soft);
       mesh.rotation.y = p.face;
       shade.rotation.x = -Math.PI / 2;
@@ -232,7 +237,12 @@ export class IslandScene {
     this.moved = p;
     this.trail = 1;
     this.put(p, Math.max(0.03, Math.min(0.97, p.u + (du * inch) / L)), Math.max(0.06, Math.min(0.94, p.v + dv * inch)));
+    this.keep();
     this.wake();
+  }
+
+  private keep() {
+    keepSpots(this.pieces.map((p) => ({ u: p.u, v: p.v, face: p.mesh.rotation.y })));
   }
 
   private put(p: Piece, u: number, v: number) {
@@ -279,15 +289,17 @@ export class IslandScene {
   reset() {
     this.waves.forget();
     this.pieces.forEach((p, i) => {
+      p.mesh.rotation.y = STAND[i]!.face;
       Object.assign(p, { u: STAND[i]!.u, v: STAND[i]!.v, held: null });
       this.waves.press(p.u, p.v, 0.3, 4);
       this.waves.seen(p.u, p.v, 26);
     });
+    keepSpots(null);
     this.trail = 0;
     this.landed = false;
     this.die.clear();
     this.opts.onRoll?.(null);
-    this.swing = { turn: 0, lift: 0, near: 1 };
+    this.swing = { turn: 0, lift: 0, near: 1, x: 0, z: 0 };
     this.aim();
     this.wake();
   }
@@ -298,7 +310,17 @@ export class IslandScene {
   }
 
   private zoom(k: number) {
-    this.nudge(() => (this.swing.near = Math.max(0.5, Math.min(1.15, this.swing.near * Math.exp(k)))));
+    const { swing } = this;
+    swing.near = Math.max(0.4, Math.min(1.15, swing.near * Math.exp(k)));
+    this.slide(0, 0);
+  }
+
+  /** Where the camera looks, moved over the table: only as far as coming closer has left out of the frame. */
+  private slide(x: number, z: number) {
+    const { swing } = this, room = Math.max(0, 1 - swing.near) * 0.85;
+    swing.x = Math.max(-room * PICTURE_LONG, Math.min(room * PICTURE_LONG, swing.x + x));
+    swing.z = Math.max(-room, Math.min(room, swing.z + z));
+    this.nudge(() => undefined);
   }
 
   private nudge(f: () => void) {
@@ -317,7 +339,7 @@ export class IslandScene {
   private bind() {
     const { el } = this, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = new THREE.Vector3();
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), L = PICTURE_LONG;
-    const aim = (e: PointerEvent) => {
+    const aim = (e: { clientX: number; clientY: number }) => {
       const r = el.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
       ray.setFromCamera(ndc, this.camera);
@@ -327,6 +349,18 @@ export class IslandScene {
       if (!ray.ray.intersectPlane(plane, at)) return null;
       const x = at.x + L / 2, y = 0.5 - at.z;
       return x < -0.04 || x > L + 0.04 || y < -0.04 || y > 1.04 ? null : { x: Math.max(0, Math.min(L, x)), y: Math.max(0, Math.min(1, y)) };
+    };
+    /** Closer or further, with the spot that was under `was` now under `now`. */
+    const zoomAt = (k: number, was: { clientX: number; clientY: number }, now = was) => {
+      const spot = (e: { clientX: number; clientY: number }) => {
+        aim(e);
+        const g = ray.ray.intersectPlane(plane, at);
+        return g ? { x: g.x, z: g.z } : null;
+      };
+      const a = spot(was);
+      this.zoom(k);
+      const b = spot(now);
+      if (a && b) this.slide(a.x - b.x, a.z - b.z);
     };
     const mid = new THREE.Vector3();
     const under = () => {
@@ -342,9 +376,21 @@ export class IslandScene {
       el.addEventListener(k, f);
       this.off.push(() => el.removeEventListener(k, f));
     };
+    const between = () => {
+      const [a, b] = [...this.fingers.values()];
+      return { clientX: (a!.x + b!.x) / 2, clientY: (a!.y + b!.y) / 2 };
+    };
+    const apart = () => {
+      const [a, b] = [...this.fingers.values()];
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    };
     on("pointerdown", (e) => {
       aim(e);
       const p = under(), h = table();
+      if (!p && e.pointerType === "touch") {
+        this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        this.pinch = { gap: apart(), on: false };
+      }
       el.setPointerCapture?.(e.pointerId);
       if (!p && !h) {
         this.look ??= { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -356,12 +402,28 @@ export class IslandScene {
         p.from = { u: p.u, v: p.v };
         this.moved = p;
         this.trail = 1;
-      }
-      else if (h) this.waves.press(h.x / L, h.y, 1.1, 3);
+      } else if (h) this.waves.press(h.x / L, h.y, 1.1, 3);
       if (h) this.hands.set(e.pointerId, { ...h, down: true });
       this.wake();
     });
     on("pointermove", (e) => {
+      const f = this.fingers.get(e.pointerId);
+      const was2 = f && this.fingers.size === 2 ? between() : null;
+      if (f) Object.assign(f, { x: e.clientX, y: e.clientY });
+      if (was2) {
+        // Two fingers may each draw on the water; it is a pinch once the gap between them has clearly changed.
+        const gap = apart(), { pinch } = this;
+        if (!pinch.on && Math.abs(gap - pinch.gap) > 28) {
+          pinch.on = true;
+          pinch.gap = gap;
+          this.look = null;
+        }
+        if (pinch.on) {
+          zoomAt(Math.log(pinch.gap / Math.max(1, gap)), was2, between());
+          pinch.gap = Math.max(1, gap);
+          return;
+        }
+      }
       const k = this.look;
       if (k?.id === e.pointerId) {
         const dx = e.clientX - k.x, dy = e.clientY - k.y;
@@ -394,10 +456,12 @@ export class IslandScene {
       if (p || down || !this.opts.still) this.wake();
     });
     const end = (e: PointerEvent) => {
+      if (this.fingers.delete(e.pointerId)) this.pinch = { gap: apart(), on: false };
       if (this.look?.id === e.pointerId) this.look = null;
       const p = this.pieces.find((q) => q.held === e.pointerId);
       if (p) {
         p.held = null;
+        this.keep();
         this.waves.press(p.u, p.v, 0.7, 4);
       }
       const h = this.hands.get(e.pointerId);
@@ -408,7 +472,7 @@ export class IslandScene {
     for (const k of ["pointerup", "pointercancel", "pointerleave"] as const) on(k, end);
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      this.zoom(Math.max(-0.2, Math.min(0.2, e.deltaY * 0.0012)));
+      zoomAt(Math.max(-0.2, Math.min(0.2, e.deltaY * 0.0012)), e);
     };
     el.addEventListener("wheel", wheel, { passive: false });
     this.off.push(() => el.removeEventListener("wheel", wheel));
@@ -438,9 +502,9 @@ export class IslandScene {
     const X = L / 2 + RIM, Z = 0.5 + RIM, foot = (-ISLAND_IN.high * IN) * (upright ? 0.2 : 0.45), p = new THREE.Vector3();
     // Room above for the words, below for the buttons.
     const h = this.el.clientHeight, box = upright ? { x: 0.95, lo: -1 + 160 / h, hi: 1 - 250 / h } : { x: 0.86, lo: -0.78, hi: 0.84 };
-    const span = (r: number, y: number, over = 0) => {
-      c.position.copy(dir).multiplyScalar(r);
-      c.lookAt(0, 0, 0);
+    const span = (r: number, y: number, over = 0, x0 = 0, z0 = 0) => {
+      c.position.copy(dir).multiplyScalar(r).add(p.set(x0, 0, z0));
+      c.lookAt(x0, 0, z0);
       slideView(c, aspect, y, over);
       c.updateProjectionMatrix();
       c.updateMatrixWorld();
@@ -461,7 +525,7 @@ export class IslandScene {
       else a = r;
     }
     const s = span(b, 0), shift = ((box.hi + box.lo) / 2 - (s.hi + s.lo) / 2) / 2;
-    span(b * this.swing.near, shift, (s.right + s.left) / 4);
+    span(b * this.swing.near, shift, (s.right + s.left) / 4, this.swing.x, this.swing.z);
   }
 
   /* ── frames ── */

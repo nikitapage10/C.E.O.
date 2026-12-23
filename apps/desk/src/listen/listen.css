@@ -383,3 +383,33 @@
   margin-top: 19dvh;
   transition: margin-top 0.5s;
 }
+
+.ls__right {
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.ls__cutin {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: 400 13px/1 "Jost Variable", system-ui, sans-serif;
+  color: #8f887b;
+  cursor: pointer;
+}
+.ls__cutin[aria-checked="true"] {
+  color: var(--ls);
+}
+.ls__cardlink {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: var(--ls);
+  color: #15120b;
+  font-weight: 500;
+  font-size: 16px;
+  text-decoration: none;
+}

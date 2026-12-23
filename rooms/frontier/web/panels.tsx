@@ -11,7 +11,7 @@ export type Picked = { type: "place" | "memory" | "trip"; id: string } | { type:
 const tint = (c: string) => ({ "--c": c }) as React.CSSProperties;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** "Tomorrow, 3:00 PM" */
-const whenOf = (q: { d?: string; a?: number }, today: string) => (q.d ? `${dayWord(q.d, today)}${q.a !== undefined ? `, ${clockAp(q.a)}` : ""}` : "");
+const whenOf = (q: { d?: string; a?: number; there?: boolean }, today: string) => (q.d ? `${dayWord(q.d, today)}${q.a !== undefined ? `, ${clockAp(q.a)}${q.there ? " there" : ""}` : ""}` : "");
 const ago = (day: string, today: string) => {
   const n = daysTo(day, today);
   return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 14 ? `${n} days ago` : n < 60 ? `${Math.round(n / 7)} weeks ago` : shortDate(day);

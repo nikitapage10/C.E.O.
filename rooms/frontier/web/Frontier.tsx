@@ -94,7 +94,12 @@ export function Frontier() {
   const fog = ui?.fog !== 0;
   const no = useMemo(() => new Set(Array.isArray(ui?.no) ? ui.no.filter((x): x is string => typeof x === "string") : []), [ui]);
   const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60;
-  const quests = useMemo(() => questsOf({ places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [places, feed.events, feed.todos, today, hourNow, no]);
+  const [zone, setZone] = useState<((lat: number, lng: number) => string) | null>(null);
+  useEffect(() => {
+    // Which clocks a place goes by, worked out here: his places are not sent anywhere for it.
+    void import("@photostructure/tz-lookup").then((m) => setZone(() => m.default)).catch(() => {});
+  }, []);
+  const quests = useMemo(() => questsOf({ zone, places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [zone, places, feed.events, feed.todos, today, hourNow, no]);
   const pins = useMemo(() => tripPins(trips, places), [trips, places]);
   const offers = useMemo(() => places.filter((p) => p.offer), [places]);
   const home = places.find((p) => p.id === HOME_ID) ?? null;

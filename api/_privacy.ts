@@ -153,14 +153,16 @@ export function privateParts(raw: string): PrivateKind[] {
 }
 
 /**
- * What still holds back Nikita's own talk with Skippy: a card number, and a bank, account or ID number (a Social
- * Security number among them). Nothing else does (Nikita, 2026-12-23: "Anything other than a credit card number... or
- * social security number should pretty much be able to be" said): an address, a person's name, a phone number or an
- * email address is ordinary talk with his own assistant. The full check still stands on everything that leaves for the
- * public: Foundry issues, the Lattice, the Senate, a search.
+ * What still holds back Nikita's own talk with Skippy: a card number and a Social Security number, and nothing else
+ * (Nikita, 2026-12-23: "Anything other than a credit card number... or social security number should pretty much be
+ * able to be" said). An address, a name, a phone number, an email address, a bank or other ID number is ordinary talk
+ * with his own assistant; the bank and ID numbers are answered and then kept nowhere (keepHeld). The full check still
+ * stands on everything that leaves for the public: Foundry issues, the Lattice, the Senate, a search.
  */
 export const CHAT_HOLDS: readonly PrivateKind[] = ["card", "account"];
-export const chatHeld = (raw: string): PrivateKind[] => privateParts(raw).filter((k) => CHAT_HOLDS.includes(k));
+const SSN_CUE = /\b(?:ssn|social security)\b/i;
+export const chatHeld = (raw: string): PrivateKind[] =>
+  privateParts(raw).filter((k) => k === "card" || (k === "account" && (SSN.test(raw.normalize("NFKC")) || SSN_CUE.test(raw))));
 /**
  * What is never kept, in his memory, the running conversation, the kept chats or a log: the above, and a key, token or
  * password. A turn with a password in it is answered and then left out whole, so the secret is written nowhere.

@@ -4,11 +4,11 @@ import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import type { Soundstage, StudioView } from "./soundstage.ts";
 
 /** What the page drives on the stage once the 3D is up (#1229). */
-export type StageApi = Pick<Soundstage, "screens" | "focus" | "setVideo">;
+export type StageApi = Pick<Soundstage, "screens" | "focus" | "setVideo" | "setPoster">;
 
 /**
  * The Studio's stage (#828): the edit suite and the sound stage behind it in 3D (soundstage.ts, lazy loaded with
- * three.js), with the page's head laid over it and three small labels riding their places. Until the 3D is up, and on a
+ * three.js), with the page's head laid over it and a small label riding over the frame. Until the 3D is up, and on a
  * device without WebGL, a flat stage drawn in CSS stands in, so the page is whole at once. The scene's monitors show
  * the desk as the page has it (`view`; #1227), and once the 3D is up the page renders its working screens onto them and
  * drives the camera and the cut on the stage through `onReady` (#1229).
@@ -16,7 +16,7 @@ export type StageApi = Pick<Soundstage, "screens" | "focus" | "setVideo">;
 
 type GL = "idle" | "loading" | "on" | "off";
 const isPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
-export function StudioStage({ view, children, onReady, onFrame, onAway }: { view: StudioView; children: ReactNode; onReady?: (api: StageApi | null) => void; onFrame?: () => void; onAway?: () => void }) {
+export function StudioStage({ view, onStage, children, onReady, onFrame, onAway }: { view: StudioView; onStage: string; children: ReactNode; onReady?: (api: StageApi | null) => void; onFrame?: () => void; onAway?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Soundstage | null>(null);
@@ -27,14 +27,8 @@ export function StudioStage({ view, children, onReady, onFrame, onAway }: { view
   viewRef.current = view;
   const cb = useRef({ onReady, onFrame, onAway });
   cb.current = { onReady, onFrame, onAway };
-  const labelList: [string, string][] = [
-    ["suite", "The edit suite"],
-    ["stage", "The stage · 9:16"],
-    ["camera", view.rolling ? "Camera · rolling" : "Camera · not rolling"],
-    ["writers", "The writer's desk"],
-    ["mixer", "The mix board"],
-    ["analytics", "Analytics"],
-  ];
+  // Only the stage is named: each monitor says what it is on its own glass (Glance.tsx).
+  const labelList: [string, string][] = [["stage", onStage]];
 
   useEffect(() => {
     const cv = canvas.current;
@@ -78,7 +72,7 @@ export function StudioStage({ view, children, onReady, onFrame, onAway }: { view
           if (dead) return s.dispose();
           scene.current = s;
           setGl("on");
-          cb.current.onReady?.({ screens: s.screens, focus: s.focus, setVideo: s.setVideo });
+          cb.current.onReady?.({ screens: s.screens, focus: s.focus, setVideo: s.setVideo, setPoster: s.setPoster });
         })
         .catch(() => !dead && setGl("off"));
     };

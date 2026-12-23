@@ -13,16 +13,16 @@ import "./phonenav.css";
 
 /**
  * The Desk on a phone (#1045, Nikita 2026-11-12: "it should look different on mobile than it does on desktop"): its own
- * frame, not the desktop bar made small. At the top a slim fixed bar: the mark (to the Senate), the room you're in with
+ * frame, not the desktop bar made small. At the top a slim fixed bar: the mark (to Home), the room you're in with
  * its tab, which opens the Rooms sheet, and the account and the Lattice on the right. At the bottom a fixed bar of the
- * pages used most, thumb height: the Senate, the Haven, Skippy in the middle, Relay, and Rooms (or the room you're in,
- * when it's another), which opens every page and the room's own tabs in a sheet (shut by the scrim, the X, Escape or
- * a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx). Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
+ * pages used most, thumb height: Home, the Senate, the Haven, Relay, Rooms (or the room you're in, when it's another), which opens
+ * every page and the room's own tabs in a sheet (shut by the scrim, the X, Escape or a swipe down), and Skippy at the
+ * bottom right, as on a computer (Nikita, 2026-12-23, #1360). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
  * them is the one thing that scrolls.
  */
 
 const accentOf = (id: DeskPage) => (id === "today" ? "var(--ice)" : `var(--room-${id})`);
-const lineOf = (id: DeskPage) => (id in ROOM_TABS ? ROOM_TABS[id as RoomRoute].line : id === "today" ? "What needs you, and the Council" : id === "relay" ? "Messages, calls and the codex" : id === "foundry" ? "The coding crew and what ships" : "");
+const lineOf = (id: DeskPage) => (id in ROOM_TABS ? ROOM_TABS[id as RoomRoute].line : id === "home" ? "Your day, and all you have to do" : id === "today" ? "What needs you, and the Council" : id === "relay" ? "Messages, calls and the codex" : id === "foundry" ? "The coding crew and what ships" : "");
 
 function Sigil({ id }: { id: DeskPage }) {
   return (
@@ -165,7 +165,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
       aria-current={route === id ? "page" : undefined}
       {...(pageSections(id).length > 0 && { "aria-haspopup": "menu" as const, "aria-expanded": fan === id })}
       onClick={(e) => {
-        if (!pageSections(id).length || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return link(id)(e);
+        if (!pageSections(id).length || (id === "home" && route !== "home") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return link(id)(e);
         e.preventDefault();
         const r = e.currentTarget.getBoundingClientRect();
         setFanX(r.left + r.width / 2);
@@ -174,7 +174,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
       style={{ ["--rc" as string]: accentOf(id) }}
     >
       <Sigil id={id} />
-      <span>{id === "today" ? "Senate" : pageName(id)}</span>
+      <span>{pageName(id)}</span>
       {id === "today" && owed > 0 && (
         <b className="ph-n" aria-label={`${owed} need you`}>
           {owed}
@@ -186,7 +186,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
   return (
     <>
       <header className="wv-nav ph-top" style={{ ["--rc" as string]: accentOf(route) }}>
-        <a className="ph-logo" href="/" onClick={link("today")} aria-label="C.E.O., the Desk: the Senate">
+        <a className="ph-logo" href="/" onClick={link("home")} aria-label="C.E.O., the Desk: Home">
           <LatticeMark />
         </a>
         <button type="button" className="ph-title" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} style={{ ["--rc" as string]: accentOf(route) }}>
@@ -208,8 +208,17 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
       </header>
       <div className="ph-spacer" aria-hidden="true" />
       <nav className="ph-bar" aria-label="Desk">
-        {slot(pinned[0])}
-        {slot(pinned[1])}
+        {pinned.map(slot)}
+        <button type="button" className="ph-slot ph-more" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} aria-current={other ? "page" : undefined} style={other ? { ["--rc" as string]: accentOf(other) } : undefined}>
+          {other ? (
+            <Sigil id={other} />
+          ) : (
+            <svg className="ph-sigil" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M10 10h11v11H10zM27 10h11v11H27zM10 27h11v11H10zM27 27h11v11H27z" />
+            </svg>
+          )}
+          <span>{other ? pageName(other) : "Rooms"}</span>
+        </button>
         <button type="button" className="ph-slot ph-ask desk__skippy" onClick={askSkippy} aria-controls="skippy-chat" title="Call Skippy (end the call to type instead)">
           <i aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -220,17 +229,6 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
             </svg>
           </i>
           <span>Skippy</span>
-        </button>
-        {slot(pinned[2])}
-        <button type="button" className="ph-slot ph-more" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} aria-current={other ? "page" : undefined} style={other ? { ["--rc" as string]: accentOf(other) } : undefined}>
-          {other ? (
-            <Sigil id={other} />
-          ) : (
-            <svg className="ph-sigil" viewBox="0 0 48 48" aria-hidden="true">
-              <path d="M10 10h11v11H10zM27 10h11v11H27zM10 27h11v11H10zM27 27h11v11H27z" />
-            </svg>
-          )}
-          <span>{other ? pageName(other) : "Rooms"}</span>
         </button>
       </nav>
       {fan && <TabFan sections={pageSections(fan)} pathname={pathname} accent={accentOf(fan)} x={fanX} onClose={closeFan} />}

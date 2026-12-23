@@ -10,7 +10,7 @@ export default defineRoom({
   id: "annex",
   ...nav,
   path: "/annex",
-  navKey: "7",
+  navKey: "8",
   accent: "--room-annex",
   submind: "stagehand",
   live: true,

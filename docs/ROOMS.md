@@ -196,6 +196,14 @@ Annex followed: `web/` holds the page, Election night (`ElectionNight.tsx`) and 
 (`annex.ts`) and the election feed and model, with its test (moved unchanged apart from import paths; the Desk's council
 pulses read the pop-up store from `rooms/annex/data/annex.ts` directly, so no re-export). Every room now lives in its folder.
 
+Home (#1360) came later and is the Desk's first page, at `/` and `/home`; the Senate moved to `/senate`. `web/HomePage.tsx`
+is the day: the Tide (`tide.ts`, one WebGL sheet of points, where now is a line of light and each thing ahead a swell),
+then the panels. `web/layout.ts` decides which panels stand there: by the hour, by what he uses at that hour and what he
+puts off (counts only, halved every three weeks), by what he pinned, or exactly as he arranged them. A snoozed panel comes
+back by itself. Its items live in one private file through `/api/home`, merged item by item so two devices agree; to-dos
+stay in the Desk's own list and lists stay the Haven's (`web/lists.ts`), never copied. What it shows of other rooms (food,
+gym, plants, lights, mail) the Desk gathers for it in `apps/desk/src/home/`, since a room never imports another.
+
 Step 14 removed the one-line re-exports the moves left in `apps/world/src/desk` (the engine's old paths from step 2 and
 the rooms' from steps 5 to 13): every importer, in the Desk, the Lattice, the rooms and the tests, now imports the file
 where it lives, in `rooms/<id>/` or `@ceo/engine`. `desk/pings.ts` stays, since it hands the engine the Desk's router.

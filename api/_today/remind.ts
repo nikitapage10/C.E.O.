@@ -11,7 +11,7 @@ import type { PingText } from "../_desk/pings.js";
 import { BlobTodoStore, type TodoStore } from "./store.js";
 import { dueReminders, markPinged } from "./todos.js";
 
-export const REMINDER_PING: PingText = { title: "C.E.O. Desk", body: "A reminder you set on Today is due.", url: "/" };
+export const REMINDER_PING: PingText = { title: "C.E.O. Desk", body: "A reminder you set on Today is due.", url: "/senate" };
 
 /** Marks the due reminders pinged and says how many there were. */
 export async function remindDue(store: TodoStore, now: number): Promise<number> {

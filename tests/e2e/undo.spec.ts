@@ -71,7 +71,7 @@ test("a shipped change on the Changelog can be undone in two taps", async ({ pag
   page.on("pageerror", (e) => errors.push(e.message));
   const sent = await stub(page);
 
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await expect(page.locator(".today .desk__title")).toBeVisible();
   await page.goto(BASE + "/foundry");
   // The Changelog is the console's Shipped tab, under the furnace (#922).

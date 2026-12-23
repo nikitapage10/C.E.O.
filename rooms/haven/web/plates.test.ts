@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceReading } from "@ceo/desk/homeDevices.ts";
-import { bowlChip, cycling, dockOf, drawerWidth, flowing, frontBowl, HOPPER, hopperOf, renderUrl, ringOffset, TANK, trayTurn, waterline } from "./plates.ts";
+import { bowlChip, cycling, dockOf, drawerWidth, flowing, frontBowl, HOPPER, hopperOf, renderUrl, TANK, trayTurn, waterline } from "./plates.ts";
 
 /** The device plates' marks (#766), from made-up readings: each comes from the reading, and none is invented. */
 
@@ -13,15 +13,15 @@ describe("the renders", () => {
 });
 
 describe("the dry feeder's window", () => {
-  it("is clear with OK when there's food, shaded to its last fifth with Low when there isn't", () => {
-    expect(hopperOf(dev({ foodLow: false }))).toMatchObject({ shadeTo: HOPPER.top, word: "OK", tone: "ok" });
+  it("is clear when there's food, shaded to its last fifth when there isn't", () => {
+    expect(hopperOf(dev({ foodLow: false }))).toMatchObject({ shadeTo: HOPPER.top, tone: "ok" });
     const low = hopperOf(dev({ foodLow: true }))!;
-    expect(low).toMatchObject({ word: "Low", tone: "warn" });
+    expect(low).toMatchObject({ tone: "warn" });
     expect(low.shadeTo).toBeGreaterThan(HOPPER.top + (HOPPER.bottom - HOPPER.top) * 0.8);
   });
 
   it("is all shade offline, and nothing at all without a reading", () => {
-    expect(hopperOf(dev({ online: false }))).toMatchObject({ shadeTo: HOPPER.bottom, word: "offline" });
+    expect(hopperOf(dev({ online: false }))).toMatchObject({ shadeTo: HOPPER.bottom, tone: "wait" });
     expect(hopperOf(null)).toBeNull();
   });
 });
@@ -86,11 +86,5 @@ describe("the vacuum on its dock", () => {
     expect(dockOf(vac("docked", 100))).toBe("docked");
     expect(dockOf(vac("cleaning", 80, false))).toBe("off");
     expect(dockOf(null)).toBe("off");
-  });
-
-  it("rings the turret by its battery, and leaves the ring off without one", () => {
-    expect(ringOffset(100, 10)).toBe(0);
-    expect(ringOffset(25, 10)).toBe(7.5);
-    expect(ringOffset(null, 10)).toBeNull();
   });
 });

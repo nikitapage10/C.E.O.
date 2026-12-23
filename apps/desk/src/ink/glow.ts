@@ -12,7 +12,6 @@ export const PANELS = [
   ".wt-sheet", // Archive: the open sheet
   ".gd-bug", // Green: the score bug
   ".hv-plate", // Haven: the side plate
-  ".fo-bn-row", // Foundry: what is being built now
   ".fl-panel", // any page on the flow kit
   ".wv-panel", // any page on the Desk's own panels
 ].join(",");

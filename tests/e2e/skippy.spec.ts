@@ -369,7 +369,7 @@ test("Talk projects Skippy as a hologram, and nothing of it loads before the tap
   // The call itself is made from a page with no 3D scene behind it, like the hold-music test below (#834): on a CI
   // runner the Senate's software-rendered chamber holds the main thread for seconds, so his face (a 32 Hz tick) and
   // the 0.7 s sink after End time the runner, not the call (nightly f691bda, #844). Since the room redesigns nearly
-  // every room has a 3D hall of its own (the Foundry's Deep Furnace since #813), so it is the Boiler Room's Controls,
+  // every room has a 3D hall of its own (the Foundry's factory hall since #1372), so it is the Boiler Room's Controls,
   // drawn flat (nightly d4e53b9, #990).
   await page.goto(BASE + "/boiler/controls");
   await expect(page.locator(".desk__skippy")).toBeVisible();
@@ -530,7 +530,7 @@ test("Talk plays hold music on a long wait, ducks it the moment anyone speaks, a
   // Called from a page with no 3D scene behind it. On the Senate ("/"), the chamber's software-rendered frames on a CI
   // runner (SwiftShader) hold the main thread for seconds at a time, so the call's 120 ms hold check (skippy/hold.ts)
   // can go 4 s without a tick and the music never gets its turn: the waits below would time the runner, not the rules.
-  // The Foundry has its own 3D furnace since #813, as most rooms now have a 3D hall, so the Boiler Room's Controls,
+  // The Foundry has its own 3D hall, as most rooms now have a 3D hall, so the Boiler Room's Controls,
   // drawn flat, is the page (nightly d4e53b9, #990). Nothing is mounted behind it (keptRooms.ts).
   await page.goto(BASE + "/boiler/controls");
   await expect(page.locator(".desk__main")).toHaveCount(1);

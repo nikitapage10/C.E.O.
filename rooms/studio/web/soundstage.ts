@@ -57,7 +57,7 @@ import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 
 /**
  * The Studio in 3D (#828): an edit suite in the foreground with a sound stage behind it, drawn the way the Senate draws
- * its chamber (apps/desk/src/rotunda/rotundaScene.ts) and the Foundry its furnace (rooms/foundry/web/furnaceScene.ts).
+ * its chamber (apps/desk/src/rotunda/rotundaScene.ts) and the Foundry its factory hall (rooms/foundry/web/hall/scene.ts).
  * Solid models first (the edit desk and its three monitors, the jog controller and speakers; the green cyc, the riser
  * with its tall 9:16 light frame and the host's mark, the truss with its fresnels, a softbox, a ring light and the
  * camera on its tripod), each with a wire skin, gold sigil nanites drifting in the light, and the frame's edges coming

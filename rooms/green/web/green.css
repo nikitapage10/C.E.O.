@@ -1101,7 +1101,11 @@
   .desk .gd-pf {
     width: 62px;
   }
+  .desk .gd-seg {
+    gap: 14px;
+  }
   .desk .gd-seg button {
+    min-width: 48px;
     min-height: 44px;
   }
   .desk .gd-txt {

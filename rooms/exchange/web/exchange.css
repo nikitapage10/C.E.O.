@@ -533,7 +533,7 @@
 .desk .xc-add input {
   flex: 1;
   min-width: 0;
-  height: 42px;
+  height: 44px;
   padding: 0 16px;
   border: 1px solid rgba(255, 236, 205, 0.18);
   border-radius: 999px;
@@ -623,6 +623,32 @@
 .desk .xc-fills [data-kind="voided"] b {
   text-decoration: line-through;
   color: var(--xc-mute);
+}
+
+/* A shorter window: the open market closes up so its buttons are never cut off at the foot. */
+@media (min-width: 761px) and (max-height: 960px) {
+  .desk .xc-sheet {
+    padding: 18px 28px 20px;
+  }
+  .desk .xc-q {
+    margin-top: 2px !important;
+    font-size: 26px;
+  }
+  .desk .xc-fig {
+    margin-top: 14px;
+  }
+  .desk .xc-fig strong {
+    font-size: 60px;
+  }
+  .desk .xc-day svg {
+    height: 88px;
+  }
+  .desk .xc-say {
+    font-size: 17px;
+  }
+  .desk :is(.xc-day, .xc-say, .xc-facts, .xc-acts) {
+    margin-top: 16px !important;
+  }
 }
 
 /* ---------- phone: the words, the columns under them and the news at the foot; a view runs as the page below the columns ---------- */

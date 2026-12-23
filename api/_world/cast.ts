@@ -1192,7 +1192,7 @@ export const WORLD_CAST: WorldCast = {
         "Cheapest model that moves the needle. Operational excellence.",
         "Memo, love the energy. Let's align on actually doing it.",
         "I don't leave the corner office for less than a launch. Launching. Now.",
-        "Corner office upgraded to a boardroom. Love that. The pipeline's on the easel. Applause is circling back."
+        "Corner office upgraded to a whole tower. Love that. The front wall is gone. We're calling it transparency."
       ],
       "ticker": [
         "Senate session. I tap, I count, I check the door. Odds someone notices: nine percent. Eight.",
@@ -1331,7 +1331,7 @@ export const WORLD_CAST: WorldCast = {
         "Don't panic. It says so on the cover. I'm panicking.",
         "Sandbox money. Counted twice anyway.",
         "Overdue is a state, not a feeling. I'm having the feeling.",
-        "Boardroom's on the top floor. I counted the stairs. Twice. Same number. Panicking anyway."
+        "There's a lift now. I still counted the stairs. Twice. Same number. Panicking anyway."
       ],
       "memo": [
         "Cobbled from spare parts. One of them still thinks it's a fax machine. Circling back.",

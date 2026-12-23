@@ -714,6 +714,20 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   };
 
   // ---- the loop
+  // A computer that can't keep up for its first few seconds gives up the glow, the wet floor and the finer pixels in
+  // one step, for as long as the room is open; everything still grows and moves.
+  let late = 0;
+  let plain = !rich;
+  const shed = (ms: number) => {
+    if (plain) return;
+    late = ms > 55 ? late + Math.min(ms, 1000) : 0;
+    if (late < 2500) return;
+    plain = true;
+    composer = null;
+    if (house.mirror) house.mirror.visible = false;
+    renderer.setPixelRatio(1);
+    size();
+  };
   let visible = true;
   let held = false;
   const io = typeof IntersectionObserver === "function" ? new IntersectionObserver((en) => (visible = en[en.length - 1]!.isIntersecting)) : null;
@@ -733,6 +747,7 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
       return;
     }
     if (!reduce) guard.frame(t);
+    if (last) shed(t - last);
     if (t - last < Math.max(step, reduce ? Math.min(liteStep(true), 60) : 0)) return;
     const dt = Math.min(0.05, Math.max(0, (t - last) / 1000));
     last = t;

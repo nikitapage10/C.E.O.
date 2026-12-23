@@ -1,15 +1,19 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { BENCH, BESIDE_PRINTER, OFFICE_SKIN, PRINTER, RAILS, SIDE_WALL, buildOffice, finishes, greenLamp, shell, snakeLeaves, zzLeaves, type RoomKit, type Shell } from "@ceo/engine/web/home/office.ts";
+import { leafMaker, reseed } from "@ceo/engine/web/home/leaves.ts";
 import { liteStep } from "@ceo/engine/web/lite.ts";
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { buildPrinter, canvas, FACE, Kit, NOZZLE_Y, PARKED_Y, spool, spoolParts, type PrinterModel, type SpoolParts } from "./printerModel.ts";
 
 /**
- * The Workshop's bench (#1366): one long workbench at night, left to right the way a print goes. A corkboard of things
- * to print, the plate a model is checked on, the P2S with its AMS 2, the filament on the wall, the finished prints on
- * their shelves. One unit is 100 mm, so a checked model stands at its true size beside the printer. Everything on it is
- * real: no spool, card or print is made up, and an empty shelf is empty. Bambu Lab doesn't send a print's shape, so
+ * The Workshop (#1366): the office where Nikita's printer really stands, the same room the plants page has
+ * (@ceo/engine/web/home/office.ts). The P2S with its AMS 2 on the wood-topped bench under the windows, Smaug and Lady ZZ
+ * beside it; his spools on the rails under the top; the list of what to print on the computer's two screens to the left;
+ * the finished prints as pictures on the closet wall to the right. A model being checked stands on the clear front of the
+ * bench, and is put away after. One unit is 100 mm, so it has its true size beside the printer. Everything on it is
+ * real: no spool, card or print is made up, and an empty rail is empty. Bambu Lab doesn't send a print's shape, so
  * the one on the plate is a stand-in unless it was checked here first; how high it has grown is the printer's own word.
  * Plain three.js, no React. The page (Workshop.tsx) owns the words and the controls.
  */
@@ -50,15 +54,23 @@ export interface CheckedModel {
 }
 
 const FOV = 28;
-const WALL_Z = -3.1;
-const X = { queue: -14.5, check: -6.6, printer: 0, filament: 6.3, prints: 13.2 };
+/** The office is drawn in metres round its own corner; here the printer's foot is the middle, and a unit is 100 mm. */
+const M = 10;
+const HERE = new THREE.Vector3(-PRINTER.x * M, -BENCH.top * M, -PRINTER.z * M);
+const there = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(M).add(HERE);
+const DESK = there(-2.08, 1.04, -0.16);
+const RACK = there((RAILS.x0 + RAILS.x1) / 2, (RAILS.y[0] + RAILS.y[1]) / 2, RAILS.z);
+const CLOSET = there(SIDE_WALL, 0, 0).x;
+const PLATE = new THREE.Vector3(-6.7, 0, 3.9);
+/** Seven spools to a rail, as they would sit. */
+const PER_RAIL = 7;
 /** What each station keeps in frame: its middle, how much of it, and from which side. */
 const VIEWS: Record<Station, { x: number; y: number; z: number; w: number; h: number; turn: number; tilt: number }> = {
-  queue: { x: X.queue, y: 3.9, z: WALL_Z, w: 7.2, h: 5.7, turn: 0.1, tilt: 0.02 },
-  check: { x: X.check, y: 1.4, z: 0.3, w: 4.5, h: 3.7, turn: 0.42, tilt: 0.3 },
-  printer: { x: X.printer, y: 3.55, z: 0.4, w: 5.2, h: 7.7, turn: 0.3, tilt: 0.1 },
-  filament: { x: X.filament, y: 4.3, z: WALL_Z, w: 5.8, h: 6.6, turn: -0.22, tilt: 0.03 },
-  prints: { x: X.prints, y: 4, z: WALL_Z, w: 7, h: 5.9, turn: -0.12, tilt: 0.02 },
+  queue: { x: DESK.x, y: DESK.y - 0.1, z: DESK.z, w: 14.6, h: 5.2, turn: 0.05, tilt: 0.05 },
+  check: { x: PLATE.x, y: 1.35, z: PLATE.z, w: 4.5, h: 3.7, turn: 0.2, tilt: 0.26 },
+  printer: { x: -0.7, y: 3.1, z: 0.4, w: 6.4, h: 9.3, turn: -0.26, tilt: 0.1 },
+  filament: { x: RACK.x, y: RACK.y, z: RACK.z, w: 9.6, h: 5.6, turn: -0.34, tilt: 0.14 },
+  prints: { x: CLOSET, y: 3.4, z: 4.7, w: 8.6, h: 5.6, turn: -0.98, tilt: 0.06 },
 };
 const NIGHT = 0x0c0b0d;
 const GOLD = 0xe3c98d;
@@ -76,67 +88,6 @@ class Ease {
   }
 }
 const rand = (seed: number) => () => ((seed = (seed * 16807) % 2147483647), seed / 2147483647);
-
-/** Boards running along x, with their grain and their joints. */
-function planks(base: [number, number, number], rows: number, seed: number): HTMLCanvasElement {
-  const [c, x] = canvas(1024, 512), r = rand(seed), h = 512 / rows;
-  for (let i = 0; i < rows; i++) {
-    const k = 0.84 + r() * 0.3;
-    x.fillStyle = `rgb(${base.map((v) => Math.round(v * k)).join(",")})`;
-    x.fillRect(0, i * h, 1024, h);
-    for (let n = 0; n < 150; n++) {
-      x.fillStyle = r() < 0.6 ? `rgba(24,12,4,${r() * 0.2})` : `rgba(255,214,150,${r() * 0.1})`;
-      x.fillRect(r() * 1024 - 200, i * h + r() * h, 140 + r() * 560, 0.6 + r() * 1.6);
-    }
-    x.fillStyle = "rgba(8,4,2,.75)";
-    x.fillRect(0, i * h, 1024, 1.6);
-  }
-  return c;
-}
-/** Eight courses of running bond: the paint, and how far each brick stands out. */
-function bricks(): [HTMLCanvasElement, HTMLCanvasElement] {
-  const [c, x] = canvas(1024, 768), [d, y] = canvas(1024, 768), r = rand(3);
-  x.fillStyle = "#1b1a1a";
-  x.fillRect(0, 0, 1024, 768);
-  y.fillStyle = "#222";
-  y.fillRect(0, 0, 1024, 768);
-  for (let row = 0; row < 8; row++) for (let i = -1; i < 5; i++) {
-    const l = i * 256 + (row % 2) * 128 + 4, t = row * 96 + 4, v = r();
-    for (const at of i === -1 ? [l, l + 1280] : [l]) {
-      const g = Math.round(38 + v * 15);
-      x.fillStyle = `rgb(${g + 4},${g},${g - 2})`;
-      y.fillStyle = `rgb(${190 + v * 50},${190 + v * 50},${190 + v * 50})`;
-      for (const q of [x, y]) {
-        q.beginPath();
-        q.roundRect(at, t, 248, 88, 7);
-        q.fill();
-      }
-    }
-  }
-  for (let i = 0; i < 9000; i++) {
-    const px = r() * 1024, py = r() * 768, w = 1 + r() * 3;
-    x.fillStyle = r() < 0.5 ? "rgba(0,0,0,.16)" : "rgba(255,236,210,.045)";
-    x.fillRect(px, py, w, w);
-    y.fillStyle = r() < 0.5 ? "rgba(0,0,0,.22)" : "rgba(255,255,255,.2)";
-    y.fillRect(px, py, w, w);
-  }
-  return [c, d];
-}
-function speckled(base: string, spots: [string, number][], n: number, seed: number, size = 512): HTMLCanvasElement {
-  const [c, x] = canvas(size, size), r = rand(seed);
-  x.fillStyle = base;
-  x.fillRect(0, 0, size, size);
-  for (let i = 0; i < n; i++) {
-    const [col, w] = spots[Math.floor(r() * spots.length)]!;
-    x.globalAlpha = r() * 0.4;
-    x.fillStyle = col;
-    x.beginPath();
-    x.ellipse(r() * size, r() * size, w * (0.4 + r()), w * (0.3 + r() * 0.7), r() * 3, 0, 7);
-    x.fill();
-  }
-  x.globalAlpha = 1;
-  return c;
-}
 
 const U = 144;
 const V = 70;
@@ -179,7 +130,12 @@ export class BenchScene {
   private readonly env: THREE.Texture;
   private readonly machine: PrinterModel;
   private readonly spools: SpoolParts;
-  private readonly key = new THREE.SpotLight(0xffe7c4, 290, 34, 0.6, 0.75, 1.75);
+  private readonly key = new THREE.SpotLight(0xffe2be, 900, 60, 0.5, 0.95, 1.7);
+  private readonly sun = new THREE.SpotLight(0xfff0da, 0, 60, 0.5, 1, 1.7);
+  private readonly office = new THREE.Group();
+  private readonly walls: Shell;
+  private readonly screens: THREE.Mesh[];
+  private readonly wind = { value: 0 };
   private readonly picks: THREE.Object3D[] = [];
   /** What was drawn from the last facts, thrown away with them. */
   private live: { group: THREE.Group; off: (() => void)[] } = { group: new THREE.Group(), off: [] };
@@ -222,6 +178,8 @@ export class BenchScene {
   private printH = 1.35;
   /* The model being checked. */
   private readonly table = new THREE.Group();
+  private readonly stand = new THREE.Group();
+  private readonly out = new Ease(0.001, 5);
   private readonly spin = new Ease(0, 7);
   private spinTo = 0;
   private cage: THREE.LineSegments | null = null;
@@ -249,20 +207,19 @@ export class BenchScene {
     this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     pm.dispose();
     this.scene.background = new THREE.Color(NIGHT);
-    this.scene.fog = new THREE.Fog(NIGHT, 24, 52);
     this.scene.environment = this.env;
-    this.scene.environmentIntensity = 0.24;
 
     const k = this.kit;
     this.solid = k.mat({ color: GOLD, roughness: 0.42, side: THREE.DoubleSide, clippingPlanes: [this.below] });
     this.wire = k.keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.38, clippingPlanes: [this.above] }));
-    this.cageMat = k.keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45 }));
+    this.cageMat = k.keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.8 }));
     this.modelMat = k.mat({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
     this.hangMat = k.keep(new THREE.MeshBasicMaterial({ color: 0xf0301a, transparent: true, opacity: 0.55, toneMapped: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
     this.spools = spoolParts(k);
-    this.room();
+    reseed();
+    this.walls = shell(this.set3d(), finishes());
+    this.screens = this.room();
     this.machine = buildPrinter(k);
-    this.machine.group.position.x = X.printer;
     this.scene.add(this.machine.group);
     this.pickable(this.machine.group, "printer");
     this.printed = new THREE.Group();
@@ -284,198 +241,102 @@ export class BenchScene {
 
   /* ── the place ── */
 
-  private room() {
-    const k = this.kit, s = this.scene;
-    const oak = k.tex(planks([134, 101, 68], 5, 7), true);
-    oak.repeat.set(4, 1);
-    const top = k.mat({ map: oak, bumpMap: oak, bumpScale: 0.5, roughness: 0.56 });
-    const edge = k.mat({ color: 0x463122, roughness: 0.6 });
-    const iron = k.mat({ color: 0x1c1d20, roughness: 0.5, metalness: 0.6 });
-    k.box(42, 0.36, 6.6, top, 0, -0.18, 0.1, s);
-    k.box(42, 0.44, 0.16, edge, 0, -0.24, 3.42, s);
-    k.box(42, 0.7, 0.2, iron, 0, -0.8, 2.9, s);
-    for (const x of [-16, -8, 0, 8, 16]) k.box(0.4, 6, 0.4, iron, x, -3.5, 2.7, s);
-    // The wall: old brick, painted dark.
-    const [brick, relief] = bricks();
-    const wall = k.tex(brick, true), rise = k.tex(relief, true);
-    for (const t of [wall, rise]) t.repeat.set(10, 4);
-    k.box(48, 13, 0.3, k.mat({ map: wall, bumpMap: rise, bumpScale: 3, roughness: 0.82 }), 0, 5.4, WALL_Z - 0.35, s, false);
-    k.box(48, 0.5, 0.1, edge, 0, 0.25, WALL_Z - 0.15, s);
-    // A shelf runs the whole wall, over everything, with a warm strip under it.
-    k.box(40, 0.16, 1, top, 0, 8.6, WALL_Z + 0.3, s);
-    k.box(39.6, 0.04, 0.07, k.keep(new THREE.MeshBasicMaterial({ color: 0xffd9a0 })), 0, 8.5, WALL_Z + 0.62, s, false);
-    const r = rand(17);
-    for (let x = -18; x < 18; ) {
-      const w = 0.6 + r() * 1.1, h = 0.45 + r() * 0.75;
-      if (r() < 0.62) k.round(w, h, 0.62, 0.03, k.mat({ color: new THREE.Color().setHSL(0.07 + r() * 0.05, 0.12 + r() * 0.2, 0.1 + r() * 0.13), roughness: 0.75 }), x + w / 2, 8.68 + h / 2, WALL_Z + 0.28, s);
-      x += w + 0.12 + r() * 0.5;
-    }
-
-    // Behind the check plate and the printer: a pegboard of hand tools.
-    const [pc, px] = canvas(512, 512);
-    px.fillStyle = "#3b2c1d";
-    px.fillRect(0, 0, 512, 512);
-    px.fillStyle = "#120c07";
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-      px.beginPath();
-      px.arc(32 + i * 64, 32 + j * 64, 7, 0, 7);
-      px.fill();
-    }
-    const peg = k.tex(pc, true);
-    peg.repeat.set(5.2, 3);
-    k.box(7.6, 4.4, 0.08, k.mat({ map: peg, roughness: 0.8 }), X.check, 5, WALL_Z - 0.12, s);
-    for (const y of [2.76, 7.24]) k.box(7.8, 0.12, 0.14, edge, X.check, y, WALL_Z - 0.1, s);
-    for (const d of [-1, 1]) k.box(0.12, 4.6, 0.14, edge, X.check + d * 3.84, 5, WALL_Z - 0.1, s);
-    this.tools(X.check, 5.1, WALL_Z + 0.06);
-
-    // The corkboard, its four columns ruled in tape.
-    const cork = k.tex(speckled("#8a6540", [["#5c3f22", 3], ["#b98d5c", 3], ["#2f1e0e", 1.6]], 7000, 23), true);
-    cork.repeat.set(2, 1.5);
-    const board = new THREE.Group();
-    board.position.set(X.queue, 4, WALL_Z - 0.1);
-    s.add(board);
-    k.box(7, 5.2, 0.08, k.mat({ map: cork, bumpMap: cork, bumpScale: 1.2, roughness: 0.95 }), 0, 0, 0, board);
-    for (const y of [-2.66, 2.66]) k.box(7.3, 0.16, 0.18, edge, 0, y, 0.02, board);
-    for (const d of [-1, 1]) k.box(0.16, 5.4, 0.18, edge, d * 3.58, 0, 0.02, board);
-    ["Idea", "Model", "Sliced", "Printed"].forEach((t, i) => {
-      const [c, x] = canvas(384, 96);
-      const tex = k.tex(c);
-      const draw = () => {
-        x.fillStyle = "#e9dcc0";
-        x.fillRect(0, 0, 384, 96);
-        x.fillStyle = "#33261a";
-        x.font = `600 56px ${FACE}`;
-        x.textAlign = "center";
-        x.textBaseline = "middle";
-        x.fillText(t, 192, 51);
-        tex.needsUpdate = true;
-      };
-      draw();
-      void document.fonts?.ready.then(() => !this.dead && draw());
-      const m = k.mesh(new THREE.PlaneGeometry(1.4, 0.35), k.mat({ map: tex, roughness: 0.9 }), -2.58 + i * 1.72, 2.24, 0.05, board);
-      m.rotation.z = [0.012, -0.018, 0.008, -0.01][i]!;
-      if (i) k.box(0.025, 4.7, 0.01, k.mat({ color: 0xd8c08c, roughness: 0.7 }), -3.44 + i * 1.72, -0.05, 0.045, board, false);
-    });
-    this.pickable(board, "queue");
-
-    // The filament's wall: three rails of pegs.
-    const rack = new THREE.Group();
-    rack.position.set(X.filament, 0, WALL_Z - 0.1);
-    s.add(rack);
-    k.box(5.5, 6.9, 0.08, k.mat({ map: peg, roughness: 0.8 }), 0, 4.45, 0, rack);
-    for (const y of [1.55, 3.7, 5.85]) {
-      k.box(5.3, 0.12, 0.12, edge, 0, y, 0.09, rack);
-      for (let i = 0; i < 3; i++) k.rod(0.11, 0.9, edge, "z", (i - 1) * 1.76, y + 0.02, 0.5, rack);
-    }
-    this.pickable(rack, "filament");
-
-    // The finished prints' two shelves.
-    const shelves = new THREE.Group();
-    shelves.position.set(X.prints, 0, WALL_Z);
-    s.add(shelves);
-    for (const y of [1.5, 4.35]) {
-      k.box(7, 0.14, 1.1, top, 0, y, 0.35, shelves);
-      k.box(6.8, 0.03, 0.05, k.keep(new THREE.MeshBasicMaterial({ color: 0xffcf8d })), 0, y - 0.085, 0.8, shelves, false);
-      for (const d of [-1, 1]) k.box(0.08, 0.5, 0.8, iron, d * 2.9, y - 0.3, 0.2, shelves);
-    }
-    this.pickable(shelves, "prints");
-
-    // On the bench: a cutting mat by the printer, a caliper on it, a jar of pens.
-    const [mc, mx] = canvas(512, 384);
-    mx.fillStyle = "#17352f";
-    mx.fillRect(0, 0, 512, 384);
-    mx.strokeStyle = "rgba(210,235,215,.28)";
-    for (let i = 0; i <= 16; i++) mx.strokeRect(16, 16, i * 30, 352);
-    for (let i = 0; i <= 11; i++) mx.strokeRect(16, 16, 480, i * 32);
-    k.round(3.4, 0.04, 2.4, 0.015, k.mat({ map: k.tex(mc), roughness: 0.8 }), 4.6, 0.02, 1.5, s).rotation.y = -0.06;
-    const steel = k.mat({ color: 0xb9bec3, roughness: 0.28, metalness: 0.95 });
-    const cal = new THREE.Group();
-    cal.position.set(4.5, 0.08, 1.6);
-    cal.rotation.y = 0.5;
-    s.add(cal);
-    k.box(2.1, 0.05, 0.17, steel, 0, 0, 0, cal);
-    k.box(0.12, 0.05, 0.62, steel, -0.98, 0, 0.2, cal);
-    k.box(0.12, 0.05, 0.62, steel, -0.5, 0, 0.2, cal);
-    k.round(0.72, 0.12, 0.4, 0.03, iron, -0.2, 0.02, 0, cal);
-    const jar = new THREE.Group();
-    jar.position.set(-10.3, 0, -1.7);
-    s.add(jar);
-    k.rod(0.4, 0.95, k.mat({ color: 0x35505a, roughness: 0.35 }), "y", 0, 0.48, 0, jar, 32);
-    [0x20242a, 0xb0573a, 0xd9c08a, 0x31536b].forEach((c, i) => {
-      const p = k.rod(0.04, 1.5, k.mat({ color: c, roughness: 0.5 }), "y", (i - 1.5) * 0.14, 1.05, (i % 2) * 0.12, jar, 8);
-      p.rotation.set((i % 2) * 0.16 - 0.08, 0, (1.5 - i) * 0.1);
-    });
-    // The floor, far under the edge.
-    k.box(60, 0.1, 30, k.mat({ color: 0x15120f, roughness: 0.9 }), 0, -6.5, 8, s, false);
-  }
-
-  /** Cutters, a scraper, hex keys, pliers, a brush: hung up. */
-  private tools(x: number, y: number, z: number) {
-    const k = this.kit, g = new THREE.Group();
-    g.position.set(x, y, z);
-    this.scene.add(g);
-    const steel = k.mat({ color: 0xb4b9be, roughness: 0.3, metalness: 0.95 });
-    const red = k.mat({ color: 0x8e2f22, roughness: 0.45 }), blue = k.mat({ color: 0x27465e, roughness: 0.45 }), wood = k.mat({ color: 0x8a5b31, roughness: 0.6 });
-    const cutter = (dx: number, m: THREE.Material, nose: number) => {
-      const c = new THREE.Group();
-      c.position.set(dx, 0.2, 0);
-      g.add(c);
-      for (const s of [-1, 1]) {
-        const a = k.mesh(new THREE.CapsuleGeometry(0.085, 1, 6, 12), m, s * 0.2, -0.75, 0.02, c);
-        a.rotation.z = s * 0.2;
-        const b = k.mesh(new THREE.ConeGeometry(0.13, nose, 4), steel, s * 0.07, 0.1 + nose / 2 - 0.2, 0, c);
-        b.scale.z = 0.5;
-      }
-      k.rod(0.13, 0.12, steel, "z", 0, -0.12, 0.02, c, 24);
+  private set3d(): RoomKit {
+    const add: RoomKit["add"] = (parent, geo, mat, x = 0, y = 0, z = 0, shadow = true) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = shadow;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
     };
-    cutter(-2.9, red, 0.45);
-    cutter(-1.9, blue, 0.8);
-    // The scraper that lifts a print.
-    k.round(0.72, 0.8, 0.03, 0.012, steel, -0.75, 0.05, 0, g);
-    k.round(0.24, 0.95, 0.12, 0.05, wood, -0.75, -0.75, 0, g);
-    // Hex keys, long to short.
-    for (let i = 0; i < 6; i++) {
-      const l = 1.5 - i * 0.17, r = 0.05 - i * 0.005;
-      k.rod(r, l, steel, "y", 0.25 + i * 0.22, 0.45 - l / 2, 0, g, 6);
-      k.rod(r, 0.28 - i * 0.02, steel, "z", 0.25 + i * 0.22, 0.45, 0.08, g, 6);
-    }
-    // A brass brush, and a roll of tape on a peg.
-    k.round(0.2, 1.7, 0.1, 0.04, wood, 2.05, -0.35, 0, g);
-    k.box(0.16, 0.6, 0.16, k.mat({ color: 0xb98c3e, roughness: 0.6, metalness: 0.5 }), 2.05, 0.1, 0.12, g);
-    k.mesh(new THREE.TorusGeometry(0.4, 0.13, 14, 40), k.mat({ color: 0x3d73a0, roughness: 0.5 }), 3, -0.1, 0.06, g).scale.z = 1.3;
-    // A steel rule along the foot.
-    const [c, q] = canvas(1024, 48);
-    q.fillStyle = "#b9bdc1";
-    q.fillRect(0, 0, 1024, 48);
-    q.fillStyle = "#222";
-    for (let i = 0; i <= 100; i++) q.fillRect(10 + i * 10, 0, 1.4, i % 10 ? (i % 5 ? 12 : 18) : 28);
-    k.box(5.2, 0.24, 0.02, k.mat({ map: k.tex(c), roughness: 0.35, metalness: 0.7 }), 0, -1.75, 0, g);
+    const up = new THREE.Vector3(0, 1, 0);
+    return {
+      add,
+      rod: (parent, a, b, r, mat, shadow = true) => {
+        const m = add(parent, new THREE.CylinderGeometry(r, r, a.distanceTo(b), 10), mat, 0, 0, 0, shadow);
+        m.position.copy(a).lerp(b, 0.5);
+        m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+        return m;
+      },
+      black: this.kit.mat({ color: 0x15161a, roughness: 0.42, metalness: 0.6 }),
+    };
   }
 
+  /** The office, with his two plants beside the printer. Returns the computer's screens. */
+  private room(): THREE.Mesh[] {
+    const kit = this.set3d(), o = this.office;
+    const screens = buildOffice(kit, this.walls, o, { left: -6.5, spools: false });
+    greenLamp(kit, o).material = this.kit.keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.78, 0.2), toneMapped: false }));
+    const [hc, hx] = canvas(64, 64), soft = hx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    soft.addColorStop(0, "rgba(255,255,255,.9)");
+    soft.addColorStop(0.35, "rgba(255,255,255,.26)");
+    soft.addColorStop(1, "rgba(255,255,255,0)");
+    hx.fillStyle = soft;
+    hx.fillRect(0, 0, 64, 64);
+    const halo = new THREE.Sprite(this.kit.keep(new THREE.SpriteMaterial({ map: this.kit.tex(hc), color: 0x39ff7a, opacity: 0.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+    halo.position.set(-0.86, 0.9, -0.29);
+    halo.scale.set(0.5, 2.1, 1);
+    o.add(halo);
+    const leafMat = leafMaker(this.wind), soil = this.kit.mat({ color: 0x6b3f28, roughness: 1 }), stem = this.kit.mat({ color: 0x6f8f3e, roughness: 0.6 });
+    const pot = (at: { x: number; z: number; scale: number }, r: number, h: number, taper: number, color: number) => {
+      const g = new THREE.Group();
+      g.position.set(at.x, BENCH.top, at.z);
+      g.scale.setScalar(at.scale);
+      o.add(g);
+      const side = [[0, 0], [r * taper * 0.86, 0], [r * taper * 0.97, h * 0.05], [r * (taper * 0.55 + 0.45), h * 0.4], [r, h * 0.97], [r * 0.985, h], [r * 0.93, h], [r * 0.92, h * 0.9]].map(([x, y]) => new THREE.Vector2(x, y));
+      kit.add(g, new THREE.LatheGeometry(side, 56), this.kit.mat({ color, roughness: 0.45, side: THREE.DoubleSide }));
+      kit.add(g, new THREE.CircleGeometry(r * 0.925, 40), soil, 0, h * 0.9, 0).rotation.x = -Math.PI / 2;
+      return g;
+    };
+    snakeLeaves(pot(BESIDE_PRINTER.snake, 0.092, 0.15, 0.93, 0x2b3f66), leafMat(OFFICE_SKIN.snake(), { roughness: 0.5, emissiveIntensity: 0.05 }));
+    zzLeaves(kit, pot(BESIDE_PRINTER.zz, 0.112, 0.165, 0.9, 0x35373c), leafMat(OFFICE_SKIN.zz(), { roughness: 0.22, emissiveIntensity: 0.05 }), stem);
+    o.scale.setScalar(M);
+    o.position.copy(HERE);
+    this.scene.add(o);
+    for (const m of screens) this.pickable(m, "queue");
+    // The rails under the top, as one thing to tap.
+    const reach = this.kit.keep(new THREE.BoxGeometry((RAILS.x1 - RAILS.x0) * M, 5.4, 1.6));
+    const rack = new THREE.Mesh(reach, this.kit.keep(new THREE.MeshBasicMaterial({ visible: false })));
+    rack.position.copy(RACK);
+    this.scene.add(rack);
+    this.pickable(rack, "filament");
+    return screens;
+  }
+
+  /** By day the windows do most of it; after dark, the lamps and the green one in the corner. */
   private lamps() {
-    const s = this.scene;
-    s.add(new THREE.HemisphereLight(0xffe9cf, 0x2a2019, 0.42));
-    this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
-    this.key.shadow.bias = -0.0005;
-    this.key.shadow.normalBias = 0.025;
-    this.key.shadow.radius = 5;
-    this.key.shadow.camera.near = 3;
-    this.key.shadow.camera.far = 30;
-    s.add(this.key, this.key.target);
-    // The strip under the long shelf, washing down the wall.
-    for (const x of [-14.5, -6.6, 1, 7.4, 13.6]) {
-      const l = new THREE.PointLight(0xffc27a, 16, 11, 1.5);
-      l.position.set(x, 8, WALL_Z + 1.5);
+    const s = this.scene, day = this.walls.day;
+    s.environmentIntensity = 0.17 + 0.2 * day;
+    this.key.color.set(day > 0.5 ? 0xfff1dc : 0xffdcb4);
+    this.key.intensity = 820 + 300 * day;
+    this.sun.color.set(day > 0.5 ? 0xfff0da : 0x8fa8e0);
+    this.sun.intensity = 250 + 1300 * day;
+    this.sun.position.copy(there(-1.5, 3, -2.4));
+    this.sun.target.position.copy(there(-0.1, 0.6, 0.3));
+    for (const l of [this.key, this.sun]) {
+      l.castShadow = true;
+      l.shadow.mapSize.set(2048, 2048);
+      l.shadow.bias = -0.0005;
+      l.shadow.normalBias = 0.03;
+      l.shadow.radius = 5;
+      l.shadow.camera.near = 6;
+      l.shadow.camera.far = 60;
+      s.add(l, l.target);
+    }
+    for (const [color, power, reach, x, y, z] of [
+      [0xffd9b0, 46, 60, -1.7, 1.7, 2.2],
+      [0x39ff7a, 30, 24, -0.8, 1.15, -0.12],
+      // Low in front of the rails, so the colours under the top read.
+      [0xffe3c2, 26, 22, -0.45, 0.62, 1.25],
+    ] as const) {
+      const l = new THREE.PointLight(color, power, reach, 1.7);
+      l.position.copy(there(x, y, z));
       s.add(l);
     }
-    // A cool edge from the right, so the gray shell has a side.
-    const rim = new THREE.DirectionalLight(0x9fc0e8, 0.65);
-    rim.position.set(12, 7, 4);
-    s.add(rim);
   }
 
-  /** Gold sigils adrift, thickest where the bench runs out of the light. */
+  /** A few gold sigils adrift, over the bench and along to the computer. */
   private nanites(): THREE.Points {
     const [c, x] = canvas(64, 64);
     x.strokeStyle = "#ffe7b8";
@@ -485,15 +346,12 @@ export class BenchScene {
     x.moveTo(32, 4);
     x.lineTo(32, 60);
     x.stroke();
-    const r = rand(91), n = 190, p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const side = r() < 0.5 ? -1 : 1, out = Math.pow(r(), 0.5) * 21;
-      p.set([side * out, -0.5 + r() * 9.5, WALL_Z + 0.6 + r() * 7.5], i * 3);
-    }
+    const r = rand(91), n = 90, p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) p.set([CLOSET - 0.8 - r() * 34, -1 + r() * 11, -2.6 + r() * 9], i * 3);
     const g = this.kit.keep(new THREE.BufferGeometry());
     g.setAttribute("position", new THREE.BufferAttribute(p, 3));
     g.userData.home = p.slice();
-    const pts = new THREE.Points(g, this.kit.keep(new THREE.PointsMaterial({ map: this.kit.tex(c), color: GOLD, size: 0.075, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const pts = new THREE.Points(g, this.kit.keep(new THREE.PointsMaterial({ map: this.kit.tex(c), color: GOLD, size: 0.075, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending })));
     this.scene.add(pts);
     return pts;
   }
@@ -528,17 +386,12 @@ export class BenchScene {
 
   /* ── the check plate ── */
 
+  /** Set down on the clear front of the bench while a model is checked, and put away after. */
   private checkPlate() {
-    const k = this.kit, t = this.table;
-    const base = new THREE.Group();
-    base.position.set(X.check, 0, 0.55);
-    this.scene.add(base);
-    const wood = k.mat({ color: 0x6b4526, roughness: 0.5 });
-    k.rod(2.05, 0.1, wood, "y", 0, 0.05, 0, base, 72);
-    k.mesh(new THREE.TorusGeometry(2.05, 0.03, 8, 96).rotateX(Math.PI / 2), k.mat({ color: 0xb08a4a, roughness: 0.3, metalness: 0.9 }), 0, 0.1, 0, base, false);
-    t.position.y = 0.11;
-    base.add(t);
-    this.pickable(base, "check");
+    this.stand.position.copy(PLATE);
+    this.stand.add(this.table);
+    this.scene.add(this.stand);
+    this.pickable(this.stand, "check");
   }
   private plateKey = "";
   /** The plate and the cage of the space it can print in, at the printer's own size. */
@@ -641,106 +494,123 @@ export class BenchScene {
       this.machine.bays[Number(t.slot[1]) - 1]!.add(s.group);
       off.push(s.dispose);
     });
-    // Nine on the wall; the list has the rest.
-    f.spools.slice(0, 9).forEach((q, i) => {
-      const s = spool(this.spools, q.color, q.left);
-      const g = s.group;
-      g.position.set(X.filament + ((i % 3) - 1) * 1.76, [5.85, 3.7, 1.55][Math.floor(i / 3)]! - 0.13, WALL_Z + 0.5);
-      g.scale.setScalar(0.84);
-      g.rotation.z = i * 1.1;
+    // Two rails of seven under the top; the list has the rest.
+    f.spools.slice(0, PER_RAIL * 2).forEach((q, i) => {
+      const s = spool(this.spools, q.color, q.left), g = s.group, x0 = RAILS.x0 + 0.06, step = (RAILS.x1 - RAILS.x0 - 0.12) / (PER_RAIL - 1);
+      g.position.copy(there(x0 + (i % PER_RAIL) * step, RAILS.y[Math.floor(i / PER_RAIL)]!, RAILS.z));
+      g.rotation.set(0, Math.PI / 2, i * 1.1, "YXZ");
       g.userData.pick = ["spool", q.id];
       g.userData.go = "filament";
       group.add(g);
       off.push(s.dispose);
     });
-    this.cards(f, group, off);
-    this.shelf(f, group, off);
+    this.board(f, off);
+    this.wall(f, group, off);
     old.group.removeFromParent();
     for (const d of old.off) d();
     this.shade = 4;
   }
 
-  private cards(f: BenchFacts, group: THREE.Group, off: (() => void)[]) {
-    const r = rand(71), pins = [0xc4452e, 0xd9b55b, 0x3f7f9c, 0x5d8f57];
-    for (let stage = 0; stage < 4; stage++) {
-      f.cards.filter((c) => c.stage === stage).slice(0, 3).forEach((card, n) => {
-        const [c, x] = canvas(360, 344), tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 8;
-        const draw = (img: HTMLImageElement | null) => {
-          x.fillStyle = "#f4eddc";
-          x.fillRect(0, 0, 360, 344);
-          x.fillStyle = "#e2d8c0";
-          x.fillRect(14, 14, 332, 224);
-          if (img && !f.hide) cover(x, img, 14, 14, 332, 224);
-          else pencil(x, card.id, 14, 14, 332, 224);
-          x.fillStyle = "#2a2118";
-          x.font = `600 31px ${FACE}`;
-          wrap(x, f.hide ? "Hidden" : card.title, 332).forEach((l, i) => x.fillText(l, 16, 276 + i * 36));
-          tex.needsUpdate = true;
-        };
-        draw(null);
-        void document.fonts?.ready.then(() => !this.dead && draw(null));
-        if (card.picture) {
-          const img = new Image();
-          img.onload = () => !this.dead && void (document.fonts?.ready ?? Promise.resolve()).then(() => draw(img));
-          img.src = card.picture;
-        }
-        const g = new THREE.PlaneGeometry(1.5, 1.433), m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
-        const o = new THREE.Mesh(g, m);
-        o.position.set(X.queue - 2.58 + stage * 1.72, 5.18 - n * 1.56, WALL_Z - 0.035 + n * 0.004);
-        o.rotation.z = (r() - 0.5) * 0.07;
-        o.castShadow = o.receiveShadow = true;
-        o.userData.pick = ["card", card.id];
-        o.userData.go = "queue";
-        const pg = new THREE.SphereGeometry(0.055, 16, 12), pmat = new THREE.MeshStandardMaterial({ color: pins[stage]!, roughness: 0.25 });
-        const pin = new THREE.Mesh(pg, pmat);
-        pin.position.set(0, 0.66, 0.05);
-        pin.castShadow = true;
-        o.add(pin);
-        group.add(o);
-        off.push(() => (g.dispose(), m.dispose(), tex.dispose(), pg.dispose(), pmat.dispose()));
-      });
-    }
+  /** What to print, on the computer's two screens: ideas and models on the left, sliced and printed on the right. */
+  private board(f: BenchFacts, off: (() => void)[]) {
+    const W = 1320, H = 740;
+    this.screens.forEach((mesh, side) => {
+      const [c, x] = canvas(W, H), tex = new THREE.CanvasTexture(c), spots: { x: number; y: number; w: number; h: number; id: string }[] = [];
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const seen = new Map<string, HTMLImageElement>();
+      const draw = () => {
+        spots.length = 0;
+        const s = x.createLinearGradient(0, 0, W, H);
+        s.addColorStop(0, "#14161d");
+        s.addColorStop(1, "#1b1712");
+        x.fillStyle = s;
+        x.fillRect(0, 0, W, H);
+        x.textBaseline = "alphabetic";
+        [0, 1].forEach((n) => {
+          const stage = side * 2 + n, l = 36 + n * 636, cards = f.cards.filter((q) => q.stage === stage);
+          x.fillStyle = "#e3c98d";
+          x.font = `600 44px ${FACE}`;
+          x.fillText(["Idea", "Model", "Sliced", "Printed"][stage]!, l, 74);
+          if (cards.length) {
+            const wide = x.measureText(["Idea", "Model", "Sliced", "Printed"][stage]!).width;
+            x.fillStyle = "#9a9181";
+            x.font = `500 34px ${FACE}`;
+            x.fillText(String(cards.length), l + wide + 18, 74);
+          }
+          x.fillStyle = "rgba(227,201,141,.35)";
+          x.fillRect(l, 98, 612, 2);
+          cards.slice(0, 4).forEach((card, i) => {
+            const t = 118 + i * 152, img = seen.get(card.id);
+            x.fillStyle = "#262932";
+            x.beginPath();
+            x.roundRect(l, t, 612, 138, 10);
+            x.fill();
+            x.save();
+            x.beginPath();
+            x.roundRect(l + 10, t + 10, 150, 118, 6);
+            x.clip();
+            if (img && !f.hide) cover(x, img, l + 10, t + 10, 150, 118);
+            else pencil(x, card.id, l + 10, t + 10, 150, 118, "#1a1c22", "#b89d68");
+            x.restore();
+            x.fillStyle = "#f4efe2";
+            x.font = `600 38px ${FACE}`;
+            const lines = wrap(x, f.hide ? "Hidden" : card.title, 420);
+            lines.forEach((q, k) => x.fillText(q, l + 182, t + (lines.length > 1 ? 60 : 82) + k * 46));
+            spots.push({ x: l / W, y: t / H, w: 612 / W, h: 138 / H, id: card.id });
+          });
+        });
+        tex.needsUpdate = true;
+      };
+      draw();
+      void document.fonts?.ready.then(() => !this.dead && draw());
+      for (const card of f.cards) {
+        if (!card.picture || Math.floor(card.stage / 2) !== side) continue;
+        const img = new Image();
+        img.onload = () => !this.dead && (seen.set(card.id, img), draw());
+        img.src = card.picture;
+      }
+      (mesh.material as THREE.Material).dispose();
+      mesh.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: 0xe6e6e6 });
+      mesh.userData.spots = spots;
+      off.push(() => tex.dispose());
+    });
   }
 
-  /** Each print as its own picture in a printed stand, its filament's colours along the foot. */
-  private shelf(f: BenchFacts, group: THREE.Group, off: (() => void)[]) {
+  /** The finished prints: a picture each on the closet wall, the filament's colours along its foot. */
+  private wall(f: BenchFacts, group: THREE.Group, off: (() => void)[]) {
+    const r = rand(71);
     f.prints.slice(0, 8).forEach((p, i) => {
-      const g = new THREE.Group(), row = i < 4 ? 4.42 : 1.57;
-      g.position.set(X.prints - 2.55 + (i % 4) * 1.7, row, WALL_Z + 0.42);
-      g.rotation.y = (1.5 - (i % 4)) * 0.05;
-      const box = new THREE.BoxGeometry(1.5, 0.16, 0.42), [c, x] = canvas(256, 24);
-      const cols = p.colors.length ? p.colors : ["#8a8f98"];
+      const g = new THREE.Group();
+      g.position.set(CLOSET - 0.03, i < 4 ? 4.75 : 2.7, 2.9 + (i % 4) * 1.62);
+      g.rotation.set(0, -Math.PI / 2, (r() - 0.5) * 0.05, "YXZ");
+      const paper = new THREE.BoxGeometry(1.42, 1.72, 0.012), pm = new THREE.MeshStandardMaterial({ color: 0xf0eadc, roughness: 0.7 });
+      const sheet = new THREE.Mesh(paper, pm);
+      const [c, x] = canvas(256, 24), cols = p.colors.length ? p.colors : ["#8a8f98"];
       cols.forEach((q, n) => {
         x.fillStyle = q;
         x.fillRect((n / cols.length) * 256, 0, 256 / cols.length + 1, 24);
       });
       const ct = new THREE.CanvasTexture(c);
       ct.colorSpace = THREE.SRGBColorSpace;
-      const cm = new THREE.MeshStandardMaterial({ map: ct, roughness: 0.45 });
-      const foot = new THREE.Mesh(box, cm);
-      foot.position.y = 0.08;
-      const face = new THREE.PlaneGeometry(1.44, 1.44), back = new THREE.BoxGeometry(1.52, 1.52, 0.05);
-      const bm = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.5 });
-      const card = new THREE.Mesh(back, bm);
-      card.position.set(0, 0.88, 0);
-      card.rotation.x = -0.12;
-      const [bc, bx] = canvas(256, 256);
+      const sg = new THREE.PlaneGeometry(1.26, 0.12), cm = new THREE.MeshStandardMaterial({ map: ct, roughness: 0.6 });
+      const strip = new THREE.Mesh(sg, cm);
+      strip.position.set(0, -0.69, 0.008);
+      const face = new THREE.PlaneGeometry(1.26, 1.26), [bc, bx] = canvas(256, 256);
       pencil(bx, p.id, 0, 0, 256, 256, "#2a2723", "#b89d68");
       const blank = new THREE.CanvasTexture(bc);
       blank.colorSpace = THREE.SRGBColorSpace;
       const fm = new THREE.MeshStandardMaterial({ map: blank, roughness: 0.6, color: p.failed ? 0x8d6a62 : 0xffffff });
       const front = new THREE.Mesh(face, fm);
-      front.position.z = 0.027;
-      card.add(front);
+      front.position.set(0, 0.13, 0.008);
       if (p.cover && !f.hide) this.picture(p.cover, (t) => { fm.map = t; fm.needsUpdate = true; });
-      for (const m of [foot, card]) m.castShadow = m.receiveShadow = true;
-      g.add(foot, card);
+      sheet.castShadow = true;
+      for (const m of [sheet, strip, front]) m.receiveShadow = true;
+      g.add(sheet, strip, front);
       g.userData.pick = ["print", p.id];
       g.userData.go = "prints";
       group.add(g);
-      off.push(() => { for (const d of [box, face, back, ct, cm, bm, fm, blank]) d.dispose(); });
+      off.push(() => { for (const d of [paper, pm, sg, cm, ct, face, fm, blank]) d.dispose(); });
     });
   }
   private picture(src: string, show: (t: THREE.Texture) => void) {
@@ -868,8 +738,13 @@ export class BenchScene {
   private hit(x: number, y: number): { go: Station; pick: ["spool" | "card" | "print", string] | null } | null {
     const b = this.el.getBoundingClientRect(), ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.cam);
-    let o: THREE.Object3D | null = ray.intersectObjects([this.live.group, ...this.picks], true)[0]?.object ?? null;
+    const first = ray.intersectObjects([this.live.group, ...this.picks.filter((p) => p !== this.stand || this.stand.visible)], true)[0];
+    let o: THREE.Object3D | null = first?.object ?? null;
     let pick: ["spool" | "card" | "print", string] | null = null;
+    // A card on the computer's screen, by where on it the tap landed.
+    const spots = o?.userData.spots as { x: number; y: number; w: number; h: number; id: string }[] | undefined, uv = first?.uv;
+    const card = uv && spots?.find((q) => uv.x >= q.x && uv.x <= q.x + q.w && 1 - uv.y >= q.y && 1 - uv.y <= q.y + q.h);
+    if (card) pick = ["card", card.id];
     for (; o; o = o.parent) {
       pick ??= (o.userData.pick as typeof pick) ?? null;
       if (o.userData.go) return o.userData.go === this.at && !pick ? null : { go: o.userData.go as Station, pick };
@@ -931,16 +806,26 @@ export class BenchScene {
     const fw = Math.max(80, this.W - left - right), fh = Math.max(80, this.H - top - bottom);
     const half = Math.tan((FOV * Math.PI) / 360);
     const need = Math.max((v.h * this.H) / fh, (v.w * this.H) / fw) / (2 * half);
-    const cx = this.cx.to(v.x, dt, still), cy = this.cy.to(v.y, dt, still), cz = this.cz.to(v.z, dt, still);
+    // With room to spare, the printer's view takes in more of the bench, Smaug and all.
+    const cx = this.cx.to(v.x - (this.at === "printer" && fw > fh * 1.15 ? 2 : 0), dt, still), cy = this.cy.to(v.y, dt, still), cz = this.cz.to(v.z, dt, still);
     const far = this.dist.to(need, dt, still) * (1 - this.zoomBy.to(s.zoom, dt, still));
     const yaw = this.turn.to(v.turn, dt, still) + this.turnBy.to(s.turn, dt, still), tilt = Math.min(1.35, this.tilt.to(v.tilt, dt, still) + this.tiltBy.to(s.tilt, dt, still));
     this.cam.position.set(cx + Math.sin(yaw) * Math.cos(tilt) * far, cy + Math.sin(tilt) * far, cz + Math.cos(yaw) * Math.cos(tilt) * far);
     this.cam.lookAt(cx, cy, cz);
     this.cam.setViewOffset(this.W, this.H, (right - left) / 2, (bottom - top) / 2, this.W, this.H);
     this.cam.updateMatrixWorld();
-    this.scene.fog = Object.assign(this.scene.fog!, { near: far + 6, far: far + 34 });
-    this.key.position.set(cx - 4.5, 13, 12.5);
-    this.key.target.position.set(cx, 2.4, -0.8);
+    this.walls.step((this.cam.position.x - HERE.x) / M);
+    const kx = Math.min(cx, -1);
+    this.key.position.set(kx - 9.5, 17, 18);
+    this.key.target.position.set(kx, 0.5, 0.8);
+    if (!still) this.wind.value = this.t;
+
+    const shown = this.at === "check" || this.model !== null, size = this.out.to(shown ? 1 : 0.001, dt, still);
+    this.stand.scale.setScalar(size);
+    this.stand.visible = size > 0.02;
+    // Drawn over everything, so only where it is being looked at.
+    this.hangMat.visible = this.at === "check";
+    if (Math.abs(size - (shown ? 1 : 0.001)) > 0.01) this.shade = Math.max(this.shade, 2);
 
     // The checked model grows out of the plate once, then turns with the hand.
     this.table.rotation.y = this.spin.to(this.spinTo, dt, still);
@@ -989,9 +874,19 @@ export class BenchScene {
     for (const o of this.model?.children ?? []) (o as THREE.Mesh).geometry.dispose();
     this.model?.geometry.dispose();
     for (const o of this.printed.children) (o as THREE.Mesh).geometry.dispose();
+    this.office.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      for (const q of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) {
+        for (const t of [(q as THREE.MeshStandardMaterial).map, (q as THREE.MeshStandardMaterial).bumpMap]) t?.dispose();
+        q.dispose();
+      }
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+    });
     this.kit.dispose();
     this.env.dispose();
     this.key.shadow.dispose();
+    this.sun.shadow.dispose();
     this.gl.dispose();
   }
 }
@@ -1018,13 +913,13 @@ function cover(x: CanvasRenderingContext2D, img: HTMLImageElement, l: number, t:
 function pencil(x: CanvasRenderingContext2D, id: string, l: number, t: number, w: number, h: number, paper = "#e2d8c0", ink = "#8c7a5b") {
   let n = 7;
   for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  const a = 40 + (n % 30), b = 34 + ((n >> 5) % 34), cx = l + w / 2, cy = t + h / 2 + b / 2;
+  const k = Math.min(w, h) / 270, a = (40 + (n % 30)) * k, b = (34 + ((n >> 5) % 34)) * k, cx = l + w / 2, cy = t + h / 2 + b / 2;
   x.fillStyle = paper;
   x.fillRect(l, t, w, h);
   x.strokeStyle = ink;
   x.lineWidth = 3;
   x.lineJoin = "round";
-  const p = (i: number, j: number, k: number): [number, number] => [cx + (i - j) * a * 0.87, cy + (i + j) * a * 0.5 - k * b * 1.4 - a * 0.25];
+  const p = (i: number, j: number, up: number): [number, number] => [cx + (i - j) * a * 0.87, cy + (i + j) * a * 0.5 - up * b * 1.4 - a * 0.25];
   for (const run of [[p(-1, 1, 0), p(1, 1, 0), p(1, -1, 0), p(1, -1, 1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, 0)], [p(-1, 1, 1), p(1, 1, 1), p(1, -1, 1)], [p(1, 1, 1), p(1, 1, 0)]]) {
     x.beginPath();
     run.forEach(([i, j], q) => (q ? x.lineTo(i, j) : x.moveTo(i, j)));

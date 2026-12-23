@@ -112,7 +112,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   `closetMesh.ts` (a garment's body from its picture), `ClosetWorn.tsx` and `closetWorn.ts` (the wear history and saved
   outfits, `looks.ts` in the API), `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
   Class names there start `cl-`, which `desk.css` also uses, so check for a clash before adding one.
-- The plants' two rooms (`plantRooms.ts`, Nikita 2026-12-23) are generic sets he described: the cabinet between a door and a glazed wall, a black cat bed in front, and
+- The plants' two rooms (`plantRooms.ts`; the office is `@ceo/engine/web/home/office.ts`, shared with the Workshop; Nikita 2026-12-23) are generic sets he described: the cabinet between a door and a glazed wall, a black cat bed in front, and
   the 3D printer's wood-topped bench under the office windows. Keep them that way: no plan, address or photo of the home in the code. The windows follow the real hour. Myshka
   walks in, looks, paws a leaf now and then and naps (`catRounds`). Under the pointer a plant gets the light to itself, softly, never to full dark.
 - A told tale is acted out around the pedestal (`plantActs.ts`, toys in `plantProps.ts`; Nikita, 2026-12-23): the room dims, the plant stays put, and there are

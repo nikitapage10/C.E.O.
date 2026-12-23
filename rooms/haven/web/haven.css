@@ -29,7 +29,10 @@
   /* The whole house, Reset view included, fits on one screen under the nav (#806). */
   height: calc(100svh - var(--hv-navh, 62px));
   min-height: 460px;
-  padding-top: 18px;
+}
+/* Named twice to win over the engine's own stage padding (flow.css), which loads later. */
+[data-room="haven"] .hv-stage.fl-stage {
+  padding-top: calc(18px + var(--hv-bar, 0px));
   padding-bottom: 18px;
 }
 [data-room="haven"] .hv-houseWrap {
@@ -40,7 +43,7 @@
    reaches past the stage's padding to the stage's own edges. */
 [data-room="haven"] .hv-house {
   position: absolute;
-  inset: -18px calc(-1 * var(--fl-pad, 16px)) -18px;
+  inset: calc(-18px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) -18px;
   z-index: 1;
 }
 /* The surroundings fall away toward the edges (#1076): a soft dark vignette over the scene, under the threads and the
@@ -62,7 +65,7 @@
 }
 [data-room="haven"] .hv-labs {
   position: absolute;
-  inset: -18px calc(-1 * var(--fl-pad, 16px)) -18px;
+  inset: calc(-18px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) -18px;
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
@@ -76,7 +79,6 @@
   max-width: 560px;
   pointer-events: none;
 }
-[data-room="haven"] .hv-head > .hv-tabs,
 [data-room="haven"] .hv-head > .hv-lists {
   pointer-events: auto;
 }
@@ -229,50 +231,15 @@
 }
 
 /* ── the room tabs under the stage ── */
-[data-room="haven"] .hv-tabs,
-[data-room="haven"] .hv-sheetTabs {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  margin: 0 auto;
-  padding: 4px;
-  width: max-content;
-  max-width: 100%;
-  border: 1px solid var(--hv-line);
-  border-radius: 999px;
-  background: rgba(14, 13, 18, 0.7);
-  overflow-x: auto;
-}
-/* In the house's corner, under its name and summary, in the head's own flow (Nikita 2026-11-05). */
-[data-room="haven"] .hv-tabs {
-  position: relative;
-  z-index: 3;
-  margin: 14px 0 0;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-[data-room="haven"] .hv-tab {
-  flex: none;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--hv-soft);
-  font: 500 14px var(--hv-text);
-  cursor: pointer;
-}
-[data-room="haven"] .hv-tab[aria-pressed="true"] {
-  background: #f3dcae;
-  color: #1a140c;
-}
-
 /* ── a room open: the house blurs behind, the content comes forward ── */
 [data-room="haven"][data-open] .hv-stage {
   position: fixed;
   inset: 0;
   z-index: 40;
-  padding: 0;
   display: block;
+}
+[data-room="haven"][data-open] .hv-stage.fl-stage {
+  padding: 0;
 }
 /* The stage goes fixed and the page folds to nothing behind the sheet, so the Desk's footer steps aside meanwhile. */
 .desk:has([data-room="haven"][data-open]) .desk__foot {
@@ -287,24 +254,30 @@
   transform: scale(1.04);
   transition: filter 0.3s ease, transform 0.3s ease;
 }
+/* Behind a page that covers it whole (the closet, the plants, the package room), the house isn't composited at all,
+   once that page has faded in. */
+[data-room="haven"][data-cover] .hv-house {
+  visibility: hidden;
+  transition: filter 0.3s ease, transform 0.3s ease, visibility 0s 0.35s;
+}
 [data-room="haven"][data-open] .hv-labs,
 [data-room="haven"][data-open] .hv-head,
 [data-room="haven"][data-open] .hv-plinth,
 [data-room="haven"][data-open] .hv-hintRow,
-[data-room="haven"][data-open] .hv-tabs,
 [data-room="haven"][data-open] .hv-out,
 [data-room="haven"][data-open] .fl-cv {
   visibility: hidden;
 }
 [data-room="haven"] .hv-sheet {
   position: fixed;
-  /* Below the Desk's nav, which stays reachable: its height is measured when a room opens (--hv-top). */
+  /* Below the Desk's nav and the room bar, which both stay reachable (--hv-top, measured when a room opens). */
   inset: var(--hv-top, 60px) 0 0;
   z-index: 41;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: linear-gradient(180deg, rgba(6, 7, 10, 0.55), rgba(6, 7, 10, 0.72));
-  animation: hv-in 0.3s ease both;
+  /* Not `both`: a filled transform keeps the sheet a containing block, and its fixed gold rule lands a nav too low. */
+  animation: hv-in 0.3s ease backwards;
 }
 @keyframes hv-in {
   from {
@@ -317,23 +290,13 @@
   margin: 0 auto;
   padding: 20px 24px 64px;
 }
-[data-room="haven"] .hv-sheetBar {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-}
-[data-room="haven"] .hv-sheetBar::after {
-  content: "";
-  width: 90px;
-}
 [data-room="haven"] .hv-back {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 9px 16px;
-  border: 1px solid var(--hv-line);
-  border-radius: 999px;
+  border: 1px solid rgba(var(--hv-gold), 0.35);
+  border-radius: 3px;
   background: rgba(14, 13, 18, 0.7);
   color: var(--hv-ink);
   font: 500 14px var(--hv-text);
@@ -593,7 +556,6 @@
   cursor: default;
 }
 [data-room="haven"] .hv-btn:focus-visible,
-[data-room="haven"] .hv-tab:focus-visible,
 [data-room="haven"] .hv-back:focus-visible,
 [data-room="haven"] .hv-chip:focus-visible {
   outline: 2px solid rgb(var(--hv-gold));
@@ -731,25 +693,13 @@
   [data-room="haven"] .hv-sheetIn {
     padding: 14px 16px 48px;
   }
-  [data-room="haven"] .hv-sheetBar {
-    grid-template-columns: 1fr;
-    justify-items: start;
-  }
-  [data-room="haven"] .hv-sheetBar::after {
-    display: none;
-  }
-  [data-room="haven"] .hv-sheetTabs {
-    width: 100%;
-    justify-content: space-between;
-  }
   [data-room="haven"] .hv-eyb {
     margin-top: 24px;
   }
 }
-/* On a phone (#1210): the top menu already picks the Haven's tab, so a tab's sheet drops its back button, its tab row and
-   the eyebrow (a room opened from the house keeps them, to close it), and the title sits on one slim line, the Kitchen's Meal prep / DoorDash switch beside it. */
+/* On a phone (#1210): the room bar already picks the Haven's tab, so a tab's sheet drops the
+   eyebrow, and the title sits on one slim line, the Kitchen's Meal prep / DoorDash switch beside it. */
 @media (max-width: 760px) {
-  [data-room="haven"] .hv-sheet.is-tab .hv-sheetBar,
   [data-room="haven"] .hv-sheet.is-tab .hv-eyb {
     display: none;
   }
@@ -3210,7 +3160,9 @@
   [data-room="haven"] .hv-stage {
     height: auto;
     min-height: calc(100svh - var(--ph-top) - var(--ph-bot));
-    padding-top: 14px;
+  }
+  [data-room="haven"] .hv-stage.fl-stage {
+    padding-top: calc(14px + var(--hv-bar, 0px));
     /* Clear of the room mic over the bottom bar. */
     padding-bottom: 80px;
   }
@@ -3222,7 +3174,7 @@
   }
   [data-room="haven"] .hv-house,
   [data-room="haven"] .hv-labs {
-    inset: -14px calc(-1 * var(--fl-pad, 16px)) auto;
+    inset: calc(-14px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) auto;
     height: calc(100svh - var(--ph-top) - var(--ph-bot));
     opacity: 0.62;
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
@@ -3244,14 +3196,6 @@
   }
   [data-room="haven"] .hv-h1 {
     font-size: 40px;
-  }
-  [data-room="haven"] .hv-head .hv-tabs {
-    display: flex;
-    align-self: stretch;
-    justify-content: space-between;
-  }
-  [data-room="haven"] .hv-head .hv-tab {
-    min-height: 44px;
   }
   [data-room="haven"] .hv-lights {
     margin: 12px 0 0;
@@ -3332,7 +3276,7 @@
   }
   [data-room="haven"][data-explore] .hv-house,
   [data-room="haven"][data-explore] .hv-labs {
-    inset: -14px calc(-1 * var(--fl-pad, 16px)) -14px;
+    inset: calc(-14px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) -14px;
     height: auto;
     opacity: 1;
     -webkit-mask-image: none;

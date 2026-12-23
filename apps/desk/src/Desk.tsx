@@ -1,7 +1,7 @@
 import "./roomHooks.ts";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { startFoundry } from "../../world/src/foundry.ts";
-import { keepLattice, warmLattice } from "../../world/src/latticeWarm.ts";
+import { warmLattice } from "../../world/src/latticeWarm.ts";
 import { navigate, renamedPath, usePathname } from "../../world/src/route.ts";
 import { useSystems } from "../../world/src/systems.ts";
 import { startWorldClock } from "../../world/src/worldClock.ts";
@@ -26,10 +26,9 @@ import { VoiceDock } from "./roomvoice/RoomMic.tsx";
 import { installHoldToTalk } from "./holdToTalk.ts";
 import { RoomLoader } from "@ceo/engine/web/RoomLoader.tsx";
 import { RoomMounted } from "@ceo/engine/web/roomReady.ts";
-import { ALWAYS_KEPT, keptAfter, onSenateBuilt, SENATE_WAIT_MS, settleShown, waitsOnSenate } from "./keptRooms.ts";
+import { keepsLast, keptAfter, settleShown } from "./keptRooms.ts";
 import { focusPage } from "./pageFocus.ts";
 import { RoomGuard } from "./RoomGuard.tsx";
-import { canWarm, warmRotunda } from "./rotunda/warm.ts";
 import "./desk.css";
 import "./chronicle.css";
 import "./weave.css";
@@ -156,47 +155,9 @@ export function Desk({ route }: { route: DeskPage }) {
   const sections = route === "today" ? [] : pageSections(route);
   useScreenContext({ room: route, tab: route === "today" ? "Senate" : sections.length ? sectionOf(sections, pathname).label : pageName(route) }, true);
 
-  // The rooms kept mounted (#759, #934, keptRooms.ts): the one on screen, and the Senate, the Haven and Relay hidden and
-  // paused, mounted one at a time in the Desk's idle time after its first paint, the Haven and Relay once the Senate's
-  // chamber is built (#973).
-  const [warmed, setWarmed] = useState(0);
+  // The rooms mounted (keptRooms.ts): the one on screen, and on a computer the last big one left, hidden and stopped.
   const [kept, setKept] = useState<DeskPage[]>([route]);
-  const next = ALWAYS_KEPT[warmed] as DeskPage | undefined;
-  const nextMounted = next !== undefined && kept.includes(next);
-  // The Senate first (#973): the rooms after it wait until its chamber is built, never building beside it.
-  const [senateUp, setSenateUp] = useState(false);
-  useEffect(() => {
-    const t = window.setTimeout(() => setSenateUp(true), SENATE_WAIT_MS);
-    const off = onSenateBuilt(() => setSenateUp(true));
-    return () => {
-      window.clearTimeout(t);
-      off();
-    };
-  }, []);
-  // The room on screen first (#1124): nothing warms while its cover is up, so its own scene builds alone. Measured
-  // in .perf runs, a kept Senate building beside a room held that room's cover several seconds past its first frame.
-  const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set());
-  const onGone = useCallback((r: string) => setReady((s) => (s.has(r) ? s : new Set(s).add(r))), []);
-  const shownReady = ready.has(route);
-  const held = (!senateUp && waitsOnSenate(next)) || !shownReady;
-  useEffect(() => {
-    if (warmed >= ALWAYS_KEPT.length || !keepLattice()) return;
-    // One already mounted (the room on screen, or visited) costs nothing: straight on to the next.
-    if (nextMounted) return setWarmed((n) => n + 1);
-    if (held) return;
-    let gone = false;
-    let raf = 0;
-    // Promptly (#958): the first just after the first paint, then one room per idle slot, each its own task (a mount
-    // is a few hundred milliseconds of work, so never two in one go), with a short breath between.
-    const slot = () => idle(() => !gone && setWarmed((n) => n + 1), 2500);
-    const t = window.setTimeout(() => (raf = requestAnimationFrame(slot)), warmed ? 300 : 0);
-    return () => {
-      gone = true;
-      window.clearTimeout(t);
-      cancelAnimationFrame(raf);
-    };
-  }, [warmed, nextMounted, held]);
-  const want = keptAfter(kept, route, keepLattice(), warmed);
+  const want = keptAfter(kept, route, keepsLast());
   if (want.join() !== kept.join()) setKept(want);
 
   // Back on a kept room, it shows as it was left (#958, keptRooms.ts settleShown): no entrance plays again.
@@ -215,18 +176,6 @@ export function Desk({ route }: { route: DeskPage }) {
     shownPath.current = pathname;
     focusPage();
   }, [pathname, route]);
-
-  // Today, warmed while the Desk is idle on another room (rotunda/warm.ts): the likeliest next room opens quickly.
-  const todayKept = kept.includes("today");
-  useEffect(() => {
-    if (todayKept || !shownReady || !canWarm()) return;
-    let gone = false;
-    const t = window.setTimeout(() => idle(() => !gone && void warmRotunda(), 6000), 3000);
-    return () => {
-      gone = true;
-      window.clearTimeout(t);
-    };
-  }, [todayKept, shownReady]);
 
   const phone = useIsPhone();
   const owed = data.owed.length + data.actions.filter((a) => a.when === "now").length;
@@ -247,7 +196,7 @@ export function Desk({ route }: { route: DeskPage }) {
           Pages hold it with useRoomReady; RoomMounted tells it the page's code has mounted. A kept room (#759) stays
           mounted, hidden and inert, with no cover, until it is back on screen. */}
       {[...kept].sort((a, b) => KEY_ORDER.indexOf(a) - KEY_ORDER.indexOf(b)).map((r) => (
-        <RoomLoader key={r} room={r} name={pageName(r)} accent={accentOf(r)} shown={r === route} onGone={onGone}>
+        <RoomLoader key={r} room={r} name={pageName(r)} accent={accentOf(r)} shown={r === route}>
           <main
             ref={(el) => void (el ? mains.current.set(r, el) : mains.current.delete(r))}
             className="desk__main"

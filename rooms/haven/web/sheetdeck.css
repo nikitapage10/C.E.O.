@@ -11,4 +11,3 @@
 [data-room="haven"] .hv-sheet .hv-card::after{content:"";position:absolute;inset:-4px;pointer-events:none;--b:rgba(240,201,135,.75);background:linear-gradient(var(--b),var(--b)) 0 0/12px 1px,linear-gradient(var(--b),var(--b)) 0 0/1px 12px,linear-gradient(var(--b),var(--b)) 100% 0/12px 1px,linear-gradient(var(--b),var(--b)) 100% 0/1px 12px,linear-gradient(var(--b),var(--b)) 0 100%/12px 1px,linear-gradient(var(--b),var(--b)) 0 100%/1px 12px,linear-gradient(var(--b),var(--b)) 100% 100%/12px 1px,linear-gradient(var(--b),var(--b)) 100% 100%/1px 12px;background-repeat:no-repeat}
 [data-room="haven"] .hv-sheet .hv-card header{border-bottom-color:rgba(var(--hv-gold),.22)}
 [data-room="haven"] .hv-sheet .hv-card .hv-tag{color:rgba(var(--hv-gold),.75)}
-[data-room="haven"] .hv-sheet .hv-back{border-radius:3px;border-color:rgba(var(--hv-gold),.35)}

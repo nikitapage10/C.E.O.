@@ -4,10 +4,8 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
 import { startDistServer } from "./dist-server.ts";
-import { keptRoomsWarm } from "./kept.ts";
 import { FAKE_PLAN } from "../../api/_haven/plan.fixture.ts";
 import { DEFAULT_GYM_PLAN } from "../../api/_haven/gymShape.ts";
-import { SENATE_WAIT_MS } from "@ceo/desk/keptRooms.ts";
 import { fakeMeals } from "../../api/_haven/meals.fixture.ts";
 import { allComponents, applyEdit, readEdit, type MealsFile } from "../../api/_haven/mealShape.ts";
 
@@ -219,24 +217,45 @@ for (const [label, size] of [
     await sheet.getByText("Today's bowls").scrollIntoViewIfNeeded();
     await shoot(page, `pets-day-${label}`);
 
-    // A phone's sheet has no tab row (#1210): back to the house, whose own row picks the next one.
-    if (label === "phone") await page.keyboard.press("Escape");
-    await (label === "phone" ? page.getByRole("navigation", { name: "Haven rooms" }) : sheet).getByRole("button", { name: "Kitchen" }).click();
+    // The room bar is in the same place over a room's page as over the house.
+    await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Kitchen" }).click();
     await expect(page.getByRole("dialog", { name: "Kitchen" }).getByText("Lemons")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
 
-test("signed in: the kept Haven warms up behind the Desk, and coming back to it replays nothing (#958)", async ({ page }) => {
+/** Counts every WebGL draw by its canvas's class, and any made on a canvas that is off screen. */
+async function countDraws(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __draws: Record<string, number>; __hidden: string[] };
+    w.__draws = {};
+    w.__hidden = [];
+    for (const m of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"] as const) {
+      const proto = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+      const own = proto[m]!;
+      proto[m] = function (this: WebGL2RenderingContext, ...a: unknown[]) {
+        const cv = this.canvas as HTMLCanvasElement, name = cv.className || "?";
+        w.__draws[name] = (w.__draws[name] ?? 0) + 1;
+        if (cv.isConnected && !cv.checkVisibility()) w.__hidden.push(name);
+        return own.apply(this, a);
+      };
+    }
+  });
+  const read = (k: "__draws" | "__hidden") => page.evaluate((key) => (window as unknown as Record<string, unknown>)[key], k);
+  return { house: async () => ((await read("__draws")) as Record<string, number>)["hv-gl"] ?? 0, hidden: () => read("__hidden") as Promise<string[]> };
+}
+
+test("signed in: each page has the machine to itself, and going back to the Haven replays nothing (#958)", async ({ page }) => {
+  test.setTimeout(180_000);
+  const draws = await countDraws(page);
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
   await page.goto(`${BASE}/`);
-  // The Senate on screen; the Haven and Relay mount behind it, hidden, soon after the first paint.
-  const haven = page.locator('main.desk__main[data-room="haven"]');
-  await expect(haven).toBeHidden();
-  // Since #973 the Haven and Relay wait for the Senate's chamber to report built, or SENATE_WAIT_MS at most: on a slow
-  // software-GL runner that alone can take the whole half minute, then each mounts in an idle slot of its own.
-  await expect(page.locator('main.desk__main[data-room="relay"]')).toHaveCount(1, { timeout: SENATE_WAIT_MS + 30_000 });
+  const mains = page.locator("main.desk__main"), haven = page.locator('main.desk__main[data-room="haven"]');
+  await expect(page.locator(".rt-stage")).toHaveAttribute("data-gl", /^(on|off)$/, { timeout: 90_000 });
+  // Nothing is mounted behind the first page, then or once it is idle.
+  await page.waitForTimeout(3_000);
+  await expect(mains).toHaveCount(1);
   const tab = (path: string) => page.evaluate((p) => (document.querySelector(`.wv-tab[href="${p}"]`) as HTMLElement).click(), path);
   // The one-shot CSS animations running in the Haven's page now.
   const replaying = () =>
@@ -250,12 +269,15 @@ test("signed in: the kept Haven warms up behind the Desk, and coming back to it 
   await expect(haven).toBeVisible();
   // The first visit plays its entrance, and marks the page seen.
   await expect(haven).toHaveAttribute("data-seen", "");
-  await expect(page.locator(".hv-house")).not.toHaveAttribute("data-gl", "idle", { timeout: 20_000 });
+  await expect(page.locator(".hv-house")).toHaveAttribute("data-gl", "on", { timeout: 20_000 });
+  await expect.poll(draws.house, { timeout: 60_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(2500);
   await haven.evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
   for (const away of ["/", "/relay"]) {
     await tab(away);
     await expect(haven).toBeHidden();
+    // Only the last room left stays, and it draws nothing.
+    await expect(mains).toHaveCount(2);
     await page.waitForTimeout(800);
     await tab("/haven");
     await expect(haven).toBeVisible();
@@ -264,8 +286,43 @@ test("signed in: the kept Haven warms up behind the Desk, and coming back to it 
     await expect(page.locator(".room-loader")).toHaveCount(0);
     expect(await replaying()).toEqual([]);
   }
+  expect(await draws.hidden()).toEqual([]);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/haven-958-back-again.png` });
 });
+
+for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]] as const) {
+  test(`signed in, ${label}: the room bar never moves, and the house stops behind a room's page`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize(viewport);
+    const draws = await countDraws(page);
+    await stub(page, { signedIn: true, plan: FAKE_PLAN });
+    // Opened by its own address, a room's page has no house built behind it.
+    await page.goto(`${BASE}/haven/hall`);
+    const bar = page.getByRole("navigation", { name: "Haven rooms" });
+    await expect(page.getByRole("dialog", { name: "Hall" })).toBeVisible();
+    await expect(page.locator("canvas.hv-gl")).toHaveCount(0);
+    const boxes = () => bar.getByRole("button").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
+    const at = await boxes();
+    expect(at).toHaveLength(8);
+    if (label === "phone") for (const [, , w, h] of at) expect(Math.min(w!, h!)).toBeGreaterThanOrEqual(44);
+    for (const name of ["Kitchen", "Pets", "Gym", "Closet", "Plants", "Packages", "House"]) {
+      await bar.getByRole("button", { name }).click();
+      await expect(bar.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+      expect(await boxes()).toEqual(at);
+    }
+    await expect(page).toHaveURL(/\/haven$/);
+    await expect.poll(draws.house, { timeout: 60_000 }).toBeGreaterThan(0);
+    // Behind the Pets it settles, then draws nothing at all.
+    await bar.getByRole("button", { name: "Pets" }).click();
+    let was = -1;
+    await expect.poll(async () => { const n = await draws.house(), same = n === was; was = n; return same; }, { intervals: [1500], timeout: 60_000 }).toBe(true);
+    await page.waitForTimeout(1500);
+    expect(await draws.house()).toBe(was);
+    // And comes straight back.
+    await page.keyboard.press("Escape");
+    await expect.poll(draws.house, { timeout: 30_000 }).toBeGreaterThan(was);
+  });
+}
 
 test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }) => {
   await stub(page, { signedIn: false, plan: null });
@@ -370,11 +427,6 @@ test("signed in: the plinth's Climate dial opens the control and turns the set p
   await expect(climate.getByRole("status")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Climate" })).toHaveCount(0);
-  // The hold below is timed, so first let the kept rooms behind the Haven finish warming (#934, #958): the Senate's
-  // chamber builds while hidden, and on the software renderer that holds the main thread for seconds, which would land
-  // the three-second send late (#967). Relay is the last one kept.
-  await expect(page.locator('main.desk__main[data-room="relay"]')).toHaveCount(1, { timeout: SENATE_WAIT_MS + 30_000 });
-  await expect(page.locator(".rt-stage")).toHaveAttribute("data-gl", /^(on|off)$/, { timeout: 60_000 });
   // The arrow keys turn it a degree at a time, and it sends once, through the control's own action.
   await dial.focus();
   await page.keyboard.press("ArrowUp");
@@ -413,9 +465,6 @@ test("signed in, phone: heat-and-cool reads heat warm and cool blue, and a drag 
   });
   await page.goto(`${BASE}/haven`);
   const strip = page.getByRole("complementary", { name: "House-wide" });
-  // The hold below is timed (three seconds, then it sends by itself): first let the rooms kept behind the Haven finish
-  // warming, or the Send now tap can land after the send has gone and its button with it.
-  await keptRoomsWarm(page);
   await strip.getByRole("button", { name: /^Climate: 71°/ }).click();
   const climate = page.getByRole("dialog", { name: "Climate" });
   await expect(climate).toBeVisible();

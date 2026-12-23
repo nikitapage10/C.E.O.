@@ -182,7 +182,7 @@
 [data-room="haven"] .sh-line {
   position: relative;
   align-self: center;
-  width: min(100%, (100vh - 345px) * 1.95);
+  width: min(100%, (100vh - var(--hv-bar, 0px) - 345px) * 1.95);
   aspect-ratio: 1.95;
 }
 [data-room="haven"] .sh-line button,
@@ -443,7 +443,7 @@
 }
 [data-room="haven"] .sh-zoom {
   grid-column: 1 / -1;
-  height: calc(100vh - 170px);
+  height: calc(100vh - var(--hv-bar, 0px) - 170px);
   min-height: 480px;
   padding: 1% 0 3%;
   cursor: zoom-in;
@@ -474,7 +474,7 @@
   align-content: center;
   align-self: start;
   gap: 16px;
-  min-height: calc(100vh - 190px);
+  min-height: calc(100vh - var(--hv-bar, 0px) - 190px);
   padding-bottom: 40px;
 }
 [data-room="haven"] .sh-page .sh-buy > .is-pri {
@@ -571,7 +571,7 @@
 [data-room="haven"] .sh-fit {
   position: relative;
   justify-self: center;
-  width: min(100%, 100vh - 170px);
+  width: min(100%, 100vh - var(--hv-bar, 0px) - 170px);
   height: fit-content;
   aspect-ratio: 1;
 }

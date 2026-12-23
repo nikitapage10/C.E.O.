@@ -48,6 +48,12 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
   the drawing, never in the stored plan. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
+- **Each page has the machine to itself** (Nikita, 2026-12-23; `apps/desk/src/keptRooms.ts`): never mount, build or draw
+  anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
+  drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL
+  draws, as `tests/e2e/haven.spec.ts` does, not by eye.
+- **The room bar** (`RoomBar.tsx`) sits in the same spot in every Haven room: a new room adds a line in `sections.ts` and
+  an icon there, and nothing else puts room tabs on a page. Sheets start below it (`--hv-top` counts it in).
 - **Mobile first:** design every Haven change for the phone too.
 
 ## Where things live

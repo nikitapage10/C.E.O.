@@ -1,0 +1,101 @@
+/*
+ * The Haven's room bar (RoomBar.tsx): fixed right under the Desk's nav, the same in every room. Clear over the house,
+ * whose scene runs on beneath it; over a room's page nothing passes behind it, since the page starts below it.
+ */
+/* The Haven fades in where it stands: the Desk's own rise moves the page, and a moving page carries its fixed bar along. */
+.desk .desk__main > [data-room="haven"] {
+  animation-name: hv-page-in;
+}
+@keyframes hv-page-in {
+  from {
+    opacity: 0;
+  }
+}
+[data-room="haven"] .hv-rooms {
+  position: fixed;
+  inset: var(--hv-navh, 60px) 0 auto;
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  height: var(--hv-bar, 56px);
+  padding: 0 8px;
+  pointer-events: none;
+}
+[data-room="haven"] .hv-roomsIn {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--hv-line);
+  border-radius: 999px;
+  background: rgba(14, 13, 18, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+[data-room="haven"] .hv-roomb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--hv-soft);
+  font: 500 14px var(--hv-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-room="haven"] .hv-roomb:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+[data-room="haven"] .hv-roomb[aria-pressed="true"] {
+  background: #f3dcae;
+  color: #1a140c;
+}
+[data-room="haven"] .hv-roomb:focus-visible {
+  outline: 2px solid rgb(var(--hv-gold));
+  outline-offset: 2px;
+}
+
+/* No room for the names: the icons alone, spread across, each a full thumb wide. The names stay for a screen reader. */
+@media (max-width: 960px) {
+  [data-room="haven"] .hv-roomb {
+    width: 52px;
+    height: 44px;
+    padding: 0;
+  }
+  [data-room="haven"] .hv-roomb span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  /* The house's page scrolls on a phone: what goes under the bar fades out behind it. */
+  [data-room="haven"] .hv-rooms {
+    background: linear-gradient(180deg, rgba(7, 8, 11, 0.96) 60%, transparent);
+  }
+  [data-room="haven"] .hv-roomsIn {
+    width: 100%;
+    max-width: 460px;
+    gap: 0;
+    padding: 3px;
+    border-radius: 16px;
+  }
+  [data-room="haven"] .hv-roomb {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    border-radius: 12px;
+  }
+  [data-room="haven"] .hv-roomb svg {
+    width: 22px;
+    height: 22px;
+  }
+}

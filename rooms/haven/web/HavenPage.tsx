@@ -29,6 +29,7 @@ import { sectionOf } from "@ceo/engine/web/sections.ts";
 import { navigateTo, routeOf, usePathname } from "../../../apps/world/src/route.ts";
 import { SECTIONS } from "../sections.ts";
 import { SheetSigils } from "./SheetSigils.tsx";
+import { BAR_H, RoomBar } from "./RoomBar.tsx";
 import "./haven.css";
 import "./sheetdeck.css";
 
@@ -52,8 +53,6 @@ const PlantsTab = lazy(() => import("./PlantsTab.tsx").then((m) => ({ default: m
 const PackagesTab = lazy(() => import("./PackagesTab.tsx").then((m) => ({ default: m.PackagesTab })));
 
 const ACCENT = "240,201,135";
-/** The tabs, from the sub-menu past the house (`../sections.ts`), so the bar and the page list the same ones. */
-const TABS = SECTIONS.slice(1).map((s) => s.id as SheetTab);
 
 const reduce = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const dayWord = (d = new Date()) => `${d.toLocaleDateString("en-US", { weekday: "long" })} ${d.getHours() < 12 ? "morning" : d.getHours() < 17 ? "afternoon" : "evening"}`;
@@ -105,18 +104,6 @@ function PlanImport({ onSaved }: { onSaved: (p: PlanLoad) => void }) {
     </details>
   );
 }
-
-type IdleWindow = Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-/** Idle time, or a short timer where the browser has none. */
-const idle = (fn: () => void): number => {
-  const w = window as IdleWindow;
-  return w.requestIdleCallback ? w.requestIdleCallback(fn, { timeout: 2000 }) : window.setTimeout(fn, 100);
-};
-const cancelIdle = (id: number) => {
-  const w = window as IdleWindow;
-  if (w.cancelIdleCallback) w.cancelIdleCallback(id);
-  else window.clearTimeout(id);
-};
 
 export function Haven() {
   const auth = useDeskAuth((s) => s.auth.status);
@@ -179,10 +166,7 @@ export function Haven() {
   const flown = useRef(false);
   const onScreen = useRoomShown();
   const wasOnScreen = useRef(onScreen);
-  // A house waiting to be built out of sight (#1173, below): built at once when the Haven comes on screen first.
-  const buildNow = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (onScreen) buildNow.current?.();
     if (onScreen && !wasOnScreen.current) house.current?.rise();
     wasOnScreen.current = onScreen;
   }, [onScreen]);
@@ -323,7 +307,7 @@ export function Haven() {
   const openList = useMemo(() => (signedIn ? openTodos(todos, Date.now()) : []), [todos, signedIn]);
   const todoCount = signedIn ? openList.length : (counts?.todos ?? null);
   const thePlan = plan.state === "ready" ? plan.plan : null;
-  useSceneReady(homeLoad !== "idle" && (thePlan ? gl !== "idle" : auth !== "checking" && (!signedIn || plan.state !== "idle")));
+  useSceneReady(homeLoad !== "idle" && (thePlan ? gl !== "idle" || pathTab !== null : auth !== "checking" && (!signedIn || plan.state !== "idle")));
   const hasGym = !!counts?.gym;
   const lit = useMemo(() => (thePlan ? litRooms(thePlan, { devices, kitchenOpen, climate, gym: hasGym, now: Date.now() }) : {}), [thePlan, devices, kitchenOpen, climate, hasGym]);
   // The thermostat control (#671): from the plinth's Climate dial or the Nest's marker, passkey only.
@@ -337,6 +321,12 @@ export function Haven() {
   const vendors: Record<Vendor, VendorState> = useMemo(() => (signedIn ? home?.vendors : pub?.vendors) ?? { roborock: "waiting", petlibro: "waiting", whisker: "waiting", nest: "waiting" }, [signedIn, home, pub]);
 
   /* ── the 3D house, only with a plan ── */
+  // Built when it is first looked at, never behind a tab opened by its own address or with the Haven off screen: each
+  // page has the machine to itself (keptRooms.ts). Once built it stays, stopped while something covers it.
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => {
+    if (onScreen && !pathTab) setWanted(true);
+  }, [onScreen, pathTab]);
   const onPick = useCallback((id: string | null) => {
     // The package room is only on the drawing (#1353): it opens its page.
     if (id === PACKAGE_ROOM) setOpen({ tab: "packages" });
@@ -349,9 +339,8 @@ export function Haven() {
     setOpen({ tab: "plants" });
   }, [setOpen]);
   useEffect(() => {
-    if (!thePlan || !houseHost.current || !labelHost.current) return;
+    if (!thePlan || !wanted || !houseHost.current || !labelHost.current) return;
     let gone = false;
-    let idleId = 0;
     const build = (House: typeof import("./house.ts").House) => {
       if (!houseHost.current || !labelHost.current) return;
       try {
@@ -386,28 +375,15 @@ export function Haven() {
     void import("./house.ts").then(({ House, canDraw3D }) => {
       if (gone || !houseHost.current || !labelHost.current) return;
       if (!canDraw3D()) return setGl("none");
-      const make = () => {
-        buildNow.current = null;
-        if (idleId) cancelIdle(idleId);
-        idleId = 0;
-        if (gone || house.current) return;
-        build(House);
-      };
-      // Kept behind another room (#934), the house is built in idle time of its own (#1173), not in the task that
-      // mounted the page: the two together held the room on screen for half a second.
-      if (wasOnScreen.current) return make();
-      buildNow.current = make;
-      idleId = idle(make);
+      build(House);
     });
     return () => {
       gone = true;
-      if (idleId) cancelIdle(idleId);
-      buildNow.current = null;
       house.current?.dispose();
       house.current = null;
       setAway(false);
     };
-  }, [thePlan, onPick, onPlants]);
+  }, [thePlan, wanted, onPick, onPlants]);
 
   // What each room's label and each device's tag say, from the readings.
   useEffect(() => {
@@ -473,7 +449,8 @@ export function Haven() {
   }, [roomId, open, gl]);
   // The sheet opens below the Desk's nav, whatever height the nav wraps to.
   const [top, setTop] = useState(60);
-  // The section switcher sticks under the Desk's nav, whatever height the nav wraps to.
+  // The room bar (RoomBar.tsx) sits right under the Desk's nav, whatever height the nav wraps to.
+  const bar = signedIn ? BAR_H : 0;
   const [navH, setNavH] = useState(60);
   useEffect(() => {
     const m = () => setNavH(Math.round(document.querySelector(".wv-nav")?.getBoundingClientRect().height ?? 60));
@@ -560,10 +537,13 @@ export function Haven() {
   const openTab: SheetTab | null = open && "tab" in open ? open.tab : openRoom && thePlan ? tabOf(thePlan, openRoom) : null;
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
   sheetOpen.current = Boolean(open && signedIn);
+  // These draw their own full scene, over the whole of the house.
+  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages";
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
-    <div className="hv fl-page" data-room="haven" data-open={open ? "" : undefined} data-explore={explore || undefined} style={{ ["--fl-accent" as string]: ACCENT, ["--hv-navh" as string]: `${navH}px` }}>
+    <div className="hv fl-page" data-room="haven" data-open={open ? "" : undefined} data-cover={open && covers ? "" : undefined} data-explore={explore || undefined} style={{ ["--fl-accent" as string]: ACCENT, ["--hv-navh" as string]: `${navH}px`, ["--hv-bar" as string]: `${bar}px` }}>
+      {signedIn && <RoomBar at={openTab ?? (open ? null : "house")} onPick={(id) => setOpen(id === "house" ? null : { tab: id as SheetTab })} />}
       <section className="hv-stage fl-stage" aria-label="The house">
         <div className="hv-houseWrap">
           <div className="hv-house ph-scene" ref={houseHost} data-gl={gl} data-ph-live={explore || undefined} />
@@ -581,17 +561,7 @@ export function Haven() {
                 Explore the house
               </button>
             )}
-            {/* The room tabs and the lists sit in the house's own corner, under its name (Nikita 2026-11-05: one piece
-                with the house, not a bar above it). */}
-            {signedIn && (
-              <nav className="hv-tabs" aria-label="Haven rooms">
-                {TABS.map((t) => (
-                  <button key={t} type="button" className="hv-tab" aria-pressed={openTab === t} onClick={() => setOpen({ tab: t })}>
-                    {TAB_NAME[t]}
-                  </button>
-                ))}
-              </nav>
-            )}
+            {/* The lists sit in the house's own corner, under its name (Nikita 2026-11-05: one piece with the house). */}
             <HavenLists />
             {signedIn && lightView && (
               <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} note={lightNote} onSet={(id, on) => void setLight(id, on)} onScene={(id) => void runScene(id)} onLook={(id, look) => void setLook(id, look)} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} />
@@ -655,23 +625,11 @@ export function Haven() {
 
 
       {open && signedIn && (
-        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${openTab === "closet" || openTab === "plants" || openTab === "packages" ? ` is-${openTab}` : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
+        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${covers ? ` is-${openTab}` : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top + bar}px` }}>
           <SheetSigils />
           <div className="hv-sheetIn">
-            <div className="hv-sheetBar">
-              <button type="button" className="hv-back" onClick={() => setOpen(null)}>
-                <span aria-hidden="true">‹</span> Haven
-              </button>
-              <div className="hv-sheetTabs" role="group" aria-label="Rooms">
-                {TABS.map((t) => (
-                  <button key={t} type="button" className="hv-tab" aria-pressed={openTab === t} onClick={() => setOpen({ tab: t })}>
-                    {TAB_NAME[t]}
-                  </button>
-                ))}
-              </div>
-            </div>
             <p className="hv-eyb">Haven · {sheetTitle}</p>
-            {/* On a phone (#1210) the title and the Kitchen's switch share one slim line; the top menu picks the tab. */}
+            {/* On a phone (#1210) the title and the Kitchen's switch share one slim line; the room bar picks the tab. */}
             <div className={`hv-sheetHead${openTab === "kitchen" ? " is-kitchen" : ""}`}>
               <h2 className="hv-h2">{sheetTitle}</h2>
               {openTab === "kitchen" ? <KitchenSwitch mode={kitchenMode} onPick={pickKitchen} /> : null}

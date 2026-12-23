@@ -9,7 +9,6 @@
 }
 [data-room="haven"] .hv-sheet.is-plants::before,
 [data-room="haven"] .hv-sheet.is-plants .hv-sheet-sig,
-[data-room="haven"] .hv-sheet.is-plants .hv-sheetBar,
 [data-room="haven"] .hv-sheet.is-plants .hv-eyb,
 [data-room="haven"] .hv-sheet.is-plants .hv-sheetHead {
   display: none;

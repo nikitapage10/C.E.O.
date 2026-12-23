@@ -1,62 +1,42 @@
-import { describe, expect, it } from "vitest";
-import { ALWAYS_KEPT, KEEP, keptAfter, onSenateBuilt, senateBuilt, settleShown, waitsOnSenate } from "./keptRooms.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { keepsLast, keptAfter, settleShown } from "./keptRooms.ts";
 
-describe("kept rooms (#759, #934)", () => {
-  it("always keeps the Senate, the Haven and Relay beside the room on screen", () => {
-    expect(ALWAYS_KEPT).toEqual(["today", "haven", "relay"]);
-    expect(keptAfter(["today"], "green")).toEqual(["green", "today", "haven", "relay"]);
-    expect(keptAfter(["green", "today", "haven", "relay"], "relay")).toEqual(["relay", "today", "haven"]);
-    expect(keptAfter(["relay", "today", "haven"], "today")).toEqual(["today", "haven", "relay"]);
+describe("kept rooms", () => {
+  it("keeps only the room on screen and the last keepable room left", () => {
+    expect(keptAfter(["today"], "haven")).toEqual(["haven", "today"]);
+    expect(keptAfter(["haven", "today"], "relay")).toEqual(["relay", "haven"]);
+    expect(keptAfter(["relay", "haven"], "haven")).toEqual(["haven", "relay"]);
+    expect(keptAfter(["haven", "relay"], "haven")).toEqual(["haven", "relay"]);
   });
 
-  it("before the Desk is idle after first paint, keeps only the three already visited", () => {
-    let k: string[] = ["green"];
-    k = keptAfter(k, "haven", true, 0);
-    expect(k).toEqual(["haven"]);
-    k = keptAfter(k, "spire", true, 0);
-    expect(k).toEqual(["spire", "haven"]);
-    k = keptAfter(k, "relay", true, 0);
-    expect(k).toEqual(["relay", "haven"]);
+  it("never keeps any other room once it is left, and the last keepable one stays through it", () => {
+    expect(keptAfter(["foundry"], "boiler")).toEqual(["boiler"]);
+    expect(keptAfter(["haven"], "green")).toEqual(["green", "haven"]);
+    expect(keptAfter(["green", "haven"], "spire")).toEqual(["spire", "haven"]);
+    expect(keptAfter(["spire", "haven"], "today")).toEqual(["today", "haven"]);
   });
 
-  it("mounts the three one at a time as the Desk's idle time comes", () => {
-    expect(keptAfter(["green"], "green", true, 1)).toEqual(["green", "today"]);
-    expect(keptAfter(["green", "today"], "green", true, 2)).toEqual(["green", "today", "haven"]);
-    expect(keptAfter(["green", "today", "haven"], "green", true, 3)).toEqual(["green", "today", "haven", "relay"]);
-    expect(keptAfter(["relay"], "today", true, 1)).toEqual(["today", "relay"]);
+  it("keeps nothing where the device can't spare it", () => {
+    expect(keptAfter(["haven", "today"], "green", false)).toEqual(["green"]);
+  });
+});
+
+describe("which devices keep the last room", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const screen = (...on: string[]) => vi.stubGlobal("window", { matchMedia: (q: string) => ({ matches: on.some((o) => q.includes(o)) }) });
+
+  it("a computer does, unless it reports little memory", () => {
+    screen();
+    expect(keepsLast({ deviceMemory: 8 })).toBe(true);
+    expect(keepsLast({})).toBe(true);
+    expect(keepsLast({ deviceMemory: 2 })).toBe(false);
   });
 
-  it("holds the Haven and Relay until the Senate's chamber is built (#973)", () => {
-    expect(waitsOnSenate("today")).toBe(false);
-    expect(waitsOnSenate("haven")).toBe(true);
-    expect(waitsOnSenate("relay")).toBe(true);
-    expect(waitsOnSenate(undefined)).toBe(false);
-    const heard: string[] = [];
-    const off = onSenateBuilt(() => heard.push("a"));
-    onSenateBuilt(() => heard.push("b"));
-    off();
-    expect(heard).toEqual([]);
-    senateBuilt();
-    senateBuilt();
-    expect(heard).toEqual(["b"]);
-    // Asked after it is built: at once.
-    onSenateBuilt(() => heard.push("c"));
-    expect(heard).toEqual(["b", "c"]);
-  });
-
-  it("never keeps any other room once it is left", () => {
-    expect(keptAfter(["green", "today", "haven", "relay"], "spire")).toEqual(["spire", "today", "haven", "relay"]);
-    expect(keptAfter(["foundry"], "boiler", true, 0)).toEqual(["boiler"]);
-  });
-
-  it("caps how many stay mounted", () => {
-    expect(keptAfter(["haven", "today", "relay"], "archive").length).toBeLessThanOrEqual(KEEP);
-    expect(KEEP).toBe(4);
-  });
-
-  it("keeps nothing on a machine short of memory", () => {
-    expect(keptAfter(["today", "haven", "relay"], "green", false)).toEqual(["green"]);
-    expect(keptAfter(["today", "haven"], "relay", false, 3)).toEqual(["relay"]);
+  it("a phone or a touch screen never does, even when it doesn't report its memory (Safari)", () => {
+    screen("max-width");
+    expect(keepsLast({})).toBe(false);
+    screen("coarse");
+    expect(keepsLast({})).toBe(false);
   });
 });
 

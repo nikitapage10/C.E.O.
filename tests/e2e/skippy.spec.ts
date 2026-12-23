@@ -268,7 +268,7 @@ const FAKE_CALL = `export async function openCall(h) {
 
 /**
  * Waits until the page's main thread runs freely: two seconds of a 100 ms tick with no gap over 300 ms. On the
- * software renderer a 3D build (a kept room, the hologram) holds it for a second or more, which times the runner.
+ * software renderer a 3D build (a room, the hologram) holds it for a second or more, which times the runner.
  */
 async function mainThreadFree(page: Page) {
   const worstGap = () =>
@@ -431,12 +431,9 @@ test("until the call connects he comes through garbled, clears once it is live, 
     await held;
     return r.fulfill({ json: { ok: true, token: "t", conversation: "", desk: "" } });
   });
-  // A flat room, as in the call test above (#990), and the call made once the Desk has kept the Senate, the Haven and
-  // Relay behind it, as in the hold-music test below: their software-rendered builds stall the frames for 15 s or more
-  // on a runner, and the clearing (a timer and a frame) waits on them, timing the runner rather than the call.
+  // A flat room, as in the call test above (#990), with nothing mounted behind it (keptRooms.ts).
   await page.goto(BASE + "/boiler/controls");
-  await expect(page.locator(".desk__main")).toHaveCount(4, { timeout: 90_000 });
-  await expect(page.locator('.desk__main[data-room="relay"] canvas').first()).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator(".desk__main")).toHaveCount(1);
   await tapToCall(page);
   const call = page.getByRole("region", { name: "Call with Skippy, the Magnificent" });
   await expect(call).toHaveClass(/holo--connecting/);
@@ -480,12 +477,9 @@ test("Talk plays hold music on a long wait, ducks it the moment anyone speaks, a
   // runner (SwiftShader) hold the main thread for seconds at a time, so the call's 120 ms hold check (skippy/hold.ts)
   // can go 4 s without a tick and the music never gets its turn: the waits below would time the runner, not the rules.
   // The Foundry has its own 3D furnace since #813, as most rooms now have a 3D hall, so the Boiler Room's Controls,
-  // drawn flat, is the page (nightly d4e53b9, #990). The Desk also mounts the Senate, the Haven and Relay behind it once
-  // it is idle (#934, #973), and on the software renderer each of those builds holds the main thread for a second or
-  // more, so the call starts once all three are in: the room on screen and the three kept.
+  // drawn flat, is the page (nightly d4e53b9, #990). Nothing is mounted behind it (keptRooms.ts).
   await page.goto(BASE + "/boiler/controls");
-  await expect(page.locator(".desk__main")).toHaveCount(4, { timeout: 90_000 });
-  await expect(page.locator('.desk__main[data-room="relay"] canvas').first()).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator(".desk__main")).toHaveCount(1);
   await tapToCall(page);
   const call = page.getByRole("region", { name: "Call with Skippy, the Magnificent" });
   await expect(call.getByText("Live", { exact: true })).toBeVisible();

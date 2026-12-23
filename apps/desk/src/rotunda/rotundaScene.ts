@@ -2401,7 +2401,8 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     guard.frame(now);
-    if (!visible || document.visibilityState === "hidden") {
+    // The observer reports a frame or two late: a chamber just left (display: none) draws nothing meanwhile.
+    if (!visible || document.visibilityState === "hidden" || !(host.checkVisibility?.() ?? true)) {
       last = now;
       return;
     }

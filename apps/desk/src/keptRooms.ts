@@ -1,60 +1,36 @@
-/**
- * Which Desk rooms stay mounted (#759, #934). The Senate (Today), the Haven and Relay are always loaded (Nikita,
- * 2026-11-06 01:05Z: "those three should always kind of be loaded in the background at all times"): once the Desk is
- * idle after its first paint they mount one at a time, each in idle time of its own (a mount is a few hundred
- * milliseconds of work, so never all three in one go), the Haven and Relay only once the Senate's chamber is built
- * (#973, `onSenateBuilt`), hidden and paused, beside the room on screen, and stay. A hidden room is out
- * of the layout, so its scene draws nothing (each scene's IntersectionObserver), and coming back shows it as it was,
- * with nothing to build or compile again. A kept room's keys stay quiet out of sight: the Senate's and Relay's
- * hold-to-talk take Space only on screen, and Relay's keys (Y to send, WASD) listen only while it is shown
- * (`useRoomShown`, @ceo/engine/web/roomReady.ts). Any other room unmounts once it is left, as before: its code is
- * already fetched, so it opens at once. On a machine that reports little memory (the same test as the kept Lattice,
- * latticeWarm.ts) nothing is kept.
- */
+import { isPhone } from "@ceo/engine/web/phone.ts";
 
 /**
- * The Senate first (#973). Nikita, 2026-11-06: the Senate loaded slower once the warm-up mounted the Haven and Relay
- * promptly (#958), both building beside the chamber while it was still building. So the rooms after the Senate wait
- * until its chamber reports built (its first frame, or its flat fallback without WebGL), or SENATE_WAIT_MS at most,
- * so a chamber that never reports never holds them for good.
+ * Which Desk rooms stay mounted. Each page has the machine to itself (Nikita, 2026-12-23: "dedicate each page to having
+ * their own processing speed"), in place of the old rule that mounted the Senate, the Haven and Relay behind every page
+ * (#759, #934). Nothing is mounted, built or compiled for a room nobody has opened: only its code is fetched ahead
+ * (Desk.tsx, `prefetchTabs`). Measured before the change, the hidden Senate and Haven held about 160 MB of graphics
+ * memory, and building them out of sight froze the page on screen for seconds on a slow device.
+ *
+ * - On a phone, or a machine that reports little memory: only the page on screen.
+ * - On a computer with room to spare: that page, and the last of the Senate, the Haven and Relay to be left, so going
+ *   back is instant. It is hidden and stopped: out of the layout its scene draws nothing (each scene's
+ *   IntersectionObserver), and its keys stay quiet (`useRoomShown`, @ceo/engine/web/roomReady.ts).
+ *
+ * Any other room unmounts once it is left.
  */
-export const SENATE_WAIT_MS = 30_000;
-let senateUp = false;
-const senateWaiting = new Set<() => void>();
-/** The Senate's chamber is built (Rotunda.tsx): the warm-up may go on. */
-export function senateBuilt(): void {
-  if (senateUp) return;
-  senateUp = true;
-  for (const f of [...senateWaiting]) f();
-  senateWaiting.clear();
+
+/** The rooms that may stay mounted once left: the ones written to sit hidden, stopped and quiet. */
+export const KEEPABLE = ["today", "haven", "relay"] as const;
+
+type Machine = { deviceMemory?: number };
+
+/** Whether this device keeps the last room left: a computer (a phone never), with memory to spare. */
+export function keepsLast(nav: Machine | undefined = typeof navigator === "undefined" ? undefined : (navigator as Machine)): boolean {
+  if (nav?.deviceMemory !== undefined && nav.deviceMemory < 4) return false;
+  // iPhones don't report their memory, so a phone is told by its width or its touch screen.
+  return !isPhone() && !(typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches ?? false));
 }
-/** Calls `f` once the Senate's chamber is built (at once if it is); returns how to stop waiting. */
-export function onSenateBuilt(f: () => void): () => void {
-  if (senateUp) {
-    f();
-    return () => {};
-  }
-  senateWaiting.add(f);
-  return () => senateWaiting.delete(f);
-}
-/** Whether the room the warm-up mounts next waits on the Senate's chamber: every one after the Senate itself. */
-export const waitsOnSenate = (room: string | undefined): boolean => room !== undefined && room !== "today";
 
-/** The rooms always kept loaded, in the bar's order (#934). */
-export const ALWAYS_KEPT = ["today", "haven", "relay"] as const;
-/** The most rooms mounted at once: the one on screen and the three always kept. */
-export const KEEP = ALWAYS_KEPT.length + 1;
-
-/**
- * The rooms to keep mounted once `route` is on screen, the one on screen first. `warmed` is how many of the
- * always-kept rooms the Desk's idle time has mounted so far, in ALWAYS_KEPT's order (none before its first paint, so
- * the first load is unchanged); one already visited stays regardless. With `keep` false (little memory), only the
- * room on screen.
- */
-export function keptAfter<T extends string>(kept: readonly T[], route: T, keep = true, warmed: number = ALWAYS_KEPT.length): T[] {
-  if (!keep) return [route];
-  const rest = (ALWAYS_KEPT as readonly string[]).filter((r, i) => r !== route && (i < warmed || kept.includes(r as T))) as T[];
-  return [route, ...rest];
+/** The rooms to keep mounted once `route` is on screen: it, then the last keepable room left (`keep` false: just it). */
+export function keptAfter<T extends string>(kept: readonly T[], route: T, keep = true): T[] {
+  const last = keep ? kept.find((r) => r !== route && (KEEPABLE as readonly string[]).includes(r)) : undefined;
+  return last ? [route, last] : [route];
 }
 
 /** What `settleShown` needs of a page's element: the DOM's own `getAnimations` and dataset. */

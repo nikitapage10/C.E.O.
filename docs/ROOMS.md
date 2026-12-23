@@ -58,12 +58,12 @@ A room with a 3D scene holds the cover until that scene's first real frame (Toda
 not its flat stand-in), up to 7 s. Switching is kept warm (#759):
 
 - **Prefetched:** in idle time after first paint, every page's chunk, then the scenes and the shared three.js chunk.
-- **Kept:** the Senate (Today), the Haven and Relay are always loaded (#934): once the Desk is idle after first paint
-  they mount, hidden, inert and paused, beside the room on screen (`desk/keptRooms.ts`), so opening one is instant and
-  shows no cover. A kept room's window-wide keys and hold-to-talk check `useRoomShown()` (`@ceo/engine/web/roomReady.ts`)
-  and stay quiet out of sight. Other pages unmount when left; on a low-memory machine nothing is kept.
-- **Warmed:** on a desktop the Desk builds Today's chamber once off screen during idle (`rotunda/warm.ts`), so its
-  model, textures and compiled programs are cached before the first visit.
+- **Kept:** each page has the machine to itself (`desk/keptRooms.ts`). On a phone, or a machine short of memory, only
+  the page on screen is mounted. On a computer the last of the Senate (Today), the Haven and Relay to be left also stays
+  mounted, hidden, inert and stopped, so going back is instant and shows no cover. Nothing is mounted or built for a
+  room nobody has opened. A kept room's window-wide keys and hold-to-talk check `useRoomShown()`
+  (`@ceo/engine/web/roomReady.ts`) and stay quiet out of sight. A room's own scene stops drawing wherever something
+  covers it, as the Haven's house does behind an open tab.
 - **First frame:** the chamber compiles its programs before its first frame (`compileAsync`).
 
 Import a file by its subpath and name, e.g. `@ceo/engine/sigils/wvCanvas.ts`: the files carry their own CSS and fonts,

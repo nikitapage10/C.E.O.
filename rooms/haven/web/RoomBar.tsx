@@ -1,0 +1,56 @@
+import type { ReactNode } from "react";
+import { SECTIONS } from "../sections.ts";
+import "./roomBar.css";
+
+/**
+ * The way from room to room (Nikita, 2026-12-23: "always have the navigation in the same place from room to room"): one
+ * bar right under the Desk's own, in the same spot over the house and over every room's page, the closet, the plants
+ * and the package room included. An icon and the name on a computer, the icon alone on a phone. It takes the place of
+ * the tabs under the house's name and the ones on each sheet.
+ */
+
+/** Its height, which every page below it keeps clear (`--hv-bar`, HavenPage.tsx). */
+export const BAR_H = 56;
+
+/** Drawn on a 24-unit square in one stroke weight, so they read as a set. */
+const ICON: Record<string, ReactNode> = {
+  house: <path d="M4 11.2 12 4.5l8 6.7M6 9.8V19.5h12V9.8M10 19.5v-5h4v5" />,
+  kitchen: <path d="M5 10h14v6.5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2.6 12H5M19 12h2.4M4 7.5h16M10.6 7.5V5.2h2.8v2.3" />,
+  hall: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M6.2 6.6c3.4-2 8.2-2 11.6 0" />
+    </>
+  ),
+  pets: (
+    <>
+      <path d="M12 12.4c2.7 0 5 2.5 5 4.7 0 1.6-1.2 2.4-2.6 2.4-1 0-1.5-.4-2.4-.4s-1.4.4-2.4.4C8.2 19.5 7 18.7 7 17.1c0-2.2 2.3-4.7 5-4.7z" />
+      <ellipse cx="9.3" cy="6.9" rx="1.6" ry="2.2" />
+      <ellipse cx="14.7" cy="6.9" rx="1.6" ry="2.2" />
+      <ellipse cx="5.3" cy="11.2" rx="1.5" ry="2" />
+      <ellipse cx="18.7" cy="11.2" rx="1.5" ry="2" />
+    </>
+  ),
+  gym: <path d="M8 12h8M6.2 7.5h1.8v9H6.2zM16 7.5h1.8v9H16zM3.8 9.7v4.6M20.2 9.7v4.6" />,
+  closet: <path d="M12 9.4V8.3a2 2 0 1 0-2-2M12 9.4l8.2 5.7c1 .7.5 2.3-.7 2.3h-15c-1.2 0-1.7-1.6-.7-2.3z" />,
+  plants: <path d="M7.5 14.5h9l-1 5h-7zM12 14.5V9M12 10.5C12 7 9.5 5 5.8 5c0 3.5 2.5 5.5 6.2 5.5zM12 8.8c0-2.9 2.1-4.6 5.4-4.6 0 3.1-2.1 4.7-5.4 4.7" />,
+  packages: <path d="M4.5 8 12 4.2 19.5 8v8L12 19.8 4.5 16zM4.5 8 12 11.8 19.5 8M12 11.8v8M8.2 6.1l7.5 3.8" />,
+};
+
+export function RoomBar({ at, onPick }: { at: string | null; onPick: (id: string) => void }) {
+  return (
+    <nav className="hv-rooms" aria-label="Haven rooms">
+      <div className="hv-roomsIn">
+        {SECTIONS.map((s) => (
+          <button key={s.id} type="button" className="hv-roomb" aria-pressed={at === s.id} title={s.label} onClick={() => onPick(s.id)}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {ICON[s.id]}
+            </svg>
+            <span>{s.label}</span>
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}

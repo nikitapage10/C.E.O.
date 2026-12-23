@@ -111,6 +111,8 @@ export const HOME_PH = 0.8;
  */
 export const RISE_HOLD_MS = 550;
 export const RISE_MS = 1900;
+/** How long the house keeps drawing once a room's page opens over it: its flight in, and the page's own fade. */
+const STILL_MS = 700;
 
 /**
  * Where the fly-up starts (#1076): low beside the building, a little round from the standard view's turn, nearly level,
@@ -327,13 +329,12 @@ export class House {
   private guard: { frame: (now: number) => void };
   private dirty = true;
   /**
-   * On screen, as the IntersectionObserver last said. False until its first report (#1173): the Haven is kept mounted
-   * behind the Senate (keptRooms.ts), hidden, and a first frame drawn there before the observer spoke linked every
-   * program at once on the main thread, seconds of frozen Senate on a desktop GPU.
+   * On screen, as the IntersectionObserver last said. False until its first report (#1173): a first frame drawn out of
+   * sight links every program at once on the main thread, seconds of a frozen page on a desktop GPU.
    */
   private visible = false;
-  /** The programs are being compiled ahead, out of sight (`warm`). */
-  private warming = false;
+  /** Behind a room's page: when the house stops, once its flight has landed (`setBackdrop`). */
+  private stillAt = 0;
   private atlasPainted = false;
   private backdrop = false;
   private focusId: string | null = null;
@@ -477,34 +478,10 @@ export class House {
     this.disposers.push(() => ro.disconnect());
     const io = new IntersectionObserver((es) => {
       this.visible = es.some((e) => e.isIntersecting);
-      if (!this.visible) this.warm();
+      this.run();
     });
     io.observe(host);
     this.disposers.push(() => io.disconnect());
-    this.raf = requestAnimationFrame(this.loop);
-  }
-
-  /**
-   * Built out of sight (kept behind another room, #934): compile the programs ahead in idle time without waiting on
-   * them (#1173). compileAsync only starts the links; where the browser links on its own threads
-   * (KHR_parallel_shader_compile) nothing on the page waits at all, and elsewhere the driver links behind the page
-   * long before the Haven is opened. Either way its first frame on screen finds them ready, and the room on screen
-   * never stalls for a hidden house. Once per house.
-   */
-  private warm() {
-    if (this.warming) return;
-    this.warming = true;
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    const idle = (fn: () => void) => (w.requestIdleCallback ? w.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200));
-    // The glyphs, then the programs, each in idle time of its own.
-    idle(() => {
-      if (this.gone || this.visible) return;
-      this.paintAtlas();
-      idle(() => {
-        if (this.gone || this.visible) return;
-        void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
-      });
-    });
   }
 
   /** The nanites' glyph atlas, painted once, before the first draw that samples it. */
@@ -1552,6 +1529,9 @@ export class House {
     } else if (this.tween?.intro) this.retarget();
     else if (this.focusId) this.cam = this.roomView(this.focusId) ?? this.cam;
     this.apply();
+    // A resized canvas is blank until it is drawn again, even while the house is stopped.
+    this.dirty = true;
+    this.run();
   }
 
   /* ── pointer: drag to orbit, wheel or pinch to zoom, tap a room ── */
@@ -1728,12 +1708,29 @@ export class House {
     this.apply();
   }
 
-  /** While the room's content is open over the house: no input, and a slow drift. */
+  /** While a room's content is open over the house: no input, and, once settled, no drawing either. */
   setBackdrop(on: boolean) {
     this.backdrop = on;
     this.renderer.domElement.style.pointerEvents = on ? "none" : "";
     this.thr.style.visibility = on ? "hidden" : "";
+    this.stillAt = performance.now() + STILL_MS;
     this.dirty = true;
+    this.run();
+  }
+
+  /** Start drawing again, if there is anything to draw for. */
+  private run() {
+    if (this.raf || this.gone || !this.awake(performance.now())) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /**
+   * Whether the house has frames to draw. Off screen it has none; behind a room's page, none once its flight in has
+   * landed and settled: the page in front gets the whole machine, over the house's last frame.
+   */
+  private awake(now: number): boolean {
+    return this.visible && (!this.backdrop || this.tween !== null || this.dirty || now < this.stillAt);
   }
 
   /** The strip's box changed: fit the default view round it again (#680). */
@@ -1796,11 +1793,15 @@ export class House {
   }
 
   private loop = (now: number) => {
+    this.raf = 0;
+    // The observer reports a frame or two late: a page just hidden (display: none) is caught here, before it draws.
+    if (!(this.host.checkVisibility?.() ?? true)) this.visible = false;
+    if (this.gone || !this.awake(now)) return;
     this.raf = requestAnimationFrame(this.loop);
     this.guard.frame(now);
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
-    if (!this.visible || document.visibilityState === "hidden") return;
+    if (document.visibilityState === "hidden") return;
     if (this.tween && this.tween.t0 < 0) {
       // The fly-up's clock starts once the first frame is drawn (the shaders compile on it), after a short hold.
       if (!this.dirty) this.tween.t0 = now + RISE_HOLD_MS;
@@ -2047,8 +2048,10 @@ export function hullHits(h: [number, number][], b: [number, number, number, numb
 /** For the page: can this browser draw it at all? */
 export function canDraw3D(): boolean {
   try {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = document.createElement("canvas").getContext("webgl2");
+    // Let go at once: a browser allows a page only so many contexts, and each holds memory until it is collected.
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
   } catch {
     return false;
   }

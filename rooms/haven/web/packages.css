@@ -9,7 +9,6 @@
 }
 [data-room="haven"] .hv-sheet.is-packages::before,
 [data-room="haven"] .hv-sheet.is-packages .hv-sheet-sig,
-[data-room="haven"] .hv-sheet.is-packages .hv-sheetBar,
 [data-room="haven"] .hv-sheet.is-packages .hv-eyb,
 [data-room="haven"] .hv-sheet.is-packages .hv-sheetHead {
   display: none;

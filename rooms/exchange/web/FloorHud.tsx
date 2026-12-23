@@ -2,20 +2,18 @@ import { useMemo } from "react";
 import { biggestMoves, floorWord } from "../data/floor.ts";
 import { labels } from "../data/hall.ts";
 import { money, moveTone, pct, type PmBoard, type PmStatus } from "../data/polymarket.ts";
-import { readLine, Rows } from "./MarketView.tsx";
+import { readLine } from "./MarketView.tsx";
 
 /**
- * The floor's words: how the day stands, how to read the columns, and the three stories moving most today, each opening
- * in the World view. The markets on the floor say themselves on their own columns, so they aren't listed here.
+ * The floor's words: how the day stands, and how to read the columns. The markets on the floor say themselves on their
+ * own columns, so they aren't listed here; the news starts right under the hall.
  */
-export function FloorHud({ board, status, standing, now, onWorld }: { board: PmBoard | null; status: PmStatus; standing: ReadonlySet<string>; now: number; onWorld: (id: string) => void }) {
+export function FloorHud({ board, status, standing, now }: { board: PmBoard | null; status: PmStatus; standing: ReadonlySet<string>; now: number }) {
   const word = floorWord(board);
-  const moves = useMemo(() => biggestMoves(board?.world ?? []).filter((m) => !standing.has(m.id)).slice(0, 3), [board, standing]);
   const lead = useMemo(() => biggestMoves((board?.top ?? []).filter((m) => standing.has(m.id)))[0] ?? null, [board, standing]);
   const traded = (board?.top ?? []).reduce((x, m) => x + m.volume24h, 0);
   return (
     <div className="xc-hud">
-      <div className="xc-hud-head">
         <p className="xc-eyb" data-state={board?.stale ? "stale" : status}>
           <i aria-hidden="true" />
           {readLine(status, board, now)}
@@ -42,13 +40,6 @@ export function FloorHud({ board, status, standing, now, onWorld }: { board: PmB
             </span>
           </p>
         )}
-      </div>
-      {moves.length > 0 && (
-        <section className="xc-hud-foot" aria-label="Moving the world">
-          <h2 className="xc-h3">Moving the world</h2>
-          <Rows markets={moves} onPick={onWorld} />
-        </section>
-      )}
     </div>
   );
 }

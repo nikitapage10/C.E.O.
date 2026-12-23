@@ -1,12 +1,13 @@
 import { useState } from "react";
+import { useHide } from "@ceo/engine/web/hide.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
-import { nowPrice, returnPct, waterline } from "../data/floor.ts";
+import { bookShares, nowPrice, returnPct, waterline } from "../data/floor.ts";
 import { cents, contracts, pnlTone, signedPct, signedUsd, usd, type PmPosition, type PmPositions, type PmTrade, type PosStatus } from "../data/positions.ts";
 
 /**
- * Nikita's own Polymarket US positions (#253), the Exchange's My book view: what the book is worth and how it is doing,
- * every open position as a row that opens for its price, size and cost, then the latest trades and settlements. In the
- * hall beside it each position stands as a column filled to its share of the book.
+ * Nikita's own Polymarket US positions (#253), the Exchange's My book: what the book is worth and how it is doing,
+ * every open position as a row with a bar for its share of the book, which opens for its price, size and cost, then the
+ * latest trades and settlements.
  * Read-only. The server answers only a signed-in Desk; every dollar figure, size, price and P&L is wrapped in <Private>
  * so Hide mode (#251) veils it. Signed out, the book says where it is and nothing else. Every word in it came from
  * Polymarket, so it is drawn as text only.
@@ -18,7 +19,8 @@ const FILLS = 5;
 
 type Live = Extract<PmPositions, { state: "live" }>;
 
-function Row({ p, open, onToggle }: { p: PmPosition; open: boolean; onToggle: () => void }) {
+function Row({ p, share, open, onToggle }: { p: PmPosition; share: number; open: boolean; onToggle: () => void }) {
+  const hide = useHide((s) => s.on);
   const tone = pnlTone(p.pnl);
   const facts: [string, string][] = [
     ["Paid", cents(p.avgPrice)],
@@ -48,6 +50,7 @@ function Row({ p, open, onToggle }: { p: PmPosition; open: boolean; onToggle: ()
             </Private>
           </small>
         </span>
+        {!hide && !p.expired && <i className="xc-share" aria-hidden="true" style={{ "--share": Math.max(0.01, share).toFixed(3) } as React.CSSProperties} />}
       </button>
       {open && (
         <div className="xc-pos-more">
@@ -74,6 +77,12 @@ function Row({ p, open, onToggle }: { p: PmPosition; open: boolean; onToggle: ()
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
+/** The one line the book opens with: how many are open, never what they are worth. */
+export function bookSays(status: PosStatus, data: Live | null): string {
+  if (status === "live" && data) return data.totals.open ? `${data.totals.open} open ${data.totals.open === 1 ? "position" : "positions"}.` : "Nothing open.";
+  return status === "signed-out" ? "Sign in to see it." : status === "idle" ? "Reading your positions." : "Not on screen yet.";
+}
+
 /** The activity by market, newest first: each market once, with everything that happened in it. */
 export function byMarket(ts: readonly PmTrade[]): { market: string; rows: PmTrade[] }[] {
   const out = new Map<string, PmTrade[]>();
@@ -86,7 +95,7 @@ function Fills({ ts }: { ts: PmTrade[] }) {
   const groups = byMarket(ts);
   return (
     <section aria-label="Latest trades and settlements">
-      <h2 className="xc-h3">Latest</h2>
+      <h3 className="xc-h3">Latest</h3>
       <ol className="xc-fills">
         {(all ? groups : groups.slice(0, FILLS)).map(({ market, rows }) => {
           const done = rows.find((t) => t.kind === "settled");
@@ -126,22 +135,17 @@ function Book({ data, sel, onSel }: { data: Live; sel: string | null; onSel: (id
   const tone = pnlTone(totals.pnl);
   const pct = totals.cost > 0 ? (totals.pnl / Math.abs(totals.cost)) * 100 : null;
   const w = waterline(positions);
+  const share = bookShares(positions);
   const shown = positions.map((p, i) => ({ p, id: `hold-${i}` })).filter(({ id }, i) => all || i < FIRST || id === sel);
   if (!positions.length)
     return (
       <>
-        <h1 className="xc-h1 desk__title">
-          Nothing <em>open</em>.
-        </h1>
-        <p className="xc-lead">When you hold a position on Polymarket US, it stands in the hall, filled to its share of your book.</p>
+        <p className="xc-lead">When you hold a position on Polymarket US, it stands here with its share of your book.</p>
         {data.activity.length > 0 && <Fills ts={data.activity} />}
       </>
     );
   return (
     <>
-      <h1 className="xc-h1 desk__title">
-        <em>{totals.open}</em> open {totals.open === 1 ? "position" : "positions"}.
-      </h1>
       <div className="xc-fig">
         <strong>
           <Private label="value hidden">{usd(totals.value)}</Private>
@@ -156,11 +160,11 @@ function Book({ data, sel, onSel }: { data: Live; sel: string | null; onSel: (id
         </p>
       </div>
       <p className="xc-lead">
-        {w.above} ahead, {w.under} behind{w.flat ? `, ${w.flat} even` : ""}. Each column fills to its share of the book.
+        {w.above} ahead, {w.under} behind{w.flat ? `, ${w.flat} even` : ""}. Each bar is its share of the book.
       </p>
       <ol className="xc-poss" aria-label="Positions, largest first">
         {shown.map(({ p, id }) => (
-          <Row key={id} p={p} open={sel === id} onToggle={() => onSel(sel === id ? null : id)} />
+          <Row key={id} p={p} share={share.get(p) ?? 0} open={sel === id} onToggle={() => onSel(sel === id ? null : id)} />
         ))}
       </ol>
       {positions.length > FIRST && (
@@ -182,7 +186,7 @@ function Vault({ status, reason, onSignIn }: { status: PosStatus; reason: "no-ke
         ? "The Polymarket US key is set but can't be read. Check POLYMARKET_US_KEY_ID and POLYMARKET_US_SECRET_KEY in the Function App."
         : "Waiting for your Polymarket US key. Once it's in the Function App's settings, your positions show here, read-only."
       : status === "signed-out"
-        ? "It sits behind the Desk's passkey. Sign in and your open positions stand in the hall."
+        ? "It sits behind the Desk's passkey. Sign in and your open positions stand here."
         : status === "off"
           ? "Positions need the Desk's sign-in, which isn't connected here."
           : status === "failed"
@@ -190,9 +194,6 @@ function Vault({ status, reason, onSignIn }: { status: PosStatus; reason: "no-ke
             : "Reading your positions…";
   return (
     <div data-state={status}>
-      <h1 className="xc-h1 desk__title">
-        Your <em>book</em>.
-      </h1>
       <p className="xc-lead">{said}</p>
       {status === "signed-out" && (
         <button type="button" className="xc-btn" onClick={onSignIn}>

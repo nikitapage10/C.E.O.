@@ -1,0 +1,106 @@
+/*
+ * A one-page room's parts (RoomPart.tsx): two columns under the scene on a computer, one list of rows that open in place
+ * on a phone. The room sets the colours (--rc its accent, --rp-ink, --rp-mute, --rp-line, --rp-disp, --rp-sans).
+ */
+.desk .rp-page {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 clamp(48px, 6vw, 112px);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 40px clamp(24px, 3vw, 56px) 140px;
+}
+.desk .rp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 76px;
+  min-width: 0;
+}
+.desk .rp {
+  min-width: 0;
+  scroll-margin-top: 88px;
+}
+.desk .rp .rp-head {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font: inherit;
+}
+.desk .rp-label {
+  font: 500 15px/1.2 var(--rp-sans);
+  color: var(--rc);
+}
+.desk .rp-says {
+  font: 500 clamp(28px, 2.5vw, 38px) / 1.08 var(--rp-disp);
+  letter-spacing: -0.015em;
+  color: var(--rp-ink);
+  text-wrap: balance;
+}
+.desk .rp-body {
+  margin-top: 18px;
+}
+
+@media (max-width: 760px) {
+  .desk .rp-page {
+    display: flex;
+    flex-direction: column;
+    padding: 0 18px 32px;
+  }
+  .desk .rp-col {
+    display: contents;
+  }
+  .desk .rp {
+    border-top: 1px solid var(--rp-line);
+    scroll-margin-top: calc(var(--ph-top) + 4px);
+  }
+  .desk .rp .rp-head button {
+    position: relative;
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    min-height: 68px;
+    padding: 13px 34px 13px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    align-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .desk .rp-label {
+    font-size: 14px;
+  }
+  .desk .rp-says {
+    font: 400 17px/1.3 var(--rp-sans);
+    letter-spacing: 0;
+  }
+  .desk .rp-head svg {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    margin-top: -8px;
+    color: var(--rp-mute);
+    transition: transform 0.3s;
+  }
+  .desk .rp[data-open] .rp-head svg {
+    transform: rotate(180deg);
+  }
+  .desk .rp-body {
+    margin-top: 4px;
+    padding-bottom: 34px;
+    animation: rp-open 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  @keyframes rp-open {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk .rp * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

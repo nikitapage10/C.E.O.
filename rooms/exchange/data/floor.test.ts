@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { biggestMoves, floorWord, nowPrice, returnPct, tapeItems, waterline } from "./floor.ts";
+import { biggestMoves, bookShares, floorWord, nowPrice, returnPct, tapeItems, waterline } from "./floor.ts";
 import type { PmMarket, PmWorld } from "./polymarket.ts";
 
 const M = (id: string, prob: number, change24h: number | null, volume24h = 1e6): PmMarket => ({ id, question: `Will thing ${id} happen by December 31, 2026?`, outcome: "Yes", prob, change24h, volume24h, volume: volume24h * 10, endDate: null, url: null, closed: false, spark: [] });
@@ -27,5 +27,13 @@ describe("the Exchange's floor (#430)", () => {
     expect(nowPrice({ value: 30, contracts: 40 })).toBe(0.75);
     expect(nowPrice({ value: 30, contracts: 0 })).toBeNull();
     expect(waterline([{ pnl: 2 }, { pnl: -1 }, { pnl: 0 }])).toEqual({ above: 1, under: 1, flat: 1 });
+  });
+
+  it("shares the book out among what is still open, by worth", () => {
+    const P = (value: number, expired = false) => ({ value, expired });
+    const [a, b, gone] = [P(30), P(10), P(50, true)];
+    expect([...bookShares([a, b, gone]).values()]).toEqual([0.75, 0.25]);
+    expect([...bookShares([P(0), P(0)]).values()]).toEqual([0.5, 0.5]);
+    expect(bookShares([]).size).toBe(0);
   });
 });

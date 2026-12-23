@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { callConfidence, onBye, openCalls, pts, type GreenBoard, type GreenCall, type GreenPlayer, type GreenSlot } from "../data/league.ts";
-import { Facts, Tag } from "./bits.tsx";
+import { Facts, Fold, Tag } from "./bits.tsx";
 import { fpPts, lineups, manId, type Man } from "./bowlView.ts";
 import { Face, Logo } from "./faces.tsx";
 
 /**
- * The lineup: the start-or-sit calls first (FantasyPros decides, Sleeper is the second opinion), then every slot against
- * theirs, a bar each way, and the bench. A row opens to everything the feeds say about both men.
+ * The page's lineup: the start-or-sit calls first (FantasyPros decides, Sleeper is the second opinion), then every slot against
+ * theirs, a bar each way, and the bench folded under them. A row opens to everything the feeds say about both men.
  */
 
 const SURE = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" } as const;
@@ -130,7 +130,6 @@ export function LineupView({ board, sel, onSel }: { board: GreenBoard; sel: stri
   const ups = lineups(board);
   const live = !!board.matchup?.live;
   const calls = openCalls(board);
-  const changes = calls.filter((c) => c.change).length;
   const fp = board.sources.calls === "fp";
   const rows = Array.from({ length: Math.max(ups.mine.length, ups.theirs.length) }, (_, i) => ({ me: ups.mine[i] ?? null, them: ups.theirs[i] ?? null }));
   const n = (x: Man | null) => (x ? (live ? x.pts : x.tok.proj) : 0);
@@ -140,17 +139,6 @@ export function LineupView({ board, sel, onSel }: { board: GreenBoard; sel: stri
   const bench = [...board.roster.bench, ...board.roster.reserve];
   return (
     <>
-      <h1 className="gd-h1 desk__title">
-        {changes ? (
-          <>
-            <em>{changes === 1 ? "One change" : `${changes} changes`}</em> to make.
-          </>
-        ) : (
-          <>
-            Your lineup's <em>set.</em>
-          </>
-        )}
-      </h1>
       <p className="gd-lead">
         {fp ? "FantasyPros makes the call, Sleeper gives the second opinion." : "FantasyPros has nothing for this week yet, so these calls go on form."}
         {calls.length ? "" : board.calls?.length ? " The close calls have kicked off." : " No close calls this week."}
@@ -162,7 +150,7 @@ export function LineupView({ board, sel, onSel }: { board: GreenBoard; sel: stri
           ))}
         </ol>
       )}
-      <h2 className="gd-h2">{ups.theirs.length ? "Slot by slot" : "Starters"}</h2>
+      <h3 className="gd-h3">{ups.theirs.length ? "Slot by slot" : "Starters"}</h3>
       <p className="gd-heads" aria-hidden="true">
         <span>{board.me.team}</span>
         <span>{board.matchup?.them?.team ?? ""}</span>
@@ -175,14 +163,13 @@ export function LineupView({ board, sel, onSel }: { board: GreenBoard; sel: stri
         })}
       </ol>
       {bench.length > 0 && (
-        <>
-          <h2 className="gd-h2">Bench</h2>
+        <Fold title="Bench" note={`${bench.length} players`}>
           <ul className="gd-bench">
             {bench.map((p) => (
               <BenchRow key={p.id} p={p} week={board.week} />
             ))}
           </ul>
-        </>
+        </Fold>
       )}
     </>
   );

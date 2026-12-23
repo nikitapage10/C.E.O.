@@ -4,7 +4,8 @@ import { WinBar } from "./bits.tsx";
 
 /**
  * This week's game, set over the stadium's near corner: the one line that matters, the score, and what there is to do
- * about it. Nothing else is on the first screen; each line under "This week" opens the view that explains it.
+ * about it. Each line under "This week" goes to the part of the page that explains it; on a phone the parts themselves
+ * start right under the field and say the same, so the lines are left out there.
  */
 
 /** The week in one line, from the board's own win chance. In the playoffs (more weeks than games) there is no record to grow. */

@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
-import { Private } from "@ceo/engine/web/Private.tsx";
 import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import type { HallView } from "../data/hall.ts";
 import type { Frame, Hall as Scene } from "./hallScene.ts";
 
 /**
- * The Exchange's stage (#823): the hall in 3D (hallScene.ts, lazy loaded with three.js) filling the screen under the
- * bar, and over it what the page lays there (the floor's words, or the open view) as children. Every column carries its
+ * The Exchange's stage (#823): the hall in 3D (hallScene.ts, lazy loaded with three.js) filling the top of the page,
+ * with the floor's words, or the market opened from a column, beside the columns as children. Every column carries its
  * figure and its name as a tag you can press; the scene is told which part of the stage is free, so the columns always
  * stand clear of the words. Until the 3D is up, and without WebGL, the same tags stand as a plain row of filled bars,
- * so the floor is whole and usable at once. A position's name, side and share are private, for Hide.
+ * so the floor is whole and usable at once.
  */
 
 type GL = "idle" | "loading" | "on" | "off";
@@ -19,14 +18,12 @@ export const isPhone = () => typeof window !== "undefined" && typeof window.matc
 /** Room over the columns for their tags, and under them for the bar and their reflections. */
 const TAGS = 112;
 const PHONE_TAGS = 114;
-/** On a phone's open view only the figures ride the columns: the open market is named right under them. */
-const PHONE_FIGURES = 46;
 
 export interface HallProps {
   view: HallView;
   /** The column open in the page, kept lit. */
   sel: string | null;
-  /** Which of the page's views is on, so the free part of the stage is measured again when it changes. */
+  /** What stands beside the columns, so the free part of the stage is measured again when it changes. */
   at: string;
   label: string;
   onPick: (id: string) => void;
@@ -46,7 +43,7 @@ export function Hall({ view, sel, at, label, onPick, children }: HallProps) {
   const [gl, setGl] = useState<GL>("idle");
   useSceneReady(gl === "on" || gl === "off");
 
-  // ---- the free part of the stage: beside the words or the sheet; on a phone, between the words and the list ----
+  // ---- the free part of the stage: beside the words; on a phone, under them ----
   const frame = useRef<Frame>({ left: 40, right: 40, top: TAGS, bottom: 120 });
   useEffect(() => {
     const el = stage.current;
@@ -54,30 +51,18 @@ export function Hall({ view, sel, at, label, onPick, children }: HallProps) {
     const measure = () => {
       const box = host.current!.getBoundingClientRect();
       const words = el.querySelector(".xc-hud");
-      const sheet = el.querySelector(".xc-sheet");
       if (isPhone()) {
-        const head = el.querySelector(".xc-hud-head");
-        const foot = el.querySelector(".xc-hud-foot");
-        // The words scroll with the page and the hall stands still, so they are measured from the page's own top.
-        const top = el.getBoundingClientRect().top;
-        const from = head ? head.getBoundingClientRect().bottom - top : 0;
-        const to = foot ? foot.getBoundingClientRect().top - top : 224;
-        frame.current = { left: 8, right: 8, top: head ? from + PHONE_TAGS : PHONE_FIGURES, bottom: Math.max(0, box.height - to + 42) };
+        frame.current = { left: 8, right: 8, top: (words ? words.getBoundingClientRect().bottom - box.top : 0) + PHONE_TAGS, bottom: 26 };
         return;
       }
-      frame.current = {
-        left: words ? words.getBoundingClientRect().right - box.left + 48 : 24,
-        right: sheet ? box.right - sheet.getBoundingClientRect().left + 24 : 32,
-        top: TAGS + 44,
-        bottom: 158,
-      };
+      frame.current = { left: words ? words.getBoundingClientRect().right - box.left + 48 : 24, right: 32, top: TAGS + 44, bottom: 74 };
     };
-    // The sheet slides in; its place is what it settles to.
+    // The words ease in; their place is what they settle to.
     const settled = window.setTimeout(measure, 700);
     measure();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     ro?.observe(el);
-    for (const x of el.querySelectorAll(".xc-hud, .xc-hud-head, .xc-hud-foot")) ro?.observe(x);
+    for (const x of el.querySelectorAll(".xc-hud")) ro?.observe(x);
     return () => {
       window.clearTimeout(settled);
       ro?.disconnect();
@@ -161,21 +146,14 @@ export function Hall({ view, sel, at, label, onPick, children }: HallProps) {
           const on = { ref: ref(c.id), className: "xc-tag", "data-tone": c.tone, "data-on": hot === c.id || sel === c.id || undefined, style: { "--fill": c.fill } as React.CSSProperties, onClick: () => onPick(c.id), onMouseEnter: () => setHot(c.id), onMouseLeave: () => setHot(null), onFocus: () => setHot(c.id), onBlur: () => setHot(null) };
           return (
             <li key={c.id}>
-              {c.side !== undefined ? (
-                <button type="button" {...on}>
-                  <Private as="b">{c.odds}</Private>
-                  <Private label="position hidden">{c.name}</Private>
-                </button>
-              ) : (
-                <button type="button" {...on} title={c.question}>
-                  <b>
-                    {c.odds}
-                    {c.move && <i>{c.move}</i>}
-                  </b>
-                  <span>{c.name}</span>
-                  {c.note && <small>{c.note}</small>}
-                </button>
-              )}
+              <button type="button" {...on} title={c.question} aria-pressed={sel === c.id}>
+                <b>
+                  {c.odds}
+                  {c.move && <i>{c.move}</i>}
+                </b>
+                <span>{c.name}</span>
+                {c.note && <small>{c.note}</small>}
+              </button>
             </li>
           );
         })}

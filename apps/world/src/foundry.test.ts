@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { changeSource, withTrails, MAX_PICTURES, pictureUrl, readPictures, CREW, CREW_ORDER, CREW_RANK, DOCK_CREW, MAX_AT_ONCE, MAX_RUNNING, SPARE_BAYS, assignCrew, rustyHands, shifts, waitingTurn, blueprintCrate, sparesAwake, crewJob, dockJobs, crewFor, crewLoad, modelOf, crewOf, crewWork, lastUpkeep, parseChangelog, recentWork, parseChecks, parseE2e, CHECKS_LINK, parseCrates, shippedToday, shippedThisWeek, plaqueTitle, bellRings, type Change, ideaCounts, openIdeas, type Crate, type GhCommit, type GhIssue, type GhPull, readBody, visibleUpkeep, HAND_COLOUR, paintKeptFoundry, useFoundry } from "./foundry.ts";
+import { changeSource, withTrails, MAX_PICTURES, pictureUrl, readPictures, CREW, CREW_ORDER, CREW_RANK, DOCK_CREW, MAX_AT_ONCE, MAX_RUNNING, SPARE_BAYS, assignCrew, rustyHands, shifts, waitingTurn, blueprintCrate, sparesAwake, crewJob, dockJobs, crewFor, crewLoad, modelOf, crewOf, crewWork, lastUpkeep, parseChangelog, parseLandings, recentWork, parseChecks, parseE2e, CHECKS_LINK, parseCrates, shippedToday, shippedThisWeek, plaqueTitle, bellRings, type Change, ideaCounts, openIdeas, type Crate, type GhCommit, type GhIssue, type GhPull, readBody, visibleUpkeep, HAND_COLOUR, paintKeptFoundry, useFoundry } from "./foundry.ts";
 
 const NOW = Date.parse("2026-10-12T22:00:00Z");
 
@@ -415,6 +415,14 @@ describe("the changelog", () => {
     const now = new Date(2026, 9, 13, 15).getTime();
     const at = (h: number) => ({ key: `${h}`, at: new Date(2026, 9, 13, h).getTime(), title: "", kind: "chat" as const, issue: null, landed: null, by: null, short: "", approval: "none" as const, origin: "chat" as const });
     expect(shippedToday([at(9), at(1), { ...at(0), at: new Date(2026, 9, 12, 23).getTime() }], now)).toBe(2);
+  });
+});
+
+describe("what landed on main (#1372)", () => {
+  it("reads the issues a commit names and the thread that pushed it, and leaves merges and reverts out", () => {
+    const c = (message: string): GhCommit => ({ sha: "abc1234def", html_url: "https://x/c", commit: { message, committer: { date: "2026-12-23T12:00:00Z" } } });
+    const got = parseLandings([c("Shed: painted (#12)\n\nClaude-Session: https://claude.ai/code/session_threadAAAA1"), c("Merge branch 'main' (#13)"), c('Revert "Shed (#12)"'), c("Shed: swept")]);
+    expect(got.map((l) => [l.sha, l.issues, l.thread])).toEqual([["abc1234", [12], "threadAAAA1"], ["abc1234", [], null]]);
   });
 });
 

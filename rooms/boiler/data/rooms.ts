@@ -111,6 +111,7 @@ const JOB_ROOM: Record<string, string> = {
   "deploy-azure.yml": "foundry",
   "desk-pings.yml": "foundry",
   "live-watch.yml": "foundry",
+  "foundry-tidy.yml": "foundry",
   "world-step.yml": "boiler",
   "backup-azure.yml": "boiler",
 };

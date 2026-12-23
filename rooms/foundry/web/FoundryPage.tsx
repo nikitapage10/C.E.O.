@@ -330,7 +330,7 @@ export function FoundryPage({ now }: { now: number }) {
           {phone && here.length === 0 && <p className="fh-small">{connected ? "Nothing here right now." : "Connecting to GitHub…"}</p>}
           {focus === 0 && hall.left.length > 0 && (
             <p className="fh-small">
-              Left open with no word for a week:{" "}
+              Left open, with nobody on it now:{" "}
               {hall.left.map((c, i) => (
                 <a key={c.number} href={c.url} target="_blank" rel="noreferrer">
                   {i ? ", " : ""}#{c.number}

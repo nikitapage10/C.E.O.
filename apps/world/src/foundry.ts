@@ -322,6 +322,8 @@ export interface FoundryData {
   shelved: number;
   /** The newest commit on main (Vercel builds the live site from it), when GitHub listed one. */
   lastCommit?: LastCommit | null;
+  /** What landed on main lately (#1372), so the Foundry's hall knows a job shipped even before its label says so. */
+  landings?: Landing[];
   /** The scheduled jobs' newest runs for the Boiler Room's board (desk/jobs.ts); absent without the Desk's feed. */
   jobs?: GhJob[];
   /** The open pull requests, each with the issue it works on and its checks (#432); absent from an older feed. */
@@ -412,6 +414,25 @@ export function parseLastCommit(commits: GhCommit[]): LastCommit | null {
   const at = Date.parse(c?.commit.committer?.date ?? "");
   if (!c || Number.isNaN(at)) return null;
   return { sha: c.sha.slice(0, 7), url: c.html_url, title: c.commit.message.split("\n")[0]!.trim(), at };
+}
+
+/** One change that landed on main: the issues its message names and the Claude thread that pushed it. */
+export interface Landing {
+  sha: string;
+  url: string;
+  at: number;
+  issues: number[];
+  /** The thread's id, from the commit's Claude-Session line; null when it has none. */
+  thread: string | null;
+}
+
+/** What landed on main lately, newest first. Merge commits and reverts are left out: neither ships a job. */
+export function parseLandings(commits: GhCommit[]): Landing[] {
+  return commits.flatMap((c) => {
+    const at = Date.parse(c.commit.committer?.date ?? ""), said = c.commit.message;
+    if (Number.isNaN(at) || /^(?:Merge |Undo #|Revert ")/.test(said)) return [];
+    return [{ sha: c.sha.slice(0, 7), url: c.html_url, at, issues: [...mentions(said)], thread: /^Claude-Session:.*\/session_([A-Za-z0-9]+)/m.exec(said)?.[1] ?? null }];
+  });
 }
 
 /** The slice of GitHub's issue JSON we read. */
@@ -1036,7 +1057,7 @@ const isFeed = (v: unknown): v is Feed => {
 };
 
 function parseFeed({ issues, runs, pulls, commits, jobs, open, branches, timings }: Feed): FoundryData {
-  return { crates: parseCrates(issues), changelog: parseChangelog(issues, pulls, commits), checks: parseChecks(runs.workflow_runs), shelved: countShelved(issues), lastCommit: parseLastCommit(commits), jobs, prs: parseOpenPrs(open), branches: Array.isArray(branches) ? branches.filter((n): n is number => typeof n === "number") : [], timings: parseTimings(timings) };
+  return { crates: parseCrates(issues), changelog: parseChangelog(issues, pulls, commits), checks: parseChecks(runs.workflow_runs), shelved: countShelved(issues), lastCommit: parseLastCommit(commits), landings: parseLandings(commits), jobs, prs: parseOpenPrs(open), branches: Array.isArray(branches) ? branches.filter((n): n is number => typeof n === "number") : [], timings: parseTimings(timings) };
 }
 
 /** Paint the copy kept on this device, if it is under a day old and well-formed, before the first fetch lands. */

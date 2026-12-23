@@ -1,4 +1,4 @@
-import { openIdeas, type Change, type Crate, type FoundryData, type OpenPr } from "../../../apps/world/src/foundry.ts";
+import { openIdeas, type Change, type Crate, type FoundryData, type Landing, type OpenPr } from "../../../apps/world/src/foundry.ts";
 import type { Trail } from "../../../apps/world/src/usage.ts";
 import type { HallRead, HallThread, LineStep } from "../../../api/_foundry/line.ts";
 import type { Art } from "../web/hall/models.ts";
@@ -17,9 +17,14 @@ export const STATIONS = ["Asked", "Designing", "Building", "Checking", "Live"] a
 export type Station = 0 | 1 | 2 | 3 | 4;
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
-/** Work said to be going on with no word for this long is quiet. */
+/**
+ * Work said to be going on with no word for this long isn't being worked on, whatever its label or its last checklist
+ * says: it leaves the belt, and an issue is listed as left open.
+ */
 export const QUIET_MS = 2 * HOUR;
-/** A job left open with no word for this long leaves the belt; the page counts it as left open. */
+/** Work that landed on main, with nothing said since for this long, has shipped. */
+export const SETTLE_MS = HOUR / 2;
+/** A job asked for, or waiting for Nikita, with no word for this long leaves the belt too. */
 export const LEFT_MS = 7 * DAY;
 /** What the shelf holds: everything live in the last day, and at least the newest nine. */
 export const SHELF = 9;
@@ -53,6 +58,8 @@ export interface Job {
   threadUrl: string | null;
   crate: Crate | null;
   change: Change | null;
+  /** The code on main that shipped it, when no issue's label says so yet. */
+  landed?: Landing;
   /** The last word on it. */
   heard: number;
   /** How many steps were done when, from the thread's own updates. */
@@ -133,6 +140,13 @@ const isChecking = (steps: readonly LineStep[]) => {
   const at = steps.findIndex((s) => s.s === "now");
   return at > 0 && at >= steps.length / 2 && CHECK.test(steps[at]!.t);
 };
+/** Every step is ticked: nothing is being built any more. */
+const allDone = (steps: readonly LineStep[]) => steps.length > 0 && steps.every((s) => s.s === "done");
+/** The thread has nothing more to do, by its own word. */
+const finished = (t: HallThread | null) => !!t && (t.state === "done" || (t.state === "working" && allDone(t.steps)));
+/** Its work is on main and nobody has said a thing since: it shipped, with or without a pull request or a label. */
+const hasShipped = (land: Landing | undefined, t: HallThread | null, now: number): boolean =>
+  !!land && t?.state !== "waiting" && (finished(t) || ((t?.at ?? 0) <= land.at && now - land.at > SETTLE_MS));
 const share = (steps: readonly LineStep[]) => (steps.length ? steps.reduce((s, x) => s + (x.s === "done" ? 1 : x.s === "now" ? 0.5 : 0), 0) / steps.length : 0);
 const urlOf = (id: string) => `https://claude.ai/code/session_${id}`;
 
@@ -142,18 +156,18 @@ export interface Hall {
   jobs: Job[];
   /** Everything live in the last day (the shelf shows the newest nine). */
   live: number;
-  /** Jobs left open with no word for a week, off the belt. */
+  /** Jobs left open that nobody is on, off the belt. */
   left: Crate[];
 }
 
 /** Everything in the hall right now. */
-export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" | "timings">, changelog: readonly Change[], pending: readonly Crate[], trails: readonly Trail[] | null, read: HallRead | null, now: number): Hall {
+export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" | "timings" | "landings">, changelog: readonly Change[], pending: readonly Crate[], trails: readonly Trail[] | null, read: HallRead | null, now: number): Hall {
   const threads = read?.threads ?? [], taken = new Set<string>();
   const threadFor = (issue: number, line: string | undefined) => {
     return threads.find((x) => x.issue === issue) ?? threads.find((x) => !x.issue && sameThread(line, x.title)) ?? null;
   };
   const usage = (t: HallThread | null) => ({ model: t?.model ?? null, usd: t?.usd ?? null, tokens: t?.tokens ?? null, usdAt: t?.usdAt ?? null, threadUrl: t ? urlOf(t.id) : null, log: t?.log ?? [] });
-  const jobs: Job[] = [], left: Crate[] = [];
+  const jobs: Job[] = [], left: Crate[] = [], landings = data.landings ?? [];
 
   /* shipped: the changelog's word, never the checklist's */
   const shipped = changelog.filter((c) => c.issue).sort((a, b) => b.at - a.at);
@@ -161,7 +175,7 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
   for (const c of day.length > SHELF ? day : shipped.slice(0, SHELF)) {
     const t = threadFor(c.issue!.number, c.thread);
     // A thread that shipped this and is on to its next round stands on the belt with its new steps; this keeps none of them.
-    const onward = !!t && t.issue === null && t.state !== "done" && (t.at ?? 0) > c.at, own = onward ? null : t;
+    const onward = !!t && !finished(t) && (t.at ?? 0) > c.at, own = onward ? null : t;
     if (own) taken.add(own.id);
     jobs.push({
       id: `i${c.issue!.number}`, name: nameOf(c), ...lookOf(`${c.title} ${c.short}`, c.kind === "fix"), stage: 4, on: false, needs: null,
@@ -181,13 +195,30 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
     if (c.state === "shipped" || isLive.has(c.number)) continue;
     const l = lane.get(c.number), t = threadFor(c.number, c.thread), steps = t?.steps ?? [];
     if (t) taken.add(t.id);
-    const heard = Math.max(c.updatedAt, t?.at ?? 0), said = t?.state === "working" && now - (t.at ?? 0) < QUIET_MS;
+    const land = landings.find((x) => x.issues.includes(c.number) || (!!t && x.thread === t.id));
+    const heard = Math.max(c.updatedAt, t?.at ?? 0, land?.at ?? 0), said = t?.state === "working" && !finished(t) && now - (t.at ?? 0) < QUIET_MS;
+    const held = c.paused || c.asking || c.state === "ready" || c.state === "stuck" || t?.state === "waiting" || !!l?.pr;
+    if ((l || t) && !held) {
+      if (land && hasShipped(land, t, now)) {
+        jobs.push({
+          id: `i${c.number}`, name: t?.steps.length ? t.title : nameOf(c), ...lookOf(`${c.title} ${c.short ?? ""} ${c.thread ?? ""}`, c.kind === "fix"), stage: 4, on: false, needs: null,
+          steps: t?.steps ?? [], stepsBy: t?.steps.length ? "thread" : null, progress: 1, ...usage(t), model: t?.model ?? c.model ?? null,
+          times: [null, null, assigned.get(c.number) ?? c.createdAt ?? null, null, land.at], issue: { number: c.number, url: c.url }, pr: null, thread: t?.title ?? c.thread ?? "", crate: null, change: null, landed: land, heard: land.at,
+        });
+        continue;
+      }
+      if (l && (finished(t) || now - heard > QUIET_MS)) {
+        left.push(c);
+        continue;
+      }
+    }
     if (now - heard > LEFT_MS && !ideas.has(c.number)) {
       left.push(c);
       continue;
     }
-    // A thread at work on a queued issue is building it: its label is only late.
-    const stage: Station = l ? (isChecking(steps) ? 3 : LANE_STATION[l.stage]) : said || (t && t.state !== "done" && steps.some((s) => s.s !== "todo")) ? (isChecking(steps) ? 3 : 2) : 0;
+    // A thread at work on a queued issue is building it: its label is only late. One gone silent leaves it asked for.
+    const late = isChecking(steps) || allDone(steps);
+    const stage: Station = l ? (late ? 3 : LANE_STATION[l.stage]) : said || (t?.state === "waiting" && steps.some((s) => s.s !== "todo")) ? (late ? 3 : 2) : 0;
     const p = milestones.get(c.number);
     const github: LineStep[] = p ? MILESTONES.map((m, i) => ({ s: i < p.step ? "done" : i === p.step ? "now" : "todo", t: MILESTONE_WORDS[m].replace(/^./, (x) => x.toUpperCase()) })) : [];
     const own = steps.length > 0, words = `${c.title} ${c.short ?? ""} ${c.thread ?? ""}`;
@@ -205,17 +236,28 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
 
   /* threads with no issue: designing while under half their steps are done, then building, then checking */
   for (const t of threads) {
-    if (taken.has(t.id) || t.at === null || t.state === "done" || !t.steps.length) continue;
-    if (now - t.at > LEFT_MS || (t.issue !== null && isLive.has(t.issue))) continue;
+    if (taken.has(t.id) || t.at === null || !t.steps.length || now - t.at > LEFT_MS) continue;
+    const land = landings.find((x) => x.thread === t.id);
+    if (land && hasShipped(land, t, now)) {
+      // Its shipped issues already stand on the shelf; without one, what it pushed does.
+      if (now - land.at < DAY && !jobs.some((j) => j.stage === 4 && (j.thread === t.title || (t.issue !== null && j.issue?.number === t.issue))))
+        jobs.push({
+          id: `t${t.id}`, name: t.title, ...lookOf(t.title), stage: 4, on: false, needs: null, steps: t.steps, stepsBy: "thread", progress: 1, ...usage(t),
+          times: [null, t.started, null, null, land.at], issue: null, pr: null, thread: t.title, crate: null, change: null, landed: land, heard: land.at,
+        });
+      continue;
+    }
+    // Silence isn't work: a thread that stopped sending its steps isn't building anything any more.
+    if (finished(t) || (t.state === "working" && now - Math.max(t.at, land?.at ?? 0) > QUIET_MS)) continue;
     const half = (done: number, of: number) => of > 0 && done >= of / 2;
-    const stage: Station = isChecking(t.steps) ? 3 : half(t.steps.filter((s) => s.s === "done").length, t.steps.length) ? 2 : 1;
+    const stage: Station = isChecking(t.steps) || allDone(t.steps) ? 3 : half(t.steps.filter((s) => s.s === "done").length, t.steps.length) ? 2 : 1;
     const built = stage > 1 ? (t.log.find(([, done, of]) => half(done, of))?.[0] ?? t.at) : null;
     jobs.push({
       id: `t${t.id}`, name: t.title, ...lookOf(t.title), stage, on: t.state === "working" && now - t.at < QUIET_MS, needs: t.state === "waiting" ? "Waiting for you" : null,
       steps: t.steps, stepsBy: "thread", progress: share(t.steps), ...usage(t), times: [null, t.started, built, stage === 3 ? t.at : null, null], issue: null, pr: null, thread: t.title, crate: null, change: null, heard: t.at,
     });
   }
-  return { jobs, live: day.length, left };
+  return { jobs, live: jobs.filter((j) => j.stage === 4 && now - j.heard < DAY).length, left };
 }
 
 /* ── the last day, played again ── */

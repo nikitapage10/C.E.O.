@@ -132,8 +132,14 @@ export function dryHost(live: ToolHost, rec: DryRecord): ToolHost {
     tripAdd: live.tripAdd
       ? async (ask) => {
           note("trip.add");
-          const drive = await live.driveTime?.(ask.from, ask.to).catch(() => null);
-          return { ok: true, text: `Dry run: the trip would be added and watched. ${drive ? `The drive is ${drive.minutes} minutes${drive.live ? " with traffic" : " in usual traffic"}.` : "The drive time could not be looked up: say you don't know it yet."}` };
+          // What the lookups found is recorded by fixed name, so a run shows whether each source answered.
+          const [drive, flight] = await Promise.all([live.driveTime?.(ask.from, ask.to, ask.start).catch(() => null), ask.flight && live.flightStatus ? live.flightStatus(ask.flight, ask.start).catch(() => null) : null]);
+          note(drive ? (drive.live ? "drive.live" : "drive.usual") : "drive.none");
+          if (ask.flight) note(flight?.ok ? "flight.found" : "flight.none");
+          return {
+            ok: true,
+            text: `Dry run: the trip would be added and watched. ${drive ? `The drive is ${drive.minutes} minutes${drive.live ? " with traffic" : " in usual traffic (no live traffic source yet)"}.` : "The drive time isn't known yet: say so."} ${flight?.ok ? flight.text : ask.flight ? "The flight wasn't found yet: say it will be looked for again." : ""}`,
+          };
         }
       : null,
     tripWatch: live.tripWatch ? async () => (note("trip.watch"), { ok: true, text: "Dry run: the trip would be watched, and the calendar kept right as the flight and the traffic change." }) : null,

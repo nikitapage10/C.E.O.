@@ -41,10 +41,12 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
   (Nikita, 2026-12-23): its tank level can't be read, so don't promise it.
-- **The package room** (`/haven/packages`, #1353): the building's mailroom in 3D (deep green, brass, checkered floor); each
-  waiting parcel comes out of its locker with the real barcode on its label. Nikita found the first flat version "boring and
-  lame", so give a new page a real place in 3D, not a card list. On the house it is a block of its own by the Gym
-  (`packageBlock.ts`), added by the drawing, never in the stored plan. **Never say a package is still there without proof:** a
+- **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
+  with black locks, a concrete floor; Kiosk A is the big bank, Kiosk B a small one round the corner, the package room a little
+  room of its own full of parcels. Nikita found a flat card list "boring and lame" and a green and brass mailroom "a little too
+  fancy" (2026-12-23): when a real place exists, ask for or find a photo first and draw that. Each waiting parcel comes out of
+  its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
+  the drawing, never in the stored plan. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
 - **Mobile first:** design every Haven change for the phone too.
 

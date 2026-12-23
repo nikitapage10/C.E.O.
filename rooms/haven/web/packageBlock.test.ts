@@ -42,11 +42,13 @@ describe("the label's barcode", () => {
 
 describe("the lockers", () => {
   const p = (id: string, kiosk: string, box: string | null, size = "M"): SceneParcel => ({ id, kiosk, box, size, code: null, place: "", carrier: "", when: "" });
-  it("puts each boxed parcel behind its own door, on its kiosk's side, and the big ones behind none", () => {
+  it("puts each boxed parcel behind its own door, on its kiosk's bank and never the screen, and the big ones behind none", () => {
     const at = doorsFor([p("a", "A", "14", "L"), p("b", "B", "32"), p("c", "B", "32"), p("d", "A", null)]), slots = slotsOf();
     expect(new Set(at.values()).size).toBe(3);
     expect(at.has("d")).toBe(false);
-    expect(slots[at.get("a")!]!.bank).toBe(0);
-    expect(slots[at.get("b")!]!.bank).toBe(1);
+    expect(slots[at.get("a")!]!.bank).toBe("A");
+    expect(slots[at.get("b")!]!.bank).toBe("B");
+    expect([...at.values()].some((i) => slots[i]!.kiosk)).toBe(false);
+    expect(slots.filter((s) => s.kiosk).map((s) => s.bank)).toEqual(["A", "B"]);
   });
 });

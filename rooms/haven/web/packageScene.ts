@@ -4,18 +4,19 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { barsOf, spaced } from "./barcode.ts";
 
 /**
- * The package room (#1353): the building's mailroom painted one deep green, a bank of lockers either side of the arch
- * into the package room. A locker with something in it stands open with its light on. The chosen parcel comes out of its
- * own locker, up to the glass, and turns in the hand; its shipping label carries the real barcode and code. Picked up,
- * it leaves and the door shuts behind it.
+ * The package lockers (#1353), after the building's own (Nikita, 2026-12-23): gray wood-grain doors with black locks on a
+ * concrete floor. Kiosk A is the big bank along one wall, Kiosk B a small one round the corner, and the package room its
+ * own little room full of parcels. The camera walks to whichever has the chosen one. A locker with something in it stands
+ * open with its light on; the chosen parcel comes out, up to the glass, and turns in the hand; its shipping label carries
+ * the real barcode and code. Picked up, it leaves and the door shuts behind it.
  *
- * The lockers are drawn, not surveyed, so no number is painted on a door; the label says which box it is. Plain three.js, no React. The
- * page (PackagesTab.tsx) owns the words and the controls.
+ * Drawn, not surveyed: no number is painted on a door, and the other parcels in the package room are only dressing, with
+ * no label on them. Plain three.js, no React. The page (PackagesTab.tsx) owns the words and the controls.
  */
 
 export interface SceneParcel {
   id: string;
-  /** "A" is the left bank; any other kiosk the right one. */
+  /** "A" is the big bank; any other kiosk the small one round the corner. */
   kiosk: string;
   /** The box number, or null for the package room. */
   box: string | null;
@@ -35,45 +36,57 @@ export interface SceneInsets {
 }
 
 const COL = 1.02;
-const COLS = 4;
-/** Each bank's columns, bottom to top: door heights by size letter. */
-const STACKS: string[][] = [
-  ["L", "S", "M", "S", "S", "M"],
-  ["XL", "S", "S", "M", "S"],
-  ["M", "M", "S", "L", "S"],
-  ["S", "L", "M", "S", "M"],
-];
+/** Kiosk A's columns and Kiosk B's, bottom to top: door heights by size letter. */
+const STACKS: Record<string, string[][]> = {
+  A: [["L", "M", "S", "M"], ["XL", "M", "M"], ["M", "M", "S", "L"], ["L", "S", "S", "L"], ["M", "L", "M", "S"], ["XL", "S", "L"], ["L", "M", "S", "M"], ["M", "S", "M", "L"]],
+  B: [["L", "M", "S", "M"], ["M", "S", "M", "L"], ["XL", "M", "M"]],
+};
+/** The columns that hold the touch screens. */
+const SCREEN_AT: Record<string, number> = { A: 4, B: 1 };
 const TALL: Record<string, number> = { S: 0.42, M: 0.66, L: 1.02, XL: 1.5 };
-const WALL_H = 3.6;
-const ARCH_W = 2.5;
-const PLINTH = 0.28;
-const GREEN = 0x1d5a48;
+const WALL_H = 3.1;
+const PLINTH = 0.16;
+const TOP = PLINTH + WALL_H;
+const CEIL = 4.5;
+/** Kiosk A runs left from the corner along z = 0; Kiosk B runs back from it along x = SIDE, facing right. */
+const SIDE = 0.34;
+const B_START = -1.1;
+/** The package room's doorway, left of Kiosk A, and how deep the room goes. */
+const ROOM = { x: -11.1, w: 2.3, h: 3.05, d: 2.5 };
+const NIGHT = 0x24272b;
 const FOV = 30;
 
 interface Slot {
-  bank: 0 | 1;
+  bank: "A" | "B";
   size: string;
+  /** The door's middle, on its bank's face, and the way it faces. */
   x: number;
   y: number;
+  z: number;
+  ry: number;
   h: number;
+  /** The bank's touch screen is here, not a door. */
+  kiosk?: boolean;
 }
 
-/** Every door on the wall, from the stacks: left bank first. */
+/** Every door, from the stacks: Kiosk A's, then Kiosk B's. */
 export function slotsOf(): Slot[] {
   const out: Slot[] = [];
-  for (const bank of [0, 1] as const)
-    for (let c = 0; c < COLS; c++) {
-      const stack = STACKS[bank ? COLS - 1 - c : c]!;
-      const total = stack.reduce((s, k) => s + TALL[k]!, 0);
-      const fit = WALL_H / total;
-      const x = bank ? ARCH_W / 2 + COL * (c + 0.5) : -ARCH_W / 2 - COL * (COLS - c - 0.5);
+  for (const bank of ["A", "B"] as const)
+    STACKS[bank]!.forEach((stack, c) => {
+      const fit = WALL_H / stack.reduce((s, k) => s + TALL[k]!, 0);
+      const at = bank === "A" ? { x: -COL * (c + 0.5), z: 0, ry: 0 } : { x: SIDE, z: B_START - COL * (c + 0.5), ry: Math.PI / 2 };
+      const col: Slot[] = [];
       let y = PLINTH;
       for (const size of stack) {
         const h = TALL[size]! * fit;
-        out.push({ bank, size, x, y: y + h / 2, h });
+        col.push({ bank, size, ...at, y: y + h / 2, h });
         y += h;
       }
-    }
+      // The screen sits at chest height.
+      if (c === SCREEN_AT[bank]) col.reduce((a, b) => (Math.abs(b.y - 1.8) < Math.abs(a.y - 1.8) ? b : a)).kiosk = true;
+      out.push(...col);
+    });
   return out;
 }
 
@@ -83,11 +96,12 @@ export function doorsFor(parcels: readonly SceneParcel[], slots = slotsOf()): Ma
   const out = new Map<string, number>();
   for (const p of parcels) {
     if (p.box === null) continue;
-    const bank = p.kiosk === "A" ? 0 : 1;
-    const free = slots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.bank === bank && !taken.has(i));
+    const bank = p.kiosk === "A" ? "A" : "B";
+    const free = slots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.bank === bank && !s.kiosk && !taken.has(i));
     // Eye level first, so an open door is on screen; then by the box's number, so it keeps its place.
-    const same = free.filter(({ s }) => s.size === p.size && s.y > 1 && s.y < 3.2);
-    const from = same.length ? same : free.filter(({ s }) => s.y > 1 && s.y < 3.2);
+    const eye = (s: Slot) => s.y > 0.9 && s.y < 2.9;
+    const same = free.filter(({ s }) => s.size === p.size && eye(s));
+    const from = same.length ? same : free.filter(({ s }) => eye(s));
     const pool = from.length ? from : free;
     if (!pool.length) continue;
     const n = Number(p.box.replace(/\D/g, "")) || 0;
@@ -97,6 +111,9 @@ export function doorsFor(parcels: readonly SceneParcel[], slots = slotsOf()): Ma
   }
   return out;
 }
+
+/** The package room's shelves, low to high; the middle one is where his parcels stand. */
+const SHELVES = [0.62, 1.4, 2.2];
 
 const rand = (seed: number) => () => ((seed = (seed * 16807) % 2147483647), seed / 2147483647);
 
@@ -128,18 +145,43 @@ function kraft(): HTMLCanvasElement {
   return c;
 }
 
-/** The floor: green and cream tiles, worn a little differently each. */
-function tiles(): HTMLCanvasElement {
-  const [c, x] = canvas(512, 512);
+/** Fine streaks one way over a colour: the doors' gray wood grain, and the plywood on the far wall. */
+function grain(base: string, dark: string, light: string, seed: number, knots = 0): HTMLCanvasElement {
+  const [c, x] = canvas(256, 512);
+  const r = rand(seed);
+  x.fillStyle = base;
+  x.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 900; i++) {
+    x.fillStyle = r() < 0.55 ? dark : light;
+    x.globalAlpha = 0.03 + r() * 0.1;
+    x.fillRect(r() * 256, r() * 512 - 120, 0.6 + r() * 1.8, 80 + r() * 380);
+  }
+  for (let i = 0; i < knots; i++) {
+    x.globalAlpha = 0.16;
+    x.fillStyle = dark;
+    x.beginPath();
+    x.ellipse(r() * 256, r() * 512, 10 + r() * 34, 50 + r() * 120, 0, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.globalAlpha = 1;
+  return c;
+}
+
+/** Polished concrete: warm gray, clouded, with a few darker drifts. */
+function concrete(): HTMLCanvasElement {
+  const [c, x] = canvas(1024, 1024);
   const r = rand(17);
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 4; j++) {
-      x.fillStyle = (i + j) % 2 ? `hsl(158,38%,${15 + r() * 3}%)` : `hsl(46,26%,${70 + r() * 5}%)`;
-      x.fillRect(i * 128, j * 128, 128, 128);
-      x.strokeStyle = "rgba(0,0,0,.28)";
-      x.lineWidth = 2;
-      x.strokeRect(i * 128, j * 128, 128, 128);
-    }
+  x.fillStyle = "#a29a90";
+  x.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 260; i++) {
+    const px = r() * 1024, py = r() * 1024, rad = 40 + r() * 170;
+    const g = x.createRadialGradient(px, py, 0, px, py, rad);
+    const tone = r() < 0.5 ? "70,62,54" : "206,198,188";
+    g.addColorStop(0, `rgba(${tone},${0.03 + r() * 0.09})`);
+    g.addColorStop(1, `rgba(${tone},0)`);
+    x.fillStyle = g;
+    x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
   return c;
 }
 
@@ -223,8 +265,10 @@ interface Kept {
   body: THREE.Group;
   label: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   tex: THREE.CanvasTexture;
-  /** Where it stands when it isn't out. */
+  /** Where it stands when it isn't out, the way it faces there, and its door's place on the wall. */
   rest: THREE.Vector3;
+  ry: number;
+  slot: number | null;
   wide: number;
   door: { hinge: THREE.Group; light: THREE.PointLight | null; glow: THREE.MeshStandardMaterial; open: Ease; parts: THREE.Object3D } | null;
   /** 0 on its shelf, 1 in the hand. */
@@ -239,13 +283,12 @@ export class PackageScene {
   private readonly cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
   private readonly slots = slotsOf();
   private readonly doors: THREE.InstancedMesh[] = [];
-  private readonly knobs: THREE.InstancedMesh;
   private readonly env: THREE.Texture;
   private readonly trash: { dispose(): void }[] = [];
-  private readonly mat: Record<"steel" | "frame" | "brass" | "card" | "tape" | "inside" | "cream", THREE.MeshStandardMaterial>;
+  private readonly mat: Record<"door" | "steel" | "frame" | "latch" | "lip" | "card" | "tape" | "inside" | "wall" | "ply" | "screen", THREE.MeshStandardMaterial>;
   private readonly kept = new Map<string, Kept>();
-  private readonly key = new THREE.SpotLight(0xfff0d8, 95, 18, 0.62, 0.7, 1.7);
-  private readonly aisle = new THREE.PointLight(0xffd9a0, 7, 7, 1.6);
+  private readonly key = new THREE.SpotLight(0xffffff, 80, 18, 0.62, 0.7, 1.7);
+  private readonly aisle = new THREE.PointLight(0xf6f8ff, 7, 7, 1.6);
   private pick: string | null = null;
   private hide = false;
   private ins: SceneInsets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -257,9 +300,11 @@ export class PackageScene {
   private slow = 0;
   private shown = true;
   private dead = false;
-  private readonly camX = new Ease(0, 3.2);
-  private readonly camY = new Ease(1.95, 3.2);
-  private readonly camZ = new Ease(10.5, 2.6);
+  /** The camera: what it looks at, how far back, and which way round the corner it stands. */
+  private readonly camX = new Ease(-1.6, 3);
+  private readonly camZ = new Ease(-0.8, 3);
+  private readonly turn = new Ease(0.62, 2.6);
+  private readonly back = new Ease(12, 2.6);
   private readonly look = { x: 0, y: 0 };
   private readonly spin = { yaw: 0, pitch: 0, vy: 0, vp: 0, held: false, x: 0, y: 0, moved: 0, at: 0 };
   private readonly off: (() => void)[] = [];
@@ -278,8 +323,8 @@ export class PackageScene {
     const pm = new THREE.PMREMGenerator(this.gl);
     this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     pm.dispose();
-    this.scene.background = new THREE.Color(0x0d2a22);
-    this.scene.fog = new THREE.Fog(0x0d2a22, 11, 22);
+    this.scene.background = new THREE.Color(NIGHT);
+    this.scene.fog = new THREE.Fog(NIGHT, 11, 22);
     this.scene.environment = this.env;
     this.scene.environmentIntensity = 0.32;
 
@@ -291,15 +336,20 @@ export class PackageScene {
     const board = this.texture(kraft());
     board.wrapS = board.wrapT = THREE.RepeatWrapping;
     this.mat = {
-      steel: S({ color: GREEN, roughness: 0.44, metalness: 0.18 }),
-      frame: S({ color: 0x143f33, roughness: 0.6, metalness: 0.1 }),
-      brass: S({ color: 0xd9a94e, roughness: 0.26, metalness: 1, envMapIntensity: 2.6 }),
+      door: S({ map: this.texture(grain("#7b7874", "#3e3c39", "#a5a19b", 11)), roughness: 0.62, metalness: 0.02 }),
+      steel: S({ color: 0xa4a7a9, roughness: 0.45, metalness: 0.5 }),
+      frame: S({ color: 0x1b1c1e, roughness: 0.7 }),
+      latch: S({ color: 0x17181a, roughness: 0.4, metalness: 0.3 }),
+      lip: S({ color: 0xb9babb, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.8 }),
       card: S({ map: board, bumpMap: board, bumpScale: 0.6, roughness: 0.86 }),
       tape: S({ color: 0xd8b680, roughness: 0.3, transparent: true, opacity: 0.72 }),
-      inside: S({ color: 0xe9d9b8, roughness: 0.8, side: THREE.BackSide }),
-      cream: S({ color: 0xf0e4c8, roughness: 0.7, emissive: 0xffd9a0, emissiveIntensity: 0.12 }),
+      inside: S({ color: 0xc9cdd0, roughness: 0.8, side: THREE.BackSide }),
+      wall: S({ color: 0xd9d1c4, roughness: 0.92 }),
+      ply: S({ map: this.texture(grain("#c2935a", "#8a5a2a", "#e3bd86", 23, 9)), roughness: 0.6 }),
+      screen: S({ color: 0x0b0d10, roughness: 0.18, emissive: 0xbfd6e8, emissiveIntensity: 0.0 }),
     };
-    this.knobs = this.room();
+    this.room();
+    this.closed();
     this.lamps();
     this.bind();
     this.resize();
@@ -327,117 +377,177 @@ export class PackageScene {
     return b;
   }
 
-  /** The room: floor, the two banks, the arch with its shelves, the brass lettering. */
-  private room(): THREE.InstancedMesh {
-    const { steel, frame, brass, cream } = this.mat;
-    const floorTex = this.texture(tiles());
+  /** The place: the floor, Kiosk A on its wall, Kiosk B round the corner, and the package room. */
+  private room() {
+    const { door, steel, frame, latch, lip, wall, ply, screen, card, tape } = this.mat;
+    const floorTex = this.texture(concrete());
     floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-    floorTex.repeat.set(14, 7);
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.28, metalness: 0.05, envMapIntensity: 1.4 });
-    this.trash.push(floorMat);
-    const floor = new THREE.Mesh(this.geo(new THREE.PlaneGeometry(28, 14)), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.z = 6;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    floorTex.repeat.set(4, 4);
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.34, envMapIntensity: 1.1 });
+    const ceilMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c4, roughness: 0.95, emissive: 0xd8d0c4, emissiveIntensity: 0.22 });
+    const panel = new THREE.MeshBasicMaterial({ color: 0xfffdf6 });
+    this.trash.push(floorMat, ceilMat, panel);
+    const flat = (w: number, d: number, m: THREE.Material, x: number, y: number, z: number, up: boolean) => {
+      const f = new THREE.Mesh(this.geo(new THREE.PlaneGeometry(w, d)), m);
+      f.rotation.x = up ? -Math.PI / 2 : Math.PI / 2;
+      f.position.set(x, y, z);
+      f.receiveShadow = up;
+      this.scene.add(f);
+    };
+    flat(44, 44, floorMat, -2, 0, 0, true);
+    flat(44, 44, ceilMat, -2, CEIL, 0, false);
+    for (const [x, z] of [[-3.4, 2.2], [-9, 2.2], [3, -2.6], [3, 2.8]] as const) flat(1.7, 0.85, panel, x, CEIL - 0.02, z, false);
 
-    const bankW = COL * COLS, top = PLINTH + WALL_H, side = ARCH_W / 2 + bankW;
-    // The wall above and beyond the lockers, a deep cornice, and the plinth they stand on.
-    this.box(28, 3, 0.3, frame, 0, top + 1.5, -0.5);
-    for (const s of [-1, 1]) this.box(8, top, 0.3, frame, s * (side + 4.03), top / 2, -0.5);
-    this.box(28, 0.16, 0.5, steel, 0, top + 0.08, 0.06);
-    this.box(28, 0.05, 0.62, brass, 0, top + 0.19, 0.06);
-    for (const s of [-1, 1]) {
-      this.box(bankW + 0.06, PLINTH, 0.86, frame, s * (ARCH_W / 2 + bankW / 2), PLINTH / 2, -0.4);
-      this.box(0.08, top, 0.92, steel, s * (ARCH_W / 2 + 0.01), top / 2, -0.38);
-    }
+    // The walls: A's, cut for the package room's doorway; B's, running back from the corner; plywood at the far end.
+    const L = COL * STACKS.A!.length, x0 = ROOM.x - ROOM.w / 2, x1 = ROOM.x + ROOM.w / 2;
+    this.box(SIDE - 0.62 - x1, CEIL, 0.2, wall, (SIDE - 0.62 + x1) / 2, CEIL / 2, -0.95);
+    this.box(14, CEIL, 0.2, wall, x0 - 7, CEIL / 2, -0.95);
+    this.box(ROOM.w, CEIL - ROOM.h, 0.2, wall, ROOM.x, (CEIL + ROOM.h) / 2, -0.95);
+    this.box(0.2, CEIL, 16, wall, SIDE - 0.72, CEIL / 2, -8.85);
+    this.box(20, CEIL, 0.2, ply, SIDE + 9.3, CEIL / 2, -9.5);
+    for (let i = 0; i < 6; i++) this.box(0.02, CEIL, 0.02, frame, SIDE + 0.8 + i * 1.9, CEIL / 2, -9.39);
 
-    // The closed doors, one instanced mesh a size, with a soft edge; each a hair out of true, as real ones hang.
+    // The banks' bodies: gray grain on the ends, black in the seams, a black kick below.
+    const body = (w: number, x: number, z: number, ry: number) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = ry;
+      this.scene.add(g);
+      this.box(w, WALL_H, 0.8, frame, 0, PLINTH + WALL_H / 2, -0.45, g);
+      this.box(w - 0.08, PLINTH, 0.7, frame, 0, PLINTH / 2, -0.45, g);
+      for (const s of [-1, 1]) this.box(0.05, WALL_H, 0.9, door, s * (w / 2 + 0.025), PLINTH + WALL_H / 2, -0.415, g);
+      this.box(w + 0.1, 0.04, 0.9, door, 0, TOP + 0.02, -0.415, g);
+    };
+    const LB = COL * STACKS.B!.length;
+    body(L, -L / 2, 0, 0);
+    body(LB, SIDE, B_START - LB / 2, Math.PI / 2);
+
+    // The doors, one instanced mesh a height; each a hair out of true and of colour, as real ones hang.
     const r = rand(29);
     const o = new THREE.Object3D();
-    const heights = [...new Set(this.slots.map((s) => s.h.toFixed(4)))];
-    for (const h of heights) {
-      const list = this.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.h.toFixed(4) === h);
-      const m = new THREE.InstancedMesh(this.geo(new RoundedBoxGeometry(COL - 0.045, Number(h) - 0.045, 0.07, 3, 0.022)), steel, list.length);
-      list.forEach(({ s }, k) => {
-        o.position.set(s.x, s.y, (r() - 0.5) * 0.008);
-        o.rotation.set((r() - 0.5) * 0.006, (r() - 0.5) * 0.008, 0);
-        o.updateMatrix();
-        m.setMatrixAt(k, o.matrix);
-        m.setColorAt(k, new THREE.Color().setHSL(0, 0, 0.88 + r() * 0.2));
+    const keep = (m: THREE.InstancedMesh, slots: number[]) => {
+      m.userData.slots = slots;
+      m.userData.home = slots.map((_, k) => {
+        const at = new THREE.Matrix4();
+        m.getMatrixAt(k, at);
+        return at;
       });
-      m.userData.slots = list.map(({ i }) => i);
-      m.castShadow = m.receiveShadow = true;
+      m.receiveShadow = true;
       this.doors.push(m);
       this.scene.add(m);
+    };
+    for (const h of new Set(this.slots.map((s) => s.h.toFixed(4)))) {
+      const list = this.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.h.toFixed(4) === h);
+      const m = new THREE.InstancedMesh(this.geo(new RoundedBoxGeometry(COL - 0.018, Number(h) - 0.018, 0.05, 2, 0.006)), door, list.length);
+      list.forEach(({ s }, k) => {
+        o.position.set(s.x, s.y, s.z);
+        o.rotation.set(0, s.ry + (r() - 0.5) * 0.007, 0);
+        o.updateMatrix();
+        m.setMatrixAt(k, o.matrix);
+        m.setColorAt(k, new THREE.Color().setHSL(0.08, 0.02, 0.86 + r() * 0.16));
+      });
+      m.castShadow = true;
+      keep(m, list.map(({ i }) => i));
     }
-    for (const s of [-1, 1]) this.box(bankW, WALL_H, 0.04, frame, s * (ARCH_W / 2 + bankW / 2), PLINTH + WALL_H / 2, -0.055);
+    // A black lock on every door, with its bright lip.
+    const all = this.slots.map((_, i) => i);
+    const stud = (g: THREE.BufferGeometry, m: THREE.Material, dy: number, out: number) => {
+      const k = new THREE.InstancedMesh(this.geo(g), m, this.slots.length);
+      this.slots.forEach((s, i) => {
+        const side = -(COL / 2 - 0.1);
+        o.position.set(s.x + Math.cos(s.ry) * side + Math.sin(s.ry) * out, s.y + dy, s.z - Math.sin(s.ry) * side + Math.cos(s.ry) * out);
+        o.rotation.set(0, s.ry, 0);
+        o.updateMatrix();
+        k.setMatrixAt(i, o.matrix);
+      });
+      keep(k, all);
+    };
+    stud(new THREE.BoxGeometry(0.07, 0.19, 0.03), latch, 0, 0.035);
+    stud(new THREE.BoxGeometry(0.075, 0.025, 0.055), lip, -0.1, 0.045);
 
-    // A brass latch on every door.
-    const knobGeo = this.geo(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 20).rotateX(Math.PI / 2));
-    const knobs = new THREE.InstancedMesh(knobGeo, brass, this.slots.length);
-    this.slots.forEach((s, i) => {
-      o.position.set(s.x + COL / 2 - 0.13, s.y, 0.05);
-      o.rotation.set(0, 0, 0);
-      o.updateMatrix();
-      knobs.setMatrixAt(i, o.matrix);
-    });
-    this.scene.add(knobs);
-
-    // The package room, through the arch: a warm alcove with three shelves.
-    const D = 1.7;
-    this.box(ARCH_W, top, 0.08, cream, 0, top / 2, -D);
-    for (const s of [-1, 1]) this.box(0.08, top, D, cream, s * (ARCH_W / 2 - 0.03), top / 2, -D / 2 - 0.02);
-    for (const y of [0.72, 1.62, 2.52]) {
-      this.box(ARCH_W - 0.12, 0.06, 0.95, steel, 0, y, -D + 0.52);
-      this.box(ARCH_W - 0.12, 0.02, 0.02, brass, 0, y + 0.025, -D + 1.0);
+    // Each bank's kiosk: a touch screen, a scanner under it.
+    for (const s of this.slots.filter((q) => q.kiosk)) {
+      const g = new THREE.Group();
+      g.position.set(s.x, s.y, s.z);
+      g.rotation.y = s.ry;
+      this.scene.add(g);
+      this.box(COL - 0.018, s.h - 0.018, 0.05, latch, 0, 0, 0, g);
+      this.box(0.66, 0.46, 0.03, screen, 0, 0.04, 0.04, g);
+      const face = new THREE.Mesh(this.geo(new THREE.PlaneGeometry(0.6, 0.4)), this.face());
+      face.position.set(0, 0.04, 0.057);
+      g.add(face);
     }
-    // The arch itself: the wall over the opening, cut to a curve.
-    const cut = new THREE.Shape();
-    const hw = ARCH_W / 2 - 0.04, spring = top - 0.86;
-    cut.moveTo(-hw, spring);
-    cut.absellipse(0, spring, hw, 0.82, Math.PI, 0, true);
-    cut.lineTo(hw, top);
-    cut.lineTo(-hw, top);
-    cut.closePath();
-    const lintel = new THREE.Mesh(this.geo(new THREE.ExtrudeGeometry(cut, { depth: 0.34, bevelEnabled: false, curveSegments: 48 })), steel);
-    lintel.position.z = -0.3;
-    lintel.castShadow = lintel.receiveShadow = true;
-    this.scene.add(lintel);
-    const rim = new THREE.Mesh(this.geo(new THREE.TorusGeometry(1, 0.018, 10, 72, Math.PI)), brass);
-    rim.scale.set(hw, 0.82, 1);
-    rim.position.set(0, spring, 0.06);
-    this.scene.add(rim);
 
-    this.sign("A", -ARCH_W / 2 - bankW / 2, 0.62);
-    this.sign("B", ARCH_W / 2 + bankW / 2, 0.62);
-    this.sign("PACKAGE ROOM", 0, 0.24);
-    return knobs;
+    // The package room, through its doorway: metal shelves and a floor full of other people's parcels.
+    const back = -0.95 - ROOM.d, mid = -0.95 - ROOM.d / 2, W = ROOM.w + 1.1;
+    this.box(W, CEIL, 0.1, wall, ROOM.x, CEIL / 2, back);
+    for (const s of [-1, 1]) this.box(0.1, CEIL, ROOM.d, wall, ROOM.x + (s * W) / 2, CEIL / 2, mid);
+    for (const s of [-1, 1]) this.box(0.08, ROOM.h, 0.28, frame, ROOM.x + s * (ROOM.w / 2 - 0.04), ROOM.h / 2, -0.95);
+    this.box(ROOM.w, 0.08, 0.28, frame, ROOM.x, ROOM.h, -0.95);
+    for (const y of SHELVES) this.box(W - 0.2, 0.04, 0.9, steel, ROOM.x, y, back + 0.55);
+    for (const s of [-1, 1]) for (const z of [0.14, 0.97]) this.box(0.05, 2.75, 0.05, steel, ROOM.x + s * (W / 2 - 0.12), 1.375, back + z);
+    const heap = rand(41);
+    const put = (x: number, y: number, z: number, w: number, h: number, d: number) => {
+      const b = this.box(w, h, d, card, x, y + h / 2, z);
+      b.rotation.y = (heap() - 0.5) * 0.24;
+      this.box(w + 0.004, 0.004, 0.07, tape, x, y + h + 0.001, z).rotation.y = b.rotation.y;
+    };
+    for (const [n, y] of [0, ...SHELVES].entries())
+      for (let x = ROOM.x - W / 2 + 0.3; x < ROOM.x + W / 2 - 0.3; ) {
+        const w = 0.32 + heap() * 0.36, h = 0.2 + heap() * 0.34;
+        // His own shelf, the middle one, keeps its middle free.
+        if (!(n === 2 && x + w > ROOM.x - 1 && x < ROOM.x + 1)) {
+          put(x + w / 2, y + 0.02, back + 0.55, w, h, 0.4 + heap() * 0.2);
+          if (heap() < 0.4 && n !== 1) put(x + w / 2, y + 0.02 + h, back + 0.55, w * 0.7, 0.14 + heap() * 0.1, 0.34);
+        }
+        x += w + 0.05;
+      }
+    for (const [x, z, w, h] of [[-0.85, 1.35, 0.6, 0.5], [-0.8, 1.35, 0.42, 0.3], [0.95, 1.3, 0.5, 0.72], [0.4, 1.45, 0.4, 0.26]] as const) put(ROOM.x + x, x === -0.8 ? 0.5 : 0, back + z, w, h, 0.45);
+
+    this.sign("Kiosk A", -COL * 4.5, TOP + 0.36, -0.84, 0);
+    this.sign("Kiosk B", SIDE - 0.61, TOP + 0.36, B_START - COL * 1.5, Math.PI / 2);
+    this.sign("Package room", ROOM.x, ROOM.h + 0.36, -0.84, 0);
   }
 
-  /** Brass letters over a bank: cut from their own shape and stood off the wall, so they catch the light. */
-  private sign(text: string, x: number, tall: number) {
-    const [c, g] = canvas(1024, 256);
-    g.font = `600 ${text.length > 1 ? 92 : 236}px "Cormorant Garamond", Georgia, serif`;
+  /** The kiosk's screen: a scan box and a line under it, no words to be wrong about. */
+  private face(): THREE.MeshBasicMaterial {
+    const [c, g] = canvas(280, 170);
+    g.fillStyle = "#e9eef2";
+    g.fillRect(0, 0, 280, 170);
+    g.fillStyle = "#3d4a55";
+    for (const [x, w] of [[92, 6], [102, 3], [110, 9], [124, 3], [131, 6], [142, 3], [150, 9], [164, 3], [172, 6], [182, 4]] as const) g.fillRect(x, 40, w, 58);
+    g.fillStyle = "#9aa7b1";
+    g.fillRect(70, 120, 140, 10);
+    const m = new THREE.MeshBasicMaterial({ map: this.texture(c), color: 0xd5dade });
+    this.trash.push(m);
+    return m;
+  }
+
+  /** Plain dark lettering on the wall. */
+  private sign(text: string, x: number, y: number, z: number, ry: number) {
+    const [c, g] = canvas(1024, 160);
+    g.fillStyle = "#fff";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = "#fff";
-    if ("letterSpacing" in g) g.letterSpacing = text.length > 1 ? "14px" : "0px";
-    g.fillText(text, 512, 134);
     const tex = this.texture(c);
-    const h = text.length > 1 ? tall * 2.1 : tall * 1.15;
-    const geo = this.geo(new THREE.PlaneGeometry(h * 4, h));
-    for (let i = 0; i < 4; i++) {
-      const m = new THREE.MeshStandardMaterial({ color: i === 3 ? 0xe9bd63 : 0x7a5520, roughness: 0.32, metalness: 0.85, envMapIntensity: 2.4, alphaMap: tex, alphaTest: 0.5, transparent: false, emissive: 0x6b4512, emissiveIntensity: i === 3 ? 0.5 : 0.1 });
-      this.trash.push(m);
-      const p = new THREE.Mesh(geo, m);
-      p.position.set(x, PLINTH + WALL_H + 0.24 + (text.length > 1 ? 0.24 : 0.36), -0.33 + i * 0.008);
-      this.scene.add(p);
-    }
+    const draw = () => {
+      g.clearRect(0, 0, 1024, 160);
+      g.font = `600 104px ${FACE}`;
+      g.fillText(text, 512, 84);
+      tex.needsUpdate = true;
+    };
+    draw();
+    void document.fonts?.ready.then(() => !this.dead && draw());
+    const m = new THREE.MeshStandardMaterial({ color: 0x33383d, roughness: 0.8, map: tex, transparent: true, depthWrite: false });
+    this.trash.push(m);
+    const p = new THREE.Mesh(this.geo(new THREE.PlaneGeometry(1.92, 0.3)), m);
+    p.position.set(x, y, z);
+    p.rotation.y = ry;
+    this.scene.add(p);
   }
 
   private lamps() {
-    this.scene.add(new THREE.HemisphereLight(0xcfeade, 0x20392f, 0.5));
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6c7176, 0.75));
     this.key.position.set(-2.4, 6.4, 7.2);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(1024, 1024);
@@ -445,10 +555,10 @@ export class PackageScene {
     this.key.shadow.normalBias = 0.02;
     this.key.shadow.radius = 5;
     this.scene.add(this.key, this.key.target);
-    this.aisle.position.set(0, 2.9, -0.55);
+    this.aisle.position.set(ROOM.x, 3.4, -1.9);
     this.scene.add(this.aisle);
-    const fill = new THREE.DirectionalLight(0xbfe3ff, 0.35);
-    fill.position.set(5, 3, 6);
+    const fill = new THREE.DirectionalLight(0xfff4e4, 0.5);
+    fill.position.set(6, 4, 5);
     this.scene.add(fill);
   }
 
@@ -493,11 +603,13 @@ export class PackageScene {
   }
 
   private make(p: SceneParcel, slot: number | undefined, shelf: number): Kept {
-    const { card, tape, steel, brass, inside } = this.mat;
+    const { card, tape, door: skin, latch, lip, inside } = this.mat;
     const s = slot === undefined ? null : this.slots[slot]!;
     const [w, h0, d] = s ? (SIZE[s.size] ?? SIZE.M!) : ROOM_SIZE;
     const h = s ? Math.min(h0, s.h - 0.12) : h0;
     const body = new THREE.Group();
+    // Turned to face the way the camera stands first, tipped after.
+    body.rotation.order = "YXZ";
     const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
       const b = new THREE.Mesh(g, m);
       b.position.set(x, y, z);
@@ -526,58 +638,55 @@ export class PackageScene {
     const rest = new THREE.Vector3();
     if (s) {
       const parts = new THREE.Group();
-      const dw = COL - 0.045, dh = s.h - 0.045;
+      parts.position.set(s.x, s.y, s.z);
+      parts.rotation.y = s.ry;
+      const dw = COL - 0.018, dh = s.h - 0.018;
       const cave = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.78), inside.clone());
-      cave.position.set(s.x, s.y, -0.4);
+      // In front of the bank's own body, whose face is just behind the doors.
+      cave.position.z = -0.38;
       const glow = cave.material as THREE.MeshStandardMaterial;
-      glow.emissive.set(0xffc37a);
+      glow.emissive.set(0xfff0d6);
       const hinge = new THREE.Group();
-      hinge.position.set(s.x - dw / 2, s.y, 0.02);
-      const leaf = new THREE.Mesh(new RoundedBoxGeometry(dw, dh, 0.07, 3, 0.022), steel);
-      leaf.position.x = dw / 2;
+      hinge.position.set(dw / 2, 0, 0);
+      const leaf = new THREE.Mesh(new RoundedBoxGeometry(dw, dh, 0.05, 2, 0.006), skin);
+      leaf.position.x = -dw / 2;
       leaf.castShadow = leaf.receiveShadow = true;
-      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 20).rotateX(Math.PI / 2), brass);
-      knob.position.set(dw - 0.11, 0, 0.05);
-      hinge.add(leaf, knob);
-      const light = [...this.kept.values()].filter((k) => k.door?.light).length < 5 ? new THREE.PointLight(0xffbe74, 0, 2.4, 1.7) : null;
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.19, 0.03), latch);
+      lock.position.set(-dw + 0.09, 0, 0.035);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.055), lip);
+      edge.position.set(-dw + 0.09, -0.1, 0.045);
+      hinge.add(leaf, lock, edge);
+      const light = [...this.kept.values()].filter((k) => k.door?.light).length < 5 ? new THREE.PointLight(0xfff0d6, 0, 2.4, 1.7) : null;
       if (light) {
-        light.position.set(s.x, s.y + dh * 0.3, 0.12);
+        light.position.set(0, dh * 0.3, 0.12);
         parts.add(light);
       }
       parts.add(cave, hinge);
       parts.traverse((m) => (m.userData.id = p.id));
       this.scene.add(parts);
       door = { hinge, light, glow, open: new Ease(0, 5), parts };
-      rest.set(s.x, s.y - dh / 2 + h / 2 + 0.01, -0.36);
+      rest.set(s.x - Math.sin(s.ry) * 0.34, s.y - dh / 2 + h / 2 + 0.01, s.z - Math.cos(s.ry) * 0.34);
     } else {
-      const row = [1.62, 0.72, 2.52][Math.floor(shelf / 2)]!;
-      rest.set(shelf % 2 ? 0.55 : -0.5, row + 0.03 + h / 2, -1.12);
+      // Two abreast on the middle shelf, and more in front of them on the floor.
+      rest.set(ROOM.x + (shelf % 2 ? 0.48 : -0.48), (shelf < 2 ? SHELVES[1]! + 0.02 : 0) + h / 2, -0.95 - ROOM.d + (shelf < 2 ? 0.62 : 1.5 + Math.floor(shelf / 2 - 1) * 0.4));
     }
     body.position.copy(rest);
-    const k: Kept = { p, body, label, tex, rest, wide: w, door, out: new Ease(0, 4.4), leaving: null, born: this.t };
+    body.rotation.y = s?.ry ?? 0;
+    const k: Kept = { p, body, label, tex, rest, ry: s?.ry ?? 0, slot: slot ?? null, wide: w, door, out: new Ease(0, 4.4), leaving: null, born: this.t };
     this.paint(k, this.hide);
     // The label's fonts may still be on their way.
     void document.fonts?.ready.then(() => !this.dead && this.kept.get(p.id) === k && this.paint(k, this.hide));
     return k;
   }
 
-  /** The wall's own doors, less the ones standing open. */
+  /** The wall's own doors and locks, less the ones standing open and the kiosks' screens. */
   private closed() {
-    const open = new Set<string>([...this.kept.values()].filter((k) => k.door).map((k) => `${k.rest.x.toFixed(3)}:${(k.door!.hinge.position.y).toFixed(3)}`));
-    const o = new THREE.Matrix4();
-    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-    const show = (m: THREE.InstancedMesh, i: number, slot: number) => {
-      const s = this.slots[slot]!;
-      m.getMatrixAt(i, o);
-      o.decompose(p, q, sc);
-      const gone = open.has(`${s.x.toFixed(3)}:${s.y.toFixed(3)}`);
-      sc.setScalar(gone ? 0.0001 : 1);
-      if (sc.x < 1) q.identity();
-      m.setMatrixAt(i, o.compose(p, q, sc));
+    const open = new Set([...this.kept.values()].filter((k) => k.door).map((k) => k.slot));
+    const none = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const m of this.doors) {
+      (m.userData.slots as number[]).forEach((slot, i) => m.setMatrixAt(i, this.slots[slot]!.kiosk || open.has(slot) ? none : (m.userData.home as THREE.Matrix4[])[i]!));
       m.instanceMatrix.needsUpdate = true;
-    };
-    for (const m of this.doors) (m.userData.slots as number[]).forEach((slot, i) => show(m, i, slot));
-    this.slots.forEach((_, i) => show(this.knobs, i, i));
+    }
   }
 
   private drop(k: Kept) {
@@ -692,21 +801,29 @@ export class PackageScene {
     const chosen = this.pick ? this.kept.get(this.pick) : undefined;
     const lead = chosen && chosen.leaving === null ? chosen : undefined;
 
-    // The camera leans to the chosen one's side of the room; with nothing waiting it stands back in the aisle.
+    // The camera walks to the chosen one's bank, or the package room's door; with nothing waiting it stands off the corner.
     const { top, right, bottom, left } = this.ins;
     const fw = Math.max(80, this.W - left - right), fh = Math.max(80, this.H - top - bottom);
     const narrow = fw / fh < 0.95;
-    const dist = lead ? (narrow ? 8.6 : 8.2) : narrow ? 11 : 9.6;
-    const px = still ? 0 : this.look.x * 0.28, py = still ? 0 : -this.look.y * 0.12;
-    const cx = this.camX.to(lead ? lead.rest.x * (narrow ? 0.94 : 0.62) : 0, dt, still);
-    const cy = this.camY.to(lead ? 1.95 : 1.9, dt, still);
-    const cz = this.camZ.to(dist, dt, still);
-    this.cam.position.set(cx + px, cy + py, cz);
-    this.cam.lookAt(cx * 0.96, 2.02, -0.4);
+    const px = still ? 0 : this.look.x * 0.03, py = still ? 0 : -this.look.y * 0.12;
+    const slot = lead?.slot != null ? this.slots[lead.slot]! : null;
+    const want = !lead
+      ? { x: -1.1, z: -1.1, turn: 0.66, back: narrow ? 15 : 11.5 }
+      : slot?.bank === "B"
+        ? { x: SIDE, z: B_START - COL * 1.5, turn: Math.PI / 2 - 0.3, back: narrow ? 8.4 : 8 }
+        : slot
+          ? { x: slot.x - (narrow ? 0 : slot.x * 0.12), z: 0, turn: 0.2, back: narrow ? 8.4 : 8 }
+          : { x: ROOM.x, z: -1, turn: 0.1, back: narrow ? 8 : 7.6 };
+    const cx = this.camX.to(want.x, dt, still), cz = this.camZ.to(want.z, dt, still);
+    const yaw = this.turn.to(want.turn, dt, still) + px, dist = this.back.to(want.back, dt, still);
+    this.cam.position.set(cx + Math.sin(yaw) * dist, 1.95 + py, cz + Math.cos(yaw) * dist);
+    this.cam.lookAt(cx, 1.85, cz);
     // The room's middle sits in the part of the page the words leave free.
     this.cam.setViewOffset(this.W, this.H, (right - left) / 2, (bottom - top) / 2, this.W, this.H);
     this.cam.updateMatrixWorld();
-    this.key.target.position.set(cx * 0.8, 1.6, 0);
+    // The main light walks along, up over the left shoulder.
+    this.key.position.set(cx + Math.sin(yaw - 0.36) * 7, 6.2, cz + Math.cos(yaw - 0.36) * 7);
+    this.key.target.position.set(cx, 1.5, cz);
 
     // The hand: turning, coasting, and coming back round to the label.
     const s = this.spin;
@@ -729,6 +846,8 @@ export class PackageScene {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion);
     const hand = this.cam.position.clone().addScaledVector(dir, hold);
     const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(this.cam.quaternion);
+    // A little low in the frame, so the place it came from shows over it.
+    hand.addScaledVector(upv, -0.13 * fh * perPx);
 
     for (const k of [...this.kept.values()]) {
       const age = this.t - k.born;
@@ -737,15 +856,15 @@ export class PackageScene {
       const isOut = k === chosen && (k.leaving !== null || age > wait + 0.5 || still);
       const o = k.leaving !== null ? k.out.x : k.out.to(isOut ? 1 : 0, dt, still);
       const [bw, bh] = [k.wide, k.label.geometry.parameters.height / 0.88];
-      const grow = Math.min((fw * (narrow ? 0.8 : 0.56) * perPx) / bw, (fh * 0.62 * perPx) / bh);
+      const grow = Math.min((fw * (narrow ? 0.7 : 0.5) * perPx) / bw, (fh * 0.5 * perPx) / bh);
       // Out through the door first, then up to the glass.
-      const front = k.rest.clone().setZ(0.75);
+      const front = k.rest.clone().add(new THREE.Vector3(Math.sin(k.ry) * 1.1, 0, Math.cos(k.ry) * 1.1));
       const a = Math.min(1, o * 2.2), b = Math.max(0, (o - 0.3) / 0.7), e = b * b * (3 - 2 * b);
       k.body.position.lerpVectors(k.rest, front, a).lerp(hand, e);
       k.body.scale.setScalar(1 + (grow - 1) * e);
       const bob = still ? 0 : Math.sin(this.t * 1.1) * 0.02 * e;
       k.body.position.y += bob;
-      k.body.rotation.set((0.1 + s.pitch) * e, (s.yaw - 0.16 + (still ? 0 : Math.sin(this.t * 0.7) * 0.05)) * e, 0.012 * e);
+      k.body.rotation.set((0.1 + s.pitch) * e, k.ry * (1 - e) + yaw * e + (s.yaw - 0.16 + (still ? 0 : Math.sin(this.t * 0.7) * 0.05)) * e, 0.012 * e);
       if (k.leaving !== null) {
         // Taken: a small lift, then past the camera with a turn.
         const g = Math.min(1, gone / 0.75), f = g * g * g;
@@ -757,7 +876,7 @@ export class PackageScene {
       if (k.door) {
         const want = k.leaving !== null ? (gone > 0.3 || still ? 0 : 1) : age > wait ? 1 : 0;
         const op = k.door.open.to(want, dt, still);
-        k.door.hinge.rotation.y = -op * 1.95;
+        k.door.hinge.rotation.y = op * 1.95;
         k.door.glow.emissiveIntensity = op * 0.85;
         if (k.door.light) k.door.light.intensity = op * (k === lead ? 5 : 3.4);
       }
@@ -775,7 +894,7 @@ export class PackageScene {
     cancelAnimationFrame(this.raf);
     for (const f of this.off) f();
     for (const k of [...this.kept.values()]) this.drop(k);
-    for (const m of [...this.doors, this.knobs]) m.dispose();
+    for (const m of this.doors) m.dispose();
     for (const t of this.trash) t.dispose();
     this.env.dispose();
     this.key.shadow.dispose();

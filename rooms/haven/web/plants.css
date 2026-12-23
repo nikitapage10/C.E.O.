@@ -85,7 +85,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(270deg, rgba(7, 8, 11, 0.92) 300px, transparent 580px), radial-gradient(560px 420px at 0 0, rgba(7, 8, 11, 0.86), transparent), radial-gradient(560px 220px at 0 100%, rgba(7, 8, 11, 0.85), transparent);
+  background: linear-gradient(270deg, rgba(7, 8, 11, 0.92) 300px, transparent 580px), radial-gradient(520px 400px at 0 0, rgba(7, 8, 11, 0.93), rgba(7, 8, 11, 0.72) 55%, transparent), radial-gradient(560px 190px at 0 100%, rgba(7, 8, 11, 0.93), rgba(7, 8, 11, 0.7) 55%, transparent);
 }
 [data-room="haven"] .pl-root[data-open] .pl-stage::after {
   background: linear-gradient(270deg, rgba(7, 8, 11, 0.95) 390px, transparent 640px);
@@ -568,8 +568,16 @@
 [data-room="haven"] .pl-root[data-phone] .pl-head h2 {
   font-size: 40px;
 }
+/* The two rooms sit beside the name, so the cabinet starts higher and clear of the shade behind the words. */
+[data-room="haven"] .pl-root[data-phone] .pl-head {
+  right: 18px;
+  max-width: none;
+}
 [data-room="haven"] .pl-root[data-phone] .pl-places {
-  margin-top: 2px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  margin-top: 0;
 }
 [data-room="haven"] .pl-root[data-phone] .pl-side {
   left: 0;
@@ -593,14 +601,15 @@
   background: none;
 }
 [data-room="haven"] .pl-root[data-phone]:not([data-open]) .pl-stage::after {
-  background: linear-gradient(rgba(7, 8, 11, 0.9), rgba(7, 8, 11, 0.74) 128px, transparent 240px);
+  background: linear-gradient(rgba(7, 8, 11, 0.88), rgba(7, 8, 11, 0.74) 66px, transparent 128px);
 }
 [data-room="haven"] .pl-root[data-phone] .pl-act {
   flex: 1 1 auto;
 }
 /* Small cabinet: names wrap and the days stay in the list below, so the tags don't run into each other (#1352). */
 [data-room="haven"] .pl-root[data-phone] .pl-tags span {
-  width: 66px;
+  width: min-content;
+  min-width: 66px;
   white-space: normal;
   font-size: 11px;
   line-height: 1.1;

@@ -691,9 +691,12 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
     cam.setViewOffset(size.w, size.h, off.x, off.y, size.w, size.h);
   }
   const ray = new THREE.Raycaster();
-  const pick = (e: PointerEvent): PlantId | null => {
+  const aimRay = (e: PointerEvent) => {
     const b = canvas.getBoundingClientRect(), p = new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
     ray.setFromCamera(p, cam);
+  };
+  const pick = (e: PointerEvent): PlantId | null => {
+    aimRay(e);
     return (ray.intersectObjects(Object.values(P).filter((x) => (set ? x.id === set : roomOf(x.g) === room)).map((x) => x.hit))[0]?.object.userData.id as PlantId | undefined) ?? null;
   };
   let down: { x: number; y: number; yaw: number; pitch: number; moved: boolean } | null = null;
@@ -704,12 +707,12 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
   const offs = [
     on("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, yaw: drag.yaw, pitch: drag.pitch, moved: false }; canvas.setPointerCapture?.(e.pointerId); }),
     on("pointermove", (e) => {
-      if (!down) { if (e.pointerType === "mouse") { near = set ? null : pick(e); canvas.style.cursor = near || (set && pick(e)) ? "pointer" : "grab"; } return; }
+      if (!down) { if (e.pointerType === "mouse") { near = set ? null : pick(e); canvas.style.cursor = near || (set && pick(e)) || onCat(e) ? "pointer" : "grab"; } return; }
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       if (Math.hypot(dx, dy) > 6) down.moved = true;
       if (down.moved) { drag.yaw = clamp(down.yaw - dx * 0.005, -0.95, 0.95); drag.pitch = clamp(down.pitch + dy * 0.003, -0.2, 0.4); }
     }),
-    on("pointerup", (e) => { if (down && !down.moved) { const id = pick(e); hooks.onPick?.(id); } down = null; }),
+    on("pointerup", (e) => { if (down && !down.moved) { if (onCat(e)) { fuss = FUSS; facing = cat!.group.rotation.y; } else hooks.onPick?.(pick(e)); } down = null; }),
     on("pointerleave", () => { near = null; }),
     on("pointercancel", () => { down = null; }),
   ];
@@ -725,13 +728,40 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
     c.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
     rooms.cabinet.add(c.group);
   }).catch(() => undefined);
+  // A tap on him and he leaves off what he was doing, sits up to you for a while, and is pleased about it.
+  const FUSS = 5.5, spot = V(0, 0, 0), love = picture(64, 64, (x) => { x.fillStyle = "#ff7d9c"; x.beginPath(); x.moveTo(32, 56); x.bezierCurveTo(-4, 32, 10, 4, 32, 20); x.bezierCurveTo(54, 4, 68, 32, 32, 56); x.fill(); });
+  const hearts = [0, 1, 2, 3, 4].map(() => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: love, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); h.visible = false; h.renderOrder = 7; rooms.cabinet.add(h); return h; });
+  let fuss = 0, facing = 0, turned = 0;
+  const onCat = (e: PointerEvent) => {
+    if (!cat || set || room !== "cabinet") return false;
+    aimRay(e);
+    return ray.ray.distanceToPoint(cat.group.getWorldPosition(spot).setY(0.12)) < 0.17;
+  };
   function stroll(dt: number, t: number) {
     if (!cat || set || room !== "cabinet") return;
+    if (fuss > 0) {
+      fuss = Math.max(0, fuss - dt);
+      const g = cat.group.position, gone = FUSS - fuss, to = Math.atan2(cam.position.x - g.x, cam.position.z - g.z), y = g.y;
+      turned = 1;
+      facing += Math.atan2(Math.sin(to - facing), Math.cos(to - facing)) * (still ? 1 : 1 - Math.exp(-dt * 6));
+      cat.look(0.3 + 0.15 * Math.sin(t * 1.7), gone > 1.4 && gone < 3.6 ? 0.8 : 0);
+      cat.update({ x: g.x, y: g.z, heading: facing, mode: "sit", speed: 0 }, t, still ? 9 : dt, (x, z) => [x, z], 1);
+      g.y = y;
+      hearts.forEach((h, i) => {
+        const u = (gone - 0.35 - i * 0.55) / 2.1;
+        h.visible = !still && u > 0 && u < 1;
+        h.position.set(g.x + 0.05 * Math.sin(i * 2.4 + u * 5), 0.3 + 0.3 * u, g.z + 0.05);
+        h.scale.setScalar(0.03 + 0.03 * Math.min(1, u * 4));
+        h.material.opacity = Math.min(1, u * 8) * (1 - u) * 1.2;
+      });
+      return;
+    }
     looked += dt;
     // A page that keeps still finds him asleep in his bed.
     const c = rounds(still ? 30 : looked);
     cat.look(c.up, c.paw);
-    cat.update({ x: c.x, y: c.z, heading: c.heading, mode: c.mode, speed: c.speed }, t, still ? 9 : dt, (x, y) => [x, y], 1);
+    turned = Math.max(0, turned - dt / 0.7);
+    cat.update({ x: c.x, y: c.z, heading: c.heading + Math.atan2(Math.sin(facing - c.heading), Math.cos(facing - c.heading)) * turned * turned, mode: c.mode, speed: c.speed }, t, still ? 9 : dt, (x, y) => [x, y], 1);
     if (c.mode === "nap") cat.group.position.y = 0.045;
     // The leaf he is batting at gives a little.
     P.fig.g.rotation.z = Math.sin(t * 17) * 0.012 * c.paw;

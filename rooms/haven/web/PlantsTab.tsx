@@ -125,7 +125,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     const fit = () => {
       const { width: w, height: h } = el.getBoundingClientRect(), small = w <= PHONE, wide = w > 1150;
       setPhone(small);
-      scene.current?.insets(small ? { l: 10, r: 10, t: shut ? 98 : 6, b: h * (shut ? 0.44 : acting ? 0.36 : 0.56) } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
+      scene.current?.insets(small ? { l: 10, r: 10, t: shut ? 86 : 6, b: h * (shut ? 0.44 : acting ? 0.36 : 0.56) } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -201,7 +201,8 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   else if (card) panel = <Card p={card} told={!!tale} at={at} now={now} busy={busy} onBack={() => go(null)} onFill={(day) => fill([card.id], day)} onWait={() => wait(card.id)} journey={load.state === "ready" ? load.journeys[card.id] : undefined} onRepot={(day) => void act({ action: "plant-repot", plant: card.id, ...(day && { day }) }, () => `${PLANTS[card.id].name} has a new pot`)} onEvery={(every) => void act({ action: "plant-every", plant: card.id, every })} />;
   else if (told) panel = <Story a={told} told={!!tale} onBack={() => go(null)} />;
   else
-    panel = [...PLANT_GROUPS.map((g) => {
+    // The room being looked at comes first.
+    panel = [...[...PLANT_GROUPS].sort((a, b) => Number(b === place && b === "office") - Number(a === place && a === "office")).map((g) => {
       const ids = inGroup(g), empty = ids.filter((id) => (daysLeft(by(id)!, at) ?? 1) <= 0);
       return (
         <section className="pl-grp" key={g}>
@@ -454,7 +455,7 @@ function Repot({ p, at, now, busy, onRepot }: { p: PlantState; at: number; now: 
           <b className={time ? "is-due" : undefined}>{time ? "Time to look at the roots." : `Look at the roots from ${monthWord(r.look)}.`}</b> In this pot since about {monthWord(p.potted)}. easyplant says to expect at least 18 months from one, so until about {monthWord(r.due)}, and spring is the best time to move a plant. Go sooner if you see a few of these together:
         </p>
       ) : (
-        <p>Tell me when it went into this pot and I can say when to look at the roots. Any time, look for a few of these together:</p>
+        <p>It rarely needs one before 18 months in the same pot, and spring is the best time. These, a few together, say it does:</p>
       )}
       <ul>
         {POT_SIGNS.map((t) => (

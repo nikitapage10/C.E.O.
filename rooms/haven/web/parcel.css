@@ -23,7 +23,7 @@
 .pk-stage {
   position: relative;
   flex: 1 1 0;
-  min-height: 190px;
+  min-height: 236px;
 }
 .pk-3d {
   position: absolute;
@@ -43,7 +43,7 @@
 .pl {
   --u: min(27vw, 118px);
   position: absolute;
-  inset: 0;
+  inset: 0 0 50px;
   display: grid;
   place-items: center;
   perspective: 900px;

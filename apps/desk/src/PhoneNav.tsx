@@ -101,7 +101,7 @@ function RoomsSheet({ route, room = route, pathname, onClose }: { route: DeskPag
             </svg>
           </button>
         </div>
-        <QuickRow />
+        <QuickRow onPick={onClose} />
         {sections.length > 0 && (
           <nav className="ph-secs" aria-label={`${pageName(room)} tabs`} style={{ ["--rc" as string]: accentOf(room) }}>
             {sections.map((s) => (

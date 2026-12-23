@@ -12,11 +12,13 @@ import { useSyncExternalStore } from "react";
 export const QUICK_IDS = ["packages", "lights", "review"] as const;
 export type QuickId = (typeof QUICK_IDS)[number];
 
+export const isQuick = (id: unknown): id is QuickId => (QUICK_IDS as readonly unknown[]).includes(id);
+
 const KEY = "quick";
 /** The view a history entry's state names, or none: the state is anyone's to write, so it is checked. */
 export function quickIn(state: unknown): QuickId | null {
   const id = state && typeof state === "object" ? (state as Record<string, unknown>)[KEY] : null;
-  return (QUICK_IDS as readonly unknown[]).includes(id) ? (id as QuickId) : null;
+  return isQuick(id) ? id : null;
 }
 
 const listeners = new Set<() => void>();

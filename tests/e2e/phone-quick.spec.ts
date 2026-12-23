@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
 import { startDistServer } from "./dist-server.ts";
+import { stubHome } from "./home.fixture.ts";
 
 /**
  * The phone's quick views (@ceo/desk/quick) on the built site, with the endpoints stubbed in the browser and everything
@@ -38,6 +39,7 @@ async function stub(page: Page, signedIn = true) {
   const cut = (id: string, n: number, title: string) => ({ id, n, title, stages: { render: { status: approved ? "approved" : "ready", versions: [{ v: 2, media: `${BASE}/made-up-cut.mp4`, label: "new ending" }] } } });
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn, until: now + 30 * 60_000, hardUntil: now + 8 * HOUR, device: "Test device", devices: [] } }));
+  await page.route(/\/api\/haven\?view=status$/, (r) => r.fulfill({ json: { kitchen: { open: 5, done: 1 }, todos: 0, lists: [{ id: "kitchen", name: "Groceries", open: 5, done: 1 }], ready: true } }));
   await page.route(`${BASE}/api/haven-packages`, (r) => {
     if (r.request().method() === "POST") {
       const b = r.request().postDataJSON() as { action: string; ids: string[] };
@@ -76,7 +78,7 @@ const shot = async (page: Page, name: string) => {
 };
 /** Opens the menu's quick row, from a page with no scene of its own. */
 async function openRow(page: Page) {
-  await page.goto(`${BASE}/boiler/controls`);
+  await page.goto(`${BASE}/annex`);
   await page.locator(".ph-title").tap();
   const row = page.getByRole("dialog").getByRole("group", { name: "Quick views" });
   await expect(row).toBeVisible();
@@ -91,7 +93,7 @@ test("packages: the count on the tile, the parcel with no 3D, the pass, Got it, 
   const row = await openRow(page);
   await expect(row.getByRole("button", { name: /Packages/ })).toContainText("2 waiting");
   await expect(row.getByRole("button", { name: /Lights/ })).toContainText("2 on");
-  await expect(row.getByRole("button", { name: /Cuts/ })).toContainText("2 to review");
+  await expect(row.getByRole("button", { name: /Cuts/ })).toContainText("2 ready");
   await shot(page, "row");
   await row.getByRole("button", { name: /Packages/ }).tap();
   const sheet = page.getByRole("dialog", { name: "Packages" });
@@ -112,7 +114,26 @@ test("packages: the count on the tile, the parcel with no 3D, the pass, Got it, 
   expect(scenes).toEqual([]);
   await page.goBack();
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(`${BASE}/boiler/controls`);
+  await expect(page).toHaveURL(`${BASE}/annex`);
+});
+
+test("from Home, the menu leads with the quick row, and Groceries goes to his lists", async ({ page }) => {
+  await stubHome(page);
+  await stub(page);
+  await page.goto(`${BASE}/`);
+  await page.locator(".ph-title").tap();
+  const row = page.getByRole("dialog").getByRole("group", { name: "Quick views" });
+  await expect(row.locator(".qk-tile")).toHaveCount(4);
+  await expect(row.getByRole("link", { name: /Groceries/ })).toContainText("5 to get");
+  await expect(row.getByRole("button", { name: /Packages/ })).toContainText("2 waiting");
+  // In sight without a scroll.
+  const at = (await row.boundingBox())!;
+  expect(at.y + at.height).toBeLessThan(760);
+  await shot(page, "home");
+  expect(await wide(page)).toBe(true);
+  await row.getByRole("link", { name: /Groceries/ }).tap();
+  await expect(page).toHaveURL(`${BASE}/home/lists`);
+  await shot(page, "lists");
 });
 
 test("lights: a tap switches one, a scene sets them, and the full page is a link away", async ({ page }) => {
@@ -160,6 +181,8 @@ test("every tap target is at least 44px, and signed out it asks for the passkey 
     await expect(sheet.locator("button:not(.qk-x)").first()).toBeVisible();
     const small = await sheet.locator("button, a, summary, input").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0 && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 43.5).map((e) => e.outerHTML.slice(0, 90)));
     expect(small, name).toEqual([]);
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
   }
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await stub(page, false);

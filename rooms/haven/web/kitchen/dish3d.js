@@ -305,7 +305,7 @@ export function createDish(canvas) {
     let wait = leaving.length ? -0.16 : 0;
     for (const [k, [n, z, args]] of want) if (!layers.has(k)) { const l = make(n, z, args); if (!still) l.t = wait; wait -= 0.14; layers.set(k, l); }
     bowls.forEach((b, i) => { b.userData.to = i < c.bowls ? 1 : 0; });
-    wake();
+    cold = true; wake();
   }
 
   /* steam, only over a finished bowl */
@@ -323,7 +323,7 @@ export function createDish(canvas) {
   function doing(list, tell) {
     told = tell || told; const old = cells; big = -1;
     cells = list.map((specs) => { const key = JSON.stringify(specs), had = old.findIndex((c) => c.key === key && c.g); if (had >= 0) return old.splice(had, 1)[0]; const c = { key, specs }; play(c, 0); return c; });
-    cells.forEach((c, i) => { if (!still && c.t === 0) c.in = -0.12 * i; }); old.forEach((c) => c.g && free(c)); W = 0; wake();
+    cells.forEach((c, i) => { if (!still && c.t === 0) c.in = -0.12 * i; }); old.forEach((c) => c.g && free(c)); W = 0; cold = true; wake();
   }
   const tellAll = () => told?.(cells.map((c) => c.r), big, cells.map((c) => c.k));
   /* Where each scene goes, in pixels from the top left. They overlap like things crowded on a counter, later ones in front. [x, y, size] as shares of the stage. */
@@ -335,12 +335,24 @@ export function createDish(canvas) {
     cells.forEach((c, i) => { if (one) c.r = big < 0 || i === big ? [0, 0, w, h] : null; else { const [x, y, z] = L[i]; c.r = [ox + x * u, oy + y * u, z * u, z * u * 0.86]; } }); tellAll();
   }
 
+  /* The graphics card prepares each new material once, and drawing before it has stops the page. So a picture waits for its materials, and the next one's are prepared while this one plays. */
+  let cold = false, preparing = false, first = null;
+  const prepare = () => { cold = false; preparing = true; const go = () => { preparing = false; wake(); }; gl.compileAsync(scene, cam).then(go, go); };
+  function warm(scenes) {
+    acts ??= createActs(KIT); const g = new T.Group(), was = seed; g.visible = false;
+    for (const spec of scenes.flat()) if (spec) { seed = 77; const a = acts(spec); a.tick(0); g.add(a.g); }
+    seed = was; scene.add(g); const done = () => free({ g });
+    // Before the canvas is on the page, one small drawing nobody sees gets the shadows and the pictures onto the card as well.
+    const once = () => { if (raf < 0 || canvas.isConnected) return; gl.setSize(64, 64, false); W = 0; cam.position.set(0, 4, 4); cam.lookAt(0, 0, 0); g.visible = true; gl.render(scene, cam); };
+    return gl.compileAsync(scene, cam).then(once).then(done, done);
+  }
+
   const inset = { l: 0, t: 0, r: 0, b: 0 };
   let raf = 0, last = 0, W = 0, H = 0;
   function size() { if (!canvas.parentElement) { W = 0; return; } const z = canvas.offsetWidth, y = canvas.offsetHeight; if (!z || !y) return; if (z !== W || y !== H) { W = z; H = y; gl.setSize(W, H, false); layout(); } }
   function frame(now) {
     raf = 0; const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0.016)); last = now; let busy = drag;
-    size(); if (!W) return;
+    size(); if (!W || preparing) return; if (cold) return prepare();
     for (const l of layers.values()) { if (l.t < 1) { l.t = Math.min(1, l.t + dt * 0.95); l.dirty = true; } if (l.dirty) { pose(l); l.dirty = l.t < 1; busy ||= l.dirty; } }
     for (let i = leaving.length; i--;) { const l = leaving[i]; l.t -= dt * 3.2; if (l.t <= 0) { drop(l); leaving.splice(i, 1); } else pose(l); busy = true; }
     let n = 0; bowls.forEach((b, i) => { const u = b.userData; if (u.k !== u.to) { u.k = still ? u.to : u.k + (u.to - u.k) * Math.min(1, dt * 6); if (Math.abs(u.k - u.to) < 0.004) u.k = u.to; busy = true; } b.visible = u.k > 0.01; b.scale.setScalar(Math.max(0.01, lerp(0.6, 1, u.k))); b.position.y = (1 - u.k) * 1.4; b.position.z = SEAT[i][1] - (1 - u.k) * 0.6; n += u.to; });
@@ -362,6 +374,7 @@ export function createDish(canvas) {
       cam.setViewOffset(w, h, -X, -(H - Y - h), W, H); gl.clearDepth();
       gl.render(scene, cam);
     });
+    if (first) { first(); first = null; }
     if (live && !still) busy = true;
     // a slow tablet gets a softer picture instead of a stuttering one
     if (live) { slow = slow * 0.95 + dt * 0.05; if (slow > 0.036 && gl.getPixelRatio() > 1) { gl.setPixelRatio(1); gl.setSize(W, H, false); slow = 0; } }
@@ -377,10 +390,10 @@ export function createDish(canvas) {
   const ro = new ResizeObserver(wake); let seen = null;
   return {
     set, wake, act: doing, focus(i) { big = big === i ? -1 : i; layout(); wake(); }, at(x, y) { let k = -1, m = 1; cells.forEach((c, i) => { if (!c.r) return; const d = Math.hypot((x - c.r[0] - c.r[2] / 2) / c.r[2], (y - c.r[1] - c.r[3] / 2) / c.r[3]) - i * 0.03; if (d < m) { m = d; k = i; } }); return k; },
-    peek(t) { for (const c of cells) { c.t = t; c.in = 1; } cancelAnimationFrame(raf); raf = 0; frame(performance.now()); cancelAnimationFrame(raf); raf = 0; },
-    watch() { cells.forEach((c) => c.g && free(c)); cells = [{ dish: true, specs: [null], k: 0, t: 0, in: 1, key: "" }]; big = -1; if (seen) ro.unobserve(seen); seen = canvas.parentElement; ro.observe(seen); W = 0; wake(); },
+    warm, peek(t) { cold = preparing = false; for (const c of cells) { c.t = t; c.in = 1; } cancelAnimationFrame(raf); raf = 0; frame(performance.now()); cancelAnimationFrame(raf); raf = 0; },
+    watch(drawn) { first = drawn; cells.forEach((c) => c.g && free(c)); cells = [{ dish: true, specs: [null], k: 0, t: 0, in: 1, key: "" }]; big = -1; if (seen) ro.unobserve(seen); seen = canvas.parentElement; ro.observe(seen); W = 0; wake(); },
     insets(l, t, r, b) { Object.assign(inset, { l, t, r, b }); wake(); },
     dispose() { cancelAnimationFrame(raf); raf = -1; ro.disconnect(); cells.forEach((c) => c.g && free(c)); cells = []; for (const l of [...layers.values(), ...leaving]) drop(l); gl.dispose(); gl.forceContextLoss(); },
-    settle() { for (const l of layers.values()) { l.t = 1; l.dirty = true; } while (leaving.length) drop(leaving.pop()); bowls.forEach((b) => (b.userData.k = b.userData.to)); for (const c of cells) { c.d = 0; c.in = 1; } cancelAnimationFrame(raf); raf = 0; frame(performance.now()); },
+    settle() { cold = preparing = false; for (const l of layers.values()) { l.t = 1; l.dirty = true; } while (leaving.length) drop(leaving.pop()); bowls.forEach((b) => (b.userData.k = b.userData.to)); for (const c of cells) { c.d = 0; c.in = 1; } cancelAnimationFrame(raf); raf = 0; frame(performance.now()); },
   };
 }

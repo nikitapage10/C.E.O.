@@ -8,7 +8,7 @@ import { amount, bowlOf, drawn, groupsOf, lines, low, macros, picsOf, say, stand
 import type { Rect } from "./dish3d.js";
 import { hear } from "./hear.ts";
 import { isStill, Plate, useStone } from "./Plate.tsx";
-import { dishStage } from "./stage.ts";
+import { dishStage, scenesOf } from "./stage.ts";
 import { useHandheld } from "./handheld.ts";
 import { placeKey, places, stove } from "./places.ts";
 import { Sheet } from "./Sheet.tsx";
@@ -603,6 +603,8 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
   const box = useRef<HTMLDivElement>(null);
   const photo = useRef<HTMLDivElement>(null);
   const [s3, setS3] = useState<Awaited<ReturnType<typeof dishStage>> | null>(null);
+  /** Its first picture is up. Until then the photo stays, so there's never an empty stone. */
+  const [up, setUp] = useState(false);
   const [tell, setTell] = useState<{ rects: (Rect | null)[]; big: number; ks: number[] }>({ rects: [], big: -1, ks: [] });
   const groups = useMemo(() => groupsOf(r, plan), [r, plan]);
   const g = groups[at - 1];
@@ -636,6 +638,8 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
   useEffect(() => {
     let live = true;
     let canvas: HTMLCanvasElement | null = null;
+    // The plate lands first. The time the canvas took to load counts towards it.
+    const lands = performance.now() + (from?.width && !isStill() ? 560 : 0);
     void dishStage()
       .then((s) => {
         window.setTimeout(
@@ -644,10 +648,10 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
             if (!live || !st) return;
             canvas = s.canvas;
             st.prepend(canvas);
-            s.scene.watch();
+            s.scene.watch(() => live && setUp(true));
             setS3(s);
           },
-          isStill() ? 0 : 560,
+          Math.max(0, lands - performance.now()),
         );
       })
       .catch(() => undefined);
@@ -655,6 +659,8 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
       live = false;
       canvas?.remove();
     };
+    // Only as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -672,6 +678,15 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
     s3?.canvas.setAttribute("aria-label", g ? g.title || `Step ${at}` : r.name);
     s3?.canvas.classList.toggle("off", !bowl && !pics.some((p) => p.plays.some((x) => x.act)));
   }, [s3, g, at, r.name, bowl, pics]);
+
+  // The next step's scenes get ready while he does this one.
+  const next = groups[at];
+  const ahead = next ? JSON.stringify(scenesOf(next)) : "";
+  useEffect(() => {
+    if (!s3 || !up || !ahead) return;
+    const t = window.setTimeout(() => void s3.scene.warm(JSON.parse(ahead) as ReturnType<typeof scenesOf>), 1200);
+    return () => window.clearTimeout(t);
+  }, [s3, up, ahead]);
 
   // Tap a scene to see it alone, and again for all of them.
   useEffect(() => {
@@ -709,7 +724,7 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
   // A dish with no 3D bowl shows its photo, where the scene would put the dish.
   const k = s3 ? pics.findIndex((p, i) => !p.plays[tell.ks[i] ?? 0]?.act) : -1;
   const at3 = k >= 0 ? tell.rects[k] : null;
-  const shown = !s3 || (!bowl && !!at3);
+  const shown = !up || (!bowl && !!at3);
   const size = at3 ? Math.min(at3[2] * 0.76, at3[3] * 0.82) : 0;
   return (
     <div className="kstage" ref={box}>

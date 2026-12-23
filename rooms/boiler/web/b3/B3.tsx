@@ -42,8 +42,9 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
   const base = useGraphCtx();
   const agents = useMemo(() => agentsOf({ ...base, sections }), [base, sections]);
   const signedIn = useDeskAuth((s) => s.auth.status === "in");
+  const [saidWeek, setSaidWeek] = useState(0);
   const [span, setSpan] = useState<UsageSpan>("month");
-  const usage = useTokenomics(span, signedIn);
+  const usage = useTokenomics(span, signedIn, saidWeek);
   const showcase = useShowcase((s) => s.on);
   const setShowcase = useShowcase((s) => s.set);
 
@@ -182,7 +183,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
           ) : page === "controls" ? (
             <ControlsDash sections={sections} links={links} now={now} legacy={inner(page)} />
           ) : page === "tokenomics" ? (
-            <TokenomicsDash usage={usage} span={span} onSpan={setSpan} showcase={showcase} legacy={inner(page)} />
+            <TokenomicsDash usage={usage} span={span} onSpan={setSpan} onSaid={() => setSaidWeek((n) => n + 1)} showcase={showcase} legacy={inner(page)} />
           ) : (
             inner(page)
           )}

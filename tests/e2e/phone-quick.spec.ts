@@ -98,7 +98,7 @@ test("packages: the count on the tile, the parcel with no 3D, the pass, Got it, 
   await row.getByRole("button", { name: /Packages/ }).tap();
   const sheet = page.getByRole("dialog", { name: "Packages" });
   await expect(sheet.getByRole("heading", { name: "2 packages waiting" })).toBeVisible();
-  await expect(sheet.locator(".pl-label")).toContainText("5060 7080");
+  await expect(sheet.locator(".pcl-label")).toContainText("5060 7080");
   await shot(page, "packages");
   await sheet.getByRole("button", { name: "Show at the kiosk" }).tap();
   const pass = page.getByRole("dialog", { name: "Pickup code" });
@@ -123,9 +123,9 @@ test("Home leads with the quick row, its lights panel gone, and Groceries goes t
   await expect(row.locator(".qk-tile")).toHaveCount(4);
   await expect(row.getByRole("link", { name: /Groceries/ })).toContainText("5 to get");
   await expect(row.getByRole("button", { name: /Packages/ })).toContainText("2 waiting");
-  // In sight without a scroll.
+  // In sight without a scroll: whole, above the bar.
   const at = (await row.boundingBox())!;
-  expect(at.y + at.height).toBeLessThan(650);
+  expect(at.y + at.height).toBeLessThanOrEqual((await page.locator(".ph-bar").boundingBox())!.y);
   await expect(page.locator('.hm .pn[data-k="home"]')).toHaveCount(0);
   await shot(page, "home");
   expect(await wide(page)).toBe(true);

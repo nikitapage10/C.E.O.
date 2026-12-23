@@ -86,7 +86,7 @@ export function readItem(v: unknown): ClosetItem | null {
   const added = typeof b.added === "string" && Number.isFinite(Date.parse(b.added)) ? b.added : new Date(0).toISOString();
   return {
     id: b.id,
-    name: plainText(b.name, 60) || "Something to tag",
+    name: plainText(b.name, 60) || "New piece",
     category: isCategory(b.category) ? b.category : "top",
     colors: colorsOf(b.colors),
     warmth: level(b.warmth, 2),

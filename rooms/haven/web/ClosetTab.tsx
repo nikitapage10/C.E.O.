@@ -401,6 +401,7 @@ export function ClosetTab() {
       id: i.id,
       src: srcOf(i),
       category: i.category,
+      busy: i.status === "cleaning",
     }));
     if (view === "gaps")
       gaps.forEach((g, i) => {

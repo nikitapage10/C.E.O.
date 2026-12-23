@@ -1,6 +1,6 @@
 /* The Haven's DoorDash tab (#1195, DoorDashTab.tsx): ordering out, photo first, in DoorDash's orange on the Desk's
    dark chrome. The Haven's own type (--hv-text, --hv-disp) and ink; the orange only for what you tap and what's live. */
-[data-room="haven"] .dd {
+[data-room="haven"] .dd-root {
   --dd-or: #ff3008;
   --dd-or-rgb: 255, 48, 8;
   --dd-warm: #ff6a3d;
@@ -18,12 +18,12 @@
   flex-direction: column;
   gap: 18px;
 }
-[data-room="haven"] .dd button {
+[data-room="haven"] .dd-root button {
   font-family: inherit;
 }
-[data-room="haven"] .dd button:focus-visible,
-[data-room="haven"] .dd a:focus-visible,
-[data-room="haven"] .dd input:focus-visible {
+[data-room="haven"] .dd-root button:focus-visible,
+[data-room="haven"] .dd-root a:focus-visible,
+[data-room="haven"] .dd-root input:focus-visible {
   outline: 2px solid var(--dd-ember);
   outline-offset: 2px;
 }
@@ -1173,7 +1173,7 @@
 [data-room="haven"] .dd-orderDetail {
   padding: 0 14px 14px;
 }
-[data-room="haven"] .dd .hv-btns {
+[data-room="haven"] .dd-root .hv-btns {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1187,44 +1187,44 @@
   border-radius: 22px;
   background: linear-gradient(180deg, rgba(40, 18, 12, 0.6), rgba(18, 14, 15, 0.85));
 }
-[data-room="haven"] .dd .hv-orSeg button[aria-pressed="true"] {
+[data-room="haven"] .dd-root .hv-orSeg button[aria-pressed="true"] {
   background: var(--dd-or);
   color: #fff;
 }
-[data-room="haven"] .dd .hv-orSeg button[aria-pressed="true"] small {
+[data-room="haven"] .dd-root .hv-orSeg button[aria-pressed="true"] small {
   color: rgba(255, 255, 255, 0.85);
 }
-[data-room="haven"] .dd .hv-orSeg:not(.is-wrap),
-[data-room="haven"] .dd .hv-orSeg button,
-[data-room="haven"] .dd .hv-or input[type="text"],
-[data-room="haven"] .dd .hv-or select {
+[data-room="haven"] .dd-root .hv-orSeg:not(.is-wrap),
+[data-room="haven"] .dd-root .hv-orSeg button,
+[data-room="haven"] .dd-root .hv-or input[type="text"],
+[data-room="haven"] .dd-root .hv-or select {
   border-radius: 999px;
 }
-[data-room="haven"] .dd .hv-btn {
+[data-room="haven"] .dd-root .hv-btn {
   border-radius: 999px;
 }
-[data-room="haven"] .dd .hv-btn.is-pri {
+[data-room="haven"] .dd-root .hv-btn.is-pri {
   background: linear-gradient(135deg, var(--dd-or), var(--dd-warm));
   color: #fff;
 }
-[data-room="haven"] .dd .hv-orPlace {
+[data-room="haven"] .dd-root .hv-orPlace {
   min-height: 56px;
   box-shadow: 0 12px 30px rgba(var(--dd-or-rgb), 0.35);
 }
-[data-room="haven"] .dd .hv-orHead h4,
-[data-room="haven"] .dd .hv-orPlaced h4 {
+[data-room="haven"] .dd-root .hv-orHead h4,
+[data-room="haven"] .dd-root .hv-orPlaced h4 {
   font: 600 22px var(--hv-text);
   font-style: normal;
 }
-[data-room="haven"] .dd .hv-orBill .is-sum {
+[data-room="haven"] .dd-root .hv-orBill .is-sum {
   color: #fff;
   font-size: 16px;
 }
-[data-room="haven"] .dd .hv-orTipOwn input,
-[data-room="haven"] .dd .hv-orGroup input {
+[data-room="haven"] .dd-root .hv-orTipOwn input,
+[data-room="haven"] .dd-root .hv-orGroup input {
   accent-color: var(--dd-or);
 }
-[data-room="haven"] .dd .hv-or.is-out {
+[data-room="haven"] .dd-root .hv-or.is-out {
   max-width: 560px;
 }
 

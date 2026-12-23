@@ -432,7 +432,7 @@ export class BenchScene {
     if (!m || Math.abs(high - this.lineAt) < 0.012) return;
     this.lineAt = high;
     const cut = Math.min(high, this.printH - 0.004) / m.scale.y, p = m.geometry.getAttribute("position").array, ix = m.geometry.getIndex()?.array ?? null, l = outlineAt(p, ix, Math.max(0.003, cut));
-    for (let i = 0; i < l.length; i += 2) (l[i]! *= m.scale.x), (l[i + 1]! *= m.scale.z);
+    for (let i = 0; i < l.length; i++) l[i]! *= i % 2 ? m.scale.z : m.scale.x;
     this.line = l;
     const old = this.fresh.getObjectByName("line") as THREE.Line | undefined;
     old?.geometry.dispose();
@@ -500,9 +500,13 @@ export class BenchScene {
   /** How wide, deep and high it is, marked beside it; and how close to stand, so a cable clip isn't a speck. */
   private sizes(soup: Float32Array) {
     let w = 0, d = 0, h = 0;
-    for (let i = 0; i < soup.length; i += 3) (w = Math.max(w, Math.abs(soup[i]!))), (d = Math.max(d, Math.abs(soup[i + 1]!))), (h = Math.max(h, soup[i + 2]!));
+    for (let i = 0; i < soup.length; i += 3) {
+      w = Math.max(w, Math.abs(soup[i]!));
+      d = Math.max(d, Math.abs(soup[i + 1]!));
+      h = Math.max(h, soup[i + 2]!);
+    }
     const mm = [w * 2, d * 2, h];
-    (w /= 100), (d /= 100), (h /= 100);
+    [w, d, h] = [w / 100, d / 100, h / 100];
     const wide = Math.max(w, d) * 2, room = VIEWS.check, s = Math.min(1, Math.max(0.17, wide / 2.3, h / 2.3));
     this.near = { w: room.w * s, h: room.h * s, y: room.y * s * 0.86 };
     const gap = 0.16 * s, end = 0.05 * s, y = 0.07, x1 = w + gap, z1 = d + gap, v = [-w, y, z1, w, y, z1, -w, y, z1 - end, -w, y, z1 + end, w, y, z1 - end, w, y, z1 + end, x1, y, -d, x1, y, d, x1 - end, y, -d, x1 + end, y, -d, x1 - end, y, d, x1 + end, y, d, -w - gap, y, d, -w - gap, y + h, d, -w - gap - end, y + h, d, -w - gap + end, y + h, d];
@@ -537,7 +541,12 @@ export class BenchScene {
       this.model.removeFromParent();
       this.model = null;
     }
-    for (const o of this.marks.children) if (o instanceof THREE.Sprite) (o.material.map?.dispose(), o.material.dispose()); else (o as THREE.LineSegments).geometry.dispose();
+    for (const o of this.marks.children) {
+      if (o instanceof THREE.Sprite) {
+        o.material.map?.dispose();
+        o.material.dispose();
+      } else (o as THREE.LineSegments).geometry.dispose();
+    }
     this.marks.clear();
     this.near = null;
     this.cageMat.color.set(m && !m.fits ? 0xff6a4d : GOLD);

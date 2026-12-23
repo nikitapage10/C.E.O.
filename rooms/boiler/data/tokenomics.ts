@@ -46,19 +46,26 @@ export async function readUsage(res: Response): Promise<UsageState> {
   return body && typeof body === "object" && Array.isArray(body.byFeature) ? { status: "ready", report: body } : { status: "error" };
 }
 
+/** What each span last answered, so switching back shows it at once while it is read again. */
+const seen = new Map<string, UsageState>();
+
 export function useTokenomics(window: UsageWindow | UsageSpan, signedIn: boolean, again = 0): UsageState {
   const [state, setState] = useState<UsageState>({ status: "loading" });
   useEffect(() => {
     if (!signedIn) {
+      seen.clear();
       setState({ status: "signed-out" });
       return;
     }
     let live = true;
-    setState((s) => (s.status === "ready" ? s : { status: "loading" }));
+    const key = String(window);
+    const last = seen.get(key);
+    setState((s) => last ?? (s.status === "ready" ? s : { status: "loading" }));
     fetch(`${USAGE_PATH}?${typeof window === "number" ? "days" : "span"}=${window}`, { headers: { Accept: "application/json" }, credentials: "same-origin" })
       .then(readUsage)
       .catch((): UsageState => ({ status: "error" }))
       .then((next) => {
+        if (next.status === "ready") seen.set(key, next);
         if (live) setState(next);
       });
     return () => {
@@ -104,6 +111,48 @@ export function budgetsLeft(r: UsageReport): { left: number; cap: number; perWee
   const resetsAt = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
   const share = (c: UsageReport["caps"][number]) => (c.cap ? c.usd / c.cap : 0);
   return { left, cap, resetsAt, perWeek: left / Math.max(1, (resetsAt - r.now) / (7 * 86_400_000)), tight: r.caps.length ? r.caps.reduce((a, b) => (share(b) > share(a) ? b : a)) : null };
+}
+
+/** Where a plan stands against the clock. */
+export interface Pace {
+  /** The share of the period still to come, 0 to 100: where an even pace would leave the bar. */
+  even: number;
+  /** When it runs out if the rest goes like the period so far; null when it lasts to the reset, or it's too early to say. */
+  out: number | null;
+  /** Too little of the period, or none of the plan, used to say anything. */
+  early: boolean;
+}
+
+/** The pace of a plan: `left` percent as of `asOf`, in a period from `start` to `reset`. */
+export function paceOf(left: number, start: number, reset: number, asOf: number, now: number): Pace {
+  const even = Math.min(100, Math.max(0, ((reset - now) / (reset - start)) * 100));
+  const gone = asOf - start;
+  const used = 100 - left;
+  if (used <= 0 || gone < (reset - start) * 0.05) return { even, out: null, early: true };
+  const out = asOf + (left * gone) / used;
+  return { even, out: out < reset ? out : null, early: false };
+}
+
+/** The pace in a sentence. `by` names a day and, near enough to matter, the hour. */
+export function paceWords(p: Pace, left: number, reset: number, now: number): string {
+  if (left >= 100) return "None used yet.";
+  if (p.early) return "Too early to say if it lasts.";
+  if (p.out === null) return "On pace to last until the reset.";
+  if (p.out <= now) return "At the pace of the last reading, it's used up by now.";
+  const d = new Date(p.out);
+  const day = p.out - now < 36 * 3_600_000 ? `${d.toLocaleDateString("en-US", { weekday: "long" })} around ${d.toLocaleTimeString("en-US", { hour: "numeric" })}` : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const early = Math.round((reset - p.out) / 86_400_000);
+  return `On pace to run out ${day}${early >= 1 ? `, ${early} ${early === 1 ? "day" : "days"} early` : ", just before the reset"}.`;
+}
+
+/** One month before a reset: when a monthly plan's period began. */
+export function monthBefore(reset: number): number {
+  const d = new Date(reset);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - 1);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.getTime();
 }
 
 /** Whether ElevenLabs' credits last to their reset at the last week's pace, in a sentence. */

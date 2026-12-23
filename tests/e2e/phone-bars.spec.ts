@@ -82,3 +82,15 @@ test("a room's button opens its views, Rooms among them, and one tap goes there"
   await menu.getByRole("menuitem", { name: "Filament" }).tap();
   await expect(page.locator(".ph-title")).toContainText("Filament");
 });
+
+test("the room's mic is in the top bar, and nothing floats over the page", async ({ page }) => {
+  await stubHome(page);
+  for (const path of ["/haven", "/spire", "/workshop"]) {
+    await page.goto(`${BASE}${path}`);
+    const mic = page.locator(".ph-top .ph-mic");
+    await expect(mic).toBeVisible();
+    const box = (await mic.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await expect(page.locator(".vdock__mic")).toHaveCount(0);
+  }
+});

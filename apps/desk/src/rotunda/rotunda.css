@@ -333,3 +333,21 @@
 .desk .wv-page.rt-page{padding-bottom:0}
 /* A finger's height on a phone: the glass edge above took the place of its hit area. */
 @media (max-width:760px){.desk .rt-sound{height:44px}}
+
+/* ---------- a phone, over the rounds above (2026-12-23): nothing on top of anything, every button a thumb wide ---------- */
+@media (max-width:760px){
+  .desk .rt-h1.desk__title{font-size:26px}
+  .desk .rt-date{font-size:11px;letter-spacing:.2em}
+  /* The sound button stands alone under the title: no line or glass that reads as part of it. */
+  .desk .rt-sound{top:76px;right:6px;border-color:transparent;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .desk .rt-sound::before{display:none}
+  .desk .rt-sound::after{background:none}
+  /* The chair's name on a soft dark patch: the back row stands right behind it. */
+  .desk .rt-pres b{padding:3px 12px;font-size:14px;font-weight:400;background:radial-gradient(closest-side,rgba(4,6,11,.92) 55%,transparent)}
+  .desk .rt-pres span{display:none}
+  .desk .rt-docket .td-ni-t b{font-size:19px}
+  .desk .rt-act{min-height:44px;padding:0 18px;font-size:15px;letter-spacing:.01em}
+  .desk .rt-acts{gap:8px}
+  .desk .rt-docket .td-ni-talk{width:44px;height:44px;margin:2px 2px 0 0;opacity:.8}
+  .desk .rt-docket .td-ni-talk .td-ic{width:18px;height:18px}
+}

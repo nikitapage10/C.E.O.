@@ -32,6 +32,7 @@ import { RoomGuard } from "./RoomGuard.tsx";
 import "./desk.css";
 import "./chronicle.css";
 import "./weave.css";
+import { isLite } from "@ceo/engine/web/lite.ts";
 import "./wv.css";
 import { useInk } from "./ink/index.ts";
 
@@ -70,7 +71,8 @@ const idle = (run: () => void, timeout: number) => {
 function prefetchTabs() {
   idle(() => {
     Object.values(loaders).forEach((load) => void load().catch(() => {}));
-    idle(() => scenes.forEach((load) => void load().catch(() => {})), 8000);
+    // The light version draws few of them and is short of time: each loads when its page opens.
+    if (!isLite()) idle(() => scenes.forEach((load) => void load().catch(() => {})), 8000);
   }, 5000);
 }
 
@@ -112,7 +114,7 @@ export function Desk({ route }: { route: DeskPage }) {
     void startDeskWorker();
     prefetchTabs();
     // The Lattice's models, into this browser's cache once the Desk is idle (#327).
-    warmLattice();
+    if (!isLite()) warmLattice();
   }, []);
 
   // Hold Space to talk on every page, and Space never scrolls the Desk (#905, holdToTalk.ts).

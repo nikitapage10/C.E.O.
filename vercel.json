@@ -66,6 +66,7 @@
     { "source": "/haven/closet", "destination": "/index.html" },
     { "source": "/haven/plants", "destination": "/index.html" },
     { "source": "/haven/packages", "destination": "/index.html" },
+    { "source": "/haven/island", "destination": "/index.html" },
     { "source": "/lattice", "destination": "/index.html" },
     { "source": "/api/site-login", "destination": "/api/desk-auth?site=login" },
     { "source": "/api/site-password", "destination": "/api/desk-auth?site=password" },

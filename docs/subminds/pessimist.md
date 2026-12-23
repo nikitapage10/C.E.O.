@@ -23,6 +23,13 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   world clock moved in #274). A late scheduled job is not, by itself, an outage.
 - **Backups** read production's `ceo-state` straight from Azure storage over OIDC (since #313). The Vercel URL left
   in `backup-azure.yml` is only the manual one-time `seed` job; don't mistake it for the nightly path.
+- They copy blob to blob and leave out the Studio's media (`studio/kit`, `studio/audio`, `studio/image`): that is
+  what broke them from Nov 28 to Dec 23 (#1365). Before anything new and large goes into `ceo-state`, decide whether
+  the nightly copy should carry it. Old copies are never deleted by hand; the 90-day rule does it.
+- **Compliance, Governance and Security never sit under 80** (Nikita, 2026-12-23, #1365). The sums live in
+  `rooms/boiler/data/posture.ts`; the hourly pings scan pings Nikita once per drop, and a unit test stops a change that
+  takes Compliance or Governance under. Raise a score by closing the gap, never by changing the sum. A new runtime
+  agent ships with its evals in `api/_security/`.
 - Keys only in Azure Key Vault; nothing sensitive in the room.
 
 ## Where things live
@@ -35,6 +42,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 - Code: `rooms/boiler/web/b3/` (B3.tsx hub, net.js Overview network, topo.js Map, ui.tsx + pages.tsx dashboards,
   Resonate.tsx thread graphs). `?legacy` on /boiler shows the old pages.
+- **Controls** (#1365): `ControlDesk.tsx` holds the switches, what runs by itself and four doors. A door opens ONE right-hand
+  drawer (full screen on a phone), portalled out of the page. Never fold a whole older page inside a new one, which
+  Nikita called chaos. Old `#ct-…` and `#link-…` addresses land through `landing()`.
 - Colour means health only on the Map and the thread graphs. Keep the Overview network as approved; new effects go
   on the Map and the inner-page graphs, and stay calm (no warps, no dramatic splits).
 - Live numbers only, old controls kept reachable, canvas/WebGL tested at deviceScaleFactor 2 and phone width
@@ -47,6 +57,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Usage outside the Function App comes in by `POST /api/usage-feed` (`scripts/usage-sync.mjs`; the inputs live in the
   project folder, never the repo). A thread's totals come from its session's usage, which is cumulative, so past days
   can't be split. Don't add the Studio ledger's agent rows on top.
+- Claude's weekly percent comes from a daily task in the Claude app on Nikita's PC, inside the render queue's status
+  file (`claude_week`, `api/_usage/week.ts`). It can be a day old, and the page says when it was read.
 - What can't be measured is said on the page. Never fill a gap with a guess.
 
 ## What runs as a unit thread

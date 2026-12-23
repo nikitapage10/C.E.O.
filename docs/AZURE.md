@@ -31,7 +31,7 @@ Optionally, on the subscription: a **$25 monthly budget** that emails the Owners
 (`createBudget=true`; off by default, since C.E.O.'s Visual Studio subscription has its own spending limit). Expect **about $10–15 a month** in all. No database.
 
 **Backups:** blob and container soft delete keep anything deleted or overwritten for 14 days, and `ceo-backups`
-holds nightly copies of `ceo-state` in the Cool tier, deleted after 90 days by a lifecycle rule. The nightly copy
+holds nightly copies of `ceo-state` (all but the Studio's media) in the Cool tier, deleted after 90 days by a lifecycle rule. The nightly copy
 job is `backup-azure.yml` (see [Deploys and backups](#deploys-and-backups)).
 
 The functions reach storage, Key Vault and App Insights through their identity, so there are no keys or connection
@@ -553,9 +553,10 @@ until the one-time setup below is done, so main stays green either way.
 - **`.github/workflows/live-watch.yml`**, hourly at :23: the boot check against the Azure site. It signs in the same
   way and reads `site-bypass-token` from the vault (masked) to see past the site lock; without it a locked site is
   checked only for its login page.
-- **`.github/workflows/backup-azure.yml`**, nightly at 10:41 UTC: everything in production's `ceo-state` and
-  `apps/world/public/models`, into `ceo-backups/<YYYY-MM-DD>/` in Cool tier. The container keeps 90 days. It no
-  longer reads anything through the Vercel site (#313).
+- **`.github/workflows/backup-azure.yml`**, nightly at 10:41 UTC: production's `ceo-state`, copied blob to
+  blob into `ceo-backups/<YYYY-MM-DD>/` in Cool tier. The container keeps 90 days. It leaves out the Studio's media
+  (`studio/kit`, `studio/audio`, `studio/image`; #1365), which has the 14-day soft delete only, and the models,
+  which are in git.
 
 ### Seeding the Azure state
 

@@ -67,12 +67,21 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
   the drawing, never in the stored plan. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
+- **The device pages** (#1369; Nikita, 2026-12-23: the old ones were "super basic", the pages "shouldn't all just look the
+  same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
+  bright painted sets, the Hall is the real floor in window light, and any new page gets a look of its own. Every movement is a
+  reading: nothing pours, opens, turns or drives that the device didn't report. All the machines are drawn black, a guess he can change.
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
   invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
   the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its
   dock, and out with no place known it is not drawn. All that falls is one draw call, and lying snow, fog and the panes'
   weather are written into materials already there: keep the phone's whole house under about 130 draw calls and add no
   point lights. In the light version and under reduced motion it holds still and an idle house draws nothing.
+- **The island** (#1367; Nikita's real projector table, "Counter Intelligence", is its own project): the 3D kitchen shows
+  the rig small, on the wall across from the cabinets: the projector under one straight arm with **no triangle**, a mirror at
+  its end, and the Kinect below on a bracket that **does** have the triangle. The picture is the Tide's, black and silver,
+  drawn in code. Its place is worked out from the plan, never stored. `/haven/island` is a stand-in to touch and says so:
+  it stays marked that way until the real countertop sends something. The page moves nothing at home.
 - **Each page has the machine to itself** (Nikita, 2026-12-23; `apps/desk/src/keptRooms.ts`): never mount, build or draw
   anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
   drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL
@@ -104,6 +113,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Packages: `api/_haven/packageShape.ts` (the rules, shared with the browser), `packageMail.ts` (reading the notices),
   `parcelAccount.ts` (Parcel Pending's unofficial API, reads only), `packages.ts` (store, pings, endpoint);
   `rooms/haven/web/packageScene.ts` (the 3D), `PackagesTab.tsx`, `barcode.ts` (Code 128 C from the digits).
+- The cat's machines and the vacuum: `rooms/haven/web/machines/` (the 3D devices), `petBooths.ts`, `petStage.ts` and
+  `PetsPage.tsx` (Pets), `floorPlace.ts`, `floorStage.ts` and `HallPage.tsx` (Hall), `sheetfull.css` (both pages' frame).
+- Island: `rooms/haven/web/islandKit.ts` (the rig and its picture in the 3D house), `islandPlan.ts` (which wall),
+  `tideTable.ts` (the chart, water and fog), `islandScene.ts`, `islandBirds.ts`, `islandPieces.ts`, `IslandTab.tsx` (the page).
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
 

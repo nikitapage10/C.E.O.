@@ -87,7 +87,8 @@ async function setup(...posts: unknown[]) {
   for (const raw of posts) {
     const p = readSlot(raw)!;
     for (const f of [p.video, p.cover, p.youtube?.cover, ...(p.images ?? [])]) if (f) blob.files.set(`studio/kit/media/${f}`, { body: `bytes of ${f}`, v: 1 });
-    expect(await keepSlot(blob, p, AT - 60 * MIN)).toMatchObject({ ok: true });
+    expect(await keepSlot(blob, p, AT - 60 * MIN)).toMatchObject({ ok: true, slot: { state: "held" } });
+    expect(await setSlot(blob, p.id, "waiting", AT - 60 * MIN, OK)).toMatchObject({ ok: true });
   }
   let now = AT;
   const deps: SlotsDeps = { zernio: { key: "k", now, fetcher: z.fetcher }, blob, now: () => now };
@@ -95,6 +96,7 @@ async function setup(...posts: unknown[]) {
   const state = async (id = "ep24") => (await listSlots(blob)).find((s) => s.id === id);
   return { blob, z, at, state };
 }
+const OK = "Nikita 2026-12-22: good to go";
 const DUE = AT + BACKUP_GRACE_MS;
 
 describe("the backup poster", () => {
@@ -242,10 +244,28 @@ describe("the backup poster", () => {
     await keepSlot(blob, readSlot({ ...EP, caption: "New" })!, AT);
     expect(await state()).toMatchObject({ state: "held", caption: "New" });
     expect(await runSlots(at(DUE))).toEqual([]);
-    await setSlot(blob, "ep24", "waiting", DUE);
+    await setSlot(blob, "ep24", "waiting", DUE, OK);
     expect(await runSlots(at(DUE))).toEqual(["ep24 sent"]);
-    expect(await setSlot(blob, "ep24", "waiting", DUE)).toMatchObject({ ok: false });
+    expect(await setSlot(blob, "ep24", "waiting", DUE, OK)).toMatchObject({ error: "gone-or-sent" });
     expect(await keepSlot(blob, readSlot(EP)!, AT)).toMatchObject({ error: "already-posted" });
+    expect(z.live()).toHaveLength(1);
+  });
+
+  it("never sends a cut nobody confirmed, and a new cut has to be confirmed again", async () => {
+    const { blob, z, at, state } = await setup(EP);
+    blob.files.set("studio/kit/media/slot-ep24-new.mp4", { body: "new cut", v: 1 });
+    // The same cut keeps its yes through a new caption or time.
+    await keepSlot(blob, readSlot({ ...EP, caption: "New" })!, AT);
+    expect(await state()).toMatchObject({ state: "waiting", confirmed: OK });
+    await keepSlot(blob, readSlot({ ...EP, video: "slot-ep24-new.mp4" })!, AT);
+    expect(await state()).toMatchObject({ state: "held" });
+    expect((await state())!.confirmed).toBeUndefined();
+    expect(await setSlot(blob, "ep24", "waiting", AT)).toMatchObject({ error: "not-confirmed" });
+    expect(await setSlot(blob, "ep24", "waiting", AT, " ")).toMatchObject({ error: "not-confirmed" });
+    expect(await runSlots(at(DUE))).toEqual([]);
+    expect(z.posts.size).toBe(0);
+    // Its own thread still can.
+    expect(await guardedPublish(at(DUE).zernio, blob, z.draft(CAP), undefined, "ep24")).toMatchObject({ ok: true });
     expect(z.live()).toHaveLength(1);
   });
 
@@ -310,5 +330,8 @@ describe("the backup poster", () => {
     expect(await state()).toMatchObject({ state: "held" });
     expect(parseSocialJob({ mode: "publish", id: "post_0001", slot: "NO" })).toBeNull();
     expect(parseSocialJob({ mode: "slot-state", id: "ep24", state: "backup" })).toBeNull();
+    expect(parseSocialJob({ mode: "slot-state", id: "ep24", state: "waiting" })).toBeNull();
+    expect(parseSocialJob({ mode: "slot-state", id: "ep24", state: "held", confirmed: OK })).toBeNull();
+    expect(await call({ mode: "slot-state", id: "ep24", state: "waiting", confirmed: OK })).toMatchObject({ status: 200, body: { state: "waiting" } });
   });
 });

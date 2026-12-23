@@ -36,7 +36,7 @@ describe("Desk chats kept whole (#1097)", () => {
     const long = `${"A sample sentence that goes on. ".repeat(30)}`.trim();
     expect(keepable({ at: "2026-11-13T00:00:00Z", via: "desk", q: "plan a sample week", a: long })?.a).toBe(long);
     expect(keepable({ at: "2026-11-13T00:00:00Z", via: "desk", q: "my salary is $90,000", a: "Noted." })).toBeNull();
-    expect(keepable({ at: "2026-11-13T00:00:00Z", via: "desk", q: "call 555-010-4477", a: "Sure." })).toBeNull();
+    expect(keepable({ at: "2026-11-13T00:00:00Z", via: "desk", q: "the test door password: correct-horse-42", a: "Sure." })).toBeNull();
     expect(keepable({ at: "2026-11-13T00:00:00Z", via: "desk", q: "add sample to my skip list", a: "Done." })).toBeNull();
     const blob = memoryBlob();
     const log = new BlobChatLog(blob);

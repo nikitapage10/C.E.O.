@@ -1,7 +1,8 @@
 import { defineRoom } from "@ceo/engine/manifest";
 import { nav } from "./nav.ts";
+import { TOOLS } from "./tools.ts";
 
-/** The Workshop: from a picture to a print, one printer and four stages (#827, #989). Not live yet. Data only (docs/ROOMS.md). */
+/** The Workshop: the 3D printer, what goes on it next, its filament and its prints (#1366). Its Lattice agents are still the demo. Data only (docs/ROOMS.md). */
 export default defineRoom({
   id: "workshop",
   ...nav,
@@ -10,15 +11,17 @@ export default defineRoom({
   accent: "--room-workshop",
   submind: "putty",
   live: false,
-  auth: {},
+  // The printer, the filament and the prints: a passkey session only (api/_workshop/workshop.ts).
+  auth: { workshop: ["passkey"] },
   keys: [],
   usesClaude: false,
-  threat: [],
-  budgetKb: 48,
+  threat: ["TB1"],
+  tools: [...TOOLS],
+  budgetKb: 110,
   purpose: {
-    goal: "Will take a design from an image (ChatGPT) to a mesh (Meshy), through the slicer and onto the one printer, Nikita's path into generative making once its pipeline is real.",
+    goal: "Runs Nikita's 3D printing: the live print, a check of a model before it is sliced, the filament and what to print next. Making the designs and meshes themselves comes later.",
     agents: [],
-    measure: "figures finished, once the pipeline is real",
+    measure: "prints finished",
   },
   lore: { submind: "putty", agents: ["daub", "chisel"], house: ["redmondi", "gepetti"], section: "The Workshop", lines: "workshop" },
 });

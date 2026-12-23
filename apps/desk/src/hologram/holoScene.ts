@@ -75,7 +75,7 @@ const GLYPHS = [..."ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗ
 
 const MODEL = "lib/custom/Skippy.glb";
 export { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1, type Aims } from "./rig.ts";
-import { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1, wipeFace } from "./rig.ts";
+import { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1, shaveFace, wipeFace } from "./rig.ts";
 /** Skippy's own light: the network's gold. */
 export const SKIPPY_HOLO = "#ffcf7a";
 
@@ -231,6 +231,7 @@ export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
   body.material = ownMat;
   // The face the model came with is taken off his skin: the face of light is the only one he wears.
   const ownMap: Texture | null = ownMat.map ? wipeFace(ownMat.map, body) : null;
+  shaveFace(body);
   ownMat.map = ownMap;
 
   // The face cap, fitted at the bind pose and riding the Head bone from then on.

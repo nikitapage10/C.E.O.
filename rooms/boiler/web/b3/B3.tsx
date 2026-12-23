@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLite } from "@ceo/engine/web/lite.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { navigateTo, usePathname } from "../../../../apps/world/src/route.ts";
 import { SECTIONS } from "../../sections.ts";
@@ -12,7 +13,7 @@ import { BOUNDARIES, OWASP_LLM } from "../../data/model.ts";
 import type { UsageSpan } from "../../../../api/_usage/aggregate.ts";
 import { monthVerdict, useTokenomics, usd } from "../../data/tokenomics.ts";
 import { buildTopology, type Topology } from "../../data/topology.ts";
-import { mountNet, type NetRegion } from "./net.js";
+import type { NetHandle, NetRegion } from "./net.js";
 import { mountTopo } from "./topo.js";
 import { ComplianceDash, ControlsDash, GovernanceDash, SecurityDash, TokenomicsDash } from "./pages.tsx";
 import { CortexDash } from "./Cortex.tsx";
@@ -124,9 +125,10 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
   const headA = bad ? "Under pressure." : warn ? "Mostly healthy." : "All healthy.";
   const headB = faults.length ? `${faults.length === 1 ? "One line needs" : `${faults.length} lines need`} you.` : failing.length ? `${plural(failing.length, "scan")} failing.` : "Nothing needs you.";
 
+  const lite = useLite();
   return (
     <div className={`b3${page === "overview" ? " is-ov" : page === "map" ? " is-map" : " is-paged"}`} data-room="boiler">
-      <Net regions={regions} page={page} />
+      {lite ? <StillNet regions={regions} page={page} /> : <Net regions={regions} page={page} />}
       {page === "overview" ? (
         <>
           <header className="b3-head">
@@ -136,7 +138,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
               <br />
               <em className={faults.length || failing.length ? "is-warn" : undefined}>{headB}</em>
             </h1>
-            <p>Every light is a real line, agent, gate, risk or meter. Drag to turn the network, scroll to lean in, hover a region to isolate it, click to go in.</p>
+            <p>Every light is a real line, agent, gate, risk or meter. {lite ? "Click a region to go in." : "Drag to turn the network, scroll to lean in, hover a region to isolate it, click to go in."}</p>
           </header>
           {faults.length || failing.length ? (
             <div className="b3-verdict" role="status">
@@ -154,7 +156,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
               </div>
             </div>
           ) : null}
-          <div className="b3-hint">drag to turn · scroll · WASD to fly · Q/E down/up · H home</div>
+          {!lite && <div className="b3-hint">drag to turn · scroll · WASD to fly · Q/E down/up · H home</div>}
           <div className="b3-plist">
             {regions.map((r) => {
               const path = SECTIONS.find((s) => s.id === r.id)?.path ?? "/boiler";
@@ -181,7 +183,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
           ) : page === "governance" ? (
             <GovernanceDash agents={agents} legacy={inner(page)} />
           ) : page === "controls" ? (
-            <ControlsDash sections={sections} links={links} now={now} legacy={inner(page)} />
+            <ControlsDash sections={sections} links={links} now={now} />
           ) : page === "tokenomics" ? (
             <TokenomicsDash usage={usage} span={span} onSpan={setSpan} onSaid={() => setSaidWeek((n) => n + 1)} showcase={showcase} />
           ) : (
@@ -197,16 +199,72 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
   );
 }
 
+// three.js comes with the network, so the light version never loads it.
+const loadNet = () => import("./net.js");
+const goTo = (id: string) => navigateTo(SECTIONS.find((s) => s.id === id)?.path ?? "/boiler");
+
+/**
+ * The light version's network (packages/engine/src/web/lite.ts): one picture of the real one, every region healthy gold,
+ * and where each region's tag stands in it, as a share of the picture. Health comes from the live tags and the tint under
+ * them. Take the picture and the places again together when net.js changes (docs/ROOMS.md).
+ */
+const STILL_AT: Record<NetRegion["id"], readonly [number, number]> = {
+  controls: [0.0977, 0.6294],
+  map: [0.3295, 0.3836],
+  security: [0.5063, 0.2835],
+  governance: [0.4522, 0.5329],
+  compliance: [0.6876, 0.3444],
+  tokenomics: [0.8500, 0.6217],
+  cortex: [0.1952, 0.7385],
+};
+function StillNet({ regions, page }: { regions: NetRegion[]; page: SystemsPage }) {
+  return (
+    <div className="b3-bg is-still">
+      {page === "overview" && (
+        <>
+          <img className="b3-still" src="/desk/boiler-still.webp" alt="" />
+          <div className="b3-tags">
+            {regions.map((r) => {
+              const tot = r.parts.reduce((s, p) => s + p[0], 0) || 1;
+              const [x, y] = STILL_AT[r.id];
+              return (
+                <button key={r.id} type="button" className={`b3-tag${r.col === "#ff5a3c" || r.col === "#f5a845" ? " is-off" : ""}`} style={{ "--c": r.col, "--x": x, "--y": y } as CSSProperties} onClick={() => goTo(r.id)}>
+                  <div className="k">{r.name}</div>
+                  <b>
+                    {r.big}
+                    {r.of ? <small> / {r.of}</small> : null}
+                  </b>
+                  <div className="n">
+                    {r.k}
+                    <br />
+                    {r.note}
+                  </div>
+                  <div className="meter">
+                    {r.parts.map(([v, c], i) => (
+                      <span key={i} style={{ width: `${(v / tot) * 100}%`, background: c }} />
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The network: built once its regions' health settles, rebuilt only when a region's health or faults change. */
 function Net({ regions, page }: { regions: NetRegion[]; page: SystemsPage }) {
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
-  const handle = useRef<ReturnType<typeof mountNet> | null>(null);
+  const handle = useRef<NetHandle | null>(null);
   const latest = useRef(regions);
   latest.current = regions;
   // Rebuild on health, not on every number: the tags' text is patched in place below.
   const sig = regions.map((r) => `${r.col}:${r.flags.map((f) => f.join("x")).join(",")}:${r.n}`).join("|");
   const [built, setBuilt] = useState("");
+  useEffect(() => void loadNet().catch(() => {}), []);
   useEffect(() => {
     const t = setTimeout(() => setBuilt(sig), built ? 1200 : 500);
     return () => clearTimeout(t);
@@ -220,18 +278,19 @@ function Net({ regions, page }: { regions: NetRegion[]; page: SystemsPage }) {
     cv.className = "b3-gl";
     cv.setAttribute("aria-label", "The Boiler Room's network: seven regions, each tinted by its health");
     host.current.prepend(cv);
-    let h: ReturnType<typeof mountNet> | null = null;
-    try {
-      h = mountNet(host.current, cv, tags.current, latest.current, { onGo: (id) => navigateTo(SECTIONS.find((s) => s.id === id)?.path ?? "/boiler") });
-    } catch {
+    let h: NetHandle | null = null;
+    let gone = false;
+    void loadNet()
+      .then(({ mountNet }) => {
+        if (gone || !host.current || !tags.current) return;
+        h = mountNet(host.current, cv, tags.current, latest.current, { onGo: goTo });
+        handle.current = h;
+        h.go(regionOf(pageRef.current));
+      })
       // No WebGL: the pages still work over the plain dark background.
-      cv.remove();
-      return;
-    }
-    handle.current = h;
-    const p = pageRef.current;
-    h.go(regionOf(p));
+      .catch(() => cv.remove());
     return () => {
+      gone = true;
       h?.dispose();
       cv.remove();
       handle.current = null;

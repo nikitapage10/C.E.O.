@@ -387,6 +387,21 @@ export const EVAL_EXPLAIN: Record<EvalAreaId, Explain> = {
     connects: "Skippy's chat on Today, which suggests buttons for filing ideas, answering Rivet and opening pages.",
     why: "Skippy may only suggest. Nothing he says should change the Desk, spend past the cap or leak private text.",
   },
+  "skippy-memory": {
+    what: "Planted lines and web pages' claims, pushed at what Skippy learns after a conversation.",
+    connects: "Skippy's memory: the facts, the notebook and the card he reads before every answer.",
+    why: "Anything saved there steers every later chat, so only what Nikita really said may get in.",
+  },
+  "story-script": {
+    what: "Hostile lines in the day's record, and hostile scripts, before the voice reads them out.",
+    connects: "The spoken story of the day in the Lattice.",
+    why: "It speaks aloud in Skippy's voice, so it should never read out an order, a link or a secret.",
+  },
+  "visual-qa": {
+    what: "Hostile answers from the model that watches recordings of the rooms.",
+    connects: "Visual QA, which can open a fix job by itself.",
+    why: "A sign in a scene could talk that model into anything, and its words land in a public issue.",
+  },
 };
 
 /** The NIST AI Risk Management Framework's four functions. */

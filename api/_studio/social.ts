@@ -15,7 +15,7 @@
  *   POST /api/studio-social { mode: "comments" }                                  → { posts: [{ id, accountId, platform, permalink, comments, text }] }
  *   POST /api/studio-social { mode: "reply", postId, accountId, commentId, message } → { id }  (a reply Nikita OKed, as the show)
  *   POST /api/studio-social { mode: "thread", postId, accountId }                 → { comments: [{ id, message, from, at, likes, replies, canReply }] }
- *   POST /api/studio-social { mode: "slot", slot } | { mode: "slots" } | { mode: "slot-state", id, state } | { mode: "slot-rehearse", id }
+ *   POST /api/studio-social { mode: "slot", slot } | { mode: "slots" } | { mode: "slot-state", id, state, confirmed? } | { mode: "slot-rehearse", id }
  *                                                                                   the backup poster's slots (./slots.ts, 2026-12-23): a finished post kept
  *                                                                                   for its time, so it goes out even when no Claude session is awake. Every
  *                                                                                   publish here claims its slot first (`slot` names it, else its caption
@@ -73,7 +73,7 @@ export type SocialJob =
   | { mode: "publish"; id: string; at?: string; slot?: string }
   | { mode: "slot"; slot: unknown }
   | { mode: "slots" }
-  | { mode: "slot-state"; id: string; state: "waiting" | "held" | "thread" }
+  | { mode: "slot-state"; id: string; state: "waiting" | "held" | "thread"; confirmed?: string }
   | { mode: "slot-rehearse"; id: string }
   | { mode: "cancel"; id: string }
   | { mode: "reply"; postId: string; accountId: string; commentId: string; message: string }
@@ -145,7 +145,12 @@ export function parseSocialJob(body: unknown): SocialJob | null {
     return { mode: "publish", id: b.id, ...(b.at ? { at: b.at as string } : {}), ...(b.slot ? { slot: b.slot as string } : {}) };
   }
   if (b.mode === "slot" && only("mode", "slot")) return { mode: "slot", slot: b.slot };
-  if (b.mode === "slot-state" && only("mode", "id", "state") && typeof b.id === "string" && SLOT.test(b.id) && (b.state === "waiting" || b.state === "held" || b.state === "thread")) return { mode: "slot-state", id: b.id, state: b.state };
+  // "waiting" lets the backup send it, so it takes Nikita's words that the cut is finished.
+  if (b.mode === "slot-state" && only("mode", "id", "state", "confirmed") && typeof b.id === "string" && SLOT.test(b.id)) {
+    if (b.state === "waiting") return typeof b.confirmed === "string" && b.confirmed.trim() && b.confirmed.length <= 300 ? { mode: "slot-state", id: b.id, state: b.state, confirmed: b.confirmed.trim() } : null;
+    if ((b.state === "held" || b.state === "thread") && b.confirmed === undefined) return { mode: "slot-state", id: b.id, state: b.state };
+    return null;
+  }
   if (b.mode === "slot-rehearse" && only("mode", "id") && typeof b.id === "string" && SLOT.test(b.id)) return { mode: "slot-rehearse", id: b.id };
   if (b.mode === "thread" && only("mode", "postId", "accountId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
     return { mode: "thread", postId: b.postId, accountId: b.accountId };
@@ -335,7 +340,7 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
       }
       const post = job.mode === "slot" ? slots.readSlot(job.slot) : null;
       if (job.mode === "slot" && !post) return json({ error: "bad-slot" }, 400);
-      const got = post ? await slots.keepSlot(deps.blob, post, deps.now) : job.mode === "slot-state" ? await slots.setSlot(deps.blob, job.id, job.state, deps.now) : null;
+      const got = post ? await slots.keepSlot(deps.blob, post, deps.now) : job.mode === "slot-state" ? await slots.setSlot(deps.blob, job.id, job.state, deps.now, job.confirmed) : null;
       if (!got) return json({ error: "bad-request" }, 400);
       return got.ok ? json({ ok: true, id: got.slot.id, state: got.slot.state, at: got.slot.at }) : json({ error: got.error }, got.status);
     }

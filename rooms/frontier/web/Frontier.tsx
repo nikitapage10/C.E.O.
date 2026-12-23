@@ -405,6 +405,21 @@ export function Frontier() {
     change(`memory:${m.id}`, memoryValue(m), say);
     setOpen({ type: "memory", id: m.id });
   };
+  /** A suggestion becomes his. A trip joins the ones on Home and ends on the map here; its new id comes back. One Undo takes it all back. */
+  const keep = (p: Place): string | undefined => {
+    const { from: _f, offer, ...own } = p;
+    if (!offer) {
+      save(own, `${p.n} is yours`);
+      world.current?.built(p);
+      return undefined;
+    }
+    const id = newId(), was = itemNow(`place:${p.id}`);
+    put(`trip:${id}`, { n: offer.n, st: "Booked", from: offer.from, to: offer.to, o: Date.now() });
+    put(`place:${p.id}`, placeValue({ ...own, n: offer.n, trip: id }));
+    setToast({ text: `${offer.n} is one of your trips`, undo: () => (put(`trip:${id}`, null), put(`place:${p.id}`, was)) });
+    return id;
+  };
+  const drop = (p: Place) => change(`place:${p.id}`, null, `${p.offer?.n ?? p.n} is off your map`);
   const wayProps = { way, ride, onRide: () => world.current?.ride(), onStop: () => world.current?.stop(), onClear: clearWay };
   const words = searched ? (
     <Results s={searched} onBack={() => setSearched(null)} onPick={choose} onAgain={(q) => void look(q, { ...(searched.quest && { quest: searched.quest }), ...(searched.trip && { trip: searched.trip }) })} />
@@ -413,21 +428,12 @@ export function Frontier() {
       key={here.id} place={here} today={today} quests={quests.filter((q) => q.guess?.place.id === here.id && q.kind !== "rumour")} memories={memories.filter((m) => m.p === here.id)} {...wayProps}
       onBack={() => show(null)} onSave={save} onVisit={(d) => visit(here, d)} onRoute={() => void routeTo({ ...here, name: here.n, color: colorOf(here) })} onDive={dive} onTick={tick}
       onRemove={() => {
-        change(`place:${here.id}`, null, `${here.n} is off your map`);
+        drop(here);
         show(null);
       }}
       onKeep={() => {
-        const { from: _f, offer, ...own } = here;
-        if (offer) {
-          // The trip joins the ones on Home, and this is where it ends on the map. One Undo takes both back.
-          const id = newId(), was = itemNow(`place:${here.id}`);
-          put(`trip:${id}`, { n: offer.n, st: "Booked", from: offer.from, to: offer.to, o: Date.now() });
-          put(`place:${here.id}`, placeValue({ ...own, n: offer.n, trip: id }));
-          setToast({ text: `${offer.n} is one of your trips`, undo: () => (put(`trip:${id}`, null), put(`place:${here.id}`, was)) });
-          return show({ type: "trip", id }, false);
-        }
-        save(own, `${here.n} is yours`);
-        world.current?.built(here);
+        const trip = keep(here);
+        if (trip) show({ type: "trip", id: trip }, false);
       }}
       onMemory={(m) => saveMemory({ ...m, id: newId(), lat: here.lat, lng: here.lng, p: here.id })} onOpenMemory={(id) => show({ type: "memory", id })}
     />
@@ -451,11 +457,11 @@ export function Frontier() {
   ) : view === "quests" ? (
     <QuestsPanel quests={quests} today={today} onOpen={(q) => q.guess && show({ type: "place", id: q.guess.place.id })} onKeep={keepGuess} onDrop={dropGuess} onTick={tick} onFind={(q) => void look(q.where ?? q.n, { quest: q })} />
   ) : view === "trips" ? (
-    <TripsPanel pins={pins} offers={offers} today={today} onOffer={(id) => show({ type: "place", id })} onOpen={(id) => show({ type: "trip", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} />
+    <TripsPanel pins={pins} offers={offers} today={today} onOffer={(id) => show({ type: "place", id })} onKeep={keep} onDrop={drop} onOpen={(id) => show({ type: "trip", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} />
   ) : view === "memories" ? (
     <MemoriesPanel memories={memories} today={today} onOpen={(id) => show({ type: "memory", id })} />
   ) : (
-    <PlacesPanel places={places} ready={feed.ready} today={today} me={me ?? home} onOpen={(id) => show({ type: "place", id })} />
+    <PlacesPanel onKeep={keep} onDrop={drop} places={places} ready={feed.ready} today={today} me={me ?? home} onOpen={(id) => show({ type: "place", id })} />
   );
   // On a phone the map is the page: nothing covers it until something is open.
   const bare = phone && view === "map" && !open && !searched && !feed.signedOut;

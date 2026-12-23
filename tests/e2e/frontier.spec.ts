@@ -29,7 +29,10 @@ test("places: check in with an Undo, and keep or refuse a suggestion", async ({ 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: "I'm here" })).toBeEnabled();
   await page.getByRole("button", { name: "Back" }).click();
-  await page.getByRole("button", { name: /Sample Clinic/ }).click();
+  await page.getByRole("button", { name: "Not mine: Sample Clinic" }).click();
+  await expect(page.locator(".fr-offer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.locator(".fr-offer .fr-row", { hasText: "Sample Clinic" }).click();
   await page.getByRole("button", { name: "Keep it" }).click();
   await expect(page.getByRole("button", { name: "I'm here" })).toBeVisible();
 });
@@ -51,14 +54,17 @@ test("trips: one found in his email becomes a trip on Home, and one Undo takes i
   const stub = await open(page);
   await expect(page.locator(".fr-panel").getByRole("button", { name: /Chicago/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Trips" }).click();
-  await page.getByRole("button", { name: /Chicago trip/ }).click();
+  await page.locator(".fr-offer .fr-row", { hasText: "Chicago trip" }).click();
   await page.getByRole("button", { name: "Keep it" }).click();
   await expect(page.getByRole("button", { name: "Open the plan" })).toBeVisible();
   const trip = () => Object.entries(stub.saved).find(([k, v]) => k.startsWith("trip:") && (v as { n?: string } | null)?.n === "Chicago trip");
   await expect.poll(() => trip()?.[1]).toMatchObject({ st: "Booked", from: "2026-11-02", to: "2026-11-06" });
   expect((stub.saved["place:chicago"] as { tr?: string; s?: string }).tr).toBe(trip()![0].slice(5));
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: /Chicago trip/ })).toContainText("Nov 2 to Nov 6");
+  await expect(page.locator(".fr-offer", { hasText: "Chicago trip" })).toContainText("Nov 2 to Nov 6");
+  await page.getByRole("button", { name: "Keep Chicago trip" }).click();
+  await expect(page.locator(".fr-offer")).toHaveCount(0);
+  await expect(page.locator(".fr-row", { hasText: "Chicago trip" })).toBeVisible();
 });
 
 test("phone: the map is the page, and the Desk's bar is the only bar", async ({ page }) => {

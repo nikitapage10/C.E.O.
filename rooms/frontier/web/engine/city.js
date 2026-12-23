@@ -91,10 +91,11 @@ export function makeCity(ctx) {
         day: { value: 0 },
         dusk: { value: 0 },
         murk: { value: 0 },
+        white: { value: 0 },
         inv: { value: new THREE.Matrix4() },
         G: { value: runes() },
       };
-      const head = `precision highp float;uniform float t,far,deep,foc,px,day,dusk,murk;uniform vec2 mid;uniform vec3 eye,hot,ping,sel,sc,ride;uniform int rings;uniform vec4 ring[${MAXP}];uniform vec3 tint[${MAXP}];
+      const head = `precision highp float;uniform float t,far,deep,foc,px,day,dusk,murk,white;uniform vec2 mid;uniform vec3 eye,hot,ping,sel,sc,ride;uniform int rings;uniform vec4 ring[${MAXP}];uniform vec3 tint[${MAXP}];
      const vec3 gold=vec3(1.,.76,.40);
      float hs(vec3 p){p=fract(p*vec3(.1031,.1130,.1377));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
      float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(vec3(i,1.)),hs(vec3(i+vec2(1,0),1.)),f.x),mix(hs(vec3(i+vec2(0,1),1.)),hs(vec3(i+1.,1.)),f.x),f.y);}
@@ -146,6 +147,7 @@ export function makeCity(ctx) {
             float n=min(6.,floor(h/24.)),y=Y*max(n,1.),fy=fwidth(y),q=abs(fract(y-.5)-.5);if(n>1.&&Y<.97&&Y>.03)c+=rg*(1.-smoothstep(0.,1.3,q/max(fy,1e-4)))*(.02+.10*kn)*(1.-smoothstep(.1,.4,fy));
             vec2 w=vec2(A.x/4.2,h*Y/3.7),f=fract(w),fw=fwidth(w);float nr=1.-smoothstep(.12,.42,max(fw.x,fw.y));float pane=step(.24,f.x)*step(f.x,.76)*step(.3,f.y)*step(f.y,.76),r=hs(vec3(floor(w),floor(s*900.)));
             c+=mix(rg,vec3(1.,.90,.72),.35)*kn*pane*nr*step(mix(.78,.94,day),r)*(.25+.5*fract(r*31.))*step(6.,h);}
+           if(roof)c+=white*vec3(.150,.172,.215)*(.35+.65*smoothstep(.25,.7,nz(p.xz*.05+s*40.)))*(.55+.45*kn);
            c+=kk*mine*(roof?.16:.04+.16*Y);
            float isSel=sel.z>0.?1.-step(sel.z,distance(p.xz,sel.xy)):0.;c+=sc*isSel*(.08+.30*Y);c+=gold*wave(p.xz)*.35;
            gl_FragColor=vec4(mix(bg(V),c,H),1.);}`,
@@ -225,7 +227,7 @@ export function makeCity(ctx) {
           flat,
           mat(
             `varying vec3 p,lit;void main(){p=vec3(position.x*far*1.3+mid.x,0.,position.z*far*1.3+mid.y);lit=region(p.xz)*known(p.xz);gl_Position=projectionMatrix*vec4(p,1.);}`,
-            `varying vec3 p,lit;void main(){vec3 V=normalize(p-eye);gl_FragColor=vec4(mix(bg(V),vec3(.010,.011,.017)+day*vec3(.012,.016,.026)+lit*.05+gold*wave(p.xz)*.1,haze(p)),1.);}`,
+            `varying vec3 p,lit;void main(){vec3 V=normalize(p-eye);gl_FragColor=vec4(mix(bg(V),vec3(.010,.011,.017)+day*vec3(.012,.016,.026)+lit*.05+white*vec3(.026,.031,.041)*(.4+.6*nz(p.xz*.018))+gold*wave(p.xz)*.1,haze(p)),1.);}`,
             { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 },
           ),
         ),
@@ -714,12 +716,13 @@ export function makeCity(ctx) {
         );
       }
     },
-    // the hour and the sky over it. day and dusk run 0 to 1; murk is fog and falling snow
-    light({ day, dusk, murk }) {
+    // the hour and the sky over it. day and dusk run 0 to 1; murk is fog and falling snow, white is snow lying on the roofs
+    light({ day, dusk, murk, white = 0 }) {
       const U = this.u;
       U.day.value = day;
       U.dusk.value = dusk;
       U.murk.value = murk;
+      U.white.value = white;
       this.map?.triggerRepaint();
     },
     // how busy the streets are: the share of cars out on each kind of street, and how fast they go

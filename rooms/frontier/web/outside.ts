@@ -78,14 +78,14 @@ export function readWeather(v: unknown): Weather | null {
   if (!Number.isFinite(code) || !Number.isFinite(temp)) return null;
   const snows = (code >= 71 && code <= 77) || code === 85 || code === 86, rains = !snows && code >= 51;
   const much = Math.min(1, 0.25 + (n("precipitation") || 0) / 4);
-  return { temp: Math.round(temp), words: CODES.find((x) => code <= x[0])?.[1] ?? "Cloud", offset: typeof o.utc_offset_seconds === "number" ? o.utc_offset_seconds : 0, cloud: Math.max(0, Math.min(1, (n("cloud_cover") || 0) / 100)), rain: rains ? much : 0, snow: snows ? Math.max(0.35, much) : 0, fog: code === 45 || code === 48 ? 1 : 0 };
+  return { temp: Math.round(temp), words: CODES.find((x) => code <= x[0])?.[1] ?? "Cloud", offset: typeof o.utc_offset_seconds === "number" ? o.utc_offset_seconds : 0, cloud: Math.max(0, Math.min(1, (n("cloud_cover") || 0) / 100)), rain: rains ? much : 0, snow: snows ? Math.max(0.35, much) : 0, fog: code === 45 || code === 48 ? 1 : 0, lies: Math.max(0, Math.min(1, (n("snow_depth") || 0) / 0.06)) };
 }
 const skies = new Map<string, { at: number; got: Promise<Weather | null> }>();
 /** The weather over a patch of the world about ten kilometres wide, kept for a quarter of an hour. */
 export function weatherAt(lat: number, lng: number): Promise<Weather | null> {
   const la = lat.toFixed(1), ln = lng.toFixed(1), key = `${la},${ln}`, had = skies.get(key);
   if (had && Date.now() - had.at < 900_000) return had.got;
-  const got = fetch(`https://api.open-meteo.com/v1/forecast?${new URLSearchParams({ latitude: la, longitude: ln, current: "temperature_2m,weather_code,cloud_cover,precipitation", temperature_unit: "fahrenheit", timezone: "auto" })}`, { credentials: "omit" })
+  const got = fetch(`https://api.open-meteo.com/v1/forecast?${new URLSearchParams({ latitude: la, longitude: ln, current: "temperature_2m,weather_code,cloud_cover,precipitation,snow_depth", temperature_unit: "fahrenheit", timezone: "auto" })}`, { credentials: "omit" })
     .then(async (r) => (r.ok ? readWeather(await r.json()) : null))
     .catch(() => null);
   skies.set(key, { at: Date.now(), got });

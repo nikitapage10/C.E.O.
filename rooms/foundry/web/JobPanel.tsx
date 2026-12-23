@@ -34,6 +34,7 @@ export function JobPanel({ job: j, days, now, setup, signedIn, onSignIn }: { job
   const from = j.times[0] ?? j.times[1] ?? j.times[2];
   if (from) facts.push([j.stage === 0 ? "Asked" : "Started", when(from, now)]);
   if (j.times[4]) facts.push(["Went live", when(j.times[4], now)]);
+  if (j.landed) facts.push(["Code", <a key="c" href={j.landed.url} target="_blank" rel="noreferrer">{j.landed.sha}</a>]);
   if (j.change?.landed) facts.push(["Code", <a key="c" href={j.change.landed.url} target="_blank" rel="noreferrer">{j.change.landed.label}</a>]);
   if (j.stage > 0 && j.stage < 4) facts.push(["Last heard", when(j.heard, now)]);
   const idea = j.crate?.kind === "idea" && j.stage === 0 ? j.crate : null;

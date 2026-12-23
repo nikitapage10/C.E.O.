@@ -1,0 +1,52 @@
+# The Foundry's tidy-up (#1372): every hour, close the issues that still say `foundry:working` though their work is on
+# main. Work Nikita asks for in chat is pushed straight to main, so no pull request closes its issue; on 2026-12-23 the
+# Foundry showed jobs "still building" hours after they had shipped. The rule is scripts/foundry-tidy-lib.mjs: a commit on
+# main names the issue, no pull request for it is open, and nobody has said a word on it for six hours. Closing is undone
+# by reopening the issue and putting the label back.
+name: Foundry tidy-up
+
+on:
+  schedule:
+    - cron: "38 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-tidy
+  cancel-in-progress: false
+
+jobs:
+  tidy:
+    if: github.repository == 'nikitapage10/C.E.O.'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { pathToFileURL } = require("node:url");
+            const { landed, BACK_MS } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/foundry-tidy-lib.mjs`).href);
+            const now = Date.now();
+            const { repo } = context;
+            const issues = await github.paginate(github.rest.issues.listForRepo, { ...repo, state: "open", labels: "foundry,foundry:working", per_page: 100 });
+            if (!issues.length) return core.info("Nothing says it is being worked on.");
+            const [commits, pulls] = await Promise.all([
+              github.paginate(github.rest.repos.listCommits, { ...repo, sha: "main", since: new Date(now - BACK_MS).toISOString(), per_page: 100 }),
+              github.paginate(github.rest.pulls.list, { ...repo, state: "open", per_page: 100 }),
+            ]);
+            for (const { number, sha } of landed(issues, commits, pulls, now)) {
+              await github.rest.issues.addLabels({ ...repo, issue_number: number, labels: ["foundry:shipped"] });
+              await github.rest.issues.removeLabel({ ...repo, issue_number: number, name: "foundry:working" });
+              await github.rest.issues.createComment({ ...repo, issue_number: number, body: `**Trail · Shipped:** on main as ${sha}, with nothing said here since, so the tidy-up closed it (docs/FOUNDRY.md, "The factory hall"). If there is more to build, reopen it and label it \`foundry:working\`.` });
+              await github.rest.issues.update({ ...repo, issue_number: number, state: "closed", state_reason: "completed" });
+              core.info(`Closed #${number} (${sha.slice(0, 7)}).`);
+            }

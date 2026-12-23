@@ -49,7 +49,9 @@ FOUNDRY.md, builds, ships, reports here and closes. This thread keeps the queue 
   flat. He turned down the Deep Furnace, a "Building now" list on top, and a flat line (2026-12-23).
 - Check 3D pages in WebKit as well as Chromium: the hall was black on Safari's engine while Chromium drew it fine
   (2026-12-23). How: `/mnt/project-files/phone-quick/audit/README.md`.
-- A thread shows on the belt only when it sends its checklist (`scripts/foundry-line.mjs`, CLAUDE.md).
+- A thread shows on the belt only when it sends its checklist (`scripts/foundry-line.mjs`, CLAUDE.md). Never read an old
+  checklist or a `foundry:working` label as proof of work: on 2026-12-23 the page said "building" for hours after things
+  had shipped. The hall now goes by what is on `main` and by silence (docs/FOUNDRY.md, "The belt corrects itself").
 - Azure: rg-ceo-prod; docs/AZURE.md. Deploys: `deploy-azure.yml` from `main`.
 - Studio plumbing (studio-kit, the Desk player, YouTube queue) is the Builder's; the Director asks for it here.
 

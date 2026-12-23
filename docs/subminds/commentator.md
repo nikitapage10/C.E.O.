@@ -12,7 +12,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 ## Standing rules
 
 - **Analyses go on the Desk, not in the thread** (2026-10-22). The thread is for talking it over. The Green page's
-  "Commentator's call" panel refreshes itself Tuesdays at 5:39 PM Mountain (Azure timer `green_weekly`) and on demand.
+  "Commentator's call" panel is written on demand only (its Refresh button). Nikita turned off the weekly Tuesday run and its
+  alert on 2026-12-23; don't bring back a weekly reminder unless he asks.
 - **Every analysis ends with a Sources line:** which feeds were used (FantasyPros, Sleeper, web, a model) and which
   weren't.
 - **FantasyPros makes the call;** Sleeper is the second opinion. When they rank two players the other way round, or
@@ -38,7 +39,7 @@ A full roster audit or a Green build. A single start/sit or waiver question stay
 
 ## Open work
 
-- None in flight as of 2026-12-21. The weekly call runs itself from Azure.
+- None in flight as of 2026-12-23.
 
 ## Private side (project memory)
 

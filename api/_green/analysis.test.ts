@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MemoryAuthStore } from "../_desk/store.ts";
 import { signedInCookie } from "../_desk/testing.ts";
 import { MemoryChatLedger } from "../_skippy/budget.ts";
-import { ANALYSIS_MODEL, AUTO_GAP_MS, FP_WAITING, MANUAL_GAP_MS, MemoryAnalysisStore, WEEKLY_PING, checkWords, claudeWriter, factsInput, factsOf, handleGet, handlePost, isAnalysis, isWeeklySlot, makeAnalysis, runWeekly, scripted, type AnalysisDeps, type Writer } from "./analysis.ts";
+import { ANALYSIS_MODEL, FP_WAITING, MANUAL_GAP_MS, MemoryAnalysisStore, checkWords, claudeWriter, factsInput, factsOf, handleGet, handlePost, isAnalysis, makeAnalysis, scripted, type AnalysisDeps, type Writer } from "./analysis.ts";
 import { canGreen, greenBudget, GREEN_CEILING_USD, GREEN_MAX_INPUT_TOKENS, GREEN_MAX_TOKENS } from "./budget.ts";
 import { callConfidence } from "./confidence.ts";
 import type { GreenBoard, GreenPlayer } from "./types.ts";
@@ -10,7 +10,7 @@ import type { GreenBoard, GreenPlayer } from "./types.ts";
 /**
  * The Commentator's call (#276): words from the board's numbers only (a section carrying any other number is replaced
  * by the numbers said plainly), the month's Claude cap respected, a Sources footer on every analysis, a signed-in GET,
- * an on-demand refresh at most once a day, and the Tuesday run at most once a week with a Desk ping (#261).
+ * and an on-demand refresh at most once a day (#261).
  */
 
 const ORIGIN = "https://ceo.test";
@@ -56,7 +56,6 @@ async function setup(over: Partial<AnalysisDeps> = {}) {
   const cookie = await signedInCookie(DESK, TUESDAY, auth);
   const store = new MemoryAnalysisStore();
   const ledger = new MemoryChatLedger();
-  const pings: string[] = [];
   let boards = 0;
   const deps: AnalysisDeps = {
     board: async () => {
@@ -71,13 +70,9 @@ async function setup(over: Partial<AnalysisDeps> = {}) {
     budget: 0.25,
     now: TUESDAY,
     desk: { deskKey: DESK, store: auth, now: TUESDAY },
-    ping: async (t) => {
-      pings.push(t.body);
-      return 1;
-    },
     ...over,
   };
-  return { deps, store, ledger, pings, cookie, boards: () => boards };
+  return { deps, store, ledger, cookie, boards: () => boards };
 }
 
 const get = (cookie?: string) => new Request(`${ORIGIN}/api/green-analysis`, { headers: { ...(cookie && { cookie }) } });
@@ -180,7 +175,7 @@ describe("the weekly take's coverage (#261)", () => {
       calls++;
       return { answer: null, usage: null };
     };
-    const { deps, store, pings, cookie } = await setup({
+    const { deps, store, cookie } = await setup({
       write,
       board: async () => {
         throw new Error("no league");
@@ -189,16 +184,13 @@ describe("the weekly take's coverage (#261)", () => {
     const res = await handlePost(post(cookie), deps);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ state: "waiting" });
-    expect(await runWeekly(deps)).toBe("waiting");
-    expect(store.saved).toEqual({ analysis: null, manualAt: null, autoAt: null });
+    expect(store.saved).toEqual({ analysis: null, manualAt: null });
     expect(calls).toBe(0);
-    expect(pings).toEqual([]);
   });
 
-  it("stays far inside the month's $10 cap: a month of weekly takes and daily refreshes at the token cap", () => {
+  it("stays far inside the month's $10 cap: a month of daily refreshes at the token cap", () => {
     expect(MANUAL_GAP_MS).toBe(24 * 3_600_000);
-    expect(AUTO_GAP_MS).toBeGreaterThanOrEqual(6 * 24 * 3_600_000);
-    const most = (5 + 31) * GREEN_CEILING_USD;
+    const most = 31 * GREEN_CEILING_USD;
     expect(GREEN_CEILING_USD).toBeLessThan(0.002);
     expect(most).toBeLessThan(0.25);
   });
@@ -276,25 +268,5 @@ describe("the endpoint (#276)", () => {
     expect(await ready.json()).toMatchObject({ state: "ready", refreshAfter: new Date(TUESDAY + MANUAL_GAP_MS).toISOString() });
     expect((await handlePost(post(cookie), { ...deps, now: TUESDAY + MANUAL_GAP_MS })).status).toBe(200);
     expect((await handlePost(post(cookie, { action: "nope" }), { ...deps, now: TUESDAY + 2 * MANUAL_GAP_MS })).status).toBe(400);
-  });
-});
-
-describe("the Tuesday call (#276)", () => {
-  it("runs only in Tuesday's 5pm hour in Denver", () => {
-    expect(isWeeklySlot(TUESDAY)).toBe(true);
-    expect(isWeeklySlot(Date.parse("2026-11-04T00:39:00Z"))).toBe(true); // MST, UTC-7
-    expect(isWeeklySlot(TUESDAY + 3_600_000)).toBe(false);
-    expect(isWeeklySlot(TUESDAY - 86_400_000)).toBe(false);
-  });
-
-  it("writes once, pings the Desk, and not again within six hours", async () => {
-    const { deps, store, pings } = await setup();
-    expect(await runWeekly({ ...deps, now: TUESDAY - 86_400_000 })).toBe("not-now");
-    expect(await runWeekly(deps)).toBe("written");
-    expect(store.saved.analysis?.trigger).toBe("scheduled");
-    expect(pings).toEqual([WEEKLY_PING.body]);
-    expect(await runWeekly({ ...deps, now: TUESDAY + 60_000 }, true)).toBe("too-soon");
-    expect(await runWeekly({ ...deps, now: TUESDAY + AUTO_GAP_MS }, true)).toBe("written");
-    expect(await runWeekly({ ...deps, store: null })).toBe("no-store");
   });
 });

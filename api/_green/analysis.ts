@@ -1,18 +1,16 @@
 /**
- * The Commentator's call (#276): the Green's written weekly analysis, for the Desk's Green page and for the
- * Commentator's scheduled task. A route inside an existing function, like the board: vercel.json rewrites
- * /api/green-analysis to /api/world?green=analysis and api/world.ts hands it here; on Azure it is its own endpoint
- * (azure/src/index.ts), behind the same site gate, and a timer (`green_weekly`) writes it every Tuesday at 5:39pm
- * Mountain, before Wednesday's waivers.
+ * The Commentator's call (#276): the Green's written analysis of the week, for the Desk's Green page. A route
+ * inside an existing function, like the board: vercel.json rewrites /api/green-analysis to
+ * /api/world?green=analysis and api/world.ts hands it here; on Azure it is its own endpoint (azure/src/index.ts),
+ * behind the same site gate. It is written only when Nikita presses Refresh: the Tuesday timer
+ * and its Desk ping were turned off on 2026-12-23.
  *
  * GET  /api/green-analysis                      → signed-in Desk only (requireSession): { state: "ready", analysis,
  *                                                 refreshAfter } with the latest analysis, or { state: "none" }.
  * POST /api/green-analysis { action: "refresh" } → signed-in Desk only: writes a fresh one now. At most once a day
  *                                                 (429 { error: "slow-down", wait } sooner, #261). When no league data
  *                                                 is connected it answers { state: "waiting" } and writes nothing.
- * The timer writes one at most once a week (#261), and pings Nikita's devices ("The Commentator's weekly call is in"),
- * through the Desk's own pings (api/desk-pings.ts), never in the quiet hours. So Claude writes at most about five
- * weekly takes and thirty on-demand ones a month, each capped at GREEN_MAX_INPUT_TOKENS in and GREEN_MAX_TOKENS out
+ * So Claude writes at most about thirty a month, each capped at GREEN_MAX_INPUT_TOKENS in and GREEN_MAX_TOKENS out
  * (./budget.ts): under six cents at the very most, inside the month's $10 cap.
  *
  * What it covers (#261): the matchup, the start/sit calls (with how sure each is), the waiver targets and a short
@@ -37,7 +35,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { pickBlob, type BlobBackend } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
-import { isQuiet, liveSubs, type PingText } from "../_desk/pings.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { costOf, type Usage } from "../foundry.js";
 import { BlobChatLedger, chatMonth, type ChatLedger } from "../_skippy/budget.js";
@@ -55,10 +52,6 @@ export const ANALYSIS_BLOB = "desk/green/analysis.json";
 export const ANALYSIS_MODEL = "claude-haiku-5-5";
 /** On-demand refreshes: at most one a day (#261). */
 export const MANUAL_GAP_MS = 24 * 3_600_000;
-/** Automatic ones: at most one a week (#261); six days, so a timer that fires a little late still makes next Tuesday. */
-export const AUTO_GAP_MS = 6 * 24 * 3_600_000;
-/** When the weekly one is written: Tuesday at 5:39pm Mountain, before Wednesday's waivers. */
-export const WEEKLY = { day: "Tue", hour: 17, minute: 39, timeZone: "America/Denver" } as const;
 export const OPENAI_DEFAULT_MODEL = "gpt-4.1-mini";
 
 const SECTION_MAX = 420;
@@ -340,9 +333,8 @@ export function openAiSecond(key: string, model: string, fetcher: typeof fetch =
 
 export interface Saved {
   analysis: GreenAnalysis | null;
-  /** When the last on-demand and automatic analyses were started (ms). */
+  /** When the last on-demand analysis was started (ms). */
   manualAt: number | null;
-  autoAt: number | null;
 }
 
 export interface AnalysisStore {
@@ -350,7 +342,7 @@ export interface AnalysisStore {
   save(s: Saved): Promise<void>;
 }
 
-const EMPTY: Saved = { analysis: null, manualAt: null, autoAt: null };
+const EMPTY: Saved = { analysis: null, manualAt: null };
 
 export class BlobAnalysisStore implements AnalysisStore {
   constructor(private readonly blob: BlobBackend) {}
@@ -358,7 +350,7 @@ export class BlobAnalysisStore implements AnalysisStore {
     const found = await this.blob.get(ANALYSIS_BLOB);
     if (!found) return { ...EMPTY };
     const got = (await new Response(found.stream).json().catch(() => null)) as Partial<Saved> | null;
-    return { analysis: got?.analysis ?? null, manualAt: typeof got?.manualAt === "number" ? got.manualAt : null, autoAt: typeof got?.autoAt === "number" ? got.autoAt : null };
+    return { analysis: got?.analysis ?? null, manualAt: typeof got?.manualAt === "number" ? got.manualAt : null };
   }
   async save(s: Saved): Promise<void> {
     await this.blob.put(ANALYSIS_BLOB, JSON.stringify(s), { contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60 });
@@ -388,8 +380,6 @@ export interface AnalysisDeps {
   budget: number;
   now: number;
   desk: DeskDeps;
-  /** Pings the Desk's devices; returns how many took it. */
-  ping: (text: PingText) => Promise<number>;
 }
 
 /** The analysis from a board: facts, words (Claude's, checked, or the facts said plainly), second opinions, sources. */
@@ -463,39 +453,6 @@ export async function makeAnalysis(deps: AnalysisDeps, board: GreenBoard, trigge
   };
 }
 
-/** Whether `now` is the weekly slot: Tuesday, 5pm hour, Mountain time (the timer fires at :39). */
-export function isWeeklySlot(now: number): boolean {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: WEEKLY.timeZone, weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(now);
-  const day = parts.find((p) => p.type === "weekday")?.value;
-  const hour = Number(parts.find((p) => p.type === "hour")?.value);
-  return day === WEEKLY.day && hour === WEEKLY.hour;
-}
-
-export const WEEKLY_PING: PingText = { title: "C.E.O. Desk", body: "The Commentator's weekly call is in: lineup, waivers and a trade idea.", url: "/green" };
-
-/**
- * The timer's run: in the weekly slot (or `force`), and only when the last automatic one is six days old or more.
- * With no league data connected it writes nothing ("waiting"). Returns what happened, by kind; never anything from
- * the analysis.
- */
-export async function runWeekly(deps: AnalysisDeps, force = false): Promise<"written" | "not-now" | "too-soon" | "no-store" | "waiting" | "failed"> {
-  if (!deps.store) return "no-store";
-  if (!force && !isWeeklySlot(deps.now)) return "not-now";
-  const saved = await deps.store.load();
-  if (saved.autoAt !== null && deps.now - saved.autoAt < AUTO_GAP_MS) return "too-soon";
-  const board = await deps.board().catch(() => null);
-  if (!board) return "waiting";
-  await deps.store.save({ ...saved, autoAt: deps.now });
-  try {
-    const analysis = await makeAnalysis(deps, board, "scheduled");
-    await deps.store.save({ ...(await deps.store.load()), analysis, autoAt: deps.now });
-  } catch {
-    return "failed";
-  }
-  if (!isQuiet(deps.now)) await deps.ping(WEEKLY_PING).catch(() => 0);
-  return "written";
-}
-
 /* ── the endpoint ── */
 
 export async function handleGet(request: Request, deps: AnalysisDeps): Promise<Response> {
@@ -557,13 +514,6 @@ export function liveAnalysisDeps(env: Record<string, string | undefined> = proce
     budget: greenBudget(env.GREEN_BUDGET_USD),
     now: Date.now(),
     desk: { deskKey: env.FOUNDRY_DESK_KEY ?? "", store: auth, now: Date.now() },
-    ping: async (text) => {
-      if (!env.DESK_VAPID_PUBLIC_KEY || !env.DESK_VAPID_PRIVATE_KEY || !auth) return 0;
-      const { deliver, webPushSend } = await import("../desk-pings.js");
-      const [state, passkeys] = await Promise.all([auth.pings(), auth.passkeys()]);
-      const subs = liveSubs(state.subs, passkeys);
-      return subs.length ? deliver(auth, subs, text, webPushSend) : 0;
-    },
   };
 }
 
@@ -573,9 +523,4 @@ export function GET(request: Request): Promise<Response> {
 
 export function POST(request: Request): Promise<Response> {
   return handlePost(request, liveAnalysisDeps());
-}
-
-/** The Azure timer's entry (azure/src/index.ts, `green_weekly`). */
-export function runGreenWeekly(): Promise<string> {
-  return runWeekly(liveAnalysisDeps()).catch(() => "failed");
 }

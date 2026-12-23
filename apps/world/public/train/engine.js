@@ -182,7 +182,7 @@ export function frame(now) {
   const stand = body || m.kind === 'Strength' && !m.lie, fitW = !body && m.fit, dA = two ? (stand ? [-gap / 2, 0, 0] : [0, -.42, 0]) : [0, 0, 0], dB = stand ? [gap / 2 + .04, .1, 0] : [0, .62, 0];
   A.mesh.position.set(...dA); A.mesh.scale.x = S.flip; kit[0].all.position.set(...dA); kit[0].all.scale.x = S.flip; kit[1].all.visible = two; if (Bf) { Bf.mesh.visible = two; if (two) { Bf.mesh.position.set(...dB); kit[1].all.position.set(...dB); } }
   // fit the whole movement inside the clear part of the screen
-  const ape = 0, bo = furry(S.who), v = body ? [S.turn + (S.spin ? now / 90 % 360 : 0), 4, 0, bo && !S.still ? [(A.now.P.root[0] + A.now.P.head[0]) * .45, (A.now.P.root[1] + A.now.P.head[1]) * .3, .88] : [0, 0, bo ? .88 : .96]] : m.view, wide = fitW ? (two && stand ? fitW[0] + gap : fitW[0] * 1.02) : stand ? (two ? 2.05 : 1.2) : bo ? 2.2 : 2.5, tall = body ? (bo ? 1.90 : 1.92) : fitW ? fitW[1] * .97 : stand ? (bo ? 1.98 : 2.1) : m.id === 'side-plank' ? (ape ? 2.45 : 1.75) : two ? 1.7 : 1.25, asp = W / H, fov = Math.tan(cam.fov * Math.PI / 360), [bt, br, bb, bl] = S.box, w1 = W - bl - br, h1 = H - bt - bb, d = S.look ? S.near || 1.1 : Math.max(tall / (2 * fov * h1 / H), wide / (2 * fov * asp * w1 / W));
+  const ape = 0, bo = furry(S.who), v = body ? [S.turn + (S.spin ? now / 90 % 360 : 0), 4, 0, bo && !S.still ? [(A.now.P.root[0] + A.now.P.head[0]) * .45, (A.now.P.root[1] + A.now.P.head[1]) * .3, .88] : [0, 0, bo ? .88 : .96]] : m.view, wide = fitW ? (two && stand ? fitW[0] + gap : fitW[0] * 1.02) : stand ? (two ? 2.05 : 1.2) : bo ? (two ? 2.75 : 2.35) : 2.5, tall = body ? (bo ? 1.90 : 1.92) : fitW ? fitW[1] * .97 : stand ? (bo ? 1.98 : 2.1) : m.id === 'side-plank' ? (ape ? 2.45 : 1.75) : two ? 1.7 : 1.25, asp = W / H, fov = Math.tan(cam.fov * Math.PI / 360), [bt, br, bb, bl] = S.box, w1 = W - bl - br, h1 = H - bt - bb, d = S.look ? S.near || 1.1 : Math.max(tall / (2 * fov * h1 / H), wide / (2 * fov * asp * w1 / W));
   const want = S.keepCam && C ? { y: C.y, p: C.p, d: C.d, t: C.t, ox: C.ox, oy: C.oy } : { y: v[0], p: v[1] + (two && !stand ? 9 : 0), d, t: S.look || (two && m.lasts ? [v[3][0] + .24, v[3][1], v[3][2]] : v[3]), ox: (br - bl) / 2, oy: (bb - bt) / 2 }; if (!C || C.W !== W) { C = { ...want, body, W }; if (S.tour && !calm) C.d *= 1.13; } else { const k = 1 - Math.exp(-dt * 3.4); C.y = body ? want.y : C.y + ((want.y - C.y + 540) % 360 - 180) * k; for (const q of ['p', 'd', 'ox', 'oy']) C[q] += (want[q] - C[q]) * k; C.t = mix(C.t, want.t, k); } silv.value += (S.silver - silv.value) * .12;
   yaw += (S.goY - yaw) * .18; pit += (S.goP - pit) * .18; const y = (C.y + yaw + (S.tour && !calm ? 9 * Math.sin(now / 3600) : 0)) * Math.PI / 180, p = clamp(C.p + pit, 2, 80) * Math.PI / 180, T = [C.t[0] * S.flip, C.t[1], C.t[2]];
   cam.position.set(T[0] + Math.sin(y) * Math.cos(p) * C.d, T[2] + Math.sin(p) * C.d, -T[1] + Math.cos(y) * Math.cos(p) * C.d); cam.lookAt(T[0], T[2], -T[1]); if (shake > .0004) { cam.position.y += Math.sin(now * .071) * shake; cam.position.x += Math.sin(now * .053) * shake * .6; } cam.aspect = asp; cam.setViewOffset(W, H, C.ox, C.oy, W, H); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -193,6 +193,12 @@ export function frame(now) {
   if (!S.dry) comp.render(); tags(m, ph, S.tags && !body && !two && (S.still || now - A.since > 1100)); return { dt, ph };
 }
 
+/** Builds everything the first picture needs off to the side, so the page keeps moving. Drawn after four seconds either way. */
+export async function prepare() {
+  const dry = S.dry; S.dry = 1; frame(performance.now()); S.dry = dry;
+  const was = R.getRenderTarget(); R.setRenderTarget(comp.readBuffer); let p; try { p = R.compileAsync(scene, cam); } catch { p = null; } R.setRenderTarget(was);
+  await Promise.race([p, new Promise(f => setTimeout(f, 4000))]).catch(() => {});
+}
 const PEAK = { 'goblet-squat': .8, 'front-squat': .85, 'squat-press': .06, 'get-up': .76, deadlift: .72, 'reverse-crunch': .8, 'push-up': .6, 'kettlebell-swing': .86, 'dumbbell-swing': .86, 'chin-up': .8, 'seated-press': .9 };
 // small stills of every move, for lists
 export function stills(list, w, h) {

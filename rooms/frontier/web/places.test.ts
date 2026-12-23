@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
 import { facing, guessPlace, hourThere, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
-import { joined, readFound, readWeather } from "./outside.ts";
+import { joined, readDays, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
 const ITEMS: Items = {
@@ -87,6 +87,10 @@ describe("what comes from outside", () => {
     expect(readFound({ error: "no" })).toEqual([]);
     expect(readWeather({ utc_offset_seconds: -25200, current: { temperature_2m: 31.6, weather_code: 73, cloud_cover: 100, precipitation: 0.4 } })).toMatchObject({ temp: 32, words: "Snow", offset: -25200, cloud: 1, rain: 0 });
     expect(readWeather({})).toBeNull();
+  });
+  it("reads the days ahead, and leaves out one with a hole in it", () => {
+    expect(readDays({ daily: { time: ["2026-12-27", "2026-12-28"], temperature_2m_max: [38.6, null], temperature_2m_min: [21.2, 20], weather_code: [73, 0] } })).toEqual([{ d: "2026-12-27", hi: 39, lo: 21, words: "Snow" }]);
+    expect(readDays(null)).toEqual([]);
   });
   it("lands in a town, and takes the town before the county of the same name", () => {
     const got = readFound([

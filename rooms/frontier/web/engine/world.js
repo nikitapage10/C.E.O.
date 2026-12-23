@@ -407,6 +407,7 @@ export async function createWorld(el, opts) {
   function stop() {
     if (riding) {
       riding.on = false;
+      riding.end?.();
       riding = null;
       opts.onRide?.(null);
     }
@@ -566,6 +567,46 @@ export async function createWorld(el, opts) {
         done?.();
       };
       setTimeout(() => requestAnimationFrame(go), calm ? 0 : 1550);
+    },
+    // out of one place, along the line over the world, and down into the other
+    flight(from, to) {
+      stop();
+      const p = arc([from.lng, from.lat], [to.lng, to.lat], 160),
+        far = km(from, to),
+        end = { lng: p[p.length - 1][0], lat: to.lat, zoom: 13.4 };
+      if (calm) return void goTo({ ...to, zoom: 13.4 });
+      const secs = Math.min(11, 6 + far / 1500),
+        high = Math.max(small ? 1.5 : 2, Math.min(9, Math.log2(40075 / far) + (small ? -0.4 : 0.5))),
+        low = Math.max(high, 13.2),
+        soft = (a, b, x) => ((x = Math.min(1, Math.max(0, (x - a) / (b - a)))), x * x * x * (x * (x * 6 - 15) + 10)),
+        e = document.createElement("div"),
+        run = { on: true };
+      e.className = "fr-fly";
+      e.append(document.createElement("i"));
+      const spark = new ml.Marker({ element: e, opacityWhenCovered: "0" }).setLngLat(p[0]).addTo(map);
+      riding = run;
+      run.end = () => spark.remove();
+      opts.onRide?.(0);
+      let t = 0,
+        then = 0,
+        asked = false;
+      const go = (n) => {
+        if (!run.on || gone) return;
+        t += then ? Math.min(0.1, (n - then) / 1000) / secs : 0;
+        then = n;
+        const s = soft(0.2, 0.8, t) * (p.length - 1),
+          i = Math.min(p.length - 2, Math.floor(s)),
+          at = mix(p[i], p[i + 1], s - i),
+          z = t < 0.5 ? low + (high - low) * soft(0, 0.42, t) : high + (end.zoom - high) * soft(0.58, 1, t);
+        spark.setLngLat(at);
+        map.jumpTo({ center: at, zoom: z, bearing: 0, pitch: tilt(14) * soft(9, 13.4, z), padding: pad() });
+        // the squares there set out while he is still coming down
+        if (t > 0.6 && !asked) (asked = true), city.want(end.lng, end.lat);
+        opts.onRide?.(Math.min(1, t));
+        if (t < 1) return requestAnimationFrame(go);
+        stop();
+      };
+      requestAnimationFrame(go);
     },
     stop,
     // names on the ground near where he looks, for the search box while he types

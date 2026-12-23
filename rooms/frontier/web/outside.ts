@@ -83,6 +83,25 @@ export function readWeather(v: unknown): Weather | null {
   const much = Math.min(1, 0.25 + (n("precipitation") || 0) / 4);
   return { temp: Math.round(temp), words: CODES.find((x) => code <= x[0])?.[1] ?? "Cloud", offset: typeof o.utc_offset_seconds === "number" ? o.utc_offset_seconds : 0, cloud: Math.max(0, Math.min(1, (n("cloud_cover") || 0) / 100)), rain: rains ? much : 0, snow: snows ? Math.max(0.35, much) : 0, fog: code === 45 || code === 48 ? 1 : 0, lies: Math.max(0, Math.min(1, (n("snow_depth") || 0) / 0.06)) };
 }
+export interface DayAhead {
+  d: string;
+  hi: number;
+  lo: number;
+  words: string;
+}
+export function readDays(v: unknown): DayAhead[] {
+  const o = v && typeof v === "object" ? (v as { daily?: Record<string, unknown> }) : {}, at = (k: string): unknown[] => (Array.isArray(o.daily?.[k]) ? (o.daily[k] as unknown[]) : []);
+  const hi = at("temperature_2m_max"), lo = at("temperature_2m_min"), code = at("weather_code");
+  return at("time").flatMap((d, i) => {
+    const [h, l, c] = [hi[i], lo[i], code[i]];
+    return typeof d === "string" && typeof h === "number" && typeof l === "number" && typeof c === "number" ? [{ d, hi: Math.round(h), lo: Math.round(l), words: CODES.find((x) => c <= x[0])?.[1] ?? "Cloud" }] : [];
+  });
+}
+/** The days ahead over a city, as far as a forecast reaches: two weeks. */
+export async function daysAt(lat: number, lng: number): Promise<DayAhead[]> {
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${new URLSearchParams({ latitude: lat.toFixed(1), longitude: lng.toFixed(1), daily: "weather_code,temperature_2m_max,temperature_2m_min", temperature_unit: "fahrenheit", timezone: "auto", forecast_days: "14" })}`, { credentials: "omit" });
+  return res.ok ? readDays(await res.json()) : [];
+}
 const skies = new Map<string, { at: number; got: Promise<Weather | null> }>();
 /** The weather over a patch of the world about ten kilometres wide, kept for a quarter of an hour. */
 export function weatherAt(lat: number, lng: number): Promise<Weather | null> {

@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { clockAp, dayWord, daysTo, shortDate } from "@ceo/desk/frontier/feed.ts";
-import type { Found, Weather } from "./outside.ts";
+import { daysAt, weatherAt, type DayAhead, type Found, type Weather } from "./outside.ts";
 import { CAT_IDS, CATS, colorOf, HOME_ID, kmBetween, miles, minutes, offeredOf, QUESTS, type Cat, type Memory, type Place, type Quest, type QuestKind, type Stop, type TripPin } from "./places.ts";
 import type { Way } from "./Frontier.tsx";
 
@@ -235,8 +235,8 @@ function MemoryForm({ today, start, onSave, onCancel }: { today: string; start?:
   );
 }
 
-export function PlaceCard({ place: p, today, quests, memories, onBack, onSave, onVisit, onRoute, onDive, onTick, onRemove, onKeep, onMemory, onOpenMemory, ...way }: WayProps & {
-  place: Place; today: string; quests: Quest[]; memories: Memory[]; onBack: () => void; onSave: (p: Place, say?: string) => void; onVisit: (day?: string) => void; onRoute: () => void; onDive: () => void;
+export function PlaceCard({ all, places, onFly, onOpen, place: p, today, quests, memories, onBack, onSave, onVisit, onRoute, onDive, onTick, onRemove, onKeep, onMemory, onOpenMemory, ...way }: WayProps & {
+  all: Quest[]; places: Place[]; onFly?: () => void; onOpen: (id: string) => void; place: Place; today: string; quests: Quest[]; memories: Memory[]; onBack: () => void; onSave: (p: Place, say?: string) => void; onVisit: (day?: string) => void; onRoute: () => void; onDive: () => void;
   onTick: (q: Quest) => void; onRemove: () => void; onKeep: () => void; onMemory: (m: { n: string; t: string; d: string }) => void; onOpenMemory: (id: string) => void;
 }) {
   const [note, setNote] = useState(p.t), [name, setName] = useState(p.n), [mem, setMem] = useState(false);
@@ -250,7 +250,8 @@ export function PlaceCard({ place: p, today, quests, memories, onBack, onSave, o
       {p.from && (
         <>
           <p>{p.when ? `${p.when.n}, ${whenOf(p.when, today)}. ` : p.offer ? `${span(p.offer)}. ` : ""}Found in your {p.from === "skippy" ? "chat with Skippy" : p.from}. {p.offer ? "Keep it and it joins your trips here and on Home." : "Is it one of your places?"}</p>
-          <div className="fr-acts"><button type="button" className="fr-b fr-main" onClick={onKeep}>Keep it</button><button type="button" className="fr-b" onClick={onRemove}>Not mine</button></div>
+          <div className="fr-acts"><button type="button" className="fr-b fr-main" onClick={onKeep}>Keep it</button><button type="button" className="fr-b" onClick={onRemove}>Not mine</button>{p.offer && onFly && <button type="button" className="fr-b" onClick={onFly}>Fly there</button>}</div>
+          {p.offer && <TripThere place={p} from={p.offer.from} to={p.offer.to} today={today} quests={all} places={places} onOpen={onOpen} />}
         </>
       )}
       {!p.from && (
@@ -352,10 +353,40 @@ export function MemoryCard({ memory: m, today, onBack, onSave, onRemove }: { mem
   );
 }
 
-export function TripCard({ pin, today, places, onBack, onFind, onSee, onOpen, onHome }: { pin: TripPin; today: string; places: Place[]; onBack: () => void; onFind: (q: string) => void; onSee: () => void; onOpen: (id: string) => void; onHome: () => void }) {
+/** What waits in a trip's city: the hour and weather there now, the forecast for its days, and what he has to do there. */
+function TripThere({ place, from, to, today, quests, places, onOpen }: { place: Place; from?: string; to?: string; today: string; quests: Quest[]; places: Place[]; onOpen: (id: string) => void }) {
+  const { lat, lng } = place, end = to ?? from, ahead = !!end && end >= today;
+  const [sky, setSky] = useState<Weather | null>(null), [days, setDays] = useState<DayAhead[]>([]);
+  useEffect(() => {
+    if (!ahead) return;
+    let gone = false;
+    void weatherAt(lat, lng).then((x) => gone || setSky(x));
+    void daysAt(lat, lng).then((x) => gone || setDays(x)).catch(() => {});
+    return () => void (gone = true);
+  }, [lat, lng, ahead]);
+  const there = (p: Place) => p.id !== HOME_ID && p.id !== place.id && !p.trip && !p.offer && kmBetween(p, place) < 80;
+  const doing = quests.filter((q) => q.kind === "charter" && q.guess && there(q.guess.place) && (!from || (q.d! >= from && q.d! <= end!)));
+  const near = places.filter((p) => there(p) && !doing.some((q) => q.guess!.place.id === p.id));
+  const trip = days.filter((d) => from && d.d >= from && d.d <= end!);
+  const clock = sky && new Date(Date.now() + sky.offset * 1000);
+  return (
+    <>
+      {sky && clock && <p>It's {clockAp(clock.getUTCHours() + clock.getUTCMinutes() / 60)} there now, {sky.temp}° and {sky.words.toLowerCase()}.</p>}
+      {trip.length > 0 && (
+        <section>
+          <h3>The weather for it</h3>
+          <ul className="fr-days">{trip.map((d) => <li key={d.d}><span>{dayWord(d.d, today)}</span><b>{d.hi}°</b><small>{d.lo}°</small><em>{d.words}</em></li>)}</ul>
+        </section>
+      )}
+      {doing.length > 0 && <section><h3>While you're there</h3>{doing.map((q) => <Row key={q.key} color={colorOf(q.guess!.place)} maybe={!q.guess!.sure} name={q.n} line={[whenOf(q, today), q.guess!.place.n].filter(Boolean).join(", ")} onClick={() => onOpen(q.guess!.place.id)} />)}</section>}
+      {near.length > 0 && <section><h3>Your places there</h3>{near.map((p) => <Row key={p.id} color={colorOf(p)} on={p.been.length > 0} maybe={!!p.from} name={p.n} line={p.when ? `${p.when.n}, ${whenOf(p.when, today)}` : CATS[p.c].n} onClick={() => onOpen(p.id)} />)}</section>}
+    </>
+  );
+}
+
+export function TripCard({ pin, today, places, quests, onFly, onBack, onFind, onSee, onOpen, onHome }: { pin: TripPin; today: string; places: Place[]; quests: Quest[]; onFly?: () => void; onBack: () => void; onFind: (q: string) => void; onSee: () => void; onOpen: (id: string) => void; onHome: () => void }) {
   const { trip: t, place } = pin;
   const [q, setQ] = useState(t.way?.[1] ?? t.n);
-  const near = place ? places.filter((p) => p.id !== place.id && p.id !== HOME_ID && !p.trip && kmBetween(p, place) < 80) : [];
   const left = [...t.op, ...t.todo].filter((x) => !x[1]).length;
   return (
     <div className="fr-card" style={tint("#f2c879")}>
@@ -364,7 +395,7 @@ export function TripCard({ pin, today, places, onBack, onFind, onSee, onOpen, on
       <h2>{t.n}</h2>
       <p>{tripWhen(pin, today)}.</p>
       {place ? (
-        <div className="fr-acts"><button type="button" className="fr-b fr-main" onClick={onSee}>Go down and look</button><button type="button" className="fr-b" onClick={onHome}>Open the plan</button></div>
+        <div className="fr-acts">{onFly && <button type="button" className="fr-b fr-main" onClick={onFly}>Fly there</button>}<button type="button" className="fr-b" onClick={onSee}>See the city</button><button type="button" className="fr-b" onClick={onHome}>Open the plan</button></div>
       ) : (
         <form className="fr-form" onSubmit={(e) => (e.preventDefault(), onFind(q))}>
           <label>Where is it?<input value={q} onChange={(e) => setQ(e.target.value)} /></label>
@@ -372,7 +403,7 @@ export function TripCard({ pin, today, places, onBack, onFind, onSee, onOpen, on
         </form>
       )}
       {left > 0 && t.st !== "Past" && <p>{plural(left, "thing")} still to sort out in the plan.</p>}
-      {near.length > 0 && <section><h3>Your places there</h3>{near.map((p) => <Row key={p.id} color={colorOf(p)} on={p.been.length > 0} maybe={!!p.from} name={p.n} line={p.when ? `${p.when.n}, ${whenOf(p.when, today)}` : CATS[p.c].n} onClick={() => onOpen(p.id)} />)}</section>}
+      {place && <TripThere place={place} {...(t.from && { from: t.from })} {...(t.to && { to: t.to })} today={today} quests={quests} places={places} onOpen={onOpen} />}
       {t.it.length > 0 && <section><h3>The days</h3>{t.it.map((d, i) => <div key={i} className="fr-day"><b>{d.d ? `${dayWord(d.d, today)}, ` : ""}{d.n}</b>{d.l.map(([at, what], j) => <small key={j}>{at} {what}</small>)}</div>)}</section>}
     </div>
   );

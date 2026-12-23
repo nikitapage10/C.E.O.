@@ -71,6 +71,8 @@ export function Frontier() {
   const [way, setWay] = useState<Way | null>(null);
   const wayNow = useRef<Way | null>(null);
   wayNow.current = way;
+  /** Where a flight is going, while there is one. */
+  const [flying, setFlying] = useState("");
   const [ride, setRide] = useState<number | null>(null);
   const [flat, setFlat] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -376,6 +378,15 @@ export function Frontier() {
       if (times !== null) setWay((cur) => (cur?.got === got ? { ...cur, got: { ...got, times } } : cur));
     } else if (got?.far) world.current.route((await import("./engine/world.js")).arc(point(a), point(to)), next.color, true);
   };
+  const flyTo = (p: Place, name: string) => {
+    if (!home) return undefined;
+    return () => {
+      clearWay();
+      setFlying(name);
+      if (phone) setFolded(true);
+      world.current?.flight(home, p);
+    };
+  };
   const dive = () => {
     if (!home) return;
     const [lng, lat] = home.own?.at ?? point(home);
@@ -456,7 +467,7 @@ export function Frontier() {
     <Results s={searched} onBack={() => setSearched(null)} onPick={choose} onAgain={(q) => void look(q, { ...(searched.quest && { quest: searched.quest }), ...(searched.trip && { trip: searched.trip }) })} />
   ) : here ? (
     <PlaceCard
-      key={here.id} place={here} today={today} quests={quests.filter((q) => q.guess?.place.id === here.id && q.kind !== "rumour")} memories={memories.filter((m) => m.p === here.id)} {...wayProps}
+      key={here.id} all={quests} places={places} {...(here.offer && home && { onFly: flyTo(here, here.n)! })} onOpen={(id) => show({ type: "place", id })} place={here} today={today} quests={quests.filter((q) => q.guess?.place.id === here.id && q.kind !== "rumour")} memories={memories.filter((m) => m.p === here.id)} {...wayProps}
       onBack={() => show(null)} onSave={save} onVisit={(d) => visit(here, d)} onRoute={() => void routeTo({ ...here, name: here.n, color: colorOf(here) })} onDive={dive} onTick={tick}
       onRemove={() => {
         drop(here);
@@ -474,7 +485,7 @@ export function Frontier() {
       show(null);
     }} />
   ) : trip ? (
-    <TripCard pin={trip} today={today} places={places} onBack={() => show(null)} onFind={(q) => void look(q, { trip: trip.trip })} onSee={() => trip.place && goTo(trip.place)} onOpen={(id) => show({ type: "place", id })} onHome={() => navigateTo("/home/trips")} />
+    <TripCard pin={trip} today={today} places={places} quests={quests} {...(trip.place && home && { onFly: flyTo(trip.place, trip.place.n)! })} onBack={() => show(null)} onFind={(q) => void look(q, { trip: trip.trip })} onSee={() => trip.place && goTo(trip.place)} onOpen={(id) => show({ type: "place", id })} onHome={() => navigateTo("/home/trips")} />
   ) : open?.type === "spot" ? (
     <SpotCard key={`${open.lat},${open.lng}`} spot={open} today={today} home={home} {...wayProps} onBack={() => show(null)} onAdd={(name, c) => add({ ...open, name }, c)} onHome={() => add({ ...open, name: "Home" }, "other", { id: HOME_ID })} onRoute={() => void routeTo(open)} onMemory={(m) => saveMemory({ ...m, id: newId(), lat: open.lat, lng: open.lng })} locked={feed.signedOut} />
   ) : feed.signedOut ? (
@@ -556,7 +567,7 @@ export function Frontier() {
         {bare && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onTrip={(id) => (setView("trips"), show({ type: "trip", id }))} />}
         {ride !== null && (
           <div className="fr-ride" role="status">
-            <span>To {way?.to.name}</span>
+            <span>To {way?.to.name ?? flying}</span>
             <i style={{ "--at": ride } as React.CSSProperties} />
             <button type="button" className="fr-b" onClick={() => world.current?.stop()}>Stop</button>
           </div>

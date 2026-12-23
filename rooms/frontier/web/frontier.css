@@ -585,7 +585,14 @@
   background: rgb(10 11 17 / 0.92);
   border-top: 1px solid var(--fr-gold);
 }
+.desk .fr-ride > span {
+  overflow: hidden;
+  max-width: 190px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .desk .fr-ride > i {
+  flex: none;
   width: 150px;
   height: 2px;
   background: linear-gradient(var(--fr-gold), var(--fr-gold)) 0 / calc(var(--at) * 100%) 100% no-repeat rgb(255 255 255 / 0.18);
@@ -727,6 +734,37 @@
 }
 .desk .fr-hall[data-riding] .fr-pin:not(.fr-sel) span {
   display: none;
+}
+.desk .fr-fly > i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff6e2;
+  box-shadow:
+    0 0 14px 4px var(--fr-gold),
+    0 0 46px 12px rgb(242 200 121 / 0.45);
+}
+.desk .fr-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .fr-days li {
+  display: grid;
+  grid-template-columns: 1fr 44px 44px 104px;
+  align-items: baseline;
+  padding: 7px 0;
+}
+.desk .fr-days b {
+  color: var(--fr-ink);
+  font-weight: 400;
+}
+.desk .fr-days small,
+.desk .fr-days em {
+  color: var(--fr-soft);
+  font-size: inherit;
+  font-style: normal;
 }
 .desk .fr-me > i {
   display: block;

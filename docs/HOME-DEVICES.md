@@ -865,7 +865,8 @@ reports its tank, so every level is counted from the last fill.
 - **Routes.** `GET /api/haven?view=plants`; `POST /api/haven` with `plant-fill`, `plant-wait` (asks again in three days),
   `plant-repot` (moved to a new pot), `plant-undo` and `plant-every`, passkey only. `PUT /api/haven { plants: { <id>: day } }` with the feed key adds a first
   date where there is none, `{ potted: … }` does the same for the day a plant came in its pot, and `{ absent: [...] }` and
-  `{ journeys: … }` replace the private stories.
+  `{ journeys: … }` replace the private stories. `{ tale: { id, job } }` files a tale's recording (`api/_haven/tales.ts`), which
+  plays only in a passkey session.
 - **A bigger pot.** easyplant says at least 18 months a pot, and spring is the time to move a plant, so `repotOf` says to look
   at the roots in the spring before the 18 months are up. One to-do on Today for all of them, made only ahead of its day.
 - **Reminders.** `syncPlants` (`api/_haven/plants.ts`) keeps one to-do a group on Today, hidden until its morning, when the

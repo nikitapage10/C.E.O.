@@ -2,11 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
-import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, repotOf, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
+import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, repotOf, taleId, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
 import { COURT, COURT_STORY } from "./plantCourt.ts";
 import { HOUSE_LOOK, isHouse, type House } from "./plantCrest.ts";
+import { TaleText, TellButton, useTale } from "./plantTale.tsx";
 import "./plants.css";
 
 /**
@@ -145,6 +146,9 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  const teller = open ?? (told ? taleId(told.name) : null), tale = load.state === "ready" && teller ? load.tales[teller] : undefined;
+  const telling = useTale(teller, tale, side);
+
   /* ── what a tap does ── */
   const act = async (a: PlantAct, say?: (next: PlantState[]) => string) => {
     if (busy) return;
@@ -157,7 +161,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       return setToast({ text: "That didn't save. Try again." });
     }
     setNow(Date.now());
-    setLoad((cur) => ({ state: "ready", plants: got.plants, absent: cur.state === "ready" ? cur.absent : [], journeys: cur.state === "ready" ? cur.journeys : {} }));
+    setLoad((cur) => ({ state: "ready", plants: got.plants, absent: cur.state === "ready" ? cur.absent : [], journeys: cur.state === "ready" ? cur.journeys : {}, tales: cur.state === "ready" ? cur.tales : {} }));
     if (a.action === "plant-fill" && a.plants.length === 1 && !a.day) scene.current?.pour(a.plants[0]!);
     setToast(say ? { text: say(got.plants), ...(a.action !== "plant-every" && { undo: got.id }) } : null);
   };
@@ -188,8 +192,8 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
         )}
       </p>
     );
-  else if (card) panel = <Card p={card} at={at} now={now} busy={busy} onBack={() => go(null)} onFill={(day) => fill([card.id], day)} onWait={() => wait(card.id)} journey={load.state === "ready" ? load.journeys[card.id] : undefined} onRepot={(day) => void act({ action: "plant-repot", plant: card.id, ...(day && { day }) }, () => `${PLANTS[card.id].name} has a new pot`)} onEvery={(every) => void act({ action: "plant-every", plant: card.id, every })} />;
-  else if (told) panel = <Story a={told} onBack={() => go(null)} />;
+  else if (card) panel = <Card p={card} told={!!tale} at={at} now={now} busy={busy} onBack={() => go(null)} onFill={(day) => fill([card.id], day)} onWait={() => wait(card.id)} journey={load.state === "ready" ? load.journeys[card.id] : undefined} onRepot={(day) => void act({ action: "plant-repot", plant: card.id, ...(day && { day }) }, () => `${PLANTS[card.id].name} has a new pot`)} onEvery={(every) => void act({ action: "plant-every", plant: card.id, every })} />;
+  else if (told) panel = <Story a={told} told={!!tale} onBack={() => go(null)} />;
   else
     panel = [...PLANT_GROUPS.map((g) => {
       const ids = inGroup(g), empty = ids.filter((id) => (daysLeft(by(id)!, at) ?? 1) <= 0);
@@ -291,7 +295,8 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
           ))}
         </div>
       </header>
-      <aside className="pl-side" ref={side} aria-live="polite">
+      {tale && <TellButton state={telling.state} secs={tale.secs} onTap={telling.toggle} />}
+      <aside data-telling={telling.state === "off" || telling.state === "failed" ? undefined : ""} className="pl-side" ref={side} aria-live="polite">
         {panel}
         {phone && !open && !told && plants && slider}
       </aside>
@@ -324,7 +329,7 @@ function Row({ p, at, name, kind, onOpen }: { p: PlantState; at: number; name: s
   );
 }
 
-function Card({ p, at, now, busy, journey, onBack, onFill, onWait, onRepot, onEvery }: { p: PlantState; at: number; now: number; busy: boolean; journey?: string[]; onRepot: (day?: string) => void; onBack: () => void; onFill: (day?: string) => void; onWait: () => void; onEvery: (n: number) => void }) {
+function Card({ told, p, at, now, busy, journey, onBack, onFill, onWait, onRepot, onEvery }: { told: boolean; p: PlantState; at: number; now: number; busy: boolean; journey?: string[]; onRepot: (day?: string) => void; onBack: () => void; onFill: (day?: string) => void; onWait: () => void; onEvery: (n: number) => void }) {
   const noble = COURT[p.id], { name, title, kind, where } = PLANTS[p.id];
   const hum = p.id === "humidifier", did = hum ? "refilled" : "filled";
   const n = daysLeft(p, at), pct = Math.round((levelOf(p, at) ?? 0) * 20) * 5;
@@ -397,9 +402,7 @@ function Card({ p, at, now, busy, journey, onBack, onFill, onWait, onRepot, onEv
             <p className="pl-motto">
               “{noble.motto}”
             </p>
-            {(journey ?? noble.lore).map((t) => (
-              <p key={t}>{t}</p>
-            ))}
+            <TaleText text={journey ?? noble.lore} told={told} />
             <h4>{noble.house}</h4>
             <p>{noble.seat}</p>
           </section>
@@ -469,7 +472,7 @@ function Arms({ id, house }: { id: House; house: string }) {
 }
 
 /** A noble who isn't here: who they are, and what became of them. */
-function Story({ a, onBack }: { a: Absent; onBack: () => void }) {
+function Story({ a, told, onBack }: { a: Absent; told: boolean; onBack: () => void }) {
   return (
     <>
       <button type="button" className="pl-back" onClick={onBack}>
@@ -483,9 +486,7 @@ function Story({ a, onBack }: { a: Absent; onBack: () => void }) {
         {a.fate === "gone" ? "In memoriam" : "Away from court"}
       </p>
       <section className="pl-about is-lore">
-        {a.lore.map((t) => (
-          <p key={t}>{t}</p>
-        ))}
+        <TaleText text={a.lore} told={told} />
       </section>
     </>
   );

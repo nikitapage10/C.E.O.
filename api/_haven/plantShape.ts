@@ -159,6 +159,17 @@ const plain = (v: unknown, max: number): string => (typeof v === "string" ? v.re
 
 /** Each plant's real history, told as an old fairy tale. Private, like the absent ones' stories. */
 export type Journeys = Partial<Record<PlantId, string[]>>;
+
+/** A tale's recording (tales.ts): when it was filed, how long it runs, and when each word starts, in seconds. */
+export interface Tale {
+  at: number;
+  secs: number;
+  starts: number[];
+}
+/** By plant id, or by `taleId` for one who isn't here. */
+export type Tales = Record<string, Tale>;
+export const taleId = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+export const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
 const story = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 6).map((t) => plain(t, 700)).filter(Boolean);
 
 /** Journeys read from anywhere, checked: known plants and plain capped text, or null when it isn't that. */

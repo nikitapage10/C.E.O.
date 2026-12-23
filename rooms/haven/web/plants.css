@@ -578,3 +578,57 @@
     animation: none !important;
   }
 }
+/* The tale read aloud (#1352): the button over the stage, and the words lighting as they are said. */
+[data-room="haven"] .pl .pl-tell {
+  position: absolute;
+  z-index: 3;
+  left: var(--pl-gap);
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 20px 0 15px;
+  border: 1px solid rgba(240, 201, 135, 0.5);
+  border-radius: 999px;
+  background: rgba(12, 11, 14, 0.78);
+  color: var(--pl-gold);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 600;
+}
+[data-room="haven"] .pl .pl-tell:hover {
+  background: rgba(46, 36, 20, 0.9);
+}
+[data-room="haven"] .pl-tell svg {
+  width: 17px;
+  fill: currentColor;
+}
+[data-room="haven"] .pl-tell small {
+  color: var(--pl-mute);
+  font: 400 13px/1 inherit;
+  font-style: normal;
+}
+[data-room="haven"] .pl-tell[data-state="loading"] svg {
+  animation: pl-in 0.7s ease infinite alternate;
+}
+[data-room="haven"] .pl[data-phone] .pl-tell {
+  left: 12px;
+  top: 10px;
+  min-height: 44px;
+  padding: 0 15px 0 12px;
+  font-size: 18px;
+}
+[data-room="haven"] .pl-w {
+  transition: color 0.25s, opacity 0.25s;
+}
+[data-room="haven"] .pl-side[data-telling] .pl-w {
+  opacity: 0.42;
+}
+[data-room="haven"] .pl-side[data-telling] .pl-w.is-said {
+  opacity: 1;
+}
+[data-room="haven"] .pl-side[data-telling] .pl-w.is-now {
+  color: var(--pl-gold);
+}

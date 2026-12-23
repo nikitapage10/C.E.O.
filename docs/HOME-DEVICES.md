@@ -910,17 +910,21 @@ niche says "waiting" and nothing else is put up.
 Myshka is the Lattice's own model with its own clips (`myshkaHouse.ts`), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
 stand, slower in the bends. The rig is always given the speed he is really doing, which is what keeps his paws on the floor.
+`catRounds.ts` (pure, tested) is what he does with himself: sits, washes, naps and stretches, now and then a dash. What really happens comes
+first: he goes to the bowl that was filled, the fountain that was drunk from or the Litter-Robot while it turns. Tapped, he comes to the front and looks up.
 
 ## The Hall page
 
 `/haven/hall` is the apartment as an architect would model it, from the private plan, in the last light of the day: its own floors,
-white walls capped in brass, and its real furniture (`maquette.ts`, the 3D house's models in one bronze material, nothing taller than the
-floor behind it can bear). The Qrevo on its dock is drawn larger than life so it can be found. Tapping rooms lights and polishes
+white walls capped in brass, and its real furniture (`maquette.ts`, the 3D house's models cast in three tones of bronze, nothing taller than the
+floor behind it can bear). The furniture and walls
+come from `dressed()` (house.ts), so the Hall always shows the rooms the 3D house shows. The page opens on the whole apartment, never on a
+close-up. The white Qrevo on its dock is drawn larger than life so it can be found, with a gold ring round it while it is out. Tapping rooms lights and polishes
 their floor and they are cleaned together. The vacuum's turret sweeps a line of light: `lidar.ts` works out how far it sees from
 the home's own walls (tested), so it goes out through doorways and stops at walls; brisk on a run, slow on the dock, dark while
 offline or with reduced motion. While it cleans, the robot stands where its own map puts it (about one reading behind) and leaves a
 shining lane. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall, `floorStage.ts` draws, `HallPage.tsx` has the
-controls. With no plan it is a plain floor and the rooms are chips in the panel.
+controls. With no plan it is a plain floor that says why, and the rooms are chips in the panel.
 
 ## The package room (#1353)
 

@@ -18,8 +18,9 @@ export interface HouseCat {
   group: THREE.Group;
   /** Poses him from the brain's answer: x, y in plan units through `place`, his gait from his speed. */
   update(p: CatPose, t: number, dt: number, place: (x: number, y: number) => [number, number], unit: number): void;
-  /** Looking up, and a front paw raised to bat at something: both 0 to 1. */
-  look(up: number, paw: number): void;
+  /** Looking up, and a front paw raised to bat at something: both 0 to 1. Below 0 his head goes down, to a bowl at -1.
+   *  `onto`: his front half raised with its paws up on a step. */
+  look(up: number, paw: number, onto?: number): void;
   dispose(): void;
 }
 
@@ -49,8 +50,14 @@ export async function loadHouseCat(): Promise<HouseCat> {
       // The rig wants his speed in his own model's units a second.
       rig.update(p.mode, t, dt, p.speed / unit / scale);
     },
-    look(up, paw) {
+    look(up, paw, onto = 0) {
       const B = MYSHKA_BONES;
+      if (up < 0 || onto) {
+        // The shoulders tip and the forelegs stay under him; the neck reaches down and the head levels off over the food.
+        const u = Math.min(0, up), turn = 0.34 * onto;
+        rig.extra = new Map([[B.hips, [-turn, 0, 0]], [B.hindL[0], [turn, 0, 0]], [B.hindR[0], [turn, 0, 0]], [B.shoulders, [-0.3 * u, 0, 0]], [B.foreL[0], [0.3 * u + turn, 0, 0]], [B.foreR[0], [0.3 * u + turn, 0, 0]], [B.neck1, [-0.75 * u, 0, 0]], [B.neck2, [-0.45 * u, 0, 0]], [B.head, [0.1 * u, 0, 0]]]);
+        return;
+      }
       rig.extra = up || paw ? new Map([[B.neck1, [-0.34 * up, 0, 0]], [B.head, [-0.5 * up, 0, 0]], [B.foreR[0], [-2.2 * paw, 0, 0]], [B.foreR[2], [-0.3 * paw, 0, 0]]]) : null;
     },
     dispose() {

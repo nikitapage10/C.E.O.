@@ -1,5 +1,5 @@
 import { liteStep } from "@ceo/engine/web/lite.ts";
-import { canvasDpr } from "@ceo/engine/web/phone.ts";
+import { canvasDpr, dprGuard } from "@ceo/engine/web/phone.ts";
 import { BENCH, OFFICE_SKIN, finishes, greenLamp, snakeLeaves, zzLeaves } from "@ceo/engine/web/home/office.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -10,6 +10,7 @@ import { isHouse } from "./plantCrest.ts";
 import { buildLost, swiss, lostKind, type Lost, type LostKind } from "./plantLost.ts";
 import { createAct, type Act } from "./plantActs.ts";
 import { wither, type Skin } from "./plantProps.ts";
+import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
 import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
@@ -106,7 +107,7 @@ export type TaleClock = () => { t: number; on: boolean };
 export interface Telling { key: string; clock: TaleClock; cues?: Readonly<Record<string, number>>; secs: number }
 export type PlantScene = ReturnType<typeof createPlants>;
 
-export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
+export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows: OfficeWall | null = null) {
   reseed();
   const canvas = document.createElement("canvas");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -154,7 +155,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
 
   /* ── the room: a plaster wall and a grey wood floor, seen by the cabinet's own light ── */
   const { plaster, boards } = finishes();
-  const rooms = buildRooms({ add, rod, black: M.black }, { plaster, boards });
+  const rooms = buildRooms({ add, rod, black: M.black }, { plaster, boards, windows });
   scene.add(rooms.cabinet, rooms.office);
 
   const wind = { value: 0 }, leafMat = leafMaker(wind);
@@ -583,7 +584,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   /** Sets the stage for the tale the page wants told, once its noble stands in the light. */
   function begin(id: StageId, { key, cues, secs, clock }: Telling) {
     let act = acts.get(key) ?? null;
-    if (!act && cues && !still) {
+    if (!act && cues) {
       act = createAct(id, { env: scene.environment, leaf }, stages.get(id)!.ring, cues, secs);
       acts.set(key, act);
       scene.add(act.group);
@@ -602,7 +603,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     show.t = Math.abs(show.t - now.t) > 0.3 ? now.t : lerp(show.t, now.t, 0.12);
     told = still ? Number(telling) : clamp(told + (telling ? dt / 1.4 : -dt / 1.8), 0, 1);
     if (!told && !telling) return void (strike(), raise(set));
-    const k = told * told * (3 - 2 * told), t = show.t, m = act?.mood(t);
+    const k = told * told * (3 - 2 * told), t = still && act ? act.picture(show.t) : show.t, m = act?.mood(t);
     st.dim(k);
     const night = k * (m?.night ?? 0), warm = k * (m?.warm ?? 0);
     LAMPS.forEach((l, i) => {
@@ -618,11 +619,11 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     act.group.visible = true;
     act.group.position.copy(foot);
     act.group.scale.setScalar(Math.max(0.001, telling ? 1 : k));
-    act.step(t, time);
+    act.step(t, still ? t : time);
     tint2.intensity = k * act.lamp(t, time, tint2);
     tint2.position.add(foot);
-    shake = k * act.shake(t);
-    push = k * act.push(t);
+    shake = still ? 0 : k * act.shake(t);
+    push = still ? 0 : k * act.push(t);
     const body = bodyOf(id), size = Math.max(0.001, lerp(1, m.grow * m.show, k));
     for (const o of [body, st.noble]) if (o) {
       o.scale.set(size * (1 + 0.6 * m.squash * k), size * (1 - m.squash * k), size * (1 + 0.6 * m.squash * k));
@@ -635,7 +636,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       if (cat.group.parent !== catBox) catBox.add(cat.group);
       if (catBox.parent !== act.group) act.group.add(catBox);
       cat.look(c.up, c.paw);
-      cat.update({ x: c.x / CAT, y: c.z / CAT, heading: c.heading, mode: c.mode, speed: c.speed / CAT }, time, dt, (x, y) => [x, y], 1);
+      cat.update({ x: c.x / CAT, y: c.z / CAT, heading: c.heading, mode: c.mode, speed: c.speed / CAT }, time, still ? 9 : dt, (x, y) => [x, y], 1);
       cat.group.position.y = c.y / CAT;
     }
     catBox.visible = c !== null;
@@ -792,8 +793,11 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     gl.render(scene, cam);
     hooks.onFrame?.();
   };
+  // A tale fills the picture with sky, smoke and fire: a machine that can't keep up draws it a little less finely.
+  const guard = dprGuard((d) => { gl.setPixelRatio(d); resize(); }, 2, undefined, true);
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
+    guard.frame(now);
     if (now - last < liteStep(!!pouring)) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;

@@ -37,7 +37,8 @@ export function VoiceDock({ route }: { route: string }) {
   const chatOpen = useSkippy((s) => s.open);
   const calling = useTalk((s) => s.phase !== "idle");
   const signedIn = auth === "in";
-  // On a phone Ask Skippy is the bottom bar's middle slot (#1045, PhoneNav.tsx): the dock keeps the mic and the line.
+  // On a phone Ask Skippy is the bottom bar's middle slot and the mic is in the top bar (PhoneNav.tsx, `BarMic`), so
+  // nothing floats over the page: the dock keeps only the line.
   const phone = useIsPhone();
 
   // Hands-free follows the page; it waits while Ask Skippy or a call has the floor, and signed out.
@@ -80,7 +81,7 @@ export function VoiceDock({ route }: { route: string }) {
 
   if (chatOpen) return <HoldPill />;
   const mic = roomMicOf(route);
-  const showMic = !!mic && signedIn && !calling && micSupported();
+  const showMic = !!mic && signedIn && !calling && !phone && micSupported();
   const lead = voiceTargetOf(route);
   return (
     <div className="vdock" data-shot-skip="" style={{ "--mic": (mic ?? lead)?.colour ?? "#8fd8ff" } as React.CSSProperties}>
@@ -110,6 +111,16 @@ export function VoiceDock({ route }: { route: string }) {
       </div>
     </div>
   );
+}
+
+/** The room's mic in the phone's top bar: always in one place, never over what the page says. Hidden while Skippy has the floor. */
+export function BarMic({ route }: { route: string }) {
+  const signedIn = useDeskAuth((s) => s.auth.status === "in");
+  const chatOpen = useSkippy((s) => s.open);
+  const calling = useTalk((s) => s.phase !== "idle");
+  const mic = roomMicOf(route);
+  if (!mic || !signedIn || chatOpen || calling || !micSupported()) return null;
+  return <MicButton room={mic.room} name={mic.name} bar />;
 }
 
 /**
@@ -196,7 +207,7 @@ function VoiceLine({ name }: { name: string }) {
   );
 }
 
-function MicButton({ room, name }: { room: string; name: string }) {
+function MicButton({ room, name, bar = false }: { room: string; name: string; bar?: boolean }) {
   const phase = useRoomMic((s) => s.phase);
 
   // A new room is a new conversation on the mic; leaving the page stops it.
@@ -206,11 +217,11 @@ function MicButton({ room, name }: { room: string; name: string }) {
   }, [room]);
 
 
-  const label = phase === "listening" ? `Listening for ${name}: release or tap to send` : `Talk to ${name} (hold L)`;
+  const label = phase === "listening" ? `Listening for ${name}: release or tap to send` : bar ? `Talk to ${name}` : `Talk to ${name} (hold L)`;
   return (
     <button
       type="button"
-      className="vdock__mic"
+      className={bar ? "ph-mic" : "vdock__mic"}
       data-phase={phase}
       aria-label={label}
       aria-pressed={phase === "listening"}

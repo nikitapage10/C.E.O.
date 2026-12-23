@@ -822,11 +822,8 @@
     height: 52%;
     mask-image: linear-gradient(#000 84%, transparent);
   }
-  /* The talk button sits over the hall, clear of the list and the stations; over a full panel, in its corner. */
+  /* What the talk button heard and the answer show over the stations. */
   .desk[data-phone]:has(.fh-hall) .vdock {
-    bottom: calc(var(--ph-bot) + (100svh - var(--ph-top) - var(--ph-bot)) * 0.56 + 6px);
-  }
-  .desk[data-phone]:has(.fh-hall:is([data-panel="log"], [data-panel="usage"], [data-panel="ideas"], [data-panel="signin"])) .vdock {
     bottom: calc(var(--ph-bot) + 76px);
   }
   .desk .fh-hall::before {

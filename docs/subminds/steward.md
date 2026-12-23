@@ -79,7 +79,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
   at his real speed: never slid, never turned on the spot. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
-  only says the vacuum can be reached; it goes dark when it can't. All the machines are drawn black, a guess he can change.
+  only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
+  pet machines are drawn black, a guess he can change. A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
   invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
   the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its
@@ -148,7 +149,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   walks in, looks, paws a leaf now and then and naps (`catRounds`). Under the pointer a plant gets the light to itself, softly, never to full dark.
 - Every tale has a showpiece (`plantShows.ts`, effects in `plantSpectacle.ts`): Nikita found the first acts "a little too safe and simple" and likes them funny, so go big: a
 - His walls are white (Nikita, 2026-12-23): every 3D model of his rooms uses the one white, `WALL_WHITE`, 0xf4f2ee. Check the lights by day and night so it doesn't blow out, and keep names on a dark backing so they read.
-  living sky, real light, things that land with weight, and one joke. Effects are shaders driven by the tale's time, so they stay cheap and hold on a pause.
+  living sky, real light, things that land with weight, and one joke. Effects are shaders driven by the tale's time, so they stay cheap and hold on a pause. Every sky stands on a country (`land`, `peak`, `wood`, `town`), nobody alive
+  on the ring stands quite still, and no stretch goes ten seconds with nothing new in it. The light version and reduced motion get a held picture for each scene
+  (`Act.picture`), so keep each scene readable as a still.
 - A told tale is acted out around the pedestal (`plantActs.ts`, toys in `plantProps.ts`; Nikita, 2026-12-23): the room dims, the plant stays put, and there are
   no cuts or moving scenes. Everything is a function of the recording's own time, so pausing holds the scene. The cues that start each scene, the retimed pauses and
   the soft sound effects are made privately and filed as one mix (`PUT /api/haven { tale: { id, audio, starts, secs, cues } }`). He likes the narrator: fix pauses in the

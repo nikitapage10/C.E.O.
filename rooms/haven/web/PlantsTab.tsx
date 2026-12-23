@@ -4,6 +4,7 @@ import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
 import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, repotOf, taleId, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
+import { loadOfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
 import { COURT, COURT_STORY } from "./plantCourt.ts";
 import { HOUSE_LOOK, isHouse, type House } from "./plantCrest.ts";
@@ -91,10 +92,10 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   }, []);
   useEffect(() => {
     let gone = false;
-    void import("./plantScene.ts")
-      .then(({ createPlants }) => {
+    void Promise.all([import("./plantScene.ts"), loadOfficeWall()])
+      .then(([{ createPlants }, windows]) => {
         if (gone || !stage.current) return;
-        scene.current = createPlants(stage.current, { onPick: go, onFrame: label });
+        scene.current = createPlants(stage.current, { onPick: go, onFrame: label }, windows);
         setDrawn("on");
       })
       .catch(() => !gone && setDrawn("none"));

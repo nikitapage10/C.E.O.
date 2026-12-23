@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { useHome, type DeviceReading } from "@ceo/desk/homeDevices.ts";
-import type { HavenPlan, PlanRoom } from "./data.ts";
+import type { HavenPlan, PlanLoad, PlanRoom } from "./data.ts";
 import { chipsBeside, VacuumModes, type Suction, type Water } from "./DevicePops.tsx";
 import { homeRooms, isCleaning, vacuumLine } from "./floorPlace.ts";
 import type { FloorInsets, FloorStage } from "./floorStage.ts";
@@ -22,7 +22,7 @@ import "./hall.css";
  */
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export function HallPage({ devices, connected, room, plan }: { devices: DeviceReading[] | null; connected: boolean; room?: PlanRoom; plan: HavenPlan | null }) {
+export function HallPage({ devices, connected, room, plan, planState = "ready" }: { devices: DeviceReading[] | null; connected: boolean; room?: PlanRoom; plan: HavenPlan | null; planState?: PlanLoad["state"] }) {
   const act = useHome((s) => s.act);
   const busy = useHome((s) => s.busy);
   const shown = useRoomShown();
@@ -61,9 +61,12 @@ export function HallPage({ devices, connected, room, plan }: { devices: DeviceRe
   const insets = useCallback((): FloorInsets => {
     const r = root.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect();
     if (!r || !p) return { top: 0, right: 0, bottom: 0, left: 0 };
-    return p.width < r.width * 0.7 ? { top: 18, right: r.right - p.left, bottom: 18, left: 12 } : { top: 6, right: 4, bottom: 56, left: 4 };
+    return p.width < r.width * 0.7 ? { top: 18, right: r.right - p.left, bottom: 18, left: 12 } : { top: 6, right: 4, bottom: 48, left: 4 };
   }, []);
+  // Nothing is drawn while the plan is on its way: a floor with no rooms on it says nothing.
+  const coming = !plan && planState === "idle";
   useEffect(() => {
+    if (coming) return;
     let gone = false, ro: ResizeObserver | null = null;
     void import("./floorStage.ts")
       .then((m) => {
@@ -83,7 +86,7 @@ export function HallPage({ devices, connected, room, plan }: { devices: DeviceRe
       stage.current?.dispose();
       stage.current = null;
     };
-  }, [insets, plan]);
+  }, [insets, plan, coming]);
   useEffect(() => stage.current?.setShown(shown), [shown, gl, plan]);
   useEffect(() => stage.current?.setNear(near), [near, gl, plan]);
   useEffect(() => {
@@ -124,6 +127,7 @@ export function HallPage({ devices, connected, room, plan }: { devices: DeviceRe
             })}
           </div>
         )}
+        {!plan && !coming && <p className="fr-noplan">{planState === "waiting" ? "Add your floor plan on the House page and your rooms show here." : "Your floor plan didn't load, so the rooms can't be shown. Reload the page to try again."}</p>}
         {gl === "on" && plan && v && (
           <button type="button" className="fr-near" onClick={() => setNear((n) => !n)}>
             {near ? "Back to the floor" : "See it up close"}

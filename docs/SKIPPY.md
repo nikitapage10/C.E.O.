@@ -114,7 +114,7 @@ and no greeting. Three pieces, one listener (shared chrome, `apps/desk/src/roomv
 
 - **Ask Skippy**, the large button at the bottom right of every page (02:05Z: "more prominent… in the bottom right"):
   his chat, and Talk from there.
-- **The room mic**, beside it on every room's page but Today, in the submind's colour: press it (or hold L) and it
+- **The room mic**, beside it on every room's page but Today (on a phone in the top bar, so nothing floats over the page), in the submind's colour: press it (or hold L) and it
   listens at once; release, or tap and pause, and the words go.
 - **Hold L ("listen"), on any page (#905; L since #1233, when Space kept pressing the Studio's player).** Held for a
   quarter of a second, L listens for the page's lead (Skippy himself where a page has none); let go and the words go,

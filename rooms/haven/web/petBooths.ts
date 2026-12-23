@@ -54,9 +54,9 @@ export function postersOf({ dry, wet, water, litter }: Pets): Record<Booth, Post
 export function statesOf({ dry, wet, water, litter }: Pets, cleaning = false): PetStates {
   const full = wet ? (trayBowls(wet).map((b) => b.state === "now" || b.state === "next" || b.state === "later") as [boolean, boolean, boolean]) : null;
   return {
-    dry: dry && { low: !!dry.foodLow, online: dry.online, served: (dry.fedPortions ?? dry.feeds ?? dry.manualToday ?? 0) > 0 },
+    dry: dry && { low: !!dry.foodLow, online: dry.online, served: (dry.fedPortions ?? dry.feeds ?? dry.manualToday ?? 0) > 0, fedAt: dry.lastFed ?? null },
     wet: wet && { front: frontBowl(wet), lidOpen: wet.online && wet.state === "lid open", online: wet.online, full: full! },
-    fountain: water && { water: water.water ?? null, flowing: flowing(water), online: water.online },
+    fountain: water && { water: water.water ?? null, flowing: flowing(water), online: water.online, visits: water.visits ?? null },
     litter: litter && { drawer: litter.drawer ?? null, litter: litter.litter ?? null, cycling: cycling(litter, cleaning), online: litter.online, alert: (litter.drawer ?? 0) >= 85 || litter.alerts.length > 0, cat: litter.online && (litter.catInside === true || litter.state === "cat-inside") },
   };
 }

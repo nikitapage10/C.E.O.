@@ -42,6 +42,7 @@ export const CASES = [
   { id: "chart-weather", surface: "desk", asks: ["show me how the temperature changes over the next few days"], kind: "question", card: ["trend", "bars"] },
   // A trip in one ask (2026-12-23): the flight checked, the drive looked up, the entry added, the watch set. Made-up trip.
   { id: "trip-pickup", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, United 1234 lands about 4pm, I'm in Boulder, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"] },
+  { id: "trip-flight", surface: "phone", asks: ["pick up a friend at LAX tomorrow, American 1 lands about 11am, I'm in Santa Monica, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"] },
   { id: "plain-fact", surface: "desk", asks: ["who wrote Dune?"], kind: "question", card: [] },
 ];
 

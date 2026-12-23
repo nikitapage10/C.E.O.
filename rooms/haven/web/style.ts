@@ -112,9 +112,6 @@ export const RISE = 1.76;
  */
 export const KEEP_SHAPE: ReadonlySet<Kind> = new Set<Kind>(["espresso", "coffeekit", "cupshelf", "printer", "potplant", "monitor", "tower", "speaker", "bowls", "wc"]);
 
-/** Nikita's walls are white (2026-12-23): the one wall paint for every 3D scene set in his home. Roughness 0.9. */
-export const WALL_WHITE = 0xf4f2ee;
-
 /** Floor finishes, drawn into the floor's texture. */
 export const FLOOR_PAINT: Record<Floor, { base: string; grain: "planks" | "tiles" | "flat" | "weave" | "rubber" }> = {
   wood: { base: "#7d7975", grain: "planks" },

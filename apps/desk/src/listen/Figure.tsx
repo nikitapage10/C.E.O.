@@ -1,3 +1,4 @@
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Holo } from "../hologram/holoScene.ts";
 import { personaOf } from "../hologram/persona.ts";
@@ -30,7 +31,7 @@ export function Figure({ phase, room, colour }: { phase: ListenPhase; room: stri
       cancelAnimationFrame(raf);
       setReady(false);
     };
-    const fit = () => el.clientWidth && holo.current?.resize(el.clientWidth, el.clientHeight, Math.min(window.devicePixelRatio || 1, 1.75));
+    const fit = () => el.clientWidth && holo.current?.resize(el.clientWidth, el.clientHeight, canvasDpr(1.75));
     const watch = new ResizeObserver(fit);
     el.addEventListener("webglcontextlost", lost);
     const later = window.setTimeout(() => {

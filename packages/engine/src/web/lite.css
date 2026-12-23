@@ -1,0 +1,12 @@
+/* The light version (lite.ts): no see-through blurs or drifting layers, which a weak graphics chip redraws whole every frame. */
+html[data-lite] *,
+html[data-lite] *::before,
+html[data-lite] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  mix-blend-mode: normal !important;
+}
+html[data-lite] .desk__dust,
+html[data-lite] .b3-haze {
+  display: none !important;
+}

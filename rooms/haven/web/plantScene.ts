@@ -1,3 +1,5 @@
+import { liteStep } from "@ceo/engine/web/lite.ts";
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
@@ -120,7 +122,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   const canvas = document.createElement("canvas");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+  gl.setPixelRatio(canvasDpr());
   gl.toneMapping = THREE.ACESFilmicToneMapping;
   gl.toneMappingExposure = 1.08;
   gl.shadowMap.enabled = true;
@@ -670,6 +672,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   };
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
+    if (now - last < liteStep(!!pouring)) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     if (!document.hidden) frame(dt);

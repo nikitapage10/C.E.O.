@@ -4,6 +4,8 @@
    from the live feeds (B3.tsx); nothing in here is sample data. Behind an inner page it idles at half resolution. */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { isLite } from "@ceo/engine/web/lite.ts";
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -25,7 +27,7 @@ function onPlane(spreadY) { const x = (rnd() - 0.5) * 18, z = -5.5 + rnd() * 8; 
 // ---------- renderer, camera: still, a slow sway, drag within limits ----------
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(canvasDpr());
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
 const HOME = { pos: new THREE.Vector3(0.5, 5.4, 6.2), tgt: new THREE.Vector3(0.5, -0.5, -0.8) };
@@ -329,12 +331,22 @@ const keys = new Set(); const typing = (e) => e.target && e.target.closest && e.
 function resize() { const rr = host.getBoundingClientRect(); W = Math.max(1, rr.width); H0 = Math.max(1, rr.height); OX = rr.left; OY = rr.top; renderer.setSize(W, H0, false); camera.aspect = W / H0; uni.aspect.value = camera.aspect; camera.updateProjectionMatrix(); }
 const RO = new ResizeObserver(resize); RO.observe(host); OFF.push(() => RO.disconnect()); on(window, "scroll", resize, { passive: true }); resize();
 const clock = new THREE.Clock(); const v = new THREE.Vector3(); let last = 0;
-let bgLow = false, lastDraw = 0; const PR0 = Math.min(devicePixelRatio, 2);
+let drawnLow = false, litHover = -1, touched = 0; on(canvas, "pointermove", (e) => { if (e.buttons) touched = performance.now(); }); on(canvas, "wheel", () => { touched = performance.now(); }, { passive: true });
+let bgLow = false, lastDraw = 0; const PR0 = canvasDpr();
 function frame() { if (dead) return;
   // behind an inner page the network idles: half resolution, ~15 fps, no lightning or physics, no fog/steam/shafts
   const low = cur >= 0 && !springing;
-  if (low !== bgLow) { bgLow = low; const pr = low ? PR0 * 0.5 : PR0; renderer.setPixelRatio(pr); uni.pr.value = pr; resize(); for (const o of [...fogs, ...steam, ...shafts]) o.visible = !low; }
-  if (low && performance.now() - lastDraw < 66) { requestAnimationFrame(frame); return; } lastDraw = performance.now();
+  if (low !== bgLow) { bgLow = low; drawnLow = false; const pr = low ? PR0 * 0.5 : PR0; renderer.setPixelRatio(pr); uni.pr.value = pr; resize(); for (const o of [...fogs, ...steam, ...shafts]) o.visible = !low; }
+  // the light version (lite.ts): a still picture. Behind an inner page it is drawn once and left; on the Overview, again
+  // at once while something is touched or moves, else every four seconds (new numbers)
+  const lite = isLite();
+  if (lite) {
+    if (hover !== litHover) { litHover = hover; touched = performance.now(); }
+    const busy = springing || keys.size > 0 || moved || performance.now() - touched < 900;
+    if (low ? drawnLow : !busy && performance.now() - lastDraw < 4000) { requestAnimationFrame(frame); return; }
+    drawnLow = low;
+  }
+  if (low && !lite && performance.now() - lastDraw < 66) { requestAnimationFrame(frame); return; } lastDraw = performance.now();
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - last); last = t; uni.time.value = reduce ? 0 : t;
   const k = Math.min(1, (performance.now() - popT) / 450); uni.pop.value = hover >= 0 ? Math.sin(k * Math.PI) * (1 - k) * 2.4 : 0;
   // the network holds still and only breathes: a slow sway, never an orbit

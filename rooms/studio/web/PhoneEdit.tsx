@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { micPress, micRelease } from "@ceo/desk/roomvoice/roomVoice.ts";
-import { clock, epLabel, STAGE_LINE, STATUS_TEXT } from "../data/desk.ts";
+import { clock, epLabel, STAGE_LINE, statusText } from "../data/desk.ts";
 import { PublishScreen, RefScreen } from "./Monitors.tsx";
 import { NoteRow, Scrub, useEdit, type EditProps } from "./screens.tsx";
 
@@ -13,7 +13,7 @@ const PANES = [
 type Pane = (typeof PANES)[number]["id"];
 
 /**
- * The Edit screen on a phone (Nikita, 2026-11-25 21:12Z: "all the same functionality, but in a much more sophisticated
+ * All the edit tools on a phone, behind the review screen's dots (PhoneReview.tsx) (Nikita, 2026-11-25 21:12Z: "all the same functionality, but in a much more sophisticated
  * version for the mobile experience"). The same state and actions as the monitor's EditScreen (useEdit), laid out for a
  * thumb: the cut plays at the top, tap it to play or pause; under it a tall touch scrub with his notes on it, the
  * transport with mark in and out for a stretch, the stages and versions as chips, the notes, and a dock pinned over the
@@ -96,7 +96,7 @@ export function PhoneEdit(p: EditProps & { video: ReactNode; program: string | u
             <button key={s.id} type="button" role="tab" aria-selected={i === sel} data-status={status} onClick={() => p.setSel(i)}>
               <i aria-hidden="true" />
               <b>{s.t}</b>
-              <em>{STATUS_TEXT[status]}</em>
+              <em>{statusText(ep, s.id)}</em>
             </button>
           );
         })}

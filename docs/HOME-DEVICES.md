@@ -30,7 +30,7 @@ new npm packages (the MQTT client is a few dozen lines over `node:tls`, [`mqtt.t
 | Fountain | online, water level, filter life left, alerts (water low, filter due, needs a clean); today's intake (mL, shown in oz), visits and average visit, and the days until the filter change and the clean (overdue in ember) (#685) | none |
 | Litter-Robot 5 Pro | state (ready, cycling, cat inside, drawer full, paused, offline…), waste drawer %, litter level %, last visit, alerts (drawer full, drawer out, bonnet off, sensors need a wipe, litter low) | **Clean now** (a clean cycle) |
 
-On the Desk's Haven (#718), tapping a device's gauge on the strip opens its controls over it: Roborock (the rooms
+On the Desk's Haven (#718, #1377), tapping a device's card in the console opens its controls beside it: Roborock (the rooms
 picked on the floor plan, a mode word, clean everywhere, pause, dock), Petlibro (the dry feeder's portions, the wet
 tray's open, next bowl, close and what's in it, the fountain's readings) and Whisker (a clean cycle). They are the
 actions below, nothing new, through the same rails. The Climate dial holds a change three seconds after the last turn
@@ -547,8 +547,8 @@ only (`api/_haven/lights/`).
   by email). Key Vault references in `infra/resources.bicep` (`SWITCHBOT_TOKEN`, `SWITCHBOT_SECRET`,
   `GOVEE_API_KEY`), settable on the Desk's Keys form (Boiler Room → Controls → Keys). Either vendor alone is enough;
   the ids also need `HOME_TOKEN_KEY`, which the other devices already use.
-- **What the Haven shows** (passkey only): the Lights panel under the lists, plain by default (#1002): the Rooms
-  (SwitchBot's switches) and the Lamps (Govee's lights) as one switch each with its state, then the Scenes row (each
+- **What the Haven shows** (passkey only): the Lights panel down the left, plain by default (#1002): the Rooms
+  (SwitchBot's switches, each a tile with a small view of that spot in the 3D house) and the Lamps (Govee's lights) as one switch each with its state, then the Scenes row (each
   SwitchBot manual scene as a one-tap button, "Turn off lights", and the infrared remotes, the projector, as On and
   Off). "Edit" opens a Govee light's colour, Place or Move, and the apps' groups. The lights Nikita doesn't use
   (`HIDDEN_LIGHTS` in `rooms/haven/web/lights.ts`) are left out of the panel and the house; Skippy can still switch

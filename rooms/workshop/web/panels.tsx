@@ -476,7 +476,7 @@ export function PrintsPanel({ view, now, pick }: Props & { pick: string | null }
     return (
       <>
         <h2>No prints yet</h2>
-        <p>{view.account.state === "none" ? "Connect Bambu Lab at the printer, and every print you've made lines up on these shelves." : "The first one you finish goes on the shelf."}</p>
+        <p>{view.account.state === "none" ? "Connect Bambu Lab at the printer, and a picture of every print you've made goes up on this wall." : "The first one you finish goes up on the wall."}</p>
       </>
     );
   }

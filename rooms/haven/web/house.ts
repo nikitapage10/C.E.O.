@@ -16,7 +16,7 @@ import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";
 import type { Light } from "./lights.ts";
 import { drawList, RealLights } from "./realLights.ts";
-import { dayLevel, glowLevel, moonAt, sunAt, toward } from "./daylight.ts";
+import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
 import { Falling, flashAt, outdoors, throughPanes } from "./skyFx.ts";
 import { CLEAR, type SkyLook } from "./skyNow.ts";
 import { LiveVacuum } from "./vacuumLive.ts";
@@ -55,6 +55,13 @@ import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
  * fixed set of point lights whatever is on (a change in their number rebuilds every shader, a visible flash).
  */
 
+export interface ClearBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface HouseOpts {
   /** The house is about to draw its first frame: the loader may go. */
   onReady?: () => void;
@@ -73,22 +80,25 @@ export interface HouseOpts {
   intro?: boolean;
   /** Pixels at the top of the house's box to keep clear on a narrow screen (the page's heading sits there). */
   clearTop?: () => number;
-  /** A box (px, in the house's own frame) the fitted view keeps the rooms out of: the instrument strip (#680). */
-  keepClear?: () => { x: number; y: number; w: number; h: number } | null;
-  /** Where a gauge's lamp is (px, in the house's own frame), for its thread; null when it's out of sight. */
-  lampAt?: (id: GaugeId) => [number, number] | null;
-  /** The gauges in the order their threads land, left to right in the fitted view (#718), so the strip can follow it. */
-  onOrder?: (ids: GaugeId[]) => void;
-  /** The gauges stand in a rail down the side (#729): ordered top to bottom, their threads leave the lamps sideways. */
-  rail?: () => boolean;
+  /** The panels (px, in the house's own frame) the fitted view keeps the rooms out of: the lights and the console (#680). */
+  keepClear?: () => ClearBox[];
+  /** Pixels at the foot of the house's box to keep clear: the room bar stands there. */
+  clearFoot?: () => number;
+  /** Where the line to a control's thing starts (px, in the house's own frame): the edge of the card pointing at it. */
+  pointFrom?: () => [number, number] | null;
+  /** The small pictures on the control cards, by what each shows: `light:<id>` or `room:<id>`. The house paints them. */
+  pictures?: ReadonlyMap<string, HTMLCanvasElement>;
 }
 
-/** A gauge's thread (#680): its lamp's tone and how busy its nanites are (0 to 1). */
+/**
+ * The line from a control to its thing (Nikita, 2026-12-23: only "when you click on something or you hover over
+ * something"): what it lands on, its lamp's tone, and how busy its nanites are (0 to 1).
+ */
 export interface ThreadState {
-  id: GaugeId;
+  id: GaugeId | `light:${string}`;
   tone: Tone;
   level: number;
-  /** Its own colour ("r,g,b"), for a thread whose reading has one: the climate's heat or cool (#718). */
+  /** Its own colour ("r,g,b"): the climate's heat or cool (#718), a lamp's own light. */
   rgb?: string;
 }
 
@@ -459,11 +469,18 @@ export class House {
   private size!: Float32Array;
   private pathLen = 0;
   private walls: Seg[];
-  /** The gauges' threads (#680): a 2D layer over the scene, from each lamp on the strip to its device. */
+  /** The line from a control to its device (#680): a 2D layer over the scene. */
   private thr = document.createElement("canvas");
   private thrCtx: CanvasRenderingContext2D | null = null;
-  private threads: ThreadState[] = [];
+  private thread: ThreadState | null = null;
+  private threadDrawn = false;
   private ends = new Map<GaugeId, THREE.Vector3>();
+  /** Where each light stands, for its line and its picture. */
+  private lightEnds = new Map<string, THREE.Vector3>();
+  /** The control cards' pictures waiting to be taken, one a frame. */
+  private shots: string[] = [];
+  private shotTimer = 0;
+  private shotDay = -1;
   private dot: HTMLCanvasElement | null = null;
   private tints = new Map<string, HTMLCanvasElement>();
   /** Myshka (#729): where he's going (catBrain.ts), and his body once its model is in (myshkaHouse.ts, lazy). */
@@ -1544,7 +1561,7 @@ export class House {
     const narrow = this.W < 600;
     const top = narrow ? Math.max(this.H * 0.04, (this.opts.clearTop?.() ?? 0) + 6) : this.H * 0.05;
     // Snug (#671): the rooms' own corners fill the box, with only a sliver of margin.
-    const m0 = narrow ? { l: this.W * 0.02, r: this.W * 0.02, t: top, b: this.H * 0.04 } : { l: this.W * 0.015, r: this.W * 0.02, t: top, b: this.H * 0.04 };
+    const m0 = narrow ? { l: this.W * 0.02, r: this.W * 0.02, t: top, b: this.H * 0.04 } : { l: this.W * 0.015, r: this.W * 0.02, t: top, b: this.H * 0.03 + (this.opts.clearFoot?.() ?? 0) };
     const corners: [number, number][] = [];
     for (const r of this.plan.rooms) for (const [px, py, pw, ph] of r.parts) for (const [cx, cy] of [[px, py], [px + pw, py], [px, py + ph], [px + pw, py + ph]] as const) corners.push([this.wx(cx) - tx, this.wz(cy) - tz]);
     const fitWith = (m: typeof m0) => {
@@ -1553,53 +1570,21 @@ export class House {
       return { home: { tx, tz, th: HOME_TH, ph: HOME_PH, r: fit.r * 0.93 } as Cam, pan: fit.pan };
     };
     let best = fitWith(m0);
-    // The instrument strip (#680) sits in the dark to the lower right of the house: when the rooms would run under it,
-    // give the fit more room below or to the right, whichever leaves the house bigger.
-    const keep = this.opts.keepClear?.();
-    if (keep && keep.w > 0 && keep.h > 0 && this.hits(best, corners, tx, tz, keep)) {
-      let found: typeof best | null = null;
-      for (let k = 1; k <= 24 && !found; k++) {
-        const below = fitWith({ ...m0, b: m0.b + k * this.H * 0.025 });
-        const beside = fitWith({ ...m0, r: m0.r + k * this.W * 0.025 });
-        const ok = [below, beside].filter((f) => !this.hits(f, corners, tx, tz, keep)).sort((a, b) => a.home.r - b.home.r);
-        found = ok[0] ?? null;
+    // The lights stand on its left and the console on its right (#680): when the rooms would run under either, the fit
+    // moves in from both sides, no further than it takes. The home is a diamond on screen, so it may reach past a
+    // panel's edge above or below it.
+    const keep = (this.opts.keepClear?.() ?? []).filter((b) => b.w > 0 && b.h > 0);
+    if (keep.length) {
+      const l = Math.max(0, ...keep.filter((b) => b.x + b.w / 2 < this.W / 2).map((b) => b.x + b.w + 10));
+      const r = Math.max(0, ...keep.filter((b) => b.x + b.w / 2 >= this.W / 2).map((b) => this.W - b.x + 10));
+      for (let k = 0; k <= 12; k++) {
+        best = fitWith({ ...m0, l: Math.max(m0.l, (l * k) / 12), r: Math.max(m0.r, (r * k) / 12) });
+        if (!keep.some((b) => this.hits(best, corners, tx, tz, b))) break;
       }
-      if (found) best = found;
     }
     this.fitR = best.home.r;
     this.pan = best.pan;
     this.home = best.home;
-    this.sendOrder(best);
-  }
-
-  private orderKey = "";
-  /** Where each thread lands across the fitted view, left to right (#718): the strip lines its gauges up the same way. */
-  private sendOrder(view: { home: Cam; pan: [number, number] }) {
-    if (!this.opts.onOrder || !this.ends.size) return;
-    const ids = [...this.ends.keys()];
-    const xs = this.screenAt(view, ids.map((id) => this.ends.get(id)!));
-    const side = this.opts.rail?.() ?? false;
-    const order = ids.map((id, i) => ({ id, x: xs[i]![side ? 1 : 0] })).sort((a, b) => a.x - b.x).map((o) => o.id);
-    const key = `${side ? "side" : "foot"}:${order.join(",")}`;
-    if (key === this.orderKey) return;
-    this.orderKey = key;
-    this.opts.onOrder(order);
-  }
-
-  /** World points as screen px from a given view, leaving the camera as it was. */
-  private screenAt(view: { home: Cam; pan: [number, number] }, pts: THREE.Vector3[]): [number, number][] {
-    const c = view.home, sp = Math.sin(c.ph), cp = Math.cos(c.ph);
-    const cam = this.camera.clone();
-    cam.aspect = this.W / this.H;
-    cam.position.set(c.tx + c.r * sp * Math.sin(c.th), c.r * cp, c.tz + c.r * sp * Math.cos(c.th));
-    cam.lookAt(c.tx, 0, c.tz);
-    cam.setViewOffset(this.W, this.H, view.pan[0], view.pan[1], this.W, this.H);
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld();
-    return pts.map((p) => {
-      this.v.copy(p).project(cam);
-      return [((this.v.x + 1) / 2) * this.W, ((1 - this.v.y) / 2) * this.H];
-    });
   }
 
   /** Would the rooms, seen from this view, run under the box (px)? Their outline's corners and edges against it. */
@@ -1940,13 +1925,88 @@ export class House {
     this.apply();
   }
 
-  /** The gauges' threads: their tones and how busy each is (#680). */
-  setThreads(list: ThreadState[]) {
-    this.threads = list;
+  /** The control under the cursor points at its thing; null takes the line away. */
+  setPointer(to: ThreadState | null) {
+    this.thread = to;
     this.dirty = true;
   }
 
-  /** Lamp positions move when the strip scrolls or the page lays out again: draw the threads again. */
+  /** A step closer (above 1) or further out, for the view's own buttons. */
+  zoom(by: number) {
+    if (this.backdrop) return;
+    this.lastUser = performance.now();
+    this.stopIntro();
+    const from = this.tween?.to ?? this.cam;
+    this.go({ ...from, r: this.clampR(from.r / by) }, 220);
+    if (!this.focusId) this.setAway(true);
+  }
+
+  /* ── the control cards' pictures ── */
+
+  /** Takes the cards' pictures again once the house has settled into its new light. */
+  retake(ms = 1600) {
+    if (!this.opts.pictures) return;
+    window.clearTimeout(this.shotTimer);
+    this.shotTimer = window.setTimeout(() => {
+      this.shots = [...(this.opts.pictures?.keys() ?? [])];
+      this.dirty = true;
+      this.run();
+    }, ms);
+  }
+
+  /** The camera for a card's picture: over the light, or over the room, from the standard side. */
+  private pictureView(key: string, asp: number): Cam | null {
+    const id = key.slice(key.indexOf(":") + 1);
+    if (key.startsWith("light:")) {
+      const p = this.lightEnds.get(id);
+      return p ? { tx: p.x, tz: p.z, th: HOME_TH, ph: 0.8, r: 5.2, ly: WALL_TOP * 0.2 } : null;
+    }
+    const r = this.plan.rooms.find((x) => x.id === id);
+    if (!r) return null;
+    const xs = r.parts.flatMap(([x, , w]) => [x, x + w]), ys = r.parts.flatMap(([, y, , h]) => [y, y + h]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const across = Math.hypot(x1 - x0, y1 - y0) / U;
+    const half = Math.tan((this.camera.fov * Math.PI) / 360) * asp;
+    return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2), th: HOME_TH, ph: 0.8, r: Math.max(3, (across * 0.4) / half), ly: WALL_TOP * 0.2 };
+  }
+
+  /**
+   * One picture: drawn small in the corner of the house's own canvas and copied to its card before the real frame goes
+   * over it, so nothing of it is ever seen and no second renderer is needed. Copied canvas to canvas and never read
+   * back, which Safari would speckle.
+   */
+  private takePicture(key: string) {
+    const card = this.opts.pictures?.get(key), ctx = card?.getContext("2d");
+    if (!card || !ctx) return;
+    const view = this.pictureView(key, card.width / card.height);
+    if (!view) return;
+    const R = this.renderer, gl = R.domElement, pr = R.getPixelRatio();
+    const k = Math.min(1, gl.width / card.width, gl.height / card.height);
+    const w = Math.floor(card.width * k), h = Math.floor(card.height * k);
+    const sp = Math.sin(view.ph);
+    this.camera.clearViewOffset();
+    this.camera.aspect = w / h;
+    this.camera.position.set(view.tx + view.r * sp * Math.sin(view.th), view.r * Math.cos(view.ph), view.tz + view.r * sp * Math.cos(view.th));
+    this.camera.lookAt(view.tx, view.ly ?? 0, view.tz);
+    this.camera.near = nearFor(view.r);
+    this.camera.updateProjectionMatrix();
+    R.setViewport(0, 0, w / pr, h / pr);
+    R.setScissor(0, 0, w / pr, h / pr);
+    R.setScissorTest(true);
+    this.pts.visible = false;
+    const light = R.toneMappingExposure;
+    R.toneMappingExposure = light * 1.35;
+    R.render(this.scene, this.camera);
+    R.toneMappingExposure = light;
+    this.pts.visible = true;
+    R.setScissorTest(false);
+    R.setViewport(0, 0, this.W, this.H);
+    ctx.drawImage(gl, 0, gl.height - h, w, h, 0, 0, card.width, card.height);
+    card.dataset.taken = "";
+    this.apply();
+  }
+
+  /** Where the line starts moves when the page scrolls or lays out again: draw it again. */
   touch() {
     this.dirty = true;
   }
@@ -1962,6 +2022,8 @@ export class House {
     // The stored plan's spots, on the drawn plan: the Gym moved out back shifts the home's coordinates (gymBeyond).
     const moved = spots?.map((s) => ({ ...s, x: s.x - this.shift[0], y: s.y - this.shift[1], ...(s.x2 !== undefined && s.y2 !== undefined ? { x2: s.x2 - this.shift[0], y2: s.y2 - this.shift[1] } : {}) }));
     const list = lights ? drawList(this.plan, lights, moved, this.desk) : [];
+    this.lightEnds = new Map(list.filter((d) => !d.virtual).map((d) => [d.light.id, new THREE.Vector3(this.wx(d.x), WALL_TOP * 0.32, this.wz(d.y))]));
+    this.retake();
     this.real?.set(list, this.opts.reduce);
     // The island's green underglow follows its real light (#1085).
     if (this.mats) {
@@ -2031,6 +2093,7 @@ export class House {
       if (Math.abs(nowL - was) > 0.001) moving = true;
       this.litNow.set(r.id, nowL);
     }
+    if (this.shots.length && !this.tween && !this.backdrop) this.takePicture(this.shots.shift()!);
     if (this.opts.reduce && !this.dirty && !moving) return;
     const t = this.opts.reduce ? 2.5 : (now - this.t0) / 1000;
     this.updateLights(t, dt, now);
@@ -2052,23 +2115,27 @@ export class House {
     if (this.falling && this.backdrop) this.falling.mesh.visible = false;
     this.paintAtlas();
     this.renderer.render(this.scene, this.camera);
-    this.drawThreads(t);
+    this.drawThread(t);
     this.placeLabels();
     this.dirty = false;
   };
 
   /**
-   * The threads (#680): a faint curve from each gauge's lamp, rising, into its device, with nanites drifting up it,
+   * The line (#680) from the control under the cursor into its device: a faint curve with nanites drifting along it,
    * quick and bright for a busy reading, few and slow for a quiet one, ember for a device that's down, and only the
-   * faint curve while it waits. Still in reduced motion (the motes evenly spaced).
+   * faint curve while it waits; a ring marks where it lands. Still in reduced motion (the motes evenly spaced).
    */
-  private drawThreads(t: number) {
+  private drawThread(t: number) {
     const x = this.thrCtx;
     if (!x) return;
     const pr = this.renderer.getPixelRatio();
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    x.clearRect(0, 0, this.thr.width, this.thr.height);
-    if (this.backdrop || !this.opts.lampAt || !this.threads.length) return;
+    const th = this.thread;
+    if (this.threadDrawn) {
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.clearRect(0, 0, this.thr.width, this.thr.height);
+      this.threadDrawn = false;
+    }
+    if (this.backdrop || !th) return;
     x.setTransform(pr, 0, 0, pr, 0, 0);
     if (!this.dot) {
       const c = document.createElement("canvas");
@@ -2098,50 +2165,57 @@ export class House {
       tint.set(rgb, c);
       return c;
     };
-    this.threads.forEach((th, k) => {
-      const end = this.ends.get(th.id);
-      const a = this.opts.lampAt?.(th.id);
-      if (!end || !a) return;
-      this.v.copy(end).project(this.camera);
-      if (this.v.z >= 1 || Math.abs(this.v.x) > 1.05 || Math.abs(this.v.y) > 1.05) return;
-      const b: [number, number] = [((this.v.x + 1) / 2) * this.W, ((1 - this.v.y) / 2) * this.H];
-      // Rise straight up off the lamp, then lean over into the device; from the side rail (#729), leave it sideways.
-      const side = this.opts.rail?.() ?? false;
-      const rise = side ? Math.max(40, (a[0] - b[0]) * 0.5) : Math.max(40, (a[1] - b[1]) * 0.55);
-      const c1: [number, number] = side ? [a[0] - rise, a[1]] : [a[0], a[1] - rise];
-      const c2: [number, number] = side ? [b[0] + Math.min(60, rise * 0.4), b[1] + (a[1] - b[1]) * 0.25] : [b[0] + (a[0] - b[0]) * 0.25, b[1] + Math.min(60, rise * 0.4)];
-      const at = (u: number): [number, number] => {
-        const v = 1 - u;
-        return [v * v * v * a[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * b[0], v * v * v * a[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * b[1]];
-      };
-      const rgb = th.tone === "down" ? "255,154,106" : (th.rgb ?? "240,201,135");
-      x.globalCompositeOperation = "source-over";
-      x.strokeStyle = `rgba(${rgb},${th.tone === "wait" ? 0.1 : 0.2})`;
-      x.lineWidth = 1;
-      x.setLineDash(th.tone === "wait" ? [2, 5] : []);
+    const end = th.id.startsWith("light:") ? this.lightEnds.get(th.id.slice(6)) : this.ends.get(th.id as GaugeId);
+    const a = this.opts.pointFrom?.();
+    if (!end || !a) return;
+    this.v.copy(end).project(this.camera);
+    if (this.v.z >= 1 || Math.abs(this.v.x) > 1.05 || Math.abs(this.v.y) > 1.05) return;
+    const b: [number, number] = [((this.v.x + 1) / 2) * this.W, ((1 - this.v.y) / 2) * this.H];
+    // Out of the card sideways, then over into the device from above.
+    const reach = Math.max(40, Math.abs(a[0] - b[0]) * 0.5) * Math.sign(b[0] - a[0] || 1);
+    const c1: [number, number] = [a[0] + reach, a[1]];
+    const c2: [number, number] = [b[0] - reach * 0.3, b[1] - 46];
+    const at = (u: number): [number, number] => {
+      const v = 1 - u;
+      return [v * v * v * a[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * b[0], v * v * v * a[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * b[1]];
+    };
+    const rgb = th.tone === "down" ? "255,154,106" : (th.rgb ?? "240,201,135");
+    x.globalCompositeOperation = "source-over";
+    x.strokeStyle = `rgba(${rgb},${th.tone === "wait" ? 0.45 : 0.7})`;
+    x.lineWidth = 1.4;
+    x.setLineDash(th.tone === "wait" ? [2, 5] : []);
+    x.beginPath();
+    x.moveTo(a[0], a[1]);
+    x.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], b[0], b[1]);
+    x.stroke();
+    x.setLineDash([]);
+    this.threadDrawn = true;
+    // Where it lands: a ring on the spot, breathing outward.
+    const beat = this.opts.reduce ? 0.4 : fract(t * 0.6);
+    for (const [r, o] of [[7, 0.95], [7 + beat * 16, (1 - beat) * 0.6]] as const) {
+      x.strokeStyle = `rgba(${rgb},${o})`;
+      x.lineWidth = 1.5;
       x.beginPath();
-      x.moveTo(a[0], a[1]);
-      x.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], b[0], b[1]);
+      x.ellipse(b[0], b[1], r, r * 0.72, 0, 0, Math.PI * 2);
       x.stroke();
-      x.setLineDash([]);
-      if (th.tone === "wait") return;
-      const n = th.tone === "down" ? 10 : Math.round(14 + th.level * 22);
-      const speed = th.tone === "down" ? 0.04 : 0.07 + th.level * 0.12;
-      const img = dotOf(rgb);
-      x.globalCompositeOperation = "lighter";
-      for (let i = 0; i < n; i++) {
-        const sd = this.seeds[(k * 41 + i * 3) % this.seeds.length]!, sd2 = this.seeds[(k * 41 + i * 3 + 1) % this.seeds.length]!;
-        const u = this.opts.reduce ? (i + 0.5) / n : fract(sd + t * speed * (0.7 + sd2 * 0.6));
-        const [px, py] = at(u);
-        const wob = Math.sin(t * 2 + sd * 40) * 2.2 * (1 - Math.abs(u - 0.5) * 2);
-        const fade = Math.min(1, u * 6, (1 - u) * 6);
-        const r = 2.2 + sd2 * 2.4;
-        x.globalAlpha = (0.35 + 0.55 * sd2) * fade;
-        x.drawImage(img, px + wob - r, py - r, r * 2, r * 2);
-      }
-      x.globalAlpha = 1;
-      x.globalCompositeOperation = "source-over";
-    });
+    }
+    if (th.tone === "wait") return;
+    const n = th.tone === "down" ? 10 : Math.round(14 + th.level * 22);
+    const speed = th.tone === "down" ? 0.04 : 0.07 + th.level * 0.12;
+    const img = dotOf(rgb);
+    x.globalCompositeOperation = "lighter";
+    for (let i = 0; i < n; i++) {
+      const sd = this.seeds[(i * 3) % this.seeds.length]!, sd2 = this.seeds[(i * 3 + 1) % this.seeds.length]!;
+      const u = this.opts.reduce ? (i + 0.5) / n : fract(sd + t * speed * (0.7 + sd2 * 0.6));
+      const [px, py] = at(u);
+      const wob = Math.sin(t * 2 + sd * 40) * 2.2 * (1 - Math.abs(u - 0.5) * 2);
+      const fade = Math.min(1, u * 6, (1 - u) * 6);
+      const r = 2.2 + sd2 * 2.4;
+      x.globalAlpha = (0.35 + 0.55 * sd2) * fade;
+      x.drawImage(img, px + wob - r, py - r, r * 2, r * 2);
+    }
+    x.globalAlpha = 1;
+    x.globalCompositeOperation = "source-over";
   }
 
   private updateLights(t: number, dt: number, now: number) {
@@ -2160,6 +2234,10 @@ export class House {
     }
     this.dayNow = this.dayNow < 0 || this.opts.reduce ? this.dayWant : this.dayNow + (this.dayWant - this.dayNow) * Math.min(1, dt * 0.5);
     const day = this.dayNow;
+    if (Math.abs(day - this.shotDay) > 0.15) {
+      this.shotDay = day;
+      this.retake();
+    }
     // Under cloud (#1358) the daylight goes soft and grey and the sun's own beams fade; near the horizon it is warm.
     const w = this.skyNow, warm = this.skyState.glow, flash = this.skyState.flash * (1 - 0.6 * day);
     this.hemi.intensity = 0.42 + day * (0.85 + 0.1 * w.cloud) + flash * 1.4 + (this.rich ? 0 : 0.2);
@@ -2222,6 +2300,7 @@ export class House {
 
   dispose() {
     this.gone = true;
+    window.clearTimeout(this.shotTimer);
     this.cat?.dispose();
     cancelAnimationFrame(this.raf);
     for (const d of this.disposers.splice(0)) d();

@@ -3,18 +3,21 @@ import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { onWrote, touchesLists } from "@ceo/desk/skippy/wrote.ts";
 import { addOn, clearDoneOn, clearListOn, deleteListOn, loadCounts, loadLists, NEW_LIST_NOTE, newList, removeOn, tickOn, undoClearOn, undoRemoveOn, type KitchenItem, type ListCount, type ListId, type ListView } from "@ceo/desk/haven.ts";
+import { navigateTo } from "../../../apps/world/src/route.ts";
 import "./lists.css";
 
 /**
- * Lists in the Haven (#735, moved off Today): a collapsible panel on the left of the Haven page, one folding section
- * per private list (api/_haven/list.ts `LISTS`: Groceries, the Kitchen list, and Things to buy). Everything starts
- * folded; once he opens one, the open/shut state is remembered on this device. Signed in, a section shows its items to
+ * Lists in the Haven (#735), closed up at the foot of the house-wide console (Nikita, 2026-12-23: "maybe now keep the
+ * list there too, closed up like that"; Home's Lists page is where they live, rooms/home). Always closed when the Haven
+ * opens; opened, the panel stands beside the console with his to-dos on top and one folding section per private list
+ * (api/_haven/list.ts `LISTS`: Groceries, the Kitchen list, and Things to buy). Which sections he had open is
+ * remembered on this device. Signed in, a section shows its items to
  * tick off or × away (Undo for a few seconds), a quick add, Clear ticked, and Clear list (#1091), which asks "Are you
  * sure" on the page first and can be undone for a few seconds. New list makes another list; a list he made can be
  * deleted, after the same question. Signed out it shows the counts only, never an item. Nothing here buys anything.
  */
 
-type FoldId = "panel" | ListId;
+type FoldId = ListId;
 const KEEP = "ceo.haven.lists.open";
 const readOpen = (): Partial<Record<FoldId, boolean>> => {
   try {
@@ -169,7 +172,8 @@ function Section({ list, open, onToggle, onChange, onDeleted, say, failed }: { l
   );
 }
 
-export function HavenLists() {
+/** Open or shut is the page's (it is one of the things that open beside the console); the to-dos open from here. */
+export function HavenLists({ open: panelOpen, onToggle, todos, onTodos }: { open: boolean; onToggle: () => void; todos: number | null; onTodos?: () => void }) {
   const auth = useDeskAuth((s) => s.auth.status);
   const signedIn = auth === "in";
   const [lists, setLists] = useState<ListView[] | null>(null);
@@ -253,21 +257,25 @@ export function HavenLists() {
     });
   };
 
-  if (!(signedIn ? lists : counts)?.length) return null;
+  if (!signedIn && !counts?.length) return null;
   const total = signedIn ? (lists ?? []).reduce((n, l) => n + l.items.filter((i) => !i.done).length, 0) : (counts ?? []).reduce((n, c) => n + c.open, 0);
-  const panelOpen = !!folds.panel;
 
   return (
     <aside className="hv-lists" aria-label="Lists">
-      <button type="button" className="hv-lists-h" aria-expanded={panelOpen} aria-controls="hv-lists-body" onClick={() => toggle("panel")}>
+      <button type="button" className="hv-lists-h" aria-expanded={panelOpen} aria-controls="hv-lists-body" onClick={onToggle}>
         <span>Lists</span>
         <b aria-label={`${total} open`}>{total}</b>
-        <i aria-hidden="true">{panelOpen ? "−" : "+"}</i>
+        <i aria-hidden="true" />
       </button>
       {panelOpen && (
         <div id="hv-lists-body" className="hv-lists-body">
           {signedIn ? (
             <>
+              <button type="button" className="hv-ls-h is-todos" aria-label={`To-dos: ${todos ?? 0}, ${todos ? "open" : "clear"}. Opens your to-dos.`} onClick={onTodos}>
+                <span>To-dos</span>
+                <b>{todos ?? "–"}</b>
+                <i aria-hidden="true">›</i>
+              </button>
               {(lists ?? []).map((l) => (
                 <Section key={l.id} list={l} open={!!folds[l.id]} onToggle={() => toggle(l.id)} onChange={(fn) => patch(l.id, fn)} onDeleted={() => setLists((ls) => ls?.filter((x) => x.id !== l.id) ?? ls)} say={say} failed={failed} />
               ))}
@@ -283,6 +291,9 @@ export function HavenLists() {
                   + New list
                 </button>
               )}
+              <a className="hv-ls-home" href="/home/lists" onClick={(e) => (e.preventDefault(), navigateTo("/home/lists"))}>
+                All of them on Home
+              </a>
               <p className="hv-ls-foot" role="status" aria-live="polite">
                 {note && (
                   <>
@@ -303,6 +314,11 @@ export function HavenLists() {
                   {c.name} <b>{c.open}</b>
                 </span>
               ))}
+              {todos !== null && (
+                <span>
+                  To-dos <b>{todos}</b>
+                </span>
+              )}
             </p>
           )}
         </div>

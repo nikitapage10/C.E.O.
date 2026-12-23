@@ -3,13 +3,13 @@ import { useSyncExternalStore } from "react";
 /**
  * The phone's quick views (Nikita, 2026-12-23: "if I open it up on my phone, chances are I need quick access to it"):
  * which one is open. A quick view is a sheet over whatever page is on screen, not a page: it holds one job (the packages
- * that wait, the lights, a cut to review), loads no 3D, and has a way to the full page.
+ * that wait, the lights), loads no 3D, and has a way to the full page.
  *
  * It lives in the browser's history, so a swipe back shuts it, and not in the address, so nothing it shows is ever in a
  * link. Pure of React but for the hook.
  */
 
-export const QUICK_IDS = ["packages", "lights", "review"] as const;
+export const QUICK_IDS = ["packages", "lights"] as const;
 export type QuickId = (typeof QUICK_IDS)[number];
 
 export const isQuick = (id: unknown): id is QuickId => (QUICK_IDS as readonly unknown[]).includes(id);

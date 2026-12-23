@@ -157,6 +157,11 @@ var secrets = [
   // The Topside test page's Google map (api/_topside/google.ts): Google's free Maps demo key (no billing account, 100
   // requests a day), typed by Nikita into the vault in Cloud Shell. Handed only to a signed-in browser, and counted.
   { setting: 'GOOGLE_MAPS_DEMO_KEY', secret: 'google-maps-demo-key' }
+  // Skippy's trips (api/_skippy/agent/trip.ts): Google's Routes API for a drive with live traffic, and FlightAware's
+  // AeroAPI for a flight he is meeting. Both typed by Nikita into the vault in Cloud Shell. Optional: without them the
+  // drive and the flight are read off the web, with no live traffic.
+  { setting: 'GOOGLE_ROUTES_KEY', secret: 'google-routes-key' }
+  { setting: 'FLIGHTAWARE_KEY', secret: 'flightaware-key' }
   // The Studio's posting line (#1225, api/_studio/social.ts): Zernio's API key, typed by Nikita into the vault in the
   // portal. Optional: without it /api/studio-social answers not-set-up.
   { setting: 'ZERNIO_API_KEY', secret: 'zernio-api-key' }

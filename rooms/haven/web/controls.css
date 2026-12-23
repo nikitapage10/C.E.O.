@@ -1,0 +1,606 @@
+/*
+ * The Haven's controls (2026-12-23): the lights down the left of the house, the house-wide console down its right, and
+ * the view's buttons on one line with the room bar. The console and the lights are the same glass: a nearly solid
+ * night, no blur behind it (the house moves under it), and the scrolling always happens on a box inside, never on the
+ * glass itself, which Safari paints short of the scrollbar.
+ */
+[data-room="haven"] :is(.hv-console, .hv-lights, .hv-lists-body) {
+  box-sizing: border-box;
+  border: 1px solid rgba(var(--hv-gold), 0.16);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(25, 23, 30, 0.93), rgba(13, 12, 17, 0.95));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+[data-room="haven"] :is(.hv-plate, .hv-lt-scroll, .hv-lists-body) {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+[data-room="haven"] :is(.hv-plate, .hv-lt-scroll, .hv-lists-body)::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── the console: climate, the machines, the two views, the lists ── */
+[data-room="haven"] .hv-plinth {
+  --hv-side: 296px;
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: var(--hv-side);
+  pointer-events: none;
+}
+[data-room="haven"] .hv-plinth > * {
+  pointer-events: auto;
+}
+[data-room="haven"] .hv-console {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+[data-room="haven"] .hv-plate {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  padding: 8px;
+}
+[data-room="haven"] .hv-gauge {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+[data-room="haven"] .hv-gauge.is-btn {
+  cursor: pointer;
+}
+[data-room="haven"] .hv-gauge:is(.is-btn:hover, .is-btn:focus-visible, [aria-expanded="true"]):not(:disabled) {
+  background: rgba(var(--hv-gold), 0.08);
+}
+[data-room="haven"] .hv-gauge:focus-visible {
+  outline: 2px solid rgb(var(--hv-gold));
+  outline-offset: -2px;
+}
+[data-room="haven"] .hv-gauge:disabled {
+  cursor: default;
+}
+[data-room="haven"] .hv-gTxt {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+[data-room="haven"] .hv-gName {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--hv-mute);
+}
+[data-room="haven"] .hv-gV {
+  font-family: var(--hv-disp);
+  font-weight: 500;
+  font-size: 23px;
+  line-height: 1.08;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--hv-ink);
+  overflow-wrap: anywhere;
+}
+[data-room="haven"] .hv-gState {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--hv-soft);
+}
+[data-room="haven"] .hv-gauge[data-tone="wait"] .hv-gV {
+  color: var(--hv-mute);
+}
+[data-room="haven"] .hv-gauge[data-tone="down"] :is(.hv-gV, .hv-gState),
+[data-room="haven"] .hv-gauge[data-needs] .hv-gState {
+  color: var(--hv-warn);
+}
+
+/* Climate: the dial, turned like a knob, and what it is doing. */
+[data-room="haven"] .hv-gauge.is-dial {
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 14px;
+  min-height: 112px;
+  padding: 4px 10px 4px 4px;
+}
+[data-room="haven"] .hv-gauge.is-dial.is-btn {
+  touch-action: none;
+}
+[data-room="haven"] .hv-dialWrap {
+  display: grid;
+  place-items: center;
+}
+[data-room="haven"] .hv-dialFace {
+  width: 96px;
+  height: 96px;
+  overflow: visible;
+}
+[data-room="haven"] .hv-dialV {
+  font-variant-numeric: lining-nums;
+}
+[data-room="haven"] .hv-gauge.is-dial[data-tone="wait"] .hv-dialV {
+  fill: var(--hv-mute);
+  font-size: 16px;
+}
+[data-room="haven"] .hv-gauge.is-dial[data-tone="down"] .hv-dialV {
+  fill: var(--hv-warn);
+  font-size: 20px;
+}
+[data-room="haven"] .hv-gauge[data-turning] .hv-dialKnob {
+  stroke: rgb(var(--hv-gold));
+}
+/* Nothing to turn yet: a slim row. */
+[data-room="haven"] .hv-gauge.is-dial:not(.is-btn) {
+  min-height: 84px;
+}
+[data-room="haven"] .hv-gauge.is-dial:not(.is-btn) .hv-dialFace {
+  width: 70px;
+  height: 70px;
+}
+
+/* A machine: its picture in a pool of light, and its words. */
+[data-room="haven"] .hv-gauge.is-machine {
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 14px;
+  min-height: 82px;
+  padding: 4px 10px 4px 4px;
+}
+[data-room="haven"] .hv-mArt {
+  display: grid;
+  place-items: center;
+  height: 76px;
+}
+[data-room="haven"] .hv-mArt img {
+  width: 84px;
+  height: 84px;
+  /* The renders are square photographs on a dark wall: the wall fades into the card. */
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 74%, transparent);
+  mask-image: radial-gradient(circle closest-side, #000 74%, transparent);
+}
+[data-room="haven"] .hv-gauge.is-machine:is([data-tone="wait"], [data-tone="down"]) .hv-mArt img {
+  opacity: 0.45;
+}
+
+/* The Gym and the packages: a small view of the room itself, its words along the foot. */
+[data-room="haven"] .hv-views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+[data-room="haven"] .hv-gauge.is-view {
+  align-content: end;
+  justify-items: start;
+  height: 84px;
+  padding: 8px 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.045);
+}
+[data-room="haven"] .hv-gauge.is-view .hv-gName {
+  color: var(--hv-soft);
+}
+[data-room="haven"] .hv-gauge.is-view .hv-gV {
+  font: 500 14px/1.25 var(--hv-text);
+}
+[data-room="haven"] .hv-gauge.is-view > :not(.hv-pic) {
+  position: relative;
+}
+
+/* A small view of the house on a card, faded into it under the words; in once the house has painted it. */
+[data-room="haven"] .hv-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  -webkit-mask-image: linear-gradient(180deg, #000 34%, rgba(0, 0, 0, 0.22) 88%);
+  mask-image: linear-gradient(180deg, #000 34%, rgba(0, 0, 0, 0.22) 88%);
+}
+[data-room="haven"] .hv-pic[data-taken] {
+  opacity: 0.92;
+}
+
+/* The lists, one closed row at the foot; opened, they stand beside the console. */
+[data-room="haven"] .hv-lists {
+  position: static;
+  flex: none;
+  border-top: 1px solid var(--hv-line);
+}
+[data-room="haven"] .hv-lists .hv-lists-h {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 0 0 17px 17px;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-room="haven"] .hv-lists .hv-lists-h:is(:hover, [aria-expanded="true"]) {
+  background: rgba(var(--hv-gold), 0.08);
+}
+[data-room="haven"] .hv-lists .hv-lists-h:focus-visible {
+  outline: 2px solid rgb(var(--hv-gold));
+  outline-offset: -2px;
+}
+[data-room="haven"] .hv-lists-h > i {
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border: solid var(--hv-mute);
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(45deg);
+}
+[data-room="haven"] .hv-lists-body {
+  position: absolute;
+  right: calc(100% + 14px);
+  bottom: 0;
+  z-index: 4;
+  width: 340px;
+  max-height: 100%;
+  padding: 6px 0 4px;
+}
+[data-room="haven"] .hv-ls-h.is-todos {
+  border-top: 0;
+}
+[data-room="haven"] .hv-ls-home {
+  display: block;
+  padding: 12px 14px;
+  border-top: 1px solid var(--hv-line);
+  color: rgb(var(--hv-gold));
+  font-size: 13px;
+  text-decoration: none;
+}
+[data-room="haven"] .hv-ls-home:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* What a card opens stands beside the console, centred on the house. */
+[data-room="haven"] .hv-popAt {
+  position: absolute;
+  right: calc(100% + 14px);
+  inset-block: -10px -22px;
+  z-index: 4;
+  display: grid;
+  align-content: center;
+  width: 380px;
+}
+[data-room="haven"] .hv-plinth > .hv-popAt {
+  pointer-events: none;
+}
+[data-room="haven"] .hv-popAt > * {
+  box-sizing: border-box;
+  max-height: calc(100svh - var(--hv-navh, 62px) - var(--hv-bar, 0px) - 14px);
+  pointer-events: auto;
+}
+[data-room="haven"] .hv-popAt[data-pop="roborock"] {
+  width: 460px;
+}
+[data-room="haven"] .hv-popAt[data-pop="climate"] {
+  width: 400px;
+}
+/* On a laptop's short screen the floor plan gives way, so the button under it stays in reach. */
+@media (min-width: 761px) and (max-height: 840px) {
+  [data-room="haven"] .hv-popAt .hv-rmap svg {
+    max-height: 178px;
+  }
+}
+/* Solid, so the rooms' names never read through what is open. */
+[data-room="haven"] .hv-popAt > :is(.hv-dp, .hv-th) {
+  background-color: #121016;
+}
+/* The held change sits over the console. */
+[data-room="haven"] .hv-plinth .hv-held {
+  position: static;
+  align-self: center;
+  order: -1;
+  margin-bottom: 8px;
+  transform: none;
+}
+
+/* ── the lights, down the left under the house's name ── */
+[data-room="haven"] .hv-head {
+  height: 100%;
+  max-width: 440px;
+}
+[data-room="haven"] .hv-head > * {
+  flex: none;
+}
+/* The shade stays behind the words at the top, however long the column is. */
+[data-room="haven"] .hv-head::before {
+  bottom: auto;
+  height: 340px;
+}
+[data-room="haven"] .hv-head > :is(.fl-eyb, .hv-sum) {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+}
+[data-room="haven"] .hv-head > .hv-lights {
+  position: relative;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 296px;
+  margin-top: 14px;
+  padding: 10px 0 0;
+  pointer-events: auto;
+}
+[data-room="haven"] .hv-lt-top {
+  flex: none;
+  margin: 0;
+  padding: 0 12px 8px 14px;
+}
+[data-room="haven"] .hv-lt-top .hv-lt-h {
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-room="haven"] .hv-lt-n {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--hv-mute);
+}
+[data-room="haven"] .hv-lt-scroll {
+  min-height: 0;
+  padding: 0 10px 8px;
+}
+/* A name is never cut short: a long one takes a second line. */
+[data-room="haven"] .hv-lights .hv-lt-line .hv-lt span {
+  overflow: visible;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: left;
+}
+[data-room="haven"] .hv-lights .hv-lt i {
+  flex: none;
+}
+[data-room="haven"] .hv-lights .hv-lt-sec {
+  margin: 0;
+}
+[data-room="haven"] .hv-lights .hv-lt-house {
+  min-height: 36px;
+}
+/* A room's switch: that spot in his own house, under its name; a gold rim and full light when it is on. */
+[data-room="haven"] .hv-lights .hv-lt.is-tile {
+  position: relative;
+  align-items: flex-end;
+  height: 62px;
+  padding: 0 9px 7px;
+  border-radius: 12px;
+  overflow: hidden;
+  text-align: left;
+  line-height: 1.2;
+}
+[data-room="haven"] .hv-lt.is-tile > i {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+}
+[data-room="haven"] .hv-lt.is-tile > span {
+  position: relative;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+[data-room="haven"] .hv-lt.is-tile:not([data-on="on"]) .hv-pic[data-taken] {
+  opacity: 0.5;
+}
+[data-room="haven"] .hv-lt.is-tile[data-on="on"] {
+  border-color: rgba(var(--hv-gold), 0.7);
+}
+[data-room="haven"] :is(.hv-lt, .hv-lt-scene, .hv-lt-pow):hover:not(:disabled) {
+  border-color: rgba(var(--hv-gold), 0.8);
+}
+/* Movie night on its own line, the one-tap scenes side by side under it. */
+[data-room="haven"] .hv-lights .hv-lt-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  margin-bottom: 6px;
+}
+[data-room="haven"] .hv-lights .hv-lt-scene {
+  justify-content: center;
+  padding: 0 8px;
+}
+[data-room="haven"] .hv-lights .hv-lt-remote {
+  margin: 0;
+  padding-left: 4px;
+}
+
+/* ── the view's buttons, bottom left on the room bar's line, and the how-to line of the first visits ── */
+[data-room="haven"] .hv-view {
+  position: fixed;
+  left: var(--fl-pad, 16px);
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 58px;
+}
+[data-room="haven"] :is(.hv-zoom, .hv-reset) {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--hv-line);
+  background: rgba(14, 13, 18, 0.9);
+  color: var(--hv-soft);
+  font: 500 13px var(--hv-text);
+  cursor: pointer;
+}
+[data-room="haven"] .hv-zoom {
+  width: 42px;
+  border-radius: 999px 6px 6px 999px;
+}
+[data-room="haven"] .hv-zoom.is-in {
+  border-radius: 6px;
+}
+[data-room="haven"] .hv-reset {
+  padding: 0 16px 0 13px;
+  border-radius: 6px 999px 999px 6px;
+}
+[data-room="haven"] .hv-zoom i {
+  position: relative;
+  width: 13px;
+  height: 1.5px;
+  background: currentColor;
+}
+[data-room="haven"] .hv-zoom.is-in i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  transform: rotate(90deg);
+}
+[data-room="haven"] :is(.hv-zoom, .hv-reset):hover:not(:disabled) {
+  color: rgb(var(--hv-gold));
+  border-color: rgba(var(--hv-gold), 0.5);
+}
+[data-room="haven"] :is(.hv-zoom, .hv-reset):focus-visible {
+  outline: 2px solid rgb(var(--hv-gold));
+  outline-offset: 2px;
+}
+[data-room="haven"] .hv-reset:disabled {
+  color: var(--hv-faint);
+  cursor: default;
+}
+[data-room="haven"] .hv-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(9, 10, 14, 0.8);
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--hv-soft);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+@media (min-width: 761px) {
+  /* The house is exactly one screen: no foot of the page peeping out under it. */
+  .desk[data-route="haven"] .desk__foot {
+    display: none;
+  }
+}
+/* The room bar moves to the left here (roomBar.css): the view's buttons stand over it. */
+@media (max-width: 1040px) {
+  [data-room="haven"] .hv-view {
+    bottom: calc(max(18px, env(safe-area-inset-bottom) + 10px) + 62px);
+  }
+  [data-room="haven"] .hv-head {
+    height: calc(100% - 56px);
+  }
+}
+@media (max-width: 1100px) {
+  [data-room="haven"] .hv-plinth {
+    --hv-side: 256px;
+  }
+  [data-room="haven"] .hv-head > .hv-lights {
+    width: 256px;
+  }
+  [data-room="haven"] .hv-gauge:is(.is-dial, .is-machine) {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 10px;
+  }
+  [data-room="haven"] .hv-dialFace {
+    width: 74px;
+  }
+}
+
+/* On a phone the same parts stand in one column, and what they open is a sheet over the house. */
+@media (max-width: 760px) {
+  [data-room="haven"] .hv-head {
+    height: auto;
+  }
+  [data-room="haven"] .hv-head > .hv-lights {
+    width: auto;
+  }
+  [data-room="haven"] .hv-plinth {
+    position: relative;
+    inset: auto;
+    width: auto;
+  }
+  [data-room="haven"] .hv-gauge.is-dial.is-btn {
+    touch-action: pan-y;
+  }
+  [data-room="haven"] .hv-lists-body {
+    position: static;
+    width: auto;
+    max-height: none;
+    border-width: 1px 0 0;
+    border-radius: 0 0 17px 17px;
+    background: none;
+    box-shadow: none;
+  }
+  [data-room="haven"] .hv-popAt {
+    position: fixed;
+    inset: auto 8px calc(var(--ph-bot) + var(--hv-bar, 0px) + 12px);
+    width: auto !important;
+    max-height: calc(100svh - var(--ph-top) - var(--ph-bot) - var(--hv-bar, 0px) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  [data-room="haven"] .hv-popAt > * {
+    max-height: none;
+  }
+  [data-room="haven"] .hv-lights .hv-lt:not(.is-tile),
+  [data-room="haven"] .hv-gauge.is-view {
+    height: 60px;
+  }
+  [data-room="haven"] .hv-lists-h > i {
+    margin-bottom: 4px;
+    transform: rotate(-45deg);
+  }
+  /* No small views here (the house behind is the phone's one picture): a plain switch. */
+  [data-room="haven"] .hv-lights .hv-lt.is-tile {
+    align-items: center;
+    height: 48px;
+    padding: 0 30px 0 12px;
+  }
+  [data-room="haven"] .hv-lt.is-tile > i {
+    top: 19px;
+    right: 13px;
+  }
+  [data-room="haven"] .hv-lights .hv-lt-mini {
+    padding: 0 14px;
+  }
+  [data-room="haven"] .hv-lights :is(.hv-lt-scene, .hv-lt-house, .hv-lt-pow, .hv-lt-mini) {
+    min-height: 44px;
+  }
+  [data-room="haven"].hv:not([data-explore]) :is(.hv-view, .hv-hint) {
+    display: none;
+  }
+  [data-room="haven"] .hv-view {
+    position: absolute;
+    left: 0;
+    bottom: 64px;
+    gap: 8px;
+  }
+  [data-room="haven"] .hv-view .hv-reset {
+    border-radius: 999px;
+    padding: 0 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-room="haven"] .hv-pic {
+    transition: none;
+  }
+}

@@ -87,6 +87,9 @@ export const SECRET_SETTINGS = [
   "GEMINI_API_KEY",
   // The Topside test page (api/_topside/google.ts): Google's free Maps demo key. Never settable from the Desk.
   "GOOGLE_MAPS_DEMO_KEY",
+  // Skippy's trips (api/_skippy/agent/trip.ts): live traffic and flight status. Never settable from the Desk. Optional.
+  "GOOGLE_ROUTES_KEY",
+  "FLIGHTAWARE_KEY",
   // The Tokenomics tab's providers' own numbers (#1142, api/_usage/admin.ts): Anthropic's and OpenAI's admin keys, read
   // only by the nightly usage pull. Typed into the vault in Cloud Shell; never settable from the Desk. Optional.
   "ANTHROPIC_ADMIN_KEY",

@@ -221,6 +221,11 @@ The package shelf (#1353) holds pickup codes, which open a locker for whoever ha
 subjects count, every field is matched by a narrow pattern, and no model reads it. The parcel account's login is sealed in the
 home vault, sent only to the vendor's own host, used for reads only, and forgotten at the first refusal.
 
+The Spire's ideas (#1374) are `spire/ideas.json`, sealed whole with AES-256-GCM and served only by `/api/spire-ideas` to a
+passkey session; a write also needs the Desk's own origin, and every field is cut to plain words and a length
+(`api/_spire/shape.ts`). Skippy can read and change them in Nikita's own session. The show's numbers and the costs on the
+Spire's page are the Studio's and Tokenomics' own endpoints, only read. The public still gets invoice counts and nothing else.
+
 The Workshop's bench (#1366) is `workshop/bench.json`, sealed whole with AES-256-GCM and served only by `/api/workshop`
 in a passkey session: what the printer is doing, the filament, past prints, and Nikita's list. The link to Bambu Lab is
 made with a code emailed to him, never a password; the token it buys sits in the sealed device vault with the printer's

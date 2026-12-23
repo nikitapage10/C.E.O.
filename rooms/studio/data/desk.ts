@@ -72,6 +72,12 @@ export function stageOn(ep: Episode): number {
   return i < 0 ? STAGE_LINE.length - 1 : i;
 }
 
+/** The stage a phone opens a cut on: the one there is something to watch at (the render, else the mix), else `stageOn`. */
+export function watchOn(ep: Episode): number {
+  for (const id of ["render", "mix"] as const) if (versionsOf(ep.stages[id]).length) return STAGE_LINE.findIndex((s) => s.id === id);
+  return stageOn(ep);
+}
+
 /** Whether it's an ad rather than an episode (`ad-…`, `f2-ad1`): ads sit in their own folder on the desk (Nikita, 2026-11-26). */
 export const isAd = (ep: Episode) => /^(ad-|f\d+-ad\d)/.test(ep.id) || /^ad\b/i.test(ep.title);
 

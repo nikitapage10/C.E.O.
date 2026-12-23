@@ -263,6 +263,13 @@ const feed = memo(TTL * 1000, async () => {
   return JSON.stringify(out);
 });
 
+/** The same reading for the server's own use (the posture watch, api/desk-pings.ts), or null when GitHub isn't answering. */
+export const readSecurityFeed = (): Promise<SecurityFeed | null> =>
+  feed().then(
+    (text) => JSON.parse(text) as SecurityFeed,
+    () => null,
+  );
+
 export async function GET(req: Request): Promise<Response> {
   const redirect = canonical(req);
   if (redirect) return redirect;

@@ -186,14 +186,13 @@ const say = async (page: Page, words: string) => {
   return page.evaluate((w) => (window as unknown as { __say: (t: string) => boolean }).__say(w), words);
 };
 /**
- * Hands-free is switched in the Boiler Room's Settings since the Iris (#666): turn it on there, then walk into Relay
+ * Hands-free is switched on the Boiler Room's Controls since the Iris (#666): turn it on there, then walk into Relay
  * from the bar (the switch holds page to page, and the bar shows it while it listens). On a phone the bar is the
  * phone frame's own (#1045, PhoneNav.tsx): the top bar shows Hands-free, the bottom bar leads into Relay.
  */
 const relayHandsFree = async (page: Page) => {
   await page.goto(`${BASE}/boiler/controls`);
-  await page.locator("#ct-settings .bx-fold").click();
-  await page.locator("#ct-settings").getByRole("button", { name: "Hands-free" }).click();
+  await page.getByRole("switch", { name: "Hands-free" }).click();
   await expect(page.locator("header.wv-nav").getByRole("button", { name: /Listening|Hands-free/ })).toBeVisible();
   await page.getByRole("navigation", { name: "Desk" }).getByRole("link", { name: "Relay" }).click();
   await expect(page.getByRole("region", { name: "Relay at a glance" })).toBeVisible();

@@ -2,9 +2,13 @@
 # The container keeps 90 days (a lifecycle rule in infra/resources.bicep), and blobs land in Cool tier.
 #
 # What it copies:
-#   ceo-state/  everything in production's state container (the world, its stories, the Desk's store): Azure is the
-#               only home since #313, so nothing is read through the Vercel site any more
-#   models/     apps/world/public/models from main
+#   ceo-state/  production's state container (the world, its stories, the Desk's lists, plans and photos, idea
+#               pictures), blob to blob inside Azure: nothing passes through the runner, so it takes minutes
+#
+# What it leaves out (#1365): the Studio's media. `studio/kit` holds finished videos, stems and the art the project
+# folder offloads, which grew until the copy no longer fit its 20 minutes and every night from Nov 28 failed.
+# `studio/audio` and `studio/image` are short-lived results. All three still have the account's 14-day soft delete. The
+# Lattice's models are left out too: they are in git.
 #
 # Signs in like deploy-azure.yml (OIDC, the `azure` environment, main only) and skips until Azure is set up.
 #
@@ -48,10 +52,6 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: apps/world/public/models
       - name: Tidy the Azure settings
         id: az
         env:
@@ -70,16 +70,25 @@ jobs:
           client-id: ${{ steps.az.outputs.client }}
           tenant-id: ${{ steps.az.outputs.tenant }}
           subscription-id: ${{ steps.az.outputs.sub }}
-      - name: Copy production's state
-        run: |
-          mkdir -p backup/ceo-state
-          az storage blob download-batch --auth-mode login --account-name "$ACCOUNT" -s ceo-state -d backup/ceo-state --no-progress -o none
-      - name: Upload to ceo-backups
+      - name: Copy production's state, blob to blob
+        env:
+          AZCOPY_AUTO_LOGIN_TYPE: AZCLI
+          AZCOPY_TENANT_ID: ${{ steps.az.outputs.tenant }}
+        # Only totals are printed: this log is public, and a blob's name can say something about the house.
         run: |
           stamp=$(date -u +%F)
-          cp -r apps/world/public/models backup/models
-          az storage blob upload-batch --auth-mode login --account-name "$ACCOUNT" -d ceo-backups \
-            --destination-path "$stamp" -s backup --tier Cool --overwrite --no-progress -o none
+          at="https://$ACCOUNT.blob.core.windows.net"
+          azcopy copy "$at/ceo-state/*" "$at/ceo-backups/$stamp/ceo-state/" --recursive \
+            --exclude-path "studio/kit;studio/audio;studio/image" --block-blob-tier Cool --overwrite true \
+            --output-level essential --log-level NONE > "$RUNNER_TEMP/copy.log" 2>&1 && ok=1 || ok=0
+          grep -E "^(Elapsed|Number of|Total Number|Final Job Status)" "$RUNNER_TEMP/copy.log" || true
+          if [ "$ok" != 1 ]; then
+            echo "::error::The copy didn't finish: $(grep -oE 'AuthorizationPermissionMismatch|AuthenticationFailed|CannotVerifyCopySource|AuthorizationFailure|unknown (flag|command)[^/]*|failed to perform [a-z ]*' "$RUNNER_TEMP/copy.log" | sort -u | head -3 | tr '\n' ' ')"
+            exit 1
+          fi
+          # A backup without the world in it isn't one.
+          found=$(az storage blob exists --auth-mode login --account-name "$ACCOUNT" -c ceo-backups -n "$stamp/ceo-state/world/state.json" --query exists -o tsv)
+          if [ "$found" != "true" ]; then echo "::error::The copy ran, but the world isn't in it."; exit 1; fi
           echo "Backed up to ceo-backups/$stamp"
 
   seed:

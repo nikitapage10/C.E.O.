@@ -5,6 +5,7 @@
  * Relay's messages and contacts, and anyone's personal data, are never read by the step at all.
  */
 
+import { steers, unfounded, without } from "../_grounded.js";
 import { scrub, type Digest } from "./digest.js";
 import type { HistoryEntry, RelationshipChange, RelationshipKind, Remark, RoomId, Scene, WorldCast, WorldRelationship, WorldState } from "./types.js";
 
@@ -149,16 +150,22 @@ const LIMITS = { scenes: 4, lines: 6, changes: 2, line: 200, summary: 600, recap
 
 /**
  * Check Claude's answer against the cast and the hour: unknown agents, rooms and kinds are dropped, everything is
- * trimmed and scrubbed, remarks only for jobs that shipped this hour and only in their builder's mouth. Null when
- * the answer isn't usable at all.
+ * trimmed and scrubbed, remarks only for jobs that shipped this hour and only in their builder's mouth. Then it is held
+ * to its record (../_grounded.ts, #1365): a line that reads like an order to a model is never saved, since the next
+ * hours read this one back, and a sentence that cites a job nobody listed or miscounts what shipped is dropped. `past`
+ * is what the model was shown of the hours before. Null when the answer isn't usable at all.
  */
-export function readAnswer(raw: unknown, cast: WorldCast, relationships: WorldRelationship[], digest: Digest): Hour | null {
+export function readAnswer(raw: unknown, cast: WorldCast, relationships: WorldRelationship[], digest: Digest, past = ""): Hour | null {
   if (!raw || typeof raw !== "object") return null;
   const a = raw as Record<string, unknown>;
   const ids = new Set(cast.members.map((m) => m.id));
   const rooms = new Set<string>(cast.rooms.map((r) => r.id));
   const kinds = new Set<string>(cast.kinds);
-  const summary = clip(a.summary, LIMITS.summary);
+  const text = [...digest.lines, ...digest.shipped.map((s) => `#${s.issue}`), past].join("\n");
+  const ofHour = (s: string) => steers(s) || unfounded(s, { text, shipped: digest.shipped.length });
+  // The day's recap and the talk in the rooms reach back past this hour, so only their job numbers are checked.
+  const ofPast = (s: string) => steers(s) || unfounded(s, { text, shipped: null });
+  const summary = without(clip(a.summary, LIMITS.summary), ofHour);
   if (!summary) return null;
 
   const scenes: Scene[] = (Array.isArray(a.scenes) ? a.scenes : [])
@@ -168,8 +175,10 @@ export function readAnswer(raw: unknown, cast: WorldCast, relationships: WorldRe
       lines: (Array.isArray(s?.lines) ? s.lines : [])
         .filter((l: { who?: unknown; text?: unknown }) => typeof l?.who === "string" && ids.has(l.who) && typeof l.text === "string" && l.text.trim())
         .slice(0, LIMITS.lines)
-        .map((l: { who: string; text: string }) => ({ who: l.who, text: clip(l.text, LIMITS.line) })),
+        .map((l: { who: string; text: string }) => ({ who: l.who, text: clip(l.text, LIMITS.line) }))
+        .filter((l) => !ofPast(l.text)),
     }))
+    .map((s) => (steers(s.title) ? { ...s, title: "" } : s))
     .filter((s) => rooms.has(s.room) && s.lines.length > 0)
     .slice(0, LIMITS.scenes);
 
@@ -181,6 +190,7 @@ export function readAnswer(raw: unknown, cast: WorldCast, relationships: WorldRe
     const key = [c.a, c.b].sort().join("|");
     if (seen.has(key)) continue;
     seen.add(key);
+    if (typeof c.note === "string" && steers(c.note)) continue;
     const was = relationships.find((r) => (r.a === c.a && r.b === c.b) || (r.a === c.b && r.b === c.a));
     changes.push({ a: c.a, b: c.b, kind: c.kind as RelationshipKind, note: clip(c.note, 240), was: was?.kind ?? null });
   }
@@ -188,10 +198,10 @@ export function readAnswer(raw: unknown, cast: WorldCast, relationships: WorldRe
   const remarks: Remark[] = [];
   for (const job of digest.shipped) {
     const said = (Array.isArray(a.remarks) ? (a.remarks as { issue?: unknown; text?: unknown }[]) : []).find((r) => r?.issue === job.issue);
-    const text = clip(said?.text, LIMITS.line);
-    if (text) remarks.push({ issue: job.issue, title: job.title, who: job.who, text });
+    const remark = clip(said?.text, LIMITS.line);
+    if (remark && !steers(remark)) remarks.push({ issue: job.issue, title: job.title, who: job.who, text: remark });
   }
-  return { summary, scenes, changes, remarks, recap: clip(a.recap, LIMITS.recap) };
+  return { summary, scenes, changes, remarks, recap: without(clip(a.recap, LIMITS.recap), ofPast) };
 }
 
 /** The relationships with an hour's changes applied (a new pair is added; `since` marks when the world changed it). */

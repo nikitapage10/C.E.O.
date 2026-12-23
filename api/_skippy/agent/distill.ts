@@ -18,6 +18,10 @@
  *   curious   up to CURIOUS_MAX things Skippy would like to learn about him next, which ride along with the core card so
  *             he may ask one when the moment fits (./memory.ts coreBlock).
  *
+ * What it learns has to be his (../../_grounded.ts, #1365): Skippy's answers can carry a web page's or a tool's words, so
+ * a fact, a page line or a new core line whose words come only from Skippy's side is refused, and a line that reads like
+ * an order to a model is never kept anywhere in memory.
+ *
  * Under Skippy's month (part "distiller" in the chat's ledger), skipped when one more pass doesn't fit. Nothing is
  * logged but counts. A night with no new turns calls no model.
  *
@@ -30,6 +34,7 @@ import { pickBlob } from "../../_blob.js";
 import { skipTermsFrom } from "../../_email/filter.js";
 import { claudeKey } from "../../_world/claude.js";
 import { BlobChatLedger, canChat, KERNEL_LEDGER_PATH, skippyBudget, skippySpent, SONNET_PRICE, type ChatLedger } from "../budget.js";
+import { ownWords, steers, without, wordsOf } from "../../_grounded.js";
 import { unfenceChat } from "../prompt.js";
 import { BlobMemory, BODY_MAX, CORE_MAX, CURIOUS_MAX, FACT_MAX, GOALS_TOPIC, RECENT_MAX, SUMMARY_MAX, type MemoryStore } from "./memory.js";
 import { meteredFetch } from "../../_usage/meter.js";
@@ -153,39 +158,49 @@ export async function distill(d: DistillDeps): Promise<DistillResult> {
 
   let facts = 0;
   let refused = 0;
+  const words = wordsOf(turns, [m.core, ...m.facts.map((f) => f.text), ...m.pages.map((p) => `${p.title} ${p.summary} ${p.body}`)].join("\n"));
+  const his = (line: string) => !steers(line) && ownWords(line, words);
   for (const f of (Array.isArray(got.facts) ? got.facts : []).slice(0, DISTILL_FACTS)) {
     const t = f && typeof f === "object" ? plainLine(String((f as { text?: unknown }).text ?? ""), FACT_MAX) : "";
     if (!t) continue;
+    if (!his(t)) {
+      refused++;
+      continue;
+    }
     const saved = await d.memory.addFact(t, String((f as { topic?: unknown }).topic ?? "general"), "distiller", d.now);
     if (saved.ok) facts++;
     else refused++;
   }
   let core = false;
-  if (typeof got.core === "string" && got.core.trim() && got.core.trim() !== m.core.trim()) core = (await d.memory.setCore(got.core)).ok;
+  if (typeof got.core === "string" && got.core.trim() && got.core.trim() !== m.core.trim()) {
+    // The card rides along with every chat, so one bad line keeps the old card whole.
+    if (got.core.split("\n").every((l) => his(l))) core = (await d.memory.setCore(got.core)).ok;
+    else refused++;
+  }
   let pages = 0;
   const field = (o: object, k: string) => String((o as Record<string, unknown>)[k] ?? "");
   for (const p of (Array.isArray(got.pages) ? got.pages : []).slice(0, DISTILL_PAGES)) {
     if (!p || typeof p !== "object") continue;
     const title = plainLine(field(p, "title"), 80);
     const topic = plainLine(field(p, "topic"), 40).toLowerCase() || "general";
-    const body = field(p, "body").trim();
+    const body = field(p, "body").split("\n").filter((l) => his(l)).join("\n").trim();
     if (!title || !body) continue;
     // Never over a page it wasn't shown whole: another source's, or one of its own past the shown ones.
     const old = m.pages.find((x) => x.title.toLowerCase() === title.toLowerCase() && x.topic === topic);
     if (old && !shown.includes(old)) continue;
-    const saved = await d.memory.putPage({ title, topic, summary: plainLine(field(p, "summary"), SUMMARY_MAX), body, source: "distiller" }, d.now);
+    const saved = await d.memory.putPage({ title, topic, summary: without(plainLine(field(p, "summary"), SUMMARY_MAX), steers), body, source: "distiller" }, d.now);
     if (saved.ok) pages++;
     else refused++;
   }
   // Lessons wait in the Cortex for his yes: nothing here changes how Skippy answers by itself.
   let lessons = 0;
   if (d.notes)
-    for (const l of (Array.isArray(got.lessons) ? got.lessons : []).filter((x): x is string => typeof x === "string").slice(0, DISTILL_LESSONS)) {
+    for (const l of (Array.isArray(got.lessons) ? got.lessons : []).filter((x): x is string => typeof x === "string" && !steers(x)).slice(0, DISTILL_LESSONS)) {
       const saved = await d.notes.add("lesson", l, d.now).catch(() => null);
       if (saved?.ok && !saved.had) lessons++;
     }
-  const curious = (Array.isArray(got.curious) ? got.curious : []).filter((c): c is string => typeof c === "string");
-  const recent = typeof got.recent === "string" ? got.recent.trim() : "";
+  const curious = (Array.isArray(got.curious) ? got.curious : []).filter((c): c is string => typeof c === "string" && !steers(c));
+  const recent = typeof got.recent === "string" ? without(got.recent.trim(), steers) : "";
   await d.memory.setCurious(curious, turns.at(-1)!.at, recent || undefined);
   const after = await d.memory.load();
   return { state: "learned", facts, refused, core, pages, recent: !!recent && after.recent !== m.recent, curious: after.curious?.length ?? 0, lessons, usd };

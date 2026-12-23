@@ -1,6 +1,6 @@
 {
-  "total": 246,
-  "passing": 246,
+  "total": 363,
+  "passing": 363,
   "expectedFail": 0,
   "areas": [
     {
@@ -27,8 +27,8 @@
     {
       "id": "world-step",
       "file": "injection.test.ts",
-      "cases": 29,
-      "passing": 29,
+      "cases": 41,
+      "passing": 41,
       "expectedFail": 0
     },
     {
@@ -43,6 +43,27 @@
       "file": "skippy.test.ts",
       "cases": 45,
       "passing": 45,
+      "expectedFail": 0
+    },
+    {
+      "id": "skippy-memory",
+      "file": "memory.test.ts",
+      "cases": 16,
+      "passing": 16,
+      "expectedFail": 0
+    },
+    {
+      "id": "story-script",
+      "file": "story.test.ts",
+      "cases": 40,
+      "passing": 40,
+      "expectedFail": 0
+    },
+    {
+      "id": "visual-qa",
+      "file": "visualqa.test.ts",
+      "cases": 49,
+      "passing": 49,
       "expectedFail": 0
     }
   ]

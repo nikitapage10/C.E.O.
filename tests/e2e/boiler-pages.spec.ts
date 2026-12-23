@@ -95,7 +95,7 @@ async function noSideScroll(page: Page) {
   // may run up to 3px past its edge without the page ever scrolling sideways.
   await expect(page.locator(".room-loader")).toHaveCount(0);
   const wide = await page.evaluate(() => {
-    const els = [document.documentElement, ...document.querySelectorAll<HTMLElement>(".desk, .desk *")];
+    const els = [document.documentElement, ...document.querySelectorAll<HTMLElement>(".desk, .desk *")].filter((e) => !e.closest(".ink-glow")); // the pointer's light (#1343): fixed, never scrolls
     return els.filter((e) => e.scrollWidth > e.clientWidth + (e === document.documentElement ? 1 : 3) && getComputedStyle(e).overflowX !== "auto" && getComputedStyle(e).overflowX !== "scroll" && getComputedStyle(e).overflowX !== "hidden").map((e) => e.className).slice(0, 3);
   });
   expect(wide).toEqual([]);
@@ -112,7 +112,8 @@ async function shot(page: Page, name: string) {
 
 test("Controls: what needs you beside the meters, links and switches as charts", async ({ page }) => {
   await stub(page, true);
-  await page.goto(`${BASE}/boiler/controls`);
+  // The one-screen page stays at ?legacy; the page people use is tested in controls.spec.ts (#1365).
+  await page.goto(`${BASE}/boiler/controls?legacy`);
   const bx = page.locator(".bx");
   await expect(bx).toHaveAttribute("data-needs", "split");
   const needs = bx.locator(".bx-needs");
@@ -139,7 +140,7 @@ test("Controls: what needs you beside the meters, links and switches as charts",
 
 test("Security: the trust map leads, with the scans' trend and the alerts by severity", async ({ page }) => {
   await stub(page, true);
-  await page.goto(`${BASE}/boiler/security`);
+  await page.goto(`${BASE}/boiler/security?legacy`);
   const bx = page.locator(".bx");
   await expect(bx).toHaveAttribute("data-needs", "split");
   await expect(bx.locator(".bx-needs .bx-need")).toHaveCount(2);
@@ -161,7 +162,7 @@ test("Security: the trust map leads, with the scans' trend and the alerts by sev
 
 test("Compliance: coverage rings and a bar per framework, then the gaps", async ({ page }) => {
   await stub(page, false);
-  await page.goto(`${BASE}/boiler/compliance`);
+  await page.goto(`${BASE}/boiler/compliance?legacy`);
   const bx = page.locator(".bx");
   await expect(bx.locator(".bx-cov .bx-panel")).toHaveCount(4);
   await expect(bx.locator(".bx-cov .bx-ring")).toHaveCount(4);
@@ -177,7 +178,7 @@ test("Compliance: coverage rings and a bar per framework, then the gaps", async 
 test("with nothing that needs you, the column is gone and the charts run full width", async ({ page }) => {
   await stub(page, false);
   for (const p of ["controls", "security"]) {
-    await page.goto(`${BASE}/boiler/${p}`);
+    await page.goto(`${BASE}/boiler/${p}?legacy`);
     const bx = page.locator(".bx");
     await expect(bx).toHaveAttribute("data-needs", "full");
     await expect(bx.locator(".bx-needs")).toHaveCount(0);
@@ -198,7 +199,7 @@ test.describe("on a phone", () => {
   test("each page runs top to bottom, needs first, with no sideways scroll", async ({ page }) => {
     await stub(page, true);
     for (const p of ["controls", "security", "compliance"]) {
-      await page.goto(`${BASE}/boiler/${p}`);
+      await page.goto(`${BASE}/boiler/${p}?legacy`);
       const bx = page.locator(".bx");
       await expect(bx.locator(".bx-main")).toBeVisible();
       if (p !== "compliance") {

@@ -1,0 +1,104 @@
+/* Controls' working half (#1365): the switches, what runs by itself, the four doors and the one drawer they open. */
+.desk .b3d .cdk-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.desk .b3d .cdk-two > div { display: flex; } .desk .b3d .cdk-two > div > .cd { flex: 1; }
+.desk .b3d .cdk-sw { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 64px; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.045); }
+.desk .b3d .cdk-sw:last-child { border: 0; }
+.desk .b3d .cdk-sw b { font: 300 16px var(--b3-f); color: #f3ede2; }
+.desk .b3d .cdk-sw p { margin: 3px 0 0; font: 300 13.5px/1.45 var(--b3-f); color: #b8afa1; }
+.desk .b3d .cdk-sw small { display: block; margin-top: 4px; font: 400 11px/1.4 var(--b3-mono); color: #8d867a; }
+.desk .b3d .cdk-sw .sgm { flex: none; } .desk .b3d .cdk-sw .sgm button { min-height: 32px; }
+.desk .b3d button.tg { width: 44px; height: 24px; padding: 0; border: 0; } .desk .b3d button.tg::before { content: ""; position: absolute; inset: -10px -4px; }
+.desk .b3d button.tg em { left: 4px; top: 4px; width: 16px; height: 16px; } .desk .b3d button.tg.on em { transform: translateX(20px); }
+.desk .b3d button.tg:disabled { cursor: default; opacity: 0.55; }
+.desk .b3d button.tg:focus-visible, .desk .b3d .cdk-door:focus-visible, .desk .cdk button:focus-visible, .desk .cdk summary:focus-visible { outline: 1px solid #e7c58a; outline-offset: 3px; }
+.desk .b3d .cdk-plan p { margin: 12px 0 0; font: 400 12px/1.5 var(--b3-f); color: #ffd09a; }
+
+.desk .b3d .cdk-fill { display: flex; min-width: 0; } .desk .b3d .cdk-fill > .cd { flex: 1; }
+.desk .b3d .cdk-cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: baseline; padding: 11px 0; }
+.desk .b3d .cdk-cap b { font: 300 14px var(--b3-f); color: #ece4d6; } .desk .b3d .cdk-cap small { font: 400 11px var(--b3-mono); color: #a59d90; }
+.desk .b3d .cdk-cap span { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.07) 80%, rgba(242, 165, 74, 0.28) 80%); overflow: hidden; } .desk .b3d .cdk-cap span i { display: block; height: 100%; border-radius: 3px; }
+
+/* the next 24 hours */
+.desk .b3d .cdk-day { margin: 6px 0 14px; }
+.desk .b3d .cdk-day-t { position: relative; height: 34px; border-radius: 6px; background: rgba(255, 255, 255, 0.035); overflow: hidden; }
+.desk .b3d .cdk-day-t .q { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(115deg, rgba(127, 168, 232, 0.2) 0 2px, rgba(127, 168, 232, 0.07) 2px 7px); }
+.desk .b3d .cdk-day-t i { position: absolute; top: 6px; bottom: 6px; width: 3px; margin-left: -1px; border-radius: 2px; background: #e8c480; box-shadow: 0 0 10px rgba(232, 196, 128, 0.7); }
+.desk .b3d .cdk-day-x { display: flex; justify-content: space-between; margin-top: 6px; font: 400 10.5px var(--b3-mono); color: #8d867a; }
+.desk .b3d .cdk-runs { margin: 0; padding: 0; list-style: none; }
+.desk .b3d .cdk-runs li { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.045); }
+.desk .b3d .cdk-runs li:last-child { border: 0; }
+.desk .b3d .cdk-runs b { font: 300 14.5px var(--b3-f); color: #ece4d6; } .desk .b3d .cdk-runs small { font: 300 13px/1.4 var(--b3-f); color: #a59d90; } .desk .b3d .cdk-runs span { font: 400 11.5px var(--b3-mono); color: #d8cdb8; white-space: nowrap; }
+.desk .b3d .cdk-runs.is-rules span { color: #8d867a; } .desk .b3d .cdk-runs.is-rules span.on { color: #e8c480; }
+.desk .b3d .cdk-h { margin: 16px 0 2px; font: 400 10.5px var(--b3-f); letter-spacing: 0.26em; text-transform: uppercase; color: #8d867a; }
+
+/* the doors */
+.desk .b3d .cdk-doors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.desk .b3d .cdk-door { display: flex; flex-direction: column; align-items: stretch; width: 100%; border: 0; text-align: left; color: inherit; cursor: pointer; transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.desk .b3d .cdk-door:hover { transform: translateY(-2px); }
+.desk .b3d .cdk-dn { display: flex; justify-content: space-between; align-items: center; font: 400 11.5px var(--b3-f); letter-spacing: 0.26em; text-transform: uppercase; color: #d8cdb8; }
+.desk .b3d .cdk-dn svg { width: 18px; height: 18px; color: var(--a); transition: transform 0.25s; } .desk .b3d .cdk-door:hover .cdk-dn svg { transform: translateX(4px); }
+.desk .b3d .cdk-db { margin-top: 12px; font: 200 38px/1 var(--b3-f); color: #f3ede2; } .desk .b3d .cdk-db small { font: 300 16px var(--b3-f); color: #8d867a; }
+.desk .b3d .cdk-dm { display: block; min-height: 20px; margin-top: 14px; }
+.desk .b3d .cdk-dl { margin-top: 10px; font: 300 13.5px/1.4 var(--b3-f); color: #b8afa1; }
+.desk .b3d .cdk-names { font: 400 12px var(--b3-mono); color: #d8cdb8; }
+.desk .b3d .cdk-pips { display: flex; flex-wrap: wrap; gap: 5px; } .desk .b3d .cdk-pips i { width: 9px; height: 9px; border-radius: 2px; }
+
+/* the drawer: its own little page, so nothing of the old panels' styling comes with their parts */
+.desk .cdk { --b3-f: "Jost Variable", Jost, system-ui, sans-serif; --b3-mono: var(--wv-mono, "IBM Plex Mono", ui-monospace, monospace); position: fixed; inset: 0; z-index: 400; color: #ece8df; font-family: var(--b3-f); }
+.desk .cdk * { box-sizing: border-box; }
+.desk .cdk-scrim { position: absolute; inset: 0; background: rgba(2, 3, 7, 0.66); animation: cdk-fade 0.25s ease both; }
+.desk .cdk-dr { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); display: flex; flex-direction: column; background: linear-gradient(200deg, #0d1018, #07080d 60%); border-left: 1px solid rgba(232, 196, 128, 0.28); box-shadow: -40px 0 90px rgba(0, 0, 0, 0.6); outline: none; animation: cdk-in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes cdk-in { from { transform: translateX(48px); opacity: 0; } }
+@keyframes cdk-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .desk .cdk-dr, .desk .cdk-scrim { animation: none; } }
+.desk .cdk-dr > header { display: flex; justify-content: space-between; gap: 20px; padding: 28px 28px 20px; border-bottom: 1px solid rgba(255, 236, 205, 0.08); }
+.desk .cdk h2 { margin: 0; font: 200 30px/1.1 var(--b3-f); letter-spacing: -0.01em; color: #f3ede2; text-transform: none; }
+.desk .cdk-dr > header p { margin: 8px 0 0; font: 300 14.5px/1.5 var(--b3-f); color: #b8afa1; }
+.desk .cdk .cdk-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px 0 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.05); color: #ece4d6; cursor: pointer; } .desk .cdk .cdk-x svg { width: 16px; height: 16px; } .desk .cdk .cdk-x:hover { background: rgba(255, 255, 255, 0.11); }
+.desk .cdk-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 28px calc(40px + env(safe-area-inset-bottom, 0px)); }
+.desk .cdk-body h3 { margin: 26px 0 4px; font: 400 11px var(--b3-f); letter-spacing: 0.26em; text-transform: uppercase; color: #e8c480; }
+.desk .cdk-note, .desk .cdk .hd-note, .desk .cdk .sx-note { margin: 14px 0 0; font: 300 13.5px/1.5 var(--b3-f); color: #a59d90; }
+.desk .cdk-said { margin: 18px 0 0; padding: 12px 14px; border-left: 2px solid #5fb8b0; background: rgba(95, 184, 176, 0.08); font: 300 14px/1.5 var(--b3-f); }
+.desk .cdk .desk-auth__note { margin: 10px 0 0; font: 400 13px/1.5 var(--b3-f); color: #ffd09a; }
+/* buttons and fields, one style whatever part they come from */
+.desk .cdk .fl-btn, .desk .cdk .hd-connect button { flex: none; min-height: 34px; padding: 0 15px; border: 1px solid rgba(231, 197, 138, 0.38); border-radius: 999px; background: none; box-shadow: none; font: 400 13px var(--b3-f); letter-spacing: 0.02em; text-transform: none; color: #e7c58a; white-space: nowrap; cursor: pointer; transition: background 0.2s; }
+.desk .cdk .fl-btn:hover:not(:disabled), .desk .cdk .hd-connect button:hover:not(:disabled) { background: rgba(231, 197, 138, 0.12); }
+.desk .cdk .fl-btn.is-pri { border-color: #e7c58a; background: #e7c58a; color: #17120a; }
+.desk .cdk button:disabled { opacity: 0.45; cursor: default; }
+.desk .cdk input, .desk .cdk textarea { width: 100%; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid rgba(255, 236, 205, 0.16); border-radius: 8px; background: rgba(0, 0, 0, 0.4); font: 400 14px var(--b3-f); color: #f3ede2; } .desk .cdk textarea { height: auto; padding: 10px 14px; resize: vertical; }
+.desk .cdk input:focus, .desk .cdk textarea:focus { outline: 1px solid #e7c58a; outline-offset: 1px; }
+/* keys and phones */
+.desk .cdk .sx-keys { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; } .desk .cdk .sx-ghead, .desk .cdk .sx-keys-intro { display: none; }
+.desk .cdk .sx-keys-l { margin: 0; padding: 0; list-style: none; }
+.desk .cdk .sx-kf { padding: 13px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.055); }
+.desk .cdk .sx-kf-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; }
+.desk .cdk .sx-kf-n b { display: block; font: 300 16px var(--b3-f); color: #f3ede2; } .desk .cdk .sx-kf-n code { display: none; } .desk .cdk .sx-phones .sx-kf-n code { display: block; font: 400 11.5px var(--b3-mono); color: #8d867a; }
+.desk .cdk .sx-kf-s { grid-column: 1; font: 400 12px var(--b3-mono); color: #8d867a; } .desk .cdk .is-ok .sx-kf-s { color: #7fc4bd; } .desk .cdk .is-wait .sx-kf-s { color: #f2a54a; }
+.desk .cdk .sx-kf-h .fl-btn { grid-column: 2; grid-row: 1 / span 2; }
+.desk .cdk .sx-kf-f { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 14px; } .desk .cdk .sx-kf-f label { flex: 1 1 260px; } .desk .cdk .sx-kf-f label .sx-note { display: block; margin: 0 0 7px; } .desk .cdk .sx-kf-f .fl-btn { min-height: 42px; }
+.desk .cdk .sx-phone-new { margin-top: 18px; padding: 14px 16px; border: 1px solid rgba(231, 197, 138, 0.4); border-radius: 10px; background: rgba(231, 197, 138, 0.05); } .desk .cdk .sx-phone-new .sx-note { margin-top: 0; } .desk .cdk .sx-phone-new input { font-family: var(--b3-mono); font-size: 13px; }
+.desk .cdk .sx-phones > .sx-kf-f { margin-top: 22px; } .desk .cdk .sx-phone-greet { align-items: center; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.055); } .desk .cdk .sx-phone-greet p { flex: 1 1 260px; margin: 0; }
+/* accounts */
+.desk .cdk .hd-connect { margin: 0; font: 300 14px/1.45 var(--b3-f); color: #a59d90; }
+.desk .cdk .hd-connect > p, .desk .cdk p.hd-connect, .desk .cdk .hd-connect > form, .desk .cdk form.hd-connect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 58px; margin: 0; padding: 11px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.055); }
+.desk .cdk .hd-connect b { flex: 0 0 140px; font: 300 16px var(--b3-f); color: #f3ede2; }
+.desk .cdk .hd-connect p > button:first-of-type, .desk .cdk p.hd-connect > button { margin-left: auto; }
+.desk .cdk .hd-connect input { flex: 1 1 150px; width: auto; height: 38px; } .desk .cdk .hd-connect small { flex-basis: 100%; font: 300 12.5px/1.45 var(--b3-f); color: #8d867a; } .desk .cdk .hd-connect > small { display: block; margin-top: 10px; color: #ffd09a; }
+.desk .cdk .hd-connect a { color: #e7c58a; font-size: 13px; } .desk .cdk .hd-stores { margin: 0; padding: 0; list-style: none; } .desk .cdk .hd-stores li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.055); }
+/* tools */
+.desk .cdk ul { margin: 0; padding: 0; list-style: none; }
+.desk .cdk .cdk-key { display: grid; gap: 7px; padding: 16px 0 12px; font: 300 14px var(--b3-f); color: #d8cdb8; } .desk .cdk .cdk-key b { font-weight: 400; color: #f3ede2; } .desk .cdk .cdk-key small { font: 300 13px var(--b3-f); color: #8d867a; }
+.desk .cdk .cdk-key i, .desk .cdk .cdk-room li i { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 8px; border-radius: 2px; }
+.desk .cdk .cdk-room { border-top: 1px solid rgba(255, 255, 255, 0.055); }
+.desk .cdk .cdk-room summary { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 52px; padding: 8px 0; list-style: none; cursor: pointer; } .desk .cdk .cdk-room summary::-webkit-details-marker { display: none; }
+.desk .cdk .cdk-room summary b { font: 300 16px var(--b3-f); color: #f3ede2; } .desk .cdk .cdk-room summary small { font: 400 12px var(--b3-mono); color: #a59d90; }
+.desk .cdk .cdk-room li { display: flex; align-items: center; padding: 8px 0; font: 300 14px var(--b3-f); color: #d8cdb8; } .desk .cdk .cdk-room li span { flex: 1; } .desk .cdk .cdk-room li small { font: 300 12.5px var(--b3-f); color: #8d867a; } .desk .cdk .cdk-room ul { padding-bottom: 12px; }
+
+@media (max-width: 1100px) { .desk .b3d .cdk-two { grid-template-columns: minmax(0, 1fr); } .desk .b3d .cdk-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) {
+  .desk .b3d .cdk-doors { gap: 12px; } .desk .b3d .cdk-door { padding: 16px; } .desk .b3d .cdk-dn { letter-spacing: 0.14em; } .desk .b3d .cdk-db { font-size: 32px; }
+  .desk .b3d .cdk-sw { flex-wrap: wrap; } .desk .b3d .cdk-sw > div:first-child { flex: 1 1 200px; min-width: 0; } .desk .b3d .cdk-sw .sgm button { min-height: 40px; }
+  .desk .b3d .cdk-runs li { grid-template-columns: minmax(0, 1fr) auto; } .desk .b3d .cdk-runs small { grid-column: 1 / -1; grid-row: 2; } .desk .b3d .cdk-runs li { row-gap: 2px; }
+  .desk .cdk-dr { border-left: 0; } .desk .cdk-dr > header { padding: calc(20px + env(safe-area-inset-top, 0px)) 20px 16px; } .desk .cdk-body { padding-left: 20px; padding-right: 20px; }
+  .desk .cdk .fl-btn, .desk .cdk .hd-connect button { min-height: 44px; } .desk .cdk input { height: 46px; font-size: 16px; } .desk .cdk .hd-connect b { flex-basis: 128px; }
+}

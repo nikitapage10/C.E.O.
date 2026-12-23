@@ -1,3 +1,4 @@
+import { securityScans } from "../data/posture.ts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { linkOf as homeLinkOf, LINKS as HAVEN_LINKS, startHome, useHome, VENDORS as HOME_VENDORS } from "@ceo/desk/homeDevices.ts";
 import { useWorldFeed } from "../../../apps/world/src/chronicle.ts";
@@ -193,8 +194,7 @@ export function useBoilerFeeds(now: number) {
   const problems = useHome((s) => s.view?.problems);
   // The scans' pipe counts the security scans only: the browser tests (E2E) and the checks have gauges of their own,
   // so one red test run lights one gauge, not three (#1084). The Security tab still lists every workflow.
-  const reported = sec?.workflows.filter((w) => (w.state === "pass" || w.state === "fail") && w.id !== "e2e" && w.id !== "checks") ?? [];
-  const failing = reported.filter((w) => w.state === "fail");
+  const { reported, failing } = securityScans(sec);
   // Code findings and package alerts only: Scorecard's posture checks never turn the scans' pipe amber (#901).
   const alerts = actionableAlerts(sec?.alerts)?.open ?? null;
   const pipes = readPipes({

@@ -1010,6 +1010,13 @@ C.E.O. needn't call him: a tap on the Haven's mic and he answers in Skippy's voi
 and "vacuum the kitchen" simply sends the robot. The Stagehand calls him "the butler"; he calls the Annex "the garage".
 He also keeps a DoorDash courier's pass that runs out every three days, and sighs each time he has to ask for a new one.
 
+## Frontier
+
+The Skippies are sealed underground and have never been outside. Frontier is their map of it, drawn from what the man
+upstairs brings back: every street is a guess in thin gold light until he has stood there, and then the city finishes
+itself around that spot. His calendar comes down to them as Charters, his to-dos as Errands, and the places he has saved
+and never seen as Rumours. Nobody down there has ever argued with a Charter. They argue about the Rumours constantly.
+
 ## The Hallowed Veil
 
 On the nights the C.E.O. calls it, the Veil between the Lattice and Ilyr runs thin, and the Break Room club

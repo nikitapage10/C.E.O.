@@ -182,6 +182,13 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
             },
           }
         : null,
+    // Frontier (#1381): his places are Home's items.
+    frontier: blob
+      ? {
+          read: async () => (await import("../../_frontier/places.js")).frontierFor(env)?.read() ?? "Frontier isn't set up on this copy.",
+          add: async (i) => (await import("../../_frontier/places.js")).frontierFor(env)?.add(i) ?? null,
+        }
+      : null,
     // The Workshop (#1366): the bench is sealed under the home key.
     workshop:
       blob && env.HOME_TOKEN_KEY

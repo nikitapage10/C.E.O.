@@ -7,7 +7,7 @@ export default defineRoom({
   id: "spire",
   ...nav,
   path: "/spire",
-  navKey: "9",
+  navKey: "0",
   accent: "--room-spire",
   submind: "gilt",
   live: false,

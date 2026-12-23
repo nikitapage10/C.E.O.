@@ -11,11 +11,11 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' blob: https://api.github.com https://api.elevenlabs.io wss://api.elevenlabs.io https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io; media-src 'self' blob: https://media.zernio.com https://*.blob.core.windows.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://www.tiktok.com https://www.instagram.com; frame-ancestors 'none'" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' blob: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.github.com https://api.elevenlabs.io wss://api.elevenlabs.io https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io; media-src 'self' blob: https://media.zernio.com https://*.blob.core.windows.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://www.tiktok.com https://www.instagram.com; frame-ancestors 'none'" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Permissions-Policy", "value": "microphone=(self), camera=(), geolocation=(), payment=(), usb=(), serial=(), magnetometer=(), gyroscope=(), accelerometer=()" }
+        { "key": "Permissions-Policy", "value": "microphone=(self), camera=(), geolocation=(self), payment=(), usb=(), serial=(), magnetometer=(), gyroscope=(), accelerometer=()" }
       ]
     },
     {
@@ -70,6 +70,7 @@
     { "source": "/home/goals", "destination": "/index.html" },
     { "source": "/home/trips", "destination": "/index.html" },
     { "source": "/home/papers", "destination": "/index.html" },
+    { "source": "/frontier", "destination": "/index.html" },
     { "source": "/haven", "destination": "/index.html" },
     { "source": "/haven/kitchen", "destination": "/index.html" },
     { "source": "/haven/kitchen/doordash", "destination": "/index.html" },

@@ -207,6 +207,15 @@ Annex followed: `web/` holds the page, Election night (`ElectionNight.tsx`) and 
 (`annex.ts`) and the election feed and model, with its test (moved unchanged apart from import paths; the Desk's council
 pulses read the pop-up store from `rooms/annex/data/annex.ts` directly, so no re-export). Every room now lives in its folder.
 
+Frontier (#1381) sits beside the Haven at `/frontier`: the whole world as the Lattice draws a city, with his places,
+quests, trips and memories in it. `web/engine/` is the map: `world.js` (the camera, the ground and the names, on
+MapLibre with OpenFreeMap's tiles), `city.js` (three.js: buildings, streets, water and nanites round where he looks),
+`builder.js` and `paths.js` (two workers: a square's shapes, and a drive's route). `web/places.ts` is what his items mean
+and how his calendar and to-dos become quests; a place it guesses is only ever offered. `web/outside.ts` is every
+request that isn't a map square. His items live with Home's (`api/_home`), and the Desk hands them over in
+`apps/desk/src/frontier/feed.ts`. Map credits stay on screen. Rules from Nikita: black and gold like the first network
+view, nothing invented, and his home only in the private store.
+
 Home (#1360) came later and is the Desk's first page, at `/` and `/home`; the Senate moved to `/senate`. `web/HomePage.tsx`
 is the day: the Tide (`tide.ts`, one WebGL sheet of points, where now is a line of light and each thing ahead a swell),
 then the panels. `web/layout.ts` decides which panels stand there: by the hour, by what he uses at that hour and what he

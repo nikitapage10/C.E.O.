@@ -4,9 +4,9 @@ import { routeOf, type Route } from "../../../world/src/route.ts";
 import { pulseReader } from "./pulse.ts";
 import { legendOf, NEUTRAL, tempoOf, type Tempo } from "@ceo/engine/sigils/tempo.ts";
 
-/** The Desk page a route shows, as the room whose activity moves its lines; Home, Today, the Lattice and the Desk-only rooms (the Annex, #618; the Haven, #616) have none. */
+/** The Desk page a route shows, as the room whose activity moves its lines; Home, Today, the Lattice and the Desk-only rooms (the Annex, #618; the Haven, #616; Frontier, #1381) have none. */
 export function roomOfRoute(route: Route): RoomId | null {
-  return route === "home" || route === "today" || route === "lattice" || route === "annex" || route === "haven" ? null : route;
+  return route === "home" || route === "today" || route === "lattice" || route === "annex" || route === "haven" || route === "frontier" ? null : route;
 }
 
 /** The tempo and legend for the room a page shows (from its route unless named; `null` opts out). Its pulse comes from the hook the Desk handed the kit (pulse.ts). */

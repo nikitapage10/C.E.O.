@@ -34,6 +34,7 @@ export function headersFor(pathname: string, query: URLSearchParams): Record<str
 }
 
 const TYPES: Record<string, string> = {
+  ".mjs": "text/javascript",
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",

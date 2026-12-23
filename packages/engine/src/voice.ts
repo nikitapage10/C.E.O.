@@ -31,15 +31,15 @@ export const SKIPPY_VOICE: RoomMic = {
   colour: "#8fd8ff",
 };
 
-/** The room mic on a Desk route, or null where there is none (Home and Today keep Ask Skippy, the Lattice, a page without a submind). */
+/** The room mic on a Desk route, or null where there is none (Home, Today and Frontier keep Ask Skippy, the Lattice, a page without a submind). */
 export function roomMicOf(route: string): RoomMic | null {
-  if (route === "home" || route === "today" || route === "lattice") return null;
+  if (route === "home" || route === "today" || route === "frontier" || route === "lattice") return null;
   const s = DESK_SUBMINDS.find((m) => m.room === route) ?? SUBMINDS.find((m) => m.room === route);
   return s ? { room: route, submind: s.id, name: s.name, colour: s.colour } : null;
 }
 
-/** Who hands-free talks to on a Desk route: Skippy on Home and Today, else the room mic's submind; null on a page with no lead. */
-export const voiceTargetOf = (route: string): RoomMic | null => (route === "home" || route === "today" ? SKIPPY_VOICE : roomMicOf(route));
+/** Who hands-free talks to on a Desk route: Skippy on Home, Today and Frontier, else the room mic's submind; null on a page with no lead. */
+export const voiceTargetOf = (route: string): RoomMic | null => (route === "home" || route === "today" || route === "frontier" ? SKIPPY_VOICE : roomMicOf(route));
 
 /* ── A room's intent handler ── */
 

@@ -293,6 +293,13 @@ describe("the routes", () => {
     expect([part.status, part.headers.get("content-range"), await part.text()]).toEqual([206, "bytes 0-1/10", "01"]);
     expect(await (await get("bytes=-3")).text()).toBe("789");
     expect((await get("bytes=10-")).status).toBe(416);
+    // A finished mix replaces it, with the turns of the story.
+    const mix = { id: "fig", audio: Buffer.from("mixed").toString("base64"), starts: [0, 0.4, 5, 5.5], secs: 7, cues: { prince: 5 } };
+    for (const bad of [{ starts: [0, 2, 1, 3] }, { starts: [0, 1, 2, 9] }, { audio: "<svg>" }, { cues: { "x y": 1 } }, { cues: { prince: 90 } }]) expect((await put({ tale: { ...mix, ...bad } })).status).toBe(400);
+    expect((await put({ tale: { ...mix, starts: [0, 1] } })).status).toBe(400);
+    expect(await (await put({ tale: mix })).json()).toEqual({ ok: true, words: 4 });
+    expect((await plantView(blob)).tales.fig).toEqual({ at: NOW, starts: mix.starts, secs: 7, cues: { prince: 5 } });
+    expect(await (await get()).text()).toBe("mixed");
     await put({ journeys: { fig: ["He lived.", "He thrived."] } });
     expect((await plantView(blob)).tales).toEqual({});
   });

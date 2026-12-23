@@ -1,7 +1,8 @@
 /**
  * The plants' tales read aloud (#1352): one MP3 a noble in the private blob store (`haven/tales/<id>.mp3`) and, in
  * `haven/tales.json`, when each word is said, so the page can follow along. A recording is made with the Studio's audio
- * line (api/_studio/audio.ts), then filed here by its job id with the feed key. The tales can name people, so a
+ * line (api/_studio/audio.ts), then filed here with the feed key: by its job id, or as a finished mix (pauses set, sounds under it) with the
+ * times its words and the story's turns come. The tales can name people, so a
  * recording is as private as its text: played only in a Desk passkey session.
  *
  * Underscore folder: Vercel never serves it as a function.
@@ -51,18 +52,33 @@ const textsOf = (absent: readonly Absent[], journeys: Journeys): Record<string, 
 /** The recordings that still match their tale. */
 export async function talesFor(blob: BlobBackend, absent: readonly Absent[], journeys: Journeys): Promise<Tales> {
   const kept = await readJson<Kept>(blob, TALES_PATH, {}), texts = textsOf(absent, journeys);
-  return Object.fromEntries(Object.entries(kept).filter(([id, t]) => t.text === texts[id]).map(([id, { at, secs, starts }]) => [id, { at, secs, starts }]));
+  return Object.fromEntries(Object.entries(kept).filter(([id, t]) => t.text === texts[id]).map(([id, { at, secs, starts, cues }]) => [id, { at, secs, starts, ...(cues && { cues }) }]));
 }
 
-/** Files a finished recording under its tale; its words must number the same as the tale's. */
+const sound = (v: unknown, max: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
+/** A finished mix sent whole: the MP3 in base64, when each word is said, and when the story's turns come. */
+function mixOf({ audio, starts, secs, cues }: Record<string, unknown>): { mp3: Buffer; heard: Omit<Tale, "at"> } | null {
+  if (typeof audio !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio) || !sound(secs, 900) || !Array.isArray(starts) || !starts.every((t, i) => sound(t, secs) && (!i || t >= starts[i - 1]))) return null;
+  const turns = Object.entries(cues && typeof cues === "object" && !Array.isArray(cues) ? cues : {});
+  if (turns.length > 40 || !turns.every(([k, t]) => /^[a-z]{2,16}$/.test(k) && sound(t, secs))) return null;
+  return { mp3: Buffer.from(audio, "base64"), heard: { starts: starts as number[], secs, ...(turns.length && { cues: Object.fromEntries(turns) as Record<string, number> }) } };
+}
+
+/** Files a recording under its tale, by the job that made it or as a finished mix; its words must number the same as the tale's. */
 export async function keepTale(blob: BlobBackend, v: unknown, now: number, absent: readonly Absent[], journeys: Journeys): Promise<{ ok: true; words: number } | { ok: false; error: "bad-request" | "not-found" | "no-match" }> {
-  const { id, job } = (v && typeof v === "object" ? v : {}) as { id?: unknown; job?: unknown };
-  if (typeof id !== "string" || !TALE_ID.test(id) || typeof job !== "string" || !JOB_ID.test(job)) return { ok: false, error: "bad-request" };
+  const sent = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, { id, job } = sent, whole = "audio" in sent, mix = whole ? mixOf(sent) : null;
+  if (typeof id !== "string" || !TALE_ID.test(id) || (whole ? !mix : typeof job !== "string" || !JOB_ID.test(job))) return { ok: false, error: "bad-request" };
   const texts = textsOf(absent, journeys), text = Object.hasOwn(texts, id) ? texts[id]! : null;
-  const made = await readJson<{ status?: unknown; audio_base64?: unknown; alignment?: Alignment } | null>(blob, `studio/audio/${job}.json`, null);
-  if (!text || made?.status !== "done" || typeof made.audio_base64 !== "string") return { ok: false, error: "not-found" };
-  const heard = wordStarts(made.alignment ?? {}), mp3 = Buffer.from(made.audio_base64, "base64");
-  if (!heard || heard.starts.length !== wordsOf(text).length || !mp3.length || mp3.length > TALE_BYTES_MAX) return { ok: false, error: "no-match" };
+  if (!text) return { ok: false, error: "not-found" };
+  let got = mix;
+  if (!got) {
+    const made = await readJson<{ status?: unknown; audio_base64?: unknown; alignment?: Alignment } | null>(blob, `studio/audio/${job as string}.json`, null);
+    if (made?.status !== "done" || typeof made.audio_base64 !== "string") return { ok: false, error: "not-found" };
+    const heard = wordStarts(made.alignment ?? {});
+    got = heard && { mp3: Buffer.from(made.audio_base64, "base64"), heard };
+  }
+  if (!got || got.heard.starts.length !== wordsOf(text).length || !got.mp3.length || got.mp3.length > TALE_BYTES_MAX) return { ok: false, error: "no-match" };
+  const { mp3, heard } = got;
   await blob.put(audioPath(id), new Uint8Array(mp3), { contentType: "audio/mpeg", addRandomSuffix: false, allowOverwrite: true });
   await updateJson<Kept, null>(blob, TALES_PATH, {}, (cur) => ({ next: { ...cur, [id]: { at: now, ...heard, text } }, result: null }));
   return { ok: true, words: heard.starts.length };

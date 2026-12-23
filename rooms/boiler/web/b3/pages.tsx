@@ -540,7 +540,7 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
           tone={claudeLeft === null ? "ok" : leftOf(claudeLeft).tone}
           line={`Your threads used ${money(week?.usd ?? 0)} worth ${week?.resetsAt ? "since the week began" : "in the last 7 days"}. The Max plan covers it.`}
           reset={week?.resetsAt ? `Resets ${day(week.resetsAt)}, ${inDays(week.resetsAt, r.now)}` : "Resets once a week"}
-          note={week?.state === "estimate" && week.saidAt ? `An estimate from what you entered ${ago(week.saidAt, r.now)}.` : week?.state === "said" && week.saidAt ? `As you entered it ${ago(week.saidAt, r.now)}.` : undefined}
+          note={!week?.saidAt || week.state === "ask" ? undefined : week.state === "estimate" ? `An estimate from ${week.from === "pc" ? "your PC's last reading" : "what you entered"} ${ago(week.saidAt, r.now)}.` : week.from === "pc" ? `Claude's own number, read on your PC ${ago(week.saidAt, r.now)}.` : `As you entered it ${ago(week.saidAt, r.now)}.`}
         >
           <WeekForm key={week?.saidAt ?? 0} resetsAt={week?.resetsAt ?? null} open={claudeLeft === null} onSaid={onSaid} />
         </LeftCard>

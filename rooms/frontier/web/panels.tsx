@@ -92,7 +92,7 @@ export function QuestsPanel({ round, onRound, quests, today, onOpen, onKeep, onD
       {(Object.keys(QUESTS) as QuestKind[]).map((kind) => {
         const mine = quests.filter((q) => q.kind === kind), put = mine.filter((q) => q.guess), loose = mine.filter((q) => !q.guess);
         if (!mine.length) return null;
-        const open = all ? loose : loose.slice(0, kind === "errand" ? Math.max(0, 5 - put.length) : 20);
+        const open = all ? loose : loose.filter((q) => kind !== "errand" || q.out);
         return (
           <section key={kind} className="fr-quests">
             <h3>{QUESTS[kind].n} <small>{QUESTS[kind].s}</small></h3>
@@ -104,7 +104,7 @@ export function QuestsPanel({ round, onRound, quests, today, onOpen, onKeep, onD
                 <button type="button" className="fr-mini" onClick={() => onFind(q)}>Find it</button>
               </div>
             ))}
-            {loose.length > open.length && <button type="button" className="fr-more" onClick={() => setAll(true)}>{loose.length - open.length} more to-dos without a place</button>}
+            {loose.length > open.length && <button type="button" className="fr-more" onClick={() => setAll(true)}>{loose.length - open.length === 1 ? "1 more to-do" : `${loose.length - open.length} more to-dos`} without a place</button>}
           </section>
         );
       })}

@@ -18,7 +18,11 @@ export const PLANT_GROUPS = ["humidifier", "cabinet", "office"] as const;
 export type PlantGroup = (typeof PLANT_GROUPS)[number];
 
 export interface PlantKind {
+  /** What Nikita calls it: a noble of the royal court, `title` and all. The humidifier is staff. */
   name: string;
+  title?: string;
+  /** What it actually is. */
+  kind: string;
   group: PlantGroup;
   where: string;
   /** Days between fills until Nikita sets another. */
@@ -26,12 +30,12 @@ export interface PlantKind {
 }
 
 export const PLANTS: Record<PlantId, PlantKind> = {
-  humidifier: { name: "Humidifier", group: "humidifier", where: "Cabinet, back right", every: 3 },
-  pothos: { name: "Marble pothos", group: "cabinet", where: "Cabinet, top left", every: 30 },
-  philodendron: { name: "Philodendron", group: "cabinet", where: "Cabinet, top right", every: 30 },
-  fig: { name: "Fiddle leaf fig", group: "cabinet", where: "Cabinet, bottom", every: 30 },
-  snake: { name: "Snake plant", group: "office", where: "Office", every: 60 },
-  zz: { name: "ZZ plant", group: "office", where: "Office", every: 60 },
+  humidifier: { name: "Humidifier", kind: "Humidifier", group: "humidifier", where: "Cabinet, back right", every: 3 },
+  pothos: { name: "Lady Pothos", title: "Duchess of Desire II", kind: "Marble pothos", group: "cabinet", where: "Cabinet, top left", every: 30 },
+  philodendron: { name: "Sir Phil O'Dendron", title: "Knight of the Golden Stripes", kind: "Philodendron", group: "cabinet", where: "Cabinet, top right", every: 30 },
+  fig: { name: "Archduke Figginton", title: "Baron on the Bookcase", kind: "Fiddle leaf fig", group: "cabinet", where: "Cabinet, bottom", every: 30 },
+  snake: { name: "Smaug the Impenetrable", title: "Terror of the Sofa Realm", kind: "Snake plant", group: "office", where: "Office", every: 60 },
+  zz: { name: "Lady ZZ Magree", title: "Maiden of the Emerald Court", kind: "ZZ plant", group: "office", where: "Office", every: 60 },
 };
 export const GROUP_NAME: Record<PlantGroup, string> = { humidifier: "Humidifier water", cabinet: "Cabinet", office: "Office" };
 
@@ -122,4 +126,30 @@ export function roundOf(states: readonly PlantState[], group: PlantGroup): { due
 /** "today", "tomorrow", "in 5 days", "2 days late". */
 export function dueWord(n: number): string {
   return n < -1 ? `${-n} days late` : n === -1 ? "1 day late" : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+}
+
+/**
+ * A noble who isn't in the apartment (#1352): staying with someone, or gone. Their stories can name people, so they are
+ * kept in the private store only and never in the repo.
+ */
+export interface Absent {
+  name: string;
+  title: string;
+  species: string;
+  fate: "away" | "gone";
+  lore: string[];
+}
+export const ABSENT_MAX = 8;
+const plain = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/** The absent nobles read from anywhere, checked: plain capped text, or null when it isn't such a list. */
+export function readAbsent(v: unknown): Absent[] | null {
+  if (!Array.isArray(v) || v.length > ABSENT_MAX) return null;
+  const all = v.map((x): Absent | null => {
+    const a = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const lore = (Array.isArray(a.lore) ? a.lore : []).slice(0, 5).map((t) => plain(t, 400)).filter(Boolean);
+    const name = plain(a.name, 60);
+    return name && lore.length && (a.fate === "away" || a.fate === "gone") ? { name, title: plain(a.title, 60), species: plain(a.species, 80), fate: a.fate, lore } : null;
+  });
+  return all.every((a): a is Absent => a !== null) ? all : null;
 }

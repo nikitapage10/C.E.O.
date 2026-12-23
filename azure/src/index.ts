@@ -397,23 +397,6 @@ timer("annex_jobs_fit", {
   },
 });
 
-// The Commentator's weekly call (#276): Tuesday 5:39pm Mountain, before Wednesday's waivers. Azure's timers run on UTC,
-// so this fires at :39 past 23:00 and 00:00 UTC on Tuesdays and Wednesdays and the run itself checks it is Tuesday's 5pm
-// hour in Denver (daylight saving or not); it never writes more than once a week (#261), and writes nothing while no
-// league data is connected. Logs only what happened.
-timer("green_weekly", {
-  schedule: "0 39 23,0 * * 2,3",
-  runOnStartup: false,
-  useMonitor: false,
-  handler: async (_timer, context) => {
-    await keysFresh();
-    const result = await greenanalysis.runGreenWeekly();
-    if (result === "failed") context.warn("green weekly: failed");
-    else if (result === "written") context.log("green weekly: written");
-    else if (result === "waiting") context.log("green weekly: waiting for league data");
-  },
-});
-
 // The providers' own AI spend (#1142, api/_usage/admin.ts): once a night, Anthropic's and OpenAI's daily cost and
 // tokens by model for the last 31 days, when ANTHROPIC_ADMIN_KEY or OPENAI_ADMIN_KEY is set. Counts only.
 timer("usage_pull", {

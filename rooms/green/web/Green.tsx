@@ -642,7 +642,7 @@ function Commentator({ now }: { now: number }) {
         <img src="/desk/agent-turf.webp" alt="" width={44} height={44} decoding="async" />
         <div>
           <p className="gd-k">The Commentator's call</p>
-          <p className="gd-cc-when">{a ? `Week ${a.week} · ${fmtWhen(a.at)} · ${a.trigger === "scheduled" ? "the Tuesday call" : "on request"}` : "Tuesdays 5:39pm Mountain, before waivers"}</p>
+          <p className="gd-cc-when">{a ? `Week ${a.week} · ${fmtWhen(a.at)} · ${a.trigger === "scheduled" ? "the Tuesday call" : "on request"}` : "Written when you press Refresh"}</p>
         </div>
         {status !== "off" && status !== "signed-out" && (
           <button type="button" className="gd-btn" onClick={() => void useGreenAnalysis.getState().refresh()} disabled={busy || wait > 0} title={wait > 0 ? `One fresh take a day: next in ${waitWords(wait)}` : "Write a fresh one now (once a day)"}>
@@ -700,7 +700,7 @@ function Commentator({ now }: { now: number }) {
                   ? "The call didn't load. Try again in a minute."
                   : status === "waiting"
                     ? "Waiting on the league: no data is connected yet, so the Commentator has nothing to write from."
-                    : "Waiting for the first take: it lands Tuesday at 5:39pm Mountain, or press Refresh."}
+                    : "No take yet. Press Refresh and the Commentator writes one."}
         </p>
       )}
       {note && (

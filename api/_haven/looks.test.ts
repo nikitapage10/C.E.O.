@@ -39,4 +39,15 @@ describe("saved outfits", () => {
     expect(await dropLook(blob, list[0]!.id)).toHaveLength(1);
     expect((await savedLooks(blob)).map((l) => l.items)).toEqual([[A, B]]);
   });
+
+  it("lays one outfit out for a day, beside the ones he keeps, and lets old days go", async () => {
+    const blob = memoryBlob();
+    const now = Date.parse("2026-12-23T20:00:00Z");
+    await addLook(blob, [A, B], now);
+    await addLook(blob, [A, B], now, "2026-12-24");
+    await addLook(blob, [B, C], now, "2026-12-24");
+    expect((await savedLooks(blob)).map((l) => [l.day, l.items])).toEqual([["2026-12-24", [B, C]], [undefined, [A, B]]]);
+    await addLook(blob, [A, C], now + 9 * 86_400_000);
+    expect((await savedLooks(blob)).some((l) => l.day)).toBe(false);
+  });
 });

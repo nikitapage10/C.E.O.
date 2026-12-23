@@ -1,6 +1,6 @@
 /**
- * The closet's saved outfits (#1348, 2026-12-23): sets of pieces Nikita wants to wear again, by the pieces' ids, beside
- * the closet in the same private container. A piece that leaves the closet leaves its outfits too, when they're read.
+ * The closet's saved outfits (#1348, 2026-12-23): sets of pieces Nikita wants to wear again, or laid out for
+ * one day the night before, by the pieces' ids, beside the closet in the same private container. A piece that leaves the closet leaves its outfits too, when they're read.
  *
  * Underscore folder: Vercel never serves it as a function.
  */
@@ -23,13 +23,17 @@ export function lookOf(v: unknown): string[] | null {
   return ids.length >= 2 && ids.length <= 8 ? ids : null;
 }
 
-/** Keeps an outfit, newest first; the same pieces are never kept twice. Null when the list is full. */
-export async function addLook(blob: BlobBackend, items: string[], now: number): Promise<Look[] | null> {
+/**
+ * Keeps an outfit, newest first; the same pieces are never kept twice. With a `day` it's laid out for that day instead,
+ * one outfit a day, and days gone by are let go. Null when the list is full.
+ */
+export async function addLook(blob: BlobBackend, items: string[], now: number, day?: string): Promise<Look[] | null> {
   return updateJson<unknown, Look[] | null>(blob, LOOKS_PATH, [], (cur) => {
-    const list = readLooks(cur);
-    if (list.some((l) => same(l.items, items))) return { next: null, result: list };
+    const old = new Date(now - 3 * 86_400_000).toISOString().slice(0, 10);
+    const list = readLooks(cur).filter((l) => !l.day || (l.day >= old && l.day !== day));
+    if (!day && list.some((l) => !l.day && same(l.items, items))) return { next: null, result: list };
     if (list.length >= LOOKS_MAX) return { next: null, result: null };
-    const next = [{ id: randomBytes(6).toString("hex"), items, added: new Date(now).toISOString() }, ...list];
+    const next = [{ id: randomBytes(6).toString("hex"), items, added: new Date(now).toISOString(), ...(day && { day }) }, ...list];
     return { next, result: next };
   });
 }

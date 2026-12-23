@@ -39,7 +39,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.
   The closet has no bar of its own at the top: on a phone one button in the bottom corner opens the views, on a desktop
   they are a list down the left side. A garment is one closed 3D skin; it fades in and never breaks up into threads or
-  dots (Nikita, 2026-12-23: bad shoulders, hard edges).
+  dots (Nikita, 2026-12-23: bad shoulders, hard edges). The 3D stops drawing about ten seconds
+  after the last touch, so anything that changes the stage must call `wake()`. A piece in the wash stays off outfits;
+  an outfit laid out for a day comes first on that day, on the page and from Skippy (`closetTalk.ts`).
 - **The plants** (`/haven/plants`, #1352): the cabinet and the office pair in 3D, drawn in code. Nothing measures a pot, so
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts

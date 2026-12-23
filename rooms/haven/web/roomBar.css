@@ -1,6 +1,6 @@
 /*
- * The Haven's room bar (RoomBar.tsx): fixed right under the Desk's nav, the same in every room. Clear over the house,
- * whose scene runs on beneath it; over a room's page nothing passes behind it, since the page starts below it.
+ * The Haven's room bar (RoomBar.tsx): fixed along the bottom, the same in every room, on one line with Skippy in the
+ * corner. The house and the longer pages run on beneath it; the closet, the plants and the packages end above it.
  */
 /* The Haven fades in where it stands: the Desk's own rise moves the page, and a moving page carries its fixed bar along. */
 .desk .desk__main > [data-room="haven"] {
@@ -13,11 +13,12 @@
 }
 [data-room="haven"] .hv-rooms {
   position: fixed;
-  inset: var(--hv-navh, 60px) 0 auto;
+  inset: auto 0 max(18px, calc(env(safe-area-inset-bottom) + 10px));
   z-index: 42;
-  display: grid;
-  place-items: center;
-  height: var(--hv-bar, 56px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 58px;
   padding: 0 8px;
   pointer-events: none;
 }
@@ -28,7 +29,7 @@
   padding: 4px;
   border: 1px solid var(--hv-line);
   border-radius: 999px;
-  background: rgba(14, 13, 18, 0.78);
+  background: rgba(14, 13, 18, 0.9);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   pointer-events: auto;
@@ -60,8 +61,8 @@
   outline-offset: 2px;
 }
 
-/* No room for the names: the icons alone, spread across, each a full thumb wide. The names stay for a screen reader. */
-@media (max-width: 960px) {
+/* No room for the names beside Skippy: the icons alone, each a full thumb wide. The names stay for a screen reader. */
+@media (max-width: 1320px) {
   [data-room="haven"] .hv-roomb {
     width: 52px;
     height: 44px;
@@ -76,10 +77,23 @@
     white-space: nowrap;
   }
 }
-@media (max-width: 760px) {
-  /* The house's page scrolls on a phone: what goes under the bar fades out behind it. */
+/* Narrower still, it starts from the left, so its end never reaches Skippy. */
+@media (max-width: 1040px) {
   [data-room="haven"] .hv-rooms {
-    background: linear-gradient(180deg, rgba(7, 8, 11, 0.96) 60%, transparent);
+    justify-content: flex-start;
+    padding-left: 18px;
+  }
+}
+@media (max-width: 760px) {
+  /* Just over the Desk's own tabs and the Skippy button that stands up out of them, with the room mic moved up over it. */
+  [data-room="haven"] .hv-rooms {
+    bottom: calc(var(--ph-bot, 0px) + 9px);
+    justify-content: center;
+    height: 58px;
+    padding: 0 8px;
+  }
+  .desk[data-phone]:has(.hv-rooms) .vdock {
+    bottom: calc(var(--ph-bot) + 76px);
   }
   [data-room="haven"] .hv-roomsIn {
     width: 100%;

@@ -304,6 +304,11 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
     const boxes = () => bar.getByRole("button").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
     const at = await boxes();
     expect(at).toHaveLength(8);
+    // Along the bottom, never a second menu under the Desk's own (Nikita, 2026-12-23), and clear of Skippy's corner.
+    const inner = (await page.locator(".hv-roomsIn").boundingBox())!;
+    expect(inner.y).toBeGreaterThan(viewport.height * 0.8);
+    const dock = await page.locator(".vdock__row > *").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] as const; }));
+    for (const [l, t, r, b] of dock) expect(l >= inner.x + inner.width || r <= inner.x || t >= inner.y + inner.height || b <= inner.y).toBe(true);
     if (label === "phone") for (const [, , w, h] of at) expect(Math.min(w!, h!)).toBeGreaterThanOrEqual(44);
     for (const name of ["Kitchen", "Pets", "Gym", "Closet", "Plants", "Packages", "House"]) {
       await bar.getByRole("button", { name }).click();

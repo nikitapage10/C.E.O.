@@ -26,7 +26,7 @@ test.use({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true
 
 const PAGES = {
   "Home and the Senate": ["/", "/home/calendar", "/home/todos", "/home/lists", "/senate"],
-  "the Haven": ["/haven", "/haven/kitchen", "/haven/hall", "/haven/pets", "/haven/gym"],
+  "the Haven": ["/haven", "/haven/kitchen", "/haven/hall", "/haven/pets"],
   "the Haven's other rooms": ["/haven/closet", "/haven/plants", "/haven/packages", "/haven/island"],
   "the Boiler Room": ["/boiler", "/boiler/map", "/boiler/controls", "/boiler/security", "/boiler/tokenomics"],
   "the Green, the Exchange and Relay": ["/green", "/green/lineup", "/exchange", "/exchange/book", "/relay"],

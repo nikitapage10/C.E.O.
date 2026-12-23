@@ -2,7 +2,7 @@
  * Monkey Bars, the workout app at /train (#1379): what it keeps, the workout two phones share, and the guest's link.
  *
  *   /api/haven-train    Nikita's side, a Desk passkey session only.
- *     GET                              his own app state, his guests (with their links) and the shared workout
+ *     GET                              his own app state, the old Gym's plan and log, his guests (with their links) and the shared workout
  *     GET ?since=<n>                   the shared workout, only if it changed since version n
  *     GET ?file=<name>&v=<hash>        one figure file
  *     POST { action: "save", patch }   keep some of the app's state (null takes a key away)
@@ -30,13 +30,15 @@ import { pickBlob, type BlobBackend } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
+import { gymForBars, KEEP_PATH } from "./gym.js";
 import { readJson, updateJson } from "./json.js";
 import { GUEST_HEADER, GUEST_ID, guestOf, signGuest } from "./trainLinks.js";
 import { GUEST_TAPS, readName, readSteps, seek, START, tap, TAPS, type TrainRun, type TrainTap } from "./trainRoom.js";
 
+export { KEEP_PATH };
+
 type Env = Record<string, string | undefined>;
 
-export const KEEP_PATH = "haven/bars/keep.json";
 export const GUESTS_PATH = "haven/bars/guests.json";
 export const ROOM_PATH = "haven/bars/room.json";
 const filePath = (name: string, v: string) => `haven/bars/files/${name}.${v}`;
@@ -50,7 +52,7 @@ const ROOM_MAX = 4 * 3_600_000;
 const ROOM_IDLE = 2 * 3_600_000;
 /** How often a guest's visit is written down. */
 const SEEN_EVERY = 20_000;
-const KEEP_MAX = 48 * 1024;
+const KEEP_MAX = 72 * 1024;
 const BODY_MAX = 96 * 1024;
 /** One figure file, in base64. */
 const FILE_MAX = 3 * 1024 * 1024;
@@ -187,8 +189,8 @@ export async function trainGet(request: Request, deps: TrainDeps): Promise<Respo
     const f = await readRoom(deps.blob);
     return withCookie(json({ ...sinceView(f, url.searchParams.get("since"), now), here: hereNow(f, now) }), signed);
   }
-  const [keep, guests, f] = await Promise.all([readKeep(deps.blob), readGuests(deps.blob), readRoom(deps.blob)]);
-  return withCookie(json({ now, keep, guests: guests.map((g) => guestView(g, deskKey, now)), v: f.v, live: roomView(f, now), here: hereNow(f, now) }), signed);
+  const [keep, guests, f, gym] = await Promise.all([readKeep(deps.blob), readGuests(deps.blob), readRoom(deps.blob), gymForBars(deps.blob).catch(() => null)]);
+  return withCookie(json({ now, keep, gym, guests: guests.map((g) => guestView(g, deskKey, now)), v: f.v, live: roomView(f, now), here: hereNow(f, now) }), signed);
 }
 
 const KEEP_KEY = /^[a-z][A-Za-z0-9.]{0,23}$/;

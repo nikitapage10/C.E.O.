@@ -8,7 +8,6 @@ import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import { climateOf, litRooms, loadPlan, PLAN_NOTE, savePlan, summaryOf, tabOf, type PlanLoad, type SheetTab, type Spot } from "./data.ts";
 import { DoorDashTab, KitchenTab, RoomTab, TAB_NAME } from "./panels.tsx";
 import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
-import { GymTab } from "./GymTab.tsx";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, type Look } from "./LightsPanel.tsx";
 import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type LightsLoad } from "./lights.ts";
@@ -710,8 +709,6 @@ export function Haven() {
               <Suspense fallback={null}>
                 <PetsPage devices={devices} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
               </Suspense>
-            ) : openTab === "gym" ? (
-              <GymTab onCounts={(gym) => setCounts((c) => (c ? { ...c, gym } : c))} />
             ) : openTab === "closet" ? (
               <Suspense fallback={<p className="hv-note">Opening the closet…</p>}>
                 <ClosetTab />

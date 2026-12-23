@@ -409,8 +409,13 @@ export function makeCity(ctx) {
       if (q.plot) this.scene.remove(q.plot);
       q.plot = null;
       this.put(q);
-      this.times.push({ id: q.id, load: Math.round(load), make: Math.round(make), wait: Math.round(performance.now() - q.asked), n: o.count });
-      if (this.times.length > 200) this.times.shift();
+      const took = { id: q.id, d: q.d, load: Math.round(load), make: Math.round(make), wait: Math.round(performance.now() - q.asked), n: o.count };
+      // readable from the browser's own tools too, so a real computer can be timed
+      if (this.times.push(took) > 200) {
+        this.times.shift();
+        performance.clearMarks("frontier-square");
+      }
+      performance.mark("frontier-square", { detail: took });
     },
     // on a slow machine each square draws only the front of its list of nanites
     thin(p) {
@@ -578,6 +583,7 @@ export function makeCity(ctx) {
       const q = path.map(([a, b]) => toXZ({ lng: a, lat: b })),
         P = [],
         A = [],
+        S = [],
         I = [];
       let run = 0;
       for (let i = 1; i < q.length; i++) {
@@ -586,17 +592,18 @@ export function makeCity(ctx) {
           x = ((b[0] - a[0]) / l) * 11,
           z = ((b[1] - a[1]) / l) * 11,
           v = P.length / 3;
-        P.push(a[0] - z - x / 2, 5, a[1] + x - z / 2, a[0] + z - x / 2, 5, a[1] - x - z / 2, b[0] - z + x / 2, 5, b[1] + x + z / 2, b[0] + z + x / 2, 5, b[1] - x + z / 2);
+        P.push(a[0], 5, a[1], a[0], 5, a[1], b[0], 5, b[1], b[0], 5, b[1]);
+        S.push(-z - x / 2, x - z / 2, z - x / 2, -x - z / 2, -z + x / 2, x + z / 2, z + x / 2, -x + z / 2);
         A.push(run, 1, run, -1, run + l, 1, run + l, -1);
         I.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
         run += l;
       }
-      const g = this.geo({ position: [P, 3], a: [A, 2] }),
+      const g = this.geo({ position: [P, 3], a: [A, 2], s: [S, 2] }),
         U = { ...this.u, L: { value: run }, c: { value: new THREE.Vector3(...rgb(hex)) }, t0: { value: this.u.t.value } },
         make = (much, depthTest) => {
           const m = this.mat(
-            `attribute vec2 a;varying vec2 q;varying vec3 p;void main(){q=a;p=position;gl_Position=projectionMatrix*vec4(p,1.);}`,
-            `uniform float L,t0;uniform vec3 c;varying vec2 q;varying vec3 p;void main(){float h=clamp((t-t0)/2.,0.,1.)*L;if(q.x>h)discard;float e=max(0.,1.-abs(q.y)),pu=smoothstep(.86,1.,fract(q.x/330.-t*.35)),hd=exp(-(h-q.x)/40.);vec3 g=mix(gold,c,smoothstep(.2,1.,q.x/L));gl_FragColor=vec4(g*(pow(e,2.)*.75+pow(e,8.)*1.2)*(.75+1.6*pu+2.*hd)*haze(p)*${much},1.);}`,
+            `attribute vec2 a,s;varying vec2 q;varying vec3 p;void main(){q=a;p=position;p.xz+=s*clamp(distance(eye,p)/900.,1.,9.);gl_Position=projectionMatrix*vec4(p,1.);}`,
+            `uniform float L,t0;uniform vec3 c;varying vec2 q;varying vec3 p;void main(){float h=clamp((t-t0)/2.,0.,1.)*L;if(q.x>h)discard;float e=max(0.,1.-abs(q.y)),pu=smoothstep(.86,1.,fract(q.x/330.-t*.35)),hd=exp(-(h-q.x)/40.);vec3 g=mix(gold,c,smoothstep(.2,1.,q.x/L));gl_FragColor=vec4(g*(pow(e,2.)*.8+pow(e,8.)*1.9)*(.9+1.6*pu+2.*hd)*max(.75,haze(p))*${much},1.);}`,
             { ...this.glow, depthTest },
           );
           m.uniforms = U;
@@ -605,7 +612,7 @@ export function makeCity(ctx) {
       if (calm) U.t0.value = -9;
       this.roadM = new THREE.Group();
       this.roadM.geometry = g;
-      for (const m of [make("1.", true), make(".3", false)]) {
+      for (const m of [make("1.", true), make(".55", false)]) {
         m.frustumCulled = false;
         m.renderOrder = 7;
         this.roadM.add(m);
@@ -742,13 +749,14 @@ export function makeCity(ctx) {
         }
       }
       const g = this.geo({ position: [P, 3], a: [A, 2] }),
-        wrap = `vec3 p=position*vec3(900.,420.,900.);p.xz=mod(p.xz-mid,900.)-450.+mid;`;
+        // the box it falls in grows with the view, in steps, so it is there from the rooftops and from over the whole city
+        wrap = `float B=900.*exp2(clamp(ceil(log2(distance(eye,vec3(mid.x,0.,mid.y))/800.)),0.,5.)),H=.47*B,k=B/900.;vec3 p=position*vec3(B,H,B);p.xz=mod(p.xz-mid,B)-.5*B+mid;`;
       this.sky3 = this.add(
         snow
           ? new THREE.Points(
               g,
               this.mat(
-                `${this.size}attribute vec2 a;void main(){vec4 c;${wrap}p.y=mod(p.y-t*(9.+8.*a.x),420.);p.xz+=vec2(sin(t*.7+a.x*40.),cos(t*.5+a.x*60.))*7.;float e=1.-smoothstep(330.,450.,distance(p.xz,mid));c=vec4(vec3(.86,.92,1.),e*.8);float S=clamp(foc*2.6/max(1.,distance(p,eye)),1.4*px,9.*px);vg=vec2(-1.,S);vc=c;gl_Position=projectionMatrix*vec4(p,1.);gl_PointSize=S;}`,
+                `${this.size}attribute vec2 a;void main(){vec4 c;${wrap}p.y=mod(p.y-t*k*(9.+8.*a.x),H);p.xz+=vec2(sin(t*.7+a.x*40.),cos(t*.5+a.x*60.))*7.*k;float e=1.-smoothstep(.37*B,.5*B,distance(p.xz,mid));c=vec4(vec3(.86,.92,1.),e*.8);float S=clamp(foc*2.6*k/max(1.,distance(p,eye)),1.6*px,9.*px);vg=vec2(-1.,S);vc=c;gl_Position=projectionMatrix*vec4(p,1.);gl_PointSize=S;}`,
                 this.dotF,
                 this.glow,
               ),
@@ -756,7 +764,7 @@ export function makeCity(ctx) {
           : new THREE.LineSegments(
               g,
               this.mat(
-                `attribute vec2 a;varying float A;void main(){${wrap}p.y=mod(p.y-t*(150.+60.*a.x),420.)+a.y*11.;p.x+=a.y*1.6;A=(1.-smoothstep(330.,450.,distance(p.xz,mid)))*(.1+.3*a.y);gl_Position=projectionMatrix*vec4(p,1.);}`,
+                `attribute vec2 a;varying float A;void main(){${wrap}p.y=mod(p.y-t*k*(150.+60.*a.x),H)+a.y*11.*k;p.x+=a.y*1.6*k;A=(1.-smoothstep(.37*B,.5*B,distance(p.xz,mid)))*(.1+.3*a.y);gl_Position=projectionMatrix*vec4(p,1.);}`,
                 `varying float A;void main(){gl_FragColor=vec4(vec3(.62,.72,.92)*A,1.);}`,
                 this.glow,
               ),

@@ -135,7 +135,8 @@ export function Frontier() {
         m.createWorld(el, {
           small: el.clientWidth <= 760, calm: calmNow(), lite, fog: true, at: begin.current!, pad, sun: (when, lat, lng) => sunAt(when, lat, lng), when: () => moment.current ?? new Date(),
           bars: () => {
-            const o = hall.current!.getBoundingClientRect();
+            if (!hall.current) return []; // one last frame can come after the page is left
+            const o = hall.current.getBoundingClientRect();
             // the words, the search, the buttons, and the Desk's own Ask Skippy over the corner
             return [panel.current, top.current, tools.current, document.querySelector(".desk .vdock__ask")].flatMap((x) => {
               const r = x?.getBoundingClientRect();

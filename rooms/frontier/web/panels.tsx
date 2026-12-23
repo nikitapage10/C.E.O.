@@ -11,7 +11,7 @@ export type Picked = { type: "place" | "memory" | "trip"; id: string } | { type:
 const tint = (c: string) => ({ "--c": c }) as React.CSSProperties;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** "Tomorrow, 3:00 PM" */
-const whenOf = (q: { d?: string; a?: number; there?: boolean }, today: string) => (q.d ? `${dayWord(q.d, today)}${q.a !== undefined ? `, ${clockAp(q.a)}${q.there ? " there" : ""}` : ""}` : "");
+const whenOf = (q: { d?: string; a?: number; there?: boolean; leave?: number }, today: string) => (q.d ? `${dayWord(q.d, today)}${q.a !== undefined ? `, ${clockAp(q.a)}${q.there ? " there" : ""}` : ""}${q.leave !== undefined ? `, leave at ${clockAp(q.leave)}` : ""}` : "");
 const ago = (day: string, today: string) => {
   const n = daysTo(day, today);
   return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 14 ? `${n} days ago` : n < 60 ? `${Math.round(n / 7)} weeks ago` : shortDate(day);
@@ -367,18 +367,25 @@ function TripThere({ place, from, to, today, quests, places, onOpen }: { place: 
   const there = (p: Place) => p.id !== HOME_ID && p.id !== place.id && !p.trip && !p.offer && kmBetween(p, place) < 80;
   const doing = quests.filter((q) => q.kind === "charter" && q.guess && there(q.guess.place) && (!from || (q.d! >= from && q.d! <= end!)));
   const near = places.filter((p) => there(p) && !doing.some((q) => q.guess!.place.id === p.id));
-  const trip = days.filter((d) => from && d.d >= from && d.d <= end!);
+  const skies = days.filter((d) => from && d.d >= from && d.d <= end!);
+  const plan = [...new Set([...skies.map((k) => k.d), ...doing.map((q) => q.d!)])].sort().map((d) => ({ d, sky: skies.find((k) => k.d === d), list: doing.filter((q) => q.d === d) }));
   const clock = sky && new Date(Date.now() + sky.offset * 1000);
   return (
     <>
       {sky && clock && <p>It's {clockAp(clock.getUTCHours() + clock.getUTCMinutes() / 60)} there now, {sky.temp}° and {sky.words.toLowerCase()}.</p>}
-      {trip.length > 0 && (
+      {plan.length > 0 && (
         <section>
-          <h3>The weather for it</h3>
-          <ul className="fr-days">{trip.map((d) => <li key={d.d}><span>{dayWord(d.d, today)}</span><b>{d.hi}°</b><small>{d.lo}°</small><em>{d.words}</em></li>)}</ul>
+          <h3>Day by day</h3>
+          <ol className="fr-days">
+            {plan.map(({ d, sky: k, list }) => (
+              <li key={d} data-now={d === today || undefined}>
+                <p><span>{dayWord(d, today)}</span>{k && <><b>{k.hi}°</b><small>{k.lo}°</small><em>{k.words}</em></>}</p>
+                {list.map((q) => <Row key={q.key} color={colorOf(q.guess!.place)} maybe={!q.guess!.sure} name={q.n} line={[q.a !== undefined && clockAp(q.a), q.guess!.place.n, q.leave !== undefined && `leave at ${clockAp(q.leave)}`].filter(Boolean).join(", ")} onClick={() => onOpen(q.guess!.place.id)} />)}
+              </li>
+            ))}
+          </ol>
         </section>
       )}
-      {doing.length > 0 && <section><h3>While you're there</h3>{doing.map((q) => <Row key={q.key} color={colorOf(q.guess!.place)} maybe={!q.guess!.sure} name={q.n} line={[whenOf(q, today), q.guess!.place.n].filter(Boolean).join(", ")} onClick={() => onOpen(q.guess!.place.id)} />)}</section>}
       {near.length > 0 && <section><h3>Your places there</h3>{near.map((p) => <Row key={p.id} color={colorOf(p)} on={p.been.length > 0} maybe={!!p.from} name={p.n} line={p.when ? `${p.when.n}, ${whenOf(p.when, today)}` : CATS[p.c].n} onClick={() => onOpen(p.id)} />)}</section>}
     </>
   );

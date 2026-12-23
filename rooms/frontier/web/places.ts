@@ -198,6 +198,8 @@ export interface Quest {
   a?: number;
   /** The hour is on the clocks at the place, which this device's are not. */
   there?: boolean;
+  /** The hour he sets off, from the drive his own calendar has beside it. */
+  leave?: number;
   where?: string;
   /** The to-do to tick when it's done. */
   todo?: string;
@@ -225,10 +227,11 @@ export function hourThere(d: string, h: number, zone: string): { d: string; a: n
   const day = `${p.year}-${p.month}-${p.day}`, a = Number(p.hour) + Number(p.minute) / 60;
   return day === d && Math.abs(a - h) < 0.02 ? { d, a: h, there: false } : { d: day, a, there: true };
 }
+const dayNo = (d: string): number => Date.parse(d) / 86_400_000;
 type ZoneOf = (lat: number, lng: number) => string;
 
 export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; events: readonly Ev[]; todos: readonly Todo[]; today: string; hour: number; no: ReadonlySet<string> }): Quest[] {
-  const out: Quest[] = [], seen = new Set<string>();
+  const out: Quest[] = [], seen = new Set<string>(), start = new Map<string, number>();
   for (const e of x.events) {
     const title = e.n.trim();
     // Only what has somewhere to be: an address, or a place its words name. A bare "Busy" is not a quest.
@@ -241,11 +244,18 @@ export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; e
     const guess = guessPlace(told ? [told, ...x.places.filter((p) => p.q.includes(key))] : x.places, { key, title, ...(e.where && { where: e.where }), no: x.no }) ?? (told ? { place: told, sure: !told.from } : null);
     if (!guess && !e.where) continue;
     seen.add(key);
+    start.set(key, dayNo(e.d) * 24 + e.a);
     // An entry lasting the whole day has no hour to move.
     const at = guess && x.zone && e.b - e.a < 23 ? hourThere(e.d, e.a, x.zone(guess.place.lat, guess.place.lng)) : { d: e.d, a: e.a, there: false };
-    out.push({ key, kind: "charter", n: title, d: at.d, a: at.there ? at.a : (told?.when?.a ?? at.a), ...(at.there && { there: true }), ...(e.where && { where: e.where }), guess });
+    out.push({ key, kind: "charter", n: title, d: at.d, a: x.zone && e.b - e.a < 23 ? at.a : (told?.when?.a ?? at.a), ...(at.there && { there: true }), ...(e.where && { where: e.where }), guess });
   }
-  for (const q of out.filter((o) => ROAD.test(o.n))) if (out.some((o) => o.d === q.d && !ROAD.test(o.n) && o.guess?.place.id === q.guess?.place.id)) out.splice(out.indexOf(q), 1);
+  // The drive there and back belongs to what it is for: the one before it says when to leave.
+  for (const q of out.filter((o) => ROAD.test(o.n))) {
+    const goes = out.find((o) => !ROAD.test(o.n) && o.guess && o.guess.place.id === q.guess?.place.id && Math.abs(start.get(o.key)! - start.get(q.key)!) < 12);
+    if (!goes) continue;
+    if (start.get(q.key)! < start.get(goes.key)! && !/ (back|home)\b/i.test(q.n.slice(0, 14))) goes.leave = q.a!;
+    out.splice(out.indexOf(q), 1);
+  }
   // An appointment found in his email, until it has passed or his calendar has it at that place.
   for (const p of x.places)
     if (p.when && p.when.d >= x.today && !out.some((q) => q.guess?.place.id === p.id && q.d === p.when!.d)) out.push({ key: `w:${p.id}`, kind: "charter", n: p.when.n, d: p.when.d, ...(p.when.a !== undefined && { a: p.when.a, ...(x.zone && hourThere(p.when.d, p.when.a, x.zone(p.lat, p.lng)).there && { there: true }) }), guess: { place: p, sure: !p.from } });
@@ -257,6 +267,20 @@ export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; e
   }
   for (const p of x.places) if (p.id !== HOME_ID && !p.been.length && !p.trip && !p.from && !out.some((q) => q.guess?.place.id === p.id)) out.push({ key: `r:${p.id}`, kind: "rumour", n: p.n, guess: { place: p, sure: true } });
   return out;
+}
+
+/** Places whose kept day or hour his calendar has since moved, put right. Only what is still ahead, and only when the calendar has nothing there at the old time. */
+export function movedOf(places: readonly Place[], quests: readonly Quest[], now: { d: string; h: number }, zone: ZoneOf): Place[] {
+  return places.flatMap((p) => {
+    const w = p.when, here = hourThere(now.d, now.h, zone(p.lat, p.lng));
+    if (!w || w.d < here.d || (w.d === here.d && (w.a ?? 24) <= here.a)) return [];
+    const at = quests.filter((q) => q.key.startsWith("e:") && !ROAD.test(q.n) && q.guess?.place.id === p.id);
+    const same = (q: Quest) => q.d === w.d && (w.a === undefined || q.a === undefined || Math.abs(q.a - w.a) < 0.02);
+    const far = (q: Quest) => Math.abs(dayNo(q.d!) - dayNo(w.d));
+    const to = at.sort((a, b) => far(a) - far(b))[0];
+    if (!to || at.some(same) || far(to) > 3) return [];
+    return [{ ...p, when: { ...w, d: to.d!, ...(w.a !== undefined && to.a !== undefined && { a: to.a }) } }];
+  });
 }
 
 export interface Stop {

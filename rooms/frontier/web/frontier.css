@@ -763,17 +763,30 @@
   list-style: none;
 }
 .desk .fr-days li {
+  padding: 4px 0;
+}
+.desk .fr-days li + li {
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+}
+.desk .fr-days p {
   display: grid;
   grid-template-columns: 1fr 44px 44px 104px;
   align-items: baseline;
-  padding: 7px 0;
+  margin: 0;
+  padding: 5px 0;
 }
-.desk .fr-days b {
+.desk .fr-days li[data-now] p > span {
+  color: var(--fr-gold);
+}
+.desk .fr-hall .fr-days .fr-row {
+  box-shadow: none;
+}
+.desk .fr-days p > b {
   color: var(--fr-ink);
   font-weight: 400;
 }
-.desk .fr-days small,
-.desk .fr-days em {
+.desk .fr-days p > small,
+.desk .fr-days p > em {
   color: var(--fr-soft);
   font-size: inherit;
   font-style: normal;

@@ -11,7 +11,7 @@ import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
 import { drive, endDrives, joined, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
 import { MemoriesPanel, MemoryCard, NextUp, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
-import { colorOf, facing, HOME_COLOR, HOME_ID, keptOf, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
+import { colorOf, facing, HOME_COLOR, HOME_ID, keptOf, kmBetween, memoriesOf, memoryValue, movedOf, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
 
@@ -102,6 +102,11 @@ export function Frontier() {
     void import("@photostructure/tz-lookup").then((m) => setZone(() => m.default)).catch(() => {});
   }, []);
   const quests = useMemo(() => questsOf({ zone, places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [zone, places, feed.events, feed.todos, today, hourNow, no]);
+  // His calendar moved something a place was kept for: the place follows it.
+  useEffect(() => {
+    if (!zone) return;
+    for (const p of movedOf(places, quests, { d: today, h: hourNow }, zone)) put(`place:${p.id}`, placeValue(p));
+  }, [zone, places, quests, today, hourNow]);
   const pins = useMemo(() => tripPins(trips, places), [trips, places]);
   const offers = useMemo(() => places.filter((p) => p.offer), [places]);
   const home = places.find((p) => p.id === HOME_ID) ?? null;

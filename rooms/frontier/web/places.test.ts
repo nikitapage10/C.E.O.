@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { facing, guessPlace, hourThere, keptOf, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
+import { facing, guessPlace, hourThere, keptOf, kmBetween, memoriesOf, miles, movedOf, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
 import { joined, readDays, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
@@ -47,13 +47,32 @@ describe("Frontier's quests", () => {
   });
 });
 
+describe("something his calendar moved", () => {
+  const place = (d: string) => placesOf({ "place:air": put({ n: "Sample Airport", la: 40.77, ln: -73.87, c: "travel", s: "calendar", w: { d, a: 21, n: "Airport pickup" } }) });
+  const zone = () => "America/New_York", now = { d: "2026-12-23", h: 14 };
+  const events = [ev("Pick up Alex at Sample Airport", "2026-12-23", { a: 21.5, b: 22.25 }), ev("Drive back from Sample Airport", "2026-12-23", { a: 22.25, b: 23 })];
+  it("moves the place's own day and hour with it, once", () => {
+    const places = place("2026-12-24"), quests = questsOf({ zone, places, events, todos: [], ...ask });
+    const moved = movedOf(places, quests, now, zone);
+    expect(quests.filter((q) => q.key.startsWith("e:")).map((q) => q.n)).toEqual(["Pick up Alex at Sample Airport"]);
+    const [q] = quests;
+    expect(moved.map((p) => p.when)).toEqual([{ d: q!.d, a: q!.a, n: "Airport pickup" }]);
+    expect(movedOf(moved, questsOf({ zone, places: moved, events, todos: [], ...ask }), now, zone)).toEqual([]);
+    expect(questsOf({ zone, places: moved, events, todos: [], ...ask })).toHaveLength(1);
+  });
+  it("leaves alone what is over, and what is weeks away", () => {
+    for (const d of ["2026-12-22", "2027-01-10"]) expect(movedOf(place(d), questsOf({ zone, places: place(d), events, todos: [], ...ask }), now, zone)).toEqual([]);
+  });
+});
+
 describe("quests said twice", () => {
   const at = (n: string, more = {}) => put({ n, la: 39.7, ln: -104.9, c: "fun", s: "email", ...more });
   const places = placesOf({ "place:air": at("Sample Airport"), "place:city": at("Sampleville", { tp: { n: "Sampleville trip", from: "2026-12-26", to: "2026-12-28" } }), "place:hall": at("Hall 9", { w: { d: "2026-12-27", a: 19, n: "The Sample Show" } }) });
   it("one outing is one quest, someone else's flight is none, and a city is never the place", () => {
-    const events = [ev("Alex's flight to Sampleville (AB 12)", "2026-12-24"), ev("Drive to Sample Airport to pick up Alex", "2026-12-24"), ev("Pick up Alex at Sample Airport", "2026-12-24", { a: 14 }), ev("Drive back from Sample Airport", "2026-12-24"), ev("The Sample Show", "2026-12-27", { a: 17, where: "1 Main St, Sampleville" })];
+    const events = [ev("Alex's flight to Sampleville (AB 12)", "2026-12-24"), ev("Drive to Sample Airport to pick up Alex", "2026-12-24", { a: 12 }), ev("Pick up Alex at Sample Airport", "2026-12-24", { a: 14 }), ev("Drive back from Sample Airport", "2026-12-24", { a: 15 }), ev("The Sample Show", "2026-12-27", { a: 17, where: "1 Main St, Sampleville" })];
     const q = questsOf({ places, events, todos: [], ...ask });
     expect(q.map((x) => [x.n, x.guess?.place.id, x.a])).toEqual([["Pick up Alex at Sample Airport", "air", 14], ["The Sample Show", "hall", 19]]);
+    expect(q[0]!.leave).toBe(12);
     expect(questsOf({ places, events: [ev("Drive to Sample Airport", "2026-12-24")], todos: [], ...ask })[0]!.n).toBe("Drive to Sample Airport");
   });
 });

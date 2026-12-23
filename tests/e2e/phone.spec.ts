@@ -159,6 +159,7 @@ test("every tap target in the rooms is at least 44px on a phone, by its box or i
       const out: string[] = [];
       for (const el of document.querySelectorAll<HTMLElement>(`.desk__main :is(${TAP})`)) {
         if (el.closest("svg")) continue;
+        if (!el.checkVisibility()) continue; // inside a fold that is shut
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || Math.min(r.width, r.height) >= 44) continue;
         let off = getComputedStyle(el).visibility === "hidden";

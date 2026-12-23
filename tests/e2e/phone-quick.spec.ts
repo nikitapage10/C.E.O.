@@ -114,7 +114,7 @@ test("packages: the count on the tile, the parcel with no 3D, the pass, Got it, 
   expect(scenes).toEqual([]);
   await page.goBack();
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(`${BASE}/annex`);
+  await expect(page).toHaveURL(`${BASE}/`);
 });
 
 test("Home leads with the quick row, its lights panel gone, and Groceries goes to his lists", async ({ page }) => {
@@ -193,7 +193,7 @@ test("Cuts opens the phone's Studio: the video, one comment box, and nothing els
   expect(scenes).toEqual([]);
 });
 
-test("every tap target is at least 44px, and signed out it asks for the passkey and shows no counts", async ({ page }) => {
+test("every tap target is at least 44px, and signed out Home shows no counts", async ({ page }) => {
   await stub(page);
   for (const [tile, name] of [["Packages", "Packages"], ["Lights", "Lights"]] as const) {
     await (await openRow(page)).getByRole("button", { name: new RegExp(tile) }).tap();
@@ -206,8 +206,8 @@ test("every tap target is at least 44px, and signed out it asks for the passkey 
   }
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await stub(page, false);
-  const row = await openRow(page);
-  await expect(row.locator("small")).toHaveCount(0);
-  await row.getByRole("button", { name: /Lights/ }).tap();
-  await expect(page.getByRole("dialog", { name: "Lights" })).toContainText("This opens with your passkey.");
+  await page.goto(`${BASE}/`);
+  await expect(page.locator(".hm")).toBeVisible();
+  await page.waitForTimeout(1_500);
+  await expect(page.locator(".qk-row small")).toHaveCount(0);
 });

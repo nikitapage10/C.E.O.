@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { sceneDpr } from "@ceo/engine/web/phone.ts";
 import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
-import { CatRounds, EASY, type Stop } from "./catRounds.ts";
+import { CatRounds, type Stop } from "./catRounds.ts";
 import { CatWalk } from "./catWalk.ts";
 import { add, dice, drawn, Ease, makeMats, studioLight, type Machine, type Mats } from "./machines/kit.ts";
 import { dockstream, type DockstreamState } from "./machines/dockstream.ts";

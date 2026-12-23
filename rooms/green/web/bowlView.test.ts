@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GreenBoard, GreenCall, GreenPlayer } from "../data/league.ts";
+import { openCalls, type GreenBoard, type GreenCall, type GreenPlayer } from "../data/league.ts";
 import { bowlCalls, bowlView, lineups } from "./bowlView.ts";
 import { yardAt } from "./stadium.ts";
 
@@ -69,5 +69,17 @@ describe("the bowl's view of the board (#824)", () => {
       ["Watch", "Bo Benchwarmer Jr. · late-game risk", "lineup"],
       ["Claim", "Wire Guy, RB · bid 14", "moves"],
     ]);
+  });
+
+  it("drops a start-or-sit call once either man's game has kicked off: Sleeper has locked him", () => {
+    const start = pl("9", "Bench Star", "WR", 18, { team: "BUF" });
+    const sit = pl("2", "Wade Wideout", "WR", 12, { team: "DEN" });
+    const call = { slot: "WR", start, sit, change: true } as GreenCall;
+    const at = (game: "yet" | "playing" | "played", team = "DEN") => board({ calls: [call], roster: { starters: [{ slot: "WR", player: pl("7", "Mate", "RB", 9, { team }), pts: 0, game }], bench: [], reserve: [] } });
+    expect(openCalls(at("yet"))).toEqual([call]);
+    expect(openCalls(at("playing"))).toEqual([]);
+    expect(openCalls(at("played", "BUF"))).toEqual([]);
+    expect(openCalls(at("played", "MIA"))).toEqual([call]);
+    expect(bowlCalls(at("playing")).some((c) => c.tag === "Start")).toBe(false);
   });
 });

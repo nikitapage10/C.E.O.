@@ -29,7 +29,14 @@ function Still({ side, who }: { side: GreenSide; who: "me" | "them" }) {
   return (
     <p data-gd-still={who}>
       <b>{who === "me" ? "Yours" : "Theirs"}</b>
-      {sideDone(side) ? "all done" : `${pts(side.left)} to come from ${left.map((s) => s.player!.name).join(", ")}`}
+      {sideDone(side) ? (
+        "all done"
+      ) : (
+        <>
+          {pts(side.left)} to come from <span className="gd-still-n">{left.length === 1 ? "one player" : `${left.length} players`}</span>
+          <span className="gd-still-who">{left.map((s) => s.player!.name).join(", ")}</span>
+        </>
+      )}
       {side.unknown ? ` · ${side.unknown} not known` : ""}
     </p>
   );

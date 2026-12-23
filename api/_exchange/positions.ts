@@ -18,6 +18,10 @@
  * Each request is signed: X-PM-Access-Key (the key id), X-PM-Timestamp (ms) and X-PM-Signature, the base64 Ed25519
  * signature of `timestamp + method + path` (the path without its query, as the official SDK signs it).
  *
+ * The names: activity carries only a market's slug, so a market no longer held is named from Polymarket US's public
+ * catalogue (`marketNames`, gateway.polymarket.us, no key and nothing of his sent but the slug), kept while this
+ * instance is warm. Without an answer the slug is said in words.
+ *
  * READ-ONLY, BY CONSTRUCTION. Polymarket US's keys have no read-only scope: the same key could place orders. So the
  * only signer here (`signedGet`) signs GET requests to exactly the two paths above and refuses anything else, and
  * nothing in the repo calls the orders, account or WebSocket APIs. Deposits, withdrawals and balances are never read.
@@ -34,6 +38,8 @@ import { PM_POS_MAX, PM_TRADES_MAX, type PmPosition, type PmPositions, type PmTr
 
 export const POSITIONS_PATH = "/api/exchange-positions";
 export const US_API = "https://api.polymarket.us";
+/** The public catalogue: a market's own words by its slug. Never signed. */
+export const US_CATALOGUE = "https://gateway.polymarket.us/v1/market/slug/";
 /** The only paths the key ever signs, and only for GET. */
 export const READ_PATHS = ["/v1/portfolio/positions", "/v1/portfolio/activities"] as const;
 export type ReadPath = (typeof READ_PATHS)[number];
@@ -46,6 +52,8 @@ const DUST = 0.01;
 /** Dollar amounts past this are not believed. */
 const MONEY_MAX = 1e10;
 const TIMEOUT_MS = 6000;
+/** A name is a nicety: the book doesn't wait long for one. */
+const NAME_TIMEOUT_MS = 2500;
 const MAX_BYTES = 2_000_000;
 
 /** Polymarket US key ids are UUIDs. */
@@ -152,6 +160,38 @@ function fromSlug(slug: string): string {
   return cleanText(s.charAt(0).toUpperCase() + s.slice(1));
 }
 
+/** A market's name from the public catalogue: "TIME Person of the Year 2026: Zohran Mamdani"; a game's teams aren't said twice. */
+export function nameOf(raw: unknown): string {
+  const m = obj(obj(raw)?.market);
+  const q = cleanText(m?.question);
+  if (!q) return "";
+  const of = cleanText(m?.title, 80);
+  if (of && !q.toLowerCase().includes(of.toLowerCase())) return cleanText(`${q}: ${of}`);
+  return q.replace(/:\s[^:]+\svs\.?\s[^:]+\?$/, "?");
+}
+
+/** Names already read, by slug: a market's name doesn't change. */
+const names = new Map<string, string>();
+
+/** The public names of these markets, asked for once each; one that doesn't answer is simply left out. */
+export async function marketNames(fetcher: Fetcher, slugs: readonly string[]): Promise<Map<string, string>> {
+  const want = [...new Set(slugs)].filter((s) => SLUG.test(s) && !names.has(s)).slice(0, PM_TRADES_MAX);
+  await Promise.all(
+    want.map(async (slug) => {
+      try {
+        const res = await fetcher(`${US_CATALOGUE}${slug}`, { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(NAME_TIMEOUT_MS), redirect: "error" });
+        if (!res.ok) return;
+        const text = await res.text();
+        const name = text.length > MAX_BYTES ? "" : nameOf(JSON.parse(text));
+        if (name) names.set(slug, name);
+      } catch {
+        /* its slug in words will do */
+      }
+    }),
+  );
+  return names;
+}
+
 /** One position, rebuilt with only the board's fields; null when it can't be read, has expired empty, or is dust. */
 export function shapePosition(slug: string, raw: unknown): PmPosition | null {
   const r = obj(raw);
@@ -227,6 +267,9 @@ export async function readPositions(fetcher: Fetcher, key: UsKey, now: number): 
     if (p) titles.set(slug, { market: p.market, url: p.url });
   }
   const list = Array.isArray(obj(act)?.activities) ? (obj(act)!.activities as unknown[]) : [];
+  const unnamed = list.map((a) => (obj(obj(a)?.trade) ?? obj(obj(a)?.positionResolution))?.marketSlug).filter((x): x is string => typeof x === "string" && !titles.has(x));
+  const found = await marketNames(fetcher, unnamed);
+  for (const slug of unnamed) if (found.has(slug)) titles.set(slug, { market: found.get(slug)!, url: null });
   const activity = list
     .map((a) => shapeTrade(a, titles))
     .filter((x): x is PmTrade => x !== null)
@@ -244,6 +287,7 @@ let kept: { id: string; at: number; value: Live } | null = null;
 /** For tests: forget what this instance read. */
 export function forgetPositions(): void {
   kept = null;
+  names.clear();
 }
 
 function json(body: unknown, status = 200): Response {

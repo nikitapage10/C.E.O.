@@ -34,6 +34,8 @@ import {
 } from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { rng } from "./geo.ts";
+import { VEILED, type Outside } from "./air.ts";
+import { bakeStill } from "./bake.ts";
 
 /** The house itself: the crystal dome and its ribs, the stone and glass floor, the seed vault under it, the carousel. */
 
@@ -57,6 +59,9 @@ export const JARS = 28;
 export const DOOR = -1.02;
 const GOLD = 0xc9a85c;
 
+/** What the wet stone never shows (it lies under it, or far outside): drawn for the eye, not for the mirror. */
+export const UNSEEN = 1;
+
 export const angle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const domeAt = (a: number, th: number, r = R) => new Vector3(Math.cos(a) * Math.cos(th) * r, WALL + Math.sin(th) * r * DOME, Math.sin(a) * Math.cos(th) * r);
 /** Where a graduate's plot is, out past the door. */
@@ -79,6 +84,52 @@ export function glassMaterial(tint: number, rim: number, base: number, side: typ
         vec3 h = reflect(-v, n); float win = smoothstep(.93, .97, dot(h, normalize(vec3(-.4, .8, .45)))) ;
         gl_FragColor = vec4(tint, base + rim * f + win * rim * .9); }`,
   });
+}
+
+/** The basin's water: a drop falls in every few seconds and its rings run out to the brim. */
+function waterMaterial(t: IUniform<number>): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ color: 0x1a3a4a, metalness: 0.4, roughness: 0.04, envMapIntensity: 2 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = t;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPool;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPool = position.xy;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uT; varying vec2 vPool;").replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+      vec2 slope = vec2(0.);
+      for (int i = 0; i < 3; i++) {
+        float n = uT / 3.4 + float(i) / 3., id = floor(n), age = fract(n) * 3.4;
+        vec2 o = vec2(sin(id * 12.9 + float(i) * 4.), cos(id * 7.7 + float(i) * 9.)) * .42, v = vPool - o; float d = length(v) + 1e-3;
+        slope += v / d * cos((d - age * .42) * 46.) * exp(-pow((d - age * .42) * 9., 2.)) * exp(-age * 1.1);
+      }
+      normal = normalize(normal + (viewMatrix * vec4(slope.x, 0., -slope.y, 0.)).xyz * .5);`,
+    );
+  };
+  m.customProgramCacheKey = () => "basin";
+  return m;
+}
+
+/** The meadow outside: patches of longer and shorter grass, and the snow lying on it when there is some. */
+function groundMaterial(out: Outside): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uSnow: out.snow, uMurk: out.murk, uVeil: out.veil });
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vG;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvG = position.xy;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        uniform float uSnow, uMurk; uniform vec3 uVeil; varying vec2 vG;
+        float gh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(gh(i), gh(i+vec2(1,0)), f.x), mix(gh(i+vec2(0,1)), gh(i+vec2(1,1)), f.x), f.y); }`,
+      )
+      .replace("#include <fog_fragment>", VEILED)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float g1 = gn(vG * .22), g2 = gn(vG * 1.7), g3 = gn(vG * vec2(9., 5.));
+        diffuseColor.rgb = mix(vec3(.012, .026, .014), vec3(.05, .07, .025), g1 * .7 + g2 * .3) * (.7 + .6 * g3);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .7, .8), smoothstep(.0, .22, uSnow * 1.15 - (g1 * .5 + g2 * .3 + g3 * .2) * .9 + .1) * step(.01, uSnow));`);
+  };
+  m.customProgramCacheKey = () => "meadow";
+  return m;
 }
 
 /** Stone laid in rings round the middle, gold in some of the joints, worked out in the shader so it stays sharp up close. */
@@ -171,7 +222,7 @@ export interface House {
   mirror: Reflector | null;
 }
 
-export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirror: number; beam: IUniform<Color>; lamps: number }): House {
+export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirror: number; beam: IUniform<Color>; lamps: number; out: Outside; light: Color; t: IUniform<number> }): House {
   const { few } = o;
   const add = <T extends Object3D>(x: T): T => (scene.add(x), x);
   const bronze = keep(new MeshStandardMaterial({ color: 0x2c2622, metalness: 0.85, roughness: 0.38 }));
@@ -181,9 +232,11 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
   const glowing = (col: number, op = 1) => keep(new MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: AdditiveBlending, depthWrite: false }));
 
   // ---- outside: the ground, the path from the door, the plot a graduate stands on
-  const ground = add(new Mesh(keep(new RingGeometry(R - 0.2, 290, 96)), keep(new MeshStandardMaterial({ color: 0x18241c, roughness: 1 }))));
+  const ground = add(new Mesh(keep(new RingGeometry(R - 0.2, 290, 96)), keep(groundMaterial(o.out))));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.06;
+  ground.layers.set(UNSEEN);
+  ground.userData.own = true;
   const out = add(new Group());
   out.rotation.y = -DOOR;
   for (let k = 0; k < 5; k++) {
@@ -214,6 +267,7 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
   // ---- the dome: a wall, ribs in two layers, purlins, thin bars, the glass, the crown
   const ribs: { a: number; pts: Vector3[] }[] = [];
   const RIBS = 22;
+  const strut: number[] = [];
   for (let k = 0; k < RIBS; k++) {
     const a = DOOR + ((k + 0.5) / RIBS) * Math.PI * 2;
     const th = (j: number) => (j / 14) * (Math.PI / 2 - 0.14);
@@ -225,16 +279,17 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
     const inner = pts.slice(0, 13).map((p, j) => domeAt(a, th(j), R - 0.55 + j * 0.02).setY(p.y - 0.12));
     add(new Mesh(keep(new TubeGeometry(new CatmullRomCurve3(inner), few ? 20 : 36, 0.045, 5)), brass));
     if (!few) {
-      const strut: number[] = [];
       inner.forEach((p, j) => {
         const q = pts[j]!;
         const n = pts[Math.min(j + 1, 12)]!;
         strut.push(p.x, p.y, p.z, q.x, q.y, q.z, p.x, p.y, p.z, n.x, n.y, n.z);
       });
-      const g = keep(new BufferGeometry());
-      g.setAttribute("position", new BufferAttribute(new Float32Array(strut), 3));
-      add(new LineSegments(g, keep(new LineBasicMaterial({ color: 0x8f713a }))));
     }
+  }
+  if (strut.length) {
+    const g = keep(new BufferGeometry());
+    g.setAttribute("position", new BufferAttribute(new Float32Array(strut), 3));
+    add(new LineSegments(g, keep(new LineBasicMaterial({ color: 0x8f713a }))));
   }
   for (const f of [0.16, 0.33, 0.5, 0.67, 0.82]) {
     const th = (f * Math.PI) / 2;
@@ -270,9 +325,9 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
       depthWrite: false,
       side: BackSide,
       blending: AdditiveBlending,
-      uniforms: { beam: o.beam, lamps: { value: o.lamps }, door: { value: DOOR }, cols: { value: COLS } },
+      uniforms: { beam: o.beam, lamps: { value: o.lamps }, door: { value: DOOR }, cols: { value: COLS }, snow: o.out.snow, light: { value: o.light } },
       vertexShader: `varying vec3 vP; varying vec3 vW; void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform vec3 beam; uniform float lamps, door, cols; varying vec3 vP, vW;
+      fragmentShader: `uniform vec3 beam, light; uniform float lamps, door, cols, snow; varying vec3 vP, vW;
         float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         void main(){ vec3 n = normalize(vP); float a = atan(n.z, n.x) - door; float th = asin(n.y);
           vec2 cell = vec2(a / 6.2832 * cols, th / 1.42 * 20.); vec2 id = floor(cell); vec2 f = fract(cell);
@@ -280,7 +335,11 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
           float streak = smoothstep(.0, .5, f.x * .6 + f.y * .4 - k * .5) * smoothstep(.62, .5, f.x * .6 + f.y * .4 - k * .5);
           float al = .008 + .007 * k + g * .1 + streak * step(.86, k) * .035;
           vec3 c = mix(vec3(.55, .7, 1.), beam, .45) + vec3(1., .75, .4) * lamps * smoothstep(.5, 0., n.y) * .25;
-          gl_FragColor = vec4(c, al); }`,
+          // Snow lying outside drifts into the foot of each pane and its corners, thicker low on the dome.
+          float drift = snow * (.35 + .65 * smoothstep(1.3, .1, th));
+          float edge = f.y - .1 * (1. - 4. * f.x * (1. - f.x)) + .035 * sin(f.x * 19. + k * 40.);
+          float frost = drift * smoothstep(.1 + .22 * k, .0, edge) * smoothstep(.24, .06, th);
+          gl_FragColor = vec4(mix(c, light, frost), al + frost * .4); }`,
     }),
   );
   const shell = add(new Mesh(keep(new SphereGeometry(R, 72, 24, 0, Math.PI * 2, 0, Math.PI / 2)), panes));
@@ -310,10 +369,20 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
   for (const s of [-1, 1]) {
     const post = new Mesh(keep(new BoxGeometry(0.4, 3.1, 0.34)), bronze);
     post.position.set(0, 1.55, s * 1.75);
-    const leaf = new Mesh(keep(new PlaneGeometry(1.6, 3)), keep(glassMaterial(0xcfe0ff, 0.4, 0.05)));
+    const leaf = new Mesh(keep(new PlaneGeometry(1.6, 3)), keep(glassMaterial(0xcfe0ff, 0.12, 0.02)));
     leaf.position.set(0.7, 1.55, s * 1.95);
     leaf.rotation.y = s * 0.35;
     door.add(post, leaf);
+    // The leaf's own frame: a stile each side, rails, and a kick panel at its foot.
+    const frame = new Group();
+    frame.position.copy(leaf.position);
+    frame.rotation.y = leaf.rotation.y;
+    for (const [w, h, x, y] of [[0.07, 3, -0.78, 0], [0.07, 3, 0.78, 0], [1.6, 0.07, 0, 1.47], [1.6, 0.05, 0, 0.35], [1.6, 0.5, 0, -1.25]] as const) {
+      const bar = new Mesh(keep(new BoxGeometry(w, h, 0.05)), bronze);
+      bar.position.set(x, y, 0);
+      frame.add(bar);
+    }
+    door.add(frame);
   }
   // Light spilling in over the sill from the path's lamps.
   const spill = new Mesh(keep(new PlaneGeometry(5.5, 3.2)), glowing(0xffc27a, 0));
@@ -376,7 +445,7 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
   const Y = new Vector3(0, 1, 0);
   const one = new Vector3(1, 1, 1);
   const jarProfile = [[0, 0], [0.24, 0], [0.3, 0.05], [0.31, 0.5], [0.26, 0.66], [0.16, 0.72]].map(([x, y]) => new Vector2(x, y));
-  const jars = keep(new InstancedMesh(keep(new LatheGeometry(jarProfile, 24)), keep(glassMaterial(0xdfeaff, 0.75, 0.05)), JARS));
+  const jars = keep(new InstancedMesh(keep(new LatheGeometry(jarProfile, 24)), keep(glassMaterial(0xdfeaff, 0.42, 0.02)), JARS));
   const caps = keep(new InstancedMesh(keep(new CylinderGeometry(0.17, 0.19, 0.13, 20)), brass, JARS));
   const plinth = keep(new MeshStandardMaterial({ color: 0x6b5130, metalness: 0.8, roughness: 0.35, emissive: 0x3a200a, emissiveIntensity: 0.5 }));
   const foot = keep(new InstancedMesh(keep(new CylinderGeometry(0.36, 0.4, 0.8, 24)), plinth, JARS));
@@ -398,6 +467,7 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
   jars.renderOrder = 2;
   for (const m of [beams, jars, caps, foot, cores]) {
     m.frustumCulled = false;
+    m.layers.set(UNSEEN);
     add(m);
   }
   const vault = add(new PointLight(0xffc27a, 0, 7, 1.6));
@@ -410,6 +480,13 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
     mirror.renderOrder = 1;
     keep({ dispose: () => mirror?.dispose() });
     keep(mirror.geometry);
+    // The mirror is drawn afresh every other frame: a leaf's sway is half as fine in the wet stone, and it costs half.
+    const draw = mirror.onBeforeRender.bind(mirror);
+    let odd = false;
+    mirror.onBeforeRender = (...a) => {
+      odd = !odd;
+      if (odd) draw(...a);
+    };
     add(mirror);
   }
 
@@ -434,7 +511,7 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
   );
   basin.position.y = 0.3;
   basin.castShadow = true;
-  const water = new Mesh(keep(new CircleGeometry(0.88, 40)), keep(new MeshStandardMaterial({ color: 0x1a3a4a, metalness: 0.4, roughness: 0.04, envMapIntensity: 2 })));
+  const water = new Mesh(keep(new CircleGeometry(0.88, 40)), keep(waterMaterial(o.t)));
   water.rotation.x = -Math.PI / 2;
   water.position.y = 1.39;
   car.add(basin, water);
@@ -497,6 +574,11 @@ export function buildHouse(scene: Object3D, keep: Keep, o: { few: boolean; mirro
   const wg = keep(new BufferGeometry());
   wg.setAttribute("position", new BufferAttribute(new Float32Array(wires), 3));
   add(new LineSegments(wg, keep(new LineBasicMaterial({ color: GOLD }))));
+
+  // The parts that never move are joined, the turning disc's among themselves.
+  for (const b of beds) b.touch.userData.own = true;
+  bakeStill(car, keep, (o) => beds.some((b) => b.soil === o));
+  bakeStill(scene, keep, (o) => o === car || o.type === "Points");
 
   const jarCol = new Color();
   return {

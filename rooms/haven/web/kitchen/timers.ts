@@ -42,22 +42,54 @@ function set(next: Timer[]): void {
   }
 }
 
+/** A timer that's up rings again every few seconds until he stops it, for this long. He may be at the sink. */
+const RING_FOR = 150_000;
+const RING_EVERY = 3_000;
+const upSince = new Map<number, number>();
+let lastRing = 0;
+
 function tick(): void {
-  const up = now().some((t) => !t.rung && t.end <= Date.now());
-  if (up) ring();
+  const at = Date.now();
+  for (const t of now()) if (t.end <= at && !upSince.has(t.id)) upSince.set(t.id, at);
+  if (at - lastRing >= RING_EVERY && now().some((t) => t.end <= at && at - (upSince.get(t.id) ?? at) < RING_FOR)) {
+    lastRing = at;
+    ring();
+  }
   // A new list each half second is what redraws the countdown.
   set(now().map((t) => (!t.rung && t.end <= Date.now() ? { ...t, rung: true } : t)));
 }
 
+/** The browser only gives sound to a touch. After a reload the next touch anywhere gives it back to a running timer. */
+function sound(): void {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state !== "running") void audio.resume();
+  } catch {
+    // No sound on this browser: the bar still turns gold.
+  }
+}
+if (typeof window !== "undefined") window.addEventListener("pointerdown", () => now().length && sound(), true);
+
+/** An iPhone on silent mutes a web page, unless the page says it is playing something. Only while it rings. */
+function throughSilent(): void {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (!session || session.type === "play-and-record") return;
+  session.type = "playback";
+  window.setTimeout(() => (session.type = "auto"), 1_600);
+}
+
 function ring(): void {
+  navigator.vibrate?.([220, 90, 220]);
   if (!audio) return;
+  if (audio.state !== "running") void audio.resume();
+  throughSilent();
   for (let i = 0; i < 3; i++) {
     const o = audio.createOscillator();
     const g = audio.createGain();
     const t = audio.currentTime + i * 0.32;
     o.frequency.value = i % 2 ? 988 : 784;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.34, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
     o.connect(g).connect(audio.destination);
     o.start(t);
@@ -67,17 +99,24 @@ function ring(): void {
 
 /** Starts one. Called from a tap, which is also what lets the browser make a sound later. */
 export function startTimer(what: string, minutes: number): void {
-  try {
-    audio ??= new AudioContext();
-    void audio.resume();
-  } catch {
-    // No sound on this browser: the bar still turns gold.
-  }
+  sound();
   const len = minutes * 60_000;
   set([...now(), { id: Math.max(0, ...now().map((t) => t.id)) + 1, what, len, end: Date.now() + len, rung: false }]);
 }
-export const stopTimer = (id: number): void => set(now().filter((t) => t.id !== id));
-export const addMinute = (id: number): void =>
+export const stopTimer = (id: number): void => {
+  upSince.delete(id);
+  set(now().filter((t) => t.id !== id));
+};
+/** The one a spoken "stop" means: whatever is ringing, or the only one there is. */
+export function hush(): boolean {
+  const up = now().filter((t) => t.rung);
+  const which = up.length ? up : now().length === 1 ? now() : [];
+  which.forEach((t) => stopTimer(t.id));
+  return which.length > 0;
+}
+export const running = (): Timer[] => now();
+export const addMinute = (id: number): void => {
+  upSince.delete(id);
   set(
     now().map((t) => {
       if (t.id !== id) return t;
@@ -85,6 +124,7 @@ export const addMinute = (id: number): void =>
       return { ...t, end, len: Math.max(t.len, end - Date.now()), rung: false };
     }),
   );
+};
 
 export const clockWords = (ms: number): string => {
   const s = Math.max(0, Math.ceil(ms / 1000));

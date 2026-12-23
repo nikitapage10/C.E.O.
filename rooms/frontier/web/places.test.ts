@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
+import { guessPlace, kmBetween, memoriesOf, miles, placesOf, placeValue, questsOf } from "./places.ts";
+import { readFound, readWeather } from "./outside.ts";
+
+const put = (v: Record<string, unknown>) => ({ v, at: 1 });
+const ITEMS: Items = {
+  "place:home": put({ n: "Home", la: 39.75, ln: -105 }),
+  "place:m": put({ n: "King Soopers", la: 39.76, ln: -105.01, c: "shop", been: ["2026-12-01", "bad", "2026-11-01"] }),
+  "place:v": put({ n: "Sample Veterinary", la: 39.7, ln: -104.9, c: "pet", s: "email", w: { d: "2027-01-05", a: 9.5, n: "Check-up" } }),
+  "place:r": put({ n: "Sample Ramen", la: 39.72, ln: -104.98, c: "food" }),
+  "place:x": put({ n: "Nowhere", la: "39", ln: 1 }),
+  "memory:a": put({ n: "First snow", d: "2026-11-05", la: 39, ln: -105 }),
+};
+const ev = (n: string, d: string, more: Partial<Ev> = {}) => ({ n, d, a: 10, b: 11, ...more }) as Ev;
+const todo = (id: string, text: string) => ({ id, text }) as Todo;
+const ask = { today: "2026-12-23", hour: 12, no: new Set<string>() };
+
+describe("Frontier's places", () => {
+  it("reads his items, home first and suggestions last, and leaves out what isn't a place", () => {
+    const p = placesOf(ITEMS);
+    expect(p.map((x) => x.id)).toEqual(["home", "m", "r", "v"]);
+    expect(p[1]!.been).toEqual(["2026-11-01", "2026-12-01"]);
+    expect(p[3]).toMatchObject({ from: "email", when: { d: "2027-01-05", a: 9.5 } });
+    expect(placeValue(p[1]!)).toEqual({ n: "King Soopers", la: 39.76, ln: -105.01, c: "shop", been: ["2026-11-01", "2026-12-01"] });
+    expect(memoriesOf(ITEMS)).toHaveLength(1);
+  });
+  it("only suggests where an errand might be, until he ties it there himself", () => {
+    const p = placesOf(ITEMS);
+    expect(guessPlace(p, { key: "t:1", title: "Pick up milk and eggs" })).toMatchObject({ place: { id: "m" }, sure: false });
+    expect(guessPlace(p, { key: "t:1", title: "Pick up milk and eggs", no: new Set(["t:1|m"]) })).toBeNull();
+    expect(guessPlace([{ ...p[1]!, q: ["t:1"] }], { key: "t:1", title: "Anything" })).toMatchObject({ sure: true });
+    expect(guessPlace(p, { key: "t:3", title: "Veterinary appointment" })).toMatchObject({ place: { id: "v" }, sure: false });
+    expect(guessPlace(p, { key: "t:2", title: "Reply to the landlord" })).toBeNull();
+  });
+});
+
+describe("Frontier's quests", () => {
+  it("come from his own entries, one per weekly event, with nothing past and nothing online", () => {
+    const events = [ev("Dinner at Sample Ramen", "2026-12-24"), ev("Dinner at Sample Ramen", "2026-12-31"), ev("Standup", "2026-12-24", { where: "https://zoom.us/x" }), ev("Barber", "2026-12-23", { where: "1 Main St" }), ev("Haircut", "2026-12-26", { where: "1 Main St" }), ev("Think", "2026-12-24")];
+    const q = questsOf({ places: placesOf(ITEMS), events, todos: [todo("1", "Buy groceries")], ...ask });
+    expect(q.filter((x) => x.kind === "charter").map((x) => x.n)).toEqual(["Dinner at Sample Ramen", "Haircut", "Check-up"]);
+    expect(q.find((x) => x.kind === "errand")).toMatchObject({ todo: "1", guess: { place: { id: "m" }, sure: false } });
+    // Saved and never seen, but the dinner already leads there.
+    expect(q.some((x) => x.kind === "rumour")).toBe(false);
+  });
+});
+
+describe("what comes from outside", () => {
+  it("reads a search answer and a weather answer, and drops what isn't one", () => {
+    expect(readFound([{ lat: "39.7", lon: "-104.9", name: "Union Station", display_name: "Union Station, 1701, Wynkoop Street, Denver, Colorado, 80202, United States", place_rank: 30, type: "station" }, { lat: "x" }])).toEqual([{ name: "Union Station", line: "Wynkoop Street, Colorado, United States", lat: 39.7, lng: -104.9, zoom: 16.4, kind: "station" }]);
+    expect(readFound({ error: "no" })).toEqual([]);
+    expect(readWeather({ utc_offset_seconds: -25200, current: { temperature_2m: 31.6, weather_code: 73, cloud_cover: 100, precipitation: 0.4 } })).toMatchObject({ temp: 32, words: "Snow", offset: -25200, cloud: 1, rain: 0 });
+    expect(readWeather({})).toBeNull();
+  });
+  it("measures the world", () => {
+    expect(kmBetween({ lat: 39.74, lng: -104.99 }, { lat: 40.71, lng: -74.01 })).toBeCloseTo(2614, -2);
+    expect([0.03, 5, 2620].map(miles)).toEqual(["100 ft", "3.1 mi", "1,628 mi"]);
+  });
+});

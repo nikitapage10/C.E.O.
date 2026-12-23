@@ -7,7 +7,7 @@ export default defineRoom({
   id: "relay",
   ...nav,
   path: "/relay",
-  navKey: "4",
+  navKey: "5",
   accent: "--room-relay",
   submind: "static",
   live: true,

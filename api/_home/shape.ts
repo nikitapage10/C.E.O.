@@ -1,6 +1,6 @@
 /**
  * What Nikita keeps on the Desk's Home (#1360): habits and their days, goals, trips, a to-do's extra facts (its area,
- * length, steps), their own calendar entries, links to papers, and how they arranged the page. One flat set of small
+ * length, steps), their own calendar entries, links to papers, the places and memories on Frontier (#1381), and how they arranged the page. One flat set of small
  * items by key, so two devices merge item by item and a new kind needs no new store. Pure, and shared with the browser
  * (rooms/home/web/homeStore.ts); the private store is next door (./route.ts).
  *
@@ -16,7 +16,7 @@ export interface Item {
 export type Items = Record<string, Item>;
 
 /** The kinds, as the first part of a key: `habit:water`, `day:2026-12-23`, `task:<to-do id>`, `ui:home`. */
-export const KINDS = ["habit", "goal", "trip", "task", "event", "paper", "day", "ui"] as const;
+export const KINDS = ["habit", "goal", "trip", "task", "event", "paper", "day", "place", "memory", "ui"] as const;
 export type Kind = (typeof KINDS)[number];
 
 const KEY = new RegExp(`^(${KINDS.join("|")}):[A-Za-z0-9_-]{1,48}$`);

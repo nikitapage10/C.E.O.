@@ -7,7 +7,6 @@ export default defineRoom({
   id: "workshop",
   ...nav,
   path: "/workshop",
-  navKey: "0",
   accent: "--room-workshop",
   submind: "putty",
   live: false,

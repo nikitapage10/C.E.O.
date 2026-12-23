@@ -104,11 +104,15 @@ void main(){
   vec2 q = vUv + (g * .05 + swell * .0035) * (.25 + .75 * sea) / vec2(aspect, 1.);
   vec3 m = texture2D(map, q).rgb;
   float run = vn(vec2(p.x * 5. - t * .55, p.y * 9.)) * .6 + vn(vec2(p.x * 13. - t * 1.1, p.y * 15. + 4.)) * .4;
-  float glint = pow(vn(p * 21. + swell * 3. + t * .12), 9.) * .5 * sea;
+  // Light bent by the surface: thin bright threads that cross and slide, in patches.
+  float web = 1. - abs(vn(p * 13. + swell * 2.5 + t * .11) - vn(p * 17. - swell * 2. - t * .09 + 5.));
+  float glint = pow(web, 16.) * smoothstep(.5, .9, vn(p * 3.1 - t * .05 + 2.)) * .32 * sea;
   float v = m.r + m.g * (.42 + .95 * run) + glint * .16;
   // The waves catch the light on the side that faces it, on water and, fainter, over the land.
   float face = dot(g, vec2(-.62, .78));
   v += (max(0., face) * 1.5 + abs(c.r) * .16) * (.35 + .65 * sea);
+  // A ring's crest is a line, not only a slope.
+  v += smoothstep(.05, .14, face) * .16 * (.3 + .7 * sea);
   v *= 1. - .35 * clamp(-face * 2., 0., 1.);
   // Every piece stands in a ring of its own light.
   float near = 0., ragged = fog > 0. ? .05 * fbm(p * 9. + t * .1) : 0.;

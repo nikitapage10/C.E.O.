@@ -124,7 +124,41 @@ test("signed in: rooms and lamps, the scenes apart, Edit for a Govee colour, the
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/haven-974-house.png` });
 });
 
+test("a drag along a lamp dims it once, when it is let go, and a light on its way holds up no other", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const posts: unknown[] = [];
+  await stub(page, posts);
+  // The kitchen's switch takes until it is told.
+  let answer = () => {};
+  const told = new Promise<void>((done) => (answer = done));
+  await page.route(/\/api\/haven\/lights(\?.*)?$/, async (r) => {
+    if (r.request().method() === "POST" && r.request().postDataJSON().id === "a0000000000a") await told;
+    await r.fallback();
+  });
+  await page.goto(`${BASE}/haven`);
+  const panel = page.getByRole("region", { name: "Lights" });
+  await panel.getByRole("button", { name: /^Kitchen, on/ }).click();
+  await expect(panel.getByRole("button", { name: /^Kitchen, off/ })).toHaveAttribute("aria-busy", "true");
+  const lamp = panel.getByRole("button", { name: /^Test Floor Lamp, on/ });
+  const box = (await lamp.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.9, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, y, { steps: 4 });
+  await page.mouse.move(box.x + box.width * 0.4, y, { steps: 4 });
+  await expect(lamp).toContainText("40%");
+  expect(posts).toEqual([]);
+  await page.mouse.up();
+  await expect.poll(() => posts).toEqual([{ op: "look", id: "a0000000000e", brightness: 40 }]);
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
+  answer();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]).toEqual({ op: "set", id: "a0000000000a", on: false });
+});
+
 test("the off scene shows every room switch off at once, then reads them again fresh (#1020)", async ({ page }) => {
+  // The house still: drawn in software here, its moving frames take longer than the second and a half below.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   const posts: unknown[] = [], reads: string[] = [];
   let ran = false;

@@ -37,6 +37,7 @@ export const ROOM_TABS: Record<RoomRoute, { line: string }> = {
   studio: { line: "Short videos that explain the internet" },
   annex: { line: "Pop-ups under glass: Job search, Election night and what's next" },
   haven: { line: "Home and health: the house, the pets, the kitchen" },
+  frontier: { line: "The world outside: your places, quests, trips and memories" },
 };
 
 /** Every page in the bar's order (route.ts NAV_ORDER): keys 1 to 9, then 0, open the first ten. */

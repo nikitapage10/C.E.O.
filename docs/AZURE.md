@@ -160,7 +160,6 @@ az functionapp config appsettings set -g $RG -n "$FA" --settings "KEYVAULT_REFRE
    | `fantasypros` (the Green's FantasyPros API key, #252; Azure only, never on Vercel) | `FANTASYPROS` |
    | `gmail-client-id`, `gmail-client-secret`, `gmail-token-key` (the email agent, #263; Azure only, set up as in [GMAIL.md](GMAIL.md)) | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_TOKEN_KEY` |
    | `paypal-client-id`, `paypal-client-secret` (the Spire's invoices, #279; Azure only, see [PAYPAL.md](PAYPAL.md)) | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` |
-   | `google-maps-demo-key` (the Google version of the Topside map demo at `/topside-google/`, `api/_topside/google.ts`; Azure only, Google's free demo key, typed in Cloud Shell, never on the Desk's Keys form. Handed only to a signed-in browser, at most 40 maps, 40 place lookups and 40 routes a day) | `GOOGLE_MAPS_DEMO_KEY` |
    | `builder-read-key` (the Builder's read-only key, #800; Azure only, added by hand, see [The Builder's read key](#the-builders-read-key)) | `BUILDER_READ_KEY` |
    | `skippy-probe-token` (the upkeep run's Skippy probe, #955; Azure only, added by hand, see [The Skippy probe's key](#the-skippy-probes-key)) | `SKIPPY_PROBE_TOKEN` |
 | `ecowitt-camera` (the plants' camera, #1352; optional, typed in Cloud Shell once there is one: an Ecowitt application key, an API key and the camera's MAC, with a space between; see [HOME-DEVICES.md](HOME-DEVICES.md), "The plants") | `ECOWITT_CAMERA` |

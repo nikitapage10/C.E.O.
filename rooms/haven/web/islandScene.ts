@@ -6,9 +6,10 @@ import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { roomLight } from "./finish.ts";
 import { Flock } from "./islandBirds.ts";
 import { Die, throwD20 } from "./islandDie.ts";
-import { STAND, traveller } from "./islandPieces.ts";
+import { traveller } from "./islandPieces.ts";
 import { islandRoom, IN, RIM, shadeMaterial, STOOL_TOPS } from "./islandRoom.ts";
 import { ISLAND_IN, PICTURE_LONG } from "./islandSize.ts";
+import { STAND } from "./islandStand.ts";
 import { feetMoved, slideView } from "./islandView.ts";
 import { chart, RING, tableMaterial, Waves, type Chart } from "./tideTable.ts";
 
@@ -187,9 +188,9 @@ export class IslandScene {
     return m;
   }
 
-  /** The pieces, printed in grey, each with the soft dark it stands in. */
+  /** The pieces, painted, each with the soft dark it stands in. */
   private stand() {
-    const grey = new THREE.MeshStandardMaterial({ color: 0xc3c6cc, roughness: 0.55, metalness: 0.05 });
+    const grey = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.1, envMapIntensity: 1.6 });
     const soft = shadeMaterial();
     const flat = new THREE.PlaneGeometry(0.15, 0.15);
     for (const p of STAND) {
@@ -219,6 +220,28 @@ export class IslandScene {
   setRain(on: boolean) {
     this.raining = on;
     this.wake();
+  }
+
+  /** A piece stepped along by the keyboard: `right` and `up` as whoever looks sees the table, five feet a step. */
+  walk(i: number, right: number, up: number) {
+    const p = this.pieces[i], L = PICTURE_LONG;
+    if (!p) return;
+    // On an upright phone the table is seen from its end.
+    const [du, dv] = this.aspect < 0.95 ? [up, -right] : [right, up], inch = 1 / (ISLAND_IN.deep - ISLAND_IN.rim * 2);
+    if (this.moved !== p || this.trail <= 0) p.from = { u: p.u, v: p.v };
+    this.moved = p;
+    this.trail = 1;
+    this.put(p, Math.max(0.03, Math.min(0.97, p.u + (du * inch) / L)), Math.max(0.06, Math.min(0.94, p.v + dv * inch)));
+    this.wake();
+  }
+
+  private put(p: Piece, u: number, v: number) {
+    const L = PICTURE_LONG, go = Math.hypot((u - p.u) * L, v - p.v);
+    if (go <= 0.004) return;
+    p.mesh.rotation.y = Math.atan2(-(u - p.u) * L, v - p.v);
+    this.waves.press(u, v, Math.min(0.5, go * 6), 3);
+    this.waves.seen(u, v, 26);
+    Object.assign(p, { u, v });
   }
 
   /** The d20, thrown in from the side nearest whoever looks, to a clear spot. */
@@ -360,14 +383,7 @@ export class IslandScene {
       }
       const down = !!was?.down;
       if (p) {
-        const u = Math.max(0.03, Math.min(0.97, h.x / L)), v = Math.max(0.06, Math.min(0.94, h.y));
-        const go = Math.hypot((u - p.u) * L, v - p.v);
-        if (go > 0.004) {
-          p.mesh.rotation.y = Math.atan2(-(u - p.u) * L, v - p.v);
-          this.waves.press(u, v, Math.min(0.5, go * 6), 3);
-          this.waves.seen(u, v, 26);
-          Object.assign(p, { u, v });
-        }
+        this.put(p, Math.max(0.03, Math.min(0.97, h.x / L)), Math.max(0.06, Math.min(0.94, h.y)));
       } else if (down && was) {
         // The finger's whole path, so a quick stroke leaves a wake and not a row of dots.
         const go = Math.hypot(h.x - was.x, h.y - was.y), n = Math.min(24, Math.ceil(go / 0.02));

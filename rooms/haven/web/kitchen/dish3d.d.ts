@@ -12,8 +12,10 @@ export interface DishScene {
   focus(scene: number): void;
   /** The scene under a point of the canvas, or -1. */
   at(x: number, y: number): number;
-  /** Starts over on the canvas's new parent. */
-  watch(): void;
+  /** Starts over on the canvas's new parent, and says when its first picture is drawn. */
+  watch(drawn: () => void): void;
+  /** Prepares a step's scenes before they're needed, so they come up without a stop. */
+  warm(scenes: (Act | null)[][]): Promise<void>;
   insets(left: number, top: number, right: number, bottom: number): void;
   /** Everything at rest, drawn now (tests and screenshots). */
   settle(): void;

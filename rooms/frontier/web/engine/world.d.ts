@@ -1,0 +1,90 @@
+import type { Own } from "../places.ts";
+
+export interface At {
+  lng: number;
+  lat: number;
+}
+/** A place as the map draws it. */
+export interface Spot extends At {
+  id: string;
+  name: string;
+  /** Its height in metres, for the marker's stalk. */
+  up: number;
+  color: string;
+  /** Visited: the city stands finished around it. */
+  on: boolean;
+  /** How many visits, which is how bright its line is. */
+  n: number;
+  /** It isn't a building (a trip, a memory), so none is coloured for it. */
+  flat?: boolean;
+  /** A few words over its name. */
+  tag?: string;
+  /** Only suggested: drawn dashed. */
+  maybe?: boolean;
+  own?: Own;
+}
+export interface Pad {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+export interface Tap extends At {
+  name?: string;
+  kind?: string;
+}
+export interface Options {
+  small: boolean;
+  calm: boolean;
+  lite: boolean;
+  fog: boolean;
+  at?: At & { zoom: number };
+  /** What the page's own panels cover, in pixels. */
+  pad: () => Pad;
+  /** Boxes on the screen no name may sit under. */
+  bars: () => Array<[number, number, number, number]>;
+  /** The sun over a point, in degrees. */
+  sun: (when: Date, lat: number, lng: number) => { alt: number; az: number };
+  /** The moment to show, when it isn't now. */
+  when?: () => Date;
+  onPick: (id: string) => void;
+  onTap: (p: Tap) => void;
+  /** 0 to 1 along a ride, null when it ends. */
+  onRide?: (at: number | null) => void;
+  onLost?: () => void;
+  gone?: () => boolean;
+}
+export interface SkyFacts {
+  cloud: number;
+  rain: number;
+  snow: number;
+  fog: number;
+}
+export interface World {
+  map: { on: (type: string, f: () => void) => void; getZoom: () => number };
+  times: Array<{ id: string; load: number; make: number; wait: number; n: number }>;
+  setPlaces(p: { home: Spot | null; spots: Spot[]; only?: string[] | null }): void;
+  setOpen(id: string | null): void;
+  setFog(on: boolean): void;
+  setArcs(list: Array<{ a: [number, number]; b: [number, number]; color: string; w: number }>): void;
+  setSky(s: Partial<SkyFacts>): void;
+  setMe(p: At | null): void;
+  shade(): void;
+  goTo(p: At & { zoom?: number; pitch?: number; bearing?: number }, ms?: number): Promise<void>;
+  fly(p: At, o?: { dive?: boolean; near?: boolean; bearing?: number; ms?: number }): Promise<void>;
+  world(): Promise<void>;
+  tilt(): boolean;
+  zoom(d: number): void;
+  view(): At & { zoom: number };
+  again(): void;
+  built(p: At): void;
+  route(path: Array<[number, number]> | null, color?: string, flat?: boolean): void;
+  ride(done?: () => void): void;
+  stop(): void;
+  search(t: string): Array<At & { name: string; kind: string }>;
+  pause(on: boolean): void;
+  resize(): void;
+  dispose(): void;
+}
+export function createWorld(el: HTMLElement, o: Options): Promise<World | null>;
+export function arc(p: [number, number], q: [number, number], n?: number): Array<[number, number]>;

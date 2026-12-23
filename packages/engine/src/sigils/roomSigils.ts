@@ -49,6 +49,17 @@ export const ROOM_SIGILS: Record<string, RoomSigil> = {
     ],
     nodes: [[24, 5]],
   },
+  // Frontier (#1381): the globe with one road leaving it, and the place it goes to.
+  frontier: {
+    strokes: [
+      arc(21, 27, 15, -Math.PI * 0.32, Math.PI * 1.55, 44),
+      [[6.6, 23], [14, 25.5], [21, 26.3], [30, 25.2], [35.5, 23.2]],
+      [[21, 12], [15.5, 18], [13.5, 27], [15.5, 36], [21, 42]],
+      [[21, 42], [26.5, 36], [28.5, 29]],
+      [[21, 26.3], [25, 17], [33, 10.5], [41, 8]],
+    ],
+    nodes: [[41, 8], [21, 26.3]],
+  },
   // The Senate (#784): a domed hall on its columns, where Skippy chairs the Council.
   today: {
     strokes: [

@@ -10,7 +10,7 @@ import { DoorDashTab, KitchenTab, RoomTab, TAB_NAME } from "./panels.tsx";
 import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, type Look } from "./LightsPanel.tsx";
-import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type LightsLoad } from "./lights.ts";
+import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type Light, type LightsLoad } from "./lights.ts";
 import { lightKey, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { isRun, kindOf } from "./fixtures.ts";
 import { ClimatePop } from "./ClimatePop.tsx";
@@ -162,12 +162,14 @@ export function Haven() {
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
   /** The house's first frame is on its way (its shaders are in), so the loader can go without a blank behind it. */
   const [drawn, setDrawn] = useState(false);
-  // On a phone (#1045) the controls come first and the house lies behind them, dimmed and still to the touch; "Explore
-  // the house" brings it forward to turn, zoom and tap, with the controls set aside until "Back to the controls".
+  // On a phone (#1045) the controls come first and the house shows between the page's title and the lights,
+  // still to the touch; a tap on it ("Explore the house") brings it forward to turn, zoom and tap, with the controls set aside until "Back to the controls".
   const phone = useIsPhone();
   const [explore, setExplore] = useState(false);
   const behind = useRef(false);
   behind.current = phone && !explore;
+  /** The clear part of a phone's page, where the house shows; a tap on it is Explore. */
+  const windowOn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!phone) setExplore(false);
   }, [phone]);
@@ -245,6 +247,14 @@ export function Haven() {
   // when the tab comes back. Govee's lamps are read on the server's shared cache at the same pace (route `live`).
   const [lights, setLights] = useState<LightsLoad>({ state: "idle" });
   const [lightBusy, setLightBusy] = useState<string | null>(null);
+  // The lights whose own switch is on the way: each waits for itself, never for the others.
+  const [sending, setSending] = useState<ReadonlySet<string>>(new Set());
+  const mark = useCallback((id: string, on: boolean) => setSending((cur) => {
+    const next = new Set(cur);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  }), []);
   const [lightNote, setLightNote] = useState<string | null>(null);
   // What a switch or a scene was set to, held against reads that still say otherwise (#1022, lights.ts held).
   const holds = useRef<Holds>(new Map());
@@ -279,7 +289,7 @@ export function Haven() {
   // The vendors' states read again, fresh (#1020): what really happened wins over what was shown at once.
   const refresh = useCallback(() => loadLights(fetch, true).then((l) => l.state === "ready" && setLights(shown(l))), [shown]);
   const setLight = useCallback(async (id: string, on: boolean) => {
-    setLightBusy(id);
+    mark(id, true);
     setLightNote(null);
     // The switch shows at once; it goes back if the vendor refuses.
     const flip = (v: boolean | null) => (l: LightsLoad): LightsLoad => (l.state === "ready" ? { state: "ready", view: { ...l.view, lights: l.view.lights.map((x) => (x.id === id ? { ...x, on: v } : x)) } } : l);
@@ -288,14 +298,14 @@ export function Haven() {
     setLights(flip(on));
     holds.current.set(id, { on, until: Date.now() + HOLD_MS });
     const r = await postLights({ op: "set", id, on });
-    setLightBusy(null);
+    mark(id, false);
     if (!r.ok) {
       holds.current.delete(id);
       setLights(flip(was));
       setLightNote(r.say);
       // A Govee lamp shows what it was set to (#1077): no read straight back, its next read in turn says.
     } else if (!govee) window.setTimeout(() => void refresh(), 3_000);
-  }, [lights, refresh]);
+  }, [lights, refresh, mark]);
   const runScene = useCallback(async (id: string) => {
     setLightBusy(id);
     setLightNote(null);
@@ -318,16 +328,22 @@ export function Haven() {
   }, [refresh]);
   // A Govee light's colour, white, brightness or mood (#974): Skippy's line back when it didn't take.
   const setLook = useCallback(async (id: string, look: Look) => {
-    setLightBusy(id);
+    mark(id, true);
     setLightNote(null);
-    const r = await postLights({ op: "look", id, ...look });
-    setLightBusy(null);
-    if (!r.ok) return setLightNote(r.say);
-    // Shown at once (#1077), no read straight back: on, in its new colour or brightness.
+    // Shown at once (#1077), no read straight back: on, in its new colour or brightness. It goes back if refused.
     const rgb = "rgb" in look ? look.rgb : null;
     const brightness = "brightness" in look ? look.brightness : null;
-    setLights((cur) => (cur.state === "ready" ? { state: "ready", view: { ...cur.view, lights: cur.view.lights.map((x) => (x.id === id ? { ...x, on: true, ...(rgb && { rgb }), ...(brightness !== null && { brightness }) } : x)) } } : cur));
-  }, []);
+    const was = lights.state === "ready" ? lights.view.lights.find((x) => x.id === id) : undefined;
+    const put = (change: Partial<Light>) => setLights((cur) => (cur.state === "ready" ? { state: "ready", view: { ...cur.view, lights: cur.view.lights.map((x) => (x.id === id ? { ...x, ...change } : x)) } } : cur));
+    put({ on: true, ...(rgb && { rgb }), ...(brightness !== null && { brightness }) });
+    holds.current.set(id, { on: true, until: Date.now() + HOLD_MS });
+    const r = await postLights({ op: "look", id, ...look });
+    mark(id, false);
+    if (r.ok) return;
+    holds.current.delete(id);
+    if (was) put({ on: was.on, rgb: was.rgb, brightness: was.brightness });
+    setLightNote(r.say);
+  }, [lights, mark]);
   // Where the lights stand (#974): the plan's spots, kept here so placing one doesn't rebuild the house.
   const [spots, setSpots] = useState<PlanLight[] | null>(null);
   useEffect(() => setSpots(null), [plan]);
@@ -381,8 +397,12 @@ export function Haven() {
       if (!houseHost.current || !labelHost.current) return;
       try {
         const head = houseHost.current.parentElement?.querySelector(".hv-head");
-        // Behind the controls on a phone the house fits its whole box: nothing to keep clear of.
-        const clearTop = () => (!behind.current && head && houseHost.current ? head.getBoundingClientRect().bottom - houseHost.current.getBoundingClientRect().top : 0);
+        // Over the controls on a phone the house fits the clear part of the page between its title and the lights.
+        const gap = () => (behind.current && windowOn.current && houseHost.current ? { b: windowOn.current.getBoundingClientRect(), h: houseHost.current.getBoundingClientRect() } : null);
+        const clearTop = () => {
+          const g = gap();
+          return g ? g.b.top - g.h.top - 14 : !behind.current && head && houseHost.current ? head.getBoundingClientRect().bottom - houseHost.current.getBoundingClientRect().top : 0;
+        };
         const host = houseHost.current;
         // The panels either side, in the house's own frame (#680): the fit keeps the rooms clear of them.
         const keepClear = () => {
@@ -393,7 +413,10 @@ export function Haven() {
             return b?.width ? [{ x: b.left - h.left, y: b.top - h.top, w: b.width, h: b.height }] : [];
           });
         };
-        const clearFoot = () => (behind.current ? 0 : barH.current);
+        const clearFoot = () => {
+          const g = gap();
+          return g ? g.h.bottom - g.b.bottom : behind.current ? 0 : barH.current;
+        };
         // The line leaves the pointing card's own edge, or the open controls' edge, on the side the house is.
         const pointFrom = (): [number, number] | null => {
           const card = pointEl.current;
@@ -484,6 +507,10 @@ export function Haven() {
       void placeLightAt(name, at).then((r) => (r.ok ? (setSpots(r.spots), setLightNote(`${name} is on the map.`)) : setLightNote(r.say)));
     });
   }, [placingName, placingRun, runStart, gl]);
+  // On a phone the house takes a tap only while it is forward: placing brings it, and it goes back after.
+  useEffect(() => {
+    if (phone) setExplore(placing !== null);
+  }, [placing, phone]);
   useEffect(() => {
     if (!placing) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && setPlacing(null);
@@ -566,7 +593,7 @@ export function Haven() {
   const hasLights = !!lightView;
   useEffect(() => {
     const ro = new ResizeObserver(() => house.current?.refit());
-    for (const q of [".hv-lights", ".hv-console"]) {
+    for (const q of [".hv-lights", ".hv-console", ".hv-head"]) {
       const el = strip.current?.parentElement?.querySelector(q);
       if (el) ro.observe(el);
     }
@@ -619,12 +646,12 @@ export function Haven() {
             <p className="hv-sum">{summary}</p>
             {watching && sky && <p className="hv-sum hv-out-now">{skyLine(sky)}</p>}
             {phone && gl === "on" && !explore && (
-              <button type="button" className="hv-explore" onClick={() => setExplore(true)}>
-                Explore the house
+              <button type="button" className="hv-explore" ref={windowOn} onClick={() => setExplore(true)}>
+                <span>Explore the house</span>
               </button>
             )}
             {signedIn && lightView && (
-              <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} note={lightNote} onSet={(id, on) => void setLight(id, on)} onScene={(id) => void runScene(id)} onLook={(id, look) => void setLook(id, look)} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} onPoint={onPoint} />
+              <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} sending={sending} note={lightNote} onSet={(id, on) => void setLight(id, on)} onScene={(id) => void runScene(id)} onLook={(id, look) => void setLook(id, look)} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} onPoint={onPoint} />
             )}
           </header>
           {!signedIn && (
@@ -651,7 +678,7 @@ export function Haven() {
               <p>This browser can't draw the house in 3D. Everything else is below.</p>
             </div>
           )}
-          {gl === "on" && <ViewBar away={away} exploring={explore} covered={open !== null} onZoom={(by) => house.current?.zoom(by)} onReset={() => house.current?.resetView()} onBack={() => setExplore(false)} />}
+          {gl === "on" && <ViewBar away={away} exploring={explore} ask={phone && placingName ? (placingRun ? `Tap where ${placingName} ${runStart ? "ends" : "starts"}` : `Tap where ${placingName} stands`) : null} covered={open !== null} onZoom={(by) => house.current?.zoom(by)} onReset={() => house.current?.resetView()} onBack={() => (setPlacing(null), setExplore(false))} />}
           <Plinth
             gauges={gauges}
             devices={devices}

@@ -85,8 +85,6 @@ export const SECRET_SETTINGS = [
   "SERPAPI_KEY",
   // Skippy's world questions (#1124): Gemini with Google Search.
   "GEMINI_API_KEY",
-  // The Topside test page (api/_topside/google.ts): Google's free Maps demo key. Never settable from the Desk.
-  "GOOGLE_MAPS_DEMO_KEY",
   // Skippy's trips (api/_skippy/agent/trip.ts): live traffic and flight status. Never settable from the Desk. Optional.
   "TOMTOM_API_KEY",
   "GOOGLE_ROUTES_KEY",

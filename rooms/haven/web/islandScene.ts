@@ -8,7 +8,8 @@ import { Flock } from "./islandBirds.ts";
 import { STAND, traveller } from "./islandPieces.ts";
 import { islandRoom, IN, RIM, shadeMaterial, STOOL_TOPS } from "./islandRoom.ts";
 import { ISLAND_IN, PICTURE_LONG } from "./islandSize.ts";
-import { chart, tableMaterial, Waves, type Chart } from "./tideTable.ts";
+import { feetMoved, slideView } from "./islandView.ts";
+import { chart, RING, tableMaterial, Waves, type Chart } from "./tideTable.ts";
 
 /**
  * The Island page's table (#1367): the kitchen island at its real size, in the dark, with the Tide's chart on it, touched the way the real
@@ -23,9 +24,11 @@ import { chart, tableMaterial, Waves, type Chart } from "./tideTable.ts";
 export interface IslandOpts {
   still: boolean;
   onLost?: () => void;
+  /** A piece being moved: how many feet it has come, and where it is on the page. Null once it has been set down a moment. */
+  onMove?: (m: { feet: number; x: number; y: number } | null) => void;
 }
 
-const TALL = 0.16, RING = 0.058, BIRDS = 26;
+const TALL = 0.16, BIRDS = 26;
 /** Drops a second, over the whole table. */
 const RAIN = 14;
 const FOV = 30;
@@ -38,6 +41,8 @@ interface Piece {
   /** How far it is off the table, eased. */
   up: number;
   held: number | null;
+  /** Where it was picked up. */
+  from: { u: number; v: number };
 }
 
 export class IslandScene {
@@ -62,6 +67,13 @@ export class IslandScene {
   private birdsOn = true;
   private raining = false;
   private owed = 0;
+  /** The picture opening, 0 to 1, as when the projector comes on. */
+  private open = 0;
+  /** The piece last moved, and what is left of its line. */
+  private moved: Piece | null = null;
+  private trail = 0;
+  /** A pointer looking round, from the floor. */
+  private look: { id: number; x: number; y: number } | null = null;
   private swing = { turn: 0, lift: 0, near: 1 };
   private keys: WasdPan;
   private guard: { frame: (now: number) => void };
@@ -86,6 +98,7 @@ export class IslandScene {
     this.room();
     this.wings = this.birds();
     this.stand();
+    if (opts.still) this.open = 1;
     if (opts.still) for (let i = 0; i < 90; i++) this.flock.step(1 / 30, [], i / 30);
     this.keys = wasdPan({
       el: el.parentElement ?? el,
@@ -96,7 +109,7 @@ export class IslandScene {
       enabled: () => this.shown,
       orbit: {
         turn: (k) => this.nudge(() => (this.swing.turn = Math.max(-0.5, Math.min(0.5, this.swing.turn + k)))),
-        zoom: (k) => this.nudge(() => (this.swing.near = Math.max(0.62, Math.min(1.15, this.swing.near * Math.exp(k))))),
+        zoom: (k) => this.zoom(k),
         home: () => this.nudge(() => (this.swing = { turn: 0, lift: 0, near: 1 })),
       },
     });
@@ -154,7 +167,7 @@ export class IslandScene {
       shade.rotation.x = -Math.PI / 2;
       shade.renderOrder = 2;
       this.scene.add(shade, mesh);
-      this.pieces.push({ mesh, shade, u: p.u, v: p.v, up: 0, held: null });
+      this.pieces.push({ mesh, shade, u: p.u, v: p.v, up: 0, held: null, from: { u: p.u, v: p.v } });
       this.waves.seen(p.u, p.v, 26);
     }
   }
@@ -185,12 +198,19 @@ export class IslandScene {
       this.waves.press(p.u, p.v, 0.3, 4);
       this.waves.seen(p.u, p.v, 26);
     });
+    this.trail = 0;
+    this.swing = { turn: 0, lift: 0, near: 1 };
+    this.aim();
     this.wake();
   }
 
   setShown(on: boolean) {
     this.shown = on;
     if (on) this.wake();
+  }
+
+  private zoom(k: number) {
+    this.nudge(() => (this.swing.near = Math.max(0.5, Math.min(1.15, this.swing.near * Math.exp(k)))));
   }
 
   private nudge(f: () => void) {
@@ -237,18 +257,40 @@ export class IslandScene {
     on("pointerdown", (e) => {
       aim(e);
       const p = under(), h = table();
-      if (!p && !h) return;
       el.setPointerCapture?.(e.pointerId);
-      if (p) p.held = e.pointerId;
+      if (!p && !h) {
+        this.look ??= { id: e.pointerId, x: e.clientX, y: e.clientY };
+        el.style.cursor = "move";
+        return;
+      }
+      if (p) {
+        p.held = e.pointerId;
+        p.from = { u: p.u, v: p.v };
+        this.moved = p;
+        this.trail = 1;
+      }
       else if (h) this.waves.press(h.x / L, h.y, 1.1, 3);
       if (h) this.hands.set(e.pointerId, { ...h, down: true });
       this.wake();
     });
     on("pointermove", (e) => {
+      const k = this.look;
+      if (k?.id === e.pointerId) {
+        const dx = e.clientX - k.x, dy = e.clientY - k.y;
+        Object.assign(k, { x: e.clientX, y: e.clientY });
+        this.nudge(() => {
+          this.swing.turn = Math.max(-0.7, Math.min(0.7, this.swing.turn - dx * 0.004));
+          this.swing.lift = Math.max(-0.5, Math.min(0.5, this.swing.lift - dy * 0.003));
+        });
+        return;
+      }
       aim(e);
       const h = table(), was = this.hands.get(e.pointerId), p = this.pieces.find((q) => q.held === e.pointerId);
       if (!h) {
-        if (!p) this.hands.delete(e.pointerId);
+        if (!p) {
+          this.hands.delete(e.pointerId);
+          el.style.cursor = "move";
+        }
         return;
       }
       const down = !!was?.down;
@@ -271,6 +313,7 @@ export class IslandScene {
       if (p || down || !this.opts.still) this.wake();
     });
     const end = (e: PointerEvent) => {
+      if (this.look?.id === e.pointerId) this.look = null;
       const p = this.pieces.find((q) => q.held === e.pointerId);
       if (p) {
         p.held = null;
@@ -282,6 +325,12 @@ export class IslandScene {
       this.wake();
     };
     for (const k of ["pointerup", "pointercancel", "pointerleave"] as const) on(k, end);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      this.zoom(Math.max(-0.2, Math.min(0.2, e.deltaY * 0.0012)));
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    this.off.push(() => el.removeEventListener("wheel", wheel));
     const lost = (e: Event) => {
       e.preventDefault();
       this.opts.onLost?.();
@@ -296,49 +345,49 @@ export class IslandScene {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
     this.aim();
     this.wake();
   }
 
   /** The whole countertop in the frame: from the cabinets' side with the stools beyond it, or from its end on an upright screen, the stools on the left. */
   private aim() {
-    const L = PICTURE_LONG, c = this.camera, upright = c.aspect < 0.95;
-    const turn = (upright ? -Math.PI / 2 : -0.16) + this.swing.turn, tilt = upright ? 0.5 : 0.6;
+    const L = PICTURE_LONG, c = this.camera, aspect = this.el.clientWidth / this.el.clientHeight, upright = aspect < 0.95;
+    const turn = (upright ? -Math.PI / 2 : -0.16) + this.swing.turn, tilt = (upright ? 0.5 : 0.6) + this.swing.lift;
     const dir = new THREE.Vector3(Math.sin(turn) * Math.sin(tilt), Math.cos(tilt), Math.cos(turn) * Math.sin(tilt));
-    const X = L / 2 + RIM, Z = 0.5 + RIM, foot = (-ISLAND_IN.high * IN) * (upright ? 0.3 : 0.6), p = new THREE.Vector3();
+    const X = L / 2 + RIM, Z = 0.5 + RIM, foot = (-ISLAND_IN.high * IN) * (upright ? 0.2 : 0.45), p = new THREE.Vector3();
     // Room above for the words, below for the buttons.
-    const h = this.el.clientHeight, box = upright ? { x: 0.94, lo: -1 + 160 / h, hi: 1 - 250 / h } : { x: 0.86, lo: -0.78, hi: 0.84 };
-    const span = (r: number, y: number) => {
+    const h = this.el.clientHeight, box = upright ? { x: 0.95, lo: -1 + 160 / h, hi: 1 - 250 / h } : { x: 0.86, lo: -0.78, hi: 0.84 };
+    const span = (r: number, y: number, over = 0) => {
       c.position.copy(dir).multiplyScalar(r);
       c.lookAt(0, 0, 0);
-      c.setViewOffset(1, 1, 0, y, 1, 1);
+      slideView(c, aspect, y, over);
       c.updateProjectionMatrix();
       c.updateMatrixWorld();
-      let x = 0, lo = 9, hi = -9;
+      let left = 9, right = -9, lo = 9, hi = -9;
       for (const [a, b, d] of [[-X, 0, -Z], [X, 0, -Z], [-X, 0, Z], [X, 0, Z], [-X, foot, Z], [X, foot, Z], ...STOOL_TOPS, ...this.pieces.map((q) => [(q.u - 0.5) * L, TALL, 0.5 - q.v])]) {
         p.set(a!, b!, d!).project(c);
-        x = Math.max(x, Math.abs(p.x));
+        left = Math.min(left, p.x);
+        right = Math.max(right, p.x);
         lo = Math.min(lo, p.y);
         hi = Math.max(hi, p.y);
       }
-      return { x, lo, hi };
+      return { left, right, lo, hi };
     };
     let a = 1.2, b = 30;
     for (let i = 0; i < 28; i++) {
       const r = (a + b) / 2, s = span(r, 0);
-      if (s.x <= box.x && s.hi - s.lo <= box.hi - box.lo) b = r;
+      if (s.right - s.left <= box.x * 2 && s.hi - s.lo <= box.hi - box.lo) b = r;
       else a = r;
     }
     const s = span(b, 0), shift = ((box.hi + box.lo) / 2 - (s.hi + s.lo) / 2) / 2;
-    span(b * this.swing.near, shift);
+    span(b * this.swing.near, shift, (s.right + s.left) / 4);
   }
 
   /* ── frames ── */
 
   /** Whether anything still moves that it was asked for (all the light version draws for). */
   private busy() {
-    return this.dirty || this.waves.energy > 0.002 || this.fog !== this.fogTo || this.pieces.some((p) => p.held !== null || p.up > 0.001) || !!this.keys?.keys;
+    return this.dirty || this.trail > 0 || this.waves.energy > 0.002 || this.fog !== this.fogTo || this.pieces.some((p) => p.held !== null || p.up > 0.001) || !!this.keys?.keys;
   }
 
   private run() {
@@ -364,6 +413,8 @@ export class IslandScene {
       for (this.owed = Math.min(3, this.owed + dt * RAIN); this.owed >= 1; this.owed--) this.waves.press(Math.random(), Math.random(), 0.5 + Math.random() * 0.5, 2.1);
     this.waves.step(dt);
     if (this.birdsOn && (!this.opts.still || [...this.hands.values()].some((h) => h.down))) this.flock.step(dt, [...this.hands.values()], this.t);
+    if (this.open < 1) this.open = Math.min(1, this.open + dt / 2.6);
+    if (this.trail && this.moved?.held == null) this.trail = Math.max(0, this.trail - dt / 1.8);
     for (const p of this.pieces) p.up += ((p.held !== null ? 1 : 0) - p.up) * Math.min(1, dt * 12);
     this.draw();
   };
@@ -379,7 +430,12 @@ export class IslandScene {
       p.shade.scale.setScalar(1 + p.up * 0.35);
       u.pieces.value[i]!.set(p.u, p.v, RING);
     });
-    wings.visible = this.birdsOn;
+    const m = this.moved, far = m ? feetMoved(m.from, m) : 0;
+    u.open.value = 1 - (1 - this.open) ** 2;
+    u.trail.value = m && far ? Math.min(1, this.trail * 1.6) : 0;
+    if (m) u.path.value.set(m.from.u, m.from.v, m.u, m.v);
+    this.say(m && far && this.trail > 0 ? m : null, far);
+    wings.visible = this.birdsOn && this.open > 0.7;
     this.flock.birds.forEach((b, i) => {
       const flap = 0.62 + 0.38 * Math.cos(b.beat);
       o.position.set(b.x - L / 2, 0.006, 0.5 - b.y);
@@ -390,6 +446,16 @@ export class IslandScene {
     });
     wings.instanceMatrix.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
+  }
+
+  private at = new THREE.Vector3();
+  private said = false;
+  private say(p: Piece | null, feet: number) {
+    if (!p && !this.said) return;
+    this.said = !!p;
+    if (!p) return void this.opts.onMove?.(null);
+    const a = this.at.copy(p.mesh.position).setY(p.mesh.position.y + TALL * 1.1).project(this.camera);
+    this.opts.onMove?.({ feet, x: (a.x * 0.5 + 0.5) * this.el.clientWidth, y: (0.5 - a.y * 0.5) * this.el.clientHeight });
   }
 
   dispose() {

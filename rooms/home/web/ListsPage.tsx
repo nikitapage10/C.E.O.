@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ListView } from "@ceo/desk/haven.ts";
+import { rowsOf } from "./amounts.ts";
 import { addTo, clearAll, clearTicked, drop, make, openOf, useLists } from "./lists.ts";
 import { ListName, ListRow } from "./ListsPanel.tsx";
 import { AddLine, Card, Title } from "./parts.tsx";
@@ -27,7 +28,7 @@ function Ask({ word, on }: { word: string; on: () => void }) {
 }
 
 function One({ l }: { l: ListView }) {
-  const left = openOf(l), done = l.items.filter((i) => i.done);
+  const left = openOf(l), done = rowsOf(l.items.filter((i) => i.done));
   return (
     <Card k={`ls-${l.id}`} cls="lsc">
       <div className="hd">
@@ -39,7 +40,7 @@ function One({ l }: { l: ListView }) {
       <AddLine hint={`Add to ${l.name}`} label={`Add to ${l.name}`} on={(v) => void addTo(l, v)} />
       <div>
         {[...left, ...done].map((i) => (
-          <ListRow key={i.id} l={l} i={i} />
+          <ListRow key={i.all[0]!.id} l={l} i={i} />
         ))}
         {!l.items.length && <p className="mu">Nothing on it.</p>}
       </div>

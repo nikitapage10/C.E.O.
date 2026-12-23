@@ -180,6 +180,27 @@ test("on a phone a badly heard to-do opens in its own row and can be put right, 
   }
 });
 
+test("a pickup reads as one plan: when to leave, the to-dos due together, and nothing drawn over anything", async ({ page }) => {
+  await page.setViewportSize({ width: 1288, height: 950 });
+  const stub = await stubHome(page, { pickup: true, now: new Date(2026, 9, 14, 15, 58) });
+  await page.goto(BASE);
+  await expect(page.locator(".hm-hero h1")).toHaveText("Pick up Alex at Lakeside, leave by 8:36. 4 to-dos tonight.");
+  const under = page.locator(".hm .mm:not(.hm-pa) b");
+  await expect(under.filter({ hasText: "4 to-dos" })).toHaveCount(1);
+  const over = (sel: string) =>
+    page.locator(sel).evaluateAll((els) => {
+      const r = els.map((e) => e.getBoundingClientRect());
+      return r.flatMap((a, i) => r.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)).length;
+    });
+  expect(await over(".hm .mm:not(.hm-pa) b")).toBe(0);
+  await expect(page.locator(".hm .cl.t .ev2")).toHaveCount(2);
+  expect(await over(".hm .cl.t .ev2")).toBe(0);
+  // Butter asked for by two dishes is one line, and one tick gets both.
+  await page.getByRole("button", { name: "Done: Butter (8 tbsp)" }).click();
+  await expect(page.getByRole("button", { name: "Done: Garlic (3 heads)" })).toBeVisible();
+  await expect.poll(() => stub.ticked).toEqual(["g5", "g7"]);
+});
+
 test("a to-do is carried onto the day on a computer, and swiped away on a phone", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 1250 });
   const stub = await stubHome(page);

@@ -1879,6 +1879,21 @@
   gap: 11px;
   padding: 0 13px 0 5px;
 }
+.hm .cl.t .ev2.hm-ln {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 6px 9px;
+}
+.hm .cl.t .ev2.hm-ln b {
+  font-size: 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hm .cl.t .ev2.hm-ln em {
+  margin-left: 0;
+}
 .hm .cl.t .ev2 b {
   font-size: 16.5px;
 }

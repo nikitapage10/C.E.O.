@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { addOn, clearDoneOn, clearListOn, deleteListOn, loadLists, NEW_LIST_NOTE, newList, removeOn, tickOn, undoClearOn, undoRemoveOn, type KitchenItem, type ListId, type ListView, type Posted } from "@ceo/desk/haven.ts";
 import { onWrote, touchesLists } from "@ceo/desk/skippy/wrote.ts";
+import { rowsOf, type Row } from "./amounts.ts";
 import { say } from "./ui.ts";
 
 /**
@@ -39,7 +40,9 @@ export function useListsSync() {
   }, [auth]);
 }
 
-export const openOf = (l: ListView) => l.items.filter((i) => !i.done);
+/** What is still to get, each thing once. */
+export const openOf = (l: ListView) => rowsOf(l.items.filter((i) => !i.done));
+export type ListRowOf = Row<KitchenItem>;
 const patch = (id: ListId, fn: (items: KitchenItem[]) => KitchenItem[]) => useLists.setState((s) => ({ lists: s.lists?.map((l) => (l.id === id ? { ...l, items: fn(l.items) } : l)) ?? null }));
 /** What the server said, or null once the failure has been told and the lists read again. */
 async function sent<T>(r: Promise<Posted<T>>): Promise<T | null> {
@@ -54,19 +57,26 @@ const again = async (r: Promise<Posted<unknown>>) => {
   if (await sent(r)) read();
 };
 
-export const tick = (l: ListView, i: KitchenItem, done: boolean) => {
-  patch(l.id, (xs) => xs.map((x) => (x.id === i.id ? { ...x, done } : x)));
-  void sent(tickOn(l.id, i.id, done));
-};
+export async function tick(l: ListView, r: ListRowOf, done: boolean) {
+  const ids = new Set(r.all.map((i) => i.id));
+  patch(l.id, (xs) => xs.map((x) => (ids.has(x.id) ? { ...x, done } : x)));
+  // One at a time: they are kept in one file. The first that fails has been told, and the lists read again.
+  for (const id of ids) if (!(await sent(tickOn(l.id, id, done)))) return;
+}
 export async function addTo(l: ListView, words: string) {
   const r = await sent(addOn(l.id, words));
   if (!r) return;
   patch(l.id, () => r.items);
   if (r.already.length && !r.added.length) say(`Already on ${l.name}`);
 }
-export async function takeOut(l: ListView, i: KitchenItem) {
-  patch(l.id, (xs) => xs.filter((x) => x.id !== i.id));
-  if (await sent(removeOn(l.id, i.id))) say(`${i.name} is off ${l.name}`, () => void again(undoRemoveOn(l.id, i.id)));
+export async function takeOut(l: ListView, r: ListRowOf) {
+  const ids = r.all.map((i) => i.id);
+  patch(l.id, (xs) => xs.filter((x) => !ids.includes(x.id)));
+  for (const id of ids) if (!(await sent(removeOn(l.id, id)))) return;
+  say(`${r.name} is off ${l.name}`, async () => {
+    for (const id of ids) await sent(undoRemoveOn(l.id, id));
+    read();
+  });
 }
 export const clearTicked = (l: ListView) => {
   patch(l.id, (xs) => xs.filter((x) => !x.done));

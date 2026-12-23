@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
-import type { KitchenItem, ListView } from "@ceo/desk/haven.ts";
+import type { ListView } from "@ceo/desk/haven.ts";
 import { Icon } from "./icons.tsx";
-import { addTo, openOf, takeOut, tick, useLists } from "./lists.ts";
+import { addTo, openOf, takeOut, tick, useLists, type ListRowOf } from "./lists.ts";
 import { AddLine, Card, css, Go, Head } from "./parts.tsx";
 import { pathOf, pick, useUi } from "./ui.ts";
 
 export const ListName = ({ l }: { l: ListView }) => (l.custom ? <Private>{l.name}</Private> : l.name);
 
-export function ListRow({ l, i }: { l: ListView; i: KitchenItem }) {
+export function ListRow({ l, i }: { l: ListView; i: ListRowOf }) {
+  const done = i.all[0]!.done;
   return (
     <div className="lir">
-      <button type="button" style={css({ "--c": "var(--g)" })} className={`tk ${i.done ? "done" : ""}`} aria-pressed={i.done} aria-label={`${i.done ? "Not done" : "Done"}: ${i.name}`} onClick={() => tick(l, i, !i.done)}>
+      <button type="button" style={css({ "--c": "var(--g)" })} className={`tk ${done ? "done" : ""}`} aria-pressed={done} aria-label={`${done ? "Not done" : "Done"}: ${i.name}`} onClick={() => void tick(l, i, !done)}>
         <i className="hm-bx">
           <Icon n="check" />
         </i>
@@ -50,7 +51,7 @@ export function ListsPanel({ cls }: { cls: string }) {
       </div>
       <div className="lsi">
         {some.map((i) => (
-          <ListRow key={i.id} l={l} i={i} />
+          <ListRow key={i.all[0]!.id} l={l} i={i} />
         ))}
         {some.length < items.length && (
           <button type="button" className="go lmo" onClick={() => setAll(true)}>

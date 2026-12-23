@@ -3,7 +3,7 @@ import { Private } from "@ceo/engine/web/Private.tsx";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useMailWaiting } from "@ceo/desk/home/around.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
-import { freeOf, googleNote, useGoogleCalendar, type Ev } from "./calendar.ts";
+import { freeOf, googleNote, lanesOf, useGoogleCalendar } from "./calendar.ts";
 import { addLine, finish, isPlaced, logHabit, place, setTask, tapHabit, useHome, saveGoal, saveTrip, startFocus, taskLength } from "./data.ts";
 import { hourAt, pickUp } from "./drag.ts";
 import { put } from "./homeStore.ts";
@@ -11,6 +11,7 @@ import { Icon, type IconName } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, FOLDERS, goalPct, goalsOf, isDone, logged, meantFor, nextStep, packedOf, paceOf, sortTasks, sourceOf, spentOf, streakOf, tripDates, type Goal, type Habit, type Paper, type Task } from "./model.ts";
 import { PhoneWater } from "./phone.tsx";
 import { AddLine, Card, css, Go, GoBtn, Head, Ring, Step, Stp, TagHead } from "./parts.tsx";
+import { nextOf, plansOf, startOf, type Plan } from "./plans.ts";
 import { titleOf } from "./thread.ts";
 import { addDays, clock, dateOf, DAYS, DAYS_LONG, daysTo, dayWord, lengthLong, lengthWord, mondayOf, MONTHS, weekday } from "./time.ts";
 import { open, pathOf } from "./ui.ts";
@@ -56,8 +57,8 @@ export function TodoPanel({ cls }: { cls: string }) {
   const by = (w: Task["w"]) => sortTasks(h.tasks.filter((t) => t.w === w), "smart", h.facts.energy);
   const now = by("now"), eve = by("eve"), week = by("week");
   const lead = now[0] ?? eve[0];
-  const next = h.cal.day(h.today).find((e) => e.a > h.hour);
-  const fits = lead && next && lead.m / 60 <= next.a - h.hour && next.a - h.hour < 3;
+  const next = nextOf(plansOf(h.cal.day(h.today)), h.hour), free = next ? startOf(next) - h.hour : 0;
+  const fits = lead && next && lead.m / 60 <= free && free < 3;
   const many = now.filter((t) => t !== lead).length > 6;
   return (
     <Card k="todo" cls={`${cls} hm-td`}>
@@ -86,7 +87,7 @@ export function TodoPanel({ cls }: { cls: string }) {
             <b>{titleOf(lead.t)}</b>
             <small>
               {lengthLong(lead.m / 60)}
-              {fits ? `, fits before ${titleOf(next.n, 20)}` : lead.due ? `, due ${dueWord(lead, h.today)}` : ""}
+              {fits ? `, fits before ${titleOf(next.e.n, 20)}` : lead.due ? `, due ${dueWord(lead, h.today)}` : ""}
             </small>
             </span>
           </button>
@@ -123,7 +124,10 @@ export function DayPanel({ cls }: { cls: string }) {
   const google = useGoogleCalendar((s) => s.state);
   const start = h.part === "night" && h.hour > 12 ? addDays(h.today, 1) : h.today;
   const days = [0, 1, 2, 3].map((i) => addDays(start, i));
-  const evs = days.flatMap((d) => h.cal.day(d));
+  const plans = days.map((d) => plansOf(h.cal.day(d)).map((x): Plan => ({ ...x, e: { ...x.e, a: startOf(x), b: x.home ?? x.e.b } })));
+  const evs = plans.flatMap((l) => l.map((x) => x.e));
+  // The narrow days have no room for lanes; today does.
+  const lanes = lanesOf(plans[0]!.map((x) => ({ ...x.e, b: Math.max(x.e.b, x.e.a + 0.75) })));
   const a = Math.min(9, ...evs.map((e) => Math.floor(e.a))), b = Math.max(21, ...evs.map((e) => Math.ceil(e.b)));
   const p = (x: number) => ((x - a) / (b - a)) * 100;
   const live = start === h.today;
@@ -131,7 +135,7 @@ export function DayPanel({ cls }: { cls: string }) {
   if (live) {
     const waiting = sortTasks(h.tasks.filter((t) => (t.w === "now" || t.w === "eve") && !isPlaced(h, t.id)), "smart", h.facts.energy);
     // The first one is offered as something to do right now when it fits before what comes next (TodoPanel).
-    const soon = h.cal.day(start).find((e) => e.a > h.hour), now = waiting[0]?.w === "now" && soon && waiting[0].m / 60 <= soon.a - h.hour && soon.a - h.hour < 3 ? 1 : 0;
+    const soon = nextOf(plansOf(h.cal.day(start)), h.hour), gap = soon ? startOf(soon) - h.hour : 0, now = waiting[0]?.w === "now" && soon && waiting[0].m / 60 <= gap && gap < 3 ? 1 : 0;
     // A short event is drawn taller than it lasts, so an offer keeps clear of that.
     const drawn = h.cal.day(start).map((e) => ({ ...e, b: Math.max(e.b, e.a + 0.75) }));
     let from = h.hour + 0.4;
@@ -143,11 +147,11 @@ export function DayPanel({ cls }: { cls: string }) {
       from = f[0] + Math.max(0.6, taskLength(t)) + 0.25;
     }
   }
-  const next = h.cal.day(start).find((e) => !live || e.a > h.hour);
-  const block = (e: Ev, big: boolean) => (
-    <button key={e.id} type="button" className={`ev2 ${e.c === "busy" ? "w" : ""} ${e.b - e.a < 1 ? "sm" : ""}`} title={e.n} style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)` })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
+  const next = nextOf(plansOf(h.cal.day(start)), live ? h.hour : -1);
+  const block = ({ e, leave }: Plan, big: boolean, [lane, of]: [number, number] = [0, 1]) => (
+    <button key={e.id} type="button" className={`ev2 ${e.c === "busy" ? "w" : ""} ${e.b - e.a < 1 ? "sm" : ""} ${of > 1 ? "hm-ln" : ""}`} title={e.n} style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)`, ...(of > 1 && { left: `calc(${(lane / of) * 100}% + 4px)`, width: `calc(${100 / of}% - 6px)` }) })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
       <b>{titleOf(e.n)}</b>
-      <em>{big && e.b - e.a >= 1.4 ? `${clock(e.a)} to ${clock(e.b)}` : clock(e.a)}</em>
+      <em>{leave !== null ? `Leave ${clock(leave)}` : big && of === 1 && e.b - e.a >= 1.4 ? `${clock(e.a)} to ${clock(e.b)}` : clock(e.a)}</em>
     </button>
   );
   return (
@@ -156,7 +160,7 @@ export function DayPanel({ cls }: { cls: string }) {
         t={
           <>
             {DAYS_LONG[weekday(start)]}
-            {next && <span className="why">{`${titleOf(next.n, 30)} at ${clock(next.a)}`}</span>}
+            {next && <span className="why">{`${titleOf(next.e.n, 30)} at ${clock(next.e.a)}`}</span>}
           </>
         }
       >
@@ -195,7 +199,7 @@ export function DayPanel({ cls }: { cls: string }) {
           {days.map((d, i) => (
             <div key={d} className={`cl ${i ? "" : "t"}`} data-d={d} data-a={a} data-b={b} style={{ gridColumn: i + 2 }}>
               {!i && live && <div className="pst" style={{ height: `${Math.min(100, Math.max(0, p(h.hour)))}%` }} />}
-              {h.cal.day(d).map((e) => block(e, !i))}
+              {plans[i]!.map((x) => block(x, !i, i ? undefined : lanes.get(x.e.id)))}
               {!i &&
                 ghosts.map(({ t, a: at }) => (
                   <button key={t.id} type="button" className="gh2" title={`Put it at ${clock(at)}: ${t.t}`} style={css({ "--c": colorOf(t.a), top: `${p(at)}%`, height: `calc(${(Math.max(0.6, taskLength(t)) / (b - a)) * 100}% - 3px)` })} onClick={() => place(t, d, at)}>

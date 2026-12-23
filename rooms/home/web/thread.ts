@@ -1,5 +1,6 @@
 import type { Bar, Ev } from "./calendar.ts";
 import type { Task } from "./model.ts";
+import { nextOf, plansOf } from "./plans.ts";
 import { addDays, clock, lengthLong, momentOf } from "./time.ts";
 
 /**
@@ -66,22 +67,6 @@ export interface Stretch {
   stops: Stop[];
 }
 
-const DRIVE = /^drive (to|back from) (.+)$/i;
-const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-
-/** One day's events with each one's drive folded into it: "Leave by 3:45" in place of an entry of its own. */
-function events(day: readonly Ev[]): Array<{ e: Ev; leave: number | null }> {
-  const drives = day.flatMap((e) => {
-    const m = DRIVE.exec(e.n);
-    return m ? [{ e, to: m[1]!.toLowerCase() === "to", of: key(m[2]!) }] : [];
-  });
-  const main = day.filter((e) => !DRIVE.test(e.n));
-  const names = new Set(main.map((e) => key(e.n)));
-  return [
-    ...main.map((e) => ({ e, leave: drives.find((d) => d.to && d.of === key(e.n) && d.e.a <= e.a)?.e.a ?? null })),
-    ...drives.filter((d) => !names.has(d.of)).map((d) => ({ e: d.e, leave: null })),
-  ].sort((x, y) => x.e.a - y.e.a);
-}
 const placeOf = (e: Ev) => (e.where ? titleOf(e.where.split(",")[0]!) : "");
 
 export interface Said {
@@ -100,12 +85,12 @@ export const TODOS = 5, AHEAD = 3;
 
 export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): Stretch[] {
   const bars = (d: string): Stop[] => cal.bars(d).slice(0, 2).map((b) => ({ k: "all", b, n: titleOf(b.n) }));
-  const left = events(cal.day(today)).filter((x) => x.e.b > hour);
+  const left = plansOf(cal.day(today)).filter((x) => x.e.b > hour);
   const placed = new Set(left.flatMap((x) => (x.e.todo ? [x.e.todo] : [])));
   const all = [...now, ...eve].filter((t) => !placed.has(t.id));
   const wait = all.slice(0, TODOS), late = new Set(eve);
   const stops: Stop[] = bars(today);
-  const first = left.find((x) => x.e.a > hour);
+  const first = nextOf(left, hour);
   // To-dos stand before the first event they fit in front of, then the evening's, then what is left.
   let at = hour, told = false;
   const fill = (until: number, before: string | null) => {
@@ -127,7 +112,8 @@ export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): 
     const away = x.e.a - hour, soon = next && !on ? `In ${lengthLong(away)}` : "";
     const leave = x.leave !== null && x.leave > hour ? `Leave by ${clock(x.leave)}` : "";
     stops.push({ k: "ev", e: x.e, n: titleOf(x.e.n, next ? LARGE : TITLE), on, next, s: on ? `Until ${clock(x.e.b)}` : [soon, leave || placeOf(x.e)].filter(Boolean).join(". ") });
-    at = Math.max(at, x.e.b);
+    // Someone else's flight takes none of his time.
+    if (!x.theirs) at = Math.max(at, x.home ?? x.e.b);
   }
   fill(24, null);
   const more = Math.max(0, all.length - TODOS) + later;
@@ -137,7 +123,7 @@ export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): 
   let room = AHEAD;
   for (let i = 1; i < 7 && room > 0 && out.length < 3; i++) {
     const day = addDays(today, i);
-    const evs = events(cal.day(day)).slice(0, room);
+    const evs = plansOf(cal.day(day)).slice(0, room);
     const has = [...bars(day).filter((b) => b.k === "all" && b.b.from === day), ...evs.map((x): Stop => ({ k: "ev", e: x.e, n: titleOf(x.e.n), on: false, next: !first && out.length === 1 && x === evs[0], s: x.leave !== null ? `Leave by ${clock(x.leave)}` : placeOf(x.e) }))];
     if (!has.length) continue;
     room -= evs.length;

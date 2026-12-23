@@ -14,10 +14,12 @@ export interface HomeStub {
   todos: Array<{ id: string; text: string; at: string; updated: string; due?: string; done?: string }>;
   /** Every item the page saved, by key. */
   saved: Record<string, unknown>;
+  /** Things ticked on a list, in order. */
+  ticked: string[];
 }
 
-export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Date; empty?: boolean; google?: boolean; rough?: boolean } = {}): Promise<HomeStub> {
-  const { signedIn = true, now = new Date(2026, 9, 14, 13, 20), empty = false, google = true, rough = false } = opts;
+export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Date; empty?: boolean; google?: boolean; rough?: boolean; pickup?: boolean } = {}): Promise<HomeStub> {
+  const { signedIn = true, now = new Date(2026, 9, 14, 13, 20), empty = false, google = true, rough = false, pickup = false } = opts;
   const at = now.getTime(), iso = (d: Date) => d.toISOString();
   const day = (n: number) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12));
   const time = (n: number, h: number) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, Math.floor(h), (h % 1) * 60));
@@ -41,7 +43,9 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
     ];
     said.forEach((t, i) => todo(`rough${i}`, t, {}, i === 4 ? time(0, 15.25) : undefined));
   }
-  if (!empty && !rough) {
+  // An evening with someone to pick up: their flight, the drive there and back, and four things due at five.
+  if (pickup) ["Take the bins out", "Find the spare keys", "Look through the garage and pack for the lake", "Clean the guest room and make the bed"].forEach((t, i) => todo(`pick${i}`, t, {}, time(0, 17)));
+  if (!empty && !rough && !pickup) {
     todo("renew1", "Renew the library card", { a: "home", m: 20, p: 1, st: [["Find the old card", 1], ["Fill in the form", 0]] }, time(1, 9));
     todo("vet001", "Call the vet", { a: "home", m: 10, p: 1, w: "now" });
     todo("photos", "Send the photos", { a: "people", m: 15, w: "eve" });
@@ -70,7 +74,14 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
     put("event:class001", { n: "Pottery class", c: "mind", d: day(-6), a: 18.5, b: 20, weekly: 1 });
     put("ui:home", { pins: ["g:goalrun1"] });
   }
-  const events = google && rough
+  const events = google && pickup
+    ? [
+        { id: "pa", title: "Alex's flight to Lakeside (LK 204)", start: time(0, 17.85), end: time(0, 21.5), allDay: false },
+        { id: "pb", title: "Drive to Lakeside to pick up Alex", start: time(0, 20.6), end: time(0, 21.5), allDay: false },
+        { id: "pc", title: "Pick up Alex at Lakeside", start: time(0, 21.5), end: time(0, 22.25), allDay: false },
+        { id: "pd", title: "Drive back from Pick up Alex at Lakeside", start: time(0, 22.25), end: time(0, 23.1), allDay: false },
+      ]
+    : google && rough
     ? [
         { id: "ra", title: "To-dos: laundry, new lamp, pack for the lake and find the good headlamp", start: time(0, 15), end: time(0, 16), allDay: false },
         { id: "rb", title: "Drive to Pick up Alex from the airport, terminal two, arrivals", start: time(1, 15.75), end: time(1, 16.5), allDay: false },
@@ -88,7 +99,7 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
         { id: "g", title: "Coffee with Sam", start: time(3, 11), end: time(3, 12), allDay: false },
       ]
     : [];
-  const s: HomeStub = { now, items: readItems(raw, at), todos, saved: {} };
+  const s: HomeStub = { now, items: readItems(raw, at), todos, saved: {}, ticked: [] };
 
   await page.clock.setFixedTime(now);
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
@@ -118,7 +129,7 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
   await page.route((u) => u.pathname === "/api/haven-meals", (r) => (signedIn ? r.fulfill({ json: { ok: true, meals: { ...fakeMeals(), week: { ...fakeMeals().week, start: day(-((now.getDay() + 6) % 7)) } }, components: [] } }) : r.fulfill({ status: 401, json: {} })));
   const item = (id: string, name: string, done = false) => ({ id, name, addedAt: iso(new Date(at - 7_200_000)), source: "desk" as const, done });
   const lists = [
-    { id: "groceries", name: "Groceries", items: ["Oat milk", "Lemons", "Olive oil", "Rice", "Coffee"].map((n, i) => item(`g${i}`, n, i === 4)) },
+    { id: "groceries", name: "Groceries", items: ["Oat milk", "Lemons", "Olive oil", "Rice", "Coffee", ...(pickup ? ["Butter (6 tbsp)", "Garlic (1 head)", "Butter (2 tbsp)", "Garlic (2 heads)"] : [])].map((n, i) => item(`g${i}`, n, i === 4)) },
     { id: "buy", name: "Things to buy", items: [item("b0", "Phone charger"), item("b1", "Desk lamp")] },
     { id: "l-camp", name: "Camping", custom: true, items: [item("c0", "Tent pegs")] },
   ];
@@ -127,6 +138,7 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
     if (r.request().method() === "POST") {
       const b = r.request().postDataJSON() as { action: string; list?: string; id?: string; done?: boolean; text?: string };
       const l = lists.find((x) => x.id === b.list);
+      if (b.action === "tick" && b.id) s.ticked.push(b.id);
       if (b.action === "tick" && l) l.items = l.items.map((i) => (i.id === b.id ? { ...i, done: !!b.done } : i));
       if (b.action === "remove" && l) l.items = l.items.filter((i) => i.id !== b.id);
       if (b.action === "list-add" && l) {

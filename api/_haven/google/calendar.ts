@@ -102,9 +102,9 @@ async function token(deps: CalendarDeps): Promise<{ ok: true; token: string } | 
   }
 }
 
-async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
+async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown, method?: "DELETE"): Promise<{ status: number; body: Record<string, unknown> }> {
   const res = await deps.fetch(url, {
-    method: body === undefined ? "GET" : "POST",
+    method: method ?? (body === undefined ? "GET" : "POST"),
     headers: { Authorization: `Bearer ${tok}`, Accept: "application/json", ...(body !== undefined && { "Content-Type": "application/json" }) },
     ...(body !== undefined && { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -256,6 +256,59 @@ export async function addText(deps: CalendarDeps, ev: NewEvent): Promise<{ ok: b
   const drive = got.blocks.length === 2 ? ` The drive is blocked from ${sayTime(got.blocks[0]!.start)} and until ${sayTime(got.blocks[1]!.end)}.` : ev.travel && got.blocks.length < 2 ? " The drive blocks didn't all save." : "";
   const clash = got.clashes.length ? ` It overlaps: ${got.clashes.map((c) => `${c.title} (${sayTime(c.start)} to ${sayTime(c.end)})`).join("; ")}.` : "";
   return { ok: true, text: `Added "${plainLine(ev.title, TITLE_MAX)}" on ${sayLocal(got.start)} to ${sayTime(got.end)}.${drive}${clash}` };
+}
+
+export type Removed = { ok: true; removed: CalEvent[] } | { ok: false; why: CalendarFail | "none" | "which"; could?: CalEvent[] };
+
+const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Takes one appointment off the calendar: the one between `from` and `to` (epoch ms) whose title these words name. Its
+ * own drive blocks go with it. Two that fit are not guessed between. Google keeps a removed event in the calendar's bin
+ * for 30 days, so he can bring it back there. A "Busy" one (money, legal) can't be named, so it can't be removed here.
+ */
+export async function removeEvent(deps: CalendarDeps, title: string, from: number, to: number): Promise<Removed> {
+  const want = titleKey(plainLine(title, TITLE_MAX));
+  if (!want) return { ok: false, why: "none" };
+  const got = await readEvents(deps, from, to);
+  if (!got.ok) return got;
+  const named = got.events.filter((e) => e.title !== "Busy" && !/^drive (?:to|back from) /i.test(e.title));
+  const exact = named.filter((e) => titleKey(e.title) === want);
+  const found = exact.length ? exact : named.filter((e) => titleKey(e.title).includes(want) || want.includes(titleKey(e.title)));
+  if (!found.length) return { ok: false, why: "none" };
+  if (found.length > 1) return { ok: false, why: "which", could: found.slice(0, 5) };
+  const one = found[0]!;
+  const day = one.start.slice(0, 10);
+  const drives = got.events.filter((e) => e.start.slice(0, 10) === day && new RegExp(`^drive (?:to|back from) ${titleKey(one.title)}$`).test(titleKey(e.title)));
+  const t = await token(deps);
+  if (!t.ok) return t;
+  const removed: CalEvent[] = [];
+  for (const e of [one, ...drives]) {
+    const r = await call(deps, t.token, `${CALENDAR_API}/${encodeURIComponent(e.id)}`, undefined, "DELETE").catch(() => null);
+    if (r && (r.status === 204 || r.status === 200 || r.status === 410)) removed.push(e);
+    else if (e === one) return { ok: false, why: refusal(r) };
+  }
+  return { ok: true, removed };
+}
+
+/** A removal, as Skippy gets it back. `from` and `to` are local times; left out, the next two weeks. */
+export async function removeText(deps: CalendarDeps, title: string, from?: string, to?: string): Promise<{ ok: boolean; text: string }> {
+  const probe = await readEvents(deps, deps.now, deps.now + 60_000);
+  if (!probe.ok) return { ok: false, text: `Nothing was removed. ${FAIL_SAY[probe.why]}` };
+  const nowLocal = localIn(probe.zone, deps.now);
+  const offset = Date.parse(`${nowLocal}:00Z`) - Math.floor(deps.now / 60_000) * 60_000;
+  const abs = (local: string) => Date.parse(`${local}:00Z`) - offset;
+  // From the start of today, so one earlier today is still found.
+  const start = from && LOCAL.test(from) ? abs(from) : abs(`${nowLocal.slice(0, 10)}T00:00`);
+  const end = to && LOCAL.test(to) ? abs(to) : start + 14 * 86_400_000;
+  const got = await removeEvent(deps, title, start, end);
+  if (got.ok) {
+    const [one, ...drives] = got.removed;
+    return { ok: true, text: `Removed "${one!.title}" (${sayLocal(one!.start)}) from his calendar${drives.length ? `, and its ${drives.length} drive block${drives.length > 1 ? "s" : ""}` : ""}. Google keeps it in the calendar's bin for 30 days if he wants it back.` };
+  }
+  if (got.why === "none") return { ok: false, text: "Nothing was removed: no appointment by that name in that stretch. calendar_read shows what is there." };
+  if (got.why === "which") return { ok: false, text: `Nothing was removed: more than one fits. Ask him which: ${(got.could ?? []).map(line).join("; ")}. Then call again with from and to around that one.` };
+  return { ok: false, text: `Nothing was removed. ${FAIL_SAY[got.why]}` };
 }
 
 /** GET /api/haven/calendar: the days ahead, for the Desk's own pages. Passkey session only. */

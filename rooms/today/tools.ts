@@ -112,6 +112,59 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "write",
   },
   {
+    name: "calendar_remove",
+    room: "today",
+    title: "Took it off the calendar",
+    description:
+      "Take one appointment off Nikita's Google Calendar when he asks (\"remove that from my calendar\", \"cancel the haircut\", or when something you added should have been a to-do). Name it by its title; from and to narrow the stretch when more than one could fit (left out: today and the next two weeks). The drive blocks you added around it go too. It never guesses between two: it tells you to ask him which. He can bring it back from Google Calendar's bin for 30 days; say what you removed.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string", maxLength: 120, description: "The appointment's title, or the words in it." },
+        from: { type: "string", maxLength: 16, description: "Local start of the stretch to look in, as YYYY-MM-DDTHH:MM." },
+        to: { type: "string", maxLength: 16, description: "Local end of the stretch, as YYYY-MM-DDTHH:MM." },
+      },
+      required: ["title"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
+    name: "todo_read",
+    room: "today",
+    title: "Looked at the to-do list",
+    description: "Read Nikita's open to-dos, the list Today and the Haven show, with what is due when. For \"what do I have to do\", \"what's on my list\", and before ticking one off when you aren't sure of its words.",
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "todo_add",
+    room: "today",
+    title: "Added to the to-do list",
+    description:
+      "Put things on Nikita's to-do list: anything he needs to do, remember or get done (\"I need to drop off my laundry\", \"remind me to\", \"add to my to-dos\", \"my tasks for tomorrow\"). One item for each thing, short and in his words with his slips cleaned up (\"Drop off laundry\", \"Find the Apple TV\", \"Pack for the trip home\"). When he says when, end the item with it in plain words (\"tomorrow\", \"tomorrow morning\", \"Friday at 3\") and it becomes due then and reminds him. Things to do are to-dos, not calendar entries: the calendar is only for things at a set time with a start and an end. Runs at once on his words; say back what you added.",
+    input: {
+      type: "object",
+      properties: { items: { type: "array", items: { type: "string", maxLength: 200 }, maxItems: 12 } },
+      required: ["items"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
+    name: "todo_done",
+    room: "today",
+    title: "Ticked it off",
+    description: "Tick off to-dos he says are done or no longer needed (\"I dropped off the laundry\", \"take packing off my list\"), named in plain words; close matches are found, and two that fit are asked about. A ticked one stays on the Desk for a week in case he wants it back.",
+    input: {
+      type: "object",
+      properties: { items: { type: "array", items: { type: "string", maxLength: 200 }, maxItems: 12 } },
+      required: ["items"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
     name: "conversation_search",
     room: "today",
     title: "Looked back through our conversations",

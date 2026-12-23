@@ -36,7 +36,7 @@ export const GEMINI_PRICE = {
 
 /** How long each lane may take before the ask goes on to Claude. */
 export const GEMINI_TIMEOUT_MS: Record<WorldDepth, number> = { quick: 12_000, deep: 30_000 };
-const MAX_OUT: Record<WorldDepth, number> = { quick: 1_200, deep: 4_000 };
+const MAX_OUT: Record<WorldDepth, number> = { quick: 1_800, deep: 4_800 };
 
 export interface WorldAnswer {
   text: string;
@@ -44,6 +44,8 @@ export interface WorldAnswer {
   usage: Usage;
   usd: number;
   searches: number;
+  /** The card it drew beside the answer, as it came: read by readShow (./show.ts) before anything shows it. */
+  card?: unknown;
 }
 
 /** `about`: Nikita's core card (his memory's, through its rules: no money, legal, contacts or keys), as background. */
@@ -76,8 +78,27 @@ export function worldCost(model: typeof GEMINI_QUICK | typeof GEMINI_DEEP, token
   return (tokensIn * p.in + tokensOut * p.out) / 1_000_000 + searches * GEMINI_PRICE.search;
 }
 
+/**
+ * Asked for only where the answer is seen (the chat, a page): the numbers as a picture when they are the answer. The
+ * shape is ./show.ts's own, on one last line, so an answer without one is just its words.
+ */
+export const WORLD_CARD = `The words above are the answer. Only when a picture of it plainly beats words (sizes compared, one thing over time, the parts of a whole, a day's or a season's dates, three or more options or items) add one more line at the very end, after the words: CARD: followed by JSON on that single line, {"kind":"bars|trend|split|timeline|figure|compare|list","title":"a few words","unit":"$, %, °F, points or empty","series":[],"rows":[{"label":"a few words","value":"","amounts":[1],"mark":false}]}. bars (2 to 8 rows), trend (3 to 24 rows in time order) and split (2 to 6 rows) need plain numbers in amounts, one for each name in series when there is more than one; figure is one row whose value is the number; in timeline, label is the date or time and value what happens; in compare and list, value is a few words and amounts is []. mark true on at most one row, the one that matters. Every number must be one you found in the search: never estimate one or fill a gap, and leave the card out when any is missing. With a card, keep the words to two sentences. Most answers need no card.`;
+
+/** An answer's words and its card line, apart. A card that doesn't parse is dropped, and its line never reaches the words. */
+export function splitCard(raw: string): { text: string; card?: unknown } {
+  const at = raw.search(/(?:^|\s)(?:```(?:json)?\s*)?\**CARD:?\**:?\s*(?:```(?:json)?\s*)?\{/);
+  if (at < 0) return { text: raw };
+  const text = raw.slice(0, at);
+  const tail = raw.slice(raw.indexOf("{", at), raw.lastIndexOf("}") + 1);
+  try {
+    return { text, card: JSON.parse(tail) };
+  } catch {
+    return { text };
+  }
+}
+
 /** The live asker, or a scripted fetch in tests. Null answers mean "go on to Claude". */
-export function geminiWorld(key: string, fetchFn: typeof fetch = fetch, feature = "skippy.world"): WorldAsk | null {
+export function geminiWorld(key: string, fetchFn: typeof fetch = fetch, feature = "skippy.world", cards = false): WorldAsk | null {
   if (!key) return null;
   const call = meteredFetch(feature, fetchFn);
   return async (question, depth, now, about) => {
@@ -90,7 +111,7 @@ export function geminiWorld(key: string, fetchFn: typeof fetch = fetch, feature 
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: worldPrompt(depth, now, about) }] },
+          systemInstruction: { parts: [{ text: `${worldPrompt(depth, now, about)}${cards ? `\n${WORLD_CARD}` : ""}` }] },
           contents: [{ role: "user", parts: [{ text: q }] }],
           tools: [{ google_search: {} }],
           generationConfig: { maxOutputTokens: MAX_OUT[depth] },
@@ -107,10 +128,13 @@ export function geminiWorld(key: string, fetchFn: typeof fetch = fetch, feature 
     }
     const body = (await res.json().catch(() => null)) as GeminiResponse | null;
     const c = body?.candidates?.[0];
-    const text = (c?.content?.parts ?? [])
-      .filter((p) => !p.thought && typeof p.text === "string")
-      .map((p) => p.text)
-      .join(" ")
+    const said = splitCard(
+      (c?.content?.parts ?? [])
+        .filter((p) => !p.thought && typeof p.text === "string")
+        .map((p) => p.text)
+        .join(" "),
+    );
+    const text = said.text
       .replace(/\s+/g, " ")
       .trim();
     const u = body?.usageMetadata ?? {};
@@ -120,7 +144,7 @@ export function geminiWorld(key: string, fetchFn: typeof fetch = fetch, feature 
     const usd = worldCost(model, tokensIn, tokensOut, searches);
     const usage: Usage = { input_tokens: tokensIn, output_tokens: tokensOut, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
     if (!text) return { text: "", model, usage, usd, searches };
-    return { text, model, usage, usd, searches };
+    return { text, model, usage, usd, searches, ...(cards && said.card !== undefined && { card: said.card }) };
   };
 }
 

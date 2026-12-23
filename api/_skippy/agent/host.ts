@@ -62,6 +62,23 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
       ? {
           read: async (from, to) => (await import("../../_haven/google/live.js")).calendarFor(env).read(from, to),
           add: async (ev) => (await import("../../_haven/google/live.js")).calendarFor(env).add(ev),
+          remove: async (title, from, to) => (await import("../../_haven/google/live.js")).calendarFor(env).remove(title, from, to),
+        }
+      : null,
+    todos: blob
+      ? {
+          read: async () => {
+            const [{ BlobTodoStore }, { readTodos }] = await Promise.all([import("../../_today/store.js"), import("../../_today/skippyTodos.js")]);
+            return readTodos(new BlobTodoStore(blob), Date.now());
+          },
+          add: async (items) => {
+            const [{ BlobTodoStore }, { addTodos }] = await Promise.all([import("../../_today/store.js"), import("../../_today/skippyTodos.js")]);
+            return addTodos(new BlobTodoStore(blob), items, Date.now());
+          },
+          done: async (items) => {
+            const [{ BlobTodoStore }, { doneTodos }] = await Promise.all([import("../../_today/store.js"), import("../../_today/skippyTodos.js")]);
+            return doneTodos(new BlobTodoStore(blob), items, Date.now());
+          },
         }
       : null,
     recall: blob

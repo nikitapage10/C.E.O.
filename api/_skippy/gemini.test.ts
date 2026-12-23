@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GEMINI_DEEP, GEMINI_QUICK, geminiKey, geminiSearch, geminiWorld, worldCost } from "./gemini.ts";
+import { GEMINI_DEEP, GEMINI_QUICK, WORLD_CARD, geminiKey, geminiSearch, geminiWorld, splitCard, worldCost } from "./gemini.ts";
 
 const NOW = Date.parse("2026-11-13T06:00:00Z");
 
@@ -61,5 +61,22 @@ describe("Gemini for world questions (#1124)", () => {
     expect(got.usd).toBeGreaterThan(0);
     await expect(geminiSearch("KEY", fake({}, 500).fetchFn)!("score")).rejects.toThrow();
     expect(geminiSearch("")).toBeNull();
+  });
+
+  it("draws a card only where one is seen, and its line never reaches the words", async () => {
+    const card = { kind: "bars", title: "Peaks", unit: "ft", series: [], rows: [{ label: "Everest", value: "", amounts: [29032], mark: true }] };
+    const f = fake(ok(`Everest, by a lot.\nCARD: ${JSON.stringify(card)}`));
+    expect(await geminiWorld("KEY", f.fetchFn, "skippy.world", true)!("tallest", "quick", NOW)).toMatchObject({ text: "Everest, by a lot.", card });
+    expect(JSON.parse(String(f.seen[0]!.init.body)).systemInstruction.parts[0].text).toContain(WORLD_CARD);
+    // A call's search neither asks for one nor reads it out.
+    const g = fake(ok(`Everest.\nCARD: ${JSON.stringify(card)}`));
+    expect((await geminiSearch("KEY", g.fetchFn)!("tallest")).text).toBe("Everest.");
+    expect(JSON.parse(String(g.seen[0]!.init.body)).systemInstruction.parts[0].text).not.toContain("CARD:");
+  });
+
+  it("drops a card cut short or fenced badly, and leaves ordinary words alone", () => {
+    expect(splitCard('Words.\nCARD: {"kind":"bars","rows":[{"label":"a"')).toEqual({ text: "Words." });
+    expect(splitCard('Words.\n```json\nCARD: {"kind":"list"}\n```')).toEqual({ text: "Words.", card: { kind: "list" } });
+    expect(splitCard("Pay by CARD: it's faster.")).toEqual({ text: "Pay by CARD: it's faster." });
   });
 });

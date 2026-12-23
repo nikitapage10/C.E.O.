@@ -66,7 +66,7 @@ import type { SetupStatus } from "./_desk/setup.js";
 import { memo } from "./_feedcache.js";
 import { githubToken } from "./_github.js";
 import { PRIVATE_LABEL, privateParts } from "./_privacy.js";
-import { readShow, type Show } from "./_skippy/show.js";
+import { MOMENTS, readExtras, readShow, readStress, type Moment, type Show } from "./_skippy/show.js";
 import { costOf, setupList, type Usage } from "./foundry.js";
 import { AGENT_CEILING_USD, BlobChatLedger, CHAT_MAX_TOKENS, KERNEL_LEDGER_PATH, LOOKUP_MAX_TOKENS, OPUS_PRICE, SEARCH_MAX, SEARCH_USD, SONNET_PRICE, canChat, chatMonth, skippyBudget, skippySpent, skippyWarn, type ChatLedger } from "./_skippy/budget.js";
 import { contextLines, deskContext, EMPTY_CONTEXT, type ContextIssue, type DeskContext } from "./_skippy/context.js";
@@ -242,7 +242,8 @@ export const foundryIssues = memo(30_000, async () => {
 const CANT = /\b(?:i (?:can(?:'|\u2019)?t|cannot|can not)(?! (?:believe|wait|help but|imagine|stand|stress|overstate|say (?:i|that)|tell you how|argue|complain|blame))|i(?:'m| am) (?:not able|unable) to|you(?:'ll| will) (?:have|need) to (?:do|remove|delete|change|handle|sort|add|fix) (?:it|that|this|them)? ?(?:yourself|by hand|manually)|do (?:it|that) yourself|not something i can|beyond (?:my|what i can))\b/i;
 export const saysCant = (reply: string): boolean => CANT.test(reply);
 /** What Skippy adds when the chat files the ask for him. */
-export const CANT_FILED = "I've sent that down to the Foundry to be built into me, so next time I will.";
+/** Nikita, 2026-12-23: "don't even say to the Foundry", he wanted a word for it. An admiral's ship is refitted in the drydock. */
+export const CANT_FILED = "I've sent that to the drydock to be fitted into me, so next time I will.";
 
 /** The mail tool's title (rooms/relay/tools.ts), as a turn's "looked at" names it. */
 export const MAIL_READ_TITLE = "Read the mail";
@@ -308,7 +309,7 @@ function defaultDeps(): ChatDeps {
     memory: blob ? new BlobMemory(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     notes: blob ? new SkippyNotes(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     traces: blob ? new BlobTraces(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
-    worldAsk: geminiWorld(geminiKey(env)),
+    worldAsk: geminiWorld(geminiKey(env), fetch, "skippy.world", true),
     chats: blob ? new BlobChatLog(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     thread: blob ? new BlobThread(blob) : null,
     host: () => liveHost(env),
@@ -748,12 +749,10 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   // who wrote or what it said (docs/RELAY-PRIVACY.md: logs hold no content), the same as a texting ask.
   if (got.looked?.includes(MAIL_READ_TITLE)) {
     await traced("", "relay");
-    const card = readShow((got.answer as { card?: unknown } | null)?.card);
-    return json({ ...reply, ...extra, ...(card && { show: card }) });
+    return json({ ...reply, ...extra, ...readExtras(got.answer, reply.reply) });
   }
   // The answer's card (./_skippy/show.ts): shown beside the line, never kept in a log.
-  const show = readShow((got.answer as { card?: unknown } | null)?.card);
-  const shown = { ...extra, ...(show && !reply.needs && { show }) };
+  const shown = { ...extra, ...(!reply.needs && readExtras(got.answer, reply.reply)) };
   // Kept under its room for the room's Desk page (#273): the question (already through the privacy check), the answer,
   // the room, the time and the model. A failed write never costs Nikita the answer.
   // A call's deeper run answers a turn already kept (#926): nothing new is kept for it.
@@ -890,6 +889,9 @@ export interface PhoneTurn {
   tier?: string;
   /** The answer's card (./_skippy/show.ts), for a page that can show one. */
   show?: Show;
+  /** The phrases of the reply to light up on screen, and the little animation it calls for (./_skippy/show.ts). */
+  stress?: string[];
+  moment?: Moment;
   /** On the Senate's floor: the words were a remark on the debate, for the members to answer. */
   floor?: boolean;
   /** Skippy asked to look at the screen (#1027): the browser captures the page and asks again with the shot. */
@@ -928,7 +930,7 @@ export async function roomAnswer(message: string, history: { who: "nikita" | "sk
 
 /** A turn's answer as the phone and a room's voice read it. */
 async function turnOf(res: Response): Promise<PhoneTurn> {
-  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; show?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
+  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; show?: unknown; stress?: unknown; moment?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
   if (res.ok && body.deeper === "floor") return { reply: "", handedOff: false, floor: true };
   if (res.ok && body.needScreen === true) return { reply: "", handedOff: false, needScreen: true };
   if (res.status === 422) return { reply: "", handedOff: false, error: "private" };
@@ -947,6 +949,8 @@ async function turnOf(res: Response): Promise<PhoneTurn> {
     ...(body.quiet === true && { quiet: true }),
     ...(typeof body.tier === "string" && { tier: body.tier }),
     ...(readShow(body.show) && { show: readShow(body.show)! }),
+    ...(readStress(body.stress, body.reply).length && { stress: readStress(body.stress, body.reply) }),
+    ...(MOMENTS.includes(body.moment as Moment) && { moment: body.moment as Moment }),
     ...(typeof body.needs !== "string" && CHIMES.has(body.room as LogRoom) && { room: body.room as LogRoom }),
   };
 }

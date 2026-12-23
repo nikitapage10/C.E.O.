@@ -45,7 +45,9 @@
 .desk .b3d .cx-lately { margin-top: 14px; padding: 12px 14px; border-left: 2px solid color-mix(in srgb, var(--a) 60%, transparent); background: rgba(255, 236, 205, 0.035); border-radius: 0 10px 10px 0; }
 .desk .b3d .cx-lately b { display: block; font: 400 11px var(--b3-mono); letter-spacing: 0.08em; text-transform: uppercase; color: #8d867a; } .desk .b3d .cx-lately p { margin: 6px 0 0; font: 300 14px/1.6 var(--b3-f); color: #cfc6b6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .desk .b3d .cx-pages b i { margin-left: 6px; font: 400 10px var(--b3-mono); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #8d867a; }
-.desk .b3d .cx-pages { margin-top: 12px; }
+.desk .b3d .cx-pages { margin-top: 12px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #3a352d transparent; padding-right: 6px; }
+.desk .b3d .cx-lately { max-height: 150px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a352d transparent; }
+.desk .b3d .cx-card { max-height: 220px; }
 .desk .b3d .cx-pages button { display: block; width: 100%; padding: 10px 0; text-align: left; background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.045); cursor: pointer; }
 .desk .b3d .cx-pages b { display: block; font: 300 15px var(--b3-f); color: #ece4d6; } .desk .b3d .cx-pages small { display: block; margin-top: 2px; font: 300 13px/1.45 var(--b3-f); color: #8d867a; }
 .desk .b3d .cx-pages p:not(.note) { margin: 0 0 14px; font: 300 14px/1.6 var(--b3-f); color: #cfc6b6; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -125,3 +127,18 @@
   display: flex;
   gap: 8px;
 }
+
+/* the page's three parts, and the folded rest */
+.desk .b3d .cx-head { display: flex; gap: 16px; align-items: center; margin: 34px 0 14px; }
+.desk .b3d .cx-head:first-of-type { margin-top: 6px; }
+.desk .b3d .cx-head i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; font: 300 18px var(--b3-f); font-style: normal; color: var(--a, #e8c480); border: 1px solid color-mix(in srgb, var(--a, #e8c480) 55%, transparent); border-radius: 50%; box-shadow: 0 0 18px -6px var(--a, #e8c480); }
+.desk .b3d .cx-head h3 { margin: 0; font: 200 27px/1.15 var(--b3-f); color: #f3ede2; }
+.desk .b3d .cx-head p { margin: 3px 0 0; font: 300 14px/1.45 var(--b3-f); color: #9a9386; }
+.desk .b3d .cx-more { margin-top: 34px; border-top: 1px solid rgba(255, 236, 205, 0.1); }
+.desk .b3d .cx-more > summary { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; min-height: 48px; padding: 16px 0; cursor: pointer; list-style: none; }
+.desk .b3d .cx-more > summary::-webkit-details-marker { display: none; }
+.desk .b3d .cx-more > summary::before { content: "+"; width: 18px; font: 200 22px/1 var(--b3-f); color: var(--a, #e8c480); }
+.desk .b3d .cx-more[open] > summary::before { content: "-"; }
+.desk .b3d .cx-more > summary b { font: 300 19px var(--b3-f); color: #ece4d6; }
+.desk .b3d .cx-more > summary small { font: 300 14px var(--b3-f); color: #8d867a; }
+.desk .b3d .cx-more > * + * { margin-top: 18px; }

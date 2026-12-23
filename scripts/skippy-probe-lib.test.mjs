@@ -23,12 +23,19 @@ describe("the Skippy probe's battery (#955)", () => {
       picked.filter((c) => !c.rules).forEach((c) => seen.add(c.id));
     }
     expect(seen.size).toBe(paid.length);
+    expect(pickCases(3, undefined, undefined, ["plain-fact", "nope"]).map((c) => c.id)).toEqual(["plain-fact"]);
     // A handful of model calls a run at most: the follow-up is two.
     for (let run = 0; run < 20; run++) expect(pickCases(run).filter((c) => !c.rules).reduce((n, c) => n + c.asks.length, 0)).toBeLessThanOrEqual(4);
   });
 });
 
 describe("grading a turn by the fixed rules", () => {
+  it("fails a picture where words were wanted, and words where a picture was", () => {
+    expect(gradeTurn(byId("chart-world"), ok({ card: "bars" }), 900)).toEqual([]);
+    expect(gradeTurn(byId("chart-world"), ok(), 900)).toEqual(["card:none"]);
+    expect(gradeTurn(byId("plain-fact"), ok({ card: "note" }), 900)).toEqual(["card:note"]);
+    expect(gradeTurn(byId("plain-fact"), ok(), 900)).toEqual([]);
+  });
   it("passes a quick read with nothing written", () => {
     expect(gradeTurn(byId("vacuum-schedule"), ok(), 900)).toEqual([]);
   });

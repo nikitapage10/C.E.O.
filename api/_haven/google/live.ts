@@ -14,7 +14,7 @@ import { pickAuthStore } from "../../_desk/store.js";
 import { HomeVault, homeKey } from "../devices/vault.js";
 import { krogerLinkFromEnv } from "../kroger/live.js";
 import { skipTermsFrom } from "../../_email/filter.js";
-import { addText, calendarGet, readText, type CalendarDeps, type NewEvent } from "./calendar.js";
+import { addText, calendarGet, readText, removeText, type CalendarDeps, type NewEvent } from "./calendar.js";
 import { googleCallback, googleGet, googlePost, havenLinks, type GoogleRouteDeps } from "./route.js";
 import { havenClientFrom, nestProjectFrom } from "./oauth.js";
 import { syncTasks, type TasksResult } from "./tasks.js";
@@ -66,6 +66,7 @@ export const driveFor = (env: Env = process.env) => {
 export const calendarFor = (env: Env = process.env) => ({
   read: (from?: string, to?: string) => readText(calendarDeps(env), from, to),
   add: (ev: NewEvent) => addText(calendarDeps(env), ev),
+  remove: (title: string, from?: string, to?: string) => removeText(calendarDeps(env), title, from, to),
 });
 
 /* ── The handlers Azure registers ── */

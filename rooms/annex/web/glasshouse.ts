@@ -42,7 +42,8 @@ import { edgeFactor, SOFT, wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { liteStep } from "@ceo/engine/web/lite.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
-import { angle, BED_R, BEDS, buildHouse, DOOR, glassMaterial, JARS, PLOT, R, VAULT_R, VAULT_Y } from "./glass/house.ts";
+import { butterflies, FAIR, falling, fireflies, type Weather } from "./glass/air.ts";
+import { angle, BED_R, BEDS, buildHouse, DOOR, glassMaterial, JARS, PLOT, R, UNSEEN, VAULT_R, VAULT_Y } from "./glass/house.ts";
 import { chamber, firs, fringe, garden, jarSpot, jobTree, MAX_JARS, motes, seedling, type Fruit, type Green, type Plant } from "./glass/plants.ts";
 import { LANTERN_COLOUR } from "../data/jobs.ts";
 import { rng } from "./glass/geo.ts";
@@ -66,6 +67,7 @@ import { beamFrom, hourAt, skyMesh } from "./glass/sky.ts";
  */
 
 export type BedState = "bed" | "vault" | "plot";
+export type { Weather } from "./glass/air.ts";
 export type { Fruit } from "./glass/plants.ts";
 
 export interface GlassPopup {
@@ -111,6 +113,8 @@ export interface GlassOpts {
 export interface Glasshouse {
   set: (view: GlassView) => void;
   focus: (f: GlassFocus) => void;
+  /** What the weather is doing outside the glass now (nothing known: a fair sky). */
+  weather: (w: Weather | null) => void;
   /** Holds still, drawing nothing, while something lies over it. */
   pause: (on: boolean) => void;
   dispose: () => void;
@@ -168,13 +172,16 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   renderer.shadowMap.needsUpdate = true;
   const scene = new Scene();
   const cam = new PerspectiveCamera(40, 1, 0.1, 700);
+  cam.layers.enable(UNSEEN);
   const bin: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(x: T): T => (bin.push(x), x);
   const px = { value: renderer.getPixelRatio() };
 
   // ---- the hour, its sky, and the light from it
   const now = hourAt(opts.hour);
-  const green: Green = { t: { value: 0 }, sun: { value: beamFrom(now) }, beam: { value: now.beam.clone().multiplyScalar(0.25 + now.power * 0.22) } };
+  const tall = { value: 1 };
+  const outside = { snow: { value: 0 }, murk: { value: 0 }, veil: { value: now.low.clone().lerp(now.mid, 0.35) } };
+  const green: Green = { t: { value: 0 }, tall, sun: { value: beamFrom(now) }, beam: { value: now.beam.clone().multiplyScalar(0.25 + now.power * 0.22) } };
   const sky = skyMesh(now);
   keep(sky.geometry);
   keep(sky.material);
@@ -195,7 +202,7 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
     pm.dispose();
   }
   scene.add(sky);
-  scene.fog = new FogExp2(now.low.clone().lerp(now.hill, 0.55), 0.0095);
+  scene.fog = new FogExp2(now.low.clone().lerp(now.hill, 0.62), 0.0085);
   scene.add(new HemisphereLight(now.fill, 0x1a120a, now.fillPower * 1.5));
   scene.add(new AmbientLight(0xffe2c0, 0.12));
   const sun = new DirectionalLight(now.beam, now.power);
@@ -204,7 +211,7 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   sun.shadow.mapSize.setScalar(PH ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 8, far: 90 });
   sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.normalBias = 0.09;
   scene.add(sun);
   // The ring overhead: one lamp for the bed in front, with its shadow, and a softer one for the rest.
   const lamp = new SpotLight(0xffdcab, 0, 24, 0.44, 0.75, 1.25);
@@ -212,22 +219,24 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   lamp.target.position.set(0, 1.6, BED_R);
   lamp.castShadow = rich;
   lamp.shadow.mapSize.setScalar(1024);
-  lamp.shadow.bias = -0.0008;
-  lamp.shadow.normalBias = 0.03;
+  lamp.shadow.bias = -0.003;
+  lamp.shadow.normalBias = 0.09;
   scene.add(lamp, lamp.target);
   const wash = new PointLight(0xffd3a0, 0, 26, 1.3);
   wash.position.set(0, 8.4, 0);
   scene.add(wash);
-  const porch = new PointLight(0xffb066, 26 * (0.3 + now.lamps * 0.7), 14, 1.5);
+  const porch = new PointLight(0xffb066, 11 * (0.3 + now.lamps * 0.7), 14, 1.5);
   porch.position.set(Math.cos(DOOR) * (R - 1.2), 3.1, Math.sin(DOOR) * (R - 1.2));
   scene.add(porch);
 
   // ---- the house and the garden
-  const house = buildHouse(scene, keep, { few, mirror: rich ? 768 : 0, beam: green.beam, lamps: now.lamps });
+  const house = buildHouse(scene, keep, { few, mirror: rich ? 768 : 0, beam: green.beam, lamps: now.lamps, out: outside, light: now.low.clone().lerp(now.beam, 0.3), t: green.t });
   await yieldNow();
   const front = Math.PI / 2;
   scene.add(garden(keep, green, R, few, (a) => angle(a, DOOR) < 0.17 || angle(a, front) < 0.66, house.ribs));
-  scene.add(firs(keep, few, (a) => angle(a, DOOR) < 0.3));
+  const forest = firs(keep, few, outside, (a) => angle(a, DOOR) < 0.3);
+  forest.layers.set(UNSEEN);
+  scene.add(forest);
   house.beds.forEach((b, i) => b.soil.add(fringe(keep, green, i + 1, few)));
   await yieldNow();
 
@@ -259,6 +268,23 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   // ---- what floats: pollen, and the gold sigils Ilyr is written in
   const pollen = motes(keep, px, few ? 110 : 320, R);
   scene.add(pollen.points);
+  // Butterflies while it is light, fireflies once it isn't, and past the glass whatever is falling outside.
+  const dayness = clamp(1.25 - now.lamps * 1.25);
+  if (dayness > 0.12 && !lite) scene.add(butterflies(keep, green.t, PH ? 7 : 18, dayness));
+  if (now.lamps > 0.6) scene.add(fireflies(keep, green.t, px, few ? 34 : 90, R, clamp((now.lamps - 0.55) * 2.6)));
+  const fall = falling(keep, green.t, px, R, few);
+  scene.add(fall.root);
+  const setWeather = (w: Weather) => {
+    const u = sky.material.uniforms;
+    const dim = 1 - 0.62 * Math.pow(w.cloud, 2.2);
+    u.cover!.value = w.cloud;
+    u.lying!.value = outside.snow.value = w.lying;
+    u.murk!.value = outside.murk.value = clamp(Math.max(w.fog, w.rain * 0.6, w.snow * 0.75));
+    sun.intensity = now.power * dim;
+    green.beam.value.copy(now.beam).multiplyScalar((0.25 + now.power * 0.22) * (0.35 + 0.65 * dim));
+    fall.set(w, now.low.clone().lerp(new Color(1, 1, 1), 0.35 + 0.4 * dayness));
+  };
+  setWeather(FAIR);
   const atlas = keep(await sigilAtlas());
   const NG = PH ? 40 : 110;
   const gp = new Float32Array(NG * 3);
@@ -386,7 +412,7 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
       const flowers = f.kind === "popup" ? rigs.get(f.id)?.p.kind !== "tree" : true;
       if (f.kind === "popup" && rigs.get(f.id)?.p.state === "plot") return { pos: new Vector3(Math.cos(DOOR) * 13.5 + 0.4, 3.1, Math.sin(DOOR) * 13.5), look: PLOT.clone().setY(2.4), fov: ph ? 58 : 40, dx: ph ? 0 : 0.13, dy: ph ? 0.18 : 0 };
       if (flowers) return ph ? { pos: new Vector3(0, 4.1, BED_R + 7), look: new Vector3(0, 1.5, BED_R), fov: 42 + tall * 8, dx: 0, dy: 0.245 } : { pos: new Vector3(0.7, 3.5, BED_R + 6), look: new Vector3(0, 1.85, BED_R), fov: 38, dx: 0.14, dy: 0 };
-      return ph ? { pos: new Vector3(0.4, 4.2, BED_R + 10.4), look: new Vector3(0, 3.6, BED_R), fov: 42 + tall * 10, dx: 0, dy: 0.19 } : { pos: new Vector3(0.9, 3.9, BED_R + 9), look: new Vector3(0, 3.65, BED_R), fov: 39, dx: 0.14, dy: 0 };
+      return ph ? { pos: new Vector3(0.4, 4.2, BED_R + 10.4), look: new Vector3(0, 3.6, BED_R), fov: 42 + tall * 10, dx: 0, dy: 0.19 } : { pos: new Vector3(0.9, 4, BED_R + 9.9), look: new Vector3(0, 3.95, BED_R), fov: 39, dx: 0.14, dy: 0 };
     }
     return ph ? { pos: new Vector3(0, 5.2, 17.2), look: new Vector3(0, 3.7, 0), fov: 46 + tall * 14, dx: 0, dy: 0.02 } : { pos: new Vector3(0, 4.7, 17.4), look: new Vector3(0, 3.55, 0), fov: 40, dx: 0, dy: 0.015 };
   };
@@ -424,6 +450,7 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
     composer?.setSize(w, h);
     cam.aspect = w / h;
     px.value = renderer.getPixelRatio();
+    tall.value = h * px.value;
     stand = standFor(focus);
     wake();
   };
@@ -646,8 +673,8 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
     lamp.intensity += (74 * lamps * key - lamp.intensity) * fast;
     wash.intensity += (42 * lamps * key - wash.intensity) * fast;
     house.crownLight.color.setRGB(1, 0.84, 0.6).multiplyScalar(0.9 + 1.0 * lamps);
-    house.vault.intensity += ((focus?.kind === "vault" ? 16 : 9) - house.vault.intensity) * fast;
-    house.vault.position.set(0, VAULT_Y + 0.8, VAULT_R - 0.2);
+    house.vault.intensity += ((focus?.kind === "vault" ? 11 : 9) - house.vault.intensity) * fast;
+    house.vault.position.set(0.5, VAULT_Y + 0.55, VAULT_R - 0.75);
     house.beds.forEach((b, i) => {
       const rig = [...rigs.values()].find((x) => x.bed === i && x.p.state === "bed");
       const on = rig ? (rig.p.ended ? 0.5 : 1) : i === NURSERY && jars.size ? 0.8 : 0.22;
@@ -775,6 +802,10 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
       else if (!f) turnTo = face(firstBed());
       stand = standFor(f);
       wake(1);
+    },
+    weather: (w) => {
+      setWeather(w ?? FAIR);
+      wake(0.3);
     },
     pause: (on) => {
       held = on;

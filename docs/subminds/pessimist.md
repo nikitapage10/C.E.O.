@@ -45,6 +45,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Controls** (#1365): `ControlDesk.tsx` holds the switches, what runs by itself and four doors. A door opens ONE right-hand
   drawer (full screen on a phone), portalled out of the page. Never fold a whole older page inside a new one, which
   Nikita called chaos. Old `#ct-…` and `#link-…` addresses land through `landing()`.
+- **On a phone** (#1380): two-column thread graphs become a tap list (`ResonateGraph`), a `Table` becomes one card per
+  row, tile titles wrap, and the network goes darker behind words. Check a new panel at 390 px before shipping.
 - Colour means health only on the Map and the thread graphs. Keep the Overview network as approved; new effects go
   on the Map and the inner-page graphs, and stay calm (no warps, no dramatic splits).
 - Live numbers only, old controls kept reachable, canvas/WebGL tested at deviceScaleFactor 2 and phone width

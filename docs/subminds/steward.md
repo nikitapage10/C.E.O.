@@ -68,6 +68,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the drawing, never in the stored plan. On a phone the page opens on a light locker and parcel (`Parcel.tsx`, no three.js) and
   loads the 3D only for "See the lobby": he likes the animation, it took too long to load (2026-12-23). **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
+- **Monkey Bars** (#1379, `/train`): the workout app, plain modules in `apps/world/public/train/` with its own look, on purpose
+  outside the Desk's bundle so a guest's phone loads only it. The workout two people share is one place in time kept by the server
+  (`api/_haven/trainRoom.ts`); `room.js` is the same sum on the phone, and a test holds them equal, so change both. Names, the
+  trainer's days, weights and history live only in the private store. Muscles light only for what a workout trains. The
+  credit for Bongo (CC BY) stays on the page. Never send a guest their link: Nikita does.
 - **The device pages** (#1369; Nikita, 2026-12-23: the old ones were "super basic", the pages "shouldn't all just look the
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
   lamp-lit niches trimmed in brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of

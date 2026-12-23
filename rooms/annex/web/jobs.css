@@ -719,9 +719,17 @@ textarea.jb-in {
   }
 }
 @media (max-width: 760px) {
+  /* The ring sits beside the job's name, and the rest runs under both: the buttons stay on the first screen. */
   .jb-bloom {
-    flex-direction: column;
-    align-items: flex-start;
+    display: block;
+    padding: 18px;
+  }
+  .jb-bloom .jb-match {
+    float: left;
+    margin: 0 16px 8px 0;
+  }
+  .jb-bloom .jb-ring {
+    zoom: 0.68;
   }
   .jb-grid2 {
     grid-template-columns: minmax(0, 1fr);

@@ -59,6 +59,11 @@ A room with a 3D scene holds the cover until that scene's first real frame (Toda
 not its flat stand-in), up to 7 s. Switching is kept warm (#759):
 
 - **Prefetched:** in idle time after first paint, every page's chunk, then the scenes and the shared three.js chunk.
+- **Quick views (phone only, `desk/quick/`):** opened on a phone, the Desk is for something quick (Nikita, 2026-12-23). `<QuickRow>`
+  is one row of tiles with live counts (Packages, Groceries, Lights, Cuts), at the top of the phone's menu; each opens a sheet over
+  whatever page he is on, kept in `history.state.quick`, so a swipe back shuts it. A sheet shows only what is pending and its few
+  actions, loads no three.js, and links to the full page. A new one is an id in `quick.ts`, a count in `counts.ts` and a lazy part
+  in `QuickSheet.tsx`; its room owns the part. Checked in `tests/e2e/phone-quick.spec.ts`.
 - **Kept:** each page has the machine to itself (`desk/keptRooms.ts`). On a phone, or a machine short of memory, only
   the page on screen is mounted. On a computer the last of the Senate (Today), the Haven and Relay to be left also stays
   mounted, hidden, inert and stopped, so going back is instant and shows no cover. Nothing is mounted or built for a

@@ -77,8 +77,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
   lamp-lit niches trimmed in brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
-  at his real speed: never slid, never turned on the spot. His gaits are worked out on his own
-  skeleton (`myshkaPose.ts`): never go back to a walk baked from another cat's rig, which folded his legs back under him (Nikita, twice). The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
+  at his real speed: never slid, never turned on the spot. His walk, run and washing are real cat
+  clips played exactly as baked (`myshkaPose.ts`): Nikita liked the October ones best. A "head up, chest in" correction on top of them pushed his
+  chest out, and a walk worked out from scratch was worse (2026-12-23). Show him a clip before any other walk goes live. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
   pet machines are drawn black, a guess he can change. A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".

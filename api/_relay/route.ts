@@ -77,7 +77,7 @@
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { generateAuthenticationOptions, type AuthenticationResponseJSON } from "@simplewebauthn/server";
-import { emptyRelayStatus, parseRelayStatus, type RelayStatus } from "../../packages/core/src/relay.ts";
+import { emptyRelayStatus, TEXTS_TURNED_OFF, parseRelayStatus, type RelayStatus } from "../../packages/core/src/relay.ts";
 import { checkAssertion } from "../_desk/assert.js";
 import { deskKeyFor } from "../_desk/keys.js";
 import { addressOf, Gate } from "../_desk/limits.js";
@@ -127,6 +127,8 @@ export interface RelayRouteDeps {
   /** Sends one ping to every device that turned pings on (counts only); how many took it. */
   ping: (text: PingText) => Promise<number>;
   now: number;
+  /** The texts line is turned off (TEXTS_TURNED_OFF): the Desk gets no texts and no counts, and no nudge ever pings. */
+  textsOff?: boolean;
   /** The key email addresses are hashed under for the photo match (#642); null without GMAIL_TOKEN_KEY. */
   photoKey?: Buffer | null;
 }
@@ -151,6 +153,7 @@ export function liveRelayDeps(env: Env = process.env): RelayRouteDeps {
       return subs.length ? deliver(auth, subs, text, webPushSend) : 0;
     },
     now: Date.now(),
+    textsOff: TEXTS_TURNED_OFF,
     photoKey: photoEmailKey(env.GMAIL_TOKEN_KEY),
   };
 }
@@ -204,6 +207,8 @@ async function hubOf(request: Request, deps: RelayRouteDeps): Promise<{ pairId: 
 }
 
 async function publicStatus(deps: RelayRouteDeps): Promise<RelayStatus> {
+  // Turned off, the hub on the Mac may still report: what it says is stored but never shown.
+  if (deps.textsOff) return emptyRelayStatus(deps.now, "off");
   return (deps.store ? await deps.store.status().catch(() => null) : null) ?? emptyRelayStatus(deps.now, "off");
 }
 
@@ -224,8 +229,9 @@ export async function GET(request: Request, deps: RelayRouteDeps = liveRelayDeps
   if (url.searchParams.has("photo")) return withCookie(await photoAnswer(url, deps), signed);
   if ([...url.searchParams.keys()].length) return withCookie(json({ error: "bad-request" }, 400), signed);
   try {
-    const hub = deps.store ? await deps.store.hub() : null;
-    const priv = deps.store ? (await deps.store.load()).state : { texts: null, requests: [] };
+    // Turned off, it reads as no Mac paired: no texts, no groups, no requests. The pairing itself is kept.
+    const hub = deps.store && !deps.textsOff ? await deps.store.hub() : null;
+    const priv = deps.store && !deps.textsOff ? (await deps.store.load()).state : { texts: null, requests: [] };
     const spent = deps.spend ? (await deps.spend.load().catch(() => ({ ledger: null }))).ledger : null;
     return withCookie(
       json({
@@ -595,9 +601,10 @@ async function hubPost(request: Request, url: URL, deps: RelayRouteDeps): Promis
     await store.saveStatus(read.status);
     const hub = await store.hub();
     if (hub) await store.saveHub({ ...hub, lastSeen: deps.now }).catch(() => undefined);
-    // Dialtone's nudge: once, when the nudge time the hub last reported has passed; a count, never in quiet hours.
+    // Dialtone's nudge: once, when the nudge time the hub last reported has passed; a count, never in quiet hours, and never
+    // while the texts line is turned off (the hub may still be running and reporting on the Mac).
     const s = read.status;
-    if (before?.nextNudgeAt && before.nextNudgeAt <= s.at && s.owed > 0 && s.hub === "listening" && !isQuiet(deps.now)) await deps.ping(relayPing(s.owed)).catch(() => 0);
+    if (!deps.textsOff && before?.nextNudgeAt && before.nextNudgeAt <= s.at && s.owed > 0 && s.hub === "listening" && !isQuiet(deps.now)) await deps.ping(relayPing(s.owed)).catch(() => 0);
     return json({ ok: true });
   }
 

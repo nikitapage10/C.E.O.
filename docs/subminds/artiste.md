@@ -20,7 +20,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Only what is known.** No sample spools, prints or cards. Bambu Lab doesn't send a print's shape, so the one on the
   plate is a stand-in and the page says so, unless that model was checked here first.
 - **Nothing on top.** The bench fills the page, one panel of words beside it, the strip that walks along it at the foot.
-- **OpenAI images are OK** for concepts. Use Nikita's supplied 3D models where they exist; "models" means 3D bodies.
+- **OpenAI images: ask first** (Nikita, 2026-12-23, replaces the earlier standing OK). Draw mockups and concepts in code;
+  generate an image only when it can't be avoided or he says so.
+- Use Nikita's supplied 3D models where they exist; "models" means 3D bodies.
 - The room is one long workbench at night: corkboard, check plate, P2S, filament wall, shelves of prints.
 
 ## Where things live

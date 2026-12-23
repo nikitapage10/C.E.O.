@@ -96,8 +96,8 @@ An issue with no state label is queued: file queued work (chat issues included) 
 to `main` as the repo's CLAUDE.md says. It is still listed: whichever thread starts such work opens a `foundry` +
 `foundry:chat` + `foundry:working` issue for it first (title, a `**Pitch:**` line, `**Size:**`, a `**Short:**` line, a `**Builder:**`
 line naming the crew member for the model the thread really codes on (Rocky for Opus, Rusty for Sonnet, Rivet for
-Haiku; Rivet also on upkeep, whatever her model), the branch), and labels it `foundry:shipped` and closes it when the work lands. The Desk's Foundry page lists
-it under "Building now" with everything else, and in the Foundry room that crew member (or one of Rusty's dock crew,
+Haiku; Rivet also on upkeep, whatever her model), the branch), and labels it `foundry:shipped` and closes it when the work lands. The Desk's Foundry page puts
+it on the belt with everything else, and in the Foundry room that crew member (or one of Rusty's dock crew,
 when he is already busy) is seen working on it (Nikita, 2026-10-12: "any development-based idea should end up in the Foundry
 somewhere as well"; 2026-10-13: the crew shown must match the model doing the work).
 
@@ -122,7 +122,7 @@ picks up an issue that has none. Without one, the line falls back to a trimmed t
 
 `**Thread:**` names the thread the job is being built in (see "Dispatching"): a room's name as the Desk's bar spells
 it (Haven, Relay, Exchange, Boiler Room…), `Builder` for infrastructure and cross-room work, or a feature thread's
-name. The Desk's "Building now" board shows it on every job. An issue without one is read from the room its title
+name. The Foundry's hall shows it on every job, and joins the job to the thread's own steps by it. An issue without one is read from the room its title
 leads with ("Kitchen: …" is the Haven's), else the Builder (`readThread` and `threadOf` in
 `apps/world/src/foundry.ts`).
 
@@ -164,16 +164,40 @@ on it"):
   when the work ships.
 - **Same issue, same Trail, same crew.** Whichever thread builds it still opens the `foundry:chat` +
   `foundry:working` issue first (see "The queue") and posts its Trail comments ("The trail on every issue"), so the
-  crew keeps building it visibly in the Deep Furnace and the Lattice: Rusty, his dock crew (Dusty, Gusty, Musty),
+  crew keeps building it visibly in the Lattice: Rusty, his dock crew (Dusty, Gusty, Musty),
   Rocky and Rivet pick it up from the labels exactly as before.
 - **The issue says where.** Each issue carries a `**Thread:**` line naming the thread it's built in: a room's name
   (Haven, Relay, Exchange…), or `Builder` for infrastructure ("The issue body").
 - **Long-term knowledge lives in project memory and the repo's docs**, never in a thread's history. A thread reads them
   when it needs them; what a thread learns that should outlast it goes into the docs or memory before it closes.
 - **The Builder keeps tabs through the issues.** It doesn't need the thread's history: the labels, the Thread line, the
-  Trail and the pull requests say what is being built, where and how far along. The Desk's Foundry page opens on the
-  same picture, "Building now" (#1204): every job in hand with its Short line, its builder, its thread, where it stands
-  (working, PR open, checks) and for how long, then the last few that shipped and the queue.
+  Trail and the pull requests say what is being built, where and how far along. The Desk's Foundry page is the
+  same picture, as a hall you look into (next section).
+
+## The factory hall (#1372)
+
+The Desk's Foundry page is an AI factory: one belt, five stations, and every job on it as a small model of the thing being
+built (Nikita, 2026-12-23: "seeing things move from stage to stage, where they are, how much usage they're using, who's
+working on it"). `rooms/foundry/data/hall.ts` decides where each job stands, from two real sources:
+
+- **GitHub:** the issues, labels, pull requests, checks and changelog in this file.
+- **The threads themselves:** the site can't read a Claude thread, so each one sends its checklist with
+  `scripts/foundry-line.mjs` whenever it changes (POST `/api/usage-feed`, `{ line: [...] }`), and Tokenomics' thread
+  totals add its model and usage. Kept in the private store, read by a passkey session only (`GET /api/foundry-line`,
+  `api/_foundry/line.ts`). Signed out, the hall shows GitHub's half.
+
+| Station | What stands there |
+| --- | --- |
+| Asked | An idea waiting for a pick, or an issue nobody works on yet |
+| Designing | A thread at work with no issue yet |
+| Building | An issue in hand, or one whose thread has started |
+| Checking | A pull request open, or a thread in the second half of its steps on one that checks or ships |
+| Live | Shipped in the last day (at least the newest nine stand on the shelf) |
+
+A job is solid as far as its own steps are done; with no steps sent, as far as GitHub's milestones say ("Build progress").
+Light pours to it from the wall of computers, thicker the more it has used, gold for Opus and violet for Fable. An open job
+with no word for a week leaves the belt and is listed under Asked as left open. Nothing in the hall is made up: what isn't
+known isn't shown.
 
 ## Decisions go through Skippy
 
@@ -616,8 +640,7 @@ change has a Pictures step before its Shipped step, every time.
 
 ### Build progress (#488)
 
-Every job in flight on the Desk's Foundry shows how far along it is and roughly how long is left: seven hairline
-segments under its title and "57% · about 12 min left" (Nikita, 2026-10-27: "right now he's building the hologram,
+A job whose thread hasn't sent its steps shows how far along it is by GitHub's own milestones (Nikita, 2026-10-27: "right now he's building the hologram,
 and it's going to take about…"). Both come from real milestones, never from a guess
 (`rooms/foundry/data/progress.ts`):
 

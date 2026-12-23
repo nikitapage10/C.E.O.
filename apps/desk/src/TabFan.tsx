@@ -1,13 +1,11 @@
-import { useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
-import type { RoomSection } from "@ceo/engine/web/sections.ts";
-import { sectionOf } from "@ceo/engine/web/sections.ts";
-import { navigateTo } from "../../world/src/route.ts";
+import { useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 
 /**
  * A room's tabs as a small grid of icons over its slot in the phone's bar (#1118). Nikita, 2026-11-13: holding the
  * Haven on an iPhone opened the link in a new tab (iOS's own long-press), so a tap now opens this instead: one
  * round icon per tab, rising from the slot, its name under it. A tap on one goes there; a tap anywhere else, or on
- * the slot again, puts it away. Only rooms with tabs get one; the rest go straight in. Every tab is in
+ * the slot again, puts it away. It is the one way round a room on a phone: no room draws a second bar over the Desk's
+ * (Nikita, 2026-12-23; tests/e2e/phone-bars.spec.ts). Only rooms with tabs get one; the rest go straight in. Every tab is in
  * sight at once: more than four wrap into rows, never one long row off the screen's edge (Nikita, 2026-12-23).
  */
 
@@ -23,6 +21,7 @@ export const ICONS: Record<string, string> = {
   packages: "M4.5 8.5 12 5l7.5 3.5v8L12 20l-7.5-3.5zM4.5 8.5 12 12l7.5-3.5M12 12v8M8.2 6.8l7.6 3.5",
   closet: "M12 9.4V8.3a2 2 0 1 0-2-2M12 9.4l8.2 5.7c1 .7.5 2.3-.7 2.3h-15c-1.2 0-1.7-1.6-.7-2.3z",
   island: "M4.5 13.5 8 9.5h12l-3.5 4zM4.5 13.5v5h12v-5M16.5 18.5l3.5-4v-5M12 7.2V4.5M8.6 7.2 7.4 5M15.4 7.2 16.6 5",
+  rooms: "M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z",
   // Home
   home: "M12 4.5v2M5.9 7.4l1.4 1.4M18.1 7.4l-1.4 1.4M4 14h16M8 14a4 4 0 0 1 8 0M7 17.5h10",
   calendar: "M5 7h14v12H5zM5 11h14M9 4.5V8M15 4.5V8",
@@ -33,6 +32,10 @@ export const ICONS: Record<string, string> = {
   trips: "M4 12 20 5l-5 14-3.5-5.5zM11.5 13.5 20 5",
   papers: "M7 4h7l4 4v12H7zM14 4v4h4M10 12.5h5M10 16h5",
   // The Boiler Room
+  // The Boiler Room
+  overview: "M4 17a8 8 0 1 1 16 0M12 17l4-5.5M7 17h10",
+  map: "M4.5 7 9.5 5l5 2 5-2v12l-5 2-5-2-5 2zM9.5 5v12M14.5 7v12",
+  governance: "M12 5v14M8 19h8M5 8h14M5 8l-2 5.5h4zM19 8l-2 5.5h4z",
   controls: "M6 5v14M12 5v14M18 5v14M4 9h4M10 15h4M16 11h4",
   cortex: "M12 6a3 3 0 0 0-5.5 1.5A3 3 0 0 0 5 13a3 3 0 0 0 3 4.5 2.5 2.5 0 0 0 4 0zM12 6a3 3 0 0 1 5.5 1.5A3 3 0 0 1 19 13a3 3 0 0 1-3 4.5 2.5 2.5 0 0 1-4 0M12 6v11.5",
   security: "M12 4 5 7v5c0 4 3 7 7 8 4-1 7-4 7-8V7zM9.5 12l2 2 3.5-4",
@@ -45,10 +48,19 @@ export const colsOf = (n: number) => (n <= 4 ? n : n <= 6 || n === 9 ? 3 : 4);
 /** Each icon's width in the fan at most; a narrow phone's are a little less. */
 const STEP = 88;
 
-export function TabFan({ sections, pathname, accent, x, onClose }: { sections: readonly RoomSection[]; pathname: string; accent: string; x: number; onClose: () => void }) {
+export interface FanItem {
+  id: string;
+  label: string;
+  /** Its own icon, for a view the list above doesn't know. */
+  icon?: ReactNode;
+  mark?: number;
+  href?: string;
+  current?: boolean;
+  act: () => void;
+}
+
+export function TabFan({ items, accent, x, onClose }: { items: readonly FanItem[]; accent: string; x: number; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const inRoom = sections.length > 0 && pathname.split("/")[1] === sections[0]!.path.split("/")[1];
-  const current = inRoom ? sectionOf(sections, pathname).id : null;
   useEffect(() => {
     const away = (e: PointerEvent) => {
       const t = e.target as Node | null;
@@ -65,24 +77,25 @@ export function TabFan({ sections, pathname, accent, x, onClose }: { sections: r
     };
   }, [onClose]);
   // Centred over the slot, kept on screen; the little pointer under it still points at the slot (--ax).
-  const cols = colsOf(sections.length), width = Math.min(cols * STEP + 18, window.innerWidth - 16), half = width / 2 + 8;
+  const cols = colsOf(items.length), width = Math.min(cols * STEP + 18, window.innerWidth - 16), half = width / 2 + 8;
   const left = Math.min(Math.max(x, half), window.innerWidth - half);
-  const go = (path: string) => (e: ReactMouseEvent) => {
+  const pick = (it: FanItem) => (e: ReactMouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     onClose();
-    navigateTo(path + window.location.search);
+    it.act();
   };
   return (
     <div className="ph-fan" ref={box} role="menu" aria-label="Tabs" style={{ ["--rc" as string]: accent, ["--ax" as string]: `${Math.round(x - left)}px`, ["--cols" as string]: cols, width: `${width}px`, left: `${Math.round(left)}px` } as CSSProperties}>
-      {sections.map((s, i) => (
-        <a key={s.id} role="menuitem" href={s.path} onClick={go(s.path)} aria-current={current === s.id ? "page" : undefined} style={{ ["--i" as string]: i } as CSSProperties}>
+      {items.map((it, i) => (
+        <a key={it.id} role="menuitem" href={it.href ?? window.location.pathname} onClick={pick(it)} aria-current={it.current ? "page" : undefined} style={{ ["--i" as string]: i } as CSSProperties}>
           <i>
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={ICONS[s.id]} />
+              {it.icon ?? <path d={ICONS[it.id]} />}
             </svg>
+            {!!it.mark && <b aria-label={`${it.mark} waiting`}>{it.mark}</b>}
           </i>
-          <span>{s.label}</span>
+          <span>{it.label}</span>
         </a>
       ))}
     </div>

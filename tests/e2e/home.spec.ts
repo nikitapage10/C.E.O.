@@ -145,7 +145,7 @@ test("no other room's styles reach Home, with all of them loaded", async ({ page
               for (const one of r.selectorText.split(/,(?![^(]*\))/).map((x) => x.trim())) {
                 const last = one.replace(/::[\w-]+(\([^)]*\))?/g, "").split(/[\s>+~]+(?![^(]*\))/).at(-1)!;
                 // The Desk's own shared pieces, and Home's: everything else is a room's.
-                if (!/\.[a-z]/i.test(last) || /\.(hm|wv-|desk|ph-|ink|pv|signin)/.test(one)) if (!/^\.desk \.(?!wv-|desk|ph-|ink)/.test(one) || /\.hm/.test(one)) continue;
+                if (!/\.[a-z]/i.test(last) || /\.(hm|wv-|desk|ph-|qk-|ink|pv|signin)/.test(one)) if (!/^\.desk \.(?!wv-|desk|ph-|qk-|ink)/.test(one) || /\.hm/.test(one)) continue;
                 try {
                   const plain = one.replace(/::[\w-]+(\([^)]*\))?/g, "") || "*";
                   const el = els.find((e) => e.matches(plain));

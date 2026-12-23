@@ -3,6 +3,7 @@
  * (api/_site/roomkeys.ts), no query, one closed shape, at most 1 MB:
  *
  *   { studio?: StudioDay[], threads?: ClaudeThread[] }   counts by day and model, and threads' running totals (./outside.ts)
+ *   { line: LineSent[] }                                the threads' own checklists, for the Foundry's hall (../_foundry/line.ts)
  *   { pull: true }                                       read the providers' own numbers now instead of tonight
  *
  * The answer is counts and states only ({ ok, threads, studioDays } or each provider's "pulled", "waiting", "failed"…),
@@ -12,6 +13,7 @@
  */
 
 import { pickBlob, type BlobBackend } from "../_blob.js";
+import { readLine, saveLine } from "../_foundry/line.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
 import { runUsagePull } from "./admin.js";
 import { readEleven, runElevenPull } from "./eleven.js";
@@ -54,13 +56,16 @@ export async function usageFeed(request: Request, deps: FeedDeps): Promise<Respo
     return json({ ok: true, ...(typeof truth === "string" ? { providers: truth } : truth), eleven, ...(kept && { elevenStatus: kept.status, elevenPermission: kept.permission === true }) });
   }
 
-  if (!keys.length || keys.some((k) => k !== "studio" && k !== "threads")) return json({ error: "shape" }, 400);
+  if (!keys.length || keys.some((k) => k !== "studio" && k !== "threads" && k !== "line")) return json({ error: "shape" }, 400);
   const studio = "studio" in body ? readStudioRows(body.studio) : undefined;
   const threads = "threads" in body ? readThreads(body.threads) : undefined;
+  const line = "line" in body ? readLine(body.line) : undefined;
+  if (line === null) return json({ error: "line" }, 400);
   if (studio === null) return json({ error: "studio" }, 400);
   if (threads === null) return json({ error: "threads" }, 400);
   try {
-    return json({ ok: true, ...(await saveOutside(deps.blob, { ...(studio && { studio }), ...(threads && { threads }) }, deps.now)) });
+    const kept = studio || threads ? await saveOutside(deps.blob, { ...(studio && { studio }), ...(threads && { threads }) }, deps.now) : {};
+    return json({ ok: true, ...kept, ...(line && { line: await saveLine(deps.blob, line, deps.now) }) });
   } catch {
     return json({ error: "not-kept" }, 502);
   }

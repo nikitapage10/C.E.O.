@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLite } from "@ceo/engine/web/lite.ts";
+import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { navigateTo, usePathname } from "../../../../apps/world/src/route.ts";
 import { SECTIONS } from "../../sections.ts";
@@ -43,6 +44,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
   const base = useGraphCtx();
   const agents = useMemo(() => agentsOf({ ...base, sections }), [base, sections]);
   const signedIn = useDeskAuth((s) => s.auth.status === "in");
+  const phone = useIsPhone(); // its sections open from the Desk's own bar there
   const [saidWeek, setSaidWeek] = useState(0);
   const [span, setSpan] = useState<UsageSpan>("month");
   const usage = useTokenomics(span, signedIn, saidWeek);
@@ -191,7 +193,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
           )}
         </div>
       )}
-      <Tabs page={page} regions={regions} />
+      {!phone && <Tabs page={page} regions={regions} />}
       <button type="button" className="b3-scx" aria-pressed={showcase} onClick={() => setShowcase(!showcase)} title="Showcase mode hides personal details and the home's own devices, for showing C.E.O. to someone new">
         Showcase<span data-on={showcase} aria-hidden="true" />
       </button>

@@ -6,10 +6,9 @@ import type { Server } from "node:http";
 import { startDistServer } from "./dist-server.ts";
 
 /**
- * The Deep Furnace shows every job in flight (#337, #432, #813): with the Foundry feed stubbed to six jobs working, the
- * Desk's Foundry stage gives four of them a slot each (the crew's cap), named for whoever has hands on it, puts Rivet's
- * upkeep on her own hoist outside the four, and counts the rest on "+1 more in hand". A slot's tag opens its card with
- * the job's Trail, its five checks and its pull request; no two tags overlap.
+ * The Foundry's factory hall (#1372): with the feed stubbed, every open job stands at its station, a station and a job
+ * open from the page's own buttons, and what shipped, the ideas and the replay are one press away. Signed out it says so;
+ * signed in, a thread's own steps and usage show on its job.
  */
 
 const PORT = Number(process.env.E2E_LOOM_PORT ?? 5184);
@@ -59,59 +58,93 @@ const FEED = {
   open: [{ number: 90, html_url: "https://github.com/nikitapage10/C.E.O./pull/90", created_at: minsAgo(5), draft: false, issue: 61, checks: "running" }],
 };
 
-async function stub(page: Page) {
+const THREAD = {
+  threads: [
+    { id: "threadAAAA1", title: "Brighter bench", state: "waiting", steps: [{ s: "done", t: "Draw the cards" }, { s: "now", t: "Pick the lamp" }, { s: "todo", t: "Hang it" }], log: [], issue: 62, model: "claude-opus-5-6", usd: 12.4, usdAt: Date.now(), tokens: 9_000_000, started: Date.now() - 7_200_000, at: Date.now() - 60_000 },
+    { id: "threadBBBB2", title: "Sketch the orchard", state: "working", steps: [{ s: "now", t: "First sketch" }], log: [], issue: null, model: "claude-fable-5-2", usd: null, usdAt: null, tokens: null, started: Date.now() - 3_600_000, at: Date.now() - 60_000 },
+  ],
+  days: [{ day: "2026-12-23", usd: 12.4, by: [{ id: "threadAAAA1", title: "Brighter bench", usd: 12.4 }] }],
+  usageAt: Date.now(),
+};
+
+async function stub(page: Page, signedIn: boolean) {
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: FEED }));
+  await page.route(`${BASE}/api/foundry-line`, (r) => (signedIn ? r.fulfill({ json: THREAD }) : r.fulfill({ status: 401, json: { error: "signed-out" } })));
+  await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: signedIn ? { ready: true, signedIn: true, until: Date.now() + 30 * 60_000, hardUntil: Date.now() + 8 * 3_600_000, device: "Test device", devices: [] } : { ready: true, signedIn: false } }));
 }
 
-type Box = { x: number; y: number; width: number; height: number };
-const meets = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-
 for (const [name, size] of [
-  ["wide", { width: 1440, height: 1000 }],
-  ["phone", { width: 390, height: 900 }],
+  ["wide", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`the furnace gives every job in flight a slot (${name})`, async ({ page }) => {
+  test(`every open job stands in the hall, and opens (${name})`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewportSize(size);
-    await stub(page);
+    await stub(page, false);
     await page.goto(BASE + "/foundry");
-    const stage = page.locator(".fo-stage");
-    await expect(stage).toBeVisible();
-    // Four slots, the cap, every one busy; Rivet on her own hoist; and the rest on one chip.
-    const slots = stage.locator(".fo-tag[data-slot][data-stage]:not(.is-rivet)");
-    await expect(slots).toHaveCount(4);
-    await expect(stage.locator(".fo-tag.is-rivet")).toContainText("#64");
-    await expect(stage.locator(".fo-more")).toContainText("+1 more in hand");
-    // The job with a pull request open and checks running says so.
-    await expect(stage.locator(".fo-tag", { hasText: "#61" }).locator(".fo-tag-s")).toHaveText("checks running");
-    // The 3D comes up (or its flat stand-in, without WebGL) and the tags settle.
-    await expect(stage).toHaveAttribute("data-gl", /on|off/, { timeout: 20_000 });
-    await page.waitForTimeout(1200);
+    const hall = page.getByRole("region", { name: "The factory hall" });
+    await expect(hall).toHaveAttribute("data-gl", /on|none/, { timeout: 30_000 });
+    await expect(hall.getByRole("heading", { level: 1 })).toHaveText("Six in the works");
+    const stations = hall.getByRole("navigation", { name: "Stations" });
+    await expect(stations.getByRole("button")).toHaveText([/^2\s*Asked/, /^0\s*Designing/, /^5\s*Building/, /^1\s*Checking/, /^1\s*Live/]);
+    await expect(hall.getByRole("button", { name: "Sign in for steps and usage" })).toBeVisible();
 
-    const tags = stage.locator(".fo-tag[data-slot]");
-    const labels = await tags.evaluateAll((els) =>
-      els.map((e) => {
-        const r = e.getBoundingClientRect();
-        return { x: r.x + 2, y: r.y + 2, width: r.width - 4, height: r.height - 4, text: e.textContent ?? "" };
-      }),
-    );
-    if (SHOTS) await stage.screenshot({ path: `${SHOTS}/furnace-${name}.png` });
-    for (let i = 0; i < labels.length; i++)
-      for (let j = i + 1; j < labels.length; j++) expect(meets(labels[i]!, labels[j]!), `"${labels[i]!.text}" overlaps "${labels[j]!.text}"`).toBe(false);
+    // The job with a pull request open and checks running is at Checking; its panel has GitHub's milestones and the link.
+    await stations.getByRole("button", { name: /Checking/ }).click();
+    const job = name === "phone" ? hall.locator(".fh-list > button") : hall.locator('.fh-tags [data-id="i61"]');
+    await expect(job).toContainText("The loom shows every job in flight");
+    await job.evaluate((b: HTMLElement) => b.click());
+    const panel = hall.getByRole("complementary");
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("The loom shows every job in flight");
+    await expect(panel.locator('.fh-steps [aria-current="step"]')).toBeVisible();
+    await expect(panel.getByRole("link", { name: "#90" })).toHaveAttribute("href", /pull\/90$/);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/hall-${name}-job.png` });
+    // The arrows step to the next job; Escape closes.
+    await page.keyboard.press("ArrowRight");
+    await expect(panel.getByRole("heading", { level: 2 })).not.toHaveText("The loom shows every job in flight");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
 
-    // A slot's tag opens its card: the Trail at Checks, the five checks running, its pull request; and closes again.
-    const tag = stage.locator(".fo-tag", { hasText: "#61" });
-    await tag.click();
-    const card = stage.locator(".fo-pop");
-    await expect(card.locator(".fo-steps .is-now")).toHaveText("Checks");
-    await expect(card.locator(".fo-checks5 li[data-s=run]")).toHaveCount(5);
-    await expect(card.getByRole("link", { name: "Pull request #90" })).toBeVisible();
-    if (SHOTS) await stage.screenshot({ path: `${SHOTS}/furnace-${name}-open.png` });
-    await card.getByRole("button", { name: "Close" }).click();
-    await expect(stage.locator(".fo-pop.is-pinned")).toHaveCount(0);
+    await hall.getByRole("button", { name: "Everything shipped" }).click();
+    await expect(panel.locator(".cl-entry")).toContainText("Room tour tag colours for the tenth room");
+    await panel.getByRole("button", { name: "Close" }).click();
+    await hall.getByRole("button", { name: "Suggest an idea" }).click();
+    await expect(panel.getByRole("textbox", { name: "Your idea" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /A lantern walk through the Archive/ })).toBeVisible();
+    await panel.getByRole("button", { name: "Close" }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   });
 }
+
+test("signed in, a thread's own steps, model and usage show on its job, and the day plays again", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stub(page, true);
+  await page.goto(BASE + "/foundry");
+  const hall = page.getByRole("region", { name: "The factory hall" });
+  await expect(hall).toHaveAttribute("data-gl", /on|none/, { timeout: 30_000 });
+  // A thread with no issue yet is being designed; the one that waits is said first.
+  await expect(hall.getByRole("button", { name: /1\s*Designing/ })).toBeVisible();
+  await hall.locator(".fh-needs").click();
+  const panel = hall.getByRole("complementary");
+  await expect(panel.locator(".fh-lead")).toHaveText(/pick|Waiting for you/);
+  await hall.locator('.fh-tags [data-id="i62"]').evaluate((b: HTMLElement) => b.click());
+  await expect(panel.locator(".fh-two")).toContainText("1/3");
+  await expect(panel.locator(".fh-two")).toContainText("$12");
+  await expect(panel).toContainText("Opus 5.6");
+  await expect(panel.getByRole("link", { name: "Open its thread" })).toHaveAttribute("href", "https://claude.ai/code/session_threadAAAA1");
+  await panel.getByRole("button", { name: "Close" }).click();
+
+  await hall.getByRole("button", { name: /used by these jobs/ }).click();
+  await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Usage");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await hall.getByRole("button", { name: "Replay the day" }).click();
+  await expect(hall.getByRole("slider", { name: "Time" })).toBeVisible();
+  await hall.getByRole("button", { name: "Back to now" }).click();
+  await expect(hall.getByRole("slider", { name: "Time" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

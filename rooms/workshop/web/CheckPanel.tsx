@@ -3,10 +3,11 @@ import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { bestTurn, boxOf, findings, gramsOf, looseEdges, measure, QUARTER, setDown, sizeText, stlOf, times, UPRIGHT, type Finding, type Mat3, type Measure } from "./check.ts";
 import { MODEL_FILES, ModelError, readModel } from "./readModel.ts";
 import type { CheckedModel } from "./benchScene.ts";
+import type { Make, Sizes } from "./make.ts";
 import type { PrinterModel, Spool } from "./bench.ts";
 import { enough, spoolName } from "./words.ts";
 
-/** Drop a file, see it at its true size on his plate, and hear what would go wrong (#1366). It stays in the browser. */
+/** Drop a file, or make a simple thing to size; see it as big as it is on his plate, and hear what would go wrong (#1366). It all stays in the browser. */
 
 export interface Opened {
   name: string;
@@ -29,6 +30,7 @@ export function useChecked(printer: PrinterModel) {
   const [stood, setStood] = useState<Stood | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<{ make: Make; sizes: Sizes } | null>(null);
   const loose = useMemo(() => (open ? looseEdges(open.soup) : null), [open]);
 
   useEffect(() => {
@@ -54,19 +56,29 @@ export function useChecked(printer: PrinterModel) {
       const got = await readModel(file);
       setTurn(UPRIGHT);
       setScale(1);
+      setMade(null);
       setOpen(got);
     } catch (e) {
       setBusy(false);
       setError(e instanceof ModelError ? e.message : "That file couldn't be read.");
     }
   };
+  const make = (m: Make, sizes: Sizes) => {
+    if (made?.make !== m) setTurn(UPRIGHT);
+    setScale(1);
+    setError(null);
+    setMade({ make: m, sizes });
+    setOpen({ name: m.name, soup: m.build(sizes) });
+  };
   return {
+    made,
+    make,
     stood,
     busy,
     error,
     scale,
     take,
-    clear: () => (setOpen(null), setError(null)),
+    clear: () => (setOpen(null), setMade(null), setError(null)),
     turnBy: (axis: "x" | "y" | "z") => setTurn((t) => times(QUARTER[axis], t)),
     best: () => open && (setBusy(true), void yieldNow().then(() => (setTurn((t) => bestTurn(open.soup, t)), setBusy(false)))),
     setScale,
@@ -80,13 +92,26 @@ export function useChecked(printer: PrinterModel) {
 }
 export type Checker = ReturnType<typeof useChecked>;
 
+/** The simple things, loaded when the panel is: they are built with three's own triangles. */
+function useMakes() {
+  const [m, setM] = useState<typeof import("./make.ts") | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void import("./make.ts").then((q) => !gone && setM(q), () => undefined);
+    return () => {
+      gone = true;
+    };
+  }, []);
+  return m;
+}
+
 const slug = (s: string) => s.replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-") || "model";
 
 export function CheckPanel({ c, printer, spools, signedIn, onAdd }: { c: Checker; printer: PrinterModel; spools: Spool[]; signedIn: boolean; onAdd: (title: string, grams: number) => Promise<boolean> }): ReactNode {
   const file = useRef<HTMLInputElement>(null);
   const [type, setType] = useState("PLA");
   const [added, setAdded] = useState<string | null>(null);
-  const s = c.stood;
+  const s = c.stood, kit = useMakes(), made = c.made;
   useEffect(() => setAdded(null), [s?.name]);
   const input = (
     <input
@@ -116,6 +141,18 @@ export function CheckPanel({ c, printer, spools, signedIn, onAdd }: { c: Checker
           </p>
         )}
         <p className="ws-small">The file stays on this device.</p>
+        {kit && (
+          <>
+            <h3>Or make one to size</h3>
+            <div className="ws-acts" role="group" aria-label="Make one to size">
+              {kit.MAKES.map((m) => (
+                <button key={m.id} type="button" className="ws-chip" onClick={() => c.make(m, kit.startOf(m))}>
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </>
     );
   }
@@ -133,6 +170,34 @@ export function CheckPanel({ c, printer, spools, signedIn, onAdd }: { c: Checker
       <p className="ws-over">{s.name}</p>
       <h2>{grave ? "Not ready yet" : notes ? "Printable, with care" : "Ready to slice"}</h2>
       <p>{sizeText([w, d, h])}</p>
+      {made && kit && (
+        <>
+          <div className="ws-sizes" role="group" aria-label={`${made.make.name} sizes`}>
+            {made.make.fields.map((q) => (
+              <label key={q.id} className="ws-num">
+                <span>{q.name}</span>
+                <input
+                  key={`${made.make.id}${made.sizes[q.id]}`}
+                  type="number"
+                  inputMode="decimal"
+                  min={q.min}
+                  max={q.max}
+                  step="any"
+                  defaultValue={made.sizes[q.id]}
+                  onBlur={(e) => {
+                    const v = kit.sizeFor(q, e.target.value.trim() ? Number(e.target.value) : Number.NaN);
+                    e.target.value = String(v);
+                    if (v !== made.sizes[q.id]) c.make(made.make, { ...made.sizes, [q.id]: v });
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                />
+                <span>{q.unit}</span>
+              </label>
+            ))}
+          </div>
+          <p className="ws-small">{made.make.note}</p>
+        </>
+      )}
       <ul className="ws-finds">
         {s.findings.map((f) => (
           <li key={f.id} data-tone={f.ok ? "ok" : f.grave ? "bad" : "warn"}>
@@ -163,7 +228,8 @@ export function CheckPanel({ c, printer, spools, signedIn, onAdd }: { c: Checker
         </button>
       </div>
 
-      <h3>Size</h3>
+      {!made && <h3>Size</h3>}
+      {!made && (
       <div className="ws-acts">
         <label className="ws-num">
           Height
@@ -198,6 +264,7 @@ export function CheckPanel({ c, printer, spools, signedIn, onAdd }: { c: Checker
           </button>
         )}
       </div>
+      )}
 
       <h3>Filament</h3>
       <div className="ws-acts" role="group" aria-label="Filament type">

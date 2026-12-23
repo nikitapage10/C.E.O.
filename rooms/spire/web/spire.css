@@ -361,6 +361,7 @@
 }
 @media (max-width: 760px) {
   .desk .sp-hall {
+    --sp-strip: 0px;
     height: calc(100svh - var(--ph-top) - var(--ph-bot));
     min-height: 480px;
     margin-bottom: 0;
@@ -370,25 +371,6 @@
     width: auto;
     max-height: 54%;
     padding: 18px 18px 20px;
-  }
-  .desk .sp-hall .sp-views {
-    inset: auto 0 0;
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    padding: 0;
-    background: #0f0d0c;
-  }
-  .desk .sp-hall .sp-views button {
-    min-width: 0;
-    padding: 0 4px;
-    font-size: 12.5px;
-    letter-spacing: 0;
-    line-height: 1.15;
-    white-space: normal;
-  }
-  .desk .sp-hall .sp-views button::after {
-    top: 0;
-    bottom: auto;
   }
   .desk .sp-panel h2 {
     font-size: 24px;

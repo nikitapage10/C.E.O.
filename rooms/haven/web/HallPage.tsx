@@ -61,7 +61,7 @@ export function HallPage({ devices, connected, room, plan }: { devices: DeviceRe
   const insets = useCallback((): FloorInsets => {
     const r = root.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect();
     if (!r || !p) return { top: 0, right: 0, bottom: 0, left: 0 };
-    return p.width < r.width * 0.7 ? { top: 18, right: r.right - p.left, bottom: 18, left: 12 } : { top: 6, right: 4, bottom: 6, left: 4 };
+    return p.width < r.width * 0.7 ? { top: 18, right: r.right - p.left, bottom: 18, left: 12 } : { top: 6, right: 4, bottom: 56, left: 4 };
   }, []);
   useEffect(() => {
     let gone = false, ro: ResizeObserver | null = null;

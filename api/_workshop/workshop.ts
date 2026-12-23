@@ -163,7 +163,10 @@ export async function runBench(deps: BenchDeps, ping: (t: PingText) => Promise<n
   if (read) bench = await readAccount(deps);
   if (bench.tell) {
     let tell: Bench["tell"] = null;
-    await deps.store.update((b) => ((tell = b.tell) ? { ...b, tell: null } : null));
+    await deps.store.update((b) => {
+      tell = b.tell;
+      return tell ? { ...b, tell: null } : null;
+    });
     if (tell) await ping({ title: "The Workshop", body: TELLS[tell], url: "/workshop" }).catch(() => 0);
   }
   return bench.account.state === "expired" ? "expired" : bench.account.state === "failing" ? "failing" : read ? "read" : "idle";
@@ -196,7 +199,10 @@ export async function addJob(store: BenchStore, title: string, now: number): Pro
   const job = readJob({ title });
   if (!job?.title) return null;
   let ok = false;
-  await store.update((b) => ((ok = b.jobs.length < JOBS_MAX) ? { ...b, jobs: [newJob(job, now), ...b.jobs] } : null));
+  await store.update((b) => {
+    ok = b.jobs.length < JOBS_MAX;
+    return ok ? { ...b, jobs: [newJob(job, now), ...b.jobs] } : null;
+  });
   return ok ? job.title : null;
 }
 

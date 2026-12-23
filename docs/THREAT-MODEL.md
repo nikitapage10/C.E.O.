@@ -215,6 +215,14 @@ The package shelf (#1353) holds pickup codes, which open a locker for whoever ha
 subjects count, every field is matched by a narrow pattern, and no model reads it. The parcel account's login is sealed in the
 home vault, sent only to the vendor's own host, used for reads only, and forgotten at the first refusal.
 
+The Workshop's bench (#1366) is `workshop/bench.json`, sealed whole with AES-256-GCM and served only by `/api/workshop`
+in a passkey session: what the printer is doing, the filament, past prints, and Nikita's list. The link to Bambu Lab is
+made with a code emailed to him, never a password; the token it buys sits in the sealed device vault with the printer's
+serial, and neither is ever in an answer, a log line or a ping. The server only reads: the one message it sends the
+printer asks for its state, and there is no route that starts, pauses or stops a print. Everything Bambu Lab answers is
+untrusted and read field by field (`api/_workshop/shape.ts`), and covers are fetched only from its own hosts and checked
+to be pictures. A model dropped on the check plate is read in the browser and never uploaded.
+
 Skippy sees what Nikita is looking at (#1027) in two steps. Every message to Skippy, from the Desk chat, a room's mic
 or the start of a Talk call, carries a small description of the screen (`useScreenContext`,
 `packages/engine/src/web/screenFacts.ts`): the room, the tab, the open item, its stage and a few fields, about 2 KB at

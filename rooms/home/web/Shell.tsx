@@ -12,8 +12,9 @@ import { Icon, type IconName } from "./icons.tsx";
 import { useListsSync } from "./lists.ts";
 import { AREAS, AREA_IDS, colorOf, type Area } from "./model.ts";
 import { css, Go } from "./parts.tsx";
-import { hush, open, pathOf, useSaid, useUi, type PageId } from "./ui.ts";
+import { hush, open, pathOf, pick, useSaid, useUi, type PageId } from "./ui.ts";
 import "./home.css";
+import "./phone.css";
 
 /** What every page of Home stands in: the rail at the left on a computer, quick add, and the line that says what was done. */
 
@@ -40,7 +41,7 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
   const auth = useDeskAuth((s) => s.auth.status);
   const phone = useIsPhone();
   const area = useUi((s) => s.area);
-  const [adding, setAdding] = useState(false);
+  const adding = useUi((s) => s.quick);
   useRoomReady(status !== "idle");
   const shown = useRoomShown();
   useEffect(() => {
@@ -48,7 +49,7 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
-        setAdding(true);
+        pick({ quick: true });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -62,7 +63,7 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
         <div className="net" aria-hidden="true" />
         {!phone && (
           <aside className="hm-rail gl" aria-label="Home">
-            <button type="button" className="qa" onClick={() => setAdding(true)} disabled={out}>
+            <button type="button" className="qa" onClick={() => pick({ quick: true })} disabled={out}>
               <i>
                 <Icon n="plus" />
               </i>
@@ -105,12 +106,12 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
             </>
           )}
         </div>
-        {phone && !out && (page === "home" || page === "todos" || page === "calendar") && (
-          <button type="button" className="qaf" aria-label="Quick add" onClick={() => setAdding(true)}>
+        {phone && !out && page === "calendar" && (
+          <button type="button" className="qaf" aria-label="Quick add" onClick={() => pick({ quick: true })}>
             <Icon n="plus" />
           </button>
         )}
-        {adding && <QuickAdd onClose={() => setAdding(false)} />}
+        {adding && <QuickAdd onClose={() => pick({ quick: false })} />}
         <Said unsaved={unsaved} />
       </div>
     </HomeContext.Provider>

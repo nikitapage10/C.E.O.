@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
+import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useMailWaiting } from "@ceo/desk/home/around.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
 import { freeOf, googleNote, useGoogleCalendar, type Ev } from "./calendar.ts";
@@ -7,6 +8,7 @@ import { addLine, finish, isPlaced, logHabit, place, setTask, tapHabit, useHome,
 import { put } from "./homeStore.ts";
 import { Icon, type IconName } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, FOLDERS, goalPct, goalsOf, isDone, logged, meantFor, nextStep, packedOf, paceOf, sortTasks, sourceOf, spentOf, streakOf, tripDates, type Goal, type Habit, type Paper, type Task } from "./model.ts";
+import { PhoneDay, PhoneWater } from "./phone.tsx";
 import { AddLine, Card, css, Go, GoBtn, Head, Ring, Step, Stp, TagHead } from "./parts.tsx";
 import { addDays, clock, dateOf, DAYS, DAYS_LONG, daysTo, dayWord, lengthLong, lengthWord, mondayOf, MONTHS, weekday } from "./time.ts";
 import { open, pathOf } from "./ui.ts";
@@ -45,7 +47,10 @@ export function TodoPanel({ cls }: { cls: string }) {
   const lead = now[0] ?? eve[0];
   const next = h.cal.day(h.today).find((e) => e.a > h.hour);
   const fits = lead && next && lead.m / 60 <= next.a - h.hour && next.a - h.hour < 3;
-  const many = now.length > 6;
+  const phone = useIsPhone();
+  // On a phone, the one to do first and a few more: the rest are a tap away.
+  const top = phone ? 3 : 6, evening = phone ? 2 : 4, days = phone ? Math.max(0, 3 - now.length - eve.length) : 4;
+  const many = now.length > top;
   return (
     <Card k="todo" cls={`${cls} td`}>
       <Head t="To do">
@@ -77,16 +82,16 @@ export function TodoPanel({ cls }: { cls: string }) {
       ) : (
         <p className="mu clr">{h.done.length ? "Clear for today." : "Nothing on your list."}</p>
       )}
-      {now.filter((t) => t !== lead).slice(0, 6).map((t) => (
+      {now.filter((t) => t !== lead).slice(0, top).map((t) => (
         <TaskRow key={t.id} t={t} />
       ))}
-      {many && <GoBtn on={() => open("todos")}>{now.length - 7 > 0 ? `${now.length - 7} more` : "All of them"}</GoBtn>}
+      {many && <GoBtn on={() => open("todos")}>{now.length - top > 1 ? `${now.length - top - 1} more` : "All of them"}</GoBtn>}
       {eve.some((t) => t !== lead) && <h6>This evening</h6>}
-      {eve.filter((t) => t !== lead).slice(0, 4).map((t) => (
+      {eve.filter((t) => t !== lead).slice(0, evening).map((t) => (
         <TaskRow key={t.id} t={t} />
       ))}
-      {week.length > 0 && <h6>Later this week</h6>}
-      {week.slice(0, 4).map((t) => (
+      {week.length > 0 && days > 0 && <h6>Later this week</h6>}
+      {week.slice(0, days).map((t) => (
         <TaskRow key={t.id} t={t} />
       ))}
       <AddLine hint="Add a to-do" label="Add a to-do" on={(v) => addLine(h, v)} />
@@ -121,6 +126,8 @@ export function DayPanel({ cls }: { cls: string }) {
       from = f[0] + Math.max(0.6, taskLength(t)) + 0.25;
     }
   }
+  const phone = useIsPhone();
+  if (phone) return <PhoneDay cls={cls} start={start} offers={ghosts} />;
   const next = h.cal.day(start).find((e) => !live || e.a > h.hour);
   const block = (e: Ev, big: boolean) => (
     <button key={e.id} type="button" className={`ev2 ${e.c === "busy" ? "w" : ""} ${e.b - e.a < 1 ? "sm" : ""}`} style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)` })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
@@ -196,6 +203,23 @@ export function DayPanel({ cls }: { cls: string }) {
   );
 }
 
+/** The first day: Home has no goals or habits of his yet, so one slim row offers to start them. */
+export function StartRow() {
+  return (
+    <section className="c gl s12 str1" aria-label="Start with">
+      <h2>Start with</h2>
+      <div>
+        {([["goals", "A goal", "goal"], ["habits", "A habit", "leaf"], ["trips", "A trip", "trip"]] as const).map(([to, t, i]) => (
+          <button key={to} type="button" className="bt q" onClick={() => open(to)}>
+            <Icon n={i} />
+            {t}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function HabitStrip({ cls }: { cls: string }) {
   const h = useHome();
   const due = h.habits.filter((x) => meantFor(x, h.today) || isDone(h.items, x, h.today));
@@ -232,8 +256,9 @@ const arcOf = (i: number, n: number) => {
 };
 export function WaterPanel({ cls }: { cls: string }) {
   const h = useHome();
-  const w = waterHabit(h.habits);
+  const w = waterHabit(h.habits), phone = useIsPhone();
   if (!w) return null;
+  if (phone) return <PhoneWater cls={cls} w={w} />;
   const v = logged(h.items, w, h.today), n = Math.min(16, Math.max(2, Math.round(w.m)));
   const set = (to: number) => logHabit(w, h.today, to);
   return (

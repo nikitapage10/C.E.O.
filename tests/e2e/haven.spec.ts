@@ -432,6 +432,8 @@ test("the Gym is Monkey Bars, its own page: by its button and by its old address
 });
 
 test("signed in: the plinth's Climate dial opens the control and turns the set point (#680)", async ({ page }) => {
+  // Still, and past the loader: the held change lasts three seconds, which this renderer's opening frames can outlast.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
   const now = Date.now();
   const thermo = { id: "a00000000009", vendor: "nest", kind: "thermostat", model: "Test thermostat", place: "", online: true, state: "heating", alerts: [], tempF: 68, humidity: 41, mode: "heat", modes: ["heat", "cool", "heatcool", "off"], eco: false, hvac: "heating", heatF: 70, coolF: null };
@@ -447,6 +449,7 @@ test("signed in: the plinth's Climate dial opens the control and turns the set p
     return r.fulfill({ json: { ok: true, say: "Set." } });
   });
   await page.goto(`${BASE}/haven`);
+  await expect(page.locator(".room-loader")).toHaveCount(0, { timeout: 20_000 });
   const strip = page.getByRole("complementary", { name: "House-wide" });
   // A down device says so in ember.
   await expect(strip.locator('[data-gauge="petlibro"]')).toHaveAttribute("data-tone", "down");

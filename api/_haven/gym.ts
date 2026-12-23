@@ -1,5 +1,5 @@
 /**
- * The Haven Gym's workout plan and log (#660): one JSON file in the private blob store (`haven/gym.json`), next to the
+ * The Haven Gym's first plan and log (#660), kept for Hey Skippy and the counts now that Monkey Bars is the Gym: one JSON file in the private blob store (`haven/gym.json`), next to the
  * Kitchen list and the floor plan. Read in full only in a Desk passkey session (GET /api/haven?view=gym); anyone else
  * gets the counts (`gymCounts`: sessions a week, sessions done this week), never an exercise or a time.
  *
@@ -19,11 +19,13 @@ import { randomBytes } from "node:crypto";
 import type { BlobBackend } from "../_blob.js";
 import { atWall, wall } from "../_today/parse.js";
 import { readJson, updateJson } from "./json.js";
-import { DEFAULT_GYM_PLAN, readGymPlan, type GymCounts, type GymPlan, type GymSession } from "./gymShape.js";
+import { DEFAULT_GYM_PLAN, gymText, readGymPlan, type GymCounts, type GymPlan, type GymSession } from "./gymShape.js";
 
 export * from "./gymShape.js";
 
 export const GYM_PATH = "haven/gym.json";
+/** What Monkey Bars keeps (api/_haven/train.ts). */
+export const KEEP_PATH = "haven/bars/keep.json";
 export const LOG_MAX = 400;
 export const LOG_KEEP_WEEKS = 26;
 /** How many weeks the Gym's history strip shows. */
@@ -54,6 +56,8 @@ export interface GymView {
   week: { start: string; done: GymLogEntry[] };
   /** Sessions done in each of the last HISTORY_WEEKS weeks, oldest first; the last is this week. */
   weeks: number[];
+  /** Monkey Bars' program and the days a workout was finished in it this week. */
+  bars: { brief: GymBrief | null; done: string[] };
 }
 
 /** The Monday 00:00 (Mountain) that starts the week `now` is in. */
@@ -85,23 +89,59 @@ async function load(blob: BlobBackend): Promise<GymFile> {
 
 /** The plan, its log this week and the weeks before: the passkey view. */
 export async function gymView(blob: BlobBackend, now: number): Promise<GymView> {
-  const f = await load(blob);
+  const [f, bars] = await Promise.all([load(blob), readBars(blob)]);
   const { plan, isDefault } = planOf(f);
   const log = logOf(f.log);
   const start = weekStart(now);
   const weeks: number[] = [];
   for (let i = HISTORY_WEEKS - 1; i >= 0; i--) {
     const from = start - i * WEEK;
-    weeks.push(log.filter((e) => Date.parse(e.at) >= from && Date.parse(e.at) < from + WEEK).length);
+    weeks.push(log.filter((e) => Date.parse(e.at) >= from && Date.parse(e.at) < from + WEEK).length + bars.done.filter((d) => dayAt(d) >= from && dayAt(d) < from + WEEK).length);
   }
-  return { plan, isDefault, week: { start: new Date(start).toISOString(), done: log.filter((e) => Date.parse(e.at) >= start) }, weeks };
+  return { plan, isDefault, week: { start: new Date(start).toISOString(), done: log.filter((e) => Date.parse(e.at) >= start) }, weeks, bars: { brief: bars.brief, done: bars.done.filter((d) => dayAt(d) >= start) } };
 }
 
-/** The public face: sessions a week and sessions done this week. Never an exercise. */
+/** The public face: sessions a week and sessions done this week, Monkey Bars' own counted in. Never an exercise. */
 export async function gymCounts(blob: BlobBackend, now: number): Promise<GymCounts> {
-  const f = await load(blob);
+  const [f, bars] = await Promise.all([load(blob), readBars(blob)]);
   const start = weekStart(now);
-  return { perWeek: planOf(f).plan.sessions.length, doneThisWeek: logOf(f.log).filter((e) => Date.parse(e.at) >= start).length };
+  return { perWeek: bars.brief?.w ?? planOf(f).plan.sessions.length, doneThisWeek: logOf(f.log).filter((e) => Date.parse(e.at) >= start).length + bars.done.filter((d) => dayAt(d) >= start).length };
+}
+
+/* ── Monkey Bars (api/_haven/train.ts), the Gym since #1384: its log and its program count here too ── */
+
+/** The program he's on, as the page last wrote it down: its name, times a week, minutes and the days still to come. */
+export interface GymBrief {
+  n: string;
+  w: number;
+  min: number;
+  days: string[];
+}
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Midnight (Mountain) of an ISO day. */
+const dayAt = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return atWall(y, m, d, 0, 0);
+};
+
+export async function readBars(blob: BlobBackend): Promise<{ brief: GymBrief | null; done: string[] }> {
+  const keep = await readJson<Record<string, unknown>>(blob, KEEP_PATH, {});
+  const days = keep?.days && typeof keep.days === "object" ? Object.keys(keep.days).filter((d) => ISO_DAY.test(d)) : [];
+  const b = keep?.brief as Partial<GymBrief> | undefined;
+  const brief = b && typeof b === "object" && typeof b.n === "string" && Number.isInteger(b.w) && Number.isInteger(b.min) && Array.isArray(b.days) ? { n: gymText(b.n, 40), w: Math.max(1, Math.min(7, b.w!)), min: b.min!, days: b.days.filter((d): d is string => typeof d === "string" && ISO_DAY.test(d)).slice(0, 31) } : null;
+  return { brief, done: days.sort() };
+}
+
+/** What Monkey Bars takes over from the old Gym page: its plan and every session logged in it. */
+export async function gymForBars(blob: BlobBackend): Promise<{ plan: GymPlan; log: Array<{ d: string; n: string }> }> {
+  const f = await load(blob);
+  const { plan } = planOf(f);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const log = logOf(f.log).map((e) => {
+    const w = wall(Date.parse(e.at));
+    return { d: `${w.y}-${two(w.mo)}-${two(w.d)}`, n: plan.sessions.find((s) => s.id === e.session)?.name ?? `Day ${e.session.toUpperCase()}` };
+  });
+  return { plan, log };
 }
 
 /* ── The seam: the one function that changes the plan (#646's tool registry calls it) ── */

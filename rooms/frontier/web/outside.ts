@@ -89,7 +89,10 @@ export function weatherAt(lat: number, lng: number): Promise<Weather | null> {
 
 export interface Drive {
   km: number;
+  /** Minutes on empty streets, with lights and parking. */
   min?: number;
+  /** How many times longer the streets take right now, when live traffic can tell. */
+  times?: number;
   path?: Point[];
   /** Too far to drive in one go: only the straight distance. */
   far?: boolean;

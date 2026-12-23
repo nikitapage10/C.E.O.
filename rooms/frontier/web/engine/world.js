@@ -299,7 +299,6 @@ export async function createWorld(el, opts) {
       if (o.off) continue;
       const s = (z > SHOW ? o.p.up * TALL * ppm * lift : 0) + (z > 11 ? 20 : 8),
         q = map.project([o.p.lng, o.p.lat]);
-      if (Math.abs(s - o.s) > 0.6) o.e.style.setProperty("--s", (o.s = s).toFixed(0) + "px");
       // one place on top of another, from far out: only the first is drawn
       const under = o.p.id !== open && dots.some((d) => Math.abs(d[0] - q.x) < 9 && Math.abs(d[1] - q.y) < 9);
       if (under !== o.under) {
@@ -308,10 +307,16 @@ export async function createWorld(el, opts) {
       }
       if (under) continue;
       dots.push([q.x, q.y]);
-      const b = [q.x - o.w / 2 - 4, q.y - s - 56, q.x + o.w / 2 + 4, q.y - s - 4],
-        hit = used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]),
+      // a name with another in its way stands a step taller, twice at most, before it gives up its place
+      const box = (up) => [q.x - o.w / 2 - 4, q.y - s - up - o.h - 4, q.x + o.w / 2 + 4, q.y - s - up],
+        clear = (b) => !used.some((u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]),
+        up = [0, 38, 76].find((x) => clear(box(x))),
+        hit = up === undefined,
+        tall = s + (up || 0),
+        b = box(up || 0),
         lo = o.p.id !== open && (hit || (open !== null && o.p !== ctx.home));
       if (lo !== o.lo) o.e.classList.toggle("fr-lo", (o.lo = lo));
+      if (Math.abs(tall - o.s) > 0.6) o.e.style.setProperty("--s", (o.s = tall).toFixed(0) + "px");
       if (!lo) used.push(b);
     }
   }
@@ -342,11 +347,17 @@ export async function createWorld(el, opts) {
       o.e.classList.toggle("fr-sel", p.id === open);
       o.off = !!hide && p !== ctx.home && p.id !== open && !hide.has(p.id);
       o.e.style.display = o.off ? "none" : "";
-      o.w = s.offsetWidth || 120;
+      // a name that gave up its place has no size until it is shown again
+      o.e.classList.remove("fr-lo");
+      o.lo = false;
+      o.w = s.offsetWidth || o.w || 120;
+      o.h = s.offsetHeight || o.h || 30;
     }
     order = [...pins.values()].sort((a, b) => rank(a) - rank(b));
     tidy();
   }
+
+  document.fonts?.ready.then(() => gone || marks());
 
   /* light running along the far lines: from home out to his trips and places */
   let arcs = [];

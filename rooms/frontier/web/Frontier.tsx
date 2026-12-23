@@ -338,8 +338,12 @@ export function Frontier() {
     const got = await drive(point(a), point(to)).catch(() => null);
     setWay((cur) => (cur === next ? { ...next, got } : cur));
     if (!world.current) return;
-    if (got?.path) world.current.route(got.path, next.color);
-    else if (got?.far) world.current.route((await import("./engine/world.js")).arc(point(a), point(to)), next.color, true);
+    if (got?.path) {
+      world.current.route(got.path, next.color);
+      // the way is drawn at once; what traffic adds follows when it is known
+      const times = await import("./engine/delay.js").then((d) => d.slowed(got.path!)).catch(() => null);
+      if (times !== null) setWay((cur) => (cur?.got === got ? { ...cur, got: { ...got, times } } : cur));
+    } else if (got?.far) world.current.route((await import("./engine/world.js")).arc(point(a), point(to)), next.color, true);
   };
   const dive = () => {
     if (!home) return;

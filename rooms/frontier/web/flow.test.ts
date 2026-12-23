@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error the engine is plain JavaScript
 import { jams } from "./engine/flow.js";
+import { delay, squares } from "./engine/delay.js";
 
 /** A square in TomTom's shape: a "Traffic flow" layer of lines, with doubles, words and true/false. */
 const v = (n: number): number[] => (n < 128 ? [n] : [(n % 128) + 128, ...v(Math.floor(n / 128))]);
@@ -43,4 +44,15 @@ describe("live traffic on the map", () => {
     expect(of({ road_closure: true })).toMatchObject({ n: 1, road: new Float32Array(0) });
   });
   it("takes an empty square", () => expect((jams(new ArrayBuffer(0), { y: 1, small: true }) as { n: number }).n).toBe(0));
+
+  it("knows what traffic adds to a drive, and only going the same way", () => {
+    const n = 2 ** 13, X = 1707, Y = 3107;
+    const at = (x: number, y: number): [number, number] => [((X + x / 4096) / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * (Y + y / 4096)) / n))) * 180) / Math.PI];
+    const there = [at(150, 100), at(350, 100)], back = [...there].reverse();
+    expect(squares(there)).toEqual({ z: 13, ids: [`${X}/${Y}`] });
+    const tell = (p: P, way: Array<[number, number]>) => delay(way, 13, [[`${X}/${Y}`, square([{ p: { traffic_level: 0.5, road_type: "Major road", ...p }, line }])]]);
+    expect(tell({ traffic_road_coverage: "one_side" }, there).times).toBeCloseTo(2);
+    expect(tell({ traffic_road_coverage: "one_side" }, back)).toEqual({ times: 1, known: 0 });
+    expect(tell({ traffic_road_coverage: "full" }, back).times).toBeCloseTo(2);
+  });
 });

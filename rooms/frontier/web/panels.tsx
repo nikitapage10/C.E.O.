@@ -175,6 +175,8 @@ interface WayProps {
 function WayWords({ way, ride, onRide, onStop, onClear }: WayProps) {
   if (!way) return null;
   const g = way.got;
+  const empty = Math.max(1, Math.round((g && g !== "wait" && g.min) || 0));
+  const now = Math.max(empty, Math.round(empty * ((g && g !== "wait" && g.times) || 1)));
   return (
     <div className="fr-way" role="status">
       {g === "wait" ? (
@@ -185,7 +187,7 @@ function WayWords({ way, ride, onRide, onStop, onClear }: WayProps) {
         <p><b>{miles(g.km)}</b> from {way.from}, in a straight line. Too far for a drive.</p>
       ) : (
         <>
-          <p><b>{minutes(Math.max(1, Math.round(g.min ?? 0)))}</b> and {miles(g.km)} from {way.from}. An estimate, without traffic.</p>
+          <p><b>{minutes(now)}</b> and {miles(g.km)} from {way.from}. {g.times === undefined ? "An estimate, without traffic." : now > empty ? `An estimate with live traffic, which adds ${minutes(now - empty)}.` : "An estimate, and the streets are clear right now."}</p>
           <button type="button" className="fr-b" onClick={ride === null ? onRide : onStop}>{ride === null ? "Ride along" : "Stop the ride"}</button>
         </>
       )}

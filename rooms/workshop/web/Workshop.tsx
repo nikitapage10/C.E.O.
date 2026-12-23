@@ -13,10 +13,10 @@ import { grownOf, screenOf, spoolName, STATE_WORDS } from "./words.ts";
 import "./workshop.css";
 
 /**
- * The Workshop (#1366): Nikita's 3D printing, as one workbench in 3D (benchScene.ts) with his P2S in the middle. Five
- * places along it, the way a print goes: what to print, checking a model, the printer, the filament, the finished
- * prints. The strip at the foot walks between them, or a tap on the thing itself; the words for the one in view stand
- * beside it. On a phone the Desk's own bar opens the five instead (roomViews.ts). Checking a model needs no sign-in and keeps the file here; the rest is his passkey's.
+ * The Workshop (#1366): Nikita's 3D printing, in 3D in the office where his P2S stands (benchScene.ts). Five places in
+ * it, the way a print goes: what to print, checking a model, the printer, the filament, the finished prints. The strip at the foot walks
+ * between them, or a tap on the thing itself; the words for the one in view stand beside it. On a phone the Desk's own
+ * bar opens the five instead (roomViews.ts). Checking a model needs no sign-in and keeps the file here; the rest is his passkey's.
  */
 
 const STOPS: { id: Station; name: string }[] = [

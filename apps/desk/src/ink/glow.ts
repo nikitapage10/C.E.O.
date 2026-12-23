@@ -5,12 +5,11 @@
  * markup or CSS changes and React never sees the extra elements. A panel opts in by its selector in PANELS.
  */
 
-/** Console panels that get the edge light, by room. The Haven's plate is its one piece. */
+/** Console panels that get the edge light, by room. */
 export const PANELS = [
   ".xc-sheet", // Exchange: the open view
   ".wt-sheet", // Archive: the open sheet
   ".gd-sheet", // Green: the open view
-  ".hv-plate", // Haven: the side plate
   ".fo-bn-row", // Foundry: what is being built now
   ".fl-panel", // any page on the flow kit
   ".hm .pg:not([data-edit]) .c:not(.hm-hero)", // Home: its panels

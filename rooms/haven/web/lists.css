@@ -1,14 +1,7 @@
 /*
- * Lists in the Haven (#735): a folded panel on the left of the house, glass over the night, one folding section per
- * list. Scoped to the room; reads the Haven's own tokens.
+ * Lists in the Haven (#735): one folding section per list, in the panel that opens beside the house-wide console
+ * (controls.css places it), and the lights' own controls. Scoped to the room; reads the Haven's own tokens.
  */
-[data-room="haven"] .hv-lists{position:absolute;z-index:3;left:var(--fl-pad,16px);top:150px;width:272px;max-height:calc(100% - 330px);overflow:auto;border:1px solid var(--hv-line);border-radius:14px;background:var(--hv-glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-[data-room="haven"][data-open] .hv-lists{display:none}
-/* The engine makes every .fl-stage child position:relative (flow.css), which dropped the panel under the house, off the
-   screen (#844); it floats over the house, so it says so a step more specifically. */
-[data-room="haven"] .hv-stage.fl-stage>.hv-lists{position:absolute;z-index:3}
-/* Under the name, the summary and the room tabs, in the head's flow, so it never covers the summary (2026-11-05). */
-[data-room="haven"] .hv-head>.hv-lists{position:relative;left:auto;top:auto;margin-top:12px;max-height:calc(100svh - var(--hv-navh,62px) - 330px)}
 [data-room="haven"] .hv-lists-h,[data-room="haven"] .hv-ls-h{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 14px;border:0;background:none;color:var(--hv-ink);font-family:var(--hv-text);font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-align:left;cursor:pointer}
 [data-room="haven"] .hv-ls-h{font-size:14px;letter-spacing:0;text-transform:none;color:var(--hv-soft);border-top:1px solid var(--hv-line)}
 [data-room="haven"] .hv-lists-h span,[data-room="haven"] .hv-ls-h span{flex:1}
@@ -48,17 +41,11 @@
 [data-room="haven"] .hv-ls-counts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:4px 14px 12px;font-size:13px;color:var(--hv-mute)}
 [data-room="haven"] .hv-ls-counts b{margin-left:4px;font-weight:500;color:var(--hv-soft)}
 
-@media (max-width:860px){
-  [data-room="haven"] .hv-lists{position:relative;left:auto;top:auto;width:auto;max-height:none;margin:12px var(--fl-pad,16px) 0}
-  [data-room="haven"] .hv-stage.fl-stage>.hv-lists{position:relative}
-}
 @media (max-width:760px){
   [data-room="haven"] .hv-ls-l label,[data-room="haven"] .hv-ls-add input{font-size:16px}
 }
 
-/* The lights (#931): scenes, switches and the projector's power, under the lists in the head; the same glass. */
-[data-room="haven"] .hv-lights{position:relative;width:272px;margin-top:10px;padding:10px 12px 12px;border:1px solid var(--hv-line);border-radius:14px;background:var(--hv-glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);pointer-events:auto}
-[data-room="haven"][data-open] .hv-lights{display:none}
+/* The lights (#931): scenes, switches and the projector's power (the panel itself is controls.css). */
 [data-room="haven"] .hv-lt-h{margin:0 0 8px;font:500 13px var(--hv-text);letter-spacing:.06em;text-transform:uppercase;color:var(--hv-ink)}
 [data-room="haven"] .hv-lt-row,[data-room="haven"] .hv-lt-list{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;list-style:none}
 [data-room="haven"] .hv-lt-scene,[data-room="haven"] .hv-lt,[data-room="haven"] .hv-lt-pow{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border:1px solid var(--hv-line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--hv-soft);font:500 13px var(--hv-text);cursor:pointer}
@@ -78,9 +65,6 @@
 [data-room="haven"] .hv-bulb i{width:12px;height:12px;background:rgba(40,38,46,.9);border:1px solid rgba(var(--hv-gold),.6);box-shadow:none}
 [data-room="haven"] .hv-bulb[data-on="on"] i{background:rgb(var(--hv-gold));box-shadow:0 0 14px 3px rgba(var(--hv-gold),.75)}
 [data-room="haven"] .hv-bulb[data-on="unknown"] i,[data-room="haven"] .hv-bulb[data-on="offline"] i{background:transparent;border-style:dashed}
-@media (max-width:860px){
-  [data-room="haven"] .hv-lights{width:auto;margin:10px var(--fl-pad,16px) 0}
-}
 /* #974: the panel by vendor, each light's Colour and Place, the look controls, and the bulb in the light's own colour */
 [data-room="haven"] .hv-lt-sec{margin:0 0 6px}
 [data-room="haven"] .hv-lt-sh{margin:6px 0 6px;font:500 11px var(--hv-text);letter-spacing:.08em;text-transform:uppercase;color:var(--hv-mute)}

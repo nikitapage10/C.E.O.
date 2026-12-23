@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from "react";
-import { navigateTo, usePathname, type RoomRoute } from "../../world/src/route.ts";
+import { navigateTo, usePathname } from "../../world/src/route.ts";
 import { useHandedViews } from "@ceo/engine/web/roomViews.ts";
 import { sectionOf } from "@ceo/engine/web/sections.ts";
 import { sigilOf, sigilPath } from "@ceo/engine/sigils/roomSigils.ts";
-import { AccountMenu, KEY_ORDER, LatticeMark, pathOf, ROOM_TABS } from "./DeskNav.tsx";
+import { AccountMenu, KEY_ORDER, LatticeMark, pathOf } from "./DeskNav.tsx";
 import { link } from "./nav.ts";
 import { phoneShelf } from "./phoneShelf.ts";
-import { QuickRow } from "./quick/QuickRow.tsx";
 import { pageName, pageSections, type DeskPage } from "./roomPages.ts";
 import { HandsFreeLive } from "./roomvoice/RoomMic.tsx";
 import { TabFan, type FanItem } from "./TabFan.tsx";
@@ -18,14 +17,13 @@ import "./phonenav.css";
  * frame, not the desktop bar made small. At the top a slim fixed bar: the mark (to Home), the room you're in with
  * its tab, which opens the Rooms sheet, and the account and the Lattice on the right. At the bottom a fixed bar of the
  * pages used most, thumb height: Home, the Senate, Skippy in the middle (Nikita, 2026-12-23: "I like the middle"; the bottom
- * right is a computer's), the Haven, and Rooms (or the room you're in, when it's another), which opens every page and the
- * room's own tabs in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. A room with
+ * right is a computer's), the Haven, and Rooms (or the room you're in, when it's another), which opens every
+ * room in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. A room with
  * tabs in the last slot does the same, with Rooms as one more: this bar is the only one on a phone, so no room draws its own over it. Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
  * them is the one thing that scrolls.
  */
 
 const accentOf = (id: DeskPage) => (id === "today" ? "var(--ice)" : `var(--room-${id})`);
-const lineOf = (id: DeskPage) => (id in ROOM_TABS ? ROOM_TABS[id as RoomRoute].line : id === "home" ? "Your day, and all you have to do" : id === "today" ? "What needs you, and the Council" : id === "relay" ? "Messages, calls and the codex" : id === "foundry" ? "The coding crew and what ships" : "");
 
 function Sigil({ id }: { id: DeskPage }) {
   return (
@@ -35,12 +33,9 @@ function Sigil({ id }: { id: DeskPage }) {
   );
 }
 
-/** The Rooms sheet: the room's own tabs first (when it has some), then every page, then the Lattice. */
-function RoomsSheet({ route, room = route, pathname, onClose }: { route: DeskPage; room?: DeskPage; pathname: string; onClose: () => void }) {
+/** The Rooms sheet: every room, an icon and its name, all in sight at once. Nothing else goes in it (Nikita, 2026-12-23: "way too complicated"). */
+function RoomsSheet({ route, onClose }: { route: DeskPage; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  // Whose tabs lead the sheet: the room you're in, or another room's (the sheet's `room`).
-  const sections = pageSections(room);
-  const current = sections.length && room === route ? sectionOf(sections, pathname).id : null;
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('[aria-current="page"], a')?.focus({ preventScroll: true });
@@ -59,7 +54,7 @@ function RoomsSheet({ route, room = route, pathname, onClose }: { route: DeskPag
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     onClose();
-    navigateTo(path + (path.startsWith("/lattice") ? "" : window.location.search));
+    navigateTo(path + window.location.search);
   };
   // Swipe down to shut it (#1049): a drag that starts with the list at its top pulls the sheet down with the finger;
   // let go past a quarter of its height (or flicked) and it shuts, short of that it springs back.
@@ -103,32 +98,16 @@ function RoomsSheet({ route, room = route, pathname, onClose }: { route: DeskPag
             </svg>
           </button>
         </div>
-        <QuickRow onPick={onClose} />
-        {sections.length > 0 && (
-          <nav className="ph-secs" aria-label={`${pageName(room)} tabs`} style={{ ["--rc" as string]: accentOf(room) }}>
-            {sections.map((s) => (
-              <a key={s.id} href={s.path} aria-current={current === s.id ? "page" : undefined} onClick={go(s.path)}>
-                <span>{s.label}</span>
-                <small>{s.hint}</small>
-              </a>
-            ))}
-          </nav>
-        )}
         <nav className="ph-rooms" aria-label="Every room">
           {KEY_ORDER.map((id) => (
             <a key={id} href={pathOf(id)} aria-current={route === id ? "page" : undefined} onClick={go(pathOf(id))} style={{ ["--rc" as string]: accentOf(id) }}>
-              <Sigil id={id} />
+              <i>
+                <Sigil id={id} />
+              </i>
               <span>{pageName(id)}</span>
-              <small>{lineOf(id)}</small>
             </a>
           ))}
         </nav>
-        <a className="ph-lat" href="/lattice" onClick={go("/lattice")}>
-          Enter the Lattice
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </a>
       </div>
     </div>
   );
@@ -250,7 +229,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
         </button>
       </nav>
       {fan && <TabFan items={fan === other ? [...itemsOf(fan), { id: "rooms", label: "Rooms", act: () => setSheet(true) }] : itemsOf(fan)} accent={accentOf(fan)} x={fanX} onClose={closeFan} />}
-      {sheet && <RoomsSheet route={route} pathname={pathname} onClose={closeSheet} />}
+      {sheet && <RoomsSheet route={route} onClose={closeSheet} />}
     </>
   );
 }

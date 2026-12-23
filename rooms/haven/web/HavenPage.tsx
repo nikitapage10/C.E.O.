@@ -20,10 +20,12 @@ import { useLiveMap } from "./liveRun.ts";
 import { runOnPlan } from "./vacuumPlace.ts";
 import { PetlibroPop, VacuumPop, WhiskerPop } from "./DevicePops.tsx";
 import { TodosPop } from "./TodosPop.tsx";
-import { Plinth } from "./Plinth.tsx";
-import { gaugesOf, type GaugeId } from "./plinth.ts";
+import { Plinth, type OnPoint } from "./Plinth.tsx";
+import { gaugesOf, type GaugeId, type PopId } from "./plinth.ts";
+import { Pictures, type AddPicture } from "./HousePicture.tsx";
+import { ViewBar } from "./ViewBar.tsx";
 import { moodOf, useClimateQueue } from "./climateQueue.ts";
-import type { House, ThreadState } from "./house.ts";
+import type { House } from "./house.ts";
 import "@fontsource/cormorant-garamond/500.css";
 import "@fontsource/cormorant-garamond/500-italic.css";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
@@ -34,12 +36,13 @@ import { SECTIONS } from "../sections.ts";
 import { SheetSigils } from "./SheetSigils.tsx";
 import { BAR_H, RoomBar } from "./RoomBar.tsx";
 import "./haven.css";
+import "./controls.css";
 import "./sheetdeck.css";
 
 /**
  * The Haven (#616): home and health on the Desk. Nikita's round-6 pick: the house in 3D, night-lit behind frosted
- * glass, where only the rooms with something going on light up, with the house-wide readings on the instrument plinth
- * in the dark to its lower right (#680), a thread of nanites from each gauge's lamp to its device. Tap a room and the camera flies in (300 ms), the house blurs behind,
+ * glass, where only the rooms with something going on light up. The lights stand down its left, the house-wide controls
+ * down its right (Plinth.tsx), and a line runs from a control to its thing only while it is under the cursor or open. Tap a room and the camera flies in (300 ms), the house blurs behind,
  * and the room's content opens over it (Kitchen, with DoorDash as its other side, Hall, Pets, Gym, or the room's own sheet). Each tab has its own address
  * (/haven/kitchen and on, `../sections.ts`, #871), which the Desk's bar lists under the Haven.
  *
@@ -180,8 +183,20 @@ export function Haven() {
     if (onScreen && !wasOnScreen.current) house.current?.rise();
     wasOnScreen.current = onScreen;
   }, [onScreen]);
-  const lamps = useRef<Partial<Record<GaugeId, HTMLElement | null>>>({});
   const strip = useRef<HTMLElement>(null);
+  // The control under the cursor (its card, and what the line lands on), and the cards' small views of the house.
+  const pointEl = useRef<HTMLElement | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
+  const onPoint = useCallback<OnPoint>((id, el) => {
+    if (id) pointEl.current = el ?? null;
+    setPointed(id);
+  }, []);
+  const pictures = useRef(new Map<string, HTMLCanvasElement>());
+  const addPicture = useCallback<AddPicture>((of, el) => {
+    pictures.current.set(of, el);
+    house.current?.retake(300);
+    return () => void (pictures.current.get(of) === el && pictures.current.delete(of));
+  }, []);
 
   useEffect(() => startHome(), []);
   // The old ?open=kitchen spelling becomes the Kitchen's own address, in place.
@@ -322,11 +337,9 @@ export function Haven() {
   const lit = useMemo(() => (thePlan ? litRooms(thePlan, { devices, kitchenOpen, climate, gym: hasGym, now: Date.now() }) : {}), [thePlan, devices, kitchenOpen, climate, hasGym]);
   // The thermostat control (#671): from the plinth's Climate dial or the Nest's marker, passkey only.
   const thermo = signedIn ? (devices?.find((d) => d.kind === "thermostat") ?? null) : null;
-  // The strip's open pop-up (#718): Climate's control, or a device's controls.
-  const [pop, setPop] = useState<GaugeId | null>(null);
+  // What is open beside the console (#718): Climate's control, a device's, his to-dos, or the Lists.
+  const [pop, setPop] = useState<PopId | "lists" | null>(null);
   const closePop = useCallback(() => setPop(null), []);
-  // The gauges in the order their threads land on screen (house.ts), so none cross.
-  const [order, setOrder] = useState<GaugeId[] | null>(null);
   const held = useClimateQueue((s) => s.pending);
   const vendors: Record<Vendor, VendorState> = useMemo(() => (signedIn ? home?.vendors : pub?.vendors) ?? { roborock: "waiting", petlibro: "waiting", whisker: "waiting", nest: "waiting" }, [signedIn, home, pub]);
 
@@ -360,24 +373,26 @@ export function Haven() {
         // Behind the controls on a phone the house fits its whole box: nothing to keep clear of.
         const clearTop = () => (!behind.current && head && houseHost.current ? head.getBoundingClientRect().bottom - houseHost.current.getBoundingClientRect().top : 0);
         const host = houseHost.current;
-        // The strip's box and each lamp, in the house's own frame (#680): the fit keeps the rooms clear of the strip,
-        // and each thread starts at its lamp (none for a gauge scrolled out of sight on a phone).
+        // The panels either side, in the house's own frame (#680): the fit keeps the rooms clear of them.
         const keepClear = () => {
-          const s = strip.current?.getBoundingClientRect(), h = host.getBoundingClientRect();
-          if (behind.current) return null;
-          return s && s.width ? { x: s.left - h.left, y: s.top - h.top, w: s.width, h: s.height } : null;
+          if (behind.current) return [];
+          const h = host.getBoundingClientRect();
+          return [".hv-lights", ".hv-console"].flatMap((q) => {
+            const b = host.parentElement?.querySelector(q)?.getBoundingClientRect();
+            return b?.width ? [{ x: b.left - h.left, y: b.top - h.top, w: b.width, h: b.height }] : [];
+          });
         };
-        const lampAt = (id: GaugeId): [number, number] | null => {
-          const el = lamps.current[id], s = strip.current?.getBoundingClientRect();
-          if (!el || !s || behind.current) return null;
-          const b = el.getBoundingClientRect(), h = host.getBoundingClientRect();
-          const x = b.left + b.width / 2, y = b.top + b.height / 2;
-          // Out of sight when the strip (or the rail, #729) has scrolled it away.
-          if (!b.width || x < s.left + 4 || x > s.right - 4 || y < s.top + 2 || y > s.bottom - 2) return null;
-          return [x - h.left, y - h.top];
+        const clearFoot = () => (behind.current ? 0 : barH.current);
+        // The line leaves the pointing card's own edge, or the open controls' edge, on the side the house is.
+        const pointFrom = (): [number, number] | null => {
+          const card = pointEl.current;
+          if (!card?.isConnected || behind.current) return null;
+          const beside = card.getAttribute("aria-expanded") === "true" ? strip.current?.querySelector(".hv-popAt") : null;
+          const b = (beside ?? card).getBoundingClientRect(), h = host.getBoundingClientRect();
+          if (!b.width) return null;
+          return [(b.left - h.left > h.width / 2 ? b.left : b.right) - h.left, b.top + b.height / 2 - h.top];
         };
-        const rail = () => strip.current?.dataset.rail === "side";
-        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onPlants, onIsland, onAway: setAway, clearTop, keepClear, lampAt, rail, onOrder: setOrder, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current, onReady: () => setDrawn(true) });
+        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onPlants, onIsland, onAway: setAway, clearTop, clearFoot, keepClear, pointFrom, pictures: pictures.current, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current, onReady: () => setDrawn(true) });
         flown.current = true;
         setGl("on");
       } catch {
@@ -483,6 +498,8 @@ export function Haven() {
   const [top, setTop] = useState(60);
   // The room bar (RoomBar.tsx) runs along the bottom, but on a phone; every page leaves it this much.
   const bar = signedIn && !phone ? BAR_H : 0;
+  const barH = useRef(bar);
+  barH.current = bar;
   const [navH, setNavH] = useState(60);
   useEffect(() => {
     const m = () => setNavH(Math.round(document.querySelector(".wv-nav")?.getBoundingClientRect().height ?? 60));
@@ -511,49 +528,49 @@ export function Haven() {
     return () => window.removeEventListener("keydown", key);
   }, [explore, phone, gl]);
 
-  /* ── the instrument plinth (#680): the gauges, and their threads into the house ── */
+  /* ── the house-wide controls (#680), and the line from the one under the cursor into the house ── */
   const gauges = useMemo(
-    () => gaugesOf({ signedIn, loading: homeLoad === "idle", vendors, devices: pub?.devices ?? [], climate, kitchenOpen, gym: counts?.gym ?? null, todos: todoCount }),
-    [signedIn, homeLoad, vendors, pub, climate, kitchenOpen, counts, todoCount],
+    () => gaugesOf({ signedIn, loading: homeLoad === "idle", vendors, devices: pub?.devices ?? [], climate, gym: counts?.gym ?? null }),
+    [signedIn, homeLoad, vendors, pub, climate, counts],
   );
+  // The one line: the control under the cursor, else the one whose controls are open. None on a phone.
+  const target = pointed ?? (pop && pop !== "lists" && pop !== "todos" ? pop : null);
   useEffect(() => {
-    const busy = (id: GaugeId, n: number | null) => (n === null ? 0 : Math.min(1, 0.15 + n / 8));
+    if (!target) return house.current?.setPointer(null);
+    if (!pointed) pointEl.current = strip.current?.querySelector<HTMLElement>(`[data-gauge="${target}"]`) ?? null;
+    if (target.startsWith("light:")) {
+      const l = lightView?.lights.find((x) => `light:${x.id}` === target);
+      const rgb = l?.on && l.rgb ? [1, 3, 5].map((i) => parseInt(l.rgb!.slice(i, i + 2), 16)).join(",") : undefined;
+      return house.current?.setPointer({ id: target as `light:${string}`, tone: l?.on ? "on" : "wait", level: 0.4, ...(rgb && { rgb }) });
+    }
+    const g = gauges.find((x) => x.id === target);
+    if (!g) return house.current?.setPointer(null);
+    // The climate's line runs ember-orange while it heats and ice-blue while it cools (#718).
     const mood = moodOf(thermo, held && thermo && held.device === thermo.id ? held.f : null);
-    const level: Record<GaugeId, number> = {
-      climate: mood === "heat" || mood === "cool" ? 0.85 : 0.3,
-      roborock: devices?.some((d) => d.kind === "vacuum" && /clean/i.test(d.state)) ? 0.9 : 0.4,
-      petlibro: 0.4,
-      whisker: 0.4,
-      kitchen: busy("kitchen", kitchenOpen),
-      gym: counts?.gym ? Math.min(1, 0.2 + counts.gym.doneThisWeek / Math.max(1, counts.gym.perWeek)) : 0,
-      todos: busy("todos", todoCount),
-    };
-    // The climate's thread runs ember-orange while it heats and ice-blue while it cools (#718).
-    const climateRgb = mood === "heat" ? "255,140,64" : mood === "cool" ? "110,180,255" : undefined;
-    const list: ThreadState[] = gauges.map((g) => ({ id: g.id, tone: g.tone, level: level[g.id], ...(g.id === "climate" && climateRgb && { rgb: climateRgb }) }));
-    house.current?.setThreads(list);
-  }, [gauges, climate, devices, kitchenOpen, counts, todoCount, gl, thermo, held]);
-  // The strip's size changes with its readings and the page's width: fit the house round it again.
+    const hot = g.id === "climate" && (mood === "heat" || mood === "cool");
+    const busy = hot || (g.id === "roborock" && devices?.some((d) => d.kind === "vacuum" && /clean/i.test(d.state)));
+    house.current?.setPointer({ id: g.id, tone: g.tone, level: busy ? 0.9 : 0.4, ...(hot && { rgb: mood === "heat" ? "255,140,64" : "110,180,255" }) });
+  }, [target, pointed, gauges, lightView, devices, gl, thermo, held]);
+  // The panels' sizes change with their readings and the page's width: fit the house between them again.
+  const hasLights = !!lightView;
   useEffect(() => {
-    const el = strip.current;
-    const wrap = el?.parentElement;
-    if (!el || !wrap) return;
-    const ro = new ResizeObserver(() => {
-      wrap.style.setProperty("--hv-ph", `${Math.round(el.offsetHeight)}px`);
-      house.current?.refit();
-    });
-    ro.observe(el);
+    const ro = new ResizeObserver(() => house.current?.refit());
+    for (const q of [".hv-lights", ".hv-console"]) {
+      const el = strip.current?.parentElement?.querySelector(q);
+      if (el) ro.observe(el);
+    }
     return () => ro.disconnect();
-  }, [gl]);
-  const lamp = useCallback((id: GaugeId) => (el: HTMLElement | null) => void (lamps.current[id] = el), []);
-  const togglePop = useCallback((id: GaugeId) => setPop((v) => (v === id ? null : id)), []);
-  // The To-dos gauge opens his to-dos (#1056; on the Senate floor before); signed out it is a count only.
-  const canPop = useCallback((id: GaugeId) => (id === "climate" ? !!thermo : signedIn && (id === "roborock" || id === "petlibro" || id === "whisker" || id === "todos")), [thermo, signedIn]);
-  // The pop-up sits above its gauge: when the order changes, the threads move with it.
-  useEffect(() => house.current?.touch(), [order]);
-  const openGauge = useCallback((id: GaugeId) => (id === "kitchen" || id === "gym") && setOpen({ tab: id }), [setOpen]);
-  const canOpen = useCallback((id: GaugeId) => signedIn && (id === "kitchen" || id === "gym"), [signedIn]);
-  const touch = useCallback(() => house.current?.touch(), []);
+  }, [gl, hasLights]);
+  const togglePop = useCallback((id: PopId | "lists") => setPop((v) => (v === id ? null : id)), []);
+  const canPop = useCallback((id: GaugeId) => (id === "climate" ? !!thermo : signedIn && (id === "roborock" || id === "petlibro" || id === "whisker")), [thermo, signedIn]);
+  const gymId = useMemo(() => thePlan?.rooms.find((r) => r.tab === "gym")?.id ?? null, [thePlan]);
+  // The Lists close on Escape like the other things that open beside the console.
+  useEffect(() => {
+    if (pop !== "lists") return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setPop(null);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [pop]);
 
   const tick = (item: KitchenItem) => {
     const done = !item.done;
@@ -574,6 +591,7 @@ export function Haven() {
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
+    <Pictures.Provider value={gl === "on" && !phone ? addPicture : null}>
     <div className="hv fl-page" data-room="haven" data-open={open ? "" : undefined} data-cover={open && covers ? "" : undefined} data-explore={explore || undefined} style={{ ["--fl-accent" as string]: ACCENT, ["--hv-navh" as string]: `${navH}px`, ["--hv-bar" as string]: `${bar}px` }}>
       {signedIn && !phone && <RoomBar at={openTab ?? (open ? null : "house")} onPick={(id) => setOpen(id === "house" ? null : { tab: id as SheetTab })} />}
       <section className="hv-stage fl-stage" aria-label="The house">
@@ -594,10 +612,8 @@ export function Haven() {
                 Explore the house
               </button>
             )}
-            {/* The lists sit in the house's own corner, under its name (Nikita 2026-11-05: one piece with the house). */}
-            <HavenLists />
             {signedIn && lightView && (
-              <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} note={lightNote} onSet={(id, on) => void setLight(id, on)} onScene={(id) => void runScene(id)} onLook={(id, look) => void setLook(id, look)} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} />
+              <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} note={lightNote} onSet={(id, on) => void setLight(id, on)} onScene={(id) => void runScene(id)} onLook={(id, look) => void setLook(id, look)} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} onPoint={onPoint} />
             )}
           </header>
           {!signedIn && (
@@ -624,22 +640,22 @@ export function Haven() {
               <p>This browser can't draw the house in 3D. Everything else is below.</p>
             </div>
           )}
-          {gl === "on" && (
-            <div className="hv-hintRow">
-              <p className="hv-hint">Drag to turn · pinch or scroll to zoom · tap a room</p>
-              {explore && (
-                <button type="button" className="hv-reset hv-back2" onClick={() => setExplore(false)}>
-                  Back to the controls
-                </button>
-              )}
-              {away && (
-                <button type="button" className="hv-reset" onClick={() => house.current?.resetView()}>
-                  Reset view
-                </button>
-              )}
-            </div>
-          )}
-          <Plinth gauges={gauges} order={order} thermo={thermo} pop={pop} onPop={togglePop} canPop={canPop} onOpen={openGauge} canOpen={canOpen} lamp={lamp} onScroll={touch} stripRef={strip}>
+          {gl === "on" && <ViewBar away={away} exploring={explore} covered={open !== null} onZoom={(by) => house.current?.zoom(by)} onReset={() => house.current?.resetView()} onBack={() => setExplore(false)} />}
+          <Plinth
+            gauges={gauges}
+            devices={devices}
+            thermo={thermo}
+            pop={pop === "lists" ? null : pop}
+            onPop={togglePop}
+            canPop={canPop}
+            onGym={signedIn ? () => setOpen({ tab: "gym" }) : undefined}
+            parcels={parcels}
+            onPackages={signedIn ? () => setOpen({ tab: "packages" }) : undefined}
+            views={{ gym: gymId, packages: thePlan ? PACKAGE_ROOM : null }}
+            onPoint={onPoint}
+            consoleRef={strip}
+            lists={<HavenLists open={pop === "lists"} onToggle={() => togglePop("lists")} todos={todoCount} onTodos={() => setPop("todos")} />}
+          >
             {open || !signedIn ? null : pop === "climate" && thermo ? (
               <ClimatePop d={thermo} onClose={closePop} />
             ) : pop === "roborock" ? (
@@ -654,7 +670,6 @@ export function Haven() {
           </Plinth>
         </div>
       </section>
-
 
 
       {open && signedIn && (
@@ -708,5 +723,6 @@ export function Haven() {
         </div>
       )}
     </div>
+    </Pictures.Provider>
   );
 }

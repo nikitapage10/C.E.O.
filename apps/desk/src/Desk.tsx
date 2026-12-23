@@ -214,7 +214,7 @@ export function Desk({ route }: { route: DeskPage }) {
         </RoomLoader>
       ))}
 
-      {/* The phone's quick views (quick/quick.ts): packages, lights and a cut to review, over any page. */}
+      {/* The phone's quick views (quick/quick.ts): packages and lights, over any page. */}
       {phone && <QuickSheet />}
 
       {/* Skippy's dialogue (#224), on every page: the bar's button, Today's avatar and the Ask line all open it. Focus goes

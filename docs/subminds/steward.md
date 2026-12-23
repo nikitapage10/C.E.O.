@@ -88,6 +88,13 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
   drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL
   draws, as `tests/e2e/haven.spec.ts` does, not by eye.
+- **The house's controls** (#1377; Nikita, 2026-12-23): the lights down the left, the house-wide console down the right (`Plinth.tsx`),
+  the view's buttons on the room bar's line (`ViewBar.tsx`), all laid out in `controls.css`. **No line points at anything until
+  a control is hovered, focused or open**, and then only one (`House.setPointer`). **Lists stay closed up** in the console's last
+  row, his to-dos on top of them; Home is where they live, so never open them by default or count them in the summary. A
+  card shows a picture before a number: the machines' own renders, and small views of the real rooms that the house paints itself
+  (`HousePicture.tsx`, `House.retake`; never saved to a file, since the layout is private). Glass never scrolls: put the scroller inside
+  it, or Safari paints the glass short of its corners. The fit keeps the rooms between the panels and above the room bar.
 - **The room bar** (`RoomBar.tsx`) runs along the bottom, in the same spot in every Haven room: a new room adds a line in `sections.ts` and
   an icon there (on a phone, where only four rooms and More fit, it goes under More), and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second
   menu bar under the Desk's own at the top, anywhere on the site** (Nikita, 2026-12-23): a room's own menu goes at the bottom.
@@ -112,9 +119,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   `closetMesh.ts` (a garment's body from its picture), `ClosetWorn.tsx` and `closetWorn.ts` (the wear history and saved
   outfits, `looks.ts` in the API), `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
   Class names there start `cl-`, which `desk.css` also uses, so check for a clash before adding one.
-- The plants' two rooms (`plantRooms.ts`, Nikita 2026-12-23) are generic sets he described: the cabinet between a door and a glazed wall, a black cat bed in front, and
+- The plants' two rooms (`plantRooms.ts`; the office is `@ceo/engine/web/home/office.ts`, shared with the Workshop; Nikita 2026-12-23) are generic sets he described: the cabinet between a door and a glazed wall, a black cat bed in front, and
   the 3D printer's wood-topped bench under the office windows. Keep them that way: no plan, address or photo of the home in the code. The windows follow the real hour. Myshka
   walks in, looks, paws a leaf now and then and naps (`catRounds`). Under the pointer a plant gets the light to itself, softly, never to full dark.
+- Every tale has a showpiece (`plantShows.ts`, effects in `plantSpectacle.ts`): Nikita found the first acts "a little too safe and simple" and likes them funny, so go big: a
+  living sky, real light, things that land with weight, and one joke. Effects are shaders driven by the tale's time, so they stay cheap and hold on a pause.
 - A told tale is acted out around the pedestal (`plantActs.ts`, toys in `plantProps.ts`; Nikita, 2026-12-23): the room dims, the plant stays put, and there are
   no cuts or moving scenes. Everything is a function of the recording's own time, so pausing holds the scene. The cues that start each scene, the retimed pauses and
   the soft sound effects are made privately and filed as one mix (`PUT /api/haven { tale: { id, audio, starts, secs, cues } }`). He likes the narrator: fix pauses in the

@@ -9,7 +9,7 @@ import { startDistServer } from "./dist-server.ts";
 
 /**
  * Nikita's own to-dos and talk-back (#622): the built site, signed in, with /api/today-todos stubbed in the browser by
- * the real merge (api/_today/todos.ts). Since #1056 the to-dos live in the Haven: its To-dos gauge opens the panel,
+ * the real merge (api/_today/todos.ts). Since #1056 the to-dos live in the Haven: To-dos, on top of its Lists, opens the panel,
  * where a line typed into the capture box becomes a to-do at once, with one line saying what it did and an Undo that
  * takes it back, and Done and Tomorrow take one tap. On the Senate a held row's mic opens a one-line talk-back that
  * snoozes it (the row goes, with Undo), and a bare time asks with two chips; the Senate has no to-dos of its own.
@@ -71,13 +71,17 @@ async function shot(page: Page, path: string) {
 }
 
 for (const width of [1440, 400]) {
-  test(`the Haven's To-dos gauge opens his to-dos: add by a line, Undo, Tomorrow and Done (${width} wide)`, async ({ page }) => {
+  test(`the Haven's To-dos, in the closed-up Lists, opens his to-dos: add by a line, Undo, Tomorrow and Done (${width} wide)`, async ({ page }) => {
     await page.setViewportSize({ width, height: width > 600 ? 900 : 860 });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const api = await stub(page);
     await page.goto(BASE + "/haven");
+    const lists = page.getByRole("complementary", { name: "Lists" }).getByRole("button", { name: /^Lists/ });
     const gauge = page.getByRole("button", { name: /^To-dos: 0, clear\. Opens your to-dos\./ });
+    await expect(lists).toHaveAttribute("aria-expanded", "false");
+    await expect(gauge).toHaveCount(0);
+    await lists.click();
     await expect(gauge).toBeVisible();
     await gauge.click();
     const panel = page.getByRole("dialog", { name: "To-dos" });
@@ -102,8 +106,6 @@ for (const width of [1440, 400]) {
     const did = panel.locator(".td-did");
     await expect(did).toContainText("Added for tomorrow 9:00 am");
     await expect(box).toHaveValue("");
-    await expect(gauge).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^To-dos: 1, open\./ })).toBeVisible();
     await expect.poll(() => api.state().todos.map((t) => t.text)).toEqual(["Respond to the dermatologist"]);
     if (SHOTS) {
       await page.waitForTimeout(800);
@@ -145,6 +147,8 @@ for (const width of [1440, 400]) {
     // Escape closes it.
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
+    await lists.click();
+    await expect(page.getByRole("button", { name: /^To-dos: 1, open\./ })).toBeVisible();
     expect(errors).toEqual([]);
   });
 

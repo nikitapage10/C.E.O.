@@ -210,12 +210,12 @@ for (const [label, size] of [
       for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -240);
       await page.waitForTimeout(1500);
       await page.screenshot({ path: `${SHOTS}/haven-729-myshka.png` });
-      await page.locator(".hv-reset").click().catch(() => undefined);
+      await page.getByRole("button", { name: "Reset view" }).click();
     }
 
     const util = page.getByRole("complementary", { name: "House-wide" });
     await util.scrollIntoViewIfNeeded();
-    await expect(util.getByText("Kitchen list", { exact: true })).toBeVisible();
+    await expect(util.locator('[data-gauge="petlibro"]')).toContainText("Food low");
     await shoot(page, `utilities-${label}`);
     await page.evaluate(() => window.scrollTo(0, 0));
 
@@ -419,8 +419,7 @@ test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }
   await page.goto(`${BASE}/haven`);
   const util = page.getByRole("complementary", { name: "House-wide" });
   await expect(util.getByText("Gym", { exact: true })).toBeVisible();
-  await expect(util.getByText("1 of 2", { exact: true })).toBeVisible();
-  await expect(util.getByText("this week", { exact: true })).toBeVisible();
+  await expect(util.getByText("1 of 2 this week", { exact: true })).toBeVisible();
   await expect(page.getByText(/dead bugs|pallof|plank/i)).toHaveCount(0);
 });
 
@@ -501,7 +500,7 @@ test("signed in: the plinth's Climate dial opens the control and turns the set p
   });
   await page.goto(`${BASE}/haven`);
   const strip = page.getByRole("complementary", { name: "House-wide" });
-  // A down device lights its lamp ember.
+  // A down device says so in ember.
   await expect(strip.locator('[data-gauge="petlibro"]')).toHaveAttribute("data-tone", "down");
   await expect(strip.locator('[data-gauge="petlibro"]').getByText("Down", { exact: true })).toBeVisible();
   const dial = strip.getByRole("button", { name: /^Climate: 68°/ });

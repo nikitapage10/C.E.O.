@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Leaves, V, clamp, leafGeo, lerp, picture, rnd, type LeafShape } from "./plantLeaves.ts";
+import { Leaves, V, clamp, leafGeo, lerp, picture, rnd, type LeafShape } from "@ceo/engine/web/home/leaves.ts";
 
 /**
  * The toy theatre the tales are acted out with (#1352): small painted things that rise on the ring round a noble's
@@ -437,10 +437,71 @@ export function props({ env, leaf }: PropKit) {
       return (s, time) => { const k = smooth(s / 3.2); l.scale.setScalar(size * k); l.rotation.set(-0.15, 0, 0.12); r.scale.setScalar(size * 0.55 * smooth((s - 1.2) / 2.6)); r.rotation.set(-0.3, 0.4, -0.9); h.material.opacity = 0.5 * k * (0.85 + 0.15 * Math.sin(time * 3)); rays.rotation.z = time * 0.2; rays.scale.setScalar(Math.max(0.001, smooth((s - 1.5) / 1.5))); };
     }),
     /** A vine laid along `pts` like a ribbon, growing as `on(s)` goes 0 to 1. */
-    ribbon: (pts: THREE.Vector3[], on: (s: number) => number): Toy => toy((g) => {
-      const c = new THREE.CatmullRomCurve3(pts), n = 160, t = add(g, new THREE.TubeGeometry(c, n, 0.0034, 7), std(0xa65a34, 0.7)), N = 34, im = new THREE.InstancedMesh(hearts, leaf("gold"), N), m = new THREE.Matrix4(), x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0);
+    ribbon: (pts: THREE.Vector3[], on: (s: number) => number, skin: Skin = "gold", N = 34, wide = 0.052): Toy => toy((g) => {
+      const c = new THREE.CatmullRomCurve3(pts), n = 160, t = add(g, new THREE.TubeGeometry(c, n, 0.0034, 7), std(skin === "gold" ? 0xa65a34 : 0x6f8f3e, 0.7)), im = new THREE.InstancedMesh(hearts, leaf(skin), N), m = new THREE.Matrix4(), x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0);
       im.frustumCulled = false; im.castShadow = true; g.add(im);
-      return (s) => { const k = clamp(on(s), 0, 1); t.geometry.setDrawRange(0, Math.floor(k * n) * 42); for (let i = 0; i < N; i++) { const u = (i + 1) / N, v = smooth((k - u) * 12 + (k === 1 ? 1 : 0)) * 0.052; y.set(i % 2 ? 0.5 : -0.5, -0.8, 0.2).normalize(); z.set(0, 0.3, 1).addScaledVector(y, -z.dot(y)).normalize(); x.crossVectors(y, z); m.makeBasis(x, y, z).scale(V(1, 1, 1).setScalar(Math.max(0.0001, v))).setPosition(c.getPointAt(u)); im.setMatrixAt(i, m); } im.instanceMatrix.needsUpdate = true; };
+      return (s) => { const k = clamp(on(s), 0, 1); t.geometry.setDrawRange(0, Math.floor(k * n) * 42); for (let i = 0; i < N; i++) { const u = (i + 1) / N, v = smooth((k - u) * 12 + (k === 1 ? 1 : 0)) * wide; y.set(i % 2 ? 0.5 : -0.5, -0.8, 0.2).normalize(); z.set(0, 0.3, 1).addScaledVector(y, -z.dot(y)).normalize(); x.crossVectors(y, z); m.makeBasis(x, y, z).scale(V(1, 1, 1).setScalar(Math.max(0.0001, v))).setPosition(c.getPointAt(u)); im.setMatrixAt(i, m); } im.instanceMatrix.needsUpdate = true; };
+    }),
+    /* ── the bigger pieces ── */
+    /** A rowing boat with two gardeners in it, still pouring. */
+    boat: (): Toy => toy((g) => {
+      const hull = inside(g), h = add(hull, new THREE.SphereGeometry(0.06, 28, 12, 0, 6.3, Math.PI / 2, Math.PI / 2), std(0xa8623a, 0.6, { side: THREE.DoubleSide })), rim = ring(hull, 0.06, 0.004, pale, 0);
+      h.scale.set(1.5, 0.6, 0.72); rim.scale.set(1.5, 0.72, 1);
+      const who = [0x2f7a5a, 0xc9803a].map((c, i) => { const f = figure(c, "hood"); f.position.set(i ? 0.034 : -0.034, -0.022, 0); f.rotation.y = i ? 0.5 : -0.4; f.scale.setScalar(1.15); hull.add(f); return f; });
+      const oar = rod(hull, V(0, 0.03, 0.02), V(0.02, -0.03, 0.1), 0.0025, wood);
+      return (s) => { hull.rotation.set(0.09 * Math.sin(s * 1.9), 0, 0.12 * Math.sin(s * 1.4)); hull.position.y = 0.012 * Math.sin(s * 2.2); oar.rotation.z += 0; oar.rotation.x = 1.9 + 0.4 * Math.sin(s * 3); who.forEach((f, i) => { f.rotation.z = 0.12 * Math.sin(s * 3 + i * 2); }); };
+    }),
+    /** Books that have learned to fly: they flap round the plinth. */
+    flock: (n: number, r: number, kind: "books" | "birds" = "books"): Toy => toy((g) => {
+      const cols = [0x8a2b33, 0x2f5a8a, 0xb08a3c, 0x2e6a48, 0x6a3f78], page = std(0xf6ecd4, 0.9, { side: THREE.DoubleSide }), wing = new THREE.MeshBasicMaterial({ color: 0x120c1a, side: THREE.DoubleSide });
+      const all = Array.from({ length: n }, (_, i) => { const b = inside(g), sides = [-1, 1].map((w) => { const a = inside(b), birds = kind === "birds"; if (birds) { const t = new THREE.Shape(); t.moveTo(0, -0.006).quadraticCurveTo(w * 0.02, 0.008, w * 0.045, 0).quadraticCurveTo(w * 0.02, 0.0, 0, 0.01); add(a, new THREE.ShapeGeometry(t), wing).rotation.x = -Math.PI / 2; } else { box(a, 0.042, 0.003, 0.058, std(cols[i % 5]!, 0.6), w * 0.021, 0, 0); box(a, 0.037, 0.007, 0.052, page, w * 0.02, 0.005, 0); } return a; }); return { b, sides }; });
+      return (s) => all.forEach(({ b, sides }, i) => {
+        const f = (kind === "birds" ? 0.35 : 0.55) + 0.4 * Math.sin(s * (kind === "birds" ? 5 : 8) + i * 1.3); sides[0]!.rotation.z = -f; sides[1]!.rotation.z = f;
+        if (kind === "birds") { const row = Math.ceil(i / 2), w = i % 2 ? 1 : -1; b.position.set(-1.05 + s * 0.17 - row * 0.055, 0.62 + row * 0.03 * w + 0.02 * Math.sin(s + i) + s * 0.012, -0.72); b.rotation.set(0.5, -Math.PI / 2, 0); b.scale.setScalar(1.15); return; }
+        const a = s * 0.75 + (i / n) * Math.PI * 2, k = smooth((s - i * 0.22) / 1.6), d = lerp(0.1, r + 0.05 * Math.sin(i * 3), k); b.position.set(Math.sin(a) * d, lerp(-0.1, 0.12 + 0.34 * ((i * 5) % n) / n + 0.03 * Math.sin(s * 1.7 + i), k), Math.cos(a) * d); b.rotation.set(0.35, a + Math.PI / 2, 0.25); b.scale.setScalar(Math.max(0.001, k * 1.15));
+      });
+    }),
+    /** A striped balloon with somebody in the basket. */
+    balloon: (rider: THREE.Object3D): Toy => toy((g) => {
+      const skin = picture(512, 64, (x, w, h) => { for (let i = 0; i < 16; i++) { x.fillStyle = ["#c0392f", "#f4e6c4", "#d9a441", "#f4e6c4"][i % 4]!; x.fillRect((i * w) / 16, 0, w / 16 + 1, h); } x.fillStyle = "rgba(120,30,30,.9)"; x.fillRect(0, h * 0.44, w, h * 0.1); });
+      const pts: [number, number][] = [[0.022, 0]]; for (let i = 1; i <= 16; i++) { const u = i / 16; pts.push([0.13 * Math.sin(Math.PI * Math.min(1, 0.16 + u * 0.84)) ** 0.8, 0.02 + u * 0.27]); }
+      const b = inside(g, 0, 0.19, 0); lathe(b, pts, std(0xffffff, 0.7, { map: skin, side: THREE.DoubleSide, emissive: 0xffa050, emissiveMap: skin, emissiveIntensity: 0.35 }), 48);
+      lathe(g, [[0, 0], [0.036, 0], [0.045, 0.048], [0.041, 0.048], [0.034, 0.005], [0, 0.005]], pale, 20); ring(g, 0.044, 0.004, wood, 0.048);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; rod(g, V(Math.sin(a) * 0.043, 0.048, Math.cos(a) * 0.043), V(Math.sin(a) * 0.05, 0.225, Math.cos(a) * 0.05), 0.0011, pale); }
+      rider.position.y = 0.01; rider.scale.setScalar(0.72); g.add(rider);
+      const f = glow(g, 0.16, 0xffa040, 0.8, 0, 0.19, 0);
+      return (s) => { const burn = Math.max(0, Math.sin(s * 1.3)) ** 2; f.material.opacity = 0.35 + 0.6 * burn; f.scale.setScalar(0.1 + 0.12 * burn); g.rotation.z = 0.06 * Math.sin(s * 1.1); };
+    }),
+    /** A red carpet that runs round the ring to the front. */
+    carpet: (r0: number, r1: number, a0: number, a1: number): Toy => toy((g) => {
+      const m = add(g, new THREE.RingGeometry(r0, r1, 90, 1, 0, a0 - a1), std(0x9c1226, 0.95)), roll = add(g, new THREE.CylinderGeometry(0.02, 0.02, r1 - r0, 18), std(0x7c0e1e, 0.95));
+      m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2 + a1); const total = 90 * 6; roll.rotation.order = "YXZ";
+      return (s) => { const k = smooth(s / 2.6), a = lerp(a0, a1, k), n = Math.floor(k * 90) * 6; m.geometry.setDrawRange(total - n, n); roll.visible = k < 0.995; roll.position.set((Math.sin(a) * (r0 + r1)) / 2, 0.018 * (1.1 - 0.5 * k), (Math.cos(a) * (r0 + r1)) / 2); roll.rotation.set(Math.PI / 2, a, 0); roll.scale.set(1.2 - 0.7 * k, 1, 1.2 - 0.7 * k); };
+    }),
+    /** A swarm of tiny white arrows, one after another down the same mad path. */
+    arrows: (n: number, r: number): Toy => toy((g) => {
+      const t = new THREE.Shape(); t.moveTo(0, 0).lineTo(0, -0.05).lineTo(0.0115, -0.039).lineTo(0.0195, -0.057).lineTo(0.0275, -0.0535).lineTo(0.0195, -0.036).lineTo(0.035, -0.035).lineTo(0, 0);
+      const geo = new THREE.ExtrudeGeometry(t, { depth: 0.004, bevelSize: 0.0016, bevelThickness: 0.0016, bevelSegments: 1 }), im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = V(0, 0, 0), k = V(1, 1, 1), c = new THREE.Color();
+      for (let i = 0; i < n; i++) im.setColorAt(i, c.setHSL(0.58 + 0.1 * Math.sin(i), 0.8, 0.96 - 0.42 * (i / n)));
+      im.frustumCulled = false; g.add(im);
+      return (s) => { for (let i = 0; i < n; i++) { const u = s * 1.15 - i * 0.2, a = u + 0.9 * Math.sin(u * 0.7), d = r * (1 + 0.22 * Math.sin(u * 2.3)); p.set(Math.sin(a) * d, 0.3 + 0.26 * Math.sin(u * 1.37), Math.cos(a) * d + 0.04); e.set(0, 0, 0.5 * Math.sin(u * 2)); im.setMatrixAt(i, m.compose(p, q.setFromEuler(e), k.setScalar(u < 0 ? 0 : 1.35 * (1 - 0.6 * (i / n)) * smooth(u * 3)))); } im.instanceMatrix.needsUpdate = true; };
+    }),
+    /** One small cloud, raining on one person. */
+    cloud: (): Toy => toy((g) => {
+      const c = inside(g), fluff = std(0x7f8794, 1, { emissive: 0x2a3040, emissiveIntensity: 0.6 }); for (const [x, y, z, r] of [[0, 0, 0, 0.085], [-0.09, -0.012, 0.01, 0.06], [0.095, -0.01, 0, 0.066], [-0.045, 0.035, 0.02, 0.06], [0.05, 0.04, -0.01, 0.066], [0.15, -0.022, 0.01, 0.04], [-0.145, -0.024, 0, 0.038]] as const) add(c, new THREE.SphereGeometry(r, 20, 14), fluff, x, y, z).scale.y = 0.78;
+      const N = 70, im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 5), water, N), m = new THREE.Matrix4(); im.frustumCulled = false; g.add(im);
+      return (s) => { c.position.x = 0.02 * Math.sin(s * 0.8); c.scale.set(1 + 0.03 * Math.sin(s * 2), 1 - 0.03 * Math.sin(s * 2), 1); for (let i = 0; i < N; i++) { const u = (s * 1.25 + i * 0.137) % 1, on = s > 1 + (i % 9) * 0.2 ? 1 : 0; im.setMatrixAt(i, m.makeScale(0.0022 * on, 0.012 * on, 0.0022 * on).setPosition(0.15 * Math.sin(i * 7.3), -0.05 - 0.8 * u, 0.07 * Math.cos(i * 4.1))); } im.instanceMatrix.needsUpdate = true; };
+    }),
+    /** Paper lanterns let go one by one, up and up. */
+    lanterns: (n: number, r: number, y: number): Toy => toy((g) => {
+      const paper = std(0xffd9a0, 0.8, { emissive: 0xff8a2a, emissiveIntensity: 1.5, side: THREE.DoubleSide }), all = Array.from({ length: n }, (_, i) => { const l = inside(g); lathe(l, [[0.016, 0], [0.024, 0.012], [0.027, 0.03], [0.022, 0.048], [0.004, 0.054]], paper, 14); glow(l, 0.17, 0xffa040, 0.55, 0, 0.022, 0); return { l, a: i * 2.4, d: r * (0.7 + 0.6 * ((i * 7) % n) / n), k: rnd(0.75, 1.25), v: rnd(0.045, 0.075) }; });
+      return (s) => all.forEach(({ l, a, d, k, v }, i) => { const t = s - i * 0.28, w = a + t * 0.05; l.visible = t > 0; l.position.set(Math.sin(w) * d + 0.02 * Math.sin(t * 0.9 + i), y + Math.max(0, t) * v * 1.7, Math.cos(w) * d * 0.8 - 0.1); l.rotation.z = 0.09 * Math.sin(t * 1.2 + i); l.scale.setScalar(Math.max(0.001, k * smooth(t / 0.8))); });
+    }),
+    /** A crown among the stars, joined up star by star. */
+    omen: (): Toy => toy((g) => {
+      const pts = ([[-0.2, 0], [-0.24, 0.17], [-0.12, 0.08], [0, 0.22], [0.12, 0.08], [0.24, 0.17], [0.2, 0], [0, -0.025], [-0.2, 0]] as const).map(([x, y]) => V(x, y, 0)), line = new THREE.MeshBasicMaterial({ color: 0x9fb8ff, transparent: true, opacity: 0.6, depthWrite: false });
+      const stars = pts.slice(0, 8).map((p, i) => glow(g, i % 2 ? 0.1 : 0.075, 0xf4f8ff, 0, p.x, p.y, 0)), rods = pts.slice(1).map((p, i) => rod(g, pts[i]!, p, 0.0011, line));
+      return (s, time) => { stars.forEach((p, i) => { p.material.opacity = smooth((s - i * 0.45) / 0.5) * (0.85 + 0.15 * Math.sin(time * 3 + i)); }); rods.forEach((p, i) => { p.scale.y = Math.max(0.001, smooth((s - 0.4 - i * 0.45) / 0.5)); }); };
     }),
   };
 }

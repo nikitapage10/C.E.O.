@@ -61,11 +61,12 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   expect(await scroll()).toBeGreaterThan(0);
   expect((await bar.boundingBox())!.y).toBe(box!.y);
 
-  // The sheet: the room's tabs first, then every room; a tap goes there and shuts it, at the new page's top.
+  // The sheet: every room and nothing else, all in sight without a scroll; a tap goes there, at the new page's top.
   await page.locator(".ph-title").tap();
   const sheet = page.getByRole("dialog", { name: "Rooms" });
-  await expect(sheet.getByRole("navigation", { name: "Boiler Room tabs" }).getByRole("link", { name: /^Controls/ })).toHaveAttribute("aria-current", "page");
-  await expect(sheet.getByRole("navigation", { name: "Every room" }).getByRole("link")).toHaveCount(13);
+  await expect(sheet.getByRole("link")).toHaveCount(13);
+  await page.waitForTimeout(500);
+  expect(await sheet.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   await sheet.getByRole("navigation", { name: "Every room" }).getByRole("link", { name: /^Studio/ }).tap();
   await expect(page).toHaveURL(`${BASE}/studio`);
   await expect(sheet).toHaveCount(0);

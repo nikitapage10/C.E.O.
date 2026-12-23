@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { answered } from "../../../api/_spire/shape.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
+import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
@@ -12,6 +13,15 @@ import { CostsPanel, IdeasPanel, inOrder, ShowPanel, TowerPanel } from "./panels
 import type { TowerFacts } from "./towerFloors.ts";
 import type { Insets, TowerScene } from "./towerScene.ts";
 import "./spire.css";
+
+/** Drawn on a 24-unit square, for the phone's bar. */
+const FLOOR_ICON: Record<Floor, ReactNode> = {
+  tower: <path d="M12 3v3M10 6h4v4h-4zM8.5 10h7v5h-7zM7 15h10v5H7zM11 20v-2.5h2V20" />,
+  ideas: <path d="M9 17.5h6M10 20.2h4M8.8 14.6A5.8 5.8 0 1 1 15.2 14.6c-.7.6-.9 1.3-.9 2.9H9.7c0-1.6-.2-2.3-.9-2.9z" />,
+  show: <path d="M7.5 4h9v16h-9zM10.5 9l3.8 3-3.8 3z" />,
+  invoices: <path d="M7 4h10v16l-2.5-1.7L12 20l-2.5-1.7L7 20zM10 9h4M10 13h4" />,
+  costs: <path d="M5 19h14M7.5 19v-5M12 19V9M16.5 19V5" />,
+};
 
 /**
  * The Spire (#1374): the business as a tower above the clouds, its front cut away over four floors (towerScene.ts):
@@ -58,10 +68,12 @@ export function Spire() {
     setAt(f);
     setPick(null);
   }, []);
+  // A phone has one bar, the Desk's: its Spire button is the lift.
+  const phone = useRoomViews("spire", FLOORS.map((f) => ({ id: f.id, label: f.name, icon: FLOOR_ICON[f.id] })), at, (id) => go(id as Floor));
   const insets = useCallback((): Insets => {
     const r = root.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect(), s = strip.current?.getBoundingClientRect();
-    if (!r || !p || !s) return { top: 0, right: 0, bottom: 0, left: 0 };
-    return p.width < r.width * 0.7 ? { top: 0, right: r.right - p.left, bottom: r.bottom - s.top, left: 0 } : { top: 0, right: 0, bottom: r.bottom - p.top, left: 0 };
+    if (!r || !p) return { top: 0, right: 0, bottom: 0, left: 0 };
+    return p.width < r.width * 0.7 ? { top: 0, right: r.right - p.left, bottom: s ? r.bottom - s.top : 0, left: 0 } : { top: 0, right: 0, bottom: r.bottom - p.top, left: 0 };
   }, []);
   useEffect(() => {
     let gone = false;
@@ -170,13 +182,15 @@ export function Spire() {
               ))}
           </div>
         </aside>
-        <nav className="sp-views" ref={strip} aria-label="The lift">
-          {FLOORS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={at === f.id} onClick={() => go(f.id)}>
-              {f.name}
-            </button>
-          ))}
-        </nav>
+        {!phone && (
+          <nav className="sp-views" ref={strip} aria-label="The lift">
+            {FLOORS.map((f) => (
+              <button key={f.id} type="button" aria-pressed={at === f.id} onClick={() => go(f.id)}>
+                {f.name}
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
     </div>
   );

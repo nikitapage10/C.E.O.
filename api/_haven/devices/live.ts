@@ -18,6 +18,7 @@ import { pickBlob } from "../../_blob.js";
 import { deskKeyFor } from "../../_desk/keys.js";
 import { pickAuthStore } from "../../_desk/store.js";
 import { BlobRoomLog } from "../../_skippy/log.js";
+import { habitOf, readSips } from "./habits.js";
 import { Home } from "./home.js";
 import { PetlibroClient } from "./petlibro.js";
 import { feedCap } from "./rails.js";
@@ -77,6 +78,7 @@ export function devicesDeps(env: Env = process.env): DevicesDeps {
     log: (line) => console.log(line),
     links: () => linksFromEnv(env),
     liveMap: (device) => vacuum().liveMap(device),
+    habit: async () => (blob ? habitOf(await readSips(blob), Date.now()) : null),
     lastRun: (device) => vacuum().lastRun(device),
   };
 }

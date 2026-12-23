@@ -13,6 +13,7 @@
 import type { BlobBackend } from "../../_blob.js";
 import { BlobTodoStore, type TodoStore } from "../../_today/store.js";
 import { readJson } from "../json.js";
+import { noted, readSips, signs, writeSips } from "./habits.js";
 import type { DeviceKind, DeviceReading } from "./types.js";
 import type { VacuumPart } from "./vacuumLog.js";
 
@@ -66,6 +67,12 @@ const WORN: Record<VacuumPart["id"], Job> = {
   "side-brush": { id: "worn-side-brush", text: "Change the vacuum's side brush", again: 60 },
   filter: { id: "worn-filter", text: "Change the vacuum's filter", again: 60 },
   sensors: { id: "worn-sensors", text: "Wipe the vacuum's sensors", again: 30 },
+};
+
+/** What isn't usual for the cat himself (habits.ts). */
+const SIGNS: Record<string, Job> = {
+  "myshka-box": { id: "myshka-box", text: "Check on Myshka, he hasn't used the litter box in a day", again: 2 },
+  "myshka-water": { id: "myshka-water", text: "Check on Myshka, he has drunk far less than usual today", again: 1 },
 };
 
 /** The jobs a read could speak to (`known`), and the ones it asks for (`wanted`). */
@@ -149,6 +156,13 @@ export async function syncUpkeep(blob: BlobBackend, now: number, deps: UpkeepDep
   const vacuum = devices.find((d) => d.kind === "vacuum" && d.online && !d.stale);
   const parts = vacuum && now - note.worn >= WORN_MS ? await deps.parts(vacuum.id).catch(() => null) : null;
   const needs = needsOf(devices, parts);
+  const sips = await readSips(blob).then((was) => noted(was, devices, now)).catch(() => null);
+  if (sips) {
+    const s = signs(sips, devices, now);
+    for (const id of s.known) needs.known.add(id);
+    for (const id of s.wanted) needs.wanted.set(id, SIGNS[id]!);
+    await writeSips(blob, sips).catch(() => undefined);
+  }
   const store = deps.todos ?? new BlobTodoStore(blob), stamp = new Date(now).toISOString();
   const jobs = await store.change(now, (state) => {
     const p = plan(note, needs, now, (id) => { const t = state.todos.find((x) => x.id === id); return !t || !!t.done; });

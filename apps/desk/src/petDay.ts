@@ -136,3 +136,12 @@ export function shapeSay(s: NonNullable<DeviceReading["wetPlanShape"]>): string 
   if (s.read === "failed") return s.code !== undefined ? `Plan read refused by Petlibro (code ${s.code}).` : "Plan read failed (the call didn't go through).";
   return `template ${s.template ? "yes" : "no"} · ${s.entries} entr${s.entries === 1 ? "y" : "ies"} · ${s.disabled} off · ${s.badTime} unreadable time${s.keys.length ? ` · keys: ${s.keys.join(", ")}` : ""}${s.top.length ? ` · answer: ${s.top.join(", ")}` : ""}`;
 }
+
+/** How today's drinking compares with what he has usually drunk by this hour, or null while that isn't known. */
+export function drinkSay(ml: number | undefined, usual: number | null | undefined): { text: string; low: boolean } | null {
+  if (ml === undefined || !usual) return null;
+  const r = ml / usual;
+  if (r < 0.3) return { text: "far less than usual by now", low: true };
+  if (r < 0.7) return { text: "a little less than usual by now", low: false };
+  return { text: r > 1.5 ? "more than usual by now" : "about his usual by now", low: false };
+}

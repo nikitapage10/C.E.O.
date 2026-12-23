@@ -3,7 +3,7 @@
  * the site gate, like every function.
  *
  *   GET  /api/haven/devices               a passkey session or a phone key: every device's reading, each vendor's
- *                                         state and the feed cap.
+ *                                         state and the feed cap. A session also gets `habit`, the cat's week of drinking (habits.ts).
  *   GET  /api/haven/devices?view=status   the public face: each vendor's state, and each device's kind and state,
  *                                         and `links`: the Haven's other connections' states (Google Tasks, #637;
  *                                         King Soopers, #664). Never a name, a model, a place, a room or a serial.
@@ -58,6 +58,8 @@ export interface DevicesDeps {
   links?: () => Promise<{ tasks: VendorState; kroger: VendorState }>;
   /** The vacuum's live map (#814, roborockMap.ts); null when it can't be read. */
   liveMap?: (device: string) => Promise<{ state: "idle" } | { map: unknown } | null>;
+  /** What is usual for the cat (habits.ts); a passkey session only. */
+  habit?: () => Promise<unknown>;
   /** What it remembers on its dock: its last clean, totals, parts and last path (vacuumLog.ts). */
   lastRun?: (device: string) => Promise<{ log: unknown; map?: unknown } | null>;
 }
@@ -120,7 +122,8 @@ export async function devicesGet(request: Request, deps: DevicesDeps): Promise<R
   if (!home) return w.send(json({ error: "not-set-up" }, 503));
   const status = await home.status();
   const roborock = deps.vault ? Boolean(await deps.vault.read<RoborockLogin>("roborock").catch(() => null)) : false;
-  return w.send(json({ ...status, roborockConnected: roborock, links: await links() }));
+  const habit = w.via === "desk" && deps.habit ? await deps.habit().catch(() => null) : null;
+  return w.send(json({ ...status, roborockConnected: roborock, links: await links(), ...(habit ? { habit } : {}) }));
 }
 
 /** GET /api/haven/devices/map: the vacuum's live run (#814), passkey session only. */

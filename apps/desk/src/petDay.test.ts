@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readDevice } from "./homeDevices.ts";
-import { amount, clock, due, duration, nextOf, noPlanSay, ounces, petFacts, shapeSay, statusWord, trayBowls } from "./petDay.ts";
+import { habitOf, readDevice } from "./homeDevices.ts";
+import { amount, clock, drinkSay, due, duration, nextOf, noPlanSay, ounces, petFacts, shapeSay, statusWord, trayBowls } from "./petDay.ts";
 
 describe("the wet tray's three bowls", () => {
   it("draws every bowl: in front, served, now, next or later, with its window and name", () => {
@@ -79,5 +79,20 @@ describe("the Petlibro day in words (#685)", () => {
     expect(petFacts(d!)).toEqual(["8.1 oz today", "7 visits", "filter 2 days overdue"]);
     // Another vendor's reading never takes these fields.
     expect(readDevice({ id: "0123456789ad", vendor: "whisker", kind: "litter", state: "ready", online: true, visits: 3 })).not.toHaveProperty("visits");
+  });
+});
+
+describe("his usual at the fountain (#1369)", () => {
+  it("compares today with what he has usually drunk by now, once that is known", () => {
+    expect(drinkSay(100, null)).toBeNull();
+    expect(drinkSay(undefined, 100)).toBeNull();
+    expect(drinkSay(20, 100)).toEqual({ text: "far less than usual by now", low: true });
+    expect(drinkSay(60, 100)?.text).toBe("a little less than usual by now");
+    expect(drinkSay(110, 100)?.text).toBe("about his usual by now");
+    expect(drinkSay(180, 100)?.text).toBe("more than usual by now");
+  });
+  it("reads the week, keeping an unread day apart from a dry one", () => {
+    expect(habitOf({ week: [{ day: "2027-03-01", ml: null }, { day: "2027-03-02", ml: 0 }, { day: "x", ml: 4 }], full: 200, usual: null })).toEqual({ week: [{ day: "2027-03-01", ml: null }, { day: "2027-03-02", ml: 0 }], full: 200, usual: null });
+    expect(habitOf(undefined)).toBeNull();
   });
 });

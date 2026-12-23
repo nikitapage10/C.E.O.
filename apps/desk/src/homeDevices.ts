@@ -244,6 +244,22 @@ export interface HomePrivate {
   devices: DeviceReading[];
   feedCap: number;
   roborockConnected: boolean;
+  /** What is usual for the cat (api/_haven/devices/habits.ts); null until the server says. */
+  habit: PetHabit | null;
+}
+
+/** The cat's week at the fountain, oldest day first (mL; null: not read), and what a day, and this hour, usually come to. */
+export interface PetHabit {
+  week: { day: string; ml: number | null }[];
+  full: number | null;
+  usual: number | null;
+}
+/** The habit, checked; null when it isn't one. */
+export function habitOf(v: unknown): PetHabit | null {
+  const h = o(v), ml = (x: unknown) => whole(x, 50_000) ?? null;
+  if (!Array.isArray(h.week)) return null;
+  const week = h.week.map(o).filter((d) => typeof d.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.day)).slice(-7).map((d) => ({ day: d.day as string, ml: ml(d.ml) }));
+  return week.length ? { week, full: ml(h.full), usual: ml(h.usual) } : null;
 }
 
 export interface HomePublic {
@@ -365,6 +381,7 @@ export function readPrivate(v: unknown): HomePrivate | null {
     devices: b.devices.map(readDevice).filter((d): d is DeviceReading => d !== null),
     feedCap: num(b.feedCap) ?? 2,
     roborockConnected: b.roborockConnected === true,
+    habit: habitOf(b.habit),
   };
 }
 

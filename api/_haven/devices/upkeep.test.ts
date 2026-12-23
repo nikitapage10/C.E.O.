@@ -88,3 +88,14 @@ describe("the machines' upkeep on Today", () => {
     expect(needsOf([reading("litter", ["bonnet off", "constructor"])], null).wanted.size).toBe(0);
   });
 });
+
+describe("what isn't usual for the cat", () => {
+  it("asks once to check on him when the litter box goes a day unused, and lets it go when he uses it", async () => {
+    const s = setup(), box = (at: number) => [reading("litter", [], { lastUse: new Date(at).toISOString() })];
+    await s.run(NOW, box(NOW - 25 * HOUR));
+    await s.run(NOW + HOUR, box(NOW - 25 * HOUR));
+    expect(await s.open(NOW)).toEqual(["Check on Myshka, he hasn't used the litter box in a day"]);
+    await s.run(NOW + 2 * HOUR, box(NOW + 1.5 * HOUR));
+    expect(await s.open(NOW)).toEqual([]);
+  });
+});

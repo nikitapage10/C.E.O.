@@ -217,3 +217,81 @@
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+
+/* His week at the fountain (#1369): seven glasses on a shelf, a line where they usually fill to. */
+[data-room="haven"] .pd-week {
+  margin: 18px 0 6px;
+}
+[data-room="haven"] .pd-week .pd-next.is-low {
+  color: var(--hv-warn);
+}
+[data-room="haven"] .pd-week ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* The glasses stand 84 px tall at the top of the row, so the line is measured from their foot. */
+[data-room="haven"] .pd-week ol[data-usual]::after {
+  content: "";
+  position: absolute;
+  inset: calc(84px * (1 - var(--usual))) 0 auto;
+  border-top: 1.5px dashed var(--hv-gold);
+  pointer-events: none;
+}
+[data-room="haven"] .pd-week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+[data-room="haven"] .pd-glass {
+  position: relative;
+  width: 100%;
+  max-width: 40px;
+  height: 84px;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.05) 22% 78%, rgb(255 255 255 / 0.16));
+}
+[data-room="haven"] .pd-glass i {
+  position: absolute;
+  inset: auto 0 0;
+  border-top: 2px solid #d8f1f4;
+  background: linear-gradient(90deg, #4d8f9d, #8fc7cf 30%, #6aaebb 70%, #3f7f8d);
+  transform-origin: bottom;
+  animation: pd-pour 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+@keyframes pd-pour {
+  from {
+    transform: scaleY(0);
+  }
+}
+[data-room="haven"] .pd-week li[data-none] .pd-glass {
+  opacity: 0.45;
+}
+[data-room="haven"] .pd-week li[data-none] i {
+  display: none;
+}
+[data-room="haven"] .pd-week li b {
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--hv-text);
+}
+[data-room="haven"] .pd-week li small {
+  font-size: 13px;
+  color: var(--hv-mute);
+}
+[data-room="haven"] .pd-week li[data-today] small {
+  color: var(--hv-gold);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-room="haven"] .pd-glass i {
+    animation: none;
+  }
+}

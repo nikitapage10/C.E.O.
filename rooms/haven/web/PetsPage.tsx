@@ -3,7 +3,8 @@ import "@fontsource-variable/jost";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
-import { closeClock, useHome, type DeviceReading } from "@ceo/desk/homeDevices.ts";
+import { closeClock, useHome, type DeviceReading, type PetHabit } from "@ceo/desk/homeDevices.ts";
+import { drinkSay } from "@ceo/desk/petDay.ts";
 import { DryDay, FountainDay, WetDay } from "./PetDay.tsx";
 import { useFlash } from "./DevicePops.tsx";
 import { Said } from "./Said.tsx";
@@ -24,15 +25,17 @@ const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").mat
 const find = (devices: DeviceReading[] | null, kind: DeviceReading["kind"]) => devices?.find((d) => d.kind === kind) ?? null;
 
 /** Everything that wants a hand, in one sentence. */
-function sentence({ dry, wet, water, litter }: Pets): string {
+function sentence({ dry, wet, water, litter }: Pets, habit: PetHabit | null): string {
   const say = [
-    dry?.foodLow && "Dry food is low",
+    dry?.foodLow && "dry food is low",
     water && typeof water.water === "number" && water.water < 25 && "the fountain is low",
     water && (water.filterDays ?? 1) <= 0 && "the fountain's filter is due",
     litter && (litter.drawer ?? 0) >= 85 && "the drawer is full",
   ].filter(Boolean) as string[];
+  const drank = drinkSay(water?.online ? water.drankMl : undefined, habit?.usual);
+  if (drank?.low) say.unshift("Myshka has drunk far less than usual today");
   if (say.length) return `${say.join(", ").replace(/^./, (c) => c.toUpperCase())}.`;
-  return dry || wet || water || litter ? `All good. Last fed ${ago(dry?.lastFed ?? wet?.lastFed)}.` : "The cat's machines aren't connected yet.";
+  return dry || wet || water || litter ? `All good. Last fed ${ago(dry?.lastFed ?? wet?.lastFed)}${drank ? `, and he has drunk ${drank.text}` : ""}.` : "The cat's machines aren't connected yet.";
 }
 
 /** A level drawn as a solid rule. */
@@ -54,6 +57,7 @@ const WORD: Record<Booth, string> = { dry: "Dry", wet: "Wet", fountain: "Water",
 export function PetsPage({ devices, asking = false, petlibro, whisker }: { devices: DeviceReading[] | null; asking?: boolean; petlibro: string; whisker: string }) {
   const act = useHome((s) => s.act);
   const busy = useHome((s) => s.busy);
+  const habit = useHome((s) => s.view?.habit ?? null);
   const phone = useIsPhone();
   const shown = useRoomShown();
   const pets = useMemo<Pets>(() => ({ dry: find(devices, "dry-feeder"), wet: find(devices, "wet-feeder"), water: find(devices, "fountain"), litter: find(devices, "litter") }), [devices]);
@@ -178,10 +182,9 @@ export function PetsPage({ devices, asking = false, petlibro, whisker }: { devic
       water ? (
         <>
           <p className="pt-state">{!water.online ? "Offline" : flowing(water) ? "Flowing" : water.state}</p>
-          <Level k="Water" v={water.water} warn={(water.water ?? 100) < 25} />
           {water.filterDays === undefined && <Level k="Filter" v={water.filter} warn={(water.filter ?? 100) < 15} />}
           {waterAlerts.length > 0 && <p className="pt-note is-warn">{waterAlerts.join(", ")}</p>}
-          <FountainDay d={water} />
+          <FountainDay d={water} habit={habit} />
         </>
       ) : (
         <p className="pt-state">{asking ? "Asking the machine…" : waitFor("Petlibro", petlibro)}</p>
@@ -190,7 +193,7 @@ export function PetsPage({ devices, asking = false, petlibro, whisker }: { devic
       litter ? (
         <>
           <p className="pt-state">{!litter.online ? "Offline" : litter.state === "cat-inside" ? "Cat inside" : litter.state.replace(/^./, (c) => c.toUpperCase())}</p>
-          <p className="pt-note">{litter.lastUse ? `Last visit ${ago(litter.lastUse)}.` : "No visit yet."}</p>
+          <p className="pt-note">{litter.lastUse ? `Last visit ${ago(litter.lastUse)}. A day without one goes on Today.` : "No visit yet."}</p>
           <Level k="Drawer" v={litter.drawer} warn={(litter.drawer ?? 0) >= 85} />
           <Level k="Litter" v={litter.litter} warn={(litter.litter ?? 100) < 20} />
           {litter.alerts.length > 0 && <p className="pt-note is-warn">{litter.alerts.join(", ")}</p>}
@@ -211,7 +214,7 @@ export function PetsPage({ devices, asking = false, petlibro, whisker }: { devic
       <canvas ref={canvas} className="pt-gl" aria-hidden="true" />
       <header className="pt-head" ref={head}>
         <p className="pt-say" role="status">
-          {asking ? "Asking the cat's machines…" : sentence(pets)}
+          {asking ? "Asking the cat's machines…" : sentence(pets, habit)}
         </p>
       </header>
       {open ? (

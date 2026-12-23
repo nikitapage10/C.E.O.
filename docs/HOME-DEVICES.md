@@ -938,7 +938,7 @@ first: he goes to the bowl that was filled, the fountain that was drunk from or 
 
 His legs (2026-12-23): Meshy's rig put the elbow at the front of the foreleg and spread each paw over three bones, so joints folded like tubes. The skin weights
 were repainted: each leg bends at the elbow at its back, the wrist, the knee and the hock, and a paw is one solid piece. His walk moves those joints by turning
-*and* placing the leg bones, so its position tracks must stay. When he sits or washes, a paw near the floor is levelled onto it. `scripts/retarget-cat.mjs` alone
+*and* placing the leg bones, so its position tracks must stay. When he sits or washes, a paw near the floor is levelled onto it and his tail lies on the floor, not through it. `scripts/retarget-cat.mjs` alone
 would undo this: it writes clips but knows nothing of the leg fix.
 
 ## The Hall page
@@ -963,6 +963,11 @@ parts once a day. A need that is still there on the next read (drawer full, food
 dock's tanks, a worn brush) becomes one to-do on Today, due then, so it pings once. When the machine says it's done, the to-do ticks
 itself off. Ticked off by hand, it stays quiet for a while, because the fountain's countdowns only restart from the Petlibro app. A
 machine that is offline changes nothing. The note it keeps (`haven/upkeep.json`) holds job names and times only.
+
+The same hourly read learns what is usual for Myshka (`api/_haven/devices/habits.ts`, two weeks of the fountain's count by the hour in
+`haven/habits.json`). After five days it can say whether he has drunk his usual by now, and the open fountain shows his week as seven glasses. Two things
+become a to-do, "Check on Myshka": a day without the litter box (from the Litter-Robot's own cat visits; past three days he is away, not unwell), and, from
+6 PM, less than a third of the water he has usually drunk by then. Both tick themselves off. Only a passkey session gets the `habit` field.
 
 ## The package room (#1353)
 

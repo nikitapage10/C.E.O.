@@ -226,12 +226,17 @@ export function HallPage({ devices, asking = false, connected, room, plan, planS
               <button type="button" disabled={off} onClick={() => void act("vacuum.start", v.id, undefined, mode)}>
                 Clean everywhere
               </button>
-              <button type="button" disabled={off} onClick={() => void act("vacuum.pause", v.id)}>
-                Pause
-              </button>
-              <button type="button" disabled={off} onClick={() => void act("vacuum.dock", v.id)}>
-                Dock
-              </button>
+              {/* On its dock there is nothing to pause or send home. */}
+              {!/^(docked|charging)/.test(v.state) && (
+                <>
+                  <button type="button" disabled={off} onClick={() => void act("vacuum.pause", v.id)}>
+                    Pause
+                  </button>
+                  <button type="button" disabled={off} onClick={() => void act("vacuum.dock", v.id)}>
+                    Dock
+                  </button>
+                </>
+              )}
             </div>
             <Said />
             {!cleaning && log && log.parts.length > 0 && (

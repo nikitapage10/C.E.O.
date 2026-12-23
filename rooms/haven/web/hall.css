@@ -461,6 +461,11 @@
   [data-room="haven"] .hl .hv-vs-seg .hv-vs-k {
     margin: 0;
   }
+  [data-room="haven"] .hl .hv-vs-seg button {
+    padding: 0 2px;
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .hl-gl,

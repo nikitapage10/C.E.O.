@@ -1,5 +1,6 @@
-import type { DeviceReading, PetMeal } from "@ceo/desk/homeDevices.ts";
-import { amount, BOWL_WORD, clock, due, duration, nextOf, noPlanSay, ounces, shapeSay, statusWord, trayBowls } from "@ceo/desk/petDay.ts";
+import type { CSSProperties } from "react";
+import type { DeviceReading, PetHabit, PetMeal } from "@ceo/desk/homeDevices.ts";
+import { amount, BOWL_WORD, clock, drinkSay, due, duration, nextOf, noPlanSay, ounces, shapeSay, statusWord, trayBowls } from "@ceo/desk/petDay.ts";
 import "./petday.css";
 
 /**
@@ -35,7 +36,43 @@ function Stats({ items }: { items: ({ v: string | number; unit?: string; k: stri
 
 const has = (n: number | undefined): n is number => typeof n === "number";
 
-export function FountainDay({ d }: { d: DeviceReading }) {
+const WEEKDAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" });
+/**
+ * His week at the fountain (#1369): a glass a day, filled to what he drank, with a line at what a day usually comes to.
+ * Today's is still filling. A day that wasn't read is an empty outline, not a zero.
+ */
+export function DrinkWeek({ d, habit }: { d: DeviceReading; habit: PetHabit }) {
+  const last = habit.week.length - 1;
+  const days = habit.week.map((x, i) => ({ ...x, ml: i === last && has(d.drankMl) ? Math.max(d.drankMl, x.ml ?? 0) : x.ml }));
+  const top = Math.max(...days.map((x) => x.ml ?? 0), habit.full ?? 0) * 1.12;
+  if (days.filter((x) => x.ml !== null).length < 2 || top <= 0) return null;
+  const say = drinkSay(d.drankMl, habit.usual), known = days.filter((x) => x.ml !== null);
+  return (
+    <section className="pd-week" aria-label="His week of drinking">
+      <p className="pd-k">
+        This week
+        {say && <span className={`pd-next${say.low ? " is-low" : ""}`}>{say.text}</span>}
+      </p>
+      <ol style={habit.full ? ({ "--usual": habit.full / top } as CSSProperties) : undefined} data-usual={habit.full ? "" : undefined}>
+        {days.map((x, i) => {
+          const name = i === last ? "Today" : WEEKDAY.format(new Date(`${x.day}T12:00:00Z`));
+          return (
+            <li key={x.day} data-none={x.ml === null || undefined} data-today={i === last || undefined} aria-label={x.ml === null ? `${name}: not read` : `${name}: ${ounces(x.ml)} ounces`}>
+              <span className="pd-glass">
+                <i style={{ height: `${((x.ml ?? 0) / top) * 100}%`, animationDelay: `${i * 70}ms` }} />
+              </span>
+              <b aria-hidden="true">{x.ml === null ? "–" : ounces(x.ml)}</b>
+              <small aria-hidden="true">{name}</small>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="pd-none">{habit.full ? `Ounces a day. The line is his usual, ${ounces(habit.full)}.` : `Ounces a day. His usual shows after five days, ${known.length} so far.`}</p>
+    </section>
+  );
+}
+
+export function FountainDay({ d, habit = null }: { d: DeviceReading; habit?: PetHabit | null }) {
   const dues = [has(d.filterDays) ? { k: "Filter", ...due(d.filterDays) } : null, has(d.cleanDays) ? { k: "Cleaning", ...due(d.cleanDays) } : null].filter((x) => x !== null);
   return (
     <>
@@ -46,6 +83,7 @@ export function FountainDay({ d }: { d: DeviceReading }) {
           has(d.avgSec) ? { v: duration(d.avgSec), k: "avg visit" } : null,
         ]}
       />
+      {habit && <DrinkWeek d={d} habit={habit} />}
       {dues.length > 0 && (
         <ul className="pd-due">
           {dues.map((x) => (

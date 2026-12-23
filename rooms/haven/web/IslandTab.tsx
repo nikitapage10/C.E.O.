@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import type { IslandScene } from "./islandScene.ts";
+import { STAND } from "./islandStand.ts";
 import { ISLAND_SAID } from "./islandSize.ts";
 import "./island.css";
 
@@ -19,6 +20,8 @@ function ride(el: HTMLElement | null, words: string | null, at: { x: number; y: 
   if (el.textContent !== words) el.textContent = words;
   el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
 }
+
+const STEP: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
 export function IslandTab() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -65,6 +68,24 @@ export function IslandTab() {
         <p>{gl === "none" ? "This browser can't draw the table in 3D." : "Touch the water. Move a piece."}</p>
         <p className="isl-not">Your island, {ISLAND_SAID}. The real countertop isn't connected yet.</p>
       </header>
+      <div className="isl-keys" role="group" aria-label="The pieces. The arrow keys move the one you are on.">
+        {STAND.map((p, i) => (
+          <button
+            key={p.kind}
+            type="button"
+            onKeyDown={(e) => {
+              const go = STEP[e.key];
+              if (!go) return;
+              // The arrows turn the camera everywhere else on the page.
+              e.preventDefault();
+              e.stopPropagation();
+              scene.current?.walk(i, ...go);
+            }}
+          >
+            The {p.kind}: arrow keys move it
+          </button>
+        ))}
+      </div>
       <div className="isl-does" role="group" aria-label="The table">
         <button type="button" onClick={() => scene.current?.roll()}>
           Roll

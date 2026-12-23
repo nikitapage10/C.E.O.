@@ -259,6 +259,7 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   ["skippy-history", skippyagent.historyRoute],
   // The Boiler Room's Cortex (2026-12-23): how answers came together, his rules and requests; the passkey session only.
   ["skippy-cortex", skippycortex.cortexRoute],
+  ["skippy-requests", skippycortex.requestsRoute],
   // The always-on Kernel responder (#501, docs/AZURE.md, "The Kernel responder"): the private brief it reads, and the
   // run itself, called by the Function App on its own address when a hand-off is kept. SUBMIND_FEED_TOKEN only.
   ["kernel-brief", kernelroute.brief],

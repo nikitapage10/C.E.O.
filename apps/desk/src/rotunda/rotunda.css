@@ -60,6 +60,17 @@
 .desk .rt-pod.is-working .rt-pod-body::before,.desk .rt-pod.is-lit .rt-pod-body::before{opacity:.9}
 .desk .rt-stage[data-gl="on"] .rt-pod-body{opacity:0}
 .desk .rt-pod.is-held::after{content:"";position:absolute;right:10px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--rt-gold);box-shadow:0 0 8px var(--rt-gold)}
+/* The light version's chamber: a picture of the scene, its top kept, never cropped past the outer seats; the pods ride it. */
+.desk .rt-stage[data-still]{container-type:size;background:#07080d}
+.desk .rt-stage[data-still]>*{--sw:max(100cqw,min(calc(100cqh*2.0833),104cqw));--sh:calc(var(--sw)*.48);--st:min(0px,calc((100cqh - var(--sh))/2))}
+.desk .rt-still{position:absolute;left:calc(50% - var(--sw)/2);top:var(--st);width:var(--sw);min-width:var(--sw);max-width:none;height:var(--sh);-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
+.desk .rt-stage[data-still] :is(.rt-flat,.rt-gl){display:none}
+.desk .rt-stage[data-still] :is(.rt-pod,.rt-pres){left:calc(50% + var(--sw)*(var(--sx,.5) - .5));top:calc(var(--st) + var(--sh)*var(--sy,.4))}
+/* The picture has every member at rest: a glow in its room's colour is what's active, brighter at work. */
+.desk .rt-stage[data-still] .rt-pod-body{width:84px;height:84px;background:none;box-shadow:none;filter:none}
+.desk .rt-stage[data-still] .rt-pod-body::after{display:none}
+.desk .rt-stage[data-still] .rt-pod-body::before{inset:-14px}
+.desk .rt-stage[data-still] .rt-pod.is-still:not(.is-lit) .rt-pod-body::before{opacity:0}
 .desk .rt-pres{transform:translate(-50%,-100%);text-align:center;white-space:nowrap;text-shadow:0 1px 6px #000}
 .desk .rt-pres b{display:block;font:500 15px var(--rt-serif);color:var(--rt-gold);letter-spacing:.02em}
 .desk .rt-pres span{font:600 10px var(--rt-sans);letter-spacing:.2em;text-transform:uppercase;color:#8f866f}

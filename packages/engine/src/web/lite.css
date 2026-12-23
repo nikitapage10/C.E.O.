@@ -10,3 +10,10 @@ html[data-lite] .desk__dust,
 html[data-lite] .b3-haze {
   display: none !important;
 }
+/* The Boiler's dashboards: the glow that follows the pointer round a card, and the filters its charts wear when pointed at. */
+html[data-lite] .b3d i.gw {
+  display: none !important;
+}
+html[data-lite] .b3d *:not(img) {
+  filter: none !important;
+}

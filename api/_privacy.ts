@@ -153,16 +153,20 @@ export function privateParts(raw: string): PrivateKind[] {
 }
 
 /**
- * What still holds back Nikita's own talk with Skippy, and what may not be kept in his memory or the kept
- * conversations: contacts (a phone number, an email address), card, bank and ID numbers, keys and passwords. A street
- * address or a person's name is ordinary talk there ("my family home is…", "pick her up from the airport"), and holding
- * the whole message for one was wrong (Nikita, 2026-12-23: "That's not right"); he tells Skippy his addresses and his
- * people so they are remembered. The full check still stands on everything that leaves for the public: Foundry issues,
- * the Lattice, the Senate, a search.
+ * What still holds back Nikita's own talk with Skippy: a card number, and a bank, account or ID number (a Social
+ * Security number among them). Nothing else does (Nikita, 2026-12-23: "Anything other than a credit card number... or
+ * social security number should pretty much be able to be" said): an address, a person's name, a phone number or an
+ * email address is ordinary talk with his own assistant. The full check still stands on everything that leaves for the
+ * public: Foundry issues, the Lattice, the Senate, a search.
  */
-export const CHAT_HOLDS: readonly PrivateKind[] = ["email", "phone", "card", "account", "key"];
+export const CHAT_HOLDS: readonly PrivateKind[] = ["card", "account"];
 export const chatHeld = (raw: string): PrivateKind[] => privateParts(raw).filter((k) => CHAT_HOLDS.includes(k));
-export const keepHeld = chatHeld;
+/**
+ * What is never kept, in his memory, the running conversation, the kept chats or a log: the above, and a key, token or
+ * password. A turn with a password in it is answered and then left out whole, so the secret is written nowhere.
+ */
+export const KEEP_HOLDS: readonly PrivateKind[] = ["card", "account", "key"];
+export const keepHeld = (raw: string): PrivateKind[] => privateParts(raw).filter((k) => KEEP_HOLDS.includes(k));
 
 /** "an email address and a phone number": the kinds in plain words, for the Desk's message. */
 export function heldWords(kinds: PrivateKind[]): string {

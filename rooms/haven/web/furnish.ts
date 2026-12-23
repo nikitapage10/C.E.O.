@@ -535,6 +535,7 @@ function kitchen(r: PlanRoom, R: Rect, items: PlanItem[], plan: HavenPlan): Plan
     const hobs = list.filter((i) => i.k === "range" && onRun(i)).map((i) => A(boxOf(i)));
     if (!hobs.some(([a, b]) => t < b + 6 && t + sL > a - 6)) list[sinkAt] = along ? { ...sk, x: Math.round(t) } : { ...sk, y: Math.round(t) };
   }
+  list = widerIsland(list, inK, wall);
   // A brushed-steel bin by the island's east end (#1022).
   const isl = list.find((i) => i.k === "island" && inK(i));
   if (isl) {
@@ -547,6 +548,37 @@ function kitchen(r: PlanRoom, R: Rect, items: PlanItem[], plan: HavenPlan): Plan
     list = list.filter((i) => i.k !== "stool" || !inK(i) || overlaps(boxOf(i), [ib[0] - 50, ib[1] - 50, ib[2] + 50, ib[3] + 50]));
   }
   return [...list, ...artWall(r, R, wall, (n0 + n1) / 2, plan)];
+}
+
+/** How much deeper the island stands than the plan drew it, across its short side: about 36 in, or what fits. */
+const ISLAND_WIDER = [1.42, 1.3, 1.2, 1.1];
+/**
+ * The island wider across its short side, as long as before (Nikita 2026-12-23, who puts it at about 72 by 36 in). It grows away from the cabinets,
+ * so the walkway in front of them stays, and the stools on that side step back with it; less, or not at all, where the
+ * floor beyond it is taken.
+ */
+function widerIsland(list: PlanItem[], inK: (it: PlanItem) => boolean, wall: Side): PlanItem[] {
+  const isl = list.find((i) => i.k === "island" && !i.round && inK(i));
+  if (!isl) return list;
+  const flat = isl.w >= isl.h, short = flat ? isl.h : isl.w;
+  // Toward higher numbers, unless that is where the cabinets are. Standing end on to them, either side will do.
+  const dir = wall === (flat ? "s" : "e") ? -1 : 1;
+  const step = (it: PlanItem, by: number): PlanItem => (flat ? { ...it, y: it.y + by } : { ...it, x: it.x + by });
+  const box = boxOf(isl), at = flat ? 1 : 0;
+  const near: Box = [box[0] - 50, box[1] - 50, box[2] + 50, box[3] + 50];
+  for (const k of ISLAND_WIDER) {
+    const more = Math.round(short * (k - 1));
+    const wide = { ...(dir < 0 ? step(isl, -more) : isl), ...(flat ? { h: isl.h + more } : { w: isl.w + more }) };
+    const moved = list.map((it) => {
+      if (it === isl) return wide;
+      const beyond = dir > 0 ? mid(it)[at] >= box[at + 2]! : mid(it)[at] <= box[at]!;
+      return it.k === "stool" && beyond && overlaps(boxOf(it), near) ? step(it, dir * more) : it;
+    });
+    // Whatever it or its stools would newly stand in: the table, a wall unit. What already touched it doesn't count.
+    const hits = moved.some((it, i) => it !== list[i] && list.some((o, j) => j !== i && solid(o) && moved[j] === o && !overlaps(boxOf(o), boxOf(list[i]!)) && overlaps(boxOf(o), boxOf(it))));
+    if (!hits) return moved;
+  }
+  return list;
 }
 
 /**

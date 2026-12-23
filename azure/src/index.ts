@@ -32,6 +32,7 @@ import * as haven from "../../api/_haven/route.js";
 import * as havenphotos from "../../api/_haven/photos.js";
 import * as havencloset from "../../api/_haven/closet.js";
 import * as havenpackages from "../../api/_haven/packages.js";
+import * as workshop from "../../api/_workshop/workshop.js";
 import * as havensky from "../../api/_haven/sky.js";
 import * as homedevices from "../../api/_haven/devices/live.js";
 import * as havenlights from "../../api/_haven/lights/live.js";
@@ -57,6 +58,7 @@ import * as senaterecord from "../../api/senate-record.js";
 import * as sitelogin from "../../api/_site/login.js";
 import * as sitepassword from "../../api/_site/control.js";
 import * as skippy from "../../api/skippy.js";
+import * as topsidegoogle from "../../api/_topside/google.js";
 import { DISTILL_SCHEDULE, UPKEEP_SCHEDULE, runDistill, runUpkeep } from "../../api/_skippy/agent/distill.js";
 import * as todaytodos from "../../api/_today/route.js";
 import * as skippyvoice from "../../api/skippy-voice.js";
@@ -125,6 +127,9 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The package shelf (#1353, api/_haven/packages.ts): what waits in the building's lockers, with the pickup codes. A
   // passkey session only; signing in to the parcel account waits for the account's answer and its first read.
   ["haven-packages", havenpackages.packagesRoute],
+  // The Workshop's bench (#1366, api/_workshop/workshop.ts): the 3D printer, read only, with the filament, the things
+  // to print and the prints made. A passkey session only. A stale read answers at once and finishes on the instance.
+  ["workshop", workshop.workshopRoute, { settleMs: 300 }],
   // Nikita's home devices (#632, docs/HOME-DEVICES.md): the Roborock vacuum, the Petlibro feeders and fountain and the
   // Litter-Robot, read and run from here with their logins in this Key Vault (or sealed in the private store). A
   // passkey session or a phone key; ?view=status is the public counts and states; connect is Connect Roborock, Desk only.
@@ -136,6 +141,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The weather outside the Haven's windows (api/_haven/sky.ts): the nearest weather station's latest reading, keyless,
   // passkey session only (it is the home's town's weather).
   ["haven/sky", havensky.skyRoute],
+  // The Topside test page's Google map (api/_topside/google.ts): the free demo key, a passkey session only, counted.
+  ["topside-google", topsidegoogle.topsideRoute],
   // The Haven's lights (#931): SwitchBot and Govee's cloud APIs, read and switched with their keys from this Key Vault.
   // A passkey session only, for the list and every switch.
   ["haven/lights", havenlights.lightsRoute, { settleMs: 2_500 }],
@@ -351,6 +358,9 @@ timer("haven_tasks", {
     // The package shelf (#1353): the parcel account while anything waits, then the one question due.
     const shelf = await havenpackages.runShelfTick(livePing()).catch(() => "failed" as const);
     if (shelf === "failed" || shelf === "failing" || shelf === "refused") context.warn(`haven packages: ${shelf}`);
+    // The Workshop's printer (#1366): every turn while something prints, every half hour otherwise.
+    const bench = await workshop.runBenchTick(livePing()).catch(() => "failed" as const);
+    if (bench === "failed" || bench === "failing" || bench === "expired") context.warn(`workshop: ${bench}`);
   },
 });
 

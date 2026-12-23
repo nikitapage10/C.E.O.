@@ -30,7 +30,7 @@ means `apps/desk/src/<file>`.
 | `@ceo/engine/sigils/undone.ts` | The Senate's edges in three.js (#829): `comeUndone()` lays the veil, the gold wire grid, the code nanites and the sigils peeling off the wires over a scene, weighted toward the frame's edges; `sigilAtlas()` and `glyphMaterial()` draw the glyph nanites. Only for a lazily loaded scene module. The Glasshouse (the Annex), Relay's mast, the Boiler Room's Map (#936), the Green's bowl (#824), the Exchange's trade floor (#823) and the Spire's boardroom (#825) use it; the Senate and the Deep Furnace still carry the same layers inline | |
 | `@ceo/engine/sigils/UndoneField.tsx` | The same edges in 2D for what sits under a hero (#936): `<UndoneField className>` draws a gold wire grid that breaks into dashes toward the sides and sigil nanites rising out of it on a plain canvas (no three.js), drawn by the deck loop, with an `under` hook for a room's own motif (the Foundry's chains, rings and embers, #932) and a `tone` for rooms that aren't gold (Relay's blue wire and white nanites, the Archive's silver, #977), behind the Foundry's console, every Boiler Room page (the Systems deck with its pipe runs), the Green's deck under the bowl, the Exchange's deck under the trade floor, the Spire's deck under the boardroom, the Senate's floor under the chamber, Relay's codex, a Haven room's sheet and the Archive's places on a phone | `rooms/foundry/web/ConsoleSigils.tsx` |
 | `@ceo/engine/sigils/vault.ts` | The gold vault behind a scene (#932): `goldVault()` puts a sky sphere that rides with the camera (a dark gradient with a gold latitude-longitude grid, brightest round the horizon and breaking into dashes toward the poles) and a shell of drifting sigil nanites that dim with distance round a room's 3D, so it stands in Ilyr's code instead of on flat black. Lazily loaded scene modules only. The Deep Furnace, the Workshop's flow and the Spire's boardroom (#825) use it | |
-| `@ceo/engine/sigils/deckCanvas.ts` | The loop under a room's console (#932): `useDeckCanvas(ref, draw)` sizes a 2D canvas, draws the room's own look behind what sits under its 3D hero at 30 fps while on screen, and holds it still under reduced motion. Plain canvas, no three.js. The Workshop's build plate, the Annex's panes and the Studio's edit bay draw on it | |
+| `@ceo/engine/sigils/deckCanvas.ts` | The loop under a room's console (#932): `useDeckCanvas(ref, draw)` sizes a 2D canvas, draws the room's own look behind what sits under its 3D hero at 30 fps while on screen, and holds it still under reduced motion. Plain canvas, no three.js. The Annex's panes and the Studio's edit bay draw on it | |
 | `@ceo/engine/web/*` | The sign-in shell: `signin.ts`, `SignIn.tsx`, `SitePassword.tsx`, the Hide veil (`hide.ts`, `Private.tsx`) and the device pings (`pings.ts`, `PingSwitch.tsx`) | the same names in `desk/` |
 | `@ceo/engine/web/RoomParts.tsx`, `web/roomParts.css` | The pieces room pages share (step 5): `Waits` (what a room waits on), `KeeperLine` (the keeper's portrait, line and name, handed in by the room; `desk/rooms/parts.tsx` `Keeper` reads them from the room's banner, so the engine reaches no lore), and the shared rules for them and the room head (`rm-head`, `rm-h2`, `rm-guard`) | `desk/rooms/parts.tsx`, `desk/rooms/rooms.css` |
 | `@ceo/engine/web/sections.ts`, `web/RoomSections.tsx` | A room's sub-menu: which section a path opens, the tab's title, and the links (see `sections` under "The manifest") | `rooms/boiler/web/SystemsNav.tsx` |
@@ -295,3 +295,20 @@ and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in an
 - In a scene's animation frame, wait `liteStep()` between two frames (0 as usual). A still scene that draws 60 times a
   second costs as much as a moving one.
 - Don't lean on `backdrop-filter` to make words readable: the light version drops it.
+- Slowing a scene down was not enough on the real Mac: the Senate and the Boiler Room stayed slow (2026-12-23). A scene
+  that is only a backdrop is a picture of itself there, and its three.js is never loaded: `apps/world/public/desk/senate-still.webp`
+  with `STILL_SEATS` (Rotunda.tsx), and `boiler-still.webp` with `STILL_AT` (B3.tsx). Buttons, names and numbers stay live
+  over it, placed as a share of the picture. When the scene changes, take the picture again with `?lite=off` and reduced
+  motion, in a frame with nobody speaking and no two seats overlapping, and read the seats' places in that same frame.
+  Real state never goes in the picture: take it all at rest, and light it in CSS. The phone keeps its own live chamber.
+- An SVG that animates itself (`<animate>`, `<animateMotion>`), even as a CSS background, never stops on its own and shows in
+  no animation list: the Ask Skippy orb kept every page repainting 60 times a second. Give it a still under
+  `prefers-reduced-motion`. `tests/e2e/lite.spec.ts` counts the frames a page at rest draws; it should be almost none.
+
+### Safari speckles canvas textures
+
+Safari protects against fingerprinting by adding coloured noise to what a page reads back from a canvas, and a WebGL
+texture made from a canvas counts: the Haven's wood floor was sprinkled with green, pink and blue on an iPhone and clean
+in Chrome (2026-12-23). A finely grained texture there comes from a picture file (`finishReady` and `SHEETS` in
+`rooms/haven/web/finish.ts`, drawn by `scripts/haven-surfaces.mjs`); an `<img>` is never touched. Smooth fills and glows
+hardly show it.

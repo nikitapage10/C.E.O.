@@ -45,7 +45,8 @@
  *                                        api/_haven/plants.ts) → { plants }. Nothing of them is public.
  *   GET  /api/haven?view=tale&id=<id>    passkey session: that plant's tale read aloud (MP3, ranges).
  *   PUT  /api/haven { tale: { id, job } }   the feed key alone: files a recording the Studio's audio line made
- *                                                        (api/_haven/tales.ts) → how many words.
+ *                                                        (api/_haven/tales.ts) → how many words. Or a finished mix, with its
+ *                                                        timings: { tale: { id, audio, starts, secs, cues } }.
  *   POST /api/haven { action: "plant-fill", plants, day? }   passkey session: these pots filled now, or on a day
  *                                                        ("2026-01-31") → { id, plants }; `id` is for Undo.
  *   POST /api/haven { action: "plant-wait", plants }     passkey session: still damp, ask again in three days.
@@ -89,7 +90,7 @@ import { chatHeld } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
 import { boughtForWeek, mealCountsOf } from "./meals.js";
 import { fillPlants, plantView, seedPlants, repotPlant, setAbsent, setJourneys, setPlantEvery, setTale, syncPlants, undoPlants, waitPlants } from "./plants.js";
-import { taleAudio } from "./tales.js";
+import { TALE_BYTES_MAX, taleAudio } from "./tales.js";
 import { PhoneKeys, KEY_SHAPE } from "./phones.js";
 import { phoneKeyOf } from "./links.js";
 import { PhoneTodos, type TodoSink } from "./todos.js";
@@ -102,6 +103,8 @@ export const TEXT_MAX = 300;
 const BODY_MAX = 4 * 1024;
 /** The plants' stories, from the feed key (`havenPut`), run longer. */
 const STORY_MAX = 16 * 1024;
+/** And a tale's finished mix, in base64 with its timings. */
+const MIX_MAX = Math.ceil(TALE_BYTES_MAX * 1.34) + 64 * 1024;
 /** The most a Desk POST to /api/haven may be: room for a whole Gym plan (#660). */
 const POST_MAX = GYM_BODY_MAX;
 
@@ -423,7 +426,7 @@ export async function havenPut(request: Request, deps: HavenDeps, env: Env = pro
   if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "bad-request" }, 415);
   if (!deps.blob) return json({ error: "not-set-up" }, 503);
   const raw = await request.text().catch(() => "");
-  if (raw.length > STORY_MAX) return json({ error: "too-big" }, 413);
+  if (raw.length > (raw.startsWith('{"tale":') ? MIX_MAX : STORY_MAX)) return json({ error: "too-big" }, 413);
   let body: unknown;
   try {
     body = JSON.parse(raw);

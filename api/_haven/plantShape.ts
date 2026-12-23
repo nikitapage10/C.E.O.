@@ -165,6 +165,8 @@ export interface Tale {
   at: number;
   secs: number;
   starts: number[];
+  /** When the story's turns come, in seconds by name, for the page to act them out (plantActs.ts). */
+  cues?: Record<string, number>;
 }
 /** By plant id, or by `taleId` for one who isn't here. */
 export type Tales = Record<string, Tale>;

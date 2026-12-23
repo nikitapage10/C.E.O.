@@ -147,7 +147,11 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   }, [toast]);
 
   const teller = open ?? (told ? taleId(told.name) : null), tale = load.state === "ready" && teller ? load.tales[teller] : undefined;
-  const telling = useTale(teller, tale, side);
+  const telling = useTale(teller, tale, side), acting = telling.state !== "off" && telling.state !== "failed", { clock } = telling;
+  // While a tale is read, the stage acts it out.
+  useEffect(() => {
+    scene.current?.tell(acting && tale ? { key: `${teller}-${tale.at}`, clock, cues: tale.cues, secs: tale.secs } : null);
+  }, [acting, tale, teller, clock]);
 
   /* ── what a tap does ── */
   const act = async (a: PlantAct, say?: (next: PlantState[]) => string) => {

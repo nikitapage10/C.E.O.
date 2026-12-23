@@ -31,6 +31,15 @@
 .desk .b3.is-map .b3-shade { opacity: 1; background: rgba(3, 4, 9, 0.9); }
 .desk .b3:not(.is-ov) .b3-gl { pointer-events: none; }
 
+/* the light version (lite.ts): the network's picture, covering the stage from its middle, the tags riding it; plain dark behind an inner page */
+.desk .b3-bg.is-still { container-type: size; overflow: hidden; background: radial-gradient(120% 90% at 50% 50%, #0b0f1b 0, #06080f 55%, #020308 100%); }
+.desk .b3-bg.is-still > * { --w: max(100cqw, calc(100cqh * 1.9048)); --h: calc(var(--w) * 0.525); }
+.desk .b3-still { position: absolute; left: calc(50% - var(--w) / 2); top: calc(50% - var(--h) / 2); width: var(--w); min-width: var(--w); height: var(--h); }
+.desk .is-still .b3-tag { left: clamp(8px, calc(50cqw + var(--w) * (var(--x) - 0.5)), calc(100cqw - 230px)); top: calc(50cqh + var(--h) * (var(--y) - 0.5)); transform: translateY(-100%); will-change: auto; }
+.desk .is-still ~ .b3-head p { max-width: 390px; }
+.desk .is-still .b3-tag:hover { background: rgba(20, 24, 38, 0.82); }
+.desk .is-still .b3-tag.is-off .k::before { content: ""; position: absolute; z-index: -1; left: -110px; bottom: -150px; width: 220px; height: 190px; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 34%, transparent), transparent); }
+
 /* ---------- Overview: tags pinned to their regions ---------- */
 .desk .b3-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .desk .b3:not(.is-ov) .b3-tags { display: none; }

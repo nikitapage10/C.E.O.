@@ -81,7 +81,7 @@ const SIM_REPORT: Partial<Record<RoomId, string>> = {
   breakroom: "Nothing real to report yet. The party is simulated; the enthusiasm is not.",
   spire: "Nothing real to report yet. The books aren't connected, which is, frankly, an untapped opportunity.",
   green: "NOTHING REAL TO CALL YET, FOLKS. The league isn't connected, so the scoreboard stays dark.",
-  workshop: "Nothing real yet. The model pipeline isn't connected, so I'm between pieces. Suffering, beautifully.",
+  workshop: "Nothing real from my crew here yet. The true printer, its filament and the list are on my page. I suffer, beautifully.",
   studio: "Nothing real yet. No episode is connected, so the set is dark. Every take so far is rehearsal. Masterpieces, all of them.",
 };
 

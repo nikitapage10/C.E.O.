@@ -497,11 +497,11 @@ describe("the Desk's chat runs a plain device order at once, with no Yes tap (#1
     expect(w.acts).toEqual([]);
   });
 
-  it("remember and the other tapped tools still wait for the Yes", async () => {
-    const w = await world({ steps: [uses("remember", { fact: "Likes a sample thing.", topic: "sample" }), said({ reply: "Waiting on your Yes.", room: "today", deeper: "no" })] });
+  it("remember is kept at once on his words, with no Yes card", async () => {
+    const w = await world({ steps: [uses("remember", { fact: "Likes a sample thing.", topic: "sample" }), said({ reply: "Got it.", room: "today", deeper: "no" })] });
     const body = await typed(w, "remember that I like a sample thing");
-    expect(body.confirm).toHaveLength(1);
-    expect(w.pending.items.map((p) => p.tool)).toEqual(["remember"]);
+    expect(body.confirm ?? []).toHaveLength(0);
+    expect(w.pending.items).toEqual([]);
   });
 
   it("files a build request at once, with no Yes card (#1096)", async () => {
@@ -554,8 +554,8 @@ describe("one mind (2026-12-23): the thermostat, one conversation across devices
     await roomAnswer("swap it", [], TEST_PASSKEY.id, { rules: "", log: null, by: null }, { ...deps, now: NOW + 2 * THREAD_IDLE_MS });
     expect(JSON.stringify(w.calls[2]!.messages)).not.toContain("which milk is cheaper");
     // A line that looks private is never written to it.
-    await thread.add("my test pal's number is 555-010-4477", "Noted.", "desk", NOW);
-    expect((await thread.read(NOW)).some((l) => l.text.includes("555"))).toBe(false);
+    await thread.add("the test door's password: correct-horse-42", "Noted.", "desk", NOW);
+    expect((await thread.read(NOW)).some((l) => l.text.includes("horse"))).toBe(false);
   });
 
   it("keeps every chat for good in the archive, a plain price included, and still leaves bills and legal matters out", async () => {

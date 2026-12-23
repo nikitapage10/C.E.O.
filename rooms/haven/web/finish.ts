@@ -12,7 +12,7 @@ import { FLOOR_PAINT } from "./style.ts";
  *   floorLook    one tiling floor a finish, sharp however close the camera comes.
  *   roomLight    soft panels of light for steel, stone and glass to reflect.
  *
- * No photographs and no downloads: every texture is drawn on a canvas when the house is built.
+ * No photographs: every texture is drawn on a canvas when the house is built (Safari gets the same drawings as files, below).
  */
 
 /*
@@ -229,9 +229,36 @@ function sheet(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
   return cv;
 }
 
+/*
+ * Safari hides who is looking by adding faint coloured noise to whatever a page reads back from a canvas, and a texture
+ * made from one counts: the wood floor on Nikita's iPhone was sprinkled with green, pink and blue specks (2026-12-23).
+ * So there the finely grained sheets come as picture files, drawn once by the very code here (scripts/haven-surfaces.mjs;
+ * run it again when a sheet changes). Every other browser still draws them.
+ */
+const files = new Map<string, HTMLImageElement>();
+const appleBrowser = () => typeof navigator !== "undefined" && /Apple/.test(navigator.vendor ?? "");
+/** The sheets that come as files, by name, and how each is drawn. */
+export const SHEETS: Record<string, () => HTMLCanvasElement> = {
+  grain: () => grain(),
+  marble: () => marble(),
+  ...Object.fromEntries((["wood", "tile", "rubber", "stone", "carpet"] as const).map((f) => [f, () => floorSheet(f, PX.plain)])),
+};
+/** Wait for this before building the house: on Safari it fetches the sheets (one that fails is drawn instead). */
+export async function finishReady(apple = appleBrowser()): Promise<void> {
+  if (!apple) return;
+  await Promise.all(
+    Object.keys(SHEETS).map(async (name) => {
+      if (files.has(name)) return;
+      const img = new Image();
+      img.src = `/desk/haven-${name}.webp`;
+      await img.decode().then(() => files.set(name, img), () => {});
+    }),
+  );
+}
+
 /** A tiling texture whose picture covers `w` by `h` of the house's units. */
-function tiling(cv: HTMLCanvasElement, w: number, h: number, colour: boolean, plain: boolean): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(cv);
+function tiling(cv: HTMLCanvasElement | HTMLImageElement, w: number, h: number, colour: boolean, plain: boolean): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(cv as HTMLCanvasElement);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1 / w, 1 / h);
   t.anisotropy = plain ? 2 : 8;
@@ -332,7 +359,7 @@ export interface Surfaces {
 
 /** The surfaces the house's own materials wear. `plain`: no relief (a phone, where it is too fine to see and costs a frame). */
 export function surfaces(plain = false): Surfaces {
-  const w = tiling(grain(), 1.4, 0.35, true, plain), s = tiling(marble(), 1.3, 1.3, true, plain), k = tiling(cloth(), 0.17, 0.17, false, plain);
+  const w = tiling(files.get("grain") ?? grain(), 1.4, 0.35, true, plain), s = tiling(files.get("marble") ?? marble(), 1.3, 1.3, true, plain), k = tiling(cloth(), 0.17, 0.17, false, plain);
   return {
     wood: (m) => {
       m.map = w;
@@ -459,11 +486,10 @@ const FLOORS: Record<(typeof FLOOR_PAINT)[Floor]["grain"], { w: number; h: numbe
   flat: { w: 50, h: 50, rough: 0.8, bump: 0, draw() {} },
 };
 
-/** A floor finish's material; lay it with a `uv` in plan units. */
-export function floorLook(floor: Floor, plain = false): { mat: THREE.MeshStandardMaterial; dispose(): void } {
+/** One tile of a floor finish, `px` pixels to a plan unit. */
+function floorSheet(floor: Floor, px: number): HTMLCanvasElement {
   const paint = FLOOR_PAINT[floor], f = FLOORS[paint.grain];
-  const px = plain ? PX.plain : PX.full;
-  const cv = sheet(f.w * px, f.h * px, (c) => {
+  return sheet(f.w * px, f.h * px, (c) => {
     c.scale(px, px);
     // The gaps between boards show this, darkened.
     c.fillStyle = paint.grain === "planks" ? "#3b3835" : paint.base;
@@ -474,7 +500,12 @@ export function floorLook(floor: Floor, plain = false): { mat: THREE.MeshStandar
     }
     f.draw(c, f.w, f.h, rand(11), paint.base);
   });
-  const map = tiling(cv, f.w, f.h, true, plain);
+}
+
+/** A floor finish's material; lay it with a `uv` in plan units. */
+export function floorLook(floor: Floor, plain = false): { mat: THREE.MeshStandardMaterial; dispose(): void } {
+  const f = FLOORS[FLOOR_PAINT[floor].grain];
+  const map = tiling(files.get(floor) ?? floorSheet(floor, plain ? PX.plain : PX.full), f.w, f.h, true, plain);
   // The same picture as height: a gap is dark, so it is low.
   const mat = new THREE.MeshStandardMaterial({ map, roughness: f.rough, metalness: 0, ...(f.bump && !plain ? { bumpMap: map, bumpScale: f.bump } : {}) });
   return { mat, dispose: () => (map.dispose(), mat.dispose()) };

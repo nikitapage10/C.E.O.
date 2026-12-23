@@ -57,6 +57,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Usage outside the Function App comes in by `POST /api/usage-feed` (`scripts/usage-sync.mjs`; the inputs live in the
   project folder, never the repo). A thread's totals come from its session's usage, which is cumulative, so past days
   can't be split. Don't add the Studio ledger's agent rows on top.
+- Claude's weekly percent comes from a daily task in the Claude app on Nikita's PC, inside the render queue's status
+  file (`claude_week`, `api/_usage/week.ts`). It can be a day old, and the page says when it was read.
 - What can't be measured is said on the page. Never fill a gap with a guess.
 
 ## What runs as a unit thread

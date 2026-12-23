@@ -1,0 +1,201 @@
+/*
+ * The phone's quick views (QuickSheet.tsx, QuickRow.tsx). One sheet, its head always in reach, and nothing moving but
+ * what a finger moves.
+ */
+.desk .qk-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+}
+.desk .qk-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 5, 8, 0.66);
+  touch-action: none;
+  animation: qk-fade 0.2s var(--wv-ease);
+}
+.desk .qk-sheet {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 28px);
+  overflow: hidden;
+  border-radius: 20px 20px 0 0;
+  background: #0f1116;
+  box-shadow: 0 -1px 0 var(--wv-line2), 0 -24px 60px -20px rgba(0, 0, 0, 0.9);
+  outline: none;
+  animation: qk-rise 0.28s var(--wv-ease);
+}
+.desk .qk-sheet[data-tall] {
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - 28px);
+}
+.desk .qk-sheet::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 18% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--wv-hot), transparent);
+  opacity: 0.8;
+}
+.desk .qk-head {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 6px 2px 20px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.desk .qk-grab {
+  position: absolute;
+  top: 7px;
+  left: calc(50% - 19px);
+  width: 38px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--wv-line2);
+}
+.desk .qk-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 500 26px/1.1 var(--wv-serif);
+  color: var(--wv-ink);
+}
+.desk .qk-head a {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 10px;
+  color: var(--wv-hot);
+  font-size: 14px;
+  text-decoration: none;
+}
+.desk .qk-x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--wv-soft);
+}
+.desk .qk-x svg {
+  width: 17px;
+  height: 17px;
+}
+.desk .qk-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.desk .qk-say {
+  margin: 0;
+  padding: 36px 24px calc(48px + env(safe-area-inset-bottom, 0px));
+  color: var(--wv-soft);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+.desk .qk-say p {
+  margin: 0 0 16px;
+}
+.desk .qk-btn {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--wv-line2);
+  border-radius: 24px;
+  background: rgba(236, 238, 243, 0.03);
+  color: var(--wv-ink);
+  font: 500 15px/1 var(--wv-sans);
+}
+.desk .qk-btn.is-pri {
+  border-color: var(--wv-hot-line);
+  background: var(--wv-hot-bg);
+  color: var(--wv-hot);
+}
+.desk .qk-btn:disabled {
+  opacity: 0.45;
+}
+
+/* ── The row of them ── */
+.desk .qk-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.desk .qk-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 11px 11px 10px;
+  border: 1px solid var(--wv-line2);
+  border-radius: 14px;
+  background: rgba(18, 20, 27, 0.86);
+  color: var(--wv-ink);
+  font: 500 14px/1.2 var(--wv-sans);
+  text-align: left;
+}
+.desk .qk-tile svg {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 5px;
+  fill: none;
+  stroke: var(--wv-mute);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.desk .qk-tile small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--wv-mute);
+  font-size: 12.5px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Something waits there. */
+.desk .qk-tile[data-on] {
+  border-color: var(--wv-hot-line);
+  box-shadow: 0 0 18px -8px rgba(255, 220, 170, 0.5);
+}
+.desk .qk-tile[data-on] svg {
+  stroke: var(--wv-hot);
+}
+.desk .qk-tile[data-on] small {
+  color: var(--wv-hot);
+}
+.desk .qk-tile:active {
+  background: rgba(34, 37, 47, 0.95);
+}
+.desk :is(.qk-tile, .qk-btn, .qk-x, .qk-head a):focus-visible {
+  outline: 2px solid var(--wv-hot);
+  outline-offset: 1px;
+}
+
+@keyframes qk-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes qk-rise {
+  from {
+    transform: translateY(60px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk :is(.qk-scrim, .qk-sheet) {
+    animation: none;
+  }
+}

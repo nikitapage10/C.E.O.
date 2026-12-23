@@ -326,6 +326,9 @@
   width: 16px;
   height: 16px;
 }
+.desk .ph-sheet > .qk-row {
+  margin: 2px 0 14px;
+}
 .desk .ph-secs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

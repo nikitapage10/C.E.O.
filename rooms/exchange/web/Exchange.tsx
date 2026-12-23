@@ -1,140 +1,140 @@
-import { Waits, type Wait } from "@ceo/desk/rooms/parts.tsx";
-import { useRoomReady } from "@ceo/engine/web/roomReady.ts";
-import { SetupAsks } from "@ceo/desk/skippy/SetupAsks.tsx";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Keeper } from "@ceo/desk/rooms/parts.tsx";
-import { UndoneField } from "@ceo/engine/sigils/UndoneField.tsx";
-import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
-import type { HallSoon } from "../data/hall.ts";
-import { Hall, HALL_ACCENT } from "./Hall.tsx";
-import { Watchlist } from "./Markets.tsx";
-import { Movers } from "./Movers.tsx";
-import { PositionsBoard } from "./PositionsBoard.tsx";
-import { bookLine, usePositions } from "../data/positions.ts";
-import { tapeLine, usePolymarket } from "../data/polymarket.ts";
-import "@ceo/desk/rooms/rooms.css";
+import { SetupAsks } from "@ceo/desk/skippy/SetupAsks.tsx";
+import { useHide } from "@ceo/engine/web/hide.ts";
+import { useRoomReady } from "@ceo/engine/web/roomReady.ts";
+import { sectionOf } from "@ceo/engine/web/sections.ts";
+import { useDeskAuth } from "@ceo/engine/web/signin.ts";
+import { ViewBar } from "@ceo/engine/web/ViewBar.tsx";
+import { navigateTo, usePathname } from "../../../apps/world/src/route.ts";
+import { byMove } from "../data/asides.ts";
+import { bookCols, COLUMNS, floorMarkets, hallView, marketCols, PHONE_COLUMNS, standing } from "../data/hall.ts";
+import { startPolymarket, usePolymarket, type PmMarket } from "../data/polymarket.ts";
+import { startPositions, usePositions } from "../data/positions.ts";
+import { SECTIONS, type ExchangeView } from "../sections.ts";
+import { FloorHud } from "./FloorHud.tsx";
+import { Hall, isPhone } from "./Hall.tsx";
+import { MarketView, PinForm, readLine } from "./MarketView.tsx";
+import { PositionsView } from "./PositionsBoard.tsx";
+// The flow kit's type (Bodoni, Jost); the hall draws its own scene.
+import "@ceo/desk/flow/index.ts";
 import "./exchange.css";
 
 /**
- * The Exchange (#225, redrawn #367, #387, #430; the trade floor since #823). The floor leads (Hall): the whole screen
- * under the bar is a futuristic exchange floor in 3D, gold on black, the busiest Polymarket markets on its trading
- * posts, the live tape on the marquee over the back wall, the busiest markets listed over its right side, and the
- * posts still being assembled at its edges are what's still to come. Below it, on the same gold wire grid with nanites
- * rising out of it (UndoneField): Nikita's own Polymarket US positions (#253, PositionsBoard), read-only, signed-in
- * Desk only, every figure marked private for Hide mode, and signed out only where the book is; what's moving the world
- * (#345, Movers); the watchlist; and, folded away, what's still to come and what the room waits on. The data blocks
- * sit in one measured column (--xc-max). The Lattice only ever shows the public odds, never a position.
+ * The Exchange (#225; the trade floor since #823; glass columns and its own views since #1370). One screen: a dark hall
+ * where each market in the open view is a glass column filled to its chance (Hall). The floor's words sit in the corner;
+ * the world's markets, the watchlist and Nikita's own book are views of their own on the bar along the bottom
+ * (`sections.ts`), each opening as one sheet beside the same columns, which slide and refill to it. So there is one
+ * thing to read at a time and nothing piled above it (Nikita, 2026-12-23).
+ *
+ * Public odds only, read-only; his positions show only signed in, every figure private for Hide, and the hall shows
+ * their share of the book, never an amount.
  */
 
-/** The room's gauges; POSITIONS reads the book's state (never a figure), MARKET DATA and WATCHLIST read Polymarket live (#240). */
-const TAPE = [
-  ["POLYMARKET US", ""],
-  ["POSITIONS", ""],
-  ["MARKET DATA", ""],
-  ["WATCHLIST", ""],
-  ["PAPER TRADES", "none yet"],
-  ["PLAID", "not connected"],
-  ["STATEMENTS", "none uploaded"],
-] as const;
+const GOLD = "201,168,92";
 
-const WAITS: Wait[] = [
-  { what: "Your Polymarket US key, in Azure", why: "POLYMARKET_US_KEY_ID and POLYMARKET_US_SECRET_KEY in the Function App, from Key Vault. Read-only: the Desk reads positions and never places an order." },
-  { what: "A crypto and stock price source", why: "Prices for the research desk. Prediction-market odds already come from Polymarket, above." },
-  { what: "OpenAI for the reasoning", why: "Reads a market, makes its own estimate and shows its working. The key stays on the server." },
-  { what: "Plaid, read-only, or statement uploads", why: "For spending, debts and subscriptions. Behind the Desk's passkey; nothing leaves the server." },
-];
+const ICONS: Record<ExchangeView, React.ReactNode> = {
+  floor: <path d="M5 20V9.5h3.5V20M10.2 20V4h3.6v16M15.5 20v-7H19v7M3 20h18" />,
+  world: <path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4.3 12h15.4M12 4c2.4 2.3 3.4 5 3.4 8s-1 5.7-3.4 8c-2.4-2.3-3.4-5-3.4-8S9.6 6.3 12 4z" />,
+  watchlist: <path d="M12 4.5l2.3 4.7 5.2.8-3.7 3.6.9 5.1-4.7-2.4-4.7 2.4.9-5.1L4.5 10l5.2-.8z" />,
+  book: <path d="M5 5.5h5a2 2 0 0 1 2 2V19a2 2 0 0 0-2-1.5H5zM19 5.5h-5a2 2 0 0 0-2 2V19a2 2 0 0 1 2-1.5h5z" />,
+};
 
-/** What's still to come to the floor, each one line until it's opened. */
-const LATER = [
-  {
-    k: "Mispriced, with reasons",
-    h: "Where the odds look wrong",
-    on: "Waiting on the reasoning model",
-    body: "For each open market: the price, the Bookie's own estimate, and the reasoning in a few lines, so you can disagree with it.",
-  },
-  {
-    k: "The research desk",
-    h: "Crypto, stocks and paper trades",
-    on: "Waiting on a price source",
-    body: "Notes on what you're watching and a paper-trading record that keeps score honestly, wins and losses alike. Prediction markets read from Polymarket now (pin one above).",
-  },
-  {
-    k: "Personal money · behind the passkey",
-    h: "Spending, debts and subscriptions",
-    on: "Waiting on Plaid or statements",
-    body: "Spending by category, debts with a payoff plan, subscriptions unused for sixty days flagged. Read-only, only you see it signed in; the Lattice only ever says \"on track\" or \"needs a look\".",
-  },
-] as const;
+/** The view the address names; while another room is on screen, the one last shown here. */
+function useView(): ExchangeView {
+  const pathname = usePathname();
+  const last = useRef<ExchangeView>("floor");
+  if (pathname.split("/")[1] === "exchange") last.current = sectionOf(SECTIONS, pathname).id;
+  return last.current;
+}
 
-/** The posts still being assembled at the floor's edges: what's still to come, each with what it waits on. */
-const SOON: readonly HallSoon[] = LATER.map((l, i) => ({ id: `soon-${i}`, name: l.k.split(" · ")[0]!, on: l.on }));
+const pathOf = (v: ExchangeView) => SECTIONS.find((s) => s.id === v)!.path;
+const go = (path: string) => navigateTo(path + window.location.search);
+const NONE: Record<ExchangeView, string | null> = { floor: null, world: null, watchlist: null, book: null };
 
 export function Exchange() {
-  const pmStatus = usePolymarket((s) => s.status);
-  useRoomReady(pmStatus !== "idle");
-  const pmBoard = usePolymarket((s) => s.board);
-  const pinned = pmBoard?.watchlist.length ?? 0;
-  const posStatus = usePositions((s) => s.status);
-  const [usLine, posLine] = bookLine(posStatus);
-  const gauges = TAPE.map(([k, v]): [string, string] => [
-    k,
-    k === "MARKET DATA" ? tapeLine(pmStatus, pmBoard) : k === "WATCHLIST" ? (pmBoard ? (pinned ? `${pinned} pinned` : "empty") : "–") : k === "POLYMARKET US" ? usLine : k === "POSITIONS" ? posLine : v,
-  ]);
-  const waits = posStatus === "live" ? WAITS.slice(1) : WAITS;
+  const status = usePolymarket((s) => s.status);
+  const board = usePolymarket((s) => s.board);
+  const pos = usePositions((s) => s.status);
+  const book = usePositions((s) => s.data);
+  const reason = usePositions((s) => s.reason);
+  const signIn = useDeskAuth((s) => s.signIn);
+  const hide = useHide((s) => s.on);
+  useRoomReady(status !== "idle");
+  useEffect(() => startPolymarket(), []);
+  useEffect(() => startPositions(), []);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const view = useView();
+  /** What is open in each view: a market, or a position. On the floor nothing is until a column is pressed. */
+  const [sel, setSel] = useState(NONE);
+  const open = sel[view];
+  const pick = (id: string | null, v: ExchangeView = view) => setSel((s) => ({ ...s, [v]: id }));
+
+  const markets = useMemo<readonly PmMarket[]>(() => (view === "floor" ? floorMarkets(board) : view === "world" ? byMove(board?.world ?? []) : view === "watchlist" ? (board?.watch ?? []) : []), [view, board]);
+  const chosen = view === "book" ? open : (markets.find((m) => m.id === open)?.id ?? (view === "floor" ? null : (markets[0]?.id ?? null)));
+  const hall = useMemo(() => hallView(status, board, view === "book" ? bookCols(pos, book?.positions, hide) : marketCols(standing(markets, chosen, isPhone() ? PHONE_COLUMNS : COLUMNS))), [status, board, view, pos, book, hide, markets, chosen]);
+  const onFloor = useMemo(() => new Set(hall.cols.map((c) => c.id)), [hall]);
+
+  // Escape closes the open market, then goes back to the floor. Not while something is typed, nor over a dialog.
+  useEffect(() => {
+    if (view === "floor" && !open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || (e.target as HTMLElement | null)?.closest?.("input, textarea, [role=dialog]")) return;
+      if (view === "floor") setSel((s) => ({ ...s, floor: null }));
+      else go(pathOf("floor"));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, open]);
+  // Each view, and each market, opens at its top.
+  const sheet = useRef<HTMLElement>(null);
+  useEffect(() => {
+    sheet.current?.scrollTo?.(0, 0);
+    if (view !== "book" && isPhone() && window.scrollY > 0) window.scrollTo(0, 0);
+  }, [view, chosen]);
+
+  const words = view === "floor" && !chosen;
+  const title = SECTIONS.find((s) => s.id === view)!.label;
   return (
-    <div className="wv-page fl-page xc" data-room="exchange" style={HALL_ACCENT}>
-      <Hall soon={SOON} onBook={() => document.getElementById("xc-book")?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" })} />
-
-      <div className="xc-deck">
-        <UndoneField className="xc-deck-sig" />
-      <div className="fl-below xc-wrap">
-        <Keeper page="exchange" className="xc-keeper" />
-
-        <div id="xc-book" className="xc-book-at">
-          <PositionsBoard />
-        </div>
-
-        <Movers />
-
-        <section className="xc-sec xc-sec--slim" aria-label="Your watchlist">
-          <Watchlist />
-        </section>
-
-      <section className="xc-later" aria-label="Still to come to the Exchange">
-        <p className="fl-k">Still to come</p>
-        <div className="xc-later-row">
-          {LATER.map((l) => (
-            <details key={l.k} className="xc-soon">
-              <summary>
-                <span className="xc-soon-k">{l.k}</span>
-                <span className="xc-soon-h">{l.h}</span>
-                <span className="xc-soon-on">{l.on}</span>
-              </summary>
-              <p>{l.body}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <SetupAsks room="exchange" />
-
-      <details className="xc-fold xc-waits">
-        <summary>
-          <span>What the room waits on</span>
-          <b className="fl-num">{waits.length}</b>
-        </summary>
-        <Waits items={waits} title="What it waits on" />
-      </details>
-
-      <dl className="xc-gauges" aria-label="What the Exchange reads">
-        {gauges.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k.toLowerCase()}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      </div>
-      </div>
+    <div className="wv-page fl-page xc" data-room="exchange" style={{ "--fl-accent": GOLD } as React.CSSProperties}>
+      <Hall view={hall} sel={chosen} at={words ? "floor" : "sheet"} label={view === "book" ? "Your open positions, each filled to its share of your book" : `${title}: each market a column, filled to its chance`} onPick={(id) => pick(id)}>
+        {words ? (
+          <FloorHud
+            board={board}
+            status={status}
+            standing={onFloor}
+            now={now}
+            onWorld={(id) => {
+              pick(id, "world");
+              go(pathOf("world"));
+            }}
+          />
+        ) : (
+          <section key={view} ref={sheet} className="xc-sheet" aria-label={title}>
+            {view === "book" ? (
+              <>
+                <PositionsView status={pos} data={book} reason={reason} sel={open} onSel={(id) => pick(id)} onSignIn={() => void signIn()} />
+                <SetupAsks room="exchange" />
+              </>
+            ) : (
+              <>
+                {markets.length > 0 ? (
+                  <MarketView markets={markets} sel={chosen} onSel={(id) => pick(id)} also={view === "floor" ? "Also busy today" : view === "world" ? "Also moving" : "Also pinned"} onClose={view === "floor" ? () => pick(null) : undefined} />
+                ) : (
+                  view !== "watchlist" && <p className="xc-lead">{board ? "No open markets came back." : `${readLine(status, board, now)}.`}</p>
+                )}
+                {view === "watchlist" && <PinForm empty={markets.length === 0} />}
+                {view === "world" && <Keeper page="exchange" className="xc-keeper" />}
+              </>
+            )}
+          </section>
+        )}
+      </Hall>
+      <ViewBar sections={SECTIONS} current={view} icons={ICONS} go={go} label="The Exchange's views" />
     </div>
   );
 }

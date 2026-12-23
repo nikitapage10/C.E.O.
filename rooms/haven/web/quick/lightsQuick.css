@@ -1,0 +1,96 @@
+/* The phone's quick lights (LightsQuick.tsx): each light a pane of dark glass, lit from below while it is on. */
+.lq {
+  padding: 10px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  font-family: var(--wv-sans);
+}
+.lq-scenes {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 2px 16px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lq-scenes .qk-btn {
+  flex: none;
+}
+.lq h3 {
+  margin: 16px 0 8px;
+  color: var(--wv-mute);
+  font: 500 14px/1.2 var(--wv-sans);
+}
+.lq-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.lq-pane {
+  --lc: #ffd29a;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 92px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--wv-line2);
+  border-radius: 14px;
+  background: #14171d;
+  color: var(--wv-soft);
+  text-align: left;
+  transition: border-color 0.3s, color 0.3s;
+}
+.lq-pane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 60% at 50% -6%, var(--lc), transparent 75%),
+    linear-gradient(color-mix(in srgb, var(--lc) 24%, transparent), color-mix(in srgb, var(--lc) 9%, transparent));
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.lq-pane[data-lit] {
+  border-color: color-mix(in srgb, var(--lc) 60%, transparent);
+  color: #fff;
+}
+.lq-pane[data-lit]::before {
+  opacity: 0.8;
+}
+.lq-pane > * {
+  position: relative;
+}
+.lq-pane b {
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.2;
+}
+.lq-pane small {
+  margin-top: 2px;
+  color: var(--wv-mute);
+  font-size: 13.5px;
+}
+.lq-pane[data-lit] small {
+  color: rgb(255 255 255 / 0.82);
+}
+.lq-pane:focus-visible {
+  outline: 2px solid var(--wv-hot);
+  outline-offset: 2px;
+}
+.lq-note,
+.lq-say {
+  margin: 14px 0 0;
+  color: var(--wv-soft);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.lq-say {
+  padding: 24px 24px calc(48px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lq-pane,
+  .lq-pane::before {
+    transition: none;
+  }
+}

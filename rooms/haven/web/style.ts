@@ -5,7 +5,8 @@ import type { Floor, Kind } from "./data.ts";
  * frosted glass, black furniture, grey wood, warm lamp pools, green LEDs), one entry per generic furniture kind. The
  * plan only says what stands where; how each kind looks lives here.
  *
- *   lift, height   plan units off the floor and tall (about centimetres)
+ *   lift, height   inches off the floor and tall. The house is drawn a hundredth of a unit to the inch upward and then
+ *                  stretched by RISE (house.ts), as an inch of the floor plan is RISE units long.
  *   colour         base colour; rough and metal as in MeshStandardMaterial
  *   glow           an emissive colour and its strength (screens, LEDs, lamps)
  */
@@ -26,7 +27,7 @@ export const KIND_STYLE: Record<Kind, KindStyle> = {
   upper: S(64, 40, 0x111113, 0.6),
   range: S(36, 2, 0x2a2b2e, 0.4, 0.5),
   sink: S(36, 1, 0x9aa0a6, 0.3, 0.8),
-  fridge: S(0, 96, 0xa3a8ad, 0.3, 0.7),
+  fridge: S(0, 84, 0xa3a8ad, 0.3, 0.7),
   island: S(0, 36, 0xf0efeb, 0.35, 0, [0x39ff7a, 0.18]),
   stool: S(0, 26, 0x141416, 0.5),
   cabinet: S(0, 42, 0x121214, 0.5),
@@ -42,14 +43,14 @@ export const KIND_STYLE: Record<Kind, KindStyle> = {
   petbed: S(0, 8, 0xf4f1ea, 1),
   tunnel: S(0, 14, 0x2b2b30, 0.9),
   table: S(0, 30, 0x0c0c0e, 0.08, 0.3),
-  chair: S(0, 36, 0x161618, 0.6),
+  chair: S(0, 29, 0x161618, 0.6),
   armchair: S(0, 28, 0x161618, 0.9),
   console: S(0, 18, 0x111113, 0.5),
-  tv: S(38, 32, 0x08090c, 0.2, 0, [0x0c1a2e, 0.6]),
+  tv: S(36, 38, 0x08090c, 0.2, 0, [0x0c1a2e, 0.6]),
   sofa: S(0, 28, 0x18181b, 0.95),
   ctable: S(0, 16, 0x121214, 0.45),
   lamp: S(0, 84, 0x222224, 0.4, 0.6, [0xffd29a, 0.5]),
-  cattree: S(0, 90, 0x1b1b1e, 1),
+  cattree: S(0, 72, 0x1b1b1e, 1),
   minifridge: S(0, 30, 0x1a1c22, 0.4, 0, [0x2a6cff, 0.7]),
   vanity: S(0, 34, 0x131315, 0.5),
   wc: S(0, 16, 0xf1f1ef, 0.3),
@@ -59,7 +60,7 @@ export const KIND_STYLE: Record<Kind, KindStyle> = {
   monitor: S(30, 24, 0x0a0b10, 0.2, 0, [0x3a7bd5, 0.9]),
   tower: S(30, 40, 0x0f0f12, 0.4, 0, [0x55ff99, 0.25]),
   speaker: S(66, 26, 0x121214, 0.6),
-  ochair: S(0, 40, 0x19191c, 0.7),
+  ochair: S(0, 28, 0x19191c, 0.7),
   dj: S(0, 34, 0x141416, 0.5, 0, [0x39ff7a, 0.45]),
   loveseat: S(0, 28, 0x141417, 0.95),
   printer: S(30, 34, 0x2a2b2e, 0.5),
@@ -77,25 +78,37 @@ export const KIND_STYLE: Record<Kind, KindStyle> = {
   gmat: S(0, 1, 0x24262b, 1),
   mirror: S(0, 90, 0xb8c4dd, 0.05, 0.9),
   sideboard: S(0, 36, 0x0e0e10, 0.45),
-  espresso: S(37, 40, 0xb9bcc0, 0.25, 0.85, [0xff7a3a, 0.25]),
+  espresso: S(36, 34, 0xb9bcc0, 0.25, 0.85, [0xff7a3a, 0.25]),
   tubchair: S(0, 34, 0x111113, 0.85),
-  greenhouse: S(0, 120, 0xdff2e4, 0.05, 0, [0x7dff9a, 0.35]),
-  coatrack: S(0, 100, 0x111113, 0.5, 0.4),
+  greenhouse: S(0, 72, 0xdff2e4, 0.05, 0, [0x7dff9a, 0.35]),
+  coatrack: S(0, 78, 0x111113, 0.5, 0.4),
   litterbox: S(0, 24, 0x8a8d92, 0.6),
-  towelbar: S(70, 40, 0x111113, 0.9),
+  towelbar: S(28, 30, 0x111113, 0.9),
   bowls: S(0, 14, 0x111113, 0.4, 0.6),
   projector: S(104, 10, 0x1a1a1c, 0.4, 0, [0x9fd0ff, 0.4]),
   art: S(48, 80, 0xe8e8e6, 0.8), // top at 128, under the 140 cut-down wall (#892)
   coffeebar: S(0, 36, 0x111113, 0.45),
   // A black wall shelf over the espresso machine (#1060): one upright frame, flat shelves staggered through it.
-  cupshelf: S(80, 54, 0x0e0e10, 0.5),
+  cupshelf: S(66, 54, 0x0e0e10, 0.5),
   coffeekit: S(36, 22, 0x0c0c0e, 0.8),
-  patiochair: S(0, 34, 0x111113, 0.6),
+  patiochair: S(0, 30, 0x111113, 0.6),
   patiotable: S(0, 20, 0x111113, 0.4),
   bin: S(0, 28, 0xc9ccd1, 0.35, 0.3),
   accent: S(0, 28, 0x2a2724, 0.9),
   potplant: S(30, 22, 0x3f8f52, 0.7),
 };
+
+/**
+ * How many floor-plan units an inch of height is: the scale at which the plan's rooms add up to the home's real floor
+ * area. The kitchen island alone is drawn larger than that (islandSize.ts INCH), the size it looks right to Nikita.
+ */
+export const RISE = 1.76;
+
+/**
+ * Small things drawn in plan units all round (a coffee machine, a screen, a plant pot): their own height is not
+ * stretched, only how high they stand.
+ */
+export const KEEP_SHAPE: ReadonlySet<Kind> = new Set<Kind>(["espresso", "coffeekit", "cupshelf", "printer", "potplant", "monitor", "tower", "speaker", "bowls", "wc"]);
 
 /** Floor finishes, drawn into the floor's texture. */
 export const FLOOR_PAINT: Record<Floor, { base: string; grain: "planks" | "tiles" | "flat" | "weave" | "rubber" }> = {

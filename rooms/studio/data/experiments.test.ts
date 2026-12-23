@@ -10,7 +10,7 @@ describe("experiments on the Studio desk (#1272)", () => {
     expect(isExperiment(x)).toBe(true);
     expect(isEpisode(x)).toBe(false);
     expect(epLabel(x)).toBe("Ch 7 experiments");
-    expect(epLabel(ep("ep7", 7))).toBe("Ep 7");
+    expect(epLabel(ep("ep7", 7))).toBe("Ch 7");
     expect(experimentGroups([x, ep("ep7", 7), ep("x-ep7-B1", 0, { group: "Ch 7 experiments" }), ep("x-1", 0)]).map((g) => [g.group, g.items.length])).toEqual([
       ["Ch 7 experiments", 2],
       ["Experiments", 1],

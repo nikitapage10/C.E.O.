@@ -32,6 +32,7 @@ import * as haven from "../../api/_haven/route.js";
 import * as havenphotos from "../../api/_haven/photos.js";
 import * as havencloset from "../../api/_haven/closet.js";
 import * as havenpackages from "../../api/_haven/packages.js";
+import * as havensky from "../../api/_haven/sky.js";
 import * as homedevices from "../../api/_haven/devices/live.js";
 import * as havenlights from "../../api/_haven/lights/live.js";
 import * as havengoogle from "../../api/_haven/google/live.js";
@@ -131,6 +132,9 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   ["haven/devices/connect", homedevices.connectRoute],
   // The vacuum's live run on the Hall's map (#814): the home's floor plan, passkey session only, never stored.
   ["haven/devices/map", homedevices.mapRoute],
+  // The weather outside the Haven's windows (api/_haven/sky.ts): the nearest weather station's latest reading, keyless,
+  // passkey session only (it is the home's town's weather).
+  ["haven/sky", havensky.skyRoute],
   // The Haven's lights (#931): SwitchBot and Govee's cloud APIs, read and switched with their keys from this Key Vault.
   // A passkey session only, for the list and every switch.
   ["haven/lights", havenlights.lightsRoute, { settleMs: 2_500 }],

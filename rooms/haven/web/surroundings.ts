@@ -31,7 +31,7 @@ export interface Box2 {
 export interface Surroundings {
   group: THREE.Group;
   /** Per frame: daylight 0 (night) to 1 (day). */
-  update(day: number): void;
+  update(day: number, cloud?: number, low?: number): void;
   dispose(): void;
 }
 
@@ -631,9 +631,9 @@ export function makeSurroundings(o: { home: Box2; keep: readonly Box2[]; east?: 
     group,
     bounds: L.bounds,
     anchors: Object.fromEntries(Object.entries(L.anchors).map(([k, a]) => [k, { x: a.x, y: LV.glow - lift + 0.2, z: a.z }])) as Record<keyof typeof L.anchors, { x: number; y: number; z: number }>,
-    update(day: number) {
+    update(day: number, cloud = 0, low = 0) {
       const night = 1 - Math.max(0, Math.min(1, day));
-      for (const [m, c] of dims) m.color.copy(c).multiply(tint.copy(DAY).lerp(NIGHT, night));
+      for (const [m, c] of dims) m.color.copy(c).multiply(tint.copy(DAY).lerp(GREY, cloud).lerp(LOW, low * (1 - 0.7 * cloud)).lerp(NIGHT, night));
       poolMat.opacity = 0.35 * night * HUSH.glow;
       glowMat.color.setScalar((0.3 + 0.7 * night) * HUSH.glow);
       litMat.opacity = Math.max(0, Math.min(1, (night - 0.25) / 0.5)) * HUSH.glow;
@@ -652,6 +652,8 @@ export function makeSurroundings(o: { home: Box2; keep: readonly Box2[]; east?: 
 }
 
 const DAY = new THREE.Color(1, 1, 1), NIGHT = new THREE.Color(0.13, 0.15, 0.22);
+/** Daylight under full cloud, and with the sun near the horizon (#1358). */
+const GREY = new THREE.Color(0.5, 0.54, 0.6), LOW = new THREE.Color(0.95, 0.68, 0.52);
 const tint = new THREE.Color();
 /** The sun's way, for the baked shading: high in the south-west of the plan. */
 const SUN = new THREE.Vector3(-0.45, 0.85, 0.3).normalize();

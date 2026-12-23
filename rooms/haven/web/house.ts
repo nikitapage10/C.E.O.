@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { SIGILS } from "@ceo/engine/sigils/sigils.ts";
 import { islandGlowOn, studioGreenOf } from "./fixtures.ts";
 import { centreOf, roomAt, type HavenPlan, type Lit, type PlanItem, type PlanRoom, type Seg, type Spot } from "./data.ts";
-import { makeNight, type Night } from "./night.ts";
+import { makeNight, type Night, type SkyState } from "./night.ts";
 import { makeSurroundings, nearFor, STOREY, type Box2 } from "./surroundings.ts";
 import { THREAD_TO, threadPoint, type GaugeId, type Tone } from "./plinth.ts";
 import { KIND_STYLE, LIGHT } from "./style.ts";
@@ -15,9 +15,13 @@ import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";
 import type { Light } from "./lights.ts";
 import { drawList, RealLights } from "./realLights.ts";
-import { dayLevel, sunAt } from "./daylight.ts";
+import { dayLevel, glowLevel, moonAt, sunAt, toward } from "./daylight.ts";
+import { Falling, flashAt, outdoors, throughPanes } from "./skyFx.ts";
+import { CLEAR, type SkyLook } from "./skyNow.ts";
+import { LiveVacuum } from "./vacuumLive.ts";
+import type { VacuumRun } from "./vacuumPlace.ts";
 import { SURROUND_LABELS, type PlanLight } from "../../../api/_haven/planShape.ts";
-import { deviceModel, disposeHomeMats, HOME_MODELS, homeMats, homeModel, STUDIO_GREEN, type HomeMats } from "./homeKit.ts";
+import { deviceModel, disposeHomeMats, DOCKED_AT, HOME_MODELS, homeMats, homeModel, robotModel, STUDIO_GREEN, type HomeMats } from "./homeKit.ts";
 import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel, type SeatMats } from "./seatKit.ts";
 import type { HouseCat } from "./myshkaHouse.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
@@ -97,8 +101,11 @@ const SUN = new THREE.Color(0xfff1dc);
 const MOON_AT = new THREE.Vector3(-4, 9, 3).normalize();
 /** What the windows show: the night's deep blue, the day's sky. */
 const PANE_NIGHT = 0x24335a;
-const PANE_DAY = new THREE.Color(0x8fb0dc);
+const PANE_DAY = new THREE.Color(0x8fb0dc), PANE_GREY = new THREE.Color(0x9aa3b0), PANE_WARM = new THREE.Color(0xd9966a);
 const RUG = 0.007; // how thick a rug or a mat lies
+const FOG_NIGHT = new THREE.Color().setRGB(0.05, 0.052, 0.066), FOG_DAY = new THREE.Color().setRGB(0.42, 0.44, 0.47);
+const SUN_LOW = new THREE.Color(0xffa766);
+const GREY_SKY = new THREE.Color(0xc3cad6);
 const WH = 1.4; // wall height, in step with the furniture (#806): a little taller than #671's 1.15 for the 12 ft ceilings
 const SILL = WH * 0.25, WIN_TOP = WH * 0.92; // windows run from a 3 ft sill to a foot below the wall top, never past it
 const DOOR_H = WH * 0.71; // a balcony door: floor to ~8.5 ft of a 12 ft wall
@@ -398,6 +405,17 @@ export class House {
   private dayNow = -1;
   private dayWant = 0;
   private dayAt = -1e9;
+  /** The weather (#1358): what was last read, and what is drawn, easing toward it. */
+  private skyWant: SkyLook = CLEAR;
+  private skyNow: SkyLook = CLEAR;
+  private skySeen = false;
+  private skyState: { -readonly [K in keyof SkyState]: SkyState[K] } = { sun: [0, -1, 0], moon: [0, -1, 0], glow: 0, cloud: 0, fog: 0, flash: 0, blown: [0, 0] };
+  private falling: Falling | null = null;
+  private out: ReturnType<typeof outdoors> | null = null;
+  private paneWeather: ReturnType<typeof throughPanes> | null = null;
+  private tint = new THREE.Color();
+  /** The robot vacuum, where it really is (#1358). */
+  private vac: LiveVacuum | null = null;
   /** Placing a light (#974): the next tap on the floor is its spot. */
   private placing: { name: string; onPlace: (x: number, y: number) => void } | null = null;
   /** The drawn plan's offset from the stored one (the Gym moved out back shifts the home, gymFill.ts gymBeyond). */
@@ -587,6 +605,13 @@ export class House {
     // The plain and its lights down at the street, under the upper floor the home is on (#1035).
     this.night.group.position.y = -STOREYS_BELOW * STOREY;
     this.scene.add(this.night.group);
+    // The weather round the home, never over its own rooms (#1358).
+    if (this.around) this.out = outdoors(this.around.group, [(rooms.x0 + rooms.x1) / 2, (rooms.z0 + rooms.z1) / 2]);
+    const box = (parts: readonly (readonly [number, number, number, number])[]): Box2 => ({ x0: this.wx(Math.min(...parts.map((p) => p[0]))), z0: this.wz(Math.min(...parts.map((p) => p[1]))), x1: this.wx(Math.max(...parts.map((p) => p[0] + p[2]))), z1: this.wz(Math.max(...parts.map((p) => p[1] + p[3]))) });
+    const home = this.plan.rooms.filter((r) => !r.detached).flatMap((r) => r.parts);
+    const inside = [...(home.length ? [box(home)] : []), ...this.plan.rooms.filter((r) => r.detached).map((r) => box(r.parts))];
+    this.falling = new Falling([(rooms.x0 + rooms.x1) / 2, (rooms.z0 + rooms.z1) / 2], -STOREYS_BELOW * STOREY, inside, Math.min(window.innerWidth, window.innerHeight) < 600);
+    this.scene.add(this.falling.mesh);
     // Frosted glass walls with bright top edges.
     const boxes = (segs: Seg[], h: number, t: number, y0: number) =>
       segs.map((s) => {
@@ -891,6 +916,7 @@ export class House {
       }
     });
     const mat = (this.paneMat = new THREE.MeshBasicMaterial({ map: sky, color: PANE_NIGHT, transparent: true, opacity: 0.88 }));
+    this.paneWeather = throughPanes(mat);
     const lights = (this.glintMat = new THREE.MeshBasicMaterial({ map: city, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     const frame = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.42 });
     frame.userData.sharp = true;
@@ -1153,6 +1179,7 @@ export class House {
         model.position.set(this.wx(d.x), d.lift / U, this.wz(d.y));
         model.rotation.y = this.backing(d.x - 10, d.y - 10, d.x + 10, d.y + 10).rot;
         this.still.add(model);
+        if (d.kind === "vacuum" && !this.vac) this.addRobot(G, d, model.rotation.y, s);
         continue;
       }
       let geo: THREE.BufferGeometry;
@@ -1169,6 +1196,61 @@ export class House {
       this.disposers.push(() => geo.dispose());
       this.still.add(mesh);
     }
+  }
+
+  /** The robot on its dock, its back to it (the model's own back is +z, the wall's side). */
+  private addRobot(G: GymGeo, d: { x: number; y: number }, rot: number, s: number) {
+    const dock: [number, number] = [d.x - Math.sin(rot) * DOCKED_AT, d.y - Math.cos(rot) * DOCKED_AT];
+    const joined = mergeStill(robotModel(G, this.mats!, s));
+    this.disposers.push(() => joined.dispose());
+    this.vac = new LiveVacuum(joined.group, dock, rot, ([x, y]) => [this.wx(x), this.wz(y)], s, this.opts.reduce);
+    this.world.add(this.vac.group);
+  }
+
+  /**
+   * Where the vacuum is (#1358): its run on the stored plan (vacuumPlace.ts), null on its dock, "unknown" when it is out
+   * and its map can't be read (nothing is drawn then, rather than a guess).
+   */
+  setVacuum(run: VacuumRun | null | "unknown") {
+    if (!this.vac) return;
+    const was = this.vac.away;
+    // The stored plan's spot, on the drawn plan: the Gym moved out back shifts the home (gymBeyond).
+    const move = ([x, y]: readonly [number, number]): [number, number] => [x - this.shift[0], y - this.shift[1]];
+    this.vac.set(run && run !== "unknown" ? { path: run.path.map(move), at: move(run.at) } : null, performance.now(), run === "unknown");
+    this.host.dataset.vacuum = run === "unknown" ? "unknown" : run ? "out" : "docked";
+    if (was !== this.vac.away) this.assign();
+    this.dirty = true;
+  }
+
+  /** The weather outside (#1358, skyNow.ts). The first reading is simply there; a change eases in. */
+  setSky(look: SkyLook) {
+    this.skyWant = look;
+    if (!this.skySeen || this.opts.reduce) this.skyNow = look;
+    this.skySeen = true;
+    this.host.dataset.sky = look.rain && look.snow ? "sleet" : look.snow ? "snow" : look.rain ? "rain" : look.fog > 0.3 ? "fog" : look.cloud > 0.6 ? "cloud" : "clear";
+    this.dirty = true;
+  }
+
+  private stepSky(t: number, dt: number) {
+    const a = this.skyNow, b = this.skyWant;
+    if (a !== b) {
+      const k = Math.min(1, dt * 0.4), to = (x: number, y: number) => (Math.abs(y - x) < 0.002 ? y : x + (y - x) * k);
+      const next: SkyLook = { cloud: to(a.cloud, b.cloud), rain: to(a.rain, b.rain), snow: to(a.snow, b.snow), fog: to(a.fog, b.fog), storm: b.storm, lying: to(a.lying, b.lying), drift: [to(a.drift[0], b.drift[0]), to(a.drift[1], b.drift[1])], sun: to(a.sun, b.sun) };
+      this.skyNow = (["cloud", "rain", "snow", "fog", "lying", "sun"] as const).every((f) => next[f] === b[f]) && next.drift[0] === b.drift[0] && next.drift[1] === b.drift[1] ? b : next;
+    }
+    const w = this.skyNow, s = this.skyState, day = Math.max(0, this.dayNow);
+    s.cloud = w.cloud;
+    s.fog = w.fog;
+    s.flash = w.storm && !this.opts.reduce ? flashAt(t) : 0;
+    // The clouds go with the wind, slowly; a still day's barely move.
+    if (!this.opts.reduce) s.blown = [s.blown[0] - (w.drift[0] * 0.004 + 0.0008) * dt, s.blown[1] - w.drift[1] * 0.004 * dt];
+    if (this.out) {
+      this.out.snow.value = w.lying;
+      this.out.fog.value = w.fog;
+      this.out.haze.copy(FOG_NIGHT).lerp(FOG_DAY, day);
+    }
+    this.paneWeather?.set(t, w.rain, w.snow);
+    this.falling?.update(t, w.rain, w.snow, w.drift, day, (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.height));
   }
 
   private lightPools() {
@@ -1248,7 +1330,7 @@ export class House {
     for (const d of P.devices) {
       const room = d.lights ?? roomAt(P, d.x, d.y)?.id;
       const l = room ? this.lit[room] : undefined;
-      if (!l || d.kind === "thermostat") continue;
+      if (!l || d.kind === "thermostat" || (d.kind === "vacuum" && this.vac?.away)) continue;
       live.push({ x: d.x, y: d.y, lift: d.lift, needs: l.needs });
     }
     for (const e of emittersOf(live)) {
@@ -1406,6 +1488,16 @@ export class House {
       const a = this.around.anchors[k];
       this.labels.push({ el, p: new THREE.Vector3(a.x, a.y, a.z) });
     }
+  }
+
+  /** Its tag and its gauge's thread stay with the vacuum as it drives. */
+  private followVacuum() {
+    if (!this.vac) return;
+    const [x, y] = this.vac.at, wx = this.wx(x), wz = this.wz(y);
+    const tag = this.labels.find((l) => l.spot === "vacuum");
+    tag?.p.set(wx, tag.p.y, wz);
+    const end = this.ends.get("roborock");
+    end?.set(wx, end.y, wz);
   }
 
   private v = new THREE.Vector3();
@@ -1926,15 +2018,19 @@ export class House {
     // On a phone the nanites drift at half the frames: they move too slowly for it to show.
     if (this.desk || this.dirty || (this.odd = !this.odd)) this.step(t);
     if (!this.opts.reduce) this.poseCat(t, dt);
+    if (this.vac?.step(now, dt)) this.dirty = true;
+    this.followVacuum();
+    this.stepSky(t, dt);
     if (this.night) {
       // The sky is there day and night (#1002); by day it turns blue and the city lights give way (night.ts).
       this.night.group.visible = !this.backdrop;
       if (this.around) {
         this.around.group.visible = !this.backdrop;
-        this.around.update(Math.max(0, this.dayNow));
+        this.around.update(Math.max(0, this.dayNow), this.skyNow.cloud, this.skyState.glow);
       }
-      this.night.update(this.renderer.domElement.width, this.renderer.domElement.height, t, this.camera, this.renderer.getPixelRatio(), Math.max(0, this.dayNow));
+      this.night.update(this.renderer.domElement.width, this.renderer.domElement.height, t, this.camera, this.renderer.getPixelRatio(), Math.max(0, this.dayNow), this.skyState);
     }
+    if (this.falling && this.backdrop) this.falling.mesh.visible = false;
     this.paintAtlas();
     this.renderer.render(this.scene, this.camera);
     this.drawThreads(t);
@@ -2033,8 +2129,11 @@ export class House {
     // Day or night (#974): the sun over Denver, looked up every half minute and eased in.
     if (now - this.dayAt > 30_000) {
       this.dayAt = now;
-      const sun = sunAt(new Date());
+      const when = new Date(), sun = sunAt(when);
       this.dayWant = dayLevel(sun.alt);
+      this.skyState.sun = toward(sun);
+      this.skyState.moon = toward(moonAt(when));
+      this.skyState.glow = glowLevel(sun.alt);
       // North is the top of the plan (-z), east its right (+x).
       const c = Math.cos(sun.alt);
       // Never lower than about 25°: a truer dawn would lay one long shadow over the whole home.
@@ -2042,13 +2141,15 @@ export class House {
     }
     this.dayNow = this.dayNow < 0 || this.opts.reduce ? this.dayWant : this.dayNow + (this.dayWant - this.dayNow) * Math.min(1, dt * 0.5);
     const day = this.dayNow;
-    this.hemi.intensity = 0.42 + day * 0.85 + (this.rich ? 0 : 0.2);
-    this.hemi.color.setHex(0x8890b0).lerp(DAY_SKY, day);
+    // Under cloud (#1358) the daylight goes soft and grey and the sun's own beams fade; near the horizon it is warm.
+    const w = this.skyNow, warm = this.skyState.glow, flash = this.skyState.flash * (1 - 0.6 * day);
+    this.hemi.intensity = 0.42 + day * (0.85 + 0.1 * w.cloud) + flash * 1.4 + (this.rich ? 0 : 0.2);
+    this.hemi.color.setHex(0x8890b0).lerp(DAY_SKY, day).lerp(GREY_SKY, day * w.cloud * 0.6);
     this.hemi.groundColor.setHex(0x0a0a0c).lerp(DAY_GROUND, day);
     this.scene.environmentIntensity = 0.5 + 0.25 * day;
     for (const m of this.shiny) m.envMapIntensity = this.scene.environmentIntensity;
-    this.sky.color.setHex(MOON).lerp(SUN, day);
-    this.sky.intensity = 0.55 + 1.6 * day;
+    this.sky.color.setHex(MOON).lerp(this.tint.copy(SUN).lerp(SUN_LOW, warm * 0.8), day);
+    this.sky.intensity = 0.55 + day * (1.6 * w.sun - 0.3 * (1 - w.sun));
     this.v.copy(MOON_AT).lerp(this.sunAtNow, day).normalize();
     // The shadows are drawn again only once the light has really moved.
     if (this.v.distanceToSquared(this.skyDir) > 0.0004) {
@@ -2056,8 +2157,9 @@ export class House {
       this.sky.position.copy(this.middle).addScaledVector(this.v, 14);
       this.renderer.shadowMap.needsUpdate = true;
     }
-    this.paneMat?.color.setHex(PANE_NIGHT).lerp(PANE_DAY, day);
-    if (this.glintMat) this.glintMat.opacity = 1 - day;
+    // The panes show the sky that is out there: blue, grey under cloud, warm at dawn and dusk.
+    this.paneMat?.color.setHex(PANE_NIGHT).lerp(this.tint.copy(PANE_DAY).lerp(PANE_GREY, Math.max(w.cloud * 0.85, w.fog)), day).lerp(PANE_WARM, warm * 0.45 * (1 - 0.7 * w.cloud)).lerp(GREY_SKY, flash * 0.6);
+    if (this.glintMat) this.glintMat.opacity = (1 - day) * (1 - 0.8 * w.fog);
     // The Gym's overhead (#718): on whatever the readings say, brighter while its week has sessions to do.
     const gym = gymRoom(this.plan);
     const gv = gym ? (this.litNow.get(gym.id) ?? 0) : 0;
@@ -2104,6 +2206,8 @@ export class House {
     cancelAnimationFrame(this.raf);
     for (const d of this.disposers.splice(0)) d();
     this.night?.dispose();
+    this.falling?.dispose();
+    this.vac?.dispose();
     this.around?.dispose();
     this.real?.dispose();
     this.renderer.dispose();

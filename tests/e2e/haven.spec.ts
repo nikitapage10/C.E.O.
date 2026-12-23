@@ -230,6 +230,38 @@ for (const [label, size] of [
   });
 }
 
+/** The vacuum's own map of the made-up plan: 5 plan units a cell, each room the runs its floor would be, turned a quarter. */
+function vacuumMap() {
+  const side = 400, turn = (x: number, y: number): [number, number] => [side - y / 5, x / 5];
+  const rooms = FAKE_PLAN.rooms.filter((r) => !r.detached && r.vacuum).map((r, i) => {
+    const runs: number[] = [];
+    let sx = 0, sy = 0, area = 0;
+    for (const [x, y, w, h] of r.parts) {
+      const [x0, y0] = turn(x, y + h);
+      for (let row = Math.round(y0); row < y0 + w / 5; row++) runs.push(row, Math.round(x0), Math.round(h / 5));
+      const [cx, cy] = turn(x + w / 2, y + h / 2);
+      [sx, sy, area] = [sx + cx * w * h, sy + cy * w * h, area + w * h];
+    }
+    return { segment: 16 + i, name: r.vacuum, runs, cx: sx / area, cy: sy / area, order: null, pct: null, state: "off" };
+  });
+  const [x, y, w, h] = FAKE_PLAN.rooms.find((r) => r.vacuum)!.parts[0]!;
+  const path = [0.3, 0.4, 0.5, 0.6].flatMap((k) => turn(x + w * k, y + h / 2)), robot = turn(x + w * 0.65, y + h / 2);
+  return { w: side, h: side, rooms, walls: [], path, robot: { x: robot[0], y: robot[1], a: 0 }, charger: null };
+}
+
+test("signed in: the weather outside is said and falls, and the vacuum is out on the floor (#1358)", async ({ page }) => {
+  await stub(page, { signedIn: true, plan: FAKE_PLAN });
+  await page.route(/\/api\/haven\/sky$/, (r) => r.fulfill({ json: { sky: { words: "Light Snow", temp: 19, cloud: 1, rain: 0, snow: 0.4, fog: 0, storm: false, wind: 12, windFrom: 290, lying: 0.5, at: Date.now(), source: "station" } } }));
+  await page.route(/\/api\/haven\/devices\/map(\?.*)?$/, (r) => r.fulfill({ json: { map: vacuumMap() } }));
+  await page.goto(`${BASE}/haven`);
+  await expect(page.locator(".hv-out-now")).toContainText("19°F and light snow outside");
+  const house = page.locator(".hv-house");
+  await expect(house).not.toHaveAttribute("data-gl", "idle", { timeout: 20_000 });
+  if ((await house.getAttribute("data-gl")) !== "on") return;
+  await expect(house).toHaveAttribute("data-sky", "snow", { timeout: 20_000 });
+  await expect(house).toHaveAttribute("data-vacuum", "out", { timeout: 20_000 });
+});
+
 /** Counts every WebGL draw by its canvas's class, and any made on a canvas that is off screen. */
 async function countDraws(page: Page) {
   await page.addInitScript(() => {

@@ -54,7 +54,14 @@ or tap and sends it once, with Cancel and Send now while it waits.
   run (#814): `{ state: "idle" }` when it isn't out, else `{ map }` (rooms, walls, path, robot, dock), decoded from
   `get_map_v1` ([`roborockMap.ts`](../api/_haven/devices/roborockMap.ts)). It is the home's floor plan: read on request
   while the Hall is open and the vacuum is out (every 4 s), never stored or logged. The Hall draws it
-  ([`LiveRun.tsx`](../rooms/haven/web/LiveRun.tsx)) and shows nothing when there is no run.
+  ([`LiveRun.tsx`](../rooms/haven/web/LiveRun.tsx)) and shows nothing when there is no run. The 3D house reads it too
+  (#1358), only while it is on screen with nothing open over it and the vacuum is out: the page lines the map up with the
+  floor plan by the rooms' names ([`vacuumPlace.ts`](../rooms/haven/web/vacuumPlace.ts)) and the robot drives from
+  reading to reading ([`vacuumLive.ts`](../rooms/haven/web/vacuumLive.ts)).
+- `GET /api/haven/sky`: passkey session only. The weather outside now, for the 3D house (#1358,
+  [`sky.ts`](../api/_haven/sky.ts)): the nearest National Weather Service station's latest observation, Open-Meteo when
+  there is none and for snow on the ground. No key, no new setting; kept 10 minutes. Only a place's rounded coordinates
+  go out, never an address, and the answer carries no place.
 - Every surface reaches the devices through Skippy's one brain (#926, [SKIPPY.md](SKIPPY.md), "One brain on every
   surface"): the phone, hold L or the mic on any Desk page, the Senate's floor and a Talk call. Plain words ("vacuum
   the kitchen", "vacuum, go home", "pause the vacuum", "feed the cat 2 portions", "dispense one portion of dry food",

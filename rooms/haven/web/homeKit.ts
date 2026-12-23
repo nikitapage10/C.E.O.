@@ -746,6 +746,19 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
   return null;
 }
 
+/** The robot vacuum (#1022, #1358): round, its laser turret toward the back, a light on its nose (-Z, the way it drives). */
+export function robotModel(G: GymGeo, M: HomeMats, s: number): THREE.Group {
+  const g = new THREE.Group();
+  G.c(g, M.white, 17 * s, 9 * s, 0, 5.5 * s, 0);
+  G.c(g, M.dark, 16.5 * s, 0.6 * s, 0, 10.2 * s, 0);
+  G.c(g, M.white, 4 * s, 3 * s, 0, 11.5 * s, 3 * s);
+  G.b(g, M.green, 5 * s, 0.5 * s, 1 * s, 0, 10.6 * s, -12 * s);
+  return g;
+}
+
+/** Where the robot sits on its dock, in plan units out from the dock's middle. */
+export const DOCKED_AT = 4;
+
 /**
  * The pets' devices (#747), modelled after what is actually there: the Petlibro fountain (square, black base, steel
  * top), the dry feeder (tall, round, black, its bowl at the front), the wet feeder (round, black, a steel bowl), and the
@@ -773,13 +786,10 @@ export function deviceModel(G: GymGeo, M: HomeMats, kind: Spot, s: number): THRE
       c(M.steel, 9, 3, 0, 10.5, 0);
       return g;
     case "vacuum":
-      // The robot vacuum on its dock (#1022): the dock's back against the wall, the round robot in front with its
-      // laser turret, a green charging light.
+      // The robot vacuum's dock (#1022): its back against the wall, a green charging light. The robot itself is its own
+      // piece (robotModel), as it drives off (#1358).
       b(M.black, 30, 10, 8, 0, 5, 14);
       b(M.dark, 26, 1, 14, 0, 0.5, 6);
-      c(M.white, 17, 9, 0, 5.5, -4);
-      c(M.dark, 16.5, 0.6, 0, 10.2, -4);
-      c(M.white, 4, 3, 0, 11.5, -1);
       c(M.green, 0.8, 1, 0, 8, 10.5, "z");
       return g;
     case "litter":

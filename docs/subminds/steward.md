@@ -65,6 +65,12 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
   the drawing, never in the stored plan. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
+- **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
+  invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
+  the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its
+  dock, and out with no place known it is not drawn. All that falls is one draw call, and lying snow, fog and the panes'
+  weather are written into materials already there: keep the phone's whole house under about 130 draw calls and add no
+  point lights. In the light version and under reduced motion it holds still and an idle house draws nothing.
 - **Each page has the machine to itself** (Nikita, 2026-12-23; `apps/desk/src/keptRooms.ts`): never mount, build or draw
   anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
   drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL

@@ -73,7 +73,7 @@ import {
 /** The longest words taken (the phone's own cap). */
 export const ROOM_TEXT_MAX = 300;
 /** The Listen page's own (the chat's cap, api/_skippy/prompt.ts MESSAGE_MAX): he talks there at length, with no key held. */
-export const LISTEN_TEXT_MAX = 600;
+export const LISTEN_TEXT_MAX = 1_500;
 /** The most a JSON body may be (bytes): the words, the history, the page's lines and the screen's metadata. */
 const BODY_MAX = 12 * 1024;
 /** The header a clip's screen metadata rides in (#1027): its JSON, URI-encoded. */

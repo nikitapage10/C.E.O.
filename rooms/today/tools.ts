@@ -204,7 +204,7 @@ export const TOOLS: readonly RoomTool[] = [
     room: "today",
     title: "Remember a fact",
     description:
-      "Propose a fact about Nikita to keep in memory, when he says \"remember that…\" or tells you something lasting about himself. One plain sentence in his words. It is saved only after he taps Yes. Never money, legal matters, IDs, account numbers, contacts or anyone's private details.",
+      "Propose a fact about Nikita to keep in memory, when he says \"remember that…\" or tells you something lasting about himself. One plain sentence in his words. Saved at once on his words, and shown in the Cortex where he can fix or forget it. Never money, legal matters, IDs, account numbers or passwords.",
     input: {
       type: "object",
       properties: {
@@ -215,7 +215,6 @@ export const TOOLS: readonly RoomTool[] = [
       additionalProperties: false,
     },
     effect: "write",
-    confirm: true,
   },
   {
     name: "forget",

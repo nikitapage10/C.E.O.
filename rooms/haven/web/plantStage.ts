@@ -21,7 +21,7 @@ export interface Stage {
   /** All its regalia, to turn and grow with the noble when a tale is acted out. */
   noble: THREE.Group;
   /** Where the ring for a tale's players goes (plantActs.ts). */
-  ring: { y: number; r0: number; r1: number };
+  ring: { y: number; r0: number; r1: number; rim: number; eye: number; tall: number };
   /** While a tale is told: the curtain and the banners go dark and what stands on the floor steps aside, 0 to 1. */
   dim: (k: number) => void;
   /** `t` seconds since the light came up; `droop` 0 to 1, how thirsty the plant looks. */
@@ -106,7 +106,8 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   }
   drape.computeVertexNormals();
   const velvet = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.cloth).multiplyScalar(0.55), roughness: 1, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(look.cloth).multiplyScalar(0.9) });
-  const back: THREE.MeshStandardMaterial[] = [velvet];
+  const back: THREE.MeshStandardMaterial[] = [velvet], hung: THREE.Object3D[] = [];
+  let high = 0;
   add(group, drape, velvet, 0, -T + 1.42, -1.0).castShadow = false;
   if (hasHouse(id)) {
     const c = document.createElement("canvas"), W = 384, H = 768;
@@ -139,11 +140,13 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
       cp.setXYZ(i, cp.getX(i), cp.getY(i) - Math.max(0, v - 0.8) * 0.75 * (Math.abs(u) * 2 - 0.5) * bh * 0.7, 0.016 * v * Math.sin(u * 13 + v * 2));
     }
     cg.computeVertexNormals();
+    high = top;
     const hang = (s: number) => {
       const b = new THREE.Group();
       b.position.set(s * 0.46, top, -0.42);
       b.rotation.y = -s * 0.2;
       group.add(b);
+      hung.push(b);
       return b;
     };
     for (const side of [-1, 1]) {
@@ -558,9 +561,11 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     group,
     lift: set.lift ?? 0,
     noble,
-    ring: { y: Math.max(-T + 0.014, set.y - set.h * 0.55 + 0.12), r0, r1: r0 + 0.22 },
+    ring: { y: Math.max(-T + 0.014, set.y - set.h * 0.55 + 0.12), r0, r1: r0 + 0.22, rim: R, eye: set.y, tall: set.h },
     dim(k) {
       for (const { m, color, own } of shades) { m.color.copy(color).multiplyScalar(1 - 0.72 * k); m.emissiveIntensity = own * (1 - 0.8 * k); }
+      // The banners are drawn up, so the sky behind has the whole width.
+      for (const b of hung) { b.position.y = high + 1.1 * k * k; b.visible = k < 0.98; }
       for (const o of standing) { o.visible = k < 0.98; o.scale.setScalar(Math.max(0.001, 1 - k)); }
     },
     view: { y: set.y, w: 1.24, h: set.h, yaw: 0, pitch: 0.07 },

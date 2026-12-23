@@ -3,12 +3,14 @@ import type { Climate } from "./data.ts";
 import type { HavenPlan, Kind, Spot, Tab } from "./data.ts";
 
 /**
- * The Haven's instrument plinth (#680, concept 3): the house-wide readings as one strip of engraved gauges, a hi-fi
- * faceplate in the dark beside the house, each gauge's lamp threaded to its device in the scene. Pure: what each gauge
- * says, where its thread goes, and how the Climate dial turns. The strip is Plinth.tsx; the threads are house.ts's.
+ * The Haven's house-wide controls (#680, redrawn 2026-12-23): what each card on the right says, from the live readings,
+ * and where its line points in the house while it is under the cursor. Pure; also how the Climate dial turns. The cards
+ * are Plinth.tsx, the line is house.ts's.
  */
 
-export type GaugeId = "climate" | "roborock" | "petlibro" | "whisker" | "kitchen" | "gym" | "todos";
+export type GaugeId = "climate" | "roborock" | "petlibro" | "whisker" | "gym";
+/** What opens beside the cards: a card's own controls, or his to-dos (from the Lists). */
+export type PopId = GaugeId | "todos";
 /** The lamp: lit amber, ember-orange for a device that's down, dim while it waits. */
 export type Tone = "on" | "down" | "wait";
 
@@ -30,9 +32,7 @@ export const THREAD_TO: Record<GaugeId, ThreadTo> = {
   roborock: { spot: ["vacuum"] },
   petlibro: { spot: ["dry-feeder", "wet-feeder", "fountain"] },
   whisker: { spot: ["litter"] },
-  kitchen: { tab: "kitchen", item: ["fridge"] },
   gym: { tab: "gym" },
-  todos: { item: ["desk", "console"] },
 };
 
 export interface GaugeInput {
@@ -43,9 +43,7 @@ export interface GaugeInput {
   /** The public face's device states (kind, state word, online), signed in or out. */
   devices: { kind: DeviceKind; state: string; online: boolean }[];
   climate: Climate;
-  kitchenOpen: number | null;
   gym: { perWeek: number; doneThisWeek: number } | null;
-  todos: number | null;
 }
 
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
@@ -64,7 +62,7 @@ export function climateLine(c: Climate): string {
   return c.target !== null ? `${doing} · ${c.mode === "cool" ? "cool" : "heat"} to ${c.target}°` : doing;
 }
 
-/** The strip's gauges, left to right, from the same live readings the house uses. Nothing made up: waiting says so. */
+/** The cards, top to bottom, from the same live readings the house uses. Nothing made up: waiting says so. */
 export function gaugesOf(i: GaugeInput): Gauge[] {
   const nest = i.vendors.nest;
   const climate: Gauge =
@@ -90,30 +88,67 @@ export function gaugesOf(i: GaugeInput): Gauge[] {
     const value = v === "petlibro" ? (devs.length ? `${devs.length - off} of ${devs.length}` : "Live") : (one ?? "Live");
     return { id, name, value, state: off ? `live · ${off} offline` : v === "petlibro" && devs.length ? "live · answering" : "live", tone: off ? "down" : "on" };
   };
-  const count = (id: GaugeId, name: string, n: number | null, zero: string, some: string): Gauge => (n === null ? { id, name, value: "–", state: "waiting", tone: "wait" } : { id, name, value: String(n), state: n ? some : zero, tone: "on" });
   return [
     climate,
     vendor("roborock"),
     vendor("petlibro"),
     vendor("whisker"),
-    count("kitchen", "Kitchen list", i.kitchenOpen, "nothing to get", "to get"),
     i.gym ? { id: "gym", name: "Gym", value: `${i.gym.doneThisWeek} of ${i.gym.perWeek}`, state: "this week", tone: "on" } : { id: "gym", name: "Gym", value: "–", state: "waiting", tone: "wait" },
-    count("todos", "To-dos", i.todos, "clear", "open"),
   ];
 }
 
+/** "18:30" as "6:30 PM". */
+export function clockWord(hhmm: string): string {
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** What a device's card says beside its picture: one word or two set large, a quiet line under it, and whether it wants him. */
+export interface CardSays {
+  value: string;
+  line: string;
+  needs: boolean;
+}
+
+const sentence = (s: string) => cap(s.trim());
+
 /**
- * The strip's gauges in the order their threads land, left to right on screen (#718): each thread then runs up to its
- * room beside its neighbours and none cross. A gauge with no place on screen keeps its own place among the rest.
+ * A device card's words from its full reading (signed in): what it is doing, then the one or two facts worth a glance.
+ * An alert takes the quiet line's place. Null when its vendor isn't answering or the reading isn't here: the card then
+ * says what the gauge says.
  */
-export function orderGauges(gauges: Gauge[], order: GaugeId[] | null): Gauge[] {
-  if (!order?.length) return gauges;
-  const at = new Map(order.map((id, i) => [id, i]));
-  const placed = gauges.filter((g) => at.has(g.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!);
-  const out: Gauge[] = [];
-  let k = 0;
-  for (const g of gauges) out.push(at.has(g.id) ? placed[k++]! : g);
-  return out;
+export function cardOf(id: GaugeId, devices: DeviceReading[] | null): CardSays | null {
+  const find = (k: DeviceKind) => devices?.find((d) => d.kind === k && d.online) ?? null;
+  const list = (parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+  if (id === "roborock") {
+    const v = find("vacuum");
+    if (!v) return null;
+    const alert = v.alerts[0];
+    return { value: sentence(v.state || "Ready"), line: alert ? sentence(alert) : typeof v.battery === "number" ? `Battery ${v.battery}%` : "", needs: !!alert };
+  }
+  if (id === "whisker") {
+    const b = find("litter");
+    if (!b) return null;
+    const full = (b.drawer ?? 0) >= 85;
+    const alert = b.alerts[0];
+    return { value: full ? "Drawer full" : sentence(b.state || "Ready"), line: alert ? sentence(alert) : list([typeof b.drawer === "number" && `Drawer ${b.drawer}%`, typeof b.litter === "number" && `litter ${b.litter}%`]), needs: full || !!alert };
+  }
+  if (id === "petlibro") {
+    const dry = find("dry-feeder"), wet = find("wet-feeder"), water = find("fountain");
+    if (!dry && !wet && !water) return null;
+    const low = dry?.foodLow || wet?.foodLow;
+    const thirsty = typeof water?.water === "number" && water.water < 25;
+    const next = [...(dry?.plan ?? []), ...(wet?.meals ?? [])].filter((m) => m.status === "next" && m.on !== false).map((m) => m.time).sort()[0];
+    const now = wet?.meals?.some((m) => m.status === "now");
+    const alert = [dry, wet, water].flatMap((d) => d?.alerts ?? [])[0];
+    const level = typeof water?.water === "number" ? `Water ${water.water}%` : "";
+    return {
+      value: low ? "Food low" : now ? "Eating now" : next ? clockWord(next) : "Fed",
+      line: alert ? list([sentence(alert), level]) : list([!low && !now && !!next && "Next meal", level]),
+      needs: !!low || thirsty || !!alert,
+    };
+  }
+  return null;
 }
 
 /* ── the Climate dial ── */

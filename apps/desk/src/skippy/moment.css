@@ -1,0 +1,114 @@
+/* A little moment over an answer (Moment.tsx): never in the way of a tap, gone in a few seconds. */
+.mo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: mo-out 3.4s linear both;
+}
+.mo__pic {
+  width: min(42vw, 190px);
+  filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.6));
+  animation: mo-pop 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.mo__flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mo-flame 0.5s ease-in-out infinite alternate;
+}
+.mo__glass {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.mo__glass--l {
+  animation: mo-clink-l 0.9s cubic-bezier(0.3, 0, 0.2, 1) 0.2s both;
+}
+.mo__glass--r {
+  animation: mo-clink-r 0.9s cubic-bezier(0.3, 0, 0.2, 1) 0.2s both;
+}
+.mo__bits {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+}
+.mo__bits i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: mo-fly 2.4s cubic-bezier(0.1, 0.7, 0.3, 1) var(--wait) both;
+}
+.mo__bits i[data-wide] {
+  width: 12px;
+  height: 5px;
+}
+@keyframes mo-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(var(--x) * 42vw), calc(var(--y) * -38vh)) rotate(calc(var(--turn) * 0.5));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) * 50vw), calc(var(--y) * 30vh)) rotate(var(--turn));
+  }
+}
+@keyframes mo-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4) translateY(30px);
+  }
+}
+@keyframes mo-flame {
+  to {
+    transform: scale(0.82, 1.18) rotate(4deg);
+  }
+}
+@keyframes mo-clink-l {
+  50% {
+    transform: translateX(7px) rotate(14deg);
+  }
+}
+@keyframes mo-clink-r {
+  50% {
+    transform: translateX(-7px) rotate(-14deg);
+  }
+}
+@keyframes mo-out {
+  0%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* The light version, or less motion asked for: the picture, no flying pieces. */
+.mo[data-still] .mo__bits,
+.mo[data-still] .mo__flame,
+.mo[data-still] .mo__glass {
+  animation: none;
+}
+.mo[data-still] .mo__bits {
+  display: none;
+}
+.mo[data-still] .mo__pic {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mo__bits {
+    display: none;
+  }
+  .mo__pic,
+  .mo__flame,
+  .mo__glass {
+    animation: none;
+  }
+}

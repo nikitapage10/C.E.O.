@@ -67,10 +67,20 @@
   transition: color 0.5s;
 }
 .ls__top a {
-  padding: 12px 0;
-  font-size: 15px;
-  color: #aaa294;
-  text-decoration: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-right: -6px;
+  border-radius: 14px;
+}
+.ls__top a img {
+  display: block;
+  border-radius: 9px;
+  opacity: 0.85;
+}
+.ls__top a:active img {
+  opacity: 1;
 }
 
 /* ── The talk: the newest at the foot, older lines fading up into him ── */

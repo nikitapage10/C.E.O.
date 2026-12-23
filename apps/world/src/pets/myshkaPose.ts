@@ -312,9 +312,9 @@ export class MyshkaRig {
     p.lift += (-0.07 + 0.045 * Math.cos(a * 2 + 0.9)) * w;
   }
 
-  /** Puts each paw where it belongs, standing or in its step, and bends the leg to reach it. */
+  /** Puts each paw where it belongs, standing or in its step, and bends the leg to reach it. Lying down, he folds onto them and only then tucks them in. */
   private plant(speed: number, long: number, flat: number) {
-    const W = MYSHKA_WALK, w = this.w, on = Math.max(0, 1 - w.groom - w.sit - this.pw.nap - this.pw.stretch);
+    const W = MYSHKA_WALK, w = this.w, on = Math.max(0, 1 - w.groom - w.sit - smooth((this.pw.nap - 0.6) / 0.35) - this.pw.stretch);
     if (on < 1e-3) return;
     const go = w.walk + w.run, walk = Math.min(1, go / Math.max(0.001, go + this.pw.idle)), quick = Math.max(flat, smooth((speed - 2) / 1.4));
     // However long the stride, a paw is down only as far as the leg can carry it.

@@ -1,4 +1,4 @@
-import { readCloset, readItem, type ClosetItem, type DayWeather } from "../../../api/_haven/closetShape.ts";
+import { readCloset, readItem, readLooks, type ClosetItem, type DayWeather, type Look } from "../../../api/_haven/closetShape.ts";
 
 export * from "../../../api/_haven/closetShape.ts";
 
@@ -15,6 +15,8 @@ export interface ClosetView {
   items: ClosetItem[];
   /** The wish list (api/_haven/wishlist.ts): what he has said he wants to buy. */
   wishes: Wish[];
+  /** Outfits he saved (api/_haven/looks.ts). */
+  looks: Look[];
   ready: boolean;
   budget: { usd: number; capUsd: number; reached: boolean } | null;
 }
@@ -35,9 +37,9 @@ export async function loadCloset(f: typeof fetch = fetch): Promise<ClosetLoad> {
     if (res.status === 401) return { state: "out" };
     if (res.status === 404 || res.status === 405 || !isJson(res)) return { state: "off" };
     if (!res.ok) return { state: "failed" };
-    const got = (await res.json().catch(() => null)) as { items?: unknown; wishes?: unknown; ready?: unknown; budget?: ClosetView["budget"] } | null;
+    const got = (await res.json().catch(() => null)) as { items?: unknown; wishes?: unknown; looks?: unknown; ready?: unknown; budget?: ClosetView["budget"] } | null;
     if (!got) return { state: "failed" };
-    return { state: "ready", view: { items: readCloset({ items: got.items }).items, wishes: readWishes(got.wishes), ready: got.ready === true, budget: got.budget ?? null } };
+    return { state: "ready", view: { items: readCloset({ items: got.items }).items, wishes: readWishes(got.wishes), looks: readLooks(got.looks), ready: got.ready === true, budget: got.budget ?? null } };
   } catch {
     return { state: "failed" };
   }
@@ -56,19 +58,23 @@ async function send(body: unknown, f: typeof fetch = fetch): Promise<Sent> {
   }
 }
 
-/** Add to or take from the wish list; the list as it now stands, or null when it didn't go through. */
-async function sendWish(body: unknown, f: typeof fetch = fetch): Promise<Wish[] | null> {
+/** Change one of the lists kept beside the closet; the list as it now stands, or null when it didn't go through. */
+async function sendList<T>(body: unknown, read: (got: { wishes?: unknown; looks?: unknown }) => T, f: typeof fetch = fetch): Promise<T | null> {
   try {
     const res = await f(PATH, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
     if (!res.ok || !isJson(res)) return null;
-    const got = (await res.json().catch(() => null)) as { wishes?: unknown } | null;
-    return got ? readWishes(got.wishes) : null;
+    const got = (await res.json().catch(() => null)) as { wishes?: unknown; looks?: unknown } | null;
+    return got ? read(got) : null;
   } catch {
     return null;
   }
 }
+const sendWish = (body: unknown) => sendList(body, (got) => readWishes(got.wishes));
 export const addWish = (text: string) => sendWish({ action: "wish", text });
 export const dropWish = (id: string) => sendWish({ action: "unwish", id });
+const sendLook = (body: unknown) => sendList(body, (got) => readLooks(got.looks));
+export const saveLook = (items: string[]) => sendLook({ action: "look", items });
+export const dropLook = (id: string) => sendLook({ action: "unlook", id });
 
 export const editItem = (id: string, patch: Partial<Pick<ClosetItem, "name" | "category" | "colors" | "warmth" | "formality" | "seasons">>) => send({ action: "edit", id, patch });
 export const recleanItem = (id: string) => send({ action: "clean", id });

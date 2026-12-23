@@ -37,6 +37,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   One look at every size, a fashion house's: white, Bodoni names, light Jost, hairlines, no tiles or rounded buttons,
   slow motion. The phone is a closet (the 3D rail; a new view moves the same garments). From 900 px up it is a shop,
   with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.
+  The closet has no bar of its own at the top: on a phone one button in the bottom corner opens the views, on a desktop
+  they are a list down the left side. A garment is one closed 3D skin; it fades in and never breaks up into threads or
+  dots (Nikita, 2026-12-23: bad shoulders, hard edges).
 - **The plants** (`/haven/plants`, #1352): the cabinet and the office pair in 3D, drawn in code. Nothing measures a pot, so
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts
@@ -72,7 +75,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 - Closet: `api/_haven/closetShape.ts` (the outfit, packing and gap rules, shared with the browser), `closet.ts` (storage,
   tagging, cutouts), `rooms/haven/web/closetScene.ts` (the 3D stage), `closetMotion.ts` (springs and rail layout),
-  `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
+  `closetMesh.ts` (a garment's body from its picture), `ClosetWorn.tsx` and `closetWorn.ts` (the wear history and saved
+  outfits, `looks.ts` in the API), `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
   Class names there start `cl-`, which `desk.css` also uses, so check for a clash before adding one.
 - Plants: `api/_haven/plantShape.ts` (which plants, their dates and estimates, shared with the browser), `plants.ts` (the
   log, and `syncPlants`, which keeps Today's to-dos in step), `rooms/haven/web/plantScene.ts` (the 3D), `PlantsTab.tsx`.

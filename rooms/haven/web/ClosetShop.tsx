@@ -21,6 +21,7 @@ import {
   type TripWeather,
 } from "./closet.ts";
 import { Chips, FORMAL, GAP_KIND, Pips, SEASON_NAME, WARMTH, calm } from "./closetParts.tsx";
+import { ClosetWorn, SaveLook, SavedLooks, type Saved } from "./ClosetWorn.tsx";
 import { ClosetRail } from "./ClosetRail.tsx";
 import { SHAPES, isSample } from "./closetSamples.ts";
 import type { View } from "./ClosetTab.tsx";
@@ -63,7 +64,7 @@ export interface ShopProps {
   note: string | null;
   setNote: (s: string | null) => void;
   patch: (i: ClosetItem, p: ItemPatch) => Promise<boolean>;
-  wear: (ids: string[], undo?: boolean) => Promise<void>;
+  wear: (ids: string[], undo?: boolean, day?: string) => Promise<void>;
   clean: (i: ClosetItem) => Promise<boolean>;
   remove: (i: ClosetItem) => Promise<boolean>;
   weather: HomeWeather | null | "wait";
@@ -75,6 +76,7 @@ export interface ShopProps {
   more: boolean;
   wearing: boolean;
   swap: (id: string) => void;
+  saved: Saved;
   trip: Trip;
   setTrip: Dispatch<SetStateAction<Trip>>;
   forecast: TripWeather | "wait" | "none" | null;
@@ -417,8 +419,11 @@ export function ClosetShop(p: ShopProps) {
   );
 
   return (
-    <div className="sh" ref={page} data-over={over ? "" : undefined}>
+    <div className="sh" data-over={over ? "" : undefined}>
       <header className="sh-top">
+        <button type="button" className="sh-name" onClick={() => turn("rail")}>
+          The Closet
+        </button>
         <nav aria-label="Clothes">
           <button type="button" aria-pressed={view === "rail" && cat === "all"} onClick={() => turn("rail")}>
             All
@@ -429,9 +434,6 @@ export function ClosetShop(p: ShopProps) {
             </button>
           ))}
         </nav>
-        <button type="button" className="sh-name" onClick={() => turn("rail")}>
-          The Closet
-        </button>
         <nav aria-label="Closet views">
           <input
             type="search"
@@ -445,6 +447,9 @@ export function ClosetShop(p: ShopProps) {
           />
           <button type="button" aria-pressed={view === "today"} onClick={() => turn("today")}>
             Today
+          </button>
+          <button type="button" aria-pressed={view === "worn"} onClick={() => turn("worn")}>
+            Worn
           </button>
           <button type="button" aria-pressed={view === "gaps"} onClick={() => turn("gaps")}>
             Wish list
@@ -469,6 +474,7 @@ export function ClosetShop(p: ShopProps) {
           }}
         />
       </header>
+      <div className="sh-in" ref={page}>
 
       {openItem ? (
         <Piece key={openItem.id} {...p} item={openItem} onOpen={open} />
@@ -569,7 +575,9 @@ export function ClosetShop(p: ShopProps) {
             <div className="sh-row">
               {wearIt}
               {another}
+              <SaveLook {...p.saved} className="sh-link" />
             </div>
+            <SavedLooks {...p.saved} />
             <ul className="sh-lines">
               {pieces.map((i) => (
                 <li key={i.id}>
@@ -588,6 +596,11 @@ export function ClosetShop(p: ShopProps) {
             </ul>
           </div>
         </section>
+      ) : view === "worn" ? (
+        <>
+          <ClosetWorn items={items} src={srcOf} today={today} onWear={p.wear} onOpen={open} />
+          {p.demo && <p className="sh-foot">Sample clothes and days, until you add yours.</p>}
+        </>
       ) : view === "pack" ? (
         <section className="sh-bag" aria-label="Pack for a trip">
           <div>
@@ -703,6 +716,7 @@ export function ClosetShop(p: ShopProps) {
           </button>
         </p>
       )}
+      </div>
     </div>
   );
 }

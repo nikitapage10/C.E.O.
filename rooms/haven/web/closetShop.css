@@ -11,13 +11,11 @@
   --serif: "Bodoni Moda Variable", "Bodoni Moda", Didot, serif;
   position: relative;
   height: 100%;
-  overflow: hidden auto;
+  overflow: hidden;
   background: #fff;
   color: rgb(var(--ink));
   font: 380 15px/1.5 "Jost Variable", "Jost", sans-serif;
   color-scheme: light;
-  scrollbar-width: thin;
-  scrollbar-color: #d5d5d5 #fff;
 }
 [data-room="haven"] .sh :where(button, input, select) {
   color: inherit;
@@ -67,30 +65,36 @@
   vertical-align: super;
 }
 
-/* ── top ── */
-[data-room="haven"] .sh-top {
-  position: sticky;
-  z-index: 5;
-  top: 0;
+/* ── the list down the side: the Desk's own menu is the only bar at the top ── */
+[data-room="haven"] .sh {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 24px;
-  height: 84px;
-  padding: 0 var(--edge);
+  grid-template-columns: clamp(176px, 15vw, 236px) minmax(0, 1fr);
+}
+[data-room="haven"] .sh-in {
+  position: relative;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d5d5d5 #fff;
+}
+[data-room="haven"] .sh-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(14px, 3.4vh, 34px);
+  min-height: 0;
+  padding: 30px 0 24px var(--edge);
+  overflow: hidden auto;
   background: #fff;
+  scrollbar-width: none;
   view-transition-name: closet-top;
 }
 [data-room="haven"] .sh-top nav {
-  display: flex;
-  align-items: center;
-  gap: clamp(12px, 1.7vw, 30px);
-}
-[data-room="haven"] .sh-top nav:last-of-type {
-  justify-content: flex-end;
+  display: grid;
+  justify-items: start;
 }
 [data-room="haven"] .sh-top :where(nav button, .sh-name) {
-  min-height: 44px;
+  min-height: 36px;
   padding: 0;
   border: 0;
   background: none;
@@ -98,7 +102,7 @@
 }
 [data-room="haven"] .sh-name {
   font-family: var(--serif);
-  font-size: 31px;
+  font-size: clamp(25px, 2.1vw, 32px);
   letter-spacing: -0.01em;
   line-height: 1;
 }
@@ -116,8 +120,9 @@
   background-size: 0 1px;
 }
 [data-room="haven"] .sh-top input[type="search"] {
-  width: clamp(70px, 8vw, 130px);
-  height: 30px;
+  width: 130px;
+  height: 32px;
+  margin-bottom: 10px;
   padding: 0;
   border: 0;
   border-bottom: 1px solid #c9c9c9;
@@ -175,14 +180,14 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   justify-items: center;
-  height: calc(100% - 84px);
+  height: 100%;
   min-height: 540px;
   padding: 0 var(--edge) 34px;
 }
 [data-room="haven"] .sh-line {
   position: relative;
   align-self: center;
-  width: min(100%, (100vh - var(--hv-bar, 0px) - 345px) * 1.95);
+  width: min(100%, (100vh - var(--hv-bar, 0px) - 280px) * 1.95);
   aspect-ratio: 1.95;
 }
 [data-room="haven"] .sh-line button,
@@ -425,12 +430,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
   gap: clamp(32px, 6vw, 120px);
-  padding: 0 clamp(28px, 7vw, 140px) 0 var(--edge);
+  padding: 56px clamp(28px, 5vw, 110px) 0 var(--edge);
 }
 [data-room="haven"] .sh-back {
   position: absolute;
   z-index: 2;
-  margin: 4px var(--edge);
+  margin: 18px var(--edge);
 }
 [data-room="haven"] .sh-gallery {
   display: grid;
@@ -469,7 +474,7 @@
 }
 [data-room="haven"] .sh-buy {
   position: sticky;
-  top: 84px;
+  top: 0;
   display: grid;
   align-content: center;
   align-self: start;
@@ -563,7 +568,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
   gap: clamp(32px, 6vw, 120px);
-  padding: 0 clamp(28px, 7vw, 140px) 100px var(--edge);
+  padding: 56px clamp(28px, 5vw, 110px) 100px var(--edge);
 }
 [data-room="haven"] .sh-look .sh-buy {
   position: static;
@@ -654,7 +659,7 @@
 }
 [data-room="haven"] .sh-sum {
   position: sticky;
-  top: 132px;
+  top: 48px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 22px 28px;
@@ -710,18 +715,6 @@
   background: rgba(255, 255, 255, 0.94);
   content: "Drop photos to add them";
   font: 400 52px/1 var(--serif);
-}
-@media (max-width: 1180px) {
-  [data-room="haven"] .sh-top {
-    gap: 16px;
-    font-size: 14px;
-  }
-  [data-room="haven"] .sh-top nav {
-    gap: 12px;
-  }
-  [data-room="haven"] .sh-name {
-    font-size: 25px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-room="haven"] .sh * {

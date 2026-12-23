@@ -145,6 +145,20 @@ describe("dressing the rooms (#747, #764)", () => {
     expect(k.filter((i) => i.k === "stool")).toHaveLength(3);
   });
 
+  it("draws the island a little wider across its short side, as long as before, clear of the cabinets", () => {
+    const was = base.items.find((i) => i.k === "island")!, now = plan.items.find((i) => i.k === "island")!;
+    const long = (i: { w: number; h: number }) => Math.max(i.w, i.h), short = (i: { w: number; h: number }) => Math.min(i.w, i.h);
+    expect(long(now)).toBe(long(was));
+    expect(short(now) / short(was)).toBeGreaterThan(1.1);
+    expect(short(now) / short(was)).toBeLessThan(1.5);
+    // It grew away from the run, and no stool ends up under it.
+    expect(now.y).toBe(was.y);
+    for (const s of plan.items.filter(inRoom("kitchen")).filter((i) => i.k === "stool")) {
+      const [x, y] = mid(s);
+      expect(x > now.x && x < now.x + now.w && y > now.y && y < now.y + now.h).toBe(false);
+    }
+  });
+
   it("stands a brushed-steel bin by the island's east end (#1022)", () => {
     const island = plan.items.find((i) => i.k === "island")!, bin = plan.items.find((i) => i.k === "bin")!;
     expect(bin.x).toBeGreaterThanOrEqual(island.x + island.w);

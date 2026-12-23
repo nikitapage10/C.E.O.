@@ -11,7 +11,8 @@ import type { ChamberLink } from "../../../../rooms/today/web/TodayNow.tsx";
 import type { Rotunda as Scene, RotundaSeat } from "./rotundaScene.ts";
 import { createVoice, setSound, useRotundaSound, type RotundaVoice } from "./voice.ts";
 import { isArchived, isSaid, useSenateMemory } from "./heard.ts";
-import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
+import { useLite } from "@ceo/engine/web/lite.ts";
+import { useRoomReady } from "@ceo/engine/web/roomReady.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { PRIORITY, registerHoldToTalk } from "../holdToTalk.ts";
 import { useSkippy } from "../skippy/chat.ts";
@@ -51,6 +52,31 @@ function flatSeat(i: number, n: number) {
   return { x: 7 + u * 86, y: 50 + Math.sin(a) * 15 - (i % 2 ? 6 : 0) };
 }
 
+/**
+ * The light version's chamber (packages/engine/src/web/lite.ts): one picture of the real scene in place of the live 3D,
+ * and where each seat is in it, in percent of the picture. Take both again together (docs/ROOMS.md) when the scene changes.
+ */
+const STILL = "/desk/senate-still.webp";
+const STILL_SEATS: Record<string, readonly [number, number]> = {
+  kernel: [51, 44],
+  foundry: [11.25, 61.77],
+  relay: [11.60, 42.71],
+  exchange: [19.15, 45.94],
+  green: [28.00, 35.31],
+  spire: [37.85, 39.58],
+  archive: [47.60, 33.02],
+  boiler: [57.45, 38.65],
+  breakroom: [67.55, 33.96],
+  workshop: [77.50, 42.50],
+  studio: [87.60, 38.85],
+  annex: [37.70, 48.44],
+  haven: [96.55, 50.83],
+};
+const seatStyle = (id: string, x: number, y: number) => {
+  const at = STILL_SEATS[id];
+  return { "--fx": `${x}%`, "--fy": `${y}%`, ...(at && { "--sx": at[0] / 100, "--sy": at[1] / 100 }) };
+};
+
 export interface RotundaProps {
   link: ChamberLink;
   pulses: CouncilPulse[];
@@ -69,11 +95,14 @@ export function Rotunda({ link, pulses, now, since, held, skippySays, hotRef }: 
   const scene = useRef<Scene | null>(null);
   const seatEls = useRef(new Map<string, HTMLElement>());
   const [gl, setGl] = useState<GL>("idle");
-  // Today's room loader (#752, #759) holds until the chamber's first real frame (or its flat fallback, without WebGL).
-  useSceneReady(gl === "on" || gl === "off");
   const [hot, setHot] = useState<string | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [phone, setPhone] = useState(isPhone);
+  // On a machine that struggles with 3D the chamber is its picture (not on a phone, whose chamber is another shape).
+  const still = useLite() && !phone;
+  // Today's room loader (#752, #759) holds until the chamber's first real frame (or its flat fallback, without WebGL). The
+  // picture is no scene: the loader keeps its short cap for it, however slowly the rest of the page comes in.
+  useRoomReady(gl === "on" || gl === "off", !still);
   useTalks();
   const changelog = useFoundry((s) => s.data.changelog);
   const world = useWorldFeed().feed;
@@ -113,7 +142,7 @@ export function Rotunda({ link, pulses, now, since, held, skippySays, hotRef }: 
   useEffect(() => {
     const cv = canvas.current;
     const el = host.current;
-    if (!cv || !el) return;
+    if (!cv || !el || still) return;
     let dead = false;
     const placed = new Map<string, { x: number; y: number }>();
     // The voices (#755): quiet until the sound button is on; the scene paces itself by them.
@@ -192,7 +221,7 @@ export function Rotunda({ link, pulses, now, since, held, skippySays, hotRef }: 
       voice?.dispose();
       recess.dispose();
     };
-  }, []);
+  }, [still]);
 
   // Real state into the scene as it changes.
   useEffect(() => {
@@ -266,11 +295,12 @@ export function Rotunda({ link, pulses, now, since, held, skippySays, hotRef }: 
   const point = (id: string | null) => setHot(id);
 
   return (
-    <div ref={stage} className={`rt-stage${floorOn ? " is-floor" : ""}`} data-gl={gl} role="group" aria-label={`The Senate, the Council of Skippies in session: ${active} of ${pulses.length} subminds active`}>
+    <div ref={stage} className={`rt-stage${floorOn ? " is-floor" : ""}`} data-gl={gl} data-still={still || undefined} role="group" aria-label={`The Senate, the Council of Skippies in session: ${active} of ${pulses.length} subminds active`}>
       <div className="rt-flat" aria-hidden="true">
         <i className="rt-flat-shaft" />
         <i className="rt-flat-podium" />
       </div>
+      {still && <img className="rt-still" src={STILL} alt="" onLoad={() => setGl("off")} onError={() => setGl("off")} />}
       <canvas ref={canvas} className="rt-gl" aria-hidden="true" />
       <div className="rt-vig" aria-hidden="true" />
       <div ref={host} className="rt-host" />
@@ -278,7 +308,7 @@ export function Rotunda({ link, pulses, now, since, held, skippySays, hotRef }: 
         ref={seatRef("kernel")}
         type="button"
         className={`rt-pres${lit === "kernel" ? " is-lit" : ""}`}
-        style={{ "--fx": "50%", "--fy": "48%" } as CSSProperties}
+        style={seatStyle("kernel", 50, 48) as CSSProperties}
         aria-expanded={sel === "kernel"}
         aria-label="Skippy, the Magnificent: open what he says"
         onClick={() => setSel(sel === "kernel" ? null : "kernel")}
@@ -301,7 +331,7 @@ export function Rotunda({ link, pulses, now, since, held, skippySays, hotRef }: 
             type="button"
             className={`rt-pod${s.alive ? "" : " is-still"}${s.working ? " is-working" : ""}${lit === p.id ? " is-lit" : ""}${held[p.id] ? " is-held" : ""}`}
             data-room={p.id}
-            style={{ "--fx": `${f.x}%`, "--fy": `${f.y}%`, "--c": RC[p.id] ?? "200,200,220" } as CSSProperties}
+            style={{ ...seatStyle(p.id, f.x, f.y), "--c": RC[p.id] ?? "200,200,220" } as CSSProperties}
             aria-expanded={sel === p.id}
             aria-label={`${p.submind.title}, ${p.name}: ${p.state === "sim" ? "not set up" : p.status}${held[p.id] ? `, ${held[p.id]} held for you` : ""}`}
             onClick={() => setSel(sel === p.id ? null : p.id)}
@@ -323,7 +353,7 @@ export function Rotunda({ link, pulses, now, since, held, skippySays, hotRef }: 
           </button>
         );
       })}
-      <SoundButton />
+      {!still && <SoundButton />}
       <FloorCaption />
       {sel && <MemberCard id={sel} pulses={pulses} now={now} since={since} held={held} skippySays={skippySays} active={active} phone={phone} onClose={() => setSel(null)} />}
     </div>

@@ -22,7 +22,8 @@ crew, act out that work). Skippy, the Magnificent runs it from the Kernel; each 
   build has its foundry:chat issue and Trail. Never ask Nikita for ship approval.
 - **Mobile:** every Desk feature is designed for the phone too.
 - **Spend:** Nikita is on Claude Max ($100); its 5-hour and weekly caps are the real limit on builds. Max 4 build
-  agents at once. Claude API spend has small fixed caps per room. OpenAI images are OK.
+  agents at once. Claude API spend has small fixed caps per room. OpenAI images: ask Nikita
+  first (2026-12-23); draw mockups in code.
 - **Automation is paused** (2026-11-17) except direct asks, the Studio's scheduled tasks (recreated 2026-12-09) and
   this weekly rule-set pass. The Foundry's hourly maintenance check is off until Nikita turns it back on.
 - **Stay responsive** (2026-12-10): answer Nikita within about 5 minutes, no foreground step over ~10 minutes,

@@ -237,13 +237,14 @@ describe("Skippy's chat: the gates hold before Claude hears anything", () => {
     expect((await post({ message: "My family home is 12 Example Street, Springfield. Remember that." })).status).toBe(200);
     expect((await post({ message: "hi", history: [{ who: "nikita", text: "I'm driving from 12 Example Street to the airport" }] })).status).toBe(200);
     expect(asked()).toBeGreaterThan(0);
+    expect((await post({ message: "Her number is 555-010-4477 and her mail is pal@example.com" })).status).toBe(200);
   });
 
   it("names what it held back, never the words", async () => {
     const { post } = await harness();
-    const body = JSON.stringify(await (await post({ message: "mail nikita.page@example.com" })).json());
-    expect(body).toContain("an email address");
-    expect(body).not.toContain("nikita.page");
+    const body = JSON.stringify(await (await post({ message: "my card is 4111 1111 1111 1111" })).json());
+    expect(body).toContain("a card number");
+    expect(body).not.toContain("4111");
   });
 
   it("respects the month's budget: a spent share means a scripted line and no call", async () => {

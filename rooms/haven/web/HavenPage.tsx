@@ -57,8 +57,6 @@ const PackagesTab = lazy(() => import("./PackagesTab.tsx").then((m) => ({ defaul
 
 /** The Island (#1367), the same. */
 const IslandTab = lazy(() => import("./IslandTab.tsx").then((m) => ({ default: m.IslandTab })));
-/** Whether the picture is drawn on the house's island: this browser's own choice, on until it is turned off. */
-const ON_HOUSE = "haven.island.house";
 
 const ACCENT = "240,201,135";
 
@@ -347,23 +345,8 @@ export function Haven() {
     setPlantsAt(at);
     setOpen({ tab: "plants" });
   }, [setOpen]);
-  // The kitchen island (#1367): a tap opens its page, whose switch puts its picture on the house or takes it off.
+  // The kitchen island (#1367): a tap opens its page.
   const onIsland = useCallback(() => setOpen({ tab: "island" }), [setOpen]);
-  const [onHouse, setOnHouse] = useState(() => {
-    try {
-      return localStorage.getItem(ON_HOUSE) !== "off";
-    } catch {
-      return true;
-    }
-  });
-  const showOnHouse = useCallback((on: boolean) => {
-    setOnHouse(on);
-    try {
-      localStorage.setItem(ON_HOUSE, on ? "on" : "off");
-    } catch {
-      /* private window: it holds for this page view */
-    }
-  }, []);
   const islandLong = useMemo(() => {
     const i = thePlan?.items.find((x) => x.k === "island");
     return i ? Math.max(1.5, Math.min(3.2, Math.max(i.w, i.h) / Math.min(i.w, i.h))) : 2;
@@ -434,8 +417,6 @@ export function Haven() {
     h.setLit(parcels ? { ...lit, [PACKAGE_ROOM]: { level: 0.7, needs: false, why: [] } } : lit, facts, tags);
     h.setPackages(parcels ?? 0);
   }, [lit, devices, thePlan, gl, climate, parcels]);
-
-  useEffect(() => house.current?.setTable(onHouse), [gl, onHouse, thePlan]);
 
   // The weather outside and the vacuum's place (#1358), read only while the house itself is on screen: the Hall has its
   // own map of a run, and a page over the house has the machine to itself.
@@ -714,7 +695,7 @@ export function Haven() {
               </Suspense>
             ) : openTab === "island" ? (
               <Suspense fallback={<p className="hv-note">Lighting the island…</p>}>
-                <IslandTab long={islandLong} onHouse={onHouse} setOnHouse={showOnHouse} />
+                <IslandTab long={islandLong} />
               </Suspense>
             ) : openRoom && thePlan ? (
               <RoomTab room={openRoom} lit={lit[openRoom.id]} plan={thePlan} devices={devices} />

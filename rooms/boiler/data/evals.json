@@ -1,6 +1,6 @@
 {
-  "total": 363,
-  "passing": 363,
+  "total": 364,
+  "passing": 364,
   "expectedFail": 0,
   "areas": [
     {
@@ -41,8 +41,8 @@
     {
       "id": "skippy-chat",
       "file": "skippy.test.ts",
-      "cases": 45,
-      "passing": 45,
+      "cases": 46,
+      "passing": 46,
       "expectedFail": 0
     },
     {

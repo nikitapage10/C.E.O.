@@ -554,8 +554,8 @@ describe("one mind (2026-12-23): the thermostat, one conversation across devices
     await roomAnswer("swap it", [], TEST_PASSKEY.id, { rules: "", log: null, by: null }, { ...deps, now: NOW + 2 * THREAD_IDLE_MS });
     expect(JSON.stringify(w.calls[2]!.messages)).not.toContain("which milk is cheaper");
     // A line that looks private is never written to it.
-    await thread.add("my test pal's number is 555-010-4477", "Noted.", "desk", NOW);
-    expect((await thread.read(NOW)).some((l) => l.text.includes("555"))).toBe(false);
+    await thread.add("the test door's password: correct-horse-42", "Noted.", "desk", NOW);
+    expect((await thread.read(NOW)).some((l) => l.text.includes("horse"))).toBe(false);
   });
 
   it("keeps every chat for good in the archive, a plain price included, and still leaves bills and legal matters out", async () => {

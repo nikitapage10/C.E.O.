@@ -1,9 +1,12 @@
 /**
- * What is left of Claude's week (the Tokenomics tab). Claude tells no program outside itself how much of the Max plan's
- * week is used, so Nikita types the two things Claude's own Settings page shows: the percent used and when it resets.
- * From then on the threads' readings (./outside.ts) carry it forward as an estimate: how many dollars at list price one
- * percent came to, learned from what he types, against what the threads have used since. With nothing to learn from yet,
- * the tab shows what he typed and says when. Kept in the private store as `desk/usage/claude-week.json`.
+ * What is left of Claude's week (the Tokenomics tab). No website can ask Claude how much of the Max plan's week is
+ * used, but the Claude app on his PC can read it. A daily task there keeps the number in a small file, and the render
+ * queue's status file, which the PC already sends here every two minutes (../_studio/kit.ts), carries it as
+ * `claude_week`: { used, resetsAt, at }. The newest reading wins and is shown as it was read, with its age. Without one,
+ * Nikita types the two things Claude's own Settings page shows: the percent used and when it resets. From then on the
+ * threads' readings (./outside.ts) carry it forward as an estimate: how many dollars at list price one percent came to,
+ * against what the threads have used since. With nothing to learn from yet, the tab shows what he typed and says when.
+ * Kept in the private store as `desk/usage/claude-week.json`.
  *
  * Underscore folder: Vercel never serves it as a function.
  */
@@ -26,14 +29,25 @@ export interface WeekKept {
   total: number;
   /** Dollars at list price to one percent, when it could be learned. */
   perPct: number | null;
+  /** Read by the Claude app on his PC; absent when he typed it. */
+  from?: "pc";
+}
+
+/** A reading of Claude's own number, and when it was taken (ms). */
+export interface PcWeek {
+  used: number;
+  resetsAt: number;
+  at: number;
 }
 
 export interface ClaudeWeek {
-  /** "said": as he typed it. "estimate": carried forward from it. "ask": nothing typed for this week, and no rate yet. */
+  /** "said": as he typed it or the PC read it. "estimate": carried forward from it. "ask": nothing typed for this week, and no rate yet. */
   state: "said" | "estimate" | "ask";
   /** Percent of the week left, 0 to 100. */
   left: number | null;
   saidAt: number | null;
+  /** Where that number came from. */
+  from: "you" | "pc" | null;
   resetsAt: number | null;
   /** The threads' value this week (the last seven days when no reset is known). */
   usd: number;
@@ -48,6 +62,19 @@ export function readWeekInput(raw: unknown, now: number): { used: number; resets
   if (Object.keys(rest).length || typeof used !== "number" || !(used >= 0 && used <= 100)) return null;
   if (typeof resetsAt !== "number" || !(resetsAt > now && resetsAt <= now + WEEK_MS + 3_600_000)) return null;
   return { used, resetsAt };
+}
+
+/** The status file the render PC sends, inside the Studio's kit. */
+export const PC_STATUS_PATH = "studio/kit/out/pc-status.json";
+
+/** The PC's reading out of its status file, or null when there is none that makes sense. */
+export function readPcWeek(status: unknown, now: number): PcWeek | null {
+  const w = status && typeof status === "object" ? (status as Record<string, unknown>).claude_week : null;
+  if (!w || typeof w !== "object") return null;
+  const { used, resetsAt, at } = w as Record<string, unknown>;
+  if (typeof at !== "number" || !(at > now - 2 * WEEK_MS && at <= now + 300_000)) return null;
+  const said = readWeekInput({ used, resetsAt }, at);
+  return said && { ...said, at };
 }
 
 const totalOf = (claude: Claude) => Object.values(claude?.threads ?? {}).reduce((s, t) => s + t.usd, 0);
@@ -71,20 +98,34 @@ export function nextWeek(cur: WeekKept | null, said: { used: number; resetsAt: n
   return { at: now, ...said, total, perPct };
 }
 
-export const readWeek = (blob: BlobBackend): Promise<WeekKept | null> => readJson<WeekKept | null>(blob, WEEK_PATH, null);
+/**
+ * What is known of the week: the PC's reading when it is newer than what is kept, else what is kept. A reading is written
+ * down only once it has moved enough to learn a rate from, so most reads of the tab write nothing.
+ */
+export async function readWeek(blob: BlobBackend, claude: Claude, now: number): Promise<WeekKept | null> {
+  const [kept, status] = await Promise.all([readJson<WeekKept | null>(blob, WEEK_PATH, null), readJson<unknown>(blob, PC_STATUS_PATH, null).catch(() => null)]);
+  const pc = readPcWeek(status, now);
+  if (!pc || (kept && kept.at >= pc.at)) return kept;
+  const next = (cur: WeekKept | null): WeekKept => ({ ...nextWeek(cur, { used: pc.used, resetsAt: pc.resetsAt }, claude, now), at: pc.at, from: "pc" });
+  if (!kept || kept.from !== "pc" || Math.abs(kept.resetsAt - pc.resetsAt) >= 86_400_000 || Math.abs(pc.used - kept.used) >= LEARN_PCT) {
+    await updateJson<WeekKept | null, null>(blob, WEEK_PATH, null, (cur) => ({ next: cur && cur.at >= pc.at ? null : next(cur), result: null })).catch(() => null);
+  }
+  return next(kept);
+}
 
 export function saveWeek(blob: BlobBackend, said: { used: number; resetsAt: number }, claude: Claude, now: number): Promise<null> {
   return updateJson<WeekKept | null, null>(blob, WEEK_PATH, null, (cur) => ({ next: nextWeek(cur, said, claude, now), result: null }));
 }
 
 export function claudeWeek(kept: WeekKept | null, claude: Claude, now: number): ClaudeWeek | null {
-  if (!kept) return claude ? { state: "ask", left: null, saidAt: null, resetsAt: null, usd: since(claude, now - WEEK_MS + 86_400_000, now).usd } : null;
+  if (!kept) return claude ? { state: "ask", left: null, saidAt: null, from: null, resetsAt: null, usd: since(claude, now - WEEK_MS + 86_400_000, now).usd } : null;
   const weeksOn = now < kept.resetsAt ? 0 : Math.floor((now - kept.resetsAt) / WEEK_MS) + 1;
   const resetsAt = kept.resetsAt + weeksOn * WEEK_MS;
   const usd = since(claude, resetsAt - WEEK_MS, now).usd;
-  const base = { saidAt: kept.at, resetsAt, usd };
+  const base = { saidAt: kept.at, from: kept.from ?? ("you" as const), resetsAt, usd };
   const left = (used: number) => Math.round(Math.min(100, Math.max(0, 100 - used)));
   if (weeksOn) return kept.perPct ? { state: "estimate", left: left(usd / kept.perPct), ...base } : { state: "ask", left: null, ...base };
-  const more = totalOf(claude) - kept.total;
+  // Claude's own number stands as it was read: it counts more than the threads do.
+  const more = kept.from === "pc" ? 0 : totalOf(claude) - kept.total;
   return kept.perPct && more > 0 ? { state: "estimate", left: left(kept.used + more / kept.perPct), ...base } : { state: "said", left: left(kept.used), ...base };
 }

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceReading } from "@ceo/desk/homeDevices.ts";
-import { BOOTHS, boothX, frameBooth, postersOf, SPAN, statesOf, type Pets } from "./petBooths.ts";
+import { BOOTHS, boothX, CAT_SIDE, frameBooth, postersOf, SPAN, statesOf, type Pets } from "./petBooths.ts";
 
-/** The Pets page's four sets (#1369), from made-up readings: what is printed comes from the reading or not at all. */
+/** The Pets page's four niches (#1369), from made-up readings: what is printed comes from the reading or not at all. */
 const dev = (over: Partial<DeviceReading>): DeviceReading => ({ id: "0123456789ab", vendor: "petlibro", kind: "dry-feeder", model: "", place: "", online: true, state: "ok", alerts: [], ...over });
 const none: Pets = { dry: null, wet: null, water: null, litter: null };
 
-describe("the words on the walls", () => {
+describe("the brass over the niches", () => {
   it("prints nothing big without a reading, and says it is waiting", () => {
     for (const p of Object.values(postersOf(none))) expect(p).toMatchObject({ big: "", small: "waiting", warn: false });
   });
@@ -51,12 +51,13 @@ describe("what the machines act out", () => {
 
 describe("the camera", () => {
   const v = { w: 1440, h: 780, top: 0, right: 0, bottom: 0, left: 0 }, tan = Math.tan((13 * Math.PI) / 180);
-  it("takes in all four, and stands closer for one, square on to it", () => {
+  it("takes in all four, and stands closer for one, with the machine and the cat beside it both in view", () => {
     const all = frameBooth(null, v, tan);
     expect(2 * all.d * tan * (v.w / v.h)).toBeCloseTo(SPAN, 3);
     BOOTHS.forEach((b, i) => {
       const one = frameBooth(b.id, v, tan);
-      expect(one.x).toBeCloseTo(boothX(i), 6);
+      const half = one.d * tan * (v.w / v.h);
+      for (const x of [boothX(i), boothX(i) + CAT_SIDE[b.id]]) expect(Math.abs(x - one.x)).toBeLessThan(half - 1);
       expect(one.d).toBeLessThan(all.d);
     });
   });

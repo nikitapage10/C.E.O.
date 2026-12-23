@@ -1,4 +1,5 @@
-import "@fontsource-variable/big-shoulders-display";
+import "@fontsource-variable/bodoni-moda";
+import "@fontsource-variable/jost";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
@@ -14,9 +15,9 @@ import "./sheetfull.css";
 import "./pets.css";
 
 /**
- * The Pets page: the cat's four machines, each on its own painted set with its reading as large as the wall. On a
- * computer all four show first and one is picked to walk up to; on a phone it is one at a time, swiped or tapped. An
- * open machine shows what it holds (petStage.ts), and its words, its day and its buttons stand beside it.
+ * The Pets page: the cat's own dining room at night, a machine in each of four lamp-lit niches with its reading over it
+ * in brass. On a computer all four show first and one is picked to walk up to; on a phone it is one at a time, swiped or
+ * tapped. An open machine shows what it holds (petStage.ts), and its words, its day and its buttons stand beside it.
  */
 
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -203,7 +204,7 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
   };
   const open = at ? BOOTHS.find((b) => b.id === at)! : null;
   return (
-    <div className="pt" ref={root} data-gl={gl} data-at={at ?? "all"} style={open ? { ["--paint" as string]: open.paint, ["--print" as string]: open.print } : undefined}>
+    <div className="pt" ref={root} data-gl={gl} data-at={at ?? "all"}>
       <canvas ref={canvas} className="pt-gl" aria-hidden="true" />
       <header className="pt-head" ref={head}>
         <p className="pt-say" role="status">
@@ -219,21 +220,21 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
               </button>
             )}
             {BOOTHS.map((b) => (
-              <button key={b.id} type="button" aria-pressed={b.id === at} aria-label={`${b.name}${posters[b.id].warn ? ", needs a look" : ""}`} style={{ ["--c" as string]: b.paint, ["--p" as string]: b.print }} data-warn={posters[b.id].warn || undefined} onClick={() => setPick(b.id)}>
+              <button key={b.id} type="button" aria-pressed={b.id === at} aria-label={`${b.name}${posters[b.id].warn ? ", needs a look" : ""}`} data-warn={posters[b.id].warn || undefined} onClick={() => setPick(b.id)}>
                 <span>{posters[b.id].big || "–"}</span>
               </button>
             ))}
           </nav>
           <section className="pt-one" aria-label={open.name} key={open.id}>
             <h3>{open.name}</h3>
-            {gl === "none" && posters[open.id].big && <p className="pt-big">{posters[open.id].big}</p>}
+            {posters[open.id].big && <p className="pt-big">{posters[open.id].big}</p>}
             {body[open.id]()}
           </section>
         </div>
       ) : (
         <div className="pt-cols">
           {BOOTHS.map((b) => (
-            <button key={b.id} type="button" onClick={() => setPick(b.id)} style={{ ["--c" as string]: b.paint, ["--p" as string]: b.print }} aria-label={`${b.name}: ${[posters[b.id].big, posters[b.id].small].filter(Boolean).join(", ")}${posters[b.id].warn ? ", needs a look" : ""}`}>
+            <button key={b.id} type="button" data-warn={posters[b.id].warn || undefined} onClick={() => setPick(b.id)} aria-label={`${b.name}: ${[posters[b.id].big, posters[b.id].small].filter(Boolean).join(", ")}${posters[b.id].warn ? ", needs a look" : ""}`}>
               {gl === "none" && <em>{posters[b.id].big}</em>}
               <span>{b.name}</span>
               <small>{posters[b.id].warn ? "Needs a look" : "Open"}</small>

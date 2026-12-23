@@ -156,6 +156,51 @@ test("a drag along a lamp dims it once, when it is let go, and a light on its wa
   expect(posts[1]).toEqual({ op: "set", id: "a0000000000a", on: false });
 });
 
+test("press and hold opens a lamp's colors without switching it, and without Edit", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const posts: unknown[] = [];
+  await stub(page, posts);
+  await page.goto(`${BASE}/haven`);
+  const panel = page.getByRole("region", { name: "Lights" });
+  const lamp = panel.getByRole("button", { name: /^Test Floor Lamp, on/ });
+  const box = (await lamp.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(panel.getByRole("button", { name: "Aurora" })).toBeVisible();
+  await page.mouse.up();
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
+  expect(posts).toEqual([]);
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel.getByRole("button", { name: "Aurora" })).toHaveCount(0);
+});
+
+test("the house opens before the lights and the machines answer, and lights that don't answer can be asked again", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stub(page, []);
+  let answer = () => {};
+  const told = new Promise<void>((done) => (answer = done));
+  let up = false;
+  await page.route(/\/api\/haven\/devices(\?.*)?$/, async (r) => {
+    await told;
+    await r.fallback();
+  });
+  await page.route(/\/api\/haven\/lights(\?.*)?$/, async (r) => {
+    await told;
+    await (up ? r.fallback() : r.fulfill({ status: 502, json: { error: "down" } }));
+  });
+  await page.goto(`${BASE}/haven`);
+  const panel = page.getByRole("region", { name: "Lights" });
+  await expect(panel).toContainText("Asking the lights");
+  await expect(page.getByText("Checking on the house…")).toBeVisible();
+  // The loader is gone, with nothing answered yet.
+  await expect(page.locator(".room-loader")).toHaveCount(0, { timeout: 15_000 });
+  answer();
+  await expect(panel).toContainText("No answer");
+  up = true;
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect(panel.getByRole("button", { name: /^Kitchen, on/ })).toBeVisible();
+});
+
 test("the off scene shows every room switch off at once, then reads them again fresh (#1020)", async ({ page }) => {
   // The house still: drawn in software here, its moving frames take longer than the second and a half below.
   await page.emulateMedia({ reducedMotion: "reduce" });

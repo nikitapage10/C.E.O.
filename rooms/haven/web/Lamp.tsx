@@ -1,15 +1,17 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { Light } from "./lights.ts";
 import type { PointProps } from "./Plinth.tsx";
 
 /**
  * One light in the Lights panel. A tap switches it. A lamp that can dim is filled as far as it is bright, and a drag
  * along it dims it: the level follows the finger and is sent once, when it lifts. A drag up or down still scrolls the
- * page. While its own switch is on the way the dot breathes and a second tap waits; every other light stays free.
+ * page. Held down (or right-clicked), it opens its colors under it. While its own switch is on the way the dot breathes and a second tap waits; every other light stays free.
  */
 
 /** Less than this is a tap (px). */
 const SLOP = 8;
+/** Held this long without moving, it opens its colors (ms). */
+const HOLD = 450;
 /** Where a drag of `dx` px along a lamp `width` px wide leaves it, 1 to 100: a lamp that is off starts from nothing. */
 export const dimTo = (from: number, dx: number, width: number): number => Math.max(1, Math.min(100, Math.round(from + (dx / Math.max(1, width)) * 100)));
 
@@ -24,14 +26,18 @@ export interface LampProps {
   disabled: boolean;
   onSet: (on: boolean) => void;
   onDim: (brightness: number) => void;
+  /** Opens its colors and moods; absent for a light that has none. */
+  onHold?: () => void;
   point: PointProps | null;
   children?: ReactNode;
 }
 
-export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, point, children }: LampProps) {
+export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, onHold, point, children }: LampProps) {
   const [level, setLevel] = useState<number | null>(null);
   const drag = useRef<{ x: number; from: number; width: number; at: number | null } | null>(null);
   const dragged = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const dims = l.look?.brightness === true && l.online;
   const on = l.online && l.on === true;
   const now = on ? (l.brightness ?? 100) : 0;
@@ -39,7 +45,14 @@ export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, po
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
-    if (!dims || sending || e.button !== 0) return;
+    if (e.button !== 0) return;
+    if (onHold)
+      timer.current = window.setTimeout(() => {
+        drag.current = null;
+        dragged.current = true;
+        onHold();
+      }, HOLD);
+    if (!dims || sending) return;
     drag.current = { x: e.clientX, from: now, width: e.currentTarget.offsetWidth, at: null };
   };
   const move = (e: PointerEvent<HTMLButtonElement>) => {
@@ -48,12 +61,14 @@ export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, po
     const dx = e.clientX - d.x;
     if (d.at === null) {
       if (Math.abs(dx) < SLOP) return;
+      window.clearTimeout(timer.current);
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
     d.at = dimTo(d.from, dx, d.width);
     setLevel(d.at);
   };
   const end = (send: boolean) => () => {
+    window.clearTimeout(timer.current);
     const d = drag.current;
     drag.current = null;
     setLevel(null);
@@ -74,13 +89,26 @@ export function Lamp({ light: l, word, tile, sending, disabled, onSet, onDim, po
       aria-pressed={l.on === true}
       aria-busy={sending || undefined}
       disabled={disabled || !l.online}
-      title={dims ? "Drag sideways to dim" : undefined}
+      title={dims ? `Drag sideways to dim${onHold ? ", hold for colors" : ""}` : undefined}
       aria-label={`${l.name}, ${word}. Turn ${l.on === true ? "off" : "on"}.`}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={end(true)}
       onPointerCancel={end(false)}
-      onPointerLeave={() => leave?.()}
+      onPointerLeave={() => {
+        window.clearTimeout(timer.current);
+        leave?.();
+      }}
+      onContextMenu={(e) => {
+        if (!onHold) return;
+        // A phone sends this on a long press too, after or instead of the timer: once is enough.
+        e.preventDefault();
+        window.clearTimeout(timer.current);
+        if (dragged.current) return;
+        drag.current = null;
+        dragged.current = (e.nativeEvent as globalThis.PointerEvent).pointerType === "touch";
+        onHold();
+      }}
       onKeyDown={(e: KeyboardEvent) => e.key !== "Tab" && (dragged.current = false)}
       onClick={() => {
         if (dragged.current) return void (dragged.current = false);

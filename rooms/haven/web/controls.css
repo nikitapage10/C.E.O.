@@ -554,6 +554,33 @@
     opacity: 0.3;
   }
 }
+/* A lamp held down opens its colors across the panel; the others close up round it. */
+[data-room="haven"] .hv-lights:not([data-edit]) .hv-lt-list {
+  grid-auto-flow: dense;
+}
+[data-room="haven"] .hv-lights:not([data-edit]) .hv-lt-item[data-open] {
+  grid-column: 1 / -1;
+}
+[data-room="haven"] .hv-lt {
+  -webkit-touch-callout: none;
+}
+/* The tiles' places while the first answer is on its way. */
+[data-room="haven"] .hv-lights .hv-lt.is-wait {
+  display: block;
+  border-color: transparent;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.035) 40%, rgba(255, 255, 255, 0.075) 50%, rgba(255, 255, 255, 0.035) 60%) 0 0 / 220% 100%;
+  box-shadow: none;
+  cursor: default;
+  animation: hv-wait 1.6s linear infinite;
+}
+@keyframes hv-wait {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
 /* Edit, a lamp's look: its colors in one even row, the last one any color at all, then brightness and mood. */
 [data-room="haven"] .hv-lights .hv-lt-look {
   gap: 12px;
@@ -984,7 +1011,7 @@
   [data-room="haven"] :is(.hv-pic, .hv-lt, .hv-lt-fill, .hv-mRing .is-level) {
     transition: none;
   }
-  [data-room="haven"] :is(.hv-mRing, .hv-lt[data-sending] > i, .hv-popAt > *, .hv-lists-body, .hv-scrim) {
+  [data-room="haven"] :is(.hv-mRing, .hv-lt[data-sending] > i, .hv-popAt > *, .hv-lists-body, .hv-scrim, .hv-lt.is-wait) {
     animation: none !important;
   }
 }

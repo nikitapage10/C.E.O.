@@ -9,7 +9,7 @@ import { climateOf, litRooms, loadPlan, PLAN_NOTE, savePlan, summaryOf, tabOf, t
 import { DoorDashTab, KitchenTab, PageWait, RoomTab, TAB_NAME } from "./panels.tsx";
 import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
 import { HavenLists } from "./HavenLists.tsx";
-import { LightsPanel, type Look } from "./LightsPanel.tsx";
+import { LightsPanel, LightsWaiting, rememberCount, type Look } from "./LightsPanel.tsx";
 import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type Light, type LightsLoad } from "./lights.ts";
 import { lightKey, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { isRun, kindOf } from "./fixtures.ts";
@@ -286,6 +286,9 @@ export function Haven() {
   }, [signedIn, shown]);
   // The lights Nikita uses (#1002): the ones he doesn't (lights.ts HIDDEN_LIGHTS) are left out of the panel and the house.
   const lightView = useMemo(() => (lights.state === "ready" ? { ...lights.view, lights: shownLights(lights.view.lights) } : null), [lights]);
+  useEffect(() => {
+    if (lightView) rememberCount(lightView);
+  }, [lightView]);
   // The vendors' states read again, fresh (#1020): what really happened wins over what was shown at once.
   const refresh = useCallback(() => loadLights(fetch, true).then((l) => l.state === "ready" && setLights(shown(l))), [shown]);
   const setLight = useCallback(async (id: string, on: boolean) => {
@@ -363,7 +366,8 @@ export function Haven() {
   const thePlan = plan.state === "ready" ? plan.plan : null;
   // A page of its own (Plants, Packages, the Hall…) says what it is still reading, so it never waits behind the loader
   // for the house or for the machines' clouds, which can take seconds.
-  useSceneReady(auth !== "checking" && (pathTab !== null || (homeLoad !== "idle" && (thePlan ? drawn || gl === "none" : !signedIn || plan.state !== "idle"))));
+  // The house itself waits only for its own first frame: the lights and the machines fill in as each maker's cloud answers.
+  useSceneReady(auth !== "checking" && (pathTab !== null || (thePlan ? drawn || gl === "none" : signedIn ? plan.state !== "idle" : homeLoad !== "idle")));
   const hasGym = !!counts?.gym;
   const lit = useMemo(() => (thePlan ? litRooms(thePlan, { devices, kitchenOpen, climate, gym: hasGym, now: Date.now() }) : {}), [thePlan, devices, kitchenOpen, climate, hasGym]);
   // The thermostat control (#671): from the plinth's Climate dial or the Nest's marker, passkey only.
@@ -465,11 +469,11 @@ export function Haven() {
       else if (d.kind === "fountain") tags[spot] = typeof d.water === "number" ? `${d.water}%` : d.state;
       else if (d.kind === "dry-feeder" && d.foodLow) tags[spot] = "food low";
     }
-    tags.thermostat = climate.state === "live" ? `${climate.inside}°F${climate.target !== null ? ` → ${climate.target}°F` : ""}` : "Climate: waiting";
+    tags.thermostat = climate.state === "live" ? `${climate.inside}°F${climate.target !== null ? ` → ${climate.target}°F` : ""}` : homeLoad === "idle" ? "Climate: reading" : "Climate: waiting";
     if (parcels) facts[PACKAGE_ROOM] = { fact: `${parcels} waiting` };
     h.setLit(parcels ? { ...lit, [PACKAGE_ROOM]: { level: 0.7, needs: false, why: [] } } : lit, facts, tags);
     h.setPackages(parcels ?? 0);
-  }, [lit, devices, thePlan, gl, climate, parcels]);
+  }, [lit, devices, thePlan, gl, climate, parcels, homeLoad]);
 
   // The weather outside and the vacuum's place (#1358), read only while the house itself is on screen: the Hall has its
   // own map of a run, and a page over the house has the machine to itself.
@@ -623,7 +627,8 @@ export function Haven() {
   const drop = (item: KitchenItem) => setItems((cur) => cur?.filter((i) => i.id !== item.id) ?? cur);
   const reread = () => void loadKitchen().then((l) => l.state === "ready" && setItems(l.view.items));
 
-  const summary = thePlan ? summaryOf(lit, thePlan) : signedIn ? "The house, the pets and the kitchen, from what's connected." : "Counts and states only. Sign in to see the house.";
+  // Until the machines are read, the line says that, not that all is quiet.
+  const summary = thePlan ? (homeLoad === "idle" ? "Checking on the house…" : summaryOf(lit, thePlan)) : signedIn ? "The house, the pets and the kitchen, from what's connected." : "Counts and states only. Sign in to see the house.";
   const openRoom = open && "room" in open ? thePlan?.rooms.find((r) => r.id === open.room) : undefined;
   const openTab: SheetTab | null = open && "tab" in open ? open.tab : openRoom && thePlan ? tabOf(thePlan, openRoom) : null;
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
@@ -654,6 +659,7 @@ export function Haven() {
                 <span>Explore the house</span>
               </button>
             )}
+            {signedIn && (lights.state === "idle" || lights.state === "failed") && <LightsWaiting failed={lights.state === "failed"} onRetry={() => (setLights({ state: "idle" }), void loadLights().then((l) => setLights(shown(l))))} />}
             {signedIn && lightView && (
               <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} sending={sending} note={lightNote} onSet={(id, on) => void setLight(id, on)} onScene={(id) => void runScene(id)} onLook={(id, look) => void setLook(id, look)} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} onPoint={onPoint} />
             )}

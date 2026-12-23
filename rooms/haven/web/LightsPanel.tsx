@@ -95,17 +95,17 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
 
   const lit = rooms.concat(lamps).filter((l) => l.on === true).length;
   const row = (l: Light) => {
-    const look = editing && l.look && (l.look.color || l.look.brightness || l.look.kelvin || l.look.moods.length) ? l.look : null;
+    const look = l.look && (l.look.color || l.look.brightness || l.look.kelvin || l.look.moods.length) ? l.look : null;
     const shown = open === l.id && look;
     return (
-      <li key={l.id} className="hv-lt-item" data-placing={placing === l.id ? "" : undefined}>
+      <li key={l.id} className="hv-lt-item" data-placing={placing === l.id ? "" : undefined} data-open={shown ? "" : undefined}>
         <div className="hv-lt-line">
-          <Lamp light={l} word={word(l)} tile={!editing && l.vendor === "switchbot"} sending={sending.has(l.id)} disabled={busy !== null} onSet={(on) => onSet(l.id, on)} onDim={(brightness) => onLook(l.id, { brightness })} point={placed.has(l.id) ? pointAt(`light:${l.id}`, onPoint) : null}>
+          <Lamp light={l} word={word(l)} tile={!editing && l.vendor === "switchbot"} sending={sending.has(l.id)} disabled={busy !== null} onSet={(on) => onSet(l.id, on)} onDim={(brightness) => onLook(l.id, { brightness })} onHold={look && !editing ? () => setOpen(l.id) : undefined} point={placed.has(l.id) ? pointAt(`light:${l.id}`, onPoint) : null}>
             {!editing && l.vendor === "switchbot" && placed.has(l.id) && <HousePicture of={`light:${l.id}`} />}
           </Lamp>
-          {look && (
+          {look && (editing || shown) && (
             <button type="button" className="hv-lt-mini" aria-expanded={!!shown} aria-label={`${l.name}: color and mood`} onClick={() => setOpen(shown ? null : l.id)}>
-              Color
+              {editing ? "Color" : "Close"}
             </button>
           )}
           {editing && <button type="button" className="hv-lt-mini" aria-pressed={placing === l.id} disabled={!canPlace} aria-label={placing === l.id ? `Stop placing ${l.name}` : `${placed.has(l.id) ? "Move" : "Place"} ${l.name} on the house`} onClick={() => onPlace(placing === l.id ? null : l.id)}>
@@ -217,6 +217,64 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
           {note}
         </p>
       )}
+      </div>
+    </section>
+  );
+}
+
+/** How many tiles the panel held last time, on this device, so the page keeps their room while it asks for them. */
+const KEEP = "ceo.haven.lights.count";
+export const rememberCount = (view: LightsView) => {
+  try {
+    window.localStorage.setItem(KEEP, `${view.lights.filter((l) => l.vendor === "switchbot").length},${view.lights.filter((l) => l.vendor === "govee").length}`);
+  } catch {
+    /* a private window: the usual number */
+  }
+};
+const counts = (): [number, number] => {
+  let kept: number[] = [];
+  try {
+    kept = (window.localStorage.getItem(KEEP) ?? "").split(",").map(Number);
+  } catch {
+    /* the usual number */
+  }
+  const n = (v: number | undefined, usual: number) => (Number.isInteger(v) && v! >= 0 && v! <= 12 ? v! : usual);
+  return kept.length === 2 ? [n(kept[0], 4), n(kept[1], 5)] : [4, 5];
+};
+
+/** The panel before its first answer: the tiles' places, so nothing under it jumps; and, when none came, what to do. */
+export function LightsWaiting({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  const [[rooms, lamps]] = useState(counts);
+  const row = (n: number, tile: boolean) => (
+    <ul className="hv-lt-list" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <li key={i} className={`hv-lt is-wait${tile ? " is-tile" : ""}`} />
+      ))}
+    </ul>
+  );
+  return (
+    <section className="hv-lights" aria-label="Lights" aria-busy={!failed}>
+      <div className="hv-lt-top">
+        <h3 className="hv-lt-h">Lights</h3>
+        <span className="hv-lt-n" role="status">
+          {failed ? "No answer" : "Asking the lights"}
+        </span>
+        {failed && (
+          <button type="button" className="hv-lt-mini" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+      </div>
+      <div className="hv-lt-scroll">
+        {failed ? (
+          <p className="hv-lt-note">The lights didn't answer. The page keeps asking by itself.</p>
+        ) : (
+          <>
+            {row(rooms, true)}
+            {row(lamps, false)}
+            <div className="hv-lt is-wait" aria-hidden="true" />
+          </>
+        )}
       </div>
     </section>
   );

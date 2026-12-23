@@ -72,7 +72,7 @@ export function gaugesOf(i: GaugeInput): Gauge[] {
         ? { id: "climate", name: "Climate", value: "Down", state: "not answering", tone: "down" }
         : nest === "live"
           ? { id: "climate", name: "Climate", value: "Live", state: i.signedIn ? "the thermostat" : "sign in for the temperature", tone: "on" }
-          : { id: "climate", name: "Climate", value: i.loading ? "…" : "Waiting", state: "not connected", tone: "wait" };
+          : { id: "climate", name: "Climate", value: i.loading ? "…" : "Waiting", state: i.loading ? "reading" : "not connected", tone: "wait" };
   const vendor = (v: Exclude<Vendor, "nest">): Gauge => {
     const id = v as GaugeId;
     const name = VENDOR_SAYS[v].what;

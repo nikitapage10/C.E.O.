@@ -23,11 +23,15 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **OpenAI images: ask first** (Nikita, 2026-12-23, replaces the earlier standing OK). Draw mockups and concepts in code;
   generate an image only when it can't be avoided or he says so.
 - Use Nikita's supplied 3D models where they exist; "models" means 3D bodies.
-- The room is one long workbench at night: corkboard, check plate, P2S, filament wall, shelves of prints.
+- **The room is his real office, never an invented workshop** (Nikita, 2026-12-23): the wood-topped, black-framed printer
+  bench under the windows, the P2S on its right with the closet wall beside it, Smaug and Lady ZZ on its left, spools on
+  the rails under the top, the computer and speakers to the left. The to-print list is on the computer's screens, the
+  finished prints are pictures on the closet wall, and the check plate comes out only while a model is checked. The set is
+  `@ceo/engine/web/home/office.ts`, shared with the plants page. No plan, address or photo of the home in the repo.
 
 ## Where things live
 
-- Page: `rooms/workshop/web`. `benchScene.ts` is the bench, `printerModel.ts` the P2S and AMS 2 (built in code, one unit
+- Page: `rooms/workshop/web`. `benchScene.ts` is the office scene, `printerModel.ts` the P2S and AMS 2 (built in code, one unit
   to 100 mm), `check.ts` and `readModel.ts` the model check (all in the browser, the file never leaves it), `panels.tsx`
   and `CheckPanel.tsx` the words.
 - Server: `api/_workshop`. `bambu.ts` signs in and reads the account, `line.ts` asks the printer for its layers, heat and

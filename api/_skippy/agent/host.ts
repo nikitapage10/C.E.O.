@@ -138,6 +138,22 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
             },
           }
         : null,
+    // The Spire's ideas (#1374): sealed under the home key.
+    ideas:
+      blob && env.HOME_TOKEN_KEY
+        ? {
+            read: async () => {
+              const { ideasFromEnv, ideasText } = await import("../../_spire/ideas.js");
+              const ideas = await ideasFromEnv(env)?.read();
+              return ideas ? ideasText(ideas) : "The Spire's ideas aren't set up on this copy.";
+            },
+            note: async (idea) => {
+              const { ideasFromEnv, noteIdea } = await import("../../_spire/ideas.js");
+              const store = ideasFromEnv(env);
+              return store ? noteIdea(store, idea, Date.now()) : null;
+            },
+          }
+        : null,
     // The Workshop (#1366): the bench is sealed under the home key.
     workshop:
       blob && env.HOME_TOKEN_KEY

@@ -6,7 +6,7 @@ Vercel copy's Spire page says "Invoices: on the Azure copy".
 
 ## What it does
 
-The **Spire page** on the Desk (`/spire`) has an **Invoices** panel, behind the passkey:
+The Spire on the Desk (`/spire`) has an **Invoices** floor, behind the passkey:
 
 1. **New invoice**: the client's name and email, up to 20 lines (what it's for, optional details, quantity, price
    each), a due date, a currency (USD unless picked) and an optional note. **Make a draft** creates a PayPal
@@ -19,7 +19,7 @@ The **Spire page** on the Desk (`/spire`) has an **Invoices** panel, behind the 
    time), **Cancelled** or **Refunded**, with **Open in PayPal** for the full view. A sent, unpaid invoice can be
    cancelled the same two-step way (PayPal tells the client).
 
-The ledger at the top of the page shows the counts (open, paid, overdue), Today's Spire thread reports them in the
+The counting house in the tower stands one folder for each invoice (drafts, open, late, paid; counts only), Today's Spire thread reports them in the
 Executive's voice, the Lattice's Spire room has the open-invoice count on the Executive's easel, and Systems and the
 Boiler Room have a PayPal pipe.
 

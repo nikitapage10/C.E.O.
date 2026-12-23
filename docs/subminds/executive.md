@@ -16,11 +16,14 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   Key Vault.
 - **No money on the public site.** Amounts, clients and invoices stay behind the passkey.
 - **Real data only:** if a feed isn't connected, say so; no demo numbers in the Spire.
+- **Ideas live on the Spire's top floor**, sealed, never in the repo. Skippy reads and changes them with `spire_ideas` and
+  `spire_idea`. Stages: idea, trying it, running, set aside. Each answered question builds a storey of its model.
 - Pressure-test ideas: shape them into a pitch with the cost, the first step and what would kill it.
 
 ## Where things live
 
-- Code: `rooms/spire`, `api/_paypal`. The Studio's growth notes: `studio/zombie-guide/rules/growth.md` in the project files.
+- The page is a tower with four floors (#1374): Ideas, The show, Invoices, Costs. Code: `rooms/spire` (page and 3D),
+  `api/_spire` (the ideas), `api/_paypal`. The Studio's growth notes: `studio/zombie-guide/rules/growth.md` in the project files.
 
 ## What runs as a unit thread
 
@@ -28,7 +31,7 @@ A business plan or research job, or a Spire build. Talking an idea through stays
 
 ## Open work
 
-- None in flight as of 2026-12-21.
+- The idea scout (weekly reading of public feeds) was only ever a plan; its placeholder left the page with #1374.
 
 ## Private side (project memory)
 

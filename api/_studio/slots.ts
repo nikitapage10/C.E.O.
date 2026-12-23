@@ -147,6 +147,48 @@ const changeSlot = (blob: BlobBackend, id: string, fn: (s: Slot) => Slot | null)
 
 export const listSlots = async (blob: BlobBackend): Promise<Slot[]> => (await readBook(blob)).slots;
 
+/**
+ * One post on the schedule as the signed-in Desk shows it (./desk.ts): what goes out, when, and whether it has. Files are
+ * the Studio's own review links. `approved`: Nikita has said this cut is finished; `open`: he hasn't yet.
+ */
+export interface Outgoing {
+  id: string;
+  at: string;
+  kind: "chapter" | "ad" | "carousel";
+  /** The chapter's number; only a chapter has one. */
+  n?: number;
+  title: string;
+  caption: string;
+  platforms: Platform[];
+  youtube: boolean;
+  video?: string;
+  cover?: string;
+  images?: string[];
+  state: "sent" | "approved" | "open" | "problem";
+}
+
+const OUT_STATE: Record<SlotState, Outgoing["state"]> = { thread: "sent", backup: "sent", sending: "approved", waiting: "approved", held: "open", failed: "problem", missed: "problem" };
+const fileUrl = (name: string) => `/api/studio-kit?m=${encodeURIComponent(name)}`;
+
+export function outgoing(s: Slot): Outgoing {
+  const kind = s.images ? "carousel" : /^ep\d/.test(s.id) ? "chapter" : "ad";
+  const first = s.caption.split("\n")[0]!.trim();
+  return {
+    id: s.id,
+    at: s.at,
+    kind,
+    ...(kind === "chapter" && s.youtube ? { n: s.youtube.n } : {}),
+    title: s.youtube?.title.replace(/\s*#\w+\s*$/, "") || first.slice(0, 160),
+    caption: s.caption,
+    platforms: s.platforms,
+    youtube: !!s.youtube,
+    ...(s.video ? { video: fileUrl(s.video) } : {}),
+    ...(s.cover ? { cover: fileUrl(s.cover) } : {}),
+    ...(s.images ? { images: s.images.map(fileUrl) } : {}),
+    state: OUT_STATE[s.state],
+  };
+}
+
 /** When the timer last ran (ISO), or null before its first run. */
 export const lastBeat = async (blob: BlobBackend): Promise<string | null> => (await readJson<{ at?: string }>(blob, BEAT, {})).at ?? null;
 

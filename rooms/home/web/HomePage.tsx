@@ -49,7 +49,7 @@ function Body({ k, w }: { k: string; w: number }): ReactNode {
     case "hab": return <HabitStrip cls={cls} />;
     case "meal": case "gym": case "pla": case "home":
       return (
-        <Suspense fallback={<section className={`c gl ${cls}`} />}>
+        <Suspense fallback={<section className={`c hm-gl ${cls}`} />}>
           <AroundPanel k={k} cls={cls} />
         </Suspense>
       );
@@ -182,7 +182,7 @@ export function HomePage() {
         )}
       </Tide>
       {edit && (
-        <div className="edb s12 gl">
+        <div className="edb s12 hm-gl">
           <b>Edit Home</b>
           <div className="acts">
             <button type="button" className="bt" onClick={() => pick({ adding: true })}>

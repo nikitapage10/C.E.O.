@@ -85,9 +85,9 @@ function Food({ cls }: { cls: string }) {
               })}
             </svg>
             {p && (p.kind === "dish" || p.kind === "left") ? (
-              <Plate meal={p.meal} />
+              <Plate meal={p.meal} cls="hm-pl" />
             ) : (
-              <Go to="/haven/kitchen" cls="pl em" icon={null} title="Pick a dish">
+              <Go to="/haven/kitchen" cls="hm-pl em" icon={null} title="Pick a dish">
                 <Icon n="plus" />
               </Go>
             )}

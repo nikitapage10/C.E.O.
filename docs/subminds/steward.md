@@ -98,6 +98,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Groceries:** DoorDash first, King Soopers second.
 - **Mobile first:** design every Haven change for the phone too.
 
+- The 3D house is to scale (2026-12-23, Nikita's 12 ft ceilings and floor area). Floor sizes are plan units, an inch is
+  `RISE` of them; heights (`KIND_STYLE`, model heights) are plain inches over 100, and `house.ts` stretches the whole
+  `world` group upward by `RISE` once. Never multiply a height by it again. Out in the scene (camera, lamps, labels, taps)
+  use `WALL_TOP`, not `WH`. Small round things (`KEEP_SHAPE`, the cat, the devices) are un-stretched where they are placed.
+
 ## Where things live
 
 - Kitchen: `rooms/haven/web/kitchen/` (the table, cooking, shopping, the counter screen), the plan's rules in

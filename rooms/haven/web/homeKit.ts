@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Kind, Spot } from "./data.ts";
 import type { GymGeo } from "./gymKit.ts";
+import { RISE } from "./style.ts";
 
 /**
  * The home's furniture and pet devices in 3D (#747), the way gymKit.ts models the Gym: a few primitives each, in the
@@ -264,8 +265,8 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
     }
     case "fridge": {
       // A stainless French-door fridge, its freezer drawer below, set into floor-to-ceiling black cabinets.
-      const h = Math.max(H, 0.9);
-      b(M.black, L + 0.12, 1.12, D, 0, 0.56, 0.01);
+      const h = Math.max(H, 0.8);
+      b(M.black, L + 0.12, 1.04, D, 0, 0.52, 0.01);
       b(M.steel, L, h, D * 0.96, 0, h / 2, -0.02);
       b(M.dark, 0.006, h * 0.6, 0.004, 0, h * 0.68, fz - 0.002);
       b(M.dark, L, 0.006, 0.004, 0, h * 0.38, fz - 0.002);
@@ -373,7 +374,7 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       c(M.black, Math.min(L, D) * 0.4, 0.03, 0, 0.015, 0);
       c(M.steel, 0.01, h, 0, h / 2, 0);
       c(M.steel, 0.01, 0.4, 0, h, -0.2, "z");
-      G.s(g, M.warm, 0.07, 0, h - 0.05, -0.4);
+      G.s(g, M.warm, 0.07, 0, h - 0.05, -0.4).scale.y /= RISE;
       return g;
     }
     case "shower": {
@@ -466,7 +467,7 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
     case "greenhouse": {
       // The plant cabinet (#1352; its own page draws it in full, plantScene.ts): a black wire cabinet on wheels, two
       // pots up under the grow light, the fig alone at the bottom, the humidifier at its back.
-      const h = Math.max(H, 0.9), shelf = h * 0.24, up = h * 0.62;
+      const h = Math.max(H, 0.6), shelf = h * 0.24, up = h * 0.62;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         c(M.dark, 0.015, 0.03, (sx * L) / 2.1, 0.015, (sz * D) / 2.1);
         b(M.black, 0.012, h - 0.04, 0.012, (sx * L) / 2.1, 0.04 + (h - 0.04) / 2, (sz * D) / 2.1);
@@ -476,13 +477,13 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       b(M.warm, L * 0.8, 0.012, 0.03, 0, h - 0.03, 0);
       const pot = (mat: THREE.Material, r: number, ph: number, x: number, y: number, z: number) => c(mat, r, ph, x, y + ph / 2, z);
       for (const sx of [-1, 1]) {
-        pot(M.white, 0.055, 0.08, sx * L * 0.27, up, 0);
-        for (const [x, y, z, r] of [[0, 0.11, 0, 0.075], [sx * 0.06, 0.03, -0.05, 0.045], [sx * 0.075, -0.06, -0.06, 0.036], [sx * 0.07, -0.14, -0.06, 0.026]] as const) G.s(g, M.leaf, r, sx * L * 0.27 + x, up + y, z);
+        pot(M.white, 0.055, 0.05, sx * L * 0.27, up, 0);
+        for (const [x, y, z, r] of [[0, 0.08, 0, 0.075], [sx * 0.06, 0.03, -0.05, 0.045], [sx * 0.075, -0.03, -0.06, 0.036], [sx * 0.07, -0.08, -0.06, 0.026]] as const) G.s(g, M.leaf, r, sx * L * 0.27 + x, up + y, z).scale.y /= RISE;
       }
-      pot(M.dark, 0.085, 0.13, -L * 0.04, shelf + 0.01, -0.02);
-      b(M.wood, 0.012, 0.2, 0.012, -L * 0.04, shelf + 0.22, -0.02);
-      for (const [x, y, z] of [[-0.09, 0.24, -0.04], [0.08, 0.27, 0.02], [-0.02, 0.33, -0.05], [0.03, 0.22, -0.09]] as const) G.s(g, M.leaf, 0.062, -L * 0.04 + x, shelf + y, z);
-      b(M.dark, 0.11, 0.2, 0.09, -L * 0.32, shelf + 0.11, D * 0.26);
+      pot(M.dark, 0.085, 0.08, -L * 0.04, shelf + 0.01, -0.02);
+      b(M.wood, 0.012, 0.12, 0.012, -L * 0.04, shelf + 0.14, -0.02);
+      for (const [x, y, z] of [[-0.09, 0.15, -0.04], [0.08, 0.17, 0.02], [-0.02, 0.2, -0.05], [0.03, 0.14, -0.09]] as const) G.s(g, M.leaf, 0.062, -L * 0.04 + x, shelf + y, z).scale.y /= RISE;
+      b(M.dark, 0.11, 0.12, 0.09, -L * 0.32, shelf + 0.07, D * 0.26);
       return g;
     }
     case "bowls": {

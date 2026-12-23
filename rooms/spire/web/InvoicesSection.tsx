@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
-import { useDeskAuth } from "@ceo/engine/web/signin.ts";
-import { STATE_WORD, checkForm, formTotal, invoicesLine, startInvoices, useInvoices, type DraftForm, type InvoiceItem, type LineInput } from "../data/invoices.ts";
+import { STATE_WORD, checkForm, formTotal, useInvoices, type DraftForm, type InvoiceItem, type LineInput } from "../data/invoices.ts";
 import "./invoices.css";
 
 /**
- * The Spire page's Invoices panel (#279, docs/PAYPAL.md). Fill in a client, lines, a due date and a note, and it makes
+ * The words on the Spire's Invoices floor (#279, docs/PAYPAL.md; one panel of the tower since #1374). Fill in a client, lines, a due date and a note, and it makes
  * a PayPal DRAFT: nothing reaches the client. Each draft has a Send button that asks again in the page ("Send to the
  * client?" with Yes, send it / Not yet) before it goes. Open invoices can be cancelled the same way. The list shows
  * where each one stands (draft, sent and unpaid, viewed, paid, overdue, cancelled). Private: served only to the
@@ -35,7 +34,14 @@ export function money(value: string | number, currency: string): string {
   }
 }
 
-function NewInvoice({ onDone }: { onDone: () => void }) {
+const PILE: Record<string, { name: string; of: readonly string[] }> = {
+  drafts: { name: "Drafts", of: ["draft"] },
+  open: { name: "Open", of: ["unpaid"] },
+  overdue: { name: "Late", of: ["overdue"] },
+  paid: { name: "Paid", of: ["paid"] },
+};
+
+function NewInvoice({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const [form, setForm] = useState<DraftForm>(blankForm);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useInvoices((s) => s.busy);
@@ -60,30 +66,30 @@ function NewInvoice({ onDone }: { onDone: () => void }) {
       <div className="iv-row">
         <label>
           <span>Client name</span>
-          <input className="wv-input" value={form.clientName} onChange={(e) => set({ clientName: e.target.value })} maxLength={120} autoComplete="off" required />
+          <input value={form.clientName} onChange={(e) => set({ clientName: e.target.value })} maxLength={120} autoComplete="off" required />
         </label>
         <label>
           <span>Client email</span>
-          <input className="wv-input" type="email" value={form.clientEmail} onChange={(e) => set({ clientEmail: e.target.value })} maxLength={254} autoComplete="off" required />
+          <input type="email" value={form.clientEmail} onChange={(e) => set({ clientEmail: e.target.value })} maxLength={254} autoComplete="off" required />
         </label>
       </div>
       <fieldset className="iv-lines">
         <legend>Lines</legend>
         {form.items.map((l, i) => (
           <div className="iv-line" key={i}>
-            <input className="wv-input iv-l-name" placeholder="What it's for" aria-label={`Line ${i + 1}: name`} value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} maxLength={120} />
-            <input className="wv-input iv-l-desc" placeholder="Details (optional)" aria-label={`Line ${i + 1}: details`} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} maxLength={300} />
-            <input className="wv-input iv-l-qty" inputMode="decimal" aria-label={`Line ${i + 1}: quantity`} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} maxLength={8} />
-            <input className="wv-input iv-l-amt" inputMode="decimal" placeholder="0.00" aria-label={`Line ${i + 1}: price each`} value={l.unitAmount} onChange={(e) => setLine(i, { unitAmount: e.target.value })} maxLength={10} />
+            <input className="iv-l-name" placeholder="What it's for" aria-label={`Line ${i + 1}: name`} value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} maxLength={120} />
+            <input className="iv-l-desc" placeholder="Details (optional)" aria-label={`Line ${i + 1}: details`} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} maxLength={300} />
+            <input className="iv-l-qty" inputMode="decimal" aria-label={`Line ${i + 1}: quantity`} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} maxLength={8} />
+            <input className="iv-l-amt" inputMode="decimal" placeholder="0.00" aria-label={`Line ${i + 1}: price each`} value={l.unitAmount} onChange={(e) => setLine(i, { unitAmount: e.target.value })} maxLength={10} />
             {form.items.length > 1 && (
-              <button type="button" className="wv-btn is-sm" aria-label={`Remove line ${i + 1}`} onClick={() => setForm((f) => ({ ...f, items: f.items.filter((_, j) => j !== i) }))}>
+              <button type="button" className="sp-btn" aria-label={`Remove line ${i + 1}`} onClick={() => setForm((f) => ({ ...f, items: f.items.filter((_, j) => j !== i) }))}>
                 Remove
               </button>
             )}
           </div>
         ))}
         {form.items.length < 20 && (
-          <button type="button" className="wv-btn is-sm" onClick={() => setForm((f) => ({ ...f, items: [...f.items, emptyLine()] }))}>
+          <button type="button" className="sp-btn" onClick={() => setForm((f) => ({ ...f, items: [...f.items, emptyLine()] }))}>
             Add a line
           </button>
         )}
@@ -91,11 +97,11 @@ function NewInvoice({ onDone }: { onDone: () => void }) {
       <div className="iv-row">
         <label>
           <span>Due</span>
-          <input className="wv-input" type="date" value={form.dueDate} min={today()} max={inDays(366)} onChange={(e) => set({ dueDate: e.target.value })} />
+          <input type="date" value={form.dueDate} min={today()} max={inDays(366)} onChange={(e) => set({ dueDate: e.target.value })} />
         </label>
         <label>
           <span>Currency</span>
-          <select className="wv-input" value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
+          <select value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
             {CURRENCIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -104,18 +110,21 @@ function NewInvoice({ onDone }: { onDone: () => void }) {
       </div>
       <label className="iv-note">
         <span>Note to the client (optional)</span>
-        <textarea className="wv-input" rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} maxLength={1000} />
+        <textarea rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} maxLength={1000} />
       </label>
-      {problem && <p className="iv-msg is-bad">{problem}</p>}
+      {problem && <p className="sp-bad">{problem}</p>}
       <div className="iv-do">
         <span className="iv-total">
           Total <Private>{money(total / 100, form.currency)}</Private>
         </span>
-        <button type="submit" className="wv-btn is-pri" disabled={busy}>
+        <button type="submit" className="sp-btn is-main" disabled={busy}>
           {busy ? "Making the draft…" : "Make a draft"}
         </button>
+        <button type="button" className="sp-btn is-quiet" disabled={busy} onClick={onClose}>
+          Close
+        </button>
       </div>
-      <p className="iv-fine">A draft stays in PayPal until you press Send on it. Nothing goes to the client from this button.</p>
+      <p className="sp-small">A draft stays in PayPal until you press Send on it. Nothing goes to the client from this button.</p>
     </form>
   );
 }
@@ -156,7 +165,7 @@ function Invoice({ item }: { item: InvoiceItem }) {
           </p>
           <button
             type="button"
-            className="wv-btn is-sm is-pri"
+            className="sp-btn is-main"
             disabled={busy}
             onClick={() => {
               void act(asking, item.id, true).then(() => setAsking(null));
@@ -164,24 +173,24 @@ function Invoice({ item }: { item: InvoiceItem }) {
           >
             {asking === "send" ? "Yes, send it" : "Yes, cancel it"}
           </button>
-          <button type="button" className="wv-btn is-sm" disabled={busy} onClick={() => setAsking(null)}>
+          <button type="button" className="sp-btn" disabled={busy} onClick={() => setAsking(null)}>
             Not yet
           </button>
         </div>
       ) : (
         <div className="iv-acts">
           {item.state === "draft" && (
-            <button type="button" className="wv-btn is-sm is-pri" disabled={busy} onClick={() => setAsking("send")}>
+            <button type="button" className="sp-btn is-main" disabled={busy} onClick={() => setAsking("send")}>
               Send
             </button>
           )}
           {(item.state === "unpaid" || item.state === "overdue") && (
-            <button type="button" className="wv-btn is-sm" disabled={busy} onClick={() => setAsking("cancel")}>
+            <button type="button" className="sp-btn" disabled={busy} onClick={() => setAsking("cancel")}>
               Cancel invoice
             </button>
           )}
           {item.link && (
-            <a className="wv-btn is-sm" href={item.link} target="_blank" rel="noopener noreferrer">
+            <a className="sp-btn" href={item.link} target="_blank" rel="noopener noreferrer">
               Open in PayPal
             </a>
           )}
@@ -191,70 +200,67 @@ function Invoice({ item }: { item: InvoiceItem }) {
   );
 }
 
-export function InvoicesSection() {
+/** `pile` is the pile he tapped in the tower: only those, until he asks for all of them. */
+export function InvoicesSection({ line, pile, onAll }: { line: string; pile: string | null; onAll: () => void }) {
   const load = useInvoices((s) => s.load);
   const status = useInvoices((s) => s.status);
   const view = useInvoices((s) => s.view);
   const error = useInvoices((s) => s.error);
   const notice = useInvoices((s) => s.notice);
-  const auth = useDeskAuth((s) => s.auth.status);
-  const signIn = useDeskAuth((s) => s.signIn);
   const [making, setMaking] = useState(false);
-
-  useEffect(() => startInvoices(), []);
 
   const items = useMemo(() => {
     const order: Record<string, number> = { overdue: 0, draft: 1, unpaid: 2, paid: 3, refunded: 4, cancelled: 5 };
     return [...(view?.items ?? [])].sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9));
   }, [view]);
+  const picked = pile && PILE[pile] ? PILE[pile]! : null;
+  const list = picked ? items.filter((i) => picked.of.includes(i.state)) : items;
 
   return (
-    <section className="iv" aria-label="Invoices" data-room="spire">
-      <header className="iv-top">
-        <div>
-          <p className="wv-eyb">Invoices · through PayPal</p>
-          <h2 className="iv-title">{invoicesLine(load, status)}</h2>
-        </div>
-        {view && <span className="iv-mode" data-mode={view.env}>{view.env === "live" ? "Live PayPal" : "PayPal sandbox: test money only"}</span>}
-      </header>
-
-      {notice && <p className="iv-msg">{notice}</p>}
-      {error && <p className="iv-msg is-bad">{error}</p>}
-
+    <>
+      <h2>{line.replace(" (test money)", "")}</h2>
+      {view?.env === "sandbox" && <p className="sp-small">This is PayPal's sandbox: test money only.</p>}
+      {notice && <p role="status">{notice}</p>}
+      {error && (
+        <p role="alert" className="sp-bad">
+          {error}
+        </p>
+      )}
       {load === "off" ? (
-        <p className="iv-msg">Invoicing runs on the Azure copy, where the PayPal keys are. Open the Desk there to make and send invoices.</p>
-      ) : auth !== "in" ? (
-        <div className="iv-gate">
-          <p className="iv-msg">Clients and amounts show here only behind your passkey.{status && status.paypal === "live" ? ` ${status.drafts} drafts, ${status.open} open.` : ""}</p>
-          <button type="button" className="wv-btn is-pri" onClick={() => void signIn()}>
-            Sign in
-          </button>
-        </div>
+        <p>Invoicing runs on the live Desk, where the PayPal keys are.</p>
       ) : !view ? (
-        <p className="iv-msg">Reading…</p>
-      ) : view.status.paypal === "waiting" ? (
-        <p className="iv-msg">Waiting for the PayPal keys on the Azure copy (docs/PAYPAL.md).</p>
+        <p>{load === "failed" ? "PayPal didn't answer. It tries again by itself in a minute." : "Reading…"}</p>
+      ) : status?.paypal === "waiting" ? (
+        <p>Waiting for the PayPal keys.</p>
       ) : (
         <>
           {making ? (
-            <NewInvoice onDone={() => setMaking(false)} />
+            <NewInvoice onDone={() => setMaking(false)} onClose={() => setMaking(false)} />
           ) : (
-            <button type="button" className="wv-btn is-pri iv-new" onClick={() => setMaking(true)}>
+            <button type="button" className="sp-btn is-main" onClick={() => setMaking(true)}>
               New invoice
             </button>
           )}
-          {items.length ? (
-            <ul className="iv-list">
-              {items.map((i) => (
+          {picked && (
+            <div className="sp-row">
+              <h3>{picked.name}</h3>
+              <button type="button" className="sp-link" onClick={onAll}>
+                Show all
+              </button>
+            </div>
+          )}
+          {list.length ? (
+            <ul className="sp-rows">
+              {list.map((i) => (
                 <Invoice key={i.id} item={i} />
               ))}
             </ul>
           ) : (
-            <p className="iv-msg">No invoices yet.</p>
+            <p>{picked ? "None right now." : "No invoices yet."}</p>
           )}
-          <p className="iv-fine">The newest 50 invoices, read from PayPal each minute while this page is open. The Lattice only ever sees the counts.</p>
+          {items.length > 0 && <p className="sp-small">The newest 50, read from PayPal each minute.</p>}
         </>
       )}
-    </section>
+    </>
   );
 }

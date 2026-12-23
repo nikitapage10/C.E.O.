@@ -8,7 +8,6 @@
 /** Console panels that get the edge light, by room. The Haven's plate is its one piece. */
 export const PANELS = [
   ".xc-panel", // Exchange: the market list
-  ".sp-agenda", // Spire: the agenda
   ".wt-sheet", // Archive: the open sheet
   ".gd-bug", // Green: the score bug
   ".hv-plate", // Haven: the side plate

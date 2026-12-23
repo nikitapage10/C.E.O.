@@ -52,7 +52,9 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
     settle.current = 0;
     const words = from.current === "game" && !isPhone() ? host.current?.parentElement?.querySelector<HTMLElement>(".gd-hud") : null;
     const clear = words ? words.offsetLeft + words.offsetWidth + 6 : -Infinity;
-    const order = [...els.current.keys()].sort((a, b) => rankOf(a) - rankOf(b));
+    // The nearest to the camera first: he keeps his place, and the man behind him is the one who gives way.
+    const low = (id: string) => at.current.get(id)?.[1] ?? 0;
+    const order = [...els.current.keys()].sort((a, b) => rankOf(a) - rankOf(b) || low(b) - low(a));
     const boxes: { l: number; r: number; t: number; b: number }[] = [];
     for (const id of order) {
       const el = els.current.get(id)!;
@@ -85,6 +87,8 @@ export function BowlStage({ view, ups, week, label, shot, onMan, children }: Sta
       el.classList.toggle("is-away", !ok || y - h < 0);
       el.style.setProperty("--gx", `${Math.round(x)}px`);
       el.style.setProperty("--gy", `${Math.round(y)}px`);
+      // A lifted tag keeps a hairline down to its helmet.
+      el.style.setProperty("--gl", `${Math.max(0, Math.round(p[1] - y))}px`);
     }
   };
   const respread = useRef(() => {});

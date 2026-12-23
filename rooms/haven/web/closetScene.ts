@@ -21,6 +21,8 @@ export interface ScenePiece {
   category: Category;
   /** Shown pale, in outline: something the closet doesn't have. */
   ghost?: boolean;
+  /** Its cutout is still being made: light passes over the photo until it lands. */
+  busy?: boolean;
 }
 
 export type Mode = "rail" | "piece" | "look" | "pack";
@@ -84,7 +86,7 @@ void main() {
 }`;
 
 const CLOTH_FRAG = /* glsl */ `
-uniform sampler2D uMap; uniform float uShow, uDim, uGhost, uSheen, uFold; uniform vec2 uTexel;
+uniform sampler2D uMap; uniform float uShow, uDim, uGhost, uSheen, uFold, uBusy, uTime; uniform vec2 uTexel;
 varying vec2 vUv, vMap; varying vec3 vWorld, vNorm; varying float vSide, vDeep;
 void main() {
   // It comes in softly from the hook down.
@@ -124,6 +126,10 @@ void main() {
   c += (0.4 + 0.6 * col) * pow(max(dot(reflect(-L, n), V), 0.0), 14.0) * 0.09 * uSheen;
   c *= mix(0.88, 1.04, smoothstep(-0.7, 0.6, vWorld.y));
   c *= mix(1.0, 0.62, smoothstep(0.0, -0.6, vSide) * (1.0 - uFold));
+  if (uBusy > 0.5) {
+    float at = fract(uTime * 0.38) * 2.4 - 0.7;
+    c = mix(c, vec3(0.95), 0.12) + vec3(0.5) * exp(-pow((vUv.x * 0.8 + (1.0 - vUv.y) * 0.4 - at) * 5.0, 2.0));
+  }
   gl_FragColor = vec4(c * uDim, cover);
   #include <colorspace_fragment>
 }`;
@@ -181,6 +187,7 @@ class Hang {
       uShow: { value: 0 },
       uDim: { value: 1 },
       uGhost: { value: piece.ghost ? 1 : 0 },
+      uBusy: { value: piece.busy ? 1 : 0 },
       uLoaded: { value: 0 },
       uSheen: { value: piece.category === "shoes" || piece.category === "outer" ? 1 : 0.35 },
     };
@@ -933,7 +940,9 @@ export class ClosetScene {
 
   private readonly tick = (now: number) => {
     if (this.dead || !this.shown) return;
-    const idle = now > this.till && !this.drag && !this.keys.size && !this.coming;
+    const front = this.hangs.get(this.order[Math.round(this.at)] ?? "");
+    const making = !this.still && !!front?.piece.busy;
+    const idle = now > this.till && !this.drag && !this.keys.size && !this.coming && !making;
     this.life += ((idle ? 0 : 1) - this.life) * (1 - Math.exp((this.last - now) / 400));
     if (idle && this.life < 0.01 && !this.fall.visible) {
       this.asleep = true;

@@ -107,11 +107,33 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "read",
   },
   {
+    name: "trip_add",
+    room: "today",
+    title: "Added the trip and set a watch on it",
+    description:
+      "Put a trip he has to drive to on his calendar, all in one step: an airport pickup, an appointment across town, anything at a set time somewhere else. It checks the flight's live arrival (when he is meeting one) and uses it as the start, looks up the drive for the hour he would leave, adds the entry with the drive blocked, and sets a watch that keeps the leave time right and pings him if it moves. Use this, not calendar_add, whenever there is a drive. start is local, as YYYY-MM-DDTHH:MM (for a flight, when he expects it to land). from and to are a town with its state, an airport or a landmark, never a street address: for his own places give the town. Say back what it returns: the flight, the real drive time and whether it allows for traffic, when to leave, and that it is watched.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string", maxLength: 120, description: "The entry's title, e.g. \"Pick up Sam at the airport\"." },
+        start: { type: "string", maxLength: 16, description: "Local start, as YYYY-MM-DDTHH:MM. For a flight: when it is expected to land." },
+        minutes: { type: "integer", minimum: 5, maximum: 720, description: "How long he is there. Left out: an hour." },
+        from: { type: "string", maxLength: 80, description: "Where he drives from: a town with its state. No street address." },
+        to: { type: "string", maxLength: 80, description: "Where he drives to: a town, airport or landmark." },
+        flight: { type: "string", maxLength: 10, description: "The flight he is meeting, airline code first: UA1234. Left out when there is none." },
+        who: { type: "string", maxLength: 80, description: "Who it is with or for." },
+      },
+      required: ["title", "start", "from", "to"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
     name: "trip_watch",
     room: "today",
     title: "Set a watch on the trip",
     description:
-      "Keep a trip's leave time right by itself. Call it right after calendar_add for anything he has to drive to at a set time (an airport pickup, an appointment across town). It times the drive now with traffic, sets the drive block on the calendar to the real time, and then checks again by itself, more often as it nears: when the flight or the traffic moves the leave time, the calendar entries move and his phone is pinged. title is the entry's title exactly as you added it, start its start. from and to are towns, airports or landmarks, never a street address. Give flight when he is meeting one. Say back what it returns: the real drive time, when to leave, and that it is being watched.",
+      "Keep the leave time right for a trip that is ALREADY on his calendar (a new one goes through trip_add, which sets its own watch). It times the drive now with traffic, sets the drive block on the calendar to the real time, and then checks again by itself, more often as it nears: when the flight or the traffic moves the leave time, the calendar entries move and his phone is pinged. title is the entry's title exactly as you added it, start its start. from and to are towns, airports or landmarks, never a street address. Give flight when he is meeting one. Say back what it returns: the real drive time, when to leave, and that it is being watched.",
     input: {
       type: "object",
       properties: {

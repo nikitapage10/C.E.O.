@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRoomReady } from "@ceo/engine/web/roomReady.ts";
+import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { ideaName, POPUPS, useAnnex, type Popup, type PopupStatus } from "../data/annex.ts";
 import { lanternJobs, matchOf, useJobs, type JobState } from "../data/jobs.ts";
@@ -42,16 +43,21 @@ const MARK = {
   jobs: "M12 21v-7m0 0-4-3m4 3 4-4M12 3a5 5 0 0 0-5 5 4 4 0 0 0 1 7h8a4 4 0 0 0 1-7 5 5 0 0 0-5-5Z",
   elections: "M12 21v-9m0 5c-3 0-5-1.5-5-4 3 0 5 1.5 5 4Zm0 2c3 0 5-1.5 5-4-3 0-5 1.5-5 4ZM8 4l2 2 2-3 2 3 2-2v4a4 4 0 0 1-8 0Z",
   nursery: "M5 20h14M7 20v-8a5 5 0 0 1 10 0v8M12 7V5m0 15v-5m0 1c-2 0-3-1-3-3 2 0 3 1 3 3Zm0-1c1.5 0 2.5-1 2.5-2.5-1.5 0-2.5 1-2.5 2.5Z",
+  home: "M4 20h16M5 20v-7a7 7 0 0 1 14 0v7M12 6v14M5 13h14",
   vault: "M9 3h6v3H9zM8 9c0-1.5 1-2 1-3h6c0 1 1 1.5 1 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2ZM8 14h8",
 } as const;
+
+const Mark = ({ of }: { of: keyof typeof MARK }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={MARK[of]} />
+  </svg>
+);
 
 function RailTab({ mark, name, note, on, onPick }: { mark: keyof typeof MARK; name: string; note: string; on: boolean; onPick: () => void }) {
   return (
     <li>
       <button type="button" className="an-tab" aria-pressed={on} onClick={onPick}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d={MARK[mark]} />
-        </svg>
+        <Mark of={mark} />
         <span>
           <b>{name}</b>
           <small>{note}</small>
@@ -160,6 +166,19 @@ export function Annex() {
     return null;
   };
 
+  // A phone has one bar, the Desk's (Nikita, 2026-12-23): its Annex button opens these, and no rail is drawn.
+  const phone = useRoomViews(
+    "annex",
+    [
+      { id: "home", label: "The house", icon: <Mark of="home" /> },
+      ...shown.map((p) => ({ id: p.id as string, label: p.name, icon: <Mark of={p.id} /> })),
+      { id: "nursery", label: "Nursery", icon: <Mark of="nursery" />, mark: ideas.length },
+      { id: "vault", label: "The Shelf", icon: <Mark of="vault" />, mark: shelf.length },
+    ],
+    near?.id ?? focus?.kind ?? "home",
+    (id) => setFocus(id === "home" ? null : id === "nursery" || id === "vault" ? { kind: id } : { kind: "popup", id }),
+  );
+
   const noteOf = (p: Popup) => growth[p.id]?.note || (status[p.id] === "live" ? "Growing" : STATUS_WORD[status[p.id]]);
   const seeds = shelf.length ? plural(shelf.length, "seed") : "Empty";
   const planted = ideas.length ? plural(ideas.length, "idea") : "Plant an idea";
@@ -205,15 +224,17 @@ export function Annex() {
         {focus?.kind === "nursery" && <NurseryCard onClose={() => setFocus(null)} />}
         {focus?.kind === "vault" && <ShelfCard shelf={shelf} signedIn={signedIn} onRespin={(p) => change(p, "live")} onClose={() => setFocus(null)} />}
 
-        <nav className="an-rail" aria-label="In the Glasshouse">
-          <ul>
-            {shown.map((p) => (
-              <RailTab key={p.id} mark={p.id} name={p.name} note={noteOf(p)} on={near?.id === p.id} onPick={() => go({ kind: "popup", id: p.id })} />
-            ))}
-            <RailTab mark="nursery" name="Nursery" note={planted} on={focus?.kind === "nursery"} onPick={() => go({ kind: "nursery" })} />
-            <RailTab mark="vault" name="The Shelf" note={seeds} on={focus?.kind === "vault"} onPick={() => go({ kind: "vault" })} />
-          </ul>
-        </nav>
+        {!phone && (
+          <nav className="an-rail" aria-label="In the Glasshouse">
+            <ul>
+              {shown.map((p) => (
+                <RailTab key={p.id} mark={p.id} name={p.name} note={noteOf(p)} on={near?.id === p.id} onPick={() => go({ kind: "popup", id: p.id })} />
+              ))}
+              <RailTab mark="nursery" name="Nursery" note={planted} on={focus?.kind === "nursery"} onPick={() => go({ kind: "nursery" })} />
+              <RailTab mark="vault" name="The Shelf" note={seeds} on={focus?.kind === "vault"} onPick={() => go({ kind: "vault" })} />
+            </ul>
+          </nav>
+        )}
       </GlassStage>
 
       {/* Each pop-up's dashboard, in a pane of the Glasshouse's own glass laid over it (Nikita, 2026-11-10). Every pane

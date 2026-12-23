@@ -41,6 +41,8 @@ export const KINDS = [
   "potplant",
   // #1060: the coffee things on a mat beside the espresso machine, and a balcony's patio chair and table.
   "coffeekit", "patiochair", "patiotable",
+  // A stacked washer and dryer, and a water heater.
+  "washer", "heater",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -118,7 +120,12 @@ export interface HavenPlan {
   /** The wall a room's TV hangs on (#747), as a run along it; the living room is laid out facing it. */
   tv: Seg[];
   /**
-   * Drawing only, never stored or read (#860): the balconies themselves, the slabs outside, each as wide as the run it
+   * True when the rooms, doors, windows and balconies come from a real floor plan at true size (2026-12-23): they are
+   * drawn exactly where they stand (furnish.ts straightens, grows and moves nothing), and `decks` is stored too.
+   */
+  measured?: true;
+  /**
+   * Drawing only, never stored or read but on a measured plan (#860): the balconies themselves, the slabs outside, each as wide as the run it
    * was glazed from (rooms/haven/web/furnish.ts); the door out is one of `balconies`.
    */
   decks?: Seg[];
@@ -241,6 +248,7 @@ export function readPlan(v: unknown): HavenPlan | null {
     tv: arr(b.tv, LIMITS.tv).map(seg).filter((s): s is Seg => s !== null),
     ...(corner(b.sectional) ? { sectional: corner(b.sectional)! } : {}),
     ...(b.openings === true ? { openings: true as const } : {}),
+    ...(b.measured === true ? { measured: true as const, decks: arr(b.decks, LIMITS.balconies).map(seg).filter((s): s is Seg => s !== null) } : {}),
     items,
     devices,
     ...(lights.length ? { lights } : {}),

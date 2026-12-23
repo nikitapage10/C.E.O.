@@ -11,7 +11,7 @@
 import { pickBlob } from "../../_blob.js";
 import { claudeKey } from "../../_world/claude.js";
 import { driveTime } from "./driveTime.js";
-import { aeroFlight, routesMinutes, startWatch, tickWatches, webFlight, type Drive, type Flight, type TripDeps } from "./trip.js";
+import { addTrip, aeroFlight, routesMinutes, startWatch, tickWatches, webFlight, type Drive, type Flight, type TripDeps } from "./trip.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -72,6 +72,10 @@ export function tripDeps(env: Env = process.env, now = Date.now()): TripDeps | n
       return (await c.calendar.moveEvent(c.deps, title, was, start, travel)).ok;
     },
     ping,
+    add: async (ev) => {
+      const c = await cal();
+      return c.calendar.addText(c.deps, ev);
+    },
   };
 }
 
@@ -79,6 +83,12 @@ export function tripDeps(env: Env = process.env, now = Date.now()): TripDeps | n
 export async function watchTrip(env: Env, ask: Parameters<typeof startWatch>[1]): Promise<{ ok: boolean; text: string }> {
   const deps = tripDeps(env);
   return deps ? startWatch(deps, ask) : { ok: false, text: "Trips can't be watched on this copy." };
+}
+
+/** Skippy's trip_add tool. */
+export async function addTripLive(env: Env, ask: Parameters<typeof addTrip>[1]): Promise<{ ok: boolean; text: string }> {
+  const deps = tripDeps(env);
+  return deps ? addTrip(deps, ask) : { ok: false, text: "Nothing was added: trips can't be set up on this copy." };
 }
 
 /** The timer's pass (azure/src/index.ts, skippy_upkeep). Counts only. */

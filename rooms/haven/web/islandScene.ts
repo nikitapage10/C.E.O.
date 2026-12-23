@@ -5,6 +5,7 @@ import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { roomLight } from "./finish.ts";
 import { Flock } from "./islandBirds.ts";
+import { Die, throwD20 } from "./islandDie.ts";
 import { STAND, traveller } from "./islandPieces.ts";
 import { islandRoom, IN, RIM, shadeMaterial, STOOL_TOPS } from "./islandRoom.ts";
 import { ISLAND_IN, PICTURE_LONG } from "./islandSize.ts";
@@ -26,11 +27,15 @@ export interface IslandOpts {
   onLost?: () => void;
   /** A piece being moved: how many feet it has come, and where it is on the page. Null once it has been set down a moment. */
   onMove?: (m: { feet: number; x: number; y: number } | null) => void;
+  /** The die has stopped on a number, and where that is on the page; null when it is taken away. */
+  onRoll?: (m: { n: number; x: number; y: number } | null) => void;
 }
 
 const TALL = 0.16, BIRDS = 26;
 /** Drops a second, over the whole table. */
-const RAIN = 14;
+const RAIN = 16;
+/** How high a drop is first seen, how long it falls, and how many can be in the air. */
+const FALL = { high: 0.75, time: 0.28, most: 12 };
 const FOV = 30;
 
 interface Piece {
@@ -67,6 +72,10 @@ export class IslandScene {
   private birdsOn = true;
   private raining = false;
   private owed = 0;
+  private drops: { u: number; v: number; left: number; force: number }[] = [];
+  private streaks: THREE.InstancedMesh;
+  private die: Die;
+  private landed = false;
   /** The picture opening, 0 to 1, as when the projector comes on. */
   private open = 0;
   /** The piece last moved, and what is left of its line. */
@@ -98,6 +107,9 @@ export class IslandScene {
     this.room();
     this.wings = this.birds();
     this.stand();
+    this.streaks = this.rain();
+    this.die = new Die(PICTURE_LONG, shadeMaterial());
+    this.scene.add(this.die.group);
     if (opts.still) this.open = 1;
     if (opts.still) for (let i = 0; i < 90; i++) this.flock.step(1 / 30, [], i / 30);
     this.keys = wasdPan({
@@ -156,6 +168,25 @@ export class IslandScene {
     return m;
   }
 
+  /** Falling drops: thin upright streaks, brightest at the foot, always turned to the camera. */
+  private rain() {
+    const g = new THREE.PlaneGeometry(0.005, 0.12).translate(0, 0.05, 0);
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: "varying float k; void main(){ k = uv.y; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }",
+      fragmentShader: "varying float k; void main(){ gl_FragColor = vec4(vec3(.8, .87, 1.) * .75 * pow(1. - k, 1.6), 1.); }",
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const m = new THREE.InstancedMesh(g, mat, FALL.most);
+    m.frustumCulled = false;
+    m.renderOrder = 4;
+    m.count = 0;
+    this.scene.add(m);
+    return m;
+  }
+
   /** The pieces, printed in grey, each with the soft dark it stands in. */
   private stand() {
     const grey = new THREE.MeshStandardMaterial({ color: 0xc3c6cc, roughness: 0.55, metalness: 0.05 });
@@ -190,6 +221,37 @@ export class IslandScene {
     this.wake();
   }
 
+  /** The d20, thrown in from the side nearest whoever looks, to a clear spot. */
+  roll() {
+    const L = PICTURE_LONG, near = this.aspect < 0.95;
+    let to = { x: L / 2, y: 0.5 }, best = -1;
+    for (let i = 0; i < 24; i++) {
+      const at = { x: L * (0.2 + Math.random() * 0.6), y: 0.22 + Math.random() * 0.5 };
+      const room = Math.min(...this.pieces.map((p) => Math.hypot(p.u * L - at.x, p.v - at.y)));
+      if (room > best) [to, best] = [at, room];
+      if (best > 0.3) break;
+    }
+    const from = near ? { x: -0.12, y: to.y + (Math.random() - 0.5) * 0.5 } : { x: to.x + (Math.random() < 0.5 ? -0.9 : 0.9), y: -0.12 };
+    const away = this.camera.position.clone().setY(0).normalize().negate();
+    this.landed = false;
+    this.opts.onRoll?.(null);
+    this.die.roll(throwD20(), from, to, away, this.opts.still);
+    if (this.opts.still) this.settle();
+    this.wake();
+  }
+
+  /** The die has stopped. A 20 sends a great ring over the whole table, and the birds with it. */
+  private settle() {
+    const { die } = this;
+    this.landed = true;
+    this.waves.press(die.x / PICTURE_LONG, die.y, die.n === 20 ? 3 : 0.35, die.n === 20 ? 9 : 4);
+    if (die.n === 20) this.flock.step(0.2, [{ x: die.x, y: die.y }], this.t);
+  }
+
+  private get aspect() {
+    return this.el.clientWidth / Math.max(1, this.el.clientHeight);
+  }
+
   /** The pieces back where they started, and the fog closed again where they had been. */
   reset() {
     this.waves.forget();
@@ -199,6 +261,9 @@ export class IslandScene {
       this.waves.seen(p.u, p.v, 26);
     });
     this.trail = 0;
+    this.landed = false;
+    this.die.clear();
+    this.opts.onRoll?.(null);
     this.swing = { turn: 0, lift: 0, near: 1 };
     this.aim();
     this.wake();
@@ -351,7 +416,7 @@ export class IslandScene {
 
   /** The whole countertop in the frame: from the cabinets' side with the stools beyond it, or from its end on an upright screen, the stools on the left. */
   private aim() {
-    const L = PICTURE_LONG, c = this.camera, aspect = this.el.clientWidth / this.el.clientHeight, upright = aspect < 0.95;
+    const L = PICTURE_LONG, c = this.camera, aspect = this.aspect, upright = aspect < 0.95;
     const turn = (upright ? -Math.PI / 2 : -0.16) + this.swing.turn, tilt = (upright ? 0.5 : 0.6) + this.swing.lift;
     const dir = new THREE.Vector3(Math.sin(turn) * Math.sin(tilt), Math.cos(tilt), Math.cos(turn) * Math.sin(tilt));
     const X = L / 2 + RIM, Z = 0.5 + RIM, foot = (-ISLAND_IN.high * IN) * (upright ? 0.2 : 0.45), p = new THREE.Vector3();
@@ -387,7 +452,7 @@ export class IslandScene {
 
   /** Whether anything still moves that it was asked for (all the light version draws for). */
   private busy() {
-    return this.dirty || this.trail > 0 || this.waves.energy > 0.002 || this.fog !== this.fogTo || this.pieces.some((p) => p.held !== null || p.up > 0.001) || !!this.keys?.keys;
+    return this.dirty || this.trail > 0 || this.die.rolling || this.waves.energy > 0.002 || this.fog !== this.fogTo || this.pieces.some((p) => p.held !== null || p.up > 0.001) || !!this.keys?.keys;
   }
 
   private run() {
@@ -410,7 +475,14 @@ export class IslandScene {
     const go = Math.sign(this.fogTo - this.fog) * dt * 0.9;
     this.fog = Math.abs(this.fogTo - this.fog) <= Math.abs(go) ? this.fogTo : this.fog + go;
     if (this.raining && !this.opts.still)
-      for (this.owed = Math.min(3, this.owed + dt * RAIN); this.owed >= 1; this.owed--) this.waves.press(Math.random(), Math.random(), 0.5 + Math.random() * 0.5, 2.1);
+      for (this.owed = Math.min(3, this.owed + dt * RAIN); this.owed >= 1; this.owed--)
+        if (this.drops.length < FALL.most) this.drops.push({ u: Math.random(), v: Math.random(), left: FALL.time, force: 0.5 + Math.random() * 0.5 });
+    this.drops = this.drops.filter((d) => {
+      d.left -= dt;
+      if (d.left <= 0) this.waves.press(d.u, d.v, d.force, 2.1);
+      return d.left > 0;
+    });
+    if (this.die.step(dt, (x, y, f) => this.waves.press(x / PICTURE_LONG, y, f, 3))) this.settle();
     this.waves.step(dt);
     if (this.birdsOn && (!this.opts.still || [...this.hands.values()].some((h) => h.down))) this.flock.step(dt, [...this.hands.values()], this.t);
     if (this.open < 1) this.open = Math.min(1, this.open + dt / 2.6);
@@ -435,6 +507,17 @@ export class IslandScene {
     u.trail.value = m && far ? Math.min(1, this.trail * 1.6) : 0;
     if (m) u.path.value.set(m.from.u, m.from.v, m.u, m.v);
     this.say(m && far && this.trail > 0 ? m : null, far);
+    this.streaks.count = this.drops.length;
+    this.drops.forEach((d, i) => {
+      const x = (d.u - 0.5) * L, z = 0.5 - d.v;
+      o.position.set(x, (d.left / FALL.time) * FALL.high, z);
+      o.rotation.set(0, Math.atan2(this.camera.position.x - x, this.camera.position.z - z), 0);
+      o.scale.setScalar(1);
+      o.updateMatrix();
+      this.streaks.setMatrixAt(i, o.matrix);
+    });
+    this.streaks.instanceMatrix.needsUpdate = true;
+    if (this.landed) this.opts.onRoll?.({ n: this.die.n, ...this.onPage(this.die.top, 0.12) });
     wings.visible = this.birdsOn && this.open > 0.7;
     this.flock.birds.forEach((b, i) => {
       const flap = 0.62 + 0.38 * Math.cos(b.beat);
@@ -449,13 +532,17 @@ export class IslandScene {
   }
 
   private at = new THREE.Vector3();
+  /** Where a spot `up` above a point is on the page. */
+  private onPage(p: THREE.Vector3, up: number) {
+    const a = this.at.copy(p).setY(p.y + up).project(this.camera);
+    return { x: (a.x * 0.5 + 0.5) * this.el.clientWidth, y: (0.5 - a.y * 0.5) * this.el.clientHeight };
+  }
   private said = false;
   private say(p: Piece | null, feet: number) {
     if (!p && !this.said) return;
     this.said = !!p;
     if (!p) return void this.opts.onMove?.(null);
-    const a = this.at.copy(p.mesh.position).setY(p.mesh.position.y + TALL * 1.1).project(this.camera);
-    this.opts.onMove?.({ feet, x: (a.x * 0.5 + 0.5) * this.el.clientWidth, y: (0.5 - a.y * 0.5) * this.el.clientHeight });
+    this.opts.onMove?.({ feet, ...this.onPage(p.mesh.position, TALL * 1.1) });
   }
 
   dispose() {
@@ -465,6 +552,7 @@ export class IslandScene {
     this.off.splice(0).forEach((f) => f());
     this.waves.dispose();
     this.map.dispose();
+    this.die.dispose();
     this.scene.traverse((m) => {
       if (!(m instanceof THREE.Mesh)) return;
       (m.geometry as THREE.BufferGeometry).dispose();

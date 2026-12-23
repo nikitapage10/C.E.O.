@@ -57,6 +57,12 @@
   pointer-events: none;
   transition: opacity 0.3s ease;
 }
+.isl-far.is-roll {
+  padding: 2px 12px;
+  background: #eef2f9;
+  color: #0a0c11;
+  font-size: 24px;
+}
 .isl-far[data-on="1"] {
   opacity: 1;
 }
@@ -114,14 +120,13 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
-/* Clear of the microphone in the corner. */
 @media (max-width: 640px) {
   .isl-does {
-    justify-content: flex-start;
-    padding: 0 76px 0 14px;
+    gap: 6px;
+    padding: 0 10px;
   }
   .isl-does button {
-    padding: 0 13px;
+    padding: 0 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -41,32 +41,21 @@ function devices(now: number) {
 }
 
 /** The Gym's view (#660): the shipped default plan, with a made-up log: day A done yesterday, and eight made-up weeks. */
-function gymView(now: number, extra: Array<{ id: string; session: string; at: string; via: string }> = []) {
-  const done = [{ id: "g-test-a", session: "a", at: new Date(now - 26 * 3_600_000).toISOString(), via: "phone" }, ...extra];
-  return { plan: DEFAULT_GYM_PLAN, isDefault: true, week: { start: new Date(now - 3 * 86_400_000).toISOString(), done }, weeks: [1, 2, 2, 0, 1, 2, 2, done.length] };
+function gymView(now: number) {
+  const done = [{ id: "g-test-a", session: "a", at: new Date(now - 26 * 3_600_000).toISOString(), via: "phone" }];
+  return { plan: DEFAULT_GYM_PLAN, isDefault: true, week: { start: new Date(now - 3 * 86_400_000).toISOString(), done }, weeks: [1, 2, 2, 0, 1, 2, 2, done.length], bars: { brief: null, done: [] } };
 }
 
 async function stub(page: Page, opts: { signedIn: boolean; plan: unknown }) {
   const now = Date.now();
-  const gymLog: Array<{ id: string; session: string; at: string; via: string }> = [];
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: opts.signedIn ? { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * 3_600_000, device: "Test device", devices: [] } : { ready: true, signedIn: false } }));
   await page.route(/\/api\/haven(\?.*)?$/, (r) => {
     const view = new URL(r.request().url()).searchParams.get("view");
-    if (view === "status") return r.fulfill({ json: { kitchen: { open: 3, done: 1 }, todos: 2, gym: { perWeek: 2, doneThisWeek: 1 + gymLog.length }, ready: true } });
+    if (view === "status") return r.fulfill({ json: { kitchen: { open: 3, done: 1 }, todos: 2, gym: { perWeek: 2, doneThisWeek: 1 }, ready: true } });
     if (!opts.signedIn) return r.fulfill({ status: 401, json: { error: "signed-out" } });
-    if (view === "gym") return r.fulfill({ json: gymView(now, gymLog) });
-    const body = r.request().method() === "POST" ? (r.request().postDataJSON() as { action?: string; session?: string; id?: string }) : {};
-    if (body.action === "gym-log") {
-      const entry = { id: `g-test-${gymLog.length + 1}`, session: body.session ?? "b", at: new Date().toISOString(), via: "desk" };
-      gymLog.push(entry);
-      return r.fulfill({ json: { ok: true, entry, view: gymView(now, gymLog) } });
-    }
-    if (body.action === "gym-unlog") {
-      gymLog.splice(gymLog.findIndex((e) => e.id === body.id), 1);
-      return r.fulfill({ json: { ok: true, view: gymView(now, gymLog) } });
-    }
+    if (view === "gym") return r.fulfill({ json: gymView(now) });
     if (view === "list")
       return r.fulfill({
         json: {
@@ -121,20 +110,20 @@ test("signed out: counts and states, no map", async ({ page }) => {
 
 test("the bar's Haven drop-down lists its tabs, and each opens at its own address, on a reload and back too (#871)", async ({ page }) => {
   await stub(page, { signedIn: true, plan: null });
-  await page.goto(`${BASE}/haven/gym`);
-  await expect(page.getByRole("dialog", { name: "Gym" })).toBeVisible();
+  await page.goto(`${BASE}/haven/pets`);
+  await expect(page.getByRole("dialog", { name: "Pets" })).toBeVisible();
   await page.locator('[data-drop="haven"] .wv-tab').hover();
   const drop = page.getByRole("navigation", { name: "Haven tabs" });
   await expect(drop.getByRole("link")).toHaveText([/^House/, /^Kitchen/, /^Hall/, /^Pets/, /^Gym/, /^Closet/, /^Plants/, /^Packages/, /^Island/]);
-  await expect(drop.getByRole("link", { name: /^Gym/ })).toHaveAttribute("aria-current", "page");
+  await expect(drop.getByRole("link", { name: /^Pets/ })).toHaveAttribute("aria-current", "page");
   await drop.getByRole("link", { name: /^Kitchen/ }).click();
   await expect(page).toHaveURL(`${BASE}/haven/kitchen`);
   await expect(page.getByRole("dialog", { name: "Kitchen" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("dialog", { name: "Kitchen" })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(`${BASE}/haven/gym`);
-  await expect(page.getByRole("dialog", { name: "Gym" })).toBeVisible();
+  await expect(page).toHaveURL(`${BASE}/haven/pets`);
+  await expect(page.getByRole("dialog", { name: "Pets" })).toBeVisible();
   // From the keyboard: the caret opens it, the arrows move, Escape closes it.
   await page.getByRole("button", { name: "Boiler Room tabs" }).focus();
   await page.keyboard.press("ArrowDown");
@@ -362,7 +351,7 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
       const dock = await page.locator(".vdock__row > *").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] as const; }));
       for (const [l, t, r, b] of dock) expect(l >= inner.x + inner.width || r <= inner.x || t >= inner.y + inner.height || b <= inner.y).toBe(true);
     }
-    for (const name of ["Kitchen", "Pets", "Gym", "Closet", "Plants", "Packages", "Island", "House"]) {
+    for (const name of ["Kitchen", "Pets", "Closet", "Plants", "Packages", "Island", "House"]) {
       await toRoom(page, name);
       if (label === "phone") {
         await expect(page).toHaveURL(name === "House" ? /\/haven$/ : new RegExp(`/haven/${name.toLowerCase()}$`));
@@ -412,6 +401,8 @@ test("the Island: the table draws, answers a touch, and holds still under reduce
   await still();
   await page.getByRole("button", { name: "Fog", exact: true }).click();
   await expect(page.getByRole("button", { name: "Fog", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(page.locator(".isl-far.is-roll[data-on='1']")).toHaveText(/^([1-9]|1\d|20)$/);
 });
 
 test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }) => {
@@ -423,65 +414,17 @@ test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }
   await expect(page.getByText(/dead bugs|pallof|plank/i)).toHaveCount(0);
 });
 
-for (const [label, size] of [
-  ["desktop", { width: 1440, height: 900 }],
-  ["phone", { width: 390, height: 844 }],
-] as const) {
-  test(`signed in: the Gym's plan, laid out in time, logs a session by tap (${label}, #660)`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await stub(page, { signedIn: true, plan: FAKE_PLAN });
-    const artAsked: { meal: string; style: string }[][] = [];
-    await page.route(/\/api\/haven-photos(\?.*)?$/, (r) => {
-      if (r.request().method() !== "POST") return r.fulfill({ json: { photos: [] } });
-      const meals = (r.request().postDataJSON() as { meals: { meal: string; style: string }[] }).meals;
-      artAsked.push(meals);
-      return r.fulfill({ json: { photos: meals.map((m) => ({ meal: m.meal, key: "0000000000000000", id: `${m.meal}-00000000`, status: "queued" })), budget: null } });
-    });
-    await page.goto(`${BASE}/haven`);
-    await toRoom(page, "Gym");
-    const sheet = page.getByRole("dialog", { name: "Gym" });
-    await expect(sheet.getByText("2 sessions a week", { exact: false })).toBeVisible();
-    // The week: day A is done (from the phone), day B is still to do.
-    const week = sheet.getByRole("list", { name: "This week" });
-    await expect(week.getByRole("button", { name: /Core day A, Tuesday, done/ })).toBeVisible();
-    await week.getByRole("button", { name: /Core day A/ }).click();
-    await expect(sheet.getByText(/Done \w{3} .* · from the phone/)).toBeVisible();
-    await expect(sheet.getByRole("list", { name: "Core day A, in order" }).getByRole("listitem")).toHaveCount(4);
-    await expect(sheet.getByText("3 × 10 / side").first()).toBeVisible();
-    await expect(sheet.getByText("3 × 30 s / side").first()).toBeVisible();
-    // The exercises as cards (#718) with the exercise reference's frames (#729); no generated art is asked for.
-    const cards = sheet.getByRole("list", { name: "Core day A: the exercises" });
-    await expect(cards.getByRole("listitem")).toHaveCount(4);
-    await expect(cards.locator(".gy-frames img").first()).toHaveAttribute("src", "/gym/exercises/dead-bug/0.jpg");
-    await cards.getByRole("button", { name: /^Dead bugs/ }).click();
-    const how = sheet.getByRole("region", { name: "Dead bugs: how to" });
-    await expect(how.getByRole("list", { name: "Muscles worked" })).toContainText(/abdominals/i);
-    await expect(how.getByRole("link", { name: /Watch a demo/ })).toHaveAttribute("href", /youtube\.com\/results\?search_query=Dead%20bugs/);
-    await expect.poll(() => how.locator(".gy-frames img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-    expect(artAsked).toEqual([]);
-    await page.waitForTimeout(800);
-    await shoot(page, `gym-${label}`);
-
-    await week.getByRole("button", { name: /Core day B/ }).click();
-    await expect(sheet.getByText("3 × 45 s").first()).toBeVisible();
-    await sheet.getByRole("button", { name: "Log day B" }).click();
-    await expect(sheet.getByRole("status").filter({ hasText: "Done" })).toBeVisible();
-    await expect(week.getByRole("button", { name: /Core day B, Friday, done/ })).toBeVisible();
-    await expect(sheet.getByText("The week is done.")).toBeVisible();
-    await shoot(page, `gym-logged-${label}`);
-    await sheet.getByRole("button", { name: "Undo" }).click();
-    await expect(sheet.getByRole("button", { name: "Log day B" })).toBeVisible();
-
-    // Adjust turns the doses into steppers.
-    await sheet.getByRole("button", { name: "Adjust" }).click();
-    await expect(sheet.getByRole("group", { name: "Front plank seconds" })).toBeVisible();
-    await sheet.getByRole("button", { name: "More: Front plank seconds" }).click();
-    await expect(sheet.getByRole("group", { name: "Front plank seconds" })).toContainText("50");
-    await shoot(page, `gym-adjust-${label}`);
-    await sheet.getByRole("button", { name: "Cancel" }).click();
-    await expect(sheet.getByText("3 × 45 s").first()).toBeVisible();
-  });
-}
+test("the Gym is Monkey Bars, its own page: by its button and by its old address (#1382)", async ({ page }) => {
+  await stub(page, { signedIn: true, plan: FAKE_PLAN });
+  await page.goto(`${BASE}/haven`);
+  await toRoom(page, "Gym");
+  await expect(page).toHaveURL(`${BASE}/train`);
+  await expect(page).toHaveTitle("Monkey Bars");
+  await page.goBack();
+  await expect(page).toHaveURL(`${BASE}/haven`);
+  await page.goto(`${BASE}/haven/gym`);
+  await expect(page).toHaveURL(`${BASE}/train`);
+});
 
 test("signed in: the plinth's Climate dial opens the control and turns the set point (#680)", async ({ page }) => {
   await stub(page, { signedIn: true, plan: FAKE_PLAN });

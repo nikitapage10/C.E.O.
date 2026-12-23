@@ -128,9 +128,10 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Gone before the bottom of the stage, so no shadow ends in a line. */
 const SHADOW_FRAG = /* glsl */ `
-uniform sampler2D uSoft; uniform float uK; varying vec2 vUv;
-void main() { gl_FragColor = vec4(0.07, 0.07, 0.09, texture2D(uSoft, vUv).r * uK); }`;
+uniform sampler2D uSoft; uniform float uK; varying vec2 vUv; varying float vLow;
+void main() { gl_FragColor = vec4(0.07, 0.07, 0.09, texture2D(uSoft, vUv).r * uK * smoothstep(-1.0, -0.62, vLow)); }`;
 
 /** One piece on the stage. */
 class Hang {
@@ -192,7 +193,7 @@ class Hang {
     this.root.add(this.swing);
     this.shadow = new THREE.Mesh(
       flat,
-      new THREE.ShaderMaterial({ uniforms: { uSoft: { value: blank as THREE.Texture }, uK: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}", fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false }),
+      new THREE.ShaderMaterial({ uniforms: { uSoft: { value: blank as THREE.Texture }, uK: { value: 0 } }, vertexShader: "varying vec2 vUv; varying float vLow; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);vLow=gl_Position.y/gl_Position.w;}", fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false }),
     );
     this.shadow.renderOrder = -1;
     this.shadow.frustumCulled = false;
@@ -216,8 +217,10 @@ class Hang {
     const push = (v: number) => THREE.MathUtils.clamp(v, -14, 14);
     const heavy = this.piece.category === "outer" || this.piece.category === "shoes" ? 0.75 : 1;
     // A pendulum hung from the rail, pushed by the hook's own acceleration.
-    this.va += (-34 * this.a - 2.1 * this.va + push(ax * cos - az * sin) * 0.85 * heavy) * dt;
-    this.vb += (-40 * this.b - 2.6 * this.vb - push(ax * sin + az * cos) * 0.7 * heavy) * dt;
+    // Laid out with no hanger it only leans into the move and settles, so an outfit never sways as one card.
+    const free = 0.3 + 0.7 * THREE.MathUtils.clamp(s.gear.v, 0, 1);
+    this.va += (-34 * this.a - (2.1 / free) * this.va + push(ax * cos - az * sin) * 0.85 * heavy * free) * dt;
+    this.vb += (-40 * this.b - (2.6 / free) * this.vb - push(ax * sin + az * cos) * 0.7 * heavy * free) * dt;
     this.a = THREE.MathUtils.clamp(this.a + this.va * dt, -0.5, 0.5);
     this.b = THREE.MathUtils.clamp(this.b + this.vb * dt, -0.4, 0.4);
     if (still) this.a = this.b = this.va = this.vb = 0;
@@ -518,6 +521,7 @@ export class ClosetScene {
         h.s.gear.v = 0;
         h.wait = 0;
       }
+    if (!this.still && ids.every((id) => !before.has(id))) this.dress();
   }
 
   setPack(ids: string[], packed: Set<string>) {
@@ -793,13 +797,24 @@ export class ClosetScene {
 
   /* ── where each piece belongs ── */
 
+  /** A whole outfit arrives in the order he'd dress: trousers, top, layer, shoes, then the extras. */
+  private dress() {
+    const order: Category[] = ["bottom", "dress", "top", "outer", "shoes", "accessory"];
+    const pieces = this.look.map((id) => this.hangs.get(id)).filter((h): h is Hang => !!h);
+    pieces.sort((a, b) => order.indexOf(a.piece.category) - order.indexOf(b.piece.category));
+    pieces.forEach((h, i) => {
+      h.wait = 0.06 + i * 0.13;
+      h.s.show.v = 0;
+    });
+  }
+
   private stagger() {
     const order = this.order;
     order.forEach((id, i) => {
       const h = this.hangs.get(id);
       if (h) h.wait = Math.min(0.4, Math.abs(i - this.at) * 0.03);
     });
-    [...this.look].forEach((id, i) => this.mode === "look" && this.hangs.get(id) && (this.hangs.get(id)!.wait = 0.12 + i * 0.09));
+    if (this.mode === "look") this.dress();
     if (this.mode === "pack") this.packing.forEach((id, i) => this.hangs.get(id) && (this.hangs.get(id)!.wait = 0.45 + i * 0.09));
   }
 

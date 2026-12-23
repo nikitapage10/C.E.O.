@@ -11,9 +11,19 @@ import "./island.css";
 
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+/** A small label riding over something on the table. Written straight to the page: it moves every frame. */
+function ride(el: HTMLElement | null, words: string | null, at: { x: number; y: number } | null) {
+  if (!el) return;
+  el.dataset.on = words ? "1" : "0";
+  if (!words || !at) return;
+  if (el.textContent !== words) el.textContent = words;
+  el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+}
+
 export function IslandTab() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const far = useRef<HTMLOutputElement>(null);
+  const far = useRef<HTMLSpanElement>(null);
+  const rolled = useRef<HTMLOutputElement>(null);
   const scene = useRef<IslandScene | null>(null);
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
   const [fog, setFog] = useState(false);
@@ -25,14 +35,12 @@ export function IslandTab() {
     void import("./islandScene.ts")
       .then((m) => {
         if (gone || !canvas.current) return;
-        scene.current = new m.IslandScene(canvas.current, { still: reduce(), onLost: () => setGl("none"), onMove: (m) => {
-          const el = far.current;
-          if (!el) return;
-          el.dataset.on = m ? "1" : "0";
-          if (!m) return;
-          el.textContent = `${m.feet} ft`;
-          el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) translate(-50%, -100%)`;
-        } });
+        scene.current = new m.IslandScene(canvas.current, {
+          still: reduce(),
+          onLost: () => setGl("none"),
+          onMove: (m) => ride(far.current, m && `${m.feet} ft`, m),
+          onRoll: (m) => ride(rolled.current, m && `${m.n}`, m),
+        });
         setGl("on");
       })
       .catch(() => !gone && setGl("none"));
@@ -49,14 +57,18 @@ export function IslandTab() {
 
   return (
     <div className="isl" data-gl={gl}>
-      <canvas ref={canvas} className="isl-gl" role="img" aria-label="The kitchen island with the Tide's sea chart on it. Touch it to ring the water, or drag a piece." />
-      <output ref={far} className="isl-far" data-on="0" aria-label="How far the piece has moved" />
+      <canvas ref={canvas} className="isl-gl" role="img" aria-label="The kitchen island with the Tide's sea chart on it. Touch it to ring the water, or move a piece." />
+      <span ref={far} className="isl-far" data-on="0" aria-hidden />
+      <output ref={rolled} className="isl-far is-roll" data-on="0" />
       <header className="isl-head">
         <h2>The island</h2>
         <p>{gl === "none" ? "This browser can't draw the table in 3D." : "Touch the water. Move a piece."}</p>
         <p className="isl-not">Your island, {ISLAND_SAID}. The real countertop isn't connected yet.</p>
       </header>
       <div className="isl-does" role="group" aria-label="The table">
+        <button type="button" onClick={() => scene.current?.roll()}>
+          Roll
+        </button>
         <button type="button" aria-pressed={fog} onClick={() => setFog((v) => !v)}>
           Fog
         </button>

@@ -54,6 +54,8 @@ export function makeCity(ctx) {
     times: [],
     lite: 0,
     speed: 1,
+    fits: new WeakMap(), // which looks the graphics card has ready
+    queue: [],
     toXZ,
     make(url, start) {
       this.small = small;
@@ -821,9 +823,44 @@ export function makeCity(ctx) {
       this.gl = gl;
       this.r = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
       this.r.autoClear = false;
+      // asking a program for its errors holds the whole page until it is built: up to a second each on some computers
+      this.r.debug.checkShaderErrors = import.meta.env?.DEV ?? false;
       this.base = new THREE.Matrix4();
       this.recentre(...this.start);
       this.was = performance.now();
+    },
+    /*
+     * Each look is built by the graphics card's driver before its first use, and the page would stand still for it. So
+     * they are built in the background, one at a time (the map's own wait in the same line), the ones he sees first
+     * first, and whatever is still being built is left out of the picture until it is ready.
+     */
+    fit(o) {
+      const m = o.material,
+        had = this.fits.get(m);
+      if (had !== undefined) return had;
+      this.fits.set(m, false);
+      this.queue.push(o);
+      this.build();
+      return false;
+    },
+    async build() {
+      if (this.busy) return;
+      this.busy = true;
+      const looks = Object.values(this.look),
+        turn = (o) => (o.parent === this.finish || o.renderOrder < 0 ? -1 : (looks.indexOf(o.material) + 99) % 99);
+      while (this.queue.length && !this.gone) {
+        const o = this.queue.sort((a, b) => turn(a) - turn(b)).shift(),
+          last = o.parent === this.finish;
+        // built for the picture it will be drawn into; put back at once, the map is using the same card
+        this.r.setRenderTarget(last ? null : this.rt);
+        const done = this.r.compileAsync(o, this.cam, last ? this.finish : this.scene);
+        this.r.setRenderTarget(null);
+        this.r.resetState();
+        await done.catch(() => {});
+        this.fits.set(o.material, true);
+        this.map?.triggerRepaint();
+      }
+      this.busy = false;
     },
     // the picture the city is drawn on: sharp enough to read, and no bigger, since the names are drawn on the map's own
     canvas(w, h) {
@@ -917,9 +954,23 @@ export function makeCity(ctx) {
       this.pace(n, moving || map.isMoving());
       const r = this.r;
       r.resetState();
+      const [quad] = this.finish.children,
+        first = this.fit(quad),
+        out = [];
+      // the sky and the ground come before the city, and nothing is shown until they stand
+      let ground = true;
+      for (const x of this.scene.children)
+        for (const o of x.isGroup ? x.children : [x]) {
+          const ok = this.fit(o);
+          if (!ok && o.renderOrder < 0) ground = false;
+          if (!ok && o.visible) out.push(o);
+        }
+      if (!first || !ground) return;
+      for (const o of out) o.visible = false;
       r.setRenderTarget(this.rt);
       r.clear();
       r.render(this.scene, this.cam);
+      for (const o of out) o.visible = true;
       r.setRenderTarget(null);
       r.setPixelRatio(1);
       r.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);

@@ -91,7 +91,7 @@ export function Green() {
   const changes = openCalls(board).filter((c) => c.change).length;
 
   return (
-    <div className="wv-page fl-page gd" data-room="green" data-view={view} style={{ "--fl-accent": GOLD } as React.CSSProperties}>
+    <div className="wv-page fl-page gd-root" data-room="green" data-view={view} style={{ "--fl-accent": GOLD } as React.CSSProperties}>
       <BowlStage
         view={scene}
         ups={ups}

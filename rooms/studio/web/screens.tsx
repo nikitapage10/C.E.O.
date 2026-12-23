@@ -453,7 +453,7 @@ function CutCard({ ep, label }: { ep: Episode; label: string | undefined }) {
 export function NoteRow({ n, seek, drop }: { n: Note; seek?: (t: number) => void; drop?: () => void }) {
   const state = n.state ?? "sent";
   return (
-    <li className="sx-note" data-state={state}>
+    <li className="sx-jot" data-state={state}>
       {n.t !== undefined && (
         <button type="button" className="sx-tchip" onClick={() => seek?.(n.t!)} disabled={!seek}>
           {clock(n.t)}
@@ -907,7 +907,7 @@ export function FeedScreen({ social }: { social: Social | null }) {
                 <figure>
                   <figcaption>
                     Views per post{" "}
-                    <span className="sx-key">
+                    <span className="sx-legend">
                       <i className="is-bar" /> views <i className="is-line" /> watched to the end
                     </span>
                   </figcaption>

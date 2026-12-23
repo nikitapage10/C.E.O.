@@ -25,6 +25,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Towns of every size: he lands among their buildings, however large the area they are drawn with. */
 const TOWN = /^(city|town|village|hamlet|suburb|borough|municipality|neighbourhood|quarter)$/;
+/** Cities that are also their own state or province, and are listed as one. */
+const CITY_STATE = /^(Tokyo|Berlin|Hamburg|Bremen|Vienna|Brussels|Brussels-Capital|Madrid|Moscow|Saint Petersburg|Istanbul|Beijing|Shanghai|Tianjin|Chongqing|Hong Kong|Macau|Seoul|Busan|Bangkok|Jakarta|Singapore|Mexico City|Delhi|Dubai|Abu Dhabi|Buenos Aires|Bogot[aá]|Washington|District of Columbia|Monaco|Vatican City|Prague|Budapest|Oslo|Kyiv|Bucharest|Sofia)$/;
 
 export function readFound(v: unknown): Found[] {
   const list = (Array.isArray(v) ? v : []).flatMap((x: Record<string, unknown>) => {
@@ -34,7 +36,7 @@ export function readFound(v: unknown): Found[] {
     const name = (typeof x.name === "string" && x.name) || (/^\d/.test(parts[0]!) && parts[1] ? `${parts[0]} ${parts[1]}` : parts[0]!);
     const rank = Number(x.place_rank) || 30;
     const rest = parts.filter((p) => !name.includes(p) && !/^\d{4,}(-\d+)?$/.test(p));
-    return [{ name: name.slice(0, 80), line: (rest.length > 3 ? [rest[0], ...rest.slice(-2)] : rest).join(", ").slice(0, 120), lat, lng, zoom: TOWN.test(String(x.addresstype)) ? 14.4 : rank <= 4 ? 4.5 : rank <= 8 ? 6.2 : rank <= 12 ? 10 : rank <= 16 ? 14.2 : rank <= 22 ? 15 : 16.4, kind: String(x.addresstype === "county" ? "county" : (x.type ?? "place")).replace(/_/g, " ") }];
+    return [{ name: name.slice(0, 80), line: (rest.length > 3 ? [rest[0], ...rest.slice(-2)] : rest).join(", ").slice(0, 120), lat, lng, zoom: TOWN.test(String(x.addresstype)) || CITY_STATE.test(name) && x.category !== "highway" ? 14.4 : rank <= 4 ? 4.5 : rank <= 8 ? 6.2 : rank <= 12 ? 10 : rank <= 16 ? 14.2 : rank <= 22 ? 15 : 16.4, kind: String(x.addresstype === "county" ? "county" : (x.type ?? "place")).replace(/_/g, " ") }];
   });
   // Asked for Ouray, he means the town, not the county round it.
   const town = list[0]?.kind === "county" ? list.findIndex((f) => f.zoom === 14.4 && list[0]!.name.startsWith(f.name)) : -1;
@@ -45,7 +47,8 @@ export async function find(words: string, near?: { lat: number; lng: number; zoo
   const q = words.trim().slice(0, 160);
   if (!q) return [];
   // Close in, what is around comes first; it still finds everything else.
-  const box = near && near.zoom > 8 ? [near.lng - 0.6, near.lat + 0.45, near.lng + 0.6, near.lat - 0.45].map((x) => x.toFixed(1)).join() : "";
+  // Naming the state or country says he means somewhere in particular.
+  const box = near && near.zoom > 8 && !/,\s*\S/.test(q) ? [near.lng - 0.6, near.lat + 0.45, near.lng + 0.6, near.lat - 0.45].map((x) => x.toFixed(1)).join() : "";
   const key = `${q.toLowerCase()}|${box}`;
   const had = found.get(key);
   if (had) return had;

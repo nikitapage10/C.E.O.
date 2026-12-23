@@ -147,7 +147,7 @@ export function Dash({ name, accent, h, em, emTone, sub, updated, act, kpis, chi
 export function Kpi({ i, label, value, of, sub, c = PAL.gold, tone, mv, what, now, next }: { i: number; label: string; value: string; of?: string | null; sub?: string; c?: string; tone?: "red" | "amber" | ""; mv?: ReactNode; what?: string; now?: string; next?: string }) {
   return (
     <div className={`kc ${tone ?? ""}`} style={v({ "--k": tone === "red" ? RED : tone === "amber" ? PAL.amber : c })}>
-      <div className="kt">
+      <div className="kit-h">
         <span>{label}</span>
         <b className="sg">{RUNES[(i * 5 + 3) % RUNES.length]}</b>
       </div>
@@ -299,7 +299,7 @@ export function HeroRow({ c, title, value, label, sub, note, children }: { c: st
     <div className="row4">
       <div className="hero3" style={v({ "--c": c })}>
         <i className="gw" />
-        <div className="kt">
+        <div className="kit-h">
           <span>{title}</span>
         </div>
         <Gauge value={value} label={label} sub={sub} c={c} />
@@ -564,7 +564,7 @@ export function DayBars({ days, bands, fmt, axis, h = 220 }: { days: { label: st
       {[0, 1, 2, 3, 4].map((f) => (
         <g key={f}>
           <line x1={L} x2={W} y1={Y(step4 * f)} y2={Y(step4 * f)} className="gl" />
-          <text x={L - 8} y={Y(step4 * f) + 3} className="ax" textAnchor="end">
+          <text x={L - 8} y={Y(step4 * f) + 3} className="axis" textAnchor="end">
             {(axis ?? fmt)(step4 * f)}
           </text>
         </g>
@@ -584,7 +584,7 @@ export function DayBars({ days, bands, fmt, axis, h = 220 }: { days: { label: st
       })}
       {days.map((d, i) =>
         (i % step === 0 && n - 1 - i >= step * 0.8) || i === n - 1 ? (
-          <text key={d.label} x={i === n - 1 && n > 8 ? W : L + i * bw + bw / 2} y={h - 4} className="ax" textAnchor={i === n - 1 && n > 8 ? "end" : "middle"}>
+          <text key={d.label} x={i === n - 1 && n > 8 ? W : L + i * bw + bw / 2} y={h - 4} className="axis" textAnchor={i === n - 1 && n > 8 ? "end" : "middle"}>
             {d.label}
           </text>
         ) : null,
@@ -656,7 +656,7 @@ export function Burn({ start, end, now, points, out, c, h = 190 }: { start: numb
       {[0, 50, 100].map((p) => (
         <g key={p}>
           <line x1={L} x2={W - R} y1={Y(p)} y2={Y(p)} className="gl" />
-          <text x={L - 8} y={Y(p) + 4} className="ax" textAnchor="end">
+          <text x={L - 8} y={Y(p) + 4} className="axis" textAnchor="end">
             {p}%
           </text>
         </g>
@@ -667,7 +667,7 @@ export function Burn({ start, end, now, points, out, c, h = 190 }: { start: numb
           <g key={at}>
             <line x1={X(at)} x2={X(at)} y1={T} y2={h - B} className="gv2" />
             {(days[i + 1] ?? end) - at > 43_200_000 ? (
-              <text x={mid} y={h - 5} className="ax" textAnchor="middle">
+              <text x={mid} y={h - 5} className="axis" textAnchor="middle">
                 {new Date(at).toLocaleDateString("en-US", { weekday: "short" })}
               </text>
             ) : null}

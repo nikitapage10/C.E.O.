@@ -350,3 +350,9 @@ brick and panels come as files too (`CITY` in `surroundings.ts`, listed in `CITY
 
 `touch-action: none` on the canvas is not enough: a finger on a label or button over it zooms the whole page, and the canvas
 then refuses the pinch back out. Use `holdPageZoom` (`rooms/haven/web/pageZoom.ts`) on the scene's whole box.
+
+## Class names
+
+A room's styles stay loaded after he leaves it, so every room keeps its class names to itself: a prefix of its own
+(`fr-` is Frontier's), its page's root element too, or everything inside its `[data-room="…"]`.
+`apps/desk/src/roomCss.test.ts` fails when a rule in one room can reach another room's page.

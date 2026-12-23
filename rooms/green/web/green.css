@@ -4,7 +4,7 @@
  * kept for a warning. Thin Jost figures (the Boiler Room's), Bodoni for the headline. Text sits on solid dark, never on
  * a blur; nothing moves under prefers-reduced-motion, which the light version turns on.
  */
-.desk .gd {
+.desk .gd-root {
   --gd-gold: #e8c77a;
   --gd-hi: #f6e2ae;
   --gd-ink: #f4efe4;
@@ -20,25 +20,25 @@
   font-family: var(--gd-sans);
   font-variant-numeric: lining-nums tabular-nums;
 }
-.desk .wv-page.fl-page.gd,
-.desk .desk__main > .wv-page.fl-page.gd {
+.desk .wv-page.fl-page.gd-root,
+.desk .desk__main > .wv-page.fl-page.gd-root {
   padding: 0;
 }
-.desk .gd :is(p, ol, ul, dl, dd, h1, h2) {
+.desk .gd-root :is(p, ol, ul, dl, dd, h1, h2) {
   margin: 0;
 }
-.desk .gd :is(ol, ul) {
+.desk .gd-root :is(ol, ul) {
   padding: 0;
   list-style: none;
 }
-.desk .gd small {
+.desk .gd-root small {
   font-size: 13px;
   color: var(--gd-mute);
 }
-.desk .gd b {
+.desk .gd-root b {
   font-weight: 500;
 }
-.desk .gd :is(button, a):focus-visible {
+.desk .gd-root :is(button, a):focus-visible {
   outline: 1.5px solid var(--gd-gold);
   outline-offset: 2px;
 }
@@ -1215,9 +1215,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desk .gd *,
-  .desk .gd *::before,
-  .desk .gd *::after {
+  .desk .gd-root *,
+  .desk .gd-root *::before,
+  .desk .gd-root *::after {
     animation: none !important;
     transition: none !important;
   }

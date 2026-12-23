@@ -39,7 +39,7 @@ export function CortexDash() {
       <Dash name="Cortex" accent={ACCENT} h="Skippy's mind." em={out ? "Locked." : status === "failed" ? "Not answering." : "Opening."} sub="What he knows, how he thinks, and what you've told him to do." kpis={[]}>
         <Pnl title={out ? "Behind your passkey" : status === "failed" ? "Couldn't read it" : "Reading"} a={ACCENT}>
           <p className="note big">{out ? "Sign in to look inside." : status === "failed" ? "The private store didn't answer." : "One moment."}</p>
-          {out ? <button type="button" className="fx cx-go" onClick={() => void signIn()}>Sign in</button> : status === "failed" ? <button type="button" className="fx cx-go" onClick={() => void loadCortex()}>Try again</button> : null}
+          {out ? <button type="button" className="fx ctx-go" onClick={() => void signIn()}>Sign in</button> : status === "failed" ? <button type="button" className="fx ctx-go" onClick={() => void loadCortex()}>Try again</button> : null}
         </Pnl>
       </Dash>
     );
@@ -90,7 +90,7 @@ function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: 
       )}
       <Answers traces={traces} hidden={showcase} />
       {showcase ? null : <Conversations />}
-      <details className="cx-more">
+      <details className="ctx-more">
         <summary>
           <b>Under the hood</b>
           <small>his notebook, everything he knows, and what he can do</small>
@@ -110,7 +110,7 @@ function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: 
 /** A numbered heading over one of the page's three parts. */
 function Head({ n, title, sub }: { n: string; title: string; sub: string }) {
   return (
-    <div className="cx-head">
+    <div className="ctx-head">
       <i>{n}</i>
       <div>
         <h3>{title}</h3>
@@ -125,7 +125,7 @@ function Speeds({ traces }: { traces: MindTrace[] }) {
   const last = traces.slice(0, 28).reverse();
   const top = Math.max(...last.map((t) => t.ms));
   return (
-    <div className="cx-speeds" aria-hidden="true">
+    <div className="ctx-speeds" aria-hidden="true">
       {last.map((t, i) => (
         <i key={i} style={{ height: `${Math.max(8, (t.ms / top) * 100)}%` }} />
       ))}
@@ -190,13 +190,13 @@ function Tell({ rules, requests, said }: { rules: MindNote[]; requests: MindNote
   return (
     <Pnl title="Tell Skippy" sub="a rule he follows from now on, or something you want him to be able to do" a={PAL.teal}>
       <form
-        className="cx-tell"
+        className="ctx-tell"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
-        <button type="button" className="cx-mic" data-on={hearing || undefined} onClick={talk} aria-pressed={hearing} aria-label={hearing ? "Stop listening" : "Say it"}>
+        <button type="button" className="ctx-mic" data-on={hearing || undefined} onClick={talk} aria-pressed={hearing} aria-label={hearing ? "Stop listening" : "Say it"}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
             <path d="M12 4a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0v-5A2.5 2.5 0 0 0 12 4zM6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3" />
           </svg>
@@ -215,11 +215,11 @@ function Tell({ rules, requests, said }: { rules: MindNote[]; requests: MindNote
         </button>
       </form>
       {said || miss ? (
-        <p className="cx-said" role="status">
+        <p className="ctx-said" role="status">
           {said || miss}
         </p>
       ) : null}
-      <div className="cx-two">
+      <div className="ctx-two">
         <div>
           <div className="sub2">Rules</div>
           {rules.length ? rules.map((r) => <Al key={r.id} c={PAL.teal} title={r.text} line={`since ${dayLabel(r.at).toLowerCase()}`} right={<Drop onDrop={() => removeNote(r.id)} what="rule" />} />) : <p className="note big">None yet. Say one here, or tell Skippy "from now on" anywhere.</p>}
@@ -234,7 +234,7 @@ function Tell({ rules, requests, said }: { rules: MindNote[]; requests: MindNote
                 title={r.text}
                 line={r.state === "building" ? "being built" : `waiting since ${dayLabel(r.at).toLowerCase()}`}
                 right={
-                  <span className="cx-acts">
+                  <span className="ctx-acts">
                     <button type="button" className="ghost" onClick={() => void setNoteState(r.id, "done")}>
                       Done
                     </button>
@@ -262,7 +262,7 @@ function Drop({ onDrop, what, word = "Remove" }: { onDrop: () => Promise<boolean
     return () => clearTimeout(t);
   }, [sure]);
   return (
-    <button type="button" className="ghost cx-drop" data-sure={sure || undefined} onClick={() => (sure ? void onDrop() : setSure(true))} aria-label={sure ? `Yes, ${word.toLowerCase()} this ${what}` : `${word} this ${what}`}>
+    <button type="button" className="ghost ctx-drop" data-sure={sure || undefined} onClick={() => (sure ? void onDrop() : setSure(true))} aria-label={sure ? `Yes, ${word.toLowerCase()} this ${what}` : `${word} this ${what}`}>
       {sure ? "Sure?" : word}
     </button>
   );
@@ -296,14 +296,14 @@ function Answers({ traces, hidden }: { traces: MindTrace[]; hidden: boolean }) {
         a={ACCENT}
         cls="grow"
         right={
-          <div className="cx-total">
+          <div className="ctx-total">
             <b>{secs(t.ms)}</b>
             {hidden ? null : <small>{t.usd >= 0.005 ? usd(t.usd) : t.usd > 0 ? "under 1¢" : "free"}</small>}
           </div>
         }
       >
-        <p className="cx-q">{hidden ? "Hidden in Showcase" : t.q ? <Private>{t.q}</Private> : "Your words weren't kept for this one."}</p>
-        <div className="cx-flow">
+        <p className="ctx-q">{hidden ? "Hidden in Showcase" : t.q ? <Private>{t.q}</Private> : "Your words weren't kept for this one."}</p>
+        <div className="ctx-flow">
           {timeline(t).map(({ step, from, share }, i) => (
             <div key={i} data-slow={step.ms === slowest || undefined}>
               <span>{step.kind === "prep" ? "Getting ready" : scrub(step.name, hidden)}{step.ok ? "" : " (didn't work)"}</span>
@@ -317,7 +317,7 @@ function Answers({ traces, hidden }: { traces: MindTrace[]; hidden: boolean }) {
         <Legend items={[[PAL.slate, "Getting ready"], [PAL.violet, "Thinking"], [PAL.gold, "Using a tool"], [PAL.sky, "Searching the web"]]} />
       </Pnl>
       <Pnl title="Recent answers" sub="pick one to see its steps" a={ACCENT} cls="side2">
-        <div className="cx-list">
+        <div className="ctx-list">
           {traces.slice(0, 30).map((x, i) => (
             <button type="button" key={`${x.at}${i}`} aria-pressed={x === t} onClick={() => setAt(i)}>
               <span>{hidden ? VIA[x.via] : x.q ? <Private>{x.q}</Private> : "Words not kept"}</span>
@@ -344,7 +344,7 @@ function Knows({ facts, title = "What he knows", sub = "the ones he worked out h
   const hits = want ? newest.filter((f) => `${f.text} ${f.topic}`.toLowerCase().includes(want)) : newest;
   const shown = all || want ? hits : hits.slice(0, SHOWN);
   return (
-    <Pnl title={title} sub={sub} a={PAL.gold} cls="grow" right={facts.length > SHOWN ? <input className="cx-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find" aria-label="Find a fact" /> : null}>
+    <Pnl title={title} sub={sub} a={PAL.gold} cls="grow" right={facts.length > SHOWN ? <input className="ctx-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find" aria-label="Find a fact" /> : null}>
       <Private as="div" block>
         {shown.map((f) => (
           <FactRow key={f.id} f={f} />
@@ -365,7 +365,7 @@ function FactRow({ f }: { f: MindFact }) {
   if (text !== null)
     return (
       <form
-        className="cx-edit"
+        className="ctx-edit"
         onSubmit={(e) => {
           e.preventDefault();
           void settleFact(f.id, text).then((ok) => ok && setText(null));
@@ -386,7 +386,7 @@ function FactRow({ f }: { f: MindFact }) {
       title={f.text}
       line={`${f.topic} · ${dayLabel(f.at).toLowerCase()}${f.sure ? "" : " · he thinks so"}`}
       right={
-        <span className="cx-acts">
+        <span className="ctx-acts">
           {f.sure ? null : (
             <button type="button" className="fx" onClick={() => void settleFact(f.id)}>
               Right
@@ -413,7 +413,7 @@ function Lessons({ lessons }: { lessons: MindNote[] }) {
   };
   return (
     <Pnl title="Lessons from your conversations" sub="what he thinks he should do differently; keep one and it becomes a rule" a={PAL.gold}>
-      <Private as="div" block className="cx-lessons">
+      <Private as="div" block className="ctx-lessons">
         {lessons.map((l) => (
           <div key={l.id}>
             <p>{l.text}</p>
@@ -461,7 +461,7 @@ function Spar() {
   return (
     <Pnl title="Sparring" sub="throw him a line, he answers it two ways, and the one you tap becomes how he talks" a={PAL.sand}>
       <form
-        className="cx-tell"
+        className="ctx-tell"
         onSubmit={(e) => {
           e.preventDefault();
           void go();
@@ -473,17 +473,17 @@ function Spar() {
         </button>
       </form>
       {score.rounds ? (
-        <p className="cx-score">
+        <p className="ctx-score">
           Round {score.rounds} · {score.kept} {score.kept === 1 ? "lesson" : "lessons"} learned
         </p>
       ) : null}
       {round ? (
-        <div className="cx-spar">
-          <p className="cx-ask">
+        <div className="ctx-spar">
+          <p className="ctx-ask">
             <small>You · this round is about {round.about}</small>
             {round.ask}
           </p>
-          <div className="cx-ring">
+          <div className="ctx-ring">
             {[round.a, round.b].map((side, i) => (
               <button key={i} type="button" disabled={busy} onClick={() => void pick(side)}>
                 <small>{i ? "B" : "A"}</small>
@@ -498,7 +498,7 @@ function Spar() {
         </div>
       ) : null}
       {note ? (
-        <p className="cx-said" role="status">
+        <p className="ctx-said" role="status">
           {note}
         </p>
       ) : null}
@@ -519,9 +519,9 @@ function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage
   return (
     <Pnl title="Notebook" sub={tidiedAt ? `the card he reads before every answer, the last few days, then his pages · tidied ${when(tidiedAt).toLowerCase()}` : "the card he reads before every answer, then his pages"} a={PAL.sand} cls="side2">
       <Private as="div" block>
-        <textarea className="cx-card" value={text} rows={7} maxLength={1500} onChange={(e) => setText(e.target.value)} aria-label="The card he reads before every answer" />
+        <textarea className="ctx-card" value={text} rows={7} maxLength={1500} onChange={(e) => setText(e.target.value)} aria-label="The card he reads before every answer" />
         {text !== core ? (
-          <span className="cx-acts">
+          <span className="ctx-acts">
             <button type="button" className="fx" onClick={() => void saveCore(text)}>
               Save card
             </button>
@@ -531,12 +531,12 @@ function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage
           </span>
         ) : null}
         {recent ? (
-          <div className="cx-lately">
+          <div className="ctx-lately">
             <b>The last few days</b>
             <p>{recent}</p>
           </div>
         ) : null}
-        <div className="cx-pages" tabIndex={0} aria-label="His pages">
+        <div className="ctx-pages" tabIndex={0} aria-label="His pages">
           {pages.map((p) => (
             <div key={p.id}>
               <button type="button" aria-expanded={open?.id === p.id} onClick={() => void show(p.id)}>
@@ -548,7 +548,7 @@ function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage
               {open?.id === p.id ? (
                 <>
                   <p>{open.body ?? "Opening."}</p>
-                  <span className="cx-acts">
+                  <span className="ctx-acts">
                     <button type="button" className="ghost" onClick={() => void forget(p.id)}>
                       Forget this page
                     </button>
@@ -600,7 +600,7 @@ function Conversations() {
   return (
     <Pnl title="Conversations" sub="every way you've talked to him, newest first" a={PAL.sky}>
       {months.length > 0 ? (
-        <div className="cx-months" role="group" aria-label="Which conversations">
+        <div className="ctx-months" role="group" aria-label="Which conversations">
           <button type="button" className="op" aria-pressed={!month} onClick={() => setMonth("")}>
             Recent
           </button>
@@ -612,7 +612,7 @@ function Conversations() {
         </div>
       ) : null}
       {failed ? <p className="note big">The conversations didn't load.</p> : !list ? <p className="note big">Reading.</p> : !list.length ? <p className="note big">None yet.</p> : null}
-      <Private as="div" block className="cx-convs">
+      <Private as="div" block className="ctx-convs">
         {shown?.map((c) => (
           <div key={c.id} data-open={open?.id === c.id || undefined}>
             <button type="button" aria-expanded={open?.id === c.id} onClick={() => void show(c)}>
@@ -622,7 +622,7 @@ function Conversations() {
               <b>{c.first || "A call"}</b>
             </button>
             {open?.id === c.id ? (
-              <div className="cx-lines">
+              <div className="ctx-lines">
                 {open.lines.map((l, i) => (
                   <div key={i}>
                     {l.q ? <p className="is-you">{l.q}</p> : null}
@@ -653,7 +653,7 @@ function Abilities({ mind, showcase }: { mind: Mind; showcase: boolean }) {
   }, [mind.tools]);
   return (
     <Pnl title="Abilities" sub="everything he can look at or do, by room" a={PAL.sand} right={<Legend items={[[PAL.sky, "Looks"], [PAL.gold, "Does"], [PAL.amber, "Asks you first"]]} />}>
-      <div className="cx-abil">
+      <div className="ctx-abil">
         {rooms.map(([room, tools]) => (
           <div key={room} style={{ "--c": whoOf(room)?.colour ?? PAL.gold } as CSSProperties}>
             <b>

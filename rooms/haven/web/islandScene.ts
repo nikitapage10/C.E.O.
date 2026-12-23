@@ -304,7 +304,7 @@ export class IslandScene {
   /** The whole countertop in the frame: from the cabinets' side with the stools beyond it, or from its end on an upright screen, the stools on the left. */
   private aim() {
     const L = PICTURE_LONG, c = this.camera, upright = c.aspect < 0.95;
-    const turn = (upright ? -Math.PI / 2 : -0.16) + this.swing.turn, tilt = upright ? 0.72 : 0.8;
+    const turn = (upright ? -Math.PI / 2 : -0.16) + this.swing.turn, tilt = upright ? 0.5 : 0.6;
     const dir = new THREE.Vector3(Math.sin(turn) * Math.sin(tilt), Math.cos(tilt), Math.cos(turn) * Math.sin(tilt));
     const X = L / 2 + RIM, Z = 0.5 + RIM, foot = (-ISLAND_IN.high * IN) * (upright ? 0.3 : 0.6), p = new THREE.Vector3();
     // Room above for the words, below for the buttons.

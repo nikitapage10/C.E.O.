@@ -434,6 +434,21 @@
   font-size: 14px;
   color: var(--hv-soft);
 }
+[data-room="haven"] .hv-pageWait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 16px;
+  color: var(--hv-mute);
+  animation: hv-pageWait 0.4s ease 0.25s both;
+}
+@keyframes hv-pageWait {
+  from {
+    opacity: 0;
+  }
+}
 [data-room="haven"] .hv-wait {
   display: flex;
   align-items: center;

@@ -332,6 +332,12 @@
   background: none;
   cursor: pointer;
 }
+/* On a phone the pass opens between the Desk's two bars, so its way out sits under the top one. */
+@media (max-width: 760px) {
+  .pk-x {
+    top: calc(var(--ph-top, 0px) + 8px);
+  }
+}
 .pk-x svg {
   width: 24px;
   fill: none;

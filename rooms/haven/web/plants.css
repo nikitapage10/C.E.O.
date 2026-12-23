@@ -120,6 +120,10 @@
   border-radius: 8px;
   background: rgb(9 10 14 / 0.62);
 }
+/* Not placed yet: the shelf hasn't drawn its first frame. */
+[data-room="haven"] .pl-tags span:not([style]) {
+  visibility: hidden;
+}
 [data-room="haven"] .pl-tags b {
   display: block;
   font-weight: 500;

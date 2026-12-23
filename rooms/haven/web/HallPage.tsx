@@ -24,7 +24,7 @@ import "./hall.css";
  */
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export function HallPage({ devices, connected, room, plan, planState = "ready" }: { devices: DeviceReading[] | null; connected: boolean; room?: PlanRoom; plan: HavenPlan | null; planState?: PlanLoad["state"] }) {
+export function HallPage({ devices, asking = false, connected, room, plan, planState = "ready" }: { devices: DeviceReading[] | null; asking?: boolean; connected: boolean; room?: PlanRoom; plan: HavenPlan | null; planState?: PlanLoad["state"] }) {
   const act = useHome((s) => s.act);
   const busy = useHome((s) => s.busy);
   const shown = useRoomShown();
@@ -156,7 +156,9 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
         {gl === "none" && plan && <RoomMap plan={plan} names={names} picked={pick} onToggle={toggle} cleaning={cleaning} disabled={off} />}
       </div>
       <section className="hl-panel" ref={panel} aria-label="Vacuum">
-        {!v ? (
+        {!v && asking ? (
+          <h3 role="status">Asking the vacuum…</h3>
+        ) : !v ? (
           <>
             <h3>Not connected yet</h3>
             <p className="hl-note">{connected ? "Roborock is connected but sent no vacuum." : "Waiting for Roborock: connect it from Today → Home with the emailed code."}</p>

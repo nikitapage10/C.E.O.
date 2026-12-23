@@ -51,7 +51,7 @@ function Level({ k, v, warn }: { k: string; v: number | null | undefined; warn: 
 /** What each number is about, under it. */
 const WORD: Record<Booth, string> = { dry: "Dry", wet: "Wet", fountain: "Water", litter: "Litter" };
 
-export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReading[] | null; petlibro: string; whisker: string }) {
+export function PetsPage({ devices, asking = false, petlibro, whisker }: { devices: DeviceReading[] | null; asking?: boolean; petlibro: string; whisker: string }) {
   const act = useHome((s) => s.act);
   const busy = useHome((s) => s.busy);
   const phone = useIsPhone();
@@ -146,7 +146,7 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
           <DryDay d={dry} />
         </>
       ) : (
-        <p className="pt-state">{waitFor("Petlibro", petlibro)}</p>
+        <p className="pt-state">{asking ? "Asking the machine…" : waitFor("Petlibro", petlibro)}</p>
       ),
     wet: () =>
       wet ? (
@@ -172,7 +172,7 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
           <WetDay d={wet} />
         </>
       ) : (
-        <p className="pt-state">{waitFor("Petlibro", petlibro)}</p>
+        <p className="pt-state">{asking ? "Asking the machine…" : waitFor("Petlibro", petlibro)}</p>
       ),
     fountain: () =>
       water ? (
@@ -184,7 +184,7 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
           <FountainDay d={water} />
         </>
       ) : (
-        <p className="pt-state">{waitFor("Petlibro", petlibro)}</p>
+        <p className="pt-state">{asking ? "Asking the machine…" : waitFor("Petlibro", petlibro)}</p>
       ),
     litter: () =>
       litter ? (
@@ -202,7 +202,7 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
           <Said />
         </>
       ) : (
-        <p className="pt-state">{waitFor("Whisker", whisker)}</p>
+        <p className="pt-state">{asking ? "Asking the machine…" : waitFor("Whisker", whisker)}</p>
       ),
   };
   const open = at ? BOOTHS.find((b) => b.id === at)! : null;
@@ -211,7 +211,7 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
       <canvas ref={canvas} className="pt-gl" aria-hidden="true" />
       <header className="pt-head" ref={head}>
         <p className="pt-say" role="status">
-          {sentence(pets)}
+          {asking ? "Asking the cat's machines…" : sentence(pets)}
         </p>
       </header>
       {open ? (

@@ -6,7 +6,7 @@ import { startHome, useHome, type Vendor, type VendorState } from "@ceo/desk/hom
 import { loadCounts, loadKitchen, tickItem, type KitchenItem } from "@ceo/desk/haven.ts";
 import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import { climateOf, litRooms, loadPlan, PLAN_NOTE, savePlan, summaryOf, tabOf, type PlanLoad, type SheetTab, type Spot } from "./data.ts";
-import { DoorDashTab, KitchenTab, RoomTab, TAB_NAME } from "./panels.tsx";
+import { DoorDashTab, KitchenTab, PageWait, RoomTab, TAB_NAME } from "./panels.tsx";
 import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, type Look } from "./LightsPanel.tsx";
@@ -353,13 +353,17 @@ export function Haven() {
   const [placing, setPlacing] = useState<string | null>(null);
 
   const devices = signedIn ? (home?.devices ?? null) : null;
+  // Until the first answer is in, a page says it is asking, never that a machine isn't connected.
+  const asking = signedIn && !devices && homeLoad !== "failed" && homeLoad !== "off";
   // The Nest (#637): live from the thermostat's reading once it's connected; waiting before, and always signed out.
   const climate = useMemo(() => climateOf(devices), [devices]);
   const kitchenOpen = signedIn ? (items ? items.filter((i) => !i.done).length : null) : (counts?.kitchen ?? null);
   const openList = useMemo(() => (signedIn ? openTodos(todos, Date.now()) : []), [todos, signedIn]);
   const todoCount = signedIn ? openList.length : (counts?.todos ?? null);
   const thePlan = plan.state === "ready" ? plan.plan : null;
-  useSceneReady(homeLoad !== "idle" && (thePlan ? drawn || gl === "none" || pathTab !== null : auth !== "checking" && (!signedIn || plan.state !== "idle")));
+  // A page of its own (Plants, Packages, the Hall…) says what it is still reading, so it never waits behind the loader
+  // for the house or for the machines' clouds, which can take seconds.
+  useSceneReady(auth !== "checking" && (pathTab !== null || (homeLoad !== "idle" && (thePlan ? drawn || gl === "none" : !signedIn || plan.state !== "idle"))));
   const hasGym = !!counts?.gym;
   const lit = useMemo(() => (thePlan ? litRooms(thePlan, { devices, kitchenOpen, climate, gym: hasGym, now: Date.now() }) : {}), [thePlan, devices, kitchenOpen, climate, hasGym]);
   // The thermostat control (#671): from the plinth's Climate dial or the Nest's marker, passkey only.
@@ -730,27 +734,27 @@ export function Haven() {
             ) : openTab === "kitchen" ? (
               <KitchenTab items={items} onTick={tick} onDrop={drop} onReread={reread} />
             ) : openTab === "hall" ? (
-              <Suspense fallback={null}>
-                <HallPage devices={devices} connected={vendors.roborock !== "waiting"} room={openRoom} plan={thePlan} planState={plan.state} />
+              <Suspense fallback={<PageWait>Opening the hall…</PageWait>}>
+                <HallPage devices={devices} asking={asking} connected={vendors.roborock !== "waiting"} room={openRoom} plan={thePlan} planState={plan.state} />
               </Suspense>
             ) : openTab === "pets" ? (
-              <Suspense fallback={null}>
-                <PetsPage devices={devices} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
+              <Suspense fallback={<PageWait>Calling the cat…</PageWait>}>
+                <PetsPage devices={devices} asking={asking} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
               </Suspense>
             ) : openTab === "closet" ? (
-              <Suspense fallback={<p className="hv-note">Opening the closet…</p>}>
+              <Suspense fallback={<PageWait>Opening the closet…</PageWait>}>
                 <ClosetTab />
               </Suspense>
             ) : openTab === "plants" ? (
-              <Suspense fallback={<p className="hv-note">Opening the plants…</p>}>
+              <Suspense fallback={<PageWait>Opening the plants…</PageWait>}>
                 <PlantsTab start={plantsAt} />
               </Suspense>
             ) : openTab === "packages" ? (
-              <Suspense fallback={<p className="hv-note">Opening the package room…</p>}>
+              <Suspense fallback={<PageWait>Opening the package room…</PageWait>}>
                 <PackagesTab onCount={setParcels} />
               </Suspense>
             ) : openTab === "island" ? (
-              <Suspense fallback={<p className="hv-note">Lighting the island…</p>}>
+              <Suspense fallback={<PageWait>Lighting the island…</PageWait>}>
                 <IslandTab />
               </Suspense>
             ) : openRoom && thePlan ? (

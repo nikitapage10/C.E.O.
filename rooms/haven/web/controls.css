@@ -884,3 +884,11 @@
     animation: none !important;
   }
 }
+
+/* What a card opens, on a phone: every button in it is thumb size. */
+@media (max-width: 760px) {
+  [data-room="haven"] .hv-dp button:not(.hv-rmap button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

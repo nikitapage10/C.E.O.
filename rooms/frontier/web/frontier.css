@@ -723,6 +723,9 @@
   }
 }
 @media (max-width: 760px) {
+  .desk .fr-hall .fr-mini {
+    min-height: 44px;
+  }
   .desk .fr-hall {
     height: max(440px, calc(100svh - var(--ph-top) - var(--ph-bot)));
   }

@@ -119,7 +119,13 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
   ) : null;
   const buy = (
     <button type="button" onClick={() => navigateTo(KITCHEN_SHOP)}>
-      <b>{n || "Nothing"}</b> to buy
+      {items || n ? (
+        <>
+          <b>{n || "Nothing"}</b> to buy
+        </>
+      ) : (
+        "Shopping"
+      )}
     </button>
   );
   const foot = (

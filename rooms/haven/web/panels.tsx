@@ -33,6 +33,13 @@ function Card({ title, tag, children, wide }: { title: string; tag?: ReactNode; 
 
 const find = (devices: DeviceReading[] | null, kind: DeviceReading["kind"]) => devices?.find((d) => d.kind === kind) ?? null;
 
+/** What a page of the Haven says in the middle of the screen while its files arrive; nothing at all when they are quick. */
+export const PageWait = ({ children }: { children: string }) => (
+  <p className="hv-pageWait" role="status">
+    {children}
+  </p>
+);
+
 /* ── Kitchen ── */
 
 export function KitchenTab({ items, onTick, onDrop, onReread }: { items: KitchenItem[] | null; onTick: (i: KitchenItem) => void; onDrop: (i: KitchenItem) => void; onReread: () => void }) {
@@ -80,7 +87,7 @@ export function KitchenTab({ items, onTick, onDrop, onReread }: { items: Kitchen
     />
   );
   return (
-    <Suspense fallback={<p className="hv-note">Setting the table…</p>}>
+    <Suspense fallback={<PageWait>Setting the table…</PageWait>}>
       <KitchenPage items={items} onTick={onTick} onReread={onReread} kingSoopers={rail} />
     </Suspense>
   );

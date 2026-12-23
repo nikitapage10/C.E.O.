@@ -81,6 +81,9 @@ function table(scale = 1): Buffer {
   return buf;
 }
 const panel = (page: Page) => page.locator(".ws-panel");
+/** Anything to tap that is under 44 px either way. */
+const small = (page: Page) =>
+  page.locator(".ws-hall :is(button, input, select, summary, a):visible").evaluateAll((all) => all.map((e) => ({ r: e.getBoundingClientRect(), t: `${e.className} ${e.textContent}` })).filter(({ r }) => Math.min(r.width, r.height) < 43.5).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
 const walk = (page: Page, name: string) => page.locator(".ws-views").getByRole("button", { name, exact: true }).click();
 
 test("signing in to Bambu Lab with an emailed code brings the printer in (#1366)", async ({ page }) => {
@@ -159,7 +162,12 @@ test("on a phone: the bench above, the words under the thumb, and the list", asy
   await walk(page, "Check a model");
   await panel(page).locator("input[type=file]").setInputFiles({ name: "side_table.stl", mimeType: "model/stl", buffer: table() });
   await expect(panel(page)).toContainText("Needs supports");
+  expect(await small(page)).toEqual([]);
   await shot(page, "phone-check", 4_000);
+  for (const name of ["To print", "Printer", "Filament", "Prints"]) {
+    await walk(page, name);
+    expect(await small(page), name).toEqual([]);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

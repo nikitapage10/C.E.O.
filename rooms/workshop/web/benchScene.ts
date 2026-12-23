@@ -258,7 +258,7 @@ export class BenchScene {
     this.wire = k.keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.38, clippingPlanes: [this.above] }));
     this.cageMat = k.keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.45 }));
     this.modelMat = k.mat({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
-    this.hangMat = k.keep(new THREE.MeshBasicMaterial({ color: 0xff4a30, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    this.hangMat = k.keep(new THREE.MeshBasicMaterial({ color: 0xf0301a, transparent: true, opacity: 0.55, toneMapped: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
     this.spools = spoolParts(k);
     this.room();
     this.machine = buildPrinter(k);

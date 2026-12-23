@@ -163,6 +163,14 @@ function Tag({
           {wornToday ? "Worn today. Undo" : "Wore it today"}
         </button>
       </div>
+      <div className="cl-chips">
+        <button type="button" aria-pressed={!item.wash} onClick={() => patch({ wash: false })}>
+          Clean
+        </button>
+        <button type="button" aria-pressed={!!item.wash} onClick={() => patch({ wash: true })}>
+          In the wash
+        </button>
+      </div>
       <Chips
         all={CATEGORIES}
         names={CATEGORY_NAME}
@@ -313,7 +321,12 @@ export function ClosetTab() {
   const [note, setNote] = useState<string | null>(null);
 
   // Today
-  const [weather, setWeather] = useState<HomeWeather | null | "wait">("wait");
+  /** Dressing for tomorrow, the night before. */
+  const [ahead, setAhead] = useState(false);
+  const [skies, setSkies] = useState<{ today: HomeWeather | null | "wait"; ahead: HomeWeather | null | "wait" }>({ today: "wait", ahead: "wait" });
+  const weather = ahead ? skies.ahead : skies.today;
+  const lookDay = ahead ? plusDays(today, 1) : today;
+  const [find, setFind] = useState("");
   const [occasion, setOccasion] = useState<Occasion>("casual");
   const [look, setLook] = useState<{ ids: string[]; why: string; n: number }>({
     ids: [],
@@ -410,11 +423,11 @@ export function ClosetTab() {
       suggestOutfits(items, {
         weather: sky ?? FALLBACK_DAY,
         occasion,
-        today,
+        today: lookDay,
         skip,
         count: 6,
       }),
-    [items, sky, occasion, today, skip],
+    [items, sky, occasion, lookDay, skip],
   );
   // Kept in a ref: dressing happens when asked, not every time a tag or a wear changes the list.
   const best = useRef(outfits);
@@ -458,15 +471,23 @@ export function ClosetTab() {
     },
     [byId],
   );
+  /** What he laid out for a day, while every piece of it is still in the closet. */
+  const laidRef = useRef<(day: string) => Look | undefined>(() => undefined);
   const dealRef = useRef(deal);
   useEffect(() => {
     dealRef.current = deal;
   }, [deal]);
   useEffect(() => {
     if (auth !== "in" || (view !== "today" && !wide)) return;
-    if (weather === "wait") void loadWeather().then(setWeather);
-    else dealRef.current(0, false);
-  }, [view, weather, occasion, demo, wide, auth, load.state]);
+    if (weather === "wait") {
+      void loadWeather(ahead).then((w) => setSkies((s) => ({ ...s, [ahead ? "ahead" : "today"]: w })));
+      return;
+    }
+    const laid = occasion === "casual" ? laidRef.current(lookDay) : undefined;
+    if (!laid) return dealRef.current(0, false);
+    stopDeal();
+    setLook({ ids: laid.items, why: ahead ? "Laid out for tomorrow." : "You laid this out for today.", n: -1 });
+  }, [view, weather, ahead, lookDay, occasion, demo, wide, auth, load.state]);
   const way = useRef(1);
   const swap = (id: string, dir = 1) => {
     stopDeal();
@@ -485,14 +506,24 @@ export function ClosetTab() {
 
   /* ── saved outfits ── */
   const looks = demo ? demoLooks : load.state === "ready" ? load.view.looks : [];
+  const laidFor = (day: string) => looks.find((l) => l.day === day && l.items.every((id) => byId.has(id)));
+  useEffect(() => {
+    laidRef.current = laidFor;
+  });
   const setLooks = async (sample: (l: Look[]) => Look[], send: () => Promise<Look[] | null>) => {
     if (demo) return setDemoLooks(sample);
     const got = await send();
     if (got) setLoad((l) => (l.state === "ready" ? { ...l, view: { ...l.view, looks: got } } : l));
     setNote(got ? null : "That didn't save. Try again.");
   };
+  const layOut = () => {
+    const ids = look.ids;
+    return setLooks((l) => [{ id: `sample${lookDay}`, items: ids, added: today, day: lookDay }, ...l.filter((x) => x.day !== lookDay)], () => saveLook(ids, lookDay));
+  };
+  const laid = laidFor(lookDay)?.items;
+  const isLaid = !!laid && laid.length === look.ids.length && laid.every((id) => look.ids.includes(id));
   const saved = {
-    looks,
+    looks: looks.filter((l) => !l.day),
     byId,
     src: srcOf,
     now: look.ids,
@@ -588,6 +619,15 @@ export function ClosetTab() {
         if (got.ok && got.item) put(got.item);
         else ok = false;
       }
+    }
+    setNote(ok ? null : "That didn't save. Try again.");
+  };
+  /** Into the wash, or back from it. */
+  const wash = async (ids: string[], on: boolean) => {
+    let ok = true;
+    for (const id of ids) {
+      const it = byId.get(id);
+      if (it && !!it.wash !== on) ok = (await patch(it, { wash: on })) && ok;
     }
     setNote(ok ? null : "That didn't save. Try again.");
   };
@@ -761,6 +801,8 @@ export function ClosetTab() {
     stopDeal();
     setOpen(null);
     setMenu(false);
+    setFind("");
+    if (v !== "today") setAhead(false);
     setView(v);
   };
   const say = (text: string, act?: ReactNode) => (
@@ -805,6 +847,8 @@ export function ClosetTab() {
     return got.ok;
   };
   const budget = load.state === "ready" ? load.view.budget : null;
+  const words = find.trim().toLowerCase().split(/\s+/);
+  const found = find.trim() ? items.filter((i) => words.every((w) => `${i.name} ${i.colors.join(" ")} ${CATEGORY_NAME[i.category]}`.toLowerCase().includes(w))).slice(0, 30) : [];
   const filming = film && (
     <ClosetFilm
       film={film}
@@ -822,7 +866,8 @@ export function ClosetTab() {
         onOccasion={(o) => (setSkip([]), setOccasion(o))}
         onAnother={() => deal(look.n + 1, false)}
         more={outfits.length > 1}
-        saved={saved}
+        {...{ saved, ahead, setAhead, layOut, isLaid, wash }}
+        laid={looks}
         wishes={load.state === "ready" ? load.view.wishes : null}
       />
       {filming}
@@ -868,6 +913,21 @@ export function ClosetTab() {
 
       {menu && (
         <nav className="cl-menu" aria-label="Closet views">
+          <input type="search" className="cl-find" value={find} placeholder="Search your clothes" aria-label="Search your clothes" enterKeyHint="search" onChange={(e) => setFind(e.target.value)} />
+          {find.trim() ? (
+            <ul className="cl-found">
+              {found.map((i) => (
+                <li key={i.id}>
+                  <button type="button" onClick={() => (go("rail"), setCat("all"), setOpen(i.id))}>
+                    <img src={srcOf(i)} alt="" />
+                    <Private>{i.name}</Private>
+                  </button>
+                </li>
+              ))}
+              {!found.length && <li className="cl-hint">Nothing by that name.</li>}
+            </ul>
+          ) : (
+          <>
           {VIEWS.map(([id, label], n) => (
             <button key={id} type="button" className="cl-go" style={{ "--n": n } as CSSProperties} aria-pressed={view === id && cat === "all"} onClick={() => (setCat("all"), go(id))}>
               {label}
@@ -880,6 +940,8 @@ export function ClosetTab() {
               </button>
             ))}
           </div>
+          </>
+          )}
         </nav>
       )}
       {!openItem && (
@@ -924,7 +986,7 @@ export function ClosetTab() {
             <p className="cl-line">
               {here.status === "cleaning"
                 ? "Making the cutout…"
-                : `${WARMTH[here.warmth]}, ${FORMAL[here.formality]!.toLowerCase()}${here.worn.includes(today) ? ", worn today" : ""}`}
+                : `${WARMTH[here.warmth]}, ${FORMAL[here.formality]!.toLowerCase()}${here.worn.includes(today) ? ", worn today" : ""}${here.wash ? ", in the wash" : ""}`}
             </p>
           )}
           <Index
@@ -969,6 +1031,8 @@ export function ClosetTab() {
             src={srcOf}
             today={today}
             onWear={wear}
+            onWash={wash}
+            laid={looks}
             onOpen={(id) => {
               go("rail");
               setCat("all");
@@ -990,14 +1054,17 @@ export function ClosetTab() {
               <>
                 <b>{Math.round(sky.high)}°</b>
                 <span>
-                  {sky.place}, {(sky.sky || "today").toLowerCase()}
+                  {ahead ? "Tomorrow" : sky.place}, {(sky.sky || "today").toLowerCase()}
                   <br />
-                  down to {Math.round(sky.low)}° tonight
+                  down to {Math.round(sky.low)}° {ahead ? "at night" : "tonight"}
                 </span>
               </>
             ) : (
               "The forecast didn't answer, so this is for a cool, dry day."
             )}
+            <button type="button" className="cl-day" onClick={() => (stopDeal(), setAhead(!ahead))}>
+              {ahead ? "Back to today" : "Tomorrow"}
+            </button>
           </p>
           <Chips
             all={OCCASIONS}
@@ -1016,10 +1083,10 @@ export function ClosetTab() {
             <button
               type="button"
               className="cl-btn is-pri"
-              disabled={!look.ids.length || wearing}
-              onClick={() => void wear(look.ids)}
+              disabled={!look.ids.length || (ahead ? isLaid : wearing)}
+              onClick={() => void (ahead ? layOut() : wear(look.ids))}
             >
-              {wearing ? "Wearing it today" : "Wear this"}
+              {ahead ? (isLaid ? "Laid out" : "Lay it out") : wearing ? "Wearing it today" : "Wear this"}
             </button>
             <button
               type="button"

@@ -496,8 +496,8 @@ export function Haven() {
   }, [roomId, open, gl]);
   // The sheet opens below the Desk's nav, whatever height the nav wraps to.
   const [top, setTop] = useState(60);
-  // The room bar (RoomBar.tsx) runs along the bottom; every page leaves it this much.
-  const bar = signedIn ? (phone ? BAR_H.phone : BAR_H.desk) : 0;
+  // The room bar (RoomBar.tsx) runs along the bottom, but on a phone; every page leaves it this much.
+  const bar = signedIn && !phone ? BAR_H : 0;
   const barH = useRef(bar);
   barH.current = bar;
   const [navH, setNavH] = useState(60);
@@ -593,7 +593,7 @@ export function Haven() {
   return (
     <Pictures.Provider value={gl === "on" && !phone ? addPicture : null}>
     <div className="hv fl-page" data-room="haven" data-open={open ? "" : undefined} data-cover={open && covers ? "" : undefined} data-explore={explore || undefined} style={{ ["--fl-accent" as string]: ACCENT, ["--hv-navh" as string]: `${navH}px`, ["--hv-bar" as string]: `${bar}px` }}>
-      {signedIn && <RoomBar phone={phone} at={openTab ?? (open ? null : "house")} onPick={(id) => setOpen(id === "house" ? null : { tab: id as SheetTab })} />}
+      {signedIn && !phone && <RoomBar at={openTab ?? (open ? null : "house")} onPick={(id) => setOpen(id === "house" ? null : { tab: id as SheetTab })} />}
       <section className="hv-stage fl-stage" aria-label="The house">
         <div className="hv-houseWrap">
           <div className="hv-house ph-scene" ref={houseHost} data-gl={gl} data-ph-live={explore || undefined} />

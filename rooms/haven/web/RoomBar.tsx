@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { SECTIONS } from "../sections.ts";
 import "./roomBar.css";
 
@@ -6,16 +6,14 @@ import "./roomBar.css";
  * The way from room to room (Nikita, 2026-12-23: "always have the navigation in the same place from room to room"): one
  * bar along the bottom, in the same spot over the house and over every room's page, the closet, the plants and the
  * package room included. Never under the Desk's own bar at the top: he won't have two menus stacked there. It keeps
- * clear of Skippy in the corner; on a phone it sits just over the Desk's tabs, and the room mic moves up over it. An
- * icon and the name on a computer. On a phone they didn't fit (Nikita, the same day), so it holds four rooms and
- * More, which opens the rest just above it. It takes the place of the tabs under the house's name and on each sheet.
+ * clear of Skippy in the corner. It takes the place of the tabs under the house's name and on each sheet.
+ *
+ * Not on a phone: the Desk's bar is the only one there (Nikita, the same day: "the double menu situation again"), and
+ * its Haven button opens every room (desk/TabFan.tsx).
  */
 
 /** Its height, which every page keeps clear at its foot (`--hv-bar`, HavenPage.tsx). */
-export const BAR_H = { desk: 88, phone: 68 } as const;
-
-/** The rooms a phone's bar shows itself; every other one is under More. */
-const PHONE_MAIN = ["house", "kitchen", "gym", "closet"];
+export const BAR_H = 88;
 
 /** Drawn on a 24-unit square in one stroke weight, so they read as a set. */
 const ICON: Record<string, ReactNode> = {
@@ -50,76 +48,16 @@ const Icon = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
-export function RoomBar({ at, phone, onPick }: { at: string | null; phone: boolean; onPick: (id: string) => void }) {
-  const [more, setMore] = useState(false);
-  const nav = useRef<HTMLElement>(null);
-  const moreBtn = useRef<HTMLButtonElement>(null);
-  const rest = phone ? SECTIONS.filter((s) => !PHONE_MAIN.includes(s.id)) : [];
-  const shown = phone ? SECTIONS.filter((s) => PHONE_MAIN.includes(s.id)) : SECTIONS;
-  const open = more && phone;
-
-  // A tap anywhere else, or Escape, puts More away; Escape does only that, and leaves the room's page open.
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!nav.current?.contains(e.target as Node)) setMore(false);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setMore(false);
-      moreBtn.current?.focus();
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [open]);
-
-  const room = (s: (typeof SECTIONS)[number]) => (
-    <button
-      key={s.id}
-      type="button"
-      className="hv-roomb"
-      aria-pressed={at === s.id}
-      title={s.label}
-      onClick={() => {
-        setMore(false);
-        onPick(s.id);
-      }}
-    >
-      <Icon>{ICON[s.id]}</Icon>
-      <span>{s.label}</span>
-    </button>
-  );
-
+export function RoomBar({ at, onPick }: { at: string | null; onPick: (id: string) => void }) {
   return (
-    <nav ref={nav} className="hv-rooms" aria-label="Haven rooms">
-      {open && (
-        <div id="hv-roomsMore" className="hv-roomsMore">
-          {rest.map(room)}
-        </div>
-      )}
+    <nav className="hv-rooms" aria-label="Haven rooms">
       <div className="hv-roomsIn">
-        {shown.map(room)}
-        {phone && (
-          <button
-            ref={moreBtn}
-            type="button"
-            className={`hv-roomb${rest.some((s) => s.id === at) ? " is-at" : ""}`}
-            aria-expanded={open}
-            aria-controls="hv-roomsMore"
-            aria-label="More rooms"
-            onClick={() => setMore((v) => !v)}
-          >
-            <Icon>
-              <path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z" />
-            </Icon>
-            <span>More</span>
+        {SECTIONS.map((s) => (
+          <button key={s.id} type="button" className="hv-roomb" aria-pressed={at === s.id} title={s.label} onClick={() => onPick(s.id)}>
+            <Icon>{ICON[s.id]}</Icon>
+            <span>{s.label}</span>
           </button>
-        )}
+        ))}
       </div>
     </nav>
   );

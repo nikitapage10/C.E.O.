@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useAround, useAroundSync } from "@ceo/desk/home/around.ts";
+import { QuickRow } from "@ceo/desk/quick/QuickRow.tsx";
 import { noteUse, pin, saveLayout, saveLearned, snooze, useHome, wake, type HomeData } from "./data.ts";
 import { pickUp } from "./drag.ts";
 import { Icon } from "./icons.tsx";
@@ -139,7 +140,7 @@ export function HomePage() {
       case "meal": return signedIn;
       case "gym": return !!gym && !trained && gym.week.done.length < gym.plan.sessions.length;
       case "pla": return !!plants;
-      case "home": return !!lights?.length;
+      case "home": return !phone && !!lights?.length; // a phone has them in its quick row
       default: break;
     }
     const id = k.slice(2);
@@ -181,6 +182,11 @@ export function HomePage() {
           </button>
         )}
       </Tide>
+      {phone && !edit && (
+        <div className="s12">
+          <QuickRow />
+        </div>
+      )}
       {edit && (
         <div className="edb s12 hm-gl">
           <b>Edit Home</b>

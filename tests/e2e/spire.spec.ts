@@ -84,7 +84,13 @@ const shot = async (page: Page, name: string, ms = 7_000) => {
   await page.screenshot({ path: `${SHOTS}/spire-${name}.png` });
 };
 const panel = (page: Page) => page.locator(".sp-panel");
-const ride = (page: Page, name: string) => page.locator(".sp-views").getByRole("button", { name, exact: true }).click();
+const ride = async (page: Page, name: string) => {
+  const desk = page.locator(".ph-bar");
+  if (!(await desk.count())) return page.locator(".sp-views").getByRole("button", { name, exact: true }).click();
+  // On a phone the Desk's own bar is the lift.
+  await desk.getByRole("button", { name: "Spire" }).click();
+  await page.getByRole("menu", { name: "Tabs" }).getByRole("menuitem", { name, exact: true }).click();
+};
 /** Anything to tap that is under 44 px either way. */
 const small = (page: Page) =>
   page.locator(".sp-hall :is(.sp-panel, .sp-views) :is(button, input, select, summary, a):visible").evaluateAll((all) => all.map((e) => ({ r: e.getBoundingClientRect(), t: `${e.className} ${e.textContent}` })).filter(({ r }) => Math.min(r.width, r.height) < 43.5).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));

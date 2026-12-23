@@ -84,9 +84,16 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the rig small, on the wall across from the cabinets: the projector under one straight arm with **no triangle**, a mirror at
   its end, and the Kinect below on a bracket that **does** have the triangle. **Nothing stands or shines on the
   island in the house, and it has four bar stools** (Nikita, 2026-12-23). The rig's place is worked out from the plan,
-  never stored, and so is the island's: `islandSize.ts` holds its size and the plan's scale (an inch is 2.7 units for the island's floor size only: the island is the yardstick, Nikita 2026-12-23), once,
+  never stored, and so is the island's: `islandSize.ts` holds its size once,
   for the house and the page. The Tide's picture, black and silver and drawn in code, is only on the page. `/haven/island` is a stand-in to touch and says so:
   it stays marked that way until the real countertop sends something. The page moves nothing at home.
+- **One scale, off the real floor plan** (Nikita, 2026-12-23): an inch is `RISE` (1.76) plan units everywhere, walls,
+  furniture and island alike; nothing gets a scale of its own. The stored plan is marked `measured`, so `furnish.ts` keeps its
+  rooms, doors, windows, balconies, fridge, range and sink exactly where they are; its older fixes (straightened,
+  grown or moved rooms) are only for a plan drawn by eye. The plan and its measurements stay in the private store.
+- **His walls are white** (Nikita, 2026-12-23): `WALL_WHITE` in `style.ts` for every 3D scene set in his home. In the
+  house the outside walls are white on their room side only (`plaster.ts`), so the near ones never hide a room; walls
+  between rooms stay glass.
 - **Each page has the machine to itself** (Nikita, 2026-12-23; `apps/desk/src/keptRooms.ts`): never mount, build or draw
   anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
   drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL
@@ -126,6 +133,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the 3D printer's wood-topped bench under the office windows. Keep them that way: no plan, address or photo of the home in the code. The windows follow the real hour. Myshka
   walks in, looks, paws a leaf now and then and naps (`catRounds`). Under the pointer a plant gets the light to itself, softly, never to full dark.
 - Every tale has a showpiece (`plantShows.ts`, effects in `plantSpectacle.ts`): Nikita found the first acts "a little too safe and simple" and likes them funny, so go big: a
+- His walls are white (Nikita, 2026-12-23): every 3D model of his rooms uses the one white, `WALL_WHITE`, 0xf4f2ee. Check the lights by day and night so it doesn't blow out, and keep names on a dark backing so they read.
   living sky, real light, things that land with weight, and one joke. Effects are shaders driven by the tale's time, so they stay cheap and hold on a pause.
 - A told tale is acted out around the pedestal (`plantActs.ts`, toys in `plantProps.ts`; Nikita, 2026-12-23): the room dims, the plant stays put, and there are
   no cuts or moving scenes. Everything is a function of the recording's own time, so pausing holds the scene. The cues that start each scene, the retimed pauses and

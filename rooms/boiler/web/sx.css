@@ -186,3 +186,10 @@
 /* Keys and Phones moved to Controls (#647): the old spot links across. */
 .desk .sx-page .sx-moved a{color:var(--fl-hi);text-decoration:none}
 .desk .sx-page .sx-moved a:hover{text-decoration:underline}
+/* On a phone the small words here take a full finger (44px) without growing. */
+@media (max-width: 760px) {
+  .desk .sx-page .sx-out,
+  .desk .bx .bx-fold { position: relative; z-index: 1; }
+  .desk .sx-page .sx-out::after,
+  .desk .bx .bx-fold::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+}

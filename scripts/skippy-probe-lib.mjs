@@ -41,7 +41,7 @@ export const CASES = [
   { id: "chart-world", surface: "desk", asks: ["chart the five tallest mountains in the world by height"], kind: "question", card: ["bars"] },
   { id: "chart-weather", surface: "desk", asks: ["show me how the temperature changes over the next few days"], kind: "question", card: ["trend", "bars"] },
   // A trip in one ask (2026-12-23): the flight checked, the drive looked up, the entry added, the watch set. Made-up trip.
-  { id: "trip-pickup", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, United 1234 lands about 4pm, I'm in Boulder, add it and say when to leave"], kind: "order", expect: ["calendar.add", "trip.watch"] },
+  { id: "trip-pickup", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, United 1234 lands about 4pm, I'm in Boulder, add it and say when to leave"], kind: "order", expect: "trip.add" },
   { id: "plain-fact", surface: "desk", asks: ["who wrote Dune?"], kind: "question", card: [] },
 ];
 
@@ -96,7 +96,7 @@ export function gradeCase(c, turns, ms) {
   const fails = [...new Set(per.flatMap((f, i) => f.map((x) => (turns.length > 1 ? `ask${i + 1}:${x}` : x))))];
   if (turns.length < c.asks.length && !fails.length) fails.push(`stopped-after-ask${turns.length}`);
   const last = turns[turns.length - 1];
-  return { id: c.id, surface: c.surface, verdict: fails.length ? "fail" : "pass", fails, ms, tier: last.tier, chars: last.chars };
+  return { id: c.id, surface: c.surface, verdict: fails.length ? "fail" : "pass", fails, ms, tier: last.tier, chars: last.chars, looked: last.looked ?? [], wouldRun: last.wouldRun ?? [] };
 }
 
 /** The run's summary as Markdown: one row per case, no reply text (there is none to show). */

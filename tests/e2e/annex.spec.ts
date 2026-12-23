@@ -97,3 +97,17 @@ test("without WebGL a picture stands in, with everything still in reach", async 
   await rail(page, "The Shelf").click();
   await expect(page.getByRole("complementary", { name: "The Shelf" })).toBeVisible();
 });
+
+test("on a phone the Desk's own bar opens the Annex's views, with no second bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await serve(page, true);
+  await page.goto("/annex?lite=on");
+  // The room is up and has handed its views over; before that the button opens Rooms.
+  await expect(page.locator(".ph-title")).toContainText("The house");
+  await page.locator(".ph-bar").getByRole("button", { name: "Annex" }).click();
+  const menu = page.getByRole("menu", { name: "Tabs" });
+  await expect(menu.getByRole("menuitem")).toContainText(["The house", "Job search", "Election night", "Nursery", "The Shelf", "Rooms"]);
+  await menu.getByRole("menuitem", { name: "The Shelf" }).click();
+  await expect(page.getByRole("complementary", { name: "The Shelf" })).toBeVisible();
+  await expect(page.locator(".an-rail")).toHaveCount(0);
+});

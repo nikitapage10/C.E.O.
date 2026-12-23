@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { HavenPlan, PlanItem, Seg } from "./data.ts";
 import { clearOfRig, realIsland, rigSpot } from "./islandPlan.ts";
-import { INCH, ISLAND_IN, WALL_TO_MIDDLE_IN } from "./islandSize.ts";
+import { ISLAND_IN, WALL_TO_MIDDLE_IN } from "./islandSize.ts";
+import { RISE } from "./style.ts";
 
 // A made-up kitchen: cabinets along the top wall, the island below them, a plain wall below that.
 const island: PlanItem = { k: "island", x: 200, y: 200, w: 200, h: 70 } as PlanItem;
@@ -52,12 +53,12 @@ describe("the island as it really is", () => {
   const stool = (x: number, y = 290): PlanItem => ({ k: "stool", x, y, w: 20, h: 20, round: true }) as PlanItem;
   const drawn = [island, range, stool(220), stool(290), stool(360)];
   const real = (items: PlanItem[], walls: Seg[] = [top, wall]) => realIsland(plan(items), () => walls).items;
-  const W = Math.round(ISLAND_IN.long * INCH), H = Math.round(ISLAND_IN.deep * INCH);
+  const W = Math.round(ISLAND_IN.long * RISE), H = Math.round(ISLAND_IN.deep * RISE);
 
   it("has its real size, its middle the measured way off the projector's wall", () => {
     const i = real(drawn).find((x) => x.k === "island")!;
     expect([i.w, i.h, i.x + i.w / 2]).toEqual([W, H, 300 + (W % 2) / 2]);
-    expect(Math.abs(400 - (i.y + i.h / 2) - WALL_TO_MIDDLE_IN * INCH)).toBeLessThanOrEqual(1);
+    expect(Math.abs(400 - (i.y + i.h / 2) - WALL_TO_MIDDLE_IN * RISE)).toBeLessThanOrEqual(1);
   });
 
   it("keeps the walkway: where moving would crowd the cabinets, its edge on their side stays put", () => {

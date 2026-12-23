@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useHide } from "@ceo/engine/web/hide.ts";
+import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
@@ -13,8 +14,9 @@ import "./workshop.css";
 
 /**
  * The Workshop (#1366): Nikita's 3D printing, in 3D in the office where his P2S stands (benchScene.ts). Five places in
- * it, the way a print goes: what to print, checking a model, the printer, the filament, the finished prints. The strip at the foot walks between them, or a tap on the thing itself; the words for the one in view stand
- * beside it. Checking a model needs no sign-in and keeps the file here; the rest is his passkey's.
+ * it, the way a print goes: what to print, checking a model, the printer, the filament, the finished prints. The strip at the foot walks
+ * between them, or a tap on the thing itself; the words for the one in view stand beside it. On a phone the Desk's own
+ * bar opens the five instead (roomViews.ts). Checking a model needs no sign-in and keeps the file here; the rest is his passkey's.
  */
 
 const STOPS: { id: Station; name: string }[] = [
@@ -24,6 +26,14 @@ const STOPS: { id: Station; name: string }[] = [
   { id: "filament", name: "Filament" },
   { id: "prints", name: "Prints" },
 ];
+/** Drawn on a 24-unit square, for the phone's bar. */
+const STOP_ICON: Record<Station, ReactNode> = {
+  queue: <path d="M5 7.5l1.5 1.5L9 6M5 15.5l1.5 1.5L9 14M12 8h7M12 16h7" />,
+  check: <path d="M12 4.5 18.5 8v7L12 18.5 5.5 15V8zM5.5 8l6.5 3.5L18.5 8M12 11.5v7" />,
+  printer: <path d="M5 5h14v14H5zM8 8h8M12 8v3M8 16h8M10 16v-2.5h4V16" />,
+  filament: <path d="M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 19.5h8" />,
+  prints: <path d="M4 18.5h16M6 18.5v-6h5v6M13 18.5V7h5v11.5" />,
+};
 const REREAD_MS = 60_000;
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const same = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/g, "") === b.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -89,10 +99,12 @@ export function Workshop() {
     setAt(s);
     setPick(null);
   }, []);
+  // A phone has one bar, the Desk's: its Workshop button opens the stops.
+  const phone = useRoomViews("workshop", STOPS.map((s) => ({ id: s.id, label: s.name, icon: STOP_ICON[s.id] })), at, (id) => go(id as Station));
   const insets = useCallback((): Insets => {
     const r = root.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect(), s = strip.current?.getBoundingClientRect();
-    if (!r || !p || !s) return { top: 0, right: 0, bottom: 0, left: 0 };
-    return p.width < r.width * 0.7 ? { top: 0, right: r.right - p.left, bottom: r.bottom - s.top, left: 0 } : { top: 0, right: 0, bottom: r.bottom - p.top, left: 0 };
+    if (!r || !p) return { top: 0, right: 0, bottom: 0, left: 0 };
+    return p.width < r.width * 0.7 ? { top: 0, right: r.right - p.left, bottom: s ? r.bottom - s.top : 0, left: 0 } : { top: 0, right: 0, bottom: r.bottom - p.top, left: 0 };
   }, []);
   useEffect(() => {
     let gone = false;
@@ -233,13 +245,15 @@ export function Workshop() {
           )}
           </div>
         </aside>
-        <nav className="ws-views" ref={strip} aria-label="Along the bench">
-          {STOPS.map((s) => (
-            <button key={s.id} type="button" aria-pressed={at === s.id} onClick={() => go(s.id)}>
-              {s.name}
-            </button>
-          ))}
-        </nav>
+        {!phone && (
+          <nav className="ws-views" ref={strip} aria-label="Along the bench">
+            {STOPS.map((s) => (
+              <button key={s.id} type="button" aria-pressed={at === s.id} onClick={() => go(s.id)}>
+                {s.name}
+              </button>
+            ))}
+          </nav>
+        )}
         {over && <p className="ws-dropHint">Drop it on the plate</p>}
       </div>
     </div>

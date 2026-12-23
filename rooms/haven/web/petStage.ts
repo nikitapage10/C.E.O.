@@ -289,7 +289,7 @@ export class PetStage {
     sign.generateMipmaps = true;
     sign.minFilter = THREE.LinearMipmapLinearFilter;
     sign.anisotropy = 4;
-    const brass = this.keep(new THREE.MeshStandardMaterial({ color: 0xc98f3c, metalness: 0.8, roughness: 0.34, alphaMap: sign, alphaTest: 0.5, alphaToCoverage: true, envMapIntensity: 1.6, emissive: 0xf0b45e }));
+    const brass = this.keep(new THREE.MeshStandardMaterial({ color: 0xc98f3c, metalness: 0.8, roughness: 0.34, alphaMap: sign, alphaTest: 0.4, alphaToCoverage: true, envMapIntensity: 1.6, emissive: 0xf0b45e }));
     const halo = this.keep(new THREE.MeshBasicMaterial({ color: 0x3a2008, alphaMap: glow, transparent: true, depthWrite: false }));
     const small = this.keep(drawn(1024, 96, () => undefined, false));
     small.generateMipmaps = true;
@@ -357,9 +357,16 @@ export class PetStage {
       c.textBaseline = "alphabetic";
       let size = 300;
       c.font = `600 ${size}px ${FONT}`;
-      size = Math.min(size, (size * 900) / Math.max(1, c.measureText(q.big).width));
+      size = Math.min(size, (size * 880) / Math.max(1, c.measureText(q.big).width));
       c.font = `600 ${size}px ${FONT}`;
-      if (q.big) c.fillText(q.big, 512, 450);
+      if (q.big) {
+        c.fillText(q.big, 512, 450);
+        // This face's thin strokes are too thin to stand as metal.
+        c.strokeStyle = "#fff";
+        c.lineWidth = 8;
+        c.lineJoin = "round";
+        c.strokeText(q.big, 512, 450);
+      }
       const over = (r.line.alphaMap!.image as HTMLCanvasElement).getContext("2d")!;
       over.fillStyle = "#000";
       over.fillRect(0, 0, 1024, 96);

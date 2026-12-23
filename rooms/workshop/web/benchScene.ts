@@ -308,8 +308,8 @@ export class BenchScene {
   private lamps() {
     const s = this.scene, day = this.walls.day;
     s.environmentIntensity = 0.17 + 0.2 * day;
-    this.key.color.set(day > 0.5 ? 0xfff1dc : 0xffdcb4);
-    this.key.intensity = 820 + 300 * day;
+    this.key.color.set(day > 0.5 ? 0xfff4e4 : 0xffe4c4);
+    this.key.intensity = 720 + 330 * day;
     this.sun.color.set(day > 0.5 ? 0xfff0da : 0x8fa8e0);
     this.sun.intensity = 250 + 1300 * day;
     this.sun.position.copy(there(-1.5, 3, -2.4));
@@ -577,14 +577,14 @@ export class BenchScene {
     });
   }
 
-  /** The finished prints: a picture each on the closet wall, the filament's colours along its foot. */
+  /** The finished prints: a framed picture each on the closet wall, the filament's colours along its foot. */
   private wall(f: BenchFacts, group: THREE.Group, off: (() => void)[]) {
     const r = rand(71);
     f.prints.slice(0, 8).forEach((p, i) => {
       const g = new THREE.Group();
-      g.position.set(CLOSET - 0.03, i < 4 ? 4.75 : 2.7, 2.9 + (i % 4) * 1.62);
+      g.position.set(CLOSET - 0.04, i < 4 ? 4.75 : 2.7, 2.9 + (i % 4) * 1.62);
       g.rotation.set(0, -Math.PI / 2, (r() - 0.5) * 0.05, "YXZ");
-      const paper = new THREE.BoxGeometry(1.42, 1.72, 0.012), pm = new THREE.MeshStandardMaterial({ color: 0xf0eadc, roughness: 0.7 });
+      const paper = new THREE.BoxGeometry(1.42, 1.72, 0.06), pm = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.5 });
       const sheet = new THREE.Mesh(paper, pm);
       const [c, x] = canvas(256, 24), cols = p.colors.length ? p.colors : ["#8a8f98"];
       cols.forEach((q, n) => {
@@ -595,14 +595,14 @@ export class BenchScene {
       ct.colorSpace = THREE.SRGBColorSpace;
       const sg = new THREE.PlaneGeometry(1.26, 0.12), cm = new THREE.MeshStandardMaterial({ map: ct, roughness: 0.6 });
       const strip = new THREE.Mesh(sg, cm);
-      strip.position.set(0, -0.69, 0.008);
+      strip.position.set(0, -0.69, 0.034);
       const face = new THREE.PlaneGeometry(1.26, 1.26), [bc, bx] = canvas(256, 256);
-      pencil(bx, p.id, 0, 0, 256, 256, "#2a2723", "#b89d68");
+      pencil(bx, p.id, 0, 0, 256, 256, "#e8e2d4", "#8c7a5b");
       const blank = new THREE.CanvasTexture(bc);
       blank.colorSpace = THREE.SRGBColorSpace;
       const fm = new THREE.MeshStandardMaterial({ map: blank, roughness: 0.6, color: p.failed ? 0x8d6a62 : 0xffffff });
       const front = new THREE.Mesh(face, fm);
-      front.position.set(0, 0.13, 0.008);
+      front.position.set(0, 0.13, 0.034);
       if (p.cover && !f.hide) this.picture(p.cover, (t) => { fm.map = t; fm.needsUpdate = true; });
       sheet.castShadow = true;
       for (const m of [sheet, strip, front]) m.receiveShadow = true;

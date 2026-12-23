@@ -215,6 +215,18 @@
   color: #0b0c10;
   background: var(--wv-hot);
 }
+/* The page you're on has more under its button: a small mark says so. */
+.desk .ph-slot[aria-current="page"][aria-haspopup="menu"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: calc(50% + 17px);
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid var(--rc);
+  border-left: 1.5px solid var(--rc);
+  transform: rotate(45deg);
+}
 /* Skippy, raised in the middle. */
 .desk .ph-ask {
   color: var(--ice, #8fd8ff);
@@ -326,105 +338,52 @@
   width: 16px;
   height: 16px;
 }
-.desk .ph-sheet > .qk-row {
-  margin: 2px 0 14px;
-}
-.desk .ph-secs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-  margin: 2px 0 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--wv-line);
-}
-.desk .ph-secs a {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  min-height: 56px;
-  padding: 8px 12px;
-  border: 1px solid var(--wv-line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.015);
-  color: var(--wv-soft, var(--wv-ink));
-  font-size: 15px;
-  line-height: 1.2;
-}
-.desk .ph-secs a small {
-  overflow: hidden;
-  font-size: 11.5px;
-  color: var(--wv-mute);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.desk .ph-secs a[aria-current="page"] {
-  border-color: color-mix(in srgb, var(--rc) 55%, transparent);
-  background: color-mix(in srgb, var(--rc) 9%, transparent);
-  color: var(--wv-ink);
-}
+/* Five to a row, the last row centred: all thirteen in sight on the smallest phone. */
 .desk .ph-rooms {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 0;
+  padding: 4px 0 8px;
 }
 .desk .ph-rooms a {
   display: flex;
+  flex: 0 0 20%;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
-  min-height: 92px;
-  padding: 12px 6px 10px;
-  border: 1px solid var(--wv-line);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.015);
+  padding: 6px 0;
   color: var(--wv-soft, var(--wv-ink));
   text-align: center;
 }
+.desk .ph-rooms i {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid color-mix(in srgb, var(--rc) 30%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rc) 13%, #14161b), #0b0c10 74%);
+}
 .desk .ph-rooms .ph-sigil {
-  width: 30px;
-  height: 30px;
-  opacity: 0.85;
+  width: 28px;
+  height: 28px;
+  opacity: 1;
 }
 .desk .ph-rooms span {
-  font-family: var(--wv-serif);
-  font-size: 17px;
-  line-height: 1.05;
+  font: 500 12px/1.2 var(--wv-sans);
+  white-space: nowrap;
 }
-.desk .ph-rooms small {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  font-size: 10.5px;
-  line-height: 1.3;
-  color: var(--wv-mute);
+.desk .ph-rooms a:active i {
+  transform: scale(0.94);
 }
 .desk .ph-rooms a[aria-current="page"] {
-  border-color: color-mix(in srgb, var(--rc) 55%, transparent);
-  background: color-mix(in srgb, var(--rc) 8%, transparent);
   color: var(--wv-ink);
 }
-.desk .ph-rooms a[aria-current="page"] .ph-sigil {
-  opacity: 1;
-  filter: drop-shadow(0 0 6px var(--rc));
-}
-.desk .ph-lat {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  margin-top: 12px;
-  border: 1px solid var(--wv-hot-line, var(--wv-line2));
-  border-radius: 12px;
-  color: var(--wv-hot);
-  font-size: 14px;
-}
-.desk .ph-lat svg {
-  width: 14px;
-  height: 14px;
+.desk .ph-rooms a[aria-current="page"] i {
+  border-color: var(--rc);
+  box-shadow: 0 0 16px -3px var(--rc);
 }
 @keyframes ph-rise {
   from {
@@ -493,7 +452,21 @@
   animation: ph-fan-icon 0.26s cubic-bezier(0.22, 0.61, 0.24, 1) backwards;
   animation-delay: calc(var(--i) * 30ms);
 }
+.desk .ph-fan b {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--wv-hot);
+  color: #0b0c10;
+  font: 600 11px/18px var(--wv-sans);
+  text-align: center;
+}
 .desk .ph-fan i {
+  position: relative;
   display: grid;
   place-items: center;
   width: 46px;

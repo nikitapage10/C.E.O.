@@ -7,7 +7,7 @@ import { warmQuick } from "./QuickSheet.tsx";
 import "./quick.css";
 
 /**
- * The quick views as a row of tiles, on the phone's Home and at the top of its menu: what waits in each, and one tap to
+ * The quick views as a row of tiles, at the top of the phone's Home: what waits in each, and one tap to
  * it. Groceries goes to Home's lists and Cuts to the Studio, which on a phone are as quick. A tile with something waiting is lit, and the four keep their
  * places, so a thumb learns them.
  */
@@ -19,7 +19,7 @@ const TILES: { id: TileId; to?: string; t: string; say: (n: number) => string; i
   { id: "review", to: "/studio", t: "Cuts", say: (n) => (n ? `${n} ready` : "None"), icon: <path d="M8 3.8h8a1.6 1.6 0 0 1 1.6 1.6v13.2a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6V5.4A1.6 1.6 0 0 1 8 3.8zM10.4 9l4.4 3-4.4 3z" /> },
 ];
 
-export function QuickRow({ onPick }: { onPick?: () => void }) {
+export function QuickRow() {
   const signedIn = useDeskAuth((s) => s.auth.status) === "in";
   const n = useQuickCounts((s) => s.n);
   const open = useQuick();
@@ -58,10 +58,7 @@ export function QuickRow({ onPick }: { onPick?: () => void }) {
             className="qk-tile"
             data-on={on}
             aria-haspopup="dialog"
-            onClick={() => {
-              onPick?.();
-              openQuick(id);
-            }}
+            onClick={() => openQuick(id)}
           >
             {face}
           </button>
@@ -74,7 +71,6 @@ export function QuickRow({ onPick }: { onPick?: () => void }) {
             onClick={(e) => {
               if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
-              onPick?.();
               navigateTo(t.to!);
             }}
           >

@@ -11,7 +11,7 @@ import { SKIPPY_CALL_PORTRAIT } from "./SkippyAvatar.tsx";
 import { SkippyLine, TalkUsage } from "./SkippyLine.tsx";
 import { texting } from "./rooms.ts";
 import { useTalk } from "./talk.ts";
-import { submindOf } from "../../../../packages/simulator/src/subminds.ts";
+import { DESK_SUBMINDS, submindOf } from "../../../../packages/simulator/src/subminds.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { spokenShare } from "../hologram/captions.ts";
 import { useHolo } from "../hologram/signal.ts";
@@ -176,7 +176,8 @@ const MemoryPanel = lazy(() => import("./MemoryPanel.tsx"));
 /** Call history (#1160), its own download: opened from the header's clock. */
 const HistoryPanel = lazy(() => import("./HistoryPanel.tsx"));
 
-const voiceOf = (room: string) => submindOf(room as Parameters<typeof submindOf>[0]);
+/** The submind of a room, the Haven's Steward included (it is a Desk submind, not one of the simulator's). */
+const voiceOf = (room: string) => DESK_SUBMINDS.find((m) => m.room === room) ?? submindOf(room as Parameters<typeof submindOf>[0]);
 
 const setSlot = (slot: HTMLDivElement | null) => useHolo.setState({ slot });
 

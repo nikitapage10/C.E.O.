@@ -279,6 +279,8 @@ export async function askSkippy(message: string, history: { who: Turn["who"]; te
 
 /* ── The conversation, shared by the avatar, the compact box on Today and the dialogue ── */
 
+/** The rooms whose submind can chime in on an answer; the Kernel and "none" are Skippy himself. */
+const CHIME_ROOMS: ReadonlySet<string> = new Set(["green", "exchange", "boiler", "foundry", "relay", "haven", "studio"]);
 const VOICE_KEY = "ceo.skippy.voice";
 
 function readVoice(): boolean {
@@ -357,6 +359,8 @@ export const useSkippy = create<SkippyStore>((set, get) => {
           id: nextId++,
           who: "skippy",
           text: got.reply,
+          // A submind chimed in (2026-12-23): the room the answer is about names whose manner it is in; Skippy's own carry nothing.
+          ...(CHIME_ROOMS.has(got.room ?? "") && !got.needs && { voice: got.room }),
           actions: got.actions.filter((a) => a.kind !== "text"),
           ...(compose && { compose }),
           ...(got.looked.length && { looked: got.looked }),

@@ -172,7 +172,7 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
           </header>}
           <main>
             {page === "shop" ? (
-              <Shop f={f} meals={meals} items={items} today={today} onTick={onTick} onLook={(meal, from) => look({ meal }, from)} kingSoopers={kingSoopers} />
+              <Shop f={f} meals={meals} items={items} today={today} onTick={onTick} onReread={onReread} onLook={(meal, from) => look({ meal }, from)} kingSoopers={kingSoopers} />
             ) : phone ? (
               <PhoneKitchen key={w.start} f={f} meals={meals} today={today} title={today >= 0 && today < 7 ? "Tonight" : k === 1 ? "Next week" : span(w.start)} weeks={pager} buy={buy} foot={foot} hold={hold?.meal ?? null} onHeld={() => setHold(null)} onOpen={look} />
             ) : (

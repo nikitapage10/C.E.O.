@@ -91,8 +91,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   lamp-lit niches trimmed in brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
   at his real speed: never slid, never turned on the spot. His walk, run and washing are real cat
-  clips played exactly as baked (`myshkaPose.ts`): Nikita liked the October ones best. A "head up, chest in" correction on top of them pushed his
-  chest out, and a walk worked out from scratch was worse (2026-12-23). Show him a clip before any other walk goes live. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
+  clips played exactly as baked (`myshkaPose.ts`); the walk is the one Nikita picked from a clip, "Cat named Maggie", on legs re-rigged to bend at a cat's own
+  joints (2026-12-23). A "head up, chest in" correction on top of the clips once pushed his chest out, and a walk worked out from scratch was worse. Show him a
+  clip before any other walk goes live. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
   pet machines are black (his word, 2026-12-23). A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".

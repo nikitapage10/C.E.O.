@@ -11,6 +11,9 @@
  * files, collects the baked tracks and writes them into the GLB as glTF animations. Run import-meshy.mjs on
  * the output to compress it. The clip's travel per cycle, in model units, is written to each animation's extras
  * as `stride`, for the runtime to match the walk to the cat's real speed.
+ *
+ * The shipped Myshka.glb went one step further after this: its leg weights are repainted and its Walk is solved leg by
+ * leg (docs/HOME-DEVICES.md, "His legs"). Running this over it replaces that walk, so keep the old file.
  */
 import { Accessor, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";

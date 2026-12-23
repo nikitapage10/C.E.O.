@@ -933,6 +933,11 @@ stand, slower in the bends. The rig is always given the speed he is really doing
 `catRounds.ts` (pure, tested) is what he does with himself: sits, washes, naps and stretches, now and then a dash. What really happens comes
 first: he goes to the bowl that was filled, the fountain that was drunk from or the Litter-Robot while it turns. Tapped, he comes to the front and looks up.
 
+His legs (2026-12-23): Meshy's rig put the elbow at the front of the foreleg and spread each paw over three bones, so joints folded like tubes. The skin weights
+were repainted: each leg bends at the elbow at its back, the wrist, the knee and the hock, and a paw is one solid piece. His walk moves those joints by turning
+*and* placing the leg bones, so its position tracks must stay. When he sits or washes, a paw near the floor is levelled onto it. `scripts/retarget-cat.mjs` alone
+would undo this: it writes clips but knows nothing of the leg fix.
+
 ## The Hall page
 
 `/haven/hall` is the apartment as an architect would model it, from the private plan, in the last light of the day: its own floors,

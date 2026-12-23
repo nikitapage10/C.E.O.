@@ -41,6 +41,15 @@
  *   POST /api/haven { action: "gym-unlog", id }          passkey session: take a logged session back.
  *   POST /api/haven { action: "gym-edit", edit }         passkey session: change the plan through `editGymPlan` (set,
  *                                                        put-session, remove-session, reset).
+ *   GET  /api/haven?view=plants          passkey session: the plants, their dates and days between fills (#1352,
+ *                                        api/_haven/plants.ts) → { plants }. Nothing of them is public.
+ *   POST /api/haven { action: "plant-fill", plants, day? }   passkey session: these pots filled now, or on a day
+ *                                                        ("2026-01-31") → { id, plants }; `id` is for Undo.
+ *   POST /api/haven { action: "plant-wait", plants }     passkey session: still damp, ask again in three days.
+ *   POST /api/haven { action: "plant-undo", id }         passkey session: take that fill or wait back.
+ *   POST /api/haven { action: "plant-every", plant, every }   passkey session: the days between fills.
+ *   PUT  /api/haven { plants: { <id>: day } }            the feed key alone, no query: first fill dates, only where a
+ *                                                        plant has none → counts, never a date.
  *   GET  /api/haven?view=phones          passkey session: the phones (label, added, last used, revoked) and the
  *                                        greeting clips' state. Never a key or a hash.
  *   POST /api/haven { action: "tick", id, done }         passkey session: tick an item off, or back on. Each list
@@ -61,6 +70,7 @@ import { pickBlob, type BlobBackend } from "../_blob.js";
 import { deskKeyFor } from "../_desk/keys.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
+import { roomKeyOf } from "../_site/roomkeys.js";
 import { phoneAnswer, type PhoneTurn } from "../skippy.js";
 import { elevenFromEnv, pickStoryStore } from "../_world/story.js";
 import { audioIdOf, greetClip, greetState, makeGreetings, speakForPhone, takeAudio, type VoiceDeps } from "./audio.js";
@@ -70,6 +80,7 @@ import { PhoneConvo, type ConvoTurn } from "./convo.js";
 import { privateParts } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
 import { mealCountsOf } from "./meals.js";
+import { fillPlants, plantView, seedPlants, setPlantEvery, syncPlants, undoPlants, waitPlants } from "./plants.js";
 import { PhoneKeys, KEY_SHAPE } from "./phones.js";
 import { phoneKeyOf } from "./links.js";
 import { PhoneTodos, type TodoSink } from "./todos.js";
@@ -250,13 +261,18 @@ export async function havenGet(request: Request, deps: HavenDeps): Promise<Respo
     ]);
     return json({ kitchen, todos, gym, meals, lists, ready: true });
   }
-  if (view !== "list" && view !== "lists" && view !== "phones" && view !== "gym") return json({ error: "bad-request" }, 400);
+  if (view !== "list" && view !== "lists" && view !== "phones" && view !== "gym" && view !== "plants") return json({ error: "bad-request" }, 400);
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
   if (!deps.blob) return withCookie(json({ error: "not-set-up" }, 503), signed);
   if (view === "list") return withCookie(json({ items: await new KitchenList(deps.blob).items(now) }), signed);
   if (view === "lists") return withCookie(json({ lists: await allLists(deps.blob, now) }), signed);
   if (view === "gym") return withCookie(json(await gymView(deps.blob, now)), signed);
+  if (view === "plants") {
+    // A reminder ticked off on Today counts here first (#1352); a slow or failing Today never hides the plants.
+    await syncPlants(deps.blob, now).catch(() => deps.log("haven: the plants' reminders didn't sync"));
+    return withCookie(json(await plantView(deps.blob)), signed);
+  }
   const phones = new PhoneKeys(deps.blob, await deps.pepper());
   const [list, greet] = await Promise.all([phones.list(), greetState(deps.blob).catch(() => ({ made: null, clips: 0 }))]);
   return withCookie(json({ phones: list, greetings: greet, voice: Boolean(deps.voice?.eleven) }), signed);
@@ -338,6 +354,17 @@ export async function havenPost(request: Request, deps: HavenDeps): Promise<Resp
     deps.log(`haven: the gym plan was changed (${edit.op}, ${got.plan.sessions.length} sessions)`);
     return reply({ ok: true, view: await gymView(deps.blob, now) });
   }
+  if (typeof body.action === "string" && body.action.startsWith("plant-")) {
+    const got =
+      body.action === "plant-fill" ? await fillPlants(deps.blob, body.plants, "desk", now, body.day)
+      : body.action === "plant-wait" ? await waitPlants(deps.blob, body.plants, now)
+      : body.action === "plant-undo" ? await undoPlants(deps.blob, body.id)
+      : body.action === "plant-every" ? await setPlantEvery(deps.blob, body.plant, body.every)
+      : ({ ok: false, error: "bad-request" } as const);
+    if (!got.ok) return reply({ error: got.error }, got.error === "not-found" ? 404 : 400);
+    await syncPlants(deps.blob, now, { reopen: body.action === "plant-undo" }).catch(() => deps.log("haven: the plants' reminders didn't sync"));
+    return reply({ ok: true, id: got.id, ...(await plantView(deps.blob)) });
+  }
   const phones = new PhoneKeys(deps.blob, await deps.pepper());
   if (body.action === "add-phone") {
     const made = await phones.add(body.label, now);
@@ -362,12 +389,42 @@ export async function havenPost(request: Request, deps: HavenDeps): Promise<Resp
   return reply({ error: "bad-request" }, 400);
 }
 
+/** PUT /api/haven: the feed key alone, the plants' first dates (#1352). Counts back, never a date. */
+export async function havenPut(request: Request, deps: HavenDeps, env: Env = process.env): Promise<Response> {
+  if (roomKeyOf(request, env) !== "feed") return unauthorized();
+  if (new URL(request.url).search !== "") return json({ error: "bad-request" }, 400);
+  if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "bad-request" }, 415);
+  if (!deps.blob) return json({ error: "not-set-up" }, 503);
+  const raw = await request.text().catch(() => "");
+  if (raw.length > BODY_MAX) return json({ error: "too-big" }, 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: "bad-request" }, 400);
+  }
+  if (!body || typeof body !== "object" || Object.keys(body).some((k) => k !== "plants")) return json({ error: "bad-request" }, 400);
+  const got = await seedPlants(deps.blob, (body as { plants?: unknown }).plants, deps.desk.now);
+  if (!got) return json({ error: "bad-request" }, 400);
+  await syncPlants(deps.blob, deps.desk.now).catch(() => deps.log("haven: the plants' reminders didn't sync"));
+  deps.log(`haven: first plant dates were loaded with the feed key (${got.added} added, ${got.kept} kept)`);
+  return json({ ok: true, ...got });
+}
+
 /** GET /api/hey-skippy: a greeting clip. */
 export async function greeting(_request: Request, deps: HavenDeps): Promise<Response> {
   if (!deps.blob) return json({ error: "not-found" }, 404);
   const bytes = await greetClip(deps.blob, deps.random()).catch(() => null);
   if (!bytes) return json({ error: "not-found" }, 404);
   return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store", "Content-Length": String(bytes.length) } });
+}
+
+/** The five-minute beat (azure/src/index.ts, haven_tasks): the plants' reminders kept in step with Today (#1352). */
+export async function runPlantsTick(env: Env = process.env): Promise<"ok" | "off"> {
+  const blob = pickBlob(env);
+  if (!blob) return "off";
+  await syncPlants(blob, Date.now());
+  return "ok";
 }
 
 /* ── The handlers Azure registers ── */
@@ -379,5 +436,6 @@ export const captureRoute = {
 export const havenRoute = {
   GET: (request: Request) => havenGet(request, liveDeps()),
   POST: (request: Request) => havenPost(request, liveDeps()),
+  PUT: (request: Request) => havenPut(request, liveDeps()),
 };
 export const greetRoute = { GET: (request: Request) => greeting(request, liveDeps()) };

@@ -39,6 +39,16 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           return (await allLists(blob, Date.now())).map((l) => ({ name: l.name, items: l.items.filter((i) => !i.done).map((i) => i.name) }));
         }
       : null,
+    plants: blob
+      ? {
+          read: async () => {
+            const { plantView, plantWords, syncPlants } = await import("../../_haven/plants.js");
+            await syncPlants(blob, Date.now()).catch(() => undefined);
+            return plantWords(await plantView(blob), Date.now());
+          },
+          fill: async (which) => (await import("../../_haven/plants.js")).fillByWord(blob, which, Date.now()),
+        }
+      : null,
     buyAdd: blob
       ? async (items) => {
           const { listOf } = await import("../../_haven/list.js");

@@ -37,6 +37,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   One look at every size, a fashion house's: white, Bodoni names, light Jost, hairlines, no tiles or rounded buttons,
   slow motion. The phone is a closet (the 3D rail; a new view moves the same garments). From 900 px up it is a shop,
   with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.
+- **The plants** (`/haven/plants`, #1352): the cabinet and the office pair in 3D, drawn in code. Nothing measures a pot, so
+  a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
+  none. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
+  (Nikita, 2026-12-23): its tank level can't be read, so don't promise it.
 - **Mobile first:** design every Haven change for the phone too.
 
 ## Where things live
@@ -45,6 +49,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   tagging, cutouts), `rooms/haven/web/closetScene.ts` (the 3D stage), `closetMotion.ts` (springs and rail layout),
   `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
   Class names there start `cl-`, which `desk.css` also uses, so check for a clash before adding one.
+- Plants: `api/_haven/plantShape.ts` (which plants, their dates and estimates, shared with the browser), `plants.ts` (the
+  log, and `syncPlants`, which keeps Today's to-dos in step), `rooms/haven/web/plantScene.ts` (the 3D), `PlantsTab.tsx`.
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
 

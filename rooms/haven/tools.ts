@@ -28,6 +28,25 @@ export const TOOLS: readonly RoomTool[] = [
     input: { type: "object", properties: { list: { type: "string" } }, required: [], additionalProperties: false },
     effect: "read",
   },
+  // The plant cabinet and the office pair (#1352): their water routine, by the calendar.
+  {
+    name: "plants_read",
+    room: "haven",
+    title: "Read the plants",
+    description:
+      "Nikita's plants: when each was last filled, when it's next due and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "plants_fill",
+    room: "haven",
+    title: "Log watering the plants",
+    description:
+      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\"). which: cabinet (its three plants), office (its two), one plant by id, or humidifier. Never for a plan to do it later.",
+    input: { type: "object", properties: { which: { type: "string", enum: ["cabinet", "office", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] } }, required: ["which"], additionalProperties: false },
+    effect: "write",
+  },
   {
     name: "meals_week",
     room: "haven",

@@ -858,3 +858,19 @@ capped.
   instead of being read again (the Nest's set point and mode; Google SDM rate-limits reads per user), and a read that
   fails in passing (429, a 5xx, a timeout) keeps the vendor's last good reading, marked stale, for up to 10 minutes
   before it reads "down" (#681). A refused login is down at once.
+
+## The plants (#1352)
+
+`/haven/plants` keeps the water routine for the plant cabinet, the office plants and the cabinet's humidifier. There is no
+device behind it: the pots have no sensor, and the humidifier (an AC Infinity CLOUDFORGE) has no Wi-Fi of its own and never
+reports its tank, so every level is counted from the last fill.
+
+- **Store.** `haven/plants.json`: the days between fills and a log of fills and "still damp"s. Dates and levels are worked
+  out from the log (`api/_haven/plantShape.ts`), so Undo only removes an entry. Days are Mountain time, due at 9 AM.
+- **Routes.** `GET /api/haven?view=plants`; `POST /api/haven` with `plant-fill`, `plant-wait` (asks again in three days),
+  `plant-undo` and `plant-every`, passkey only. `PUT /api/haven { plants: { <id>: day } }` with the feed key adds a first
+  date where there is none.
+- **Reminders.** `syncPlants` (`api/_haven/plants.ts`) keeps one to-do a group on Today, hidden until its morning, when the
+  hourly ping has it. Ticking it off logs the fill two minutes later at the soonest, so Today's Undo still works; the
+  five-minute `haven_tasks` timer, the page and every change run the sync.
+- **Skippy.** `plants_read` and `plants_fill`.

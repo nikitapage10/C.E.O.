@@ -17,7 +17,8 @@
  *                        saved so the Builder can load it with no tap; GET of it stays passkey-only, neither key
  *                        reads it), PUT /api/haven-photos, one meal photo into the Kitchen's library (#687, the
  *                        same way: an id and a byte count back, passkey-only reads), and PUT /api/haven-meals, the
- *                        meal planner's seed (#678: counts back, passkey-only reads), and POST /api/skippy-memory,
+ *                        meal planner's seed (#678: counts back, passkey-only reads), PUT /api/haven, the plants'
+ *                        first dates (#1352: only where there are none, counts back), and POST /api/skippy-memory,
  *                        a core card, fact or page into Skippy's memory (#1124: the handler refuses forget, GET stays
  *                        passkey-only), and POST /api/studio-audio, Skippy's voice, music or a sound effect from
  *                        ElevenLabs for the Studio's render line (#311, api/_studio/audio.ts: a daily cap, and it
@@ -220,12 +221,14 @@ export const HAVEN_PLAN_PATH = "/api/haven-plan";
 export const HAVEN_PHOTOS_PATH = "/api/haven-photos";
 /** The Kitchen's meal planner (#678, api/_haven/meals.ts): the feed key may PUT a seed; only a passkey session reads it. */
 export const HAVEN_MEALS_PATH = "/api/haven-meals";
+/** The Haven itself (#1352, api/_haven/plants.ts): the feed key may PUT the plants' first dates, where there are none. */
+export const HAVEN_PATH = "/api/haven";
 /** The paths the feed key may PUT to, with no query. */
-const FEED_PUTS: readonly string[] = [KERNEL_BRIEF_PATH, HAVEN_PLAN_PATH, HAVEN_PHOTOS_PATH, HAVEN_MEALS_PATH, STUDIO_DESK_PATH, STUDIO_KIT_PATH];
+const FEED_PUTS: readonly string[] = [KERNEL_BRIEF_PATH, HAVEN_PATH, HAVEN_PLAN_PATH, HAVEN_PHOTOS_PATH, HAVEN_MEALS_PATH, STUDIO_DESK_PATH, STUDIO_KIT_PATH];
 
 /**
  * Whether a request is one of the writes the feed key opens: POST /api/room-feed, /api/setup-asks or /api/skippy-memory, PUT
- * /api/kernel-brief, /api/haven-plan, /api/haven-photos (#687), /api/haven-meals (#678) or /api/studio-desk (#1227), or POST /api/kernel-agent (#501), with no query.
+ * /api/kernel-brief, /api/haven-plan, /api/haven-photos (#687), /api/haven-meals (#678), /api/haven (#1352) or /api/studio-desk (#1227), or POST /api/kernel-agent (#501), with no query.
  */
 export function isFeedWrite(request: Request): boolean {
   const url = new URL(request.url);

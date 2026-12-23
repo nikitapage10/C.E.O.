@@ -57,6 +57,8 @@ export interface ToolHost {
   kitchenAdd: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
   /** Every list's open items (#1131, api/_haven/list.ts allLists); absent or null where there's no private store. */
   lists?: (() => Promise<{ name: string; items: string[] }[]>) | null;
+  /** The plants (#1352, api/_haven/plants.ts): their dates in words, and a fill logged; absent or null with no store. */
+  plants?: { read: () => Promise<string>; fill: (which: string) => Promise<string | null> } | null;
   /** The Things to buy list (#735, api/_haven/list.ts); absent or null where there's no private store. */
   buyAdd?: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
   /** The Kitchen's meal planner (#678, api/_haven/meals.ts): the same store and edits as the Kitchen's buttons. */
@@ -594,6 +596,14 @@ const EXECUTORS: Record<string, Executor> = {
       const picked = want ? all.filter((l) => l.name.toLowerCase().includes(want) || (want.includes("grocer") || want.includes("shopping") || want.includes("kitchen") ? /kitchen|grocer/i.test(l.name) : false)) : all;
       const lines = (picked.length ? picked : all).map((l) => (l.items.length ? `${l.name} (${l.items.length}): ${l.items.slice(0, 40).join(", ")}` : `${l.name}: empty`));
       return { ok: true, text: lines.join("\n") || "There are no lists yet." };
+    },
+  },
+  plants_read: { run: async (_i, host) => (host.plants ? { ok: true, text: await host.plants.read() } : { ok: false, text: "The plants aren't set up on this copy." }) },
+  plants_fill: {
+    run: async (i, host) => {
+      if (!host.plants) return { ok: false, text: "The plants aren't set up on this copy." };
+      const said = await host.plants.fill(str(i.which));
+      return said ? { ok: true, text: said, did: "Logged the plants' water" } : { ok: false, text: "I don't know that plant. It's the cabinet, the office, one of the plants by name, or the humidifier." };
     },
   },
   live_scores: { run: async (i, host) => ({ ok: true, text: await (host.scores ?? liveScores)(i.league, i.team, Date.now()).catch(() => "The scoreboard didn't answer just now.") }) },

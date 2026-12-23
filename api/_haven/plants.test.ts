@@ -1,0 +1,227 @@
+import { describe, expect, it } from "vitest";
+import { BlobPreconditionError, type BlobBackend } from "../_blob.ts";
+import { signedInCookie } from "../_desk/testing.ts";
+import { MemoryAuthStore } from "../_desk/store.ts";
+import { MemoryTodoStore } from "../_today/store.ts";
+import { dueReminders } from "../_today/todos.ts";
+import { decide, type GateContext } from "../_site/gate.ts";
+import { siteKeys, stateOf } from "../_site/state.ts";
+import { havenGet, havenPost, havenPut, type HavenDeps } from "./route.ts";
+import { PLANTS_PATH, SETTLE_MS, dayKey, daysLeft, fillByWord, fillPlants, levelOf, morningAfter, noonOf, plantView, plantWords, roundOf, seedPlants, setPlantEvery, syncPlants, undoPlants, waitPlants, type PlantId } from "./plants.ts";
+
+/** The plants' water routine (#1352): dates and estimates, the reminders on Today, the routes. Every date is made up. */
+
+const DESK = "a test desk key, not a real one";
+const ORIGIN = "https://ceo.test";
+const FEED = "feed-key-for-tests-only-0123456789abcdef";
+/** A Tuesday, noon Mountain. */
+const NOW = Date.parse("2027-03-02T19:00:00Z");
+const DAY = 86_400_000;
+
+function memoryBlob(): BlobBackend & { files: Map<string, string> } {
+  const files = new Map<string, string>();
+  const tags = new Map<string, number>();
+  return {
+    files,
+    async get(path: string) {
+      const f = files.get(path);
+      return f === undefined ? null : { stream: new Response(f).body!, contentType: "application/json" };
+    },
+    async etag(path: string) {
+      return files.has(path) ? String(tags.get(path)) : null;
+    },
+    async put(path: string, body: string, opts: { ifMatch?: string; allowOverwrite?: boolean } = {}) {
+      if (opts.ifMatch !== undefined && opts.ifMatch !== String(tags.get(path))) throw new BlobPreconditionError();
+      if (opts.allowOverwrite === false && files.has(path)) throw new Error("exists");
+      files.set(path, String(body));
+      tags.set(path, (tags.get(path) ?? 0) + 1);
+    },
+  } as unknown as BlobBackend & { files: Map<string, string> };
+}
+
+const one = async (blob: BlobBackend, id: PlantId) => (await plantView(blob)).plants.find((p) => p.id === id)!;
+
+describe("the dates and the estimates", () => {
+  it("knows nothing until a fill is logged, and never invents a level", async () => {
+    const blob = memoryBlob();
+    const p = await one(blob, "fig");
+    expect(p).toEqual({ id: "fig", every: 30, last: null, due: null });
+    expect([levelOf(p, NOW), daysLeft(p, NOW)]).toEqual([null, null]);
+    expect(plantWords(await plantView(blob), NOW)).toContain("Fiddle leaf fig: no filled date yet, every 30 days");
+  });
+
+  it("comes due at 9 in the morning, whole days on, across the clocks going forward", async () => {
+    const blob = memoryBlob();
+    await fillPlants(blob, ["fig"], "desk", NOW);
+    const p = await one(blob, "fig");
+    // April 1, 9 AM: Mountain is on summer time by then.
+    expect(new Date(p.due!).toISOString()).toBe("2027-04-01T15:00:00.000Z");
+    expect(daysLeft(p, NOW)).toBe(30);
+    expect(levelOf(p, NOW)).toBe(1);
+    expect(levelOf(p, NOW + 15 * DAY)).toBeCloseTo(0.5);
+    expect([levelOf(p, NOW + 40 * DAY), daysLeft(p, NOW + 31 * DAY)]).toEqual([0, -1]);
+  });
+
+  it("holds a damp pot back three days, and a fill or an Undo clears that", async () => {
+    const blob = memoryBlob();
+    await fillPlants(blob, ["zz"], "desk", NOW - 60 * DAY);
+    const wait = await waitPlants(blob, ["zz"], NOW);
+    expect(daysLeft(await one(blob, "zz"), NOW)).toBe(3);
+    await undoPlants(blob, (wait as { id: string }).id);
+    expect(daysLeft(await one(blob, "zz"), NOW)).toBe(0);
+    await waitPlants(blob, ["zz"], NOW);
+    await fillPlants(blob, ["zz"], "desk", NOW + DAY);
+    expect(daysLeft(await one(blob, "zz"), NOW + DAY)).toBe(60);
+  });
+
+  it("dates a fill on the day named, and refuses the future, a day that isn't one and a plant it doesn't know", async () => {
+    const blob = memoryBlob();
+    expect((await fillPlants(blob, ["snake"], "desk", NOW, "2027-02-20")).ok).toBe(true);
+    expect(dayKey((await one(blob, "snake")).last!)).toBe("2027-02-20");
+    for (const day of ["2027-03-03", "2027-02-30", "yesterday", 5, "2020-01-01"]) expect((await fillPlants(blob, ["snake"], "desk", NOW, day)).ok).toBe(false);
+    for (const plants of [["cactus"], [], "fig", null]) expect((await fillPlants(blob, plants, "desk", NOW)).ok).toBe(false);
+    expect(noonOf("2027-02-29")).toBeNull();
+  });
+
+  it("sets the days between fills, within reason, and drops anything odd in the file", async () => {
+    const blob = memoryBlob();
+    expect((await setPlantEvery(blob, "humidifier", 2)).ok).toBe(true);
+    for (const n of [0, 2.5, 999, "3"]) expect((await setPlantEvery(blob, "humidifier", n)).ok).toBe(false);
+    expect((await one(blob, "humidifier")).every).toBe(2);
+    blob.files.set(PLANTS_PATH, JSON.stringify({ every: { fig: -4 }, log: [{ id: "x", plant: "fig", kind: "fill", at: "nope", via: "desk" }, null] }));
+    expect(await one(blob, "fig")).toEqual({ id: "fig", every: 30, last: null, due: null });
+  });
+
+  it("puts pots due close together on one round", async () => {
+    const blob = memoryBlob();
+    await fillPlants(blob, ["pothos", "fig"], "desk", NOW);
+    await fillPlants(blob, ["philodendron"], "desk", NOW + 10 * DAY);
+    const round = roundOf((await plantView(blob)).plants, "cabinet")!;
+    expect(round.plants).toEqual(["pothos", "fig"]);
+    expect(round.due).toBe(morningAfter(NOW, 30));
+  });
+});
+
+describe("the reminders on Today", () => {
+  const setup = async () => {
+    const blob = memoryBlob(), todos = new MemoryTodoStore();
+    await fillPlants(blob, ["pothos", "philodendron", "fig"], "desk", NOW);
+    await syncPlants(blob, NOW, { todos });
+    const due = morningAfter(NOW, 30);
+    return { blob, todos, due, list: async (at: number) => (await todos.load(at)).todos };
+  };
+
+  it("keeps one to-do a group, out of sight until 9 AM on the day, when it pings", async () => {
+    const { blob, todos, due, list } = await setup();
+    await syncPlants(blob, NOW + DAY, { todos });
+    const all = await list(NOW);
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ id: "plants-cabinet-2027-04-01", text: "Water the plant cabinet: marble pothos, philodendron and fiddle leaf fig", from: "haven:plants:cabinet" });
+    expect(dueReminders(await todos.load(due - 60_000), due - 60_000).todos).toEqual([]);
+    expect(dueReminders(await todos.load(due), due).todos).toEqual([all[0]!.id]);
+  });
+
+  it("logs the fill when it's ticked off on Today, once, and only after it has stood a moment", async () => {
+    const { blob, todos, due, list } = await setup();
+    const done = due + 3_600_000;
+    await todos.change(done, (s) => ({ state: { ...s, todos: s.todos.map((t) => ({ ...t, done: new Date(done).toISOString() })) }, out: null }));
+    await syncPlants(blob, done + 1_000, { todos });
+    expect(dayKey((await one(blob, "fig")).last!)).toBe(dayKey(NOW));
+    await syncPlants(blob, done + SETTLE_MS, { todos });
+    await syncPlants(blob, done + 2 * SETTLE_MS, { todos });
+    expect((await one(blob, "fig")).last).toBe(done);
+    const log = JSON.parse(blob.files.get(PLANTS_PATH)!).log as unknown[];
+    expect(log).toHaveLength(6);
+    expect((await list(done + 2 * SETTLE_MS)).filter((t) => !t.done).map((t) => t.id)).toEqual(["plants-cabinet-2027-05-01"]);
+  });
+
+  it("finishes the to-do when the page logs the fill, even one dated yesterday, and Undo brings it back", async () => {
+    const { blob, todos, due, list } = await setup();
+    const now = due + DAY;
+    const fill = await fillPlants(blob, ["pothos", "philodendron", "fig"], "desk", now, dayKey(due));
+    await syncPlants(blob, now, { todos });
+    await syncPlants(blob, now + 2 * SETTLE_MS, { todos });
+    expect(dayKey((await one(blob, "fig")).last!)).toBe(dayKey(due));
+    expect((await list(now)).find((t) => t.id === "plants-cabinet-2027-04-01")?.done).toBeTruthy();
+    await undoPlants(blob, (fill as { id: string }).id);
+    await syncPlants(blob, now + 3 * SETTLE_MS, { todos, reopen: true });
+    await syncPlants(blob, now + 9 * SETTLE_MS, { todos });
+    expect((await list(now)).filter((t) => !t.done).map((t) => t.id)).toEqual(["plants-cabinet-2027-04-01"]);
+    expect((await one(blob, "fig")).last).toBe(NOW);
+  });
+
+  it("leaves Nikita's own to-dos and a snooze of his alone", async () => {
+    const { blob, todos, due, list } = await setup();
+    const at = new Date(NOW).toISOString(), later = new Date(due + DAY).toISOString();
+    await todos.change(NOW, (s) => ({ state: { ...s, todos: [...s.todos.map((t) => ({ ...t, until: later })), { id: "mine-0001", text: "Call the vet", at, updated: at }] }, out: null }));
+    await syncPlants(blob, due, { todos });
+    const all = await list(due);
+    expect(all.map((t) => t.text)).toContain("Call the vet");
+    expect(all.find((t) => t.from)?.until).toBe(later);
+  });
+});
+
+describe("the first dates and Skippy", () => {
+  it("seeds only a plant with no fill, so the key can't change what's logged", async () => {
+    const blob = memoryBlob();
+    await fillPlants(blob, ["fig"], "desk", NOW);
+    expect(await seedPlants(blob, { fig: "2027-01-01", zz: "2027-02-01" }, NOW)).toEqual({ added: 1, kept: 1 });
+    expect((await one(blob, "fig")).last).toBe(NOW);
+    expect(dayKey((await one(blob, "zz")).last!)).toBe("2027-02-01");
+    for (const bad of [{}, null, [], { cactus: "2027-01-01" }, { fig: "soon" }, { fig: "2028-01-01" }]) expect(await seedPlants(blob, bad, NOW)).toBeNull();
+  });
+
+  it("logs a fill by word, and says when the next is", async () => {
+    const blob = memoryBlob();
+    expect(await fillByWord(blob, "office", NOW)).toBe("Logged a fill for the snake plant and ZZ plant. Next is Saturday, May 1.");
+    expect(await fillByWord(blob, "garden", NOW)).toBeNull();
+    expect(plantWords(await plantView(blob), NOW)).toContain("an estimate, nothing measures it");
+  });
+});
+
+describe("the routes", () => {
+  const deps = (blob: BlobBackend | null): HavenDeps => ({ desk: { deskKey: DESK, store: new MemoryAuthStore(), now: NOW }, blob, pepper: async () => Buffer.alloc(32, 7), todos: () => ({}) as never, skippy: async () => ({}) as never, voice: null, log: () => undefined, random: () => 0 });
+  const req = (method: string, body?: unknown, headers: Record<string, string> = {}, path = "/api/haven") =>
+    new Request(`${ORIGIN}${path}`, { method, headers: { ...(body !== undefined && { "Content-Type": "application/json", Origin: ORIGIN }), ...headers }, ...(body !== undefined && { body: JSON.stringify(body) }) });
+
+  it("shows and changes nothing without a passkey session", async () => {
+    const blob = memoryBlob(), d = deps(blob);
+    expect((await havenGet(req("GET", undefined, {}, "/api/haven?view=plants"), d)).status).toBe(401);
+    expect((await havenPost(req("POST", { action: "plant-fill", plants: ["fig"] }), d)).status).toBe(401);
+    expect(blob.files.size).toBe(0);
+  });
+
+  it("fills, undoes and answers with the plants", async () => {
+    const blob = memoryBlob(), d = deps(blob);
+    const cookie = await signedInCookie(DESK, NOW, d.desk.store!);
+    const post = async (body: unknown) => {
+      const res = await havenPost(req("POST", body, { Cookie: cookie }), d);
+      return { status: res.status, body: (await res.json()) as { id: string; plants: Array<{ id: string; last: number | null }> } };
+    };
+    const got = await post({ action: "plant-fill", plants: ["fig"] });
+    expect(got.status).toBe(200);
+    expect(got.body.plants.find((p) => p.id === "fig")?.last).toBe(NOW);
+    const back = await post({ action: "plant-undo", id: got.body.id });
+    expect(back.body.plants.find((p) => p.id === "fig")?.last).toBeNull();
+    expect((await post({ action: "plant-undo", id: got.body.id })).status).toBe(404);
+    expect((await post({ action: "plant-water", plants: ["fig"] })).status).toBe(400);
+    expect((await havenGet(req("GET", undefined, { Cookie: cookie }, "/api/haven?view=plants"), d)).status).toBe(200);
+  });
+
+  it("takes first dates with the feed key alone, and answers counts only", async () => {
+    const blob = memoryBlob(), d = deps(blob), env = { SUBMIND_FEED_TOKEN: FEED };
+    const put = (body: unknown, key = FEED, path = "/api/haven") => havenPut(req("PUT", body, { "x-ceo-room-key": key }, path), d, env);
+    expect((await put({ plants: { fig: "2027-02-01" } }, "nope")).status).toBe(401);
+    expect((await put({ plants: { fig: "2027-02-01" }, more: 1 })).status).toBe(400);
+    expect((await put({ plants: { fig: "2027-02-01" } }, FEED, "/api/haven?view=plants")).status).toBe(400);
+    const ok = await put({ plants: { fig: "2027-02-01" } });
+    expect(await ok.json()).toEqual({ ok: true, added: 1, kept: 0 });
+  });
+
+  it("opens only that PUT at the site's gate: the key still reads and posts nothing here", async () => {
+    const ctx: GateContext = { state: stateOf({ v: 1, passkey: true, locked: "2026-10-22T00:00:00.000Z", sv: "version-one" }, {}), keys: (await siteKeys({ FOUNDRY_DESK_KEY: DESK }))!, env: { SUBMIND_FEED_TOKEN: FEED }, now: NOW };
+    const at = (method: string, path: string) => decide(req(method, undefined, { "x-ceo-room-key": FEED }, path), ctx).allow;
+    expect(at("PUT", "/api/haven")).toBe(true);
+    for (const [m, p] of [["GET", "/api/haven?view=plants"], ["POST", "/api/haven"], ["PUT", "/api/haven?view=plants"], ["PUT", "/api/haven/lights"]] as const) expect(at(m, p)).toBe(false);
+  });
+});

@@ -21,7 +21,7 @@ const DoorDashDash = lazy(() => import("./DoorDashTab.tsx"));
  * type, and invents nothing. The Kitchen is the meal planner (#678, MealPlanner.tsx) with the list and King Soopers beside it.
  */
 
-export const TAB_NAME: Record<SheetTab, string> = { kitchen: "Kitchen", hall: "Hall", pets: "Pets", gym: "Gym", closet: "Closet" };
+export const TAB_NAME: Record<SheetTab, string> = { kitchen: "Kitchen", hall: "Hall", pets: "Pets", gym: "Gym", closet: "Closet", plants: "Plants" };
 
 function ago(iso: string | null | undefined): string {
   if (!iso) return "not yet";

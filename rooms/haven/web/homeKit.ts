@@ -464,16 +464,25 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "greenhouse": {
-      // A small clear plant greenhouse on wheels, plants inside, a grow light on top.
-      const h = Math.max(H, 0.9);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) c(M.dark, 0.015, 0.03, (sx * L) / 2.3, 0.015, (sz * D) / 2.3);
-      b(M.glass, L, h - 0.04, D, 0, 0.04 + (h - 0.04) / 2, 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b(M.black, 0.012, h - 0.04, 0.012, (sx * L) / 2, 0.04 + (h - 0.04) / 2, (sz * D) / 2);
-      for (const y of [0.3, 0.62]) {
-        b(M.white, L - 0.02, 0.01, D - 0.02, 0, y, 0);
-        for (const x of [-0.25, 0.05, 0.3]) G.s(g, M.leaf, 0.07, x * L, y + 0.07, 0);
+      // The plant cabinet (#1352; its own page draws it in full, plantScene.ts): a black wire cabinet on wheels, two
+      // pots up under the grow light, the fig alone at the bottom, the humidifier at its back.
+      const h = Math.max(H, 0.9), shelf = h * 0.24, up = h * 0.62;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        c(M.dark, 0.015, 0.03, (sx * L) / 2.1, 0.015, (sz * D) / 2.1);
+        b(M.black, 0.012, h - 0.04, 0.012, (sx * L) / 2.1, 0.04 + (h - 0.04) / 2, (sz * D) / 2.1);
       }
-      b(M.green, L * 0.8, 0.012, 0.03, 0, h - 0.02, 0);
+      for (const y of [0.07, shelf, h - 0.01]) b(M.black, L, 0.012, D, 0, y, 0);
+      b(M.white, L - 0.03, 0.005, D - 0.03, 0, shelf + 0.008, 0);
+      b(M.warm, L * 0.8, 0.012, 0.03, 0, h - 0.03, 0);
+      const pot = (mat: THREE.Material, r: number, ph: number, x: number, y: number, z: number) => c(mat, r, ph, x, y + ph / 2, z);
+      for (const sx of [-1, 1]) {
+        pot(M.white, 0.055, 0.08, sx * L * 0.27, up, 0);
+        for (const [x, y, z, r] of [[0, 0.11, 0, 0.075], [sx * 0.06, 0.03, -0.05, 0.045], [sx * 0.075, -0.06, -0.06, 0.036], [sx * 0.07, -0.14, -0.06, 0.026]] as const) G.s(g, M.leaf, r, sx * L * 0.27 + x, up + y, z);
+      }
+      pot(M.dark, 0.085, 0.13, -L * 0.04, shelf + 0.01, -0.02);
+      b(M.wood, 0.012, 0.2, 0.012, -L * 0.04, shelf + 0.22, -0.02);
+      for (const [x, y, z] of [[-0.09, 0.24, -0.04], [0.08, 0.27, 0.02], [-0.02, 0.33, -0.05], [0.03, 0.22, -0.09]] as const) G.s(g, M.leaf, 0.062, -L * 0.04 + x, shelf + y, z);
+      b(M.dark, 0.11, 0.2, 0.09, -L * 0.32, shelf + 0.11, D * 0.26);
       return g;
     }
     case "bowls": {
@@ -685,10 +694,15 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "potplant": {
-      // A small potted plant (#1044) standing on a desk.
-      const r = Math.min(L, D) / 2;
-      c(M.white, r * 0.8, H * 0.4, 0, lift + H * 0.2, 0);
-      G.s(g, M.leaf, r * 1.1, 0, lift + H * 0.7, 0);
+      // The office pair (#1352) on the desk by the printer: a snake plant's upright blades and a ZZ's arching stems.
+      const r = Math.min(L, D) * 0.27, x = Math.min(L, D) * 0.34;
+      c(M.steel, r, H * 0.42, x, lift + H * 0.21, 0);
+      for (let i = 0; i < 6; i++) {
+        const blade = b(M.leaf, 0.018, H * (0.95 + (i % 3) * 0.25), 0.006, x + Math.cos(i * 1.05) * r * 0.5, lift + H * 0.85, Math.sin(i * 1.05) * r * 0.5);
+        blade.rotation.set(0, i, Math.cos(i * 1.05) * -0.14);
+      }
+      c(M.dark, r * 1.1, H * 0.42, -x, lift + H * 0.21, 0);
+      for (let i = 0; i < 5; i++) for (const t of [0.35, 0.7, 1]) G.s(g, M.leaf, r * 0.36, -x + Math.cos(i * 1.26) * r * 1.2 * t, lift + H * (0.5 + 0.62 * t), Math.sin(i * 1.26) * r * 1.2 * t);
       return g;
     }
     case "accent": {

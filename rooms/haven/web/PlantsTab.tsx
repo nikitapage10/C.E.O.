@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useDeskAuth } from "@ceo/engine/web/signin.ts";
+import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
+import { navigateTo } from "../../../apps/world/src/route.ts";
+import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
+import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
+import type { Place, PlantScene } from "./plantScene.ts";
+import "./plants.css";
+
+/**
+ * The plants (#1352): Nikita's lit cabinet and the office pair in 3D (plantScene.ts), what each pot should have left,
+ * and one tap to log a fill. A level is an estimate from the last fill and is worded as one; a plant with no fill known
+ * asks for it and shows none. Reminders are to-dos on Today (api/_haven/plants.ts).
+ */
+
+const DAY = 86_400_000;
+const AHEAD_MAX = 60;
+const PHONE = 760;
+const placeOf = (id: PlantId): Place => (PLANTS[id].group === "office" ? "office" : "cabinet");
+const POT = "The pot waters it from a hidden reservoir. Fill it only once that's empty and the soil feels dry.";
+const NOTE: Partial<Record<PlantId, string>> = { humidifier: "Its manual says to change the water at least every 4 days and clean it weekly." };
+const dayWord = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/Denver", weekday: "short", month: "short", day: "numeric" });
+const lower = (id: PlantId) => (id === "zz" ? PLANTS.zz.name : PLANTS[id].name.toLowerCase());
+
+/** The line under the title: what wants water, or what is next. */
+export function summaryLine(plants: readonly PlantState[], at: number): string {
+  const known = plants.map((p) => ({ p, n: daysLeft(p, at) })).filter((x): x is { p: PlantState; n: number } => x.n !== null);
+  if (!known.length) return "Log a fill and the days count from there.";
+  const late = known.filter((x) => x.n <= 0);
+  const pots = late.filter((x) => x.p.id !== "humidifier").length;
+  if (!late.length) {
+    const next = known.reduce((a, b) => (b.n < a.n ? b : a));
+    return `All good. Next is the ${lower(next.p.id)}, ${dueWord(next.n)}.`;
+  }
+  const words = [pots > 0 && `${pots} ${pots === 1 ? "pot needs" : "pots need"} filling`, late.length > pots && "the humidifier wants fresh water"].filter(Boolean).join(" and ");
+  return `${words[0]!.toUpperCase()}${words.slice(1)}.`;
+}
+
+export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
+  const shown = useRoomShown();
+  const [load, setLoad] = useState<PlantsLoad>({ state: "idle" });
+  const [now, setNow] = useState(() => Date.now());
+  const [ahead, setAhead] = useState(0);
+  const [place, setPlace] = useState<Place>(start);
+  const [open, setOpen] = useState<PlantId | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<{ text: string; undo?: string } | null>(null);
+  const [drawn, setDrawn] = useState<"wait" | "on" | "none">("wait");
+  const [phone, setPhone] = useState(false);
+  const box = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), side = useRef<HTMLElement>(null);
+  const scene = useRef<PlantScene | null>(null);
+  const at = now + ahead * DAY;
+  const plants = load.state === "ready" ? load.plants : null;
+
+  /* ── the plants, read again whenever the page comes back ── */
+  const read = useCallback(() => {
+    setNow(Date.now());
+    void loadPlants().then((l) => {
+      if (l.state === "out") return useDeskAuth.getState().lost();
+      setLoad((cur) => (l.state !== "ready" && cur.state === "ready" ? cur : l));
+    });
+  }, []);
+  useEffect(() => {
+    if (!shown) return;
+    read();
+    const back = () => document.visibilityState === "visible" && read();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [shown, read]);
+
+  /* ── the 3D ── */
+  const go = useCallback((id: PlantId | null) => {
+    setOpen(id);
+    if (id) setPlace(placeOf(id));
+    side.current?.scrollTo({ top: 0 });
+  }, []);
+  const label = useCallback(() => {
+    for (const el of (tags.current?.children ?? []) as Iterable<HTMLElement>) {
+      const id = el.dataset.t as PlantId, p = scene.current?.project(id);
+      if (p) el.style.transform = `translate(${p.x}px,${p.y + (id === "humidifier" ? -20 : 5)}px) translateX(-50%)`;
+    }
+  }, []);
+  useEffect(() => {
+    let gone = false;
+    void import("./plantScene.ts")
+      .then(({ createPlants }) => {
+        if (gone || !stage.current) return;
+        scene.current = createPlants(stage.current, { onPick: go, onFrame: label });
+        setDrawn("on");
+      })
+      .catch(() => !gone && setDrawn("none"));
+    return () => {
+      gone = true;
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, [go, label]);
+  useEffect(() => scene.current?.run(shown), [shown, drawn]);
+  useEffect(() => {
+    if (open) scene.current?.focus(open);
+    else scene.current?.view(place);
+  }, [open, place, drawn]);
+  useEffect(() => {
+    for (const p of plants ?? []) scene.current?.level(p.id, levelOf(p, at));
+  }, [plants, at, drawn]);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      const { width: w, height: h } = el.getBoundingClientRect(), small = w <= PHONE, wide = w > 1150;
+      setPhone(small);
+      scene.current?.insets(small ? { l: 10, r: 10, t: 98, b: h * 0.44 } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    fit();
+    return () => ro.disconnect();
+  }, [drawn]);
+
+  // Escape closes the open plant first; the sheet's own Escape has it after that.
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      go(null);
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [open, go]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 8_000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  /* ── what a tap does ── */
+  const act = async (a: PlantAct, say?: (next: PlantState[]) => string) => {
+    if (busy) return;
+    setBusy(true);
+    setAhead(0);
+    const got = await sendPlant(a);
+    setBusy(false);
+    if (!got.ok) {
+      if (got.out) useDeskAuth.getState().lost();
+      return setToast({ text: "That didn't save. Try again." });
+    }
+    setNow(Date.now());
+    setLoad({ state: "ready", plants: got.plants });
+    if (a.action === "plant-fill" && a.plants.length === 1 && !a.day) scene.current?.pour(a.plants[0]!);
+    setToast(say ? { text: say(got.plants), ...(a.action !== "plant-every" && { undo: got.id }) } : null);
+  };
+  const nextOf = (id: PlantId) => (all: PlantState[]) => dayWord(all.find((p) => p.id === id)!.due!);
+  const fill = (ids: PlantId[], day?: string) => void act({ action: "plant-fill", plants: ids, ...(day && { day }) }, (all) => `Next ${ids[0] === "humidifier" ? "change" : "fill"} ${nextOf(ids[0]!)(all)}`);
+  const wait = (id: PlantId) => void act({ action: "plant-wait", plants: [id] }, (all) => `I'll ask again ${nextOf(id)(all)}`);
+
+  const by = (id: PlantId) => plants?.find((p) => p.id === id);
+  const card = open ? by(open) : undefined;
+  const slider = (
+    <footer className="pl-ahead">
+      <label htmlFor="pl-ahead">
+        <span>Look ahead</span>
+        <output htmlFor="pl-ahead">{ahead ? dayWord(at) : "Today"}</output>
+      </label>
+      <input id="pl-ahead" type="range" min={0} max={AHEAD_MAX} value={ahead} onChange={(e) => setAhead(Number(e.target.value))} aria-valuetext={ahead ? dayWord(at) : "Today"} />
+    </footer>
+  );
+  let panel: ReactNode;
+  if (!plants)
+    panel = (
+      <p className="pl-note" role="status">
+        {load.state === "idle" ? "Reading the dates…" : load.state === "off" ? "The private store isn't set up on this copy of the Desk." : "The dates didn't load."}
+        {load.state === "failed" && (
+          <button type="button" className="pl-back" onClick={read}>
+            Try again
+          </button>
+        )}
+      </p>
+    );
+  else if (card) panel = <Card p={card} at={at} now={now} busy={busy} onBack={() => go(null)} onFill={(day) => fill([card.id], day)} onWait={() => wait(card.id)} onEvery={(every) => void act({ action: "plant-every", plant: card.id, every })} />;
+  else
+    panel = PLANT_GROUPS.map((g) => {
+      const ids = inGroup(g), empty = ids.filter((id) => (daysLeft(by(id)!, at) ?? 1) <= 0);
+      return (
+        <section className="pl-grp" key={g}>
+          <div className="pl-gh">
+            <h3>{GROUP_NAME[g]}</h3>
+            <small>{everyWord(ids.map((id) => by(id)!.every))}</small>
+          </div>
+          {ids.map((id) => (
+            <Row key={id} p={by(id)!} at={at} name={g === "humidifier" ? "Refill it" : PLANTS[id].name} onOpen={() => go(id)} />
+          ))}
+          {empty.length > 1 && !ahead && (
+            <button
+              type="button"
+              className="pl-act"
+              disabled={busy}
+              onClick={() => {
+                setPlace(g as Place);
+                fill(empty);
+              }}
+            >
+              {empty.length === ids.length ? `Filled ${ids.length === 3 ? "all three" : "both"}` : `Filled the ${empty.length} due`}
+            </button>
+          )}
+        </section>
+      );
+    });
+
+  return (
+    <div className="pl" ref={box} data-open={open ? "" : undefined} data-phone={phone || undefined}>
+      <div className="pl-stage" ref={stage} role="img" aria-label={`The ${place === "office" ? "office plants" : "plant cabinet"} in 3D. Drag to turn it, tap a plant to open it.`}>
+        {drawn !== "on" && <p className="pl-load">{drawn === "none" ? "This browser can't draw the plants in 3D." : "Lighting the cabinet…"}</p>}
+      </div>
+      <div className="pl-tags" ref={tags} aria-hidden="true">
+        {drawn === "on" &&
+          (plants ?? []).filter((p) => placeOf(p.id) === place).map((p) => {
+            const n = daysLeft(p, at);
+            return (
+              <span key={p.id} data-t={p.id} className={n !== null && n <= 0 ? "is-due" : undefined}>
+                {PLANTS[p.id].name}
+                {n !== null && <b>{n <= 0 ? "due" : `${n} ${n === 1 ? "day" : "days"}`}</b>}
+              </span>
+            );
+          })}
+      </div>
+      <header className="pl-head">
+        {!phone && (
+          <button type="button" className="pl-back" onClick={() => navigateTo("/haven")}>
+            <span aria-hidden="true">‹</span> Haven
+          </button>
+        )}
+        <h2>Plants</h2>
+        <p>{plants ? summaryLine(plants, at) : ""}</p>
+        <div className="pl-places" role="group" aria-label="Where">
+          {(["cabinet", "office"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={p === place}
+              onClick={() => {
+                setPlace(p);
+                go(null);
+              }}
+            >
+              {GROUP_NAME[p]}
+            </button>
+          ))}
+        </div>
+      </header>
+      <aside className="pl-side" ref={side} aria-live="polite">
+        {panel}
+        {phone && !open && plants && slider}
+      </aside>
+      {!phone && plants && slider}
+      <div className={`pl-toast${toast ? " is-on" : ""}`} role="status">
+        <span>{toast?.text}</span>
+        {toast?.undo && (
+          <button type="button" onClick={() => void act({ action: "plant-undo", id: toast.undo! })}>
+            Undo
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const everyWord = (days: number[]) => (new Set(days).size === 1 ? `Every ${days[0]} ${days[0] === 1 ? "day" : "days"}` : `Every ${Math.min(...days)} to ${Math.max(...days)} days`);
+
+function Row({ p, at, name, onOpen }: { p: PlantState; at: number; name: string; onOpen: () => void }) {
+  const n = daysLeft(p, at), level = levelOf(p, at), due = n !== null && n <= 0 ? " is-due" : "";
+  return (
+    <button type="button" className="pl-row" onClick={onOpen}>
+      <span className="pl-n">{name}</span>
+      <span className={`pl-d${due}`}>{n === null ? "when was the last?" : dueWord(n)}</span>
+      <span className="pl-bar">{level !== null && <i className={due.trim()} style={{ width: `${Math.max(2, level * 100)}%` }} />}</span>
+    </button>
+  );
+}
+
+function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantState; at: number; now: number; busy: boolean; onBack: () => void; onFill: (day?: string) => void; onWait: () => void; onEvery: (n: number) => void }) {
+  const hum = p.id === "humidifier", did = hum ? "refilled" : "filled";
+  const n = daysLeft(p, at), pct = Math.round((levelOf(p, at) ?? 0) * 20) * 5;
+  const line = n === null ? `When was it last ${did}?` : n <= 0 ? (hum ? "Time for fresh water" : "Should be empty. Feel the soil first.") : hum ? `Fresh water ${dueWord(n)}` : pct >= 100 ? "Full" : pct === 0 ? "Should be nearly empty" : `About ${pct}% of its water left`;
+  const step = (by: number) => (
+    <button type="button" className="pl-step" disabled={busy || p.every + by < EVERY_MIN || p.every + by > EVERY_MAX} aria-label={by < 0 ? "One day less" : "One day more"} onClick={() => onEvery(p.every + by)}>
+      {by < 0 ? "−" : "+"}
+    </button>
+  );
+  return (
+    <>
+      <button type="button" className="pl-back" onClick={onBack}>
+        <span aria-hidden="true">‹</span> All plants
+      </button>
+      <h3 className="pl-name">{PLANTS[p.id].name}</h3>
+      <p className="pl-sub">{PLANTS[p.id].where}</p>
+      <p className={`pl-big${n !== null && n <= 0 ? " is-due" : ""}`}>{line}</p>
+      <div className="pl-acts">
+        <button type="button" className="pl-act is-pri" disabled={busy} onClick={() => onFill()}>
+          {hum ? "Refilled it" : "Filled it"}
+        </button>
+        {!hum && p.last !== null && (
+          <button type="button" className="pl-act" disabled={busy} onClick={onWait}>
+            Still damp, ask in 3 days
+          </button>
+        )}
+        <label className="pl-other">
+          {p.last === null ? "Pick the day" : "It was another day"}
+          <input type="date" max={dayKey(now)} disabled={busy} value="" onChange={(e) => e.target.value && e.target.value <= dayKey(now) && onFill(e.target.value)} />
+        </label>
+      </div>
+      <dl>
+        {p.last !== null && (
+          <>
+            <dt>Last {did}</dt>
+            <dd>{dayWord(p.last)}</dd>
+          </>
+        )}
+        {p.due !== null && (
+          <>
+            <dt>Next</dt>
+            <dd>{dayWord(p.due)}</dd>
+          </>
+        )}
+        <dt>Every</dt>
+        <dd className="pl-every">
+          {step(-1)}
+          <span>
+            {p.every} {p.every === 1 ? "day" : "days"}
+          </span>
+          {step(1)}
+        </dd>
+      </dl>
+      <p className="pl-note">{NOTE[p.id] ?? POT}</p>
+    </>
+  );
+}

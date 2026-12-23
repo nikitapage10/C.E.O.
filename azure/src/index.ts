@@ -325,6 +325,9 @@ timer("haven_tasks", {
     const closed = await homedevices.runWetClose().catch(() => "failed");
     if (closed === "closed") context.log("haven wet tray: closed");
     else if (closed === "failed" || closed === "retry") context.warn(`haven wet tray: ${closed}`);
+    // The plants' reminders (#1352): one ticked off on Today becomes the fill, and the next one is set.
+    const plants = await haven.runPlantsTick().catch(() => "failed" as const);
+    if (plants === "failed") context.warn("haven plants: failed");
     const result = await havengoogle.runTasksTick().catch(() => "failed" as const);
     if (result === "failed" || result === "refused") context.warn(`haven tasks: ${result}`);
   },

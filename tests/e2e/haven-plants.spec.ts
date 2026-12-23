@@ -1,0 +1,104 @@
+import { expect, test, type Page } from "@playwright/test";
+import { execSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Server } from "node:http";
+import { startDistServer } from "./dist-server.ts";
+import { FAKE_PLAN } from "../../api/_haven/plan.fixture.ts";
+import { PLANT_IDS, statesOf, type PlantEntry, type PlantId } from "../../api/_haven/plantShape.ts";
+
+/**
+ * The Haven's plants (#1352) on the built site, with the endpoints stubbed in the browser and made-up dates.
+ * E2E_SHOTS=<dir> also saves pictures.
+ */
+
+const PORT = Number(process.env.E2E_HAVEN_PLANTS_PORT ?? 5207);
+const SHOTS = process.env.E2E_SHOTS ?? "";
+const BASE = `http://localhost:${PORT}`;
+const DAY = 86_400_000;
+let server: Server;
+
+test.beforeAll(async () => {
+  const dist = fileURLToPath(new URL("../../apps/world/dist/index.html", import.meta.url));
+  if (!existsSync(dist)) execSync("npm run build", { cwd: fileURLToPath(new URL("../..", import.meta.url)), stdio: "ignore" });
+  server = await startDistServer(PORT);
+});
+test.afterAll(() => new Promise<void>((done) => server.close(() => done())));
+
+/** The endpoints, with a small store of their own: fills logged by the page change what it reads next. */
+async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
+  const now = Date.now(), posts: Array<Record<string, unknown>> = [];
+  const entry = (plant: PlantId, at: number, id: string): PlantEntry => ({ id, plant, kind: "fill", at: new Date(at).toISOString(), via: "desk" });
+  let log = PLANT_IDS.filter((id) => days[id] !== undefined).map((id) => entry(id, now - days[id]! * DAY, "first"));
+  await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
+  await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
+  await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * 3_600_000, device: "Test device", devices: [] } }));
+  await page.route(/\/api\/haven\/devices(\?.*)?$/, (r) => r.fulfill({ json: { vendors: { roborock: "waiting", petlibro: "waiting", whisker: "waiting" }, devices: [] } }));
+  await page.route(/\/api\/haven\/lights(\?.*)?$/, (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route(`${BASE}/api/haven-plan`, (r) => r.fulfill({ json: { plan: FAKE_PLAN } }));
+  await page.route(/\/api\/haven(\?.*)?$/, (r) => {
+    if (r.request().method() === "POST") {
+      const b = r.request().postDataJSON() as { action: string; plants?: PlantId[]; id?: string };
+      posts.push(b);
+      if (b.action === "plant-fill") log = [...log, ...b.plants!.map((p) => entry(p, Date.now(), "fill-1"))];
+      if (b.action === "plant-undo") log = log.filter((e) => e.id !== b.id);
+      return r.fulfill({ json: { ok: true, id: "fill-1", plants: statesOf({}, log) } });
+    }
+    const view = new URL(r.request().url()).searchParams.get("view");
+    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log) } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
+  });
+  return posts;
+}
+
+const errorsOf = (page: Page) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && /shader|webgl/i.test(m.text()) && errors.push(m.text()));
+  return errors;
+};
+const settle = async (page: Page, name: string) => {
+  if (!SHOTS) return;
+  await page.waitForTimeout(4_000);
+  await page.screenshot({ path: `${SHOTS}/plants-${name}.png` });
+};
+
+test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = errorsOf(page), posts = await stub(page, { pothos: 30, philodendron: 30, fig: 15, snake: 10, zz: 10 });
+  await page.goto(`${BASE}/haven/plants`);
+  const pl = page.locator(".pl");
+  await expect(pl.getByRole("heading", { name: "Plants" })).toBeVisible({ timeout: 20_000 });
+  await expect(pl.locator(".pl-head p")).toHaveText("2 pots need filling.");
+  // No refill known for the humidifier: it asks, and shows no level.
+  await expect(pl.getByRole("button", { name: /Refill it/ })).toContainText("when was the last?");
+  await expect(pl.getByRole("button", { name: /Refill it/ }).locator("i")).toHaveCount(0);
+  await settle(page, "desk");
+  await pl.getByRole("button", { name: /Fiddle leaf fig/ }).click();
+  await expect(pl).toContainText("About 50% of its water left");
+  await settle(page, "fig");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/haven\/plants$/);
+  await pl.getByRole("button", { name: "Filled the 2 due" }).click();
+  await expect(pl.locator(".pl-head p")).toContainText("All good. Next is the fiddle leaf fig, in 15 days.");
+  expect(posts[0]).toEqual({ action: "plant-fill", plants: ["pothos", "philodendron"] });
+  await pl.getByRole("button", { name: "Undo" }).click();
+  await expect(pl.locator(".pl-head p")).toHaveText("2 pots need filling.");
+  await pl.getByRole("button", { name: "Office", exact: true }).click();
+  await settle(page, "office");
+  expect(errors).toEqual([]);
+});
+
+test("on a phone: the list under the cabinet, and a plant opened from it (#1352)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = errorsOf(page);
+  await stub(page, { humidifier: 1, pothos: 13, philodendron: 13, fig: 13, snake: 13, zz: 13 });
+  await page.goto(`${BASE}/haven/plants`);
+  const pl = page.locator(".pl");
+  await expect(pl.getByRole("button", { name: /Refill it/ })).toContainText("in 2 days", { timeout: 20_000 });
+  await settle(page, "phone");
+  await pl.getByRole("button", { name: /Marble pothos/ }).click();
+  await expect(pl.getByRole("button", { name: "Filled it" })).toBeInViewport();
+  await settle(page, "phone-pothos");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

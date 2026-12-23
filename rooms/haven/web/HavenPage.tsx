@@ -44,6 +44,8 @@ import "./sheetdeck.css";
 
 /** The closet (#1348) loads only when opened, so the house keeps its first-load size. */
 const ClosetTab = lazy(() => import("./ClosetTab.tsx").then((m) => ({ default: m.ClosetTab })));
+/** The plants (#1352), the same. */
+const PlantsTab = lazy(() => import("./PlantsTab.tsx").then((m) => ({ default: m.PlantsTab })));
 
 const ACCENT = "240,201,135";
 /** The tabs, from the sub-menu past the house (`../sections.ts`), so the bar and the page list the same ones. */
@@ -330,6 +332,12 @@ export function Haven() {
   const onPick = useCallback((id: string | null) => {
     if (id) setOpen({ room: id });
   }, [setOpen]);
+  // The plant cabinet or the office plants tapped on the house (#1352): the Plants page, on that side.
+  const [plantsAt, setPlantsAt] = useState<"cabinet" | "office">("cabinet");
+  const onPlants = useCallback((at: "cabinet" | "office") => {
+    setPlantsAt(at);
+    setOpen({ tab: "plants" });
+  }, [setOpen]);
   useEffect(() => {
     if (!thePlan || !houseHost.current || !labelHost.current) return;
     let gone = false;
@@ -358,7 +366,7 @@ export function Haven() {
           return [x - h.left, y - h.top];
         };
         const rail = () => strip.current?.dataset.rail === "side";
-        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onAway: setAway, clearTop, keepClear, lampAt, rail, onOrder: setOrder, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current });
+        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onPlants, onAway: setAway, clearTop, keepClear, lampAt, rail, onOrder: setOrder, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current });
         flown.current = true;
         setGl("on");
       } catch {
@@ -389,7 +397,7 @@ export function Haven() {
       house.current = null;
       setAway(false);
     };
-  }, [thePlan, onPick]);
+  }, [thePlan, onPick, onPlants]);
 
   // What each room's label and each device's tag say, from the readings.
   useEffect(() => {
@@ -635,7 +643,7 @@ export function Haven() {
 
 
       {open && signedIn && (
-        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${openTab === "closet" ? " is-closet" : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
+        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${openTab === "closet" || openTab === "plants" ? ` is-${openTab}` : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
           <SheetSigils />
           <div className="hv-sheetIn">
             <div className="hv-sheetBar">
@@ -669,6 +677,10 @@ export function Haven() {
             ) : openTab === "closet" ? (
               <Suspense fallback={<p className="hv-note">Opening the closet…</p>}>
                 <ClosetTab />
+              </Suspense>
+            ) : openTab === "plants" ? (
+              <Suspense fallback={<p className="hv-note">Opening the plants…</p>}>
+                <PlantsTab start={plantsAt} />
               </Suspense>
             ) : openRoom && thePlan ? (
               <RoomTab room={openRoom} lit={lit[openRoom.id]} plan={thePlan} devices={devices} />

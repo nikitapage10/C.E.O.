@@ -52,6 +52,8 @@ export interface HouseOpts {
   onAway?: (away: boolean) => void;
   /** A device's marker was tapped (the Nest's opens the climate control, #671). */
   onSpot?: (spot: Spot) => void;
+  /** The plant cabinet or the plants on the Studio's desk were tapped (#1352). */
+  onPlants?: (at: "cabinet" | "office") => void;
   /** Play the opening fly-up (#1076): once per open of the Haven, the page decides; never under reduced motion. */
   intro?: boolean;
   /** Pixels at the top of the house's box to keep clear on a narrow screen (the page's heading sits there). */
@@ -884,6 +886,8 @@ export class House {
   }
 
   private mats: HomeMats | null = null;
+  /** Where the plants stand (#1352), for a tap on them. */
+  private plantBoxes: { at: "cabinet" | "office"; box: THREE.Box3 }[] = [];
 
   /** The home's furniture, modelled (#747, homeKit.ts): cabinets and tops, appliances, sofas, baths, the cat's things. */
   private homeKit() {
@@ -904,6 +908,12 @@ export class House {
       const table = it.k === "accent" ? this.plan.items.filter((t) => t.k === "ctable").sort((a, b) => Math.hypot(a.x - it.x, a.y - it.y) - Math.hypot(b.x - it.x, b.y - it.y))[0] : undefined;
       if (table) m.rotation.y = Math.atan2(-(this.wx(table.x + table.w / 2) - m.position.x), -(this.wz(table.y + table.h / 2) - m.position.z));
       if (m.userData.dispose) this.disposers.push(m.userData.dispose as () => void);
+      if (it.k === "greenhouse" || it.k === "potplant") {
+        const box = new THREE.Box3().setFromObject(m);
+        // A little room round the small ones, for a finger.
+        if (it.k === "potplant") box.expandByScalar(0.1);
+        this.plantBoxes.push({ at: it.k === "greenhouse" ? "cabinet" : "office", box });
+      }
       all.add(m);
     }
     // One mesh a material: a few draw calls for the whole home's furniture, however many pieces it has.
@@ -1537,6 +1547,13 @@ export class House {
       if (!ray.ray.intersectPlane(plane, hit)) return null;
       return [hit.x * U + this.plan.w / 2, hit.z * U + this.plan.h / 2];
     };
+    /** The plants under a point, nearest first (#1352); a wall doesn't hide them, as the walls are see-through. */
+    const plantsAt = (cx: number, cy: number) => {
+      const rc = cv.getBoundingClientRect();
+      ndc.set(((cx - rc.left) / rc.width) * 2 - 1, -((cy - rc.top) / rc.height) * 2 + 1);
+      ray.setFromCamera(ndc, this.camera);
+      return this.plantBoxes.find((p) => ray.ray.intersectsBox(p.box))?.at ?? null;
+    };
     const pick = (cx: number, cy: number) => {
       const at = floorAt(cx, cy);
       return at ? (roomAt(this.plan, at[0], at[1])?.id ?? null) : null;
@@ -1603,7 +1620,11 @@ export class House {
           // The spot on the floor, in the stored plan's units; a tap off the plan does nothing.
           const at = floorAt(e.clientX, e.clientY);
           if (at && at[0] >= 0 && at[1] >= 0 && at[0] <= this.plan.w && at[1] <= this.plan.h) this.placing.onPlace(at[0] + this.shift[0], at[1] + this.shift[1]);
-        } else this.opts.onPick(pick(e.clientX, e.clientY));
+        } else {
+          const plants = this.opts.onPlants ? plantsAt(e.clientX, e.clientY) : null;
+          if (plants) this.opts.onPlants?.(plants);
+          else this.opts.onPick(pick(e.clientX, e.clientY));
+        }
       }
       down = null;
       cv.style.cursor = "";

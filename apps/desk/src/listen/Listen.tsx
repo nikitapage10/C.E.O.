@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import {
@@ -18,6 +18,7 @@ import {
   useListen,
   type ListenPhase,
 } from "./session.ts";
+import { Moment, momentIn, type MomentKind } from "../skippy/Moment.tsx";
 import "./listen.css";
 
 /** The submind of a room, the Haven's Steward included (it is a Desk submind, not one of the simulator's). */
@@ -93,6 +94,15 @@ export function Listen() {
 
   const last = [...s.lines].reverse().find((l) => l.who === "skippy");
   const lead = last?.voice ? voiceOf(last.voice) : null;
+  // A little moment over a new answer when it calls for one (a birthday, good news): once for each answer.
+  const [moment, setMoment] = useState<{ id: number; kind: MomentKind } | null>(null);
+  const lastId = last?.id;
+  const lastText = last?.text;
+  useEffect(() => {
+    const kind = lastId && lastText ? momentIn(lastText) : null;
+    if (lastId && kind) setMoment({ id: lastId, kind });
+  }, [lastId, lastText]);
+  const momentDone = useCallback(() => setMoment(null), []);
 
   const lines = s.lines.length > 0 || Boolean(s.heard);
   const action =
@@ -124,7 +134,9 @@ export function Listen() {
             ? `Skippy, ${lead.name.replace(/^The /, "the ")}`
             : "Skippy the Magnificent"}
         </h1>
-        <a href="/">Open the Desk</a>
+        <a href="/" className="ls__desk" aria-label="Open the Desk" title="Open the Desk">
+          <img src="/desk/favicon.svg?v=648" alt="" width="34" height="34" />
+        </a>
       </header>
 
       <section
@@ -278,6 +290,7 @@ export function Listen() {
           </>
         )}
       </footer>
+      {moment && <Moment key={moment.id} kind={moment.kind} onDone={momentDone} />}
     </main>
   );
 }

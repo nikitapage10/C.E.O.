@@ -56,11 +56,12 @@ describe("the Topside test page's Google key", () => {
     expect(map.headers.get("cache-control")).toContain("no-store");
     expect(await map.json()).toEqual({ key: KEY, left: DAILY.map - 1 });
     expect(await (await ask({ use: "place" })).json()).toEqual({ left: DAILY.place - 1 });
+    expect(await (await ask({ use: "route" })).json()).toEqual({ left: DAILY.route - 1 });
     expect((await ask({ use: "anything" })).status).toBe(400);
   });
 
   it("stops well short of Google's 100 a day, and starts again on Google's next day", async () => {
-    expect(Math.max(DAILY.map, DAILY.place)).toBeLessThan(50);
+    expect(Math.max(DAILY.map, DAILY.place, DAILY.route)).toBeLessThan(50);
     const { blob } = fakeBlob();
     for (let i = 1; i <= DAILY.map; i++) expect(await takeUse(blob, "map", T0)).toBe(DAILY.map - i);
     expect(await takeUse(blob, "map", T0)).toBeNull();

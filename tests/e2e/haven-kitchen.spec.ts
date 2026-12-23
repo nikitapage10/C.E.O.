@@ -260,7 +260,7 @@ test("nothing on the week is cut off on a laptop, however short the window", asy
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test("the week scrolls, the rack stays, and nothing runs off the side", async ({ page }) => {
+  test("nothing runs off the side", async ({ page }) => {
     await open(page);
     for (const at of ["/haven/kitchen", "/haven/kitchen/shopping", "/haven/kitchen/screen"]) {
       await page.goto(BASE + at);
@@ -270,5 +270,74 @@ test.describe("on a phone", () => {
       expect(over, at).toEqual([]);
       await shoot(page, `phone${at.replace(/\//g, "-")}`);
     }
+  });
+
+  const wide = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+  test("tonight comes first: pick a dish, cook it by swiping, and come back to the same step", async ({ page }) => {
+    const store = await open(page);
+    // His day's options and every dish are a tap away, in a sheet.
+    await page.getByRole("button", { name: "Change tonight" }).tap();
+    const sheet = page.getByRole("dialog", { name: "Today's dinner" });
+    await sheet.getByRole("button", { name: "Choose another dish" }).tap();
+    await shoot(page, "phone-picker");
+    await sheet.getByRole("button", { name: /^Gochujang beef bowls/ }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Tonight" }).getByRole("heading")).toHaveText("Gochujang beef bowls");
+
+    await page.getByRole("button", { name: "Cook tonight" }).tap();
+    const cook = page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" });
+    await cook.getByRole("button", { name: "Start cooking" }).tap();
+    const at = cook.locator(".prog [aria-current=step]");
+    await expect(at).toHaveAttribute("aria-label", "Step 1");
+    // Next sits under the thumb, and everything about the step is on the screen.
+    const next = cook.getByRole("button", { name: /^Next/ });
+    expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(56);
+    expect(await cook.locator(".scr").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThan(21);
+    expect(await wide(page)).toBe(390);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y: 500 }] });
+    await touch("touchStart", 310);
+    for (const x of [270, 210, 150, 100]) await touch("touchMove", x);
+    await touch("touchEnd");
+    await expect(at).toHaveAttribute("aria-label", "Step 2");
+    await shoot(page, "phone-step");
+
+    // Everything that can change is behind Adjust, and it changes the plan.
+    await cook.getByRole("button", { name: "Adjust" }).tap();
+    const adjust = page.getByRole("dialog", { name: "Adjust" });
+    await adjust.getByRole("button", { name: "One more" }).tap();
+    await expect.poll(() => store.edits.length).toBeGreaterThan(0);
+    await adjust.getByRole("button", { name: "Close" }).tap();
+    await cook.getByRole("button", { name: "Close" }).tap();
+
+    // The phone dropped the page in the meantime: still step 2.
+    await page.reload();
+    await page.getByRole("button", { name: "Carry on from step 2" }).tap();
+    await expect(at).toHaveAttribute("aria-label", "Step 2");
+  });
+
+  test("a day's dish moves by touch: held and carried, or picked from the list of days", async ({ page }) => {
+    const store = await open(page);
+    const rows = page.locator(".kph-row");
+    const thursday = place(page, "Thursday");
+    const was = (await thursday.getAttribute("aria-label"))!.replace(/^.*?: /, "");
+    await rows.nth(1).scrollIntoViewIfNeeded();
+    const a = await middle(thursday);
+    const b = await middle(rows.nth(1).locator(".kph-n"));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
+    await expect(page.locator(".kt-ghost")).toHaveCount(1);
+    for (let k = 1; k <= 8; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a.x + ((b.x - a.x) * k) / 8, y: a.y + ((b.y - a.y) * k) / 8 }] });
+    await page.waitForTimeout(250);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    // Let go beside the plate, on its name: the whole row is the day.
+    await expect(place(page, "Friday")).toHaveAttribute("aria-label", `Friday dinner: ${was}`);
+    expect(store.edits.at(-1)!.op).toBe("move");
+
+    await place(page, "Friday").tap();
+    await page.getByRole("button", { name: "Move it to another day" }).tap();
+    await page.getByRole("dialog", { name: /^Move/ }).getByRole("button", { name: /^Thursday dinner/ }).tap();
+    await expect(thursday).toHaveAttribute("aria-label", `Thursday dinner: ${was}`);
   });
 });

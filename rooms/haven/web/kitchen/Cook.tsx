@@ -9,8 +9,12 @@ import type { Rect } from "./dish3d.js";
 import { hear } from "./hear.ts";
 import { isStill, Plate, useStone } from "./Plate.tsx";
 import { dishStage } from "./stage.ts";
+import { useHandheld } from "./handheld.ts";
+import { placeKey, places } from "./places.ts";
+import { Sheet } from "./Sheet.tsx";
 import type { Look } from "./Table.tsx";
-import { addMinute, clockWords, startTimer, stopTimer, useTimers } from "./timers.ts";
+import { Timers } from "./Timers.tsx";
+import { startTimer } from "./timers.ts";
 import type { Meals } from "./useMeals.ts";
 import { useWakeLock } from "./useWakeLock.ts";
 import { eaters, houseOf, usedUp } from "./week.ts";
@@ -24,8 +28,6 @@ import { eaters, houseOf, usedUp } from "./week.ts";
 const HEAT = ["Mild", "Medium", "Hot"];
 const SHOW = ["base", "prot", "sides", "egg", "gar"];
 const EASE = "cubic-bezier(.16,1,.3,1)";
-/** Where each night's cooking got to, so closing it for a minute doesn't lose the place. */
-const places = new Map<string, number>();
 
 export function Cook({ f, look, from, meals, onClose, onPlan }: { f: MealsFile; look: Look; from?: DOMRect; meals: Meals; onClose: () => void; onPlan: (meal: string) => void }) {
   const placed = "i" in look ? look : null;
@@ -50,7 +52,10 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
   const placed = "i" in look ? look : null;
   const slot = placed ? f.week!.slots[placed.i]! : null;
   const course = placed?.course ?? "dinner";
-  const place = `${f.week?.start}|${placed ? `${placed.i}${placed.course}` : "loose"}|${r.id}`;
+  const place = placeKey(f.week?.start, placed, r.id);
+  const phone = useHandheld();
+  /** On a phone everything that can change sits in one sheet, so the step keeps the screen. */
+  const [adjust, setAdjust] = useState(false);
   const groups = useMemo(() => groupsOf(r, plan), [r, plan]);
   const n = groups.length;
   const [step, setStep] = useState(() => places.get(place) ?? 0);
@@ -65,7 +70,6 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
   const house = useMemo(() => houseOf(f), [f]);
   const meal = f.catalog.find((m) => m.id === r.id)!;
   const cooking = at > 0;
-  const timers = useTimers();
   const stone = useStone();
   useWakeLock();
 
@@ -120,6 +124,8 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     const text = input.value.trim();
     if (!text) return;
     input.value = "";
+    input.blur();
+    setAdjust(false);
     const h = hear(text, L, plan.heat);
     if (h.go) return go(at + h.go);
     if (!h.did.length) {
@@ -153,6 +159,7 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
       if (e.key === "Escape") {
         e.stopPropagation();
         if (swap) setSwap(null);
+        else if (adjust) setAdjust(false);
         else onClose();
       }
       if (!swap && e.key === "ArrowRight") go(at + 1);
@@ -160,7 +167,7 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [swap, at, go, onClose]);
+  }, [swap, adjust, at, go, onClose]);
 
   const hot = L.some((l) => !l.out && /gochujang|chil|chipotle|cajun|sriracha/i.test(l.now));
   const hint = low(L.find((l) => l.role === "side" && !l.out)?.now ?? L.find((l) => l.role === "more" && !l.out)?.now ?? "garlic");
@@ -195,12 +202,81 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     scr.current.scrollTop = 0;
     if (!isStill()) scr.current.firstElementChild?.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: EASE });
   }, [at]);
+  /* A swipe turns the page. The very edges are left to the phone's own back gesture. */
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const dial = (
+    <>
+      <div>
+        <small>Portions</small>
+        <span className="step">
+          <button type="button" aria-label="One fewer" disabled={plan.n < 2} onClick={() => setN(plan.n - 1)}>
+            −
+          </button>
+          <b>{plan.n}</b>
+          <button type="button" aria-label="One more" disabled={plan.n > 5} onClick={() => setN(plan.n + 1)}>
+            +
+          </button>
+        </span>
+      </div>
+      <div>
+        <small>Each one</small>
+        <span className="seg">
+          {SIZES.map(([v, w]) => (
+            <button key={v} type="button" aria-pressed={plan.size === v} onClick={() => setSize(v)}>
+              {w}
+            </button>
+          ))}
+        </span>
+      </div>
+      {hot ? (
+        <div>
+          <small>Heat</small>
+          <span className="seg">
+            {HEAT.map((w, k) => (
+              <button key={w} type="button" aria-pressed={plan.heat === k} onClick={() => setHeat(k)}>
+                {w}
+              </button>
+            ))}
+          </span>
+        </div>
+      ) : null}
+    </>
+  );
+  const ingredients = (
+    <ul className="ings">
+      {L.map((l) => {
+        const st = house.level(l.now);
+        return (
+          <li key={l.name}>
+            <button type="button" className={l.out ? "out" : st === 0 ? "miss" : ""} onClick={() => setSwap(l.name)}>
+              <span>{l.out ? "" : l.text}</span>
+              <span>{l.now}</span>
+              <small>{l.out ? "left out" : st === 0 ? "to buy" : l.was ? `for ${low(l.was)}` : st === 1 ? "low" : ""}</small>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
   const swapped = swap ? L.find((l) => l.name === swap) : undefined;
 
   return createPortal(
     <div data-room="haven" className="kt kt-over" style={{ ["--stone" as string]: stone }}>
       <div className="cook" role="dialog" aria-modal="true" aria-label={`Cooking ${r.name}`}>
-        <div className="ck">
+        <div
+          className="ck"
+          onTouchStart={(e) => {
+            const t = e.touches[0]!;
+            swipe.current = phone && !swap && !adjust && e.touches.length === 1 && t.clientX > 28 && t.clientX < window.innerWidth - 28 ? { x: t.clientX, y: t.clientY } : null;
+          }}
+          onTouchEnd={(e) => {
+            const from = swipe.current;
+            swipe.current = null;
+            if (!from) return;
+            const dx = e.changedTouches[0]!.clientX - from.x;
+            if (Math.abs(dx) > 64 && Math.abs(dx) > 2 * Math.abs(e.changedTouches[0]!.clientY - from.y)) go(at + (dx < 0 ? 1 : -1));
+          }}
+        >
           <div className="ckt">
             <button type="button" className="x" onClick={onClose}>
               Close
@@ -210,7 +286,15 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
                 <button key={k} type="button" className={k === at ? "at" : k < at ? "did" : ""} aria-label={k ? `Step ${k}` : "What's in it"} aria-current={k === at ? "step" : undefined} onClick={() => go(k)} />
               ))}
             </div>
-            <span className="eat">{slot ? `${DAY_NAME[slot.day]} ${course}` : ""}</span>
+            {phone ? (
+              at <= n ? (
+                <button type="button" className="x adj" aria-haspopup="dialog" onClick={() => setAdjust(true)}>
+                  Adjust
+                </button>
+              ) : null
+            ) : (
+              <span className="eat">{slot ? `${DAY_NAME[slot.day]} ${course}` : ""}</span>
+            )}
           </div>
           <Stage
             meal={meal}
@@ -220,44 +304,7 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
             at={at}
             solo={solo}
             onSolo={setSolo}
-            dial={
-              <>
-                <div>
-                  <small>Portions</small>
-                  <span className="step">
-                    <button type="button" aria-label="One fewer" disabled={plan.n < 2} onClick={() => setN(plan.n - 1)}>
-                      −
-                    </button>
-                    <b>{plan.n}</b>
-                    <button type="button" aria-label="One more" disabled={plan.n > 5} onClick={() => setN(plan.n + 1)}>
-                      +
-                    </button>
-                  </span>
-                </div>
-                <div>
-                  <small>Each one</small>
-                  <span className="seg">
-                    {SIZES.map(([v, w]) => (
-                      <button key={v} type="button" aria-pressed={plan.size === v} onClick={() => setSize(v)}>
-                        {w}
-                      </button>
-                    ))}
-                  </span>
-                </div>
-                {hot ? (
-                  <div>
-                    <small>Heat</small>
-                    <span className="seg">
-                      {HEAT.map((w, k) => (
-                        <button key={w} type="button" aria-pressed={plan.heat === k} onClick={() => setHeat(k)}>
-                          {w}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                ) : null}
-              </>
-            }
+            dial={phone ? null : dial}
           />
           <div className="side">
             <div className="scr" ref={scr}>
@@ -266,20 +313,21 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
                   <h2>{r.name}</h2>
                   <Facts min={r.min} M={M} />
                   <p className="blurb">{r.say}</p>
-                  <ul className="ings">
-                    {L.map((l) => {
-                      const st = house.level(l.now);
-                      return (
-                        <li key={l.name}>
-                          <button type="button" className={l.out ? "out" : st === 0 ? "miss" : ""} onClick={() => setSwap(l.name)}>
-                            <span>{l.out ? "" : l.text}</span>
-                            <span>{l.now}</span>
-                            <small>{l.out ? "left out" : st === 0 ? "to buy" : l.was ? `for ${low(l.was)}` : st === 1 ? "low" : ""}</small>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  {phone ? (
+                    <div className="serves">
+                      <small>Portions</small>
+                      <span className="step">
+                        <button type="button" aria-label="One fewer" disabled={plan.n < 2} onClick={() => setN(plan.n - 1)}>
+                          −
+                        </button>
+                        <b>{plan.n}</b>
+                        <button type="button" aria-label="One more" disabled={plan.n > 5} onClick={() => setN(plan.n + 1)}>
+                          +
+                        </button>
+                      </span>
+                    </div>
+                  ) : null}
+                  {ingredients}
                 </div>
               ) : g ? (
                 <div className="mid">
@@ -352,7 +400,7 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
                 </div>
               )}
             </div>
-            {at <= n ? ask : null}
+            {at <= n && !phone ? ask : null}
             <div className="go">
               {at === 0 && !slot ? (
                 <button type="button" className="line" onClick={() => onPlan(r.id)}>
@@ -367,24 +415,26 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
                 {at === 0 ? "Start cooking" : at > n ? "Done" : next ? (next.title ? `Next: ${low(next.title)}` : "Next step") : "It's on the table"}
               </button>
             </div>
-            {swapped ? <Swap l={swapped} plan={plan} has={house.level} onPick={(to) => setSub(swapped.name, to)} onClose={() => setSwap(null)} /> : null}
+            {swapped && !phone ? <Swap l={swapped} plan={plan} has={house.level} onPick={(to) => setSub(swapped.name, to)} onClose={() => setSwap(null)} /> : null}
           </div>
-          <div className="ckb">
-            {timers.map((t) => (
-              <div key={t.id} className={`tm${t.rung ? " done" : ""}`} role={t.rung ? "alert" : undefined}>
-                <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, (t.end - Date.now()) / t.len))})` }} />
-                <b>{clockWords(t.end - Date.now())}</b>
-                <span>{t.rung ? `${t.what} is ready` : t.what}</span>
-                <button type="button" onClick={() => addMinute(t.id)}>
-                  +1 min
-                </button>
-                <button type="button" onClick={() => stopTimer(t.id)}>
-                  {t.rung ? "OK" : "Stop"}
-                </button>
-              </div>
-            ))}
-          </div>
+          <Timers />
         </div>
+        {adjust && !swapped ? (
+          <Sheet title="Adjust" onClose={() => setAdjust(false)}>
+            <div className="adjust">
+              <div className="dial">{dial}</div>
+              {ask}
+              <h3>What's in it</h3>
+              <p className="hint">Tap anything to swap it or leave it out.</p>
+              {ingredients}
+            </div>
+          </Sheet>
+        ) : null}
+        {phone && swapped ? (
+          <Sheet title={`Instead of ${low(swapped.name)}`} onClose={() => setSwap(null)}>
+            <Swap l={swapped} plan={plan} has={house.level} onPick={(to) => setSub(swapped.name, to)} />
+          </Sheet>
+        ) : null}
       </div>
     </div>,
     document.body,
@@ -414,14 +464,18 @@ const Facts = ({ min, M }: { min: number; M: { p: number; c: number; k: number }
   </div>
 );
 
-function Swap({ l, plan, has, onPick, onClose }: { l: Line; plan: Plan; has: (name: string) => number; onPick: (to: StandIn | "out" | null) => void; onClose: () => void }) {
+function Swap({ l, plan, has, onPick, onClose }: { l: Line; plan: Plan; has: (name: string) => number; onPick: (to: StandIn | "out" | null) => void; onClose?: () => void }) {
   const cur = plan.sub[l.name];
   return (
-    <div className="swap" role="dialog" aria-label={`Change ${l.name}`}>
-      <button type="button" className="x" onClick={onClose}>
-        Close
-      </button>
-      <h3>Instead of {low(l.name)}</h3>
+    <div className={onClose ? "swap" : "opts"} role={onClose ? "dialog" : undefined} aria-label={onClose ? `Change ${l.name}` : undefined}>
+      {onClose ? (
+        <>
+          <button type="button" className="x" onClick={onClose}>
+            Close
+          </button>
+          <h3>Instead of {low(l.name)}</h3>
+        </>
+      ) : null}
       {cur ? (
         <button type="button" className="o" onClick={() => onPick(null)}>
           <span>Back to {low(l.name)}</span>
@@ -471,6 +525,18 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
     // Only as it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The room round the food: the dial's when it's there, the numbers' on a phone. A phone can be turned halfway through.
+  const dialled = !!dial;
+  useEffect(() => {
+    if (!s3) return;
+    const fit = () => {
+      const st = box.current;
+      if (st) s3.scene.insets(0, dialled ? 0 : 26, st.parentElement!.clientWidth < 760 ? 0 : st.clientWidth * 0.16, dialled ? 84 : 6);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [s3, dialled]);
   useEffect(() => {
     let live = true;
     let canvas: HTMLCanvasElement | null = null;
@@ -482,8 +548,6 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
             if (!live || !st) return;
             canvas = s.canvas;
             st.prepend(canvas);
-            const phone = st.parentElement!.clientWidth < 760;
-            s.scene.insets(0, 0, phone ? 0 : st.clientWidth * 0.16, phone ? 62 : 84);
             s.scene.watch();
             setS3(s);
           },
@@ -575,7 +639,7 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
           })}
         </div>
       ) : null}
-      <div className="dial">{dial}</div>
+      {dial ? <div className="dial">{dial}</div> : null}
     </div>
   );
 }

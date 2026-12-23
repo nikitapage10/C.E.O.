@@ -57,7 +57,9 @@ export function useDrag(root: RefObject<HTMLElement | null>, drop: (meal: string
     let P: Grip | null = null;
     let ghost: HTMLElement | null = null;
     let moved = false;
-    const hit = (x: number, y: number) => document.elementsFromPoint(x, y).map((e) => e.closest<HTMLElement>(".slot")).find((e) => e && el.contains(e) && !e.classList.contains("shut")) ?? null;
+    // On the phone's list a whole day is the target: letting go beside a plate still means that day.
+    const rowSlot = (e: Element) => e.closest("[data-row]")?.querySelector<HTMLElement>(P?.from?.course === "lunch" ? ".slot.lun" : ".slot.din") ?? null;
+    const hit = (x: number, y: number) => document.elementsFromPoint(x, y).map((e) => e.closest<HTMLElement>(".slot") ?? rowSlot(e)).find((e) => e && el.contains(e) && !e.classList.contains("shut")) ?? null;
 
     const float = () => {
       if (!ghost || !P) return;
@@ -68,6 +70,11 @@ export function useDrag(root: RefObject<HTMLElement | null>, drop: (meal: string
       p.tilt += (Math.max(-16, Math.min(16, (p.x - p.px) * 1.1)) - p.tilt) * 0.2;
       p.px += (p.x - p.px) * 0.4;
       ghost.style.transform = `translate(${p.gx - p.w / 2}px,${p.gy - p.w / 2}px) rotate(${p.tilt}deg) scale(${p.scale})`;
+      // Near the top or bottom of a list that scrolls, it scrolls along.
+      if (p.touch && el.scrollHeight > el.clientHeight + 4) {
+        const b = el.getBoundingClientRect();
+        el.scrollTop += p.y < b.top + 80 ? -7 : p.y > b.bottom - 80 ? 7 : 0;
+      }
       const o = hit(p.x, p.y - (p.touch ? 30 : 0));
       if (o !== p.over) {
         p.over?.classList.remove("over");

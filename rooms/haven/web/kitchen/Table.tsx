@@ -11,9 +11,9 @@ import { mealKey, portionsOf } from "../meals.ts";
 
 export type Look = { i: number; course: Course } | { meal: string };
 
-const DAY3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const DAY3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const meat = (m: Meal) => m.parts.find((p) => p.role === "protein")?.option ?? "";
-const FILTERS: Array<[string, (m: Meal, f: MealsFile) => boolean]> = [
+export const FILTERS: Array<[string, (m: Meal, f: MealsFile) => boolean]> = [
   ["All", () => true],
   ["20 min", (m) => m.minutes <= 20],
   ["Beef", (m) => /beef|sirloin|steak|picanha|ribeye/i.test(meat(m) + m.name)],
@@ -25,6 +25,21 @@ const FILTERS: Array<[string, (m: Meal, f: MealsFile) => boolean]> = [
 ];
 
 const SHORT_AWAY: Partial<Record<keyof typeof AWAY, [string, string]>> = { order: ["Door", "Dash"], hellofresh: ["Hello", "Fresh"], out: ["Out", ""], leftovers: ["Left", "overs"] };
+
+export const dishesOf = (f: MealsFile): Meal[] => f.catalog.filter((m) => !m.passed && statusOf(f, m) !== "avoid");
+
+/** A dish put down on a place, carried from one place to another (they trade), or taken off (no place). */
+export function setDown(f: MealsFile, meals: Meals, meal: string, to: PlaceAt | null, from?: PlaceAt): void {
+  const day = (p: PlaceAt): Day => f.week!.slots[p.i]!.day;
+  const name = f.catalog.find((m) => m.id === meal)?.name ?? "That dish";
+  if (!to) {
+    if (from) meals.edit({ op: "night", day: day(from), ...(from.course === "dinner" ? { skipDinner: "skip" as const } : { skipLunch: "skip" as const }) }, `${name} is off the table`);
+  } else if (!from) meals.edit({ op: "table", put: [{ day: day(to), course: to.course, meal }] }, `${name}, ${DAY_NAME[day(to)]} ${to.course}`);
+  else if (from.i !== to.i || from.course !== to.course) {
+    const there = plateOf(f, f.week!.slots[to.i]!, to.course).kind === "dish";
+    meals.edit({ op: "move", from: { day: day(from), course: from.course }, to: { day: day(to), course: to.course } }, there ? "Swapped" : `Moved to ${DAY_NAME[day(to)]}`);
+  }
+}
 
 export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; meals: Meals; today: number; hold: { meal: string } | null; foot: ReactNode; onOpen: (l: Look, from?: DOMRect) => void }) {
   const w = f.week!;
@@ -43,27 +58,14 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
     setHeld(hold?.meal ?? null);
   }
 
-  const dishes = useMemo(() => f.catalog.filter((m) => !m.passed && statusOf(f, m) !== "avoid"), [f]);
+  const dishes = useMemo(() => dishesOf(f), [f]);
   const shown = useMemo(() => dishes.filter((m) => FILTERS.find((x) => x[0] === filter)![1](m, f)), [dishes, filter, f]);
-  const nameOf = (id: string) => f.catalog.find((m) => m.id === id)?.name ?? "That dish";
 
   const place = useCallback(
     (meal: string, to: PlaceAt | null, from?: PlaceAt) => {
-      const day = (p: PlaceAt): Day => w.slots[p.i]!.day;
       setHeld(null);
-      if (!to) {
-        if (!from) return;
-        meals.edit({ op: "night", day: day(from), ...(from.course === "dinner" ? { skipDinner: "skip" as const } : { skipLunch: "skip" as const }) }, `${nameOf(meal)} is off the table`);
-        return;
-      }
-      setLanded(new Map([[`${to.i}${to.course}`, 0], ...(from ? [[`${from.i}${from.course}`, 60] as const] : [])]));
-      if (from) {
-        if (from.i === to.i && from.course === to.course) return;
-        const there = plateOf(f, w.slots[to.i]!, to.course).kind === "dish";
-        meals.edit({ op: "move", from: { day: day(from), course: from.course }, to: { day: day(to), course: to.course } }, there ? "Swapped" : `Moved to ${DAY_NAME[day(to)]}`);
-        return;
-      }
-      meals.edit({ op: "table", put: [{ day: day(to), course: to.course, meal }] }, `${nameOf(meal)}, ${DAY_NAME[day(to)]} ${to.course}`);
+      if (to) setLanded(new Map([[`${to.i}${to.course}`, 0], ...(from ? [[`${from.i}${from.course}`, 60] as const] : [])]));
+      setDown(f, meals, meal, to, from);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [f, meals.edit],
@@ -223,7 +225,7 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
   );
 }
 
-function PlateSlot({ f, s, i, course, p, today, past, wait, onSlot }: { f: MealsFile; s: Slot; i: number; course: Course; p: OnPlate; today: boolean; past: boolean; wait: number | undefined; onSlot: (i: number, c: Course, el: HTMLElement) => void }) {
+export function PlateSlot({ f, s, i, course, p, today, past, wait, onSlot }: { f: MealsFile; s: Slot; i: number; course: Course; p: OnPlate; today: boolean; past: boolean; wait: number | undefined; onSlot: (i: number, c: Course, el: HTMLElement) => void }) {
   const what = p.kind === "dish" || p.kind === "left" ? p.name : p.kind === "away" ? AWAY[p.why] : p.kind === "note" ? p.text : "empty";
   const word = p.kind === "away" ? SHORT_AWAY[p.why] : null;
   const share = Math.min(1, dayProtein(f, s).total / Math.max(1, f.profile.proteinGoal));
@@ -331,19 +333,8 @@ function Menu({ f, s, at, meals, onClose, onLook }: { f: MealsFile; s: Slot; at:
     window.addEventListener("pointerdown", away, true);
     return () => window.removeEventListener("pointerdown", away, true);
   }, [onClose]);
-  const p = plateOf(f, s, "dinner");
   const day = DAY_NAME[s.day];
-  const said = `${day} changed`;
-  const store = f.profile.orderIn.stores[mealKey(s.day, "dinner")];
-  const rows: Array<[string, () => void]> = [
-    ...(p.kind === "dish" ? [["See the dish", onLook] as [string, () => void]] : []),
-    ...(p.kind === "away" && p.why === "order" ? [[store ? `Order from ${store.name}` : "Order now", () => navigateTo(orderInHref(s.day, "dinner", f.week?.start ?? null, store))] as [string, () => void]] : []),
-    [s.forTwo ? "Just me" : "Make it for two", () => meals.edit([{ op: "night", day: s.day, forTwo: !s.forTwo }, ...(s.custom.n ? [{ op: "customize" as const, day: s.day, n: Math.max(1, Math.min(6, s.custom.n + (s.forTwo ? -1 : 1))) }] : [])], said, !s.custom.n)],
-    ...(p.kind === "away" && p.why === "hellofresh" ? [] : [["HelloFresh", () => meals.edit({ op: "night", day: s.day, helloFresh: true, skipDinner: null }, said)] as [string, () => void]]),
-    ...(p.kind === "away" && p.why === "order" ? [] : [["Order in on DoorDash", () => meals.edit({ op: "night", day: s.day, helloFresh: false, skipDinner: "order" }, said)] as [string, () => void]]),
-    ...(p.kind === "away" && p.why === "out" ? [] : [["Eating out", () => meals.edit({ op: "night", day: s.day, helloFresh: false, skipDinner: "out" }, said)] as [string, () => void]]),
-    ...(p.kind === "open" ? [] : [["Clear it", () => meals.edit({ op: "night", day: s.day, helloFresh: false, skipDinner: "skip" }, said)] as [string, () => void]]),
-  ];
+  const rows = nightOptions(f, s, meals, onLook);
   return (
     <div className="menu" ref={box} role="menu" aria-label={`${day}'s dinner`} style={{ left: at.x, top: y }}>
       {rows.map(([w, go]) => (
@@ -361,4 +352,21 @@ function Menu({ f, s, at, meals, onClose, onLook }: { f: MealsFile; s: Slot; at:
       ))}
     </div>
   );
+}
+
+/** What a night can be besides the dish on it. */
+export function nightOptions(f: MealsFile, s: Slot, meals: Meals, onLook?: () => void): Array<[string, () => void]> {
+  const p = plateOf(f, s, "dinner");
+  const day = DAY_NAME[s.day];
+  const said = `${day} changed`;
+  const store = f.profile.orderIn.stores[mealKey(s.day, "dinner")];
+  return [
+    ...(p.kind === "dish" && onLook ? [["See the dish", onLook] as [string, () => void]] : []),
+    ...(p.kind === "away" && p.why === "order" ? [[store ? `Order from ${store.name}` : "Order now", () => navigateTo(orderInHref(s.day, "dinner", f.week?.start ?? null, store))] as [string, () => void]] : []),
+    [s.forTwo ? "Just me" : "Make it for two", () => meals.edit([{ op: "night", day: s.day, forTwo: !s.forTwo }, ...(s.custom.n ? [{ op: "customize" as const, day: s.day, n: Math.max(1, Math.min(6, s.custom.n + (s.forTwo ? -1 : 1))) }] : [])], said, !s.custom.n)],
+    ...(p.kind === "away" && p.why === "hellofresh" ? [] : [["HelloFresh", () => meals.edit({ op: "night", day: s.day, helloFresh: true, skipDinner: null }, said)] as [string, () => void]]),
+    ...(p.kind === "away" && p.why === "order" ? [] : [["Order in on DoorDash", () => meals.edit({ op: "night", day: s.day, helloFresh: false, skipDinner: "order" }, said)] as [string, () => void]]),
+    ...(p.kind === "away" && p.why === "out" ? [] : [["Eating out", () => meals.edit({ op: "night", day: s.day, helloFresh: false, skipDinner: "out" }, said)] as [string, () => void]]),
+    ...(p.kind === "open" ? [] : [["Clear it", () => meals.edit({ op: "night", day: s.day, helloFresh: false, skipDinner: "skip" }, said)] as [string, () => void]]),
+  ];
 }

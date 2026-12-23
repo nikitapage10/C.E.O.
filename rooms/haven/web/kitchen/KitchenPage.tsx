@@ -8,6 +8,8 @@ import { navigateTo, usePathname } from "../../../../apps/world/src/route.ts";
 import { MEALS_NOTE, mealsAction, weekStage, type MealsFile } from "../meals.ts";
 import { Cook } from "./Cook.tsx";
 import { Likes } from "./Likes.tsx";
+import { useHandheld } from "./handheld.ts";
+import { PhoneKitchen } from "./Phone.tsx";
 import { useStone } from "./Plate.tsx";
 import { Screen } from "./Screen.tsx";
 import { Shop, toBuy } from "./Shop.tsx";
@@ -42,6 +44,7 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
   const [hold, setHold] = useState<{ meal: string } | null>(null);
   const [likes, setLikes] = useState(false);
   const stone = useStone();
+  const phone = useHandheld();
   // Midnight moves "today" along on a page that stays open.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -87,18 +90,36 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
     meals.show(dateOf(last, 7).toISOString().slice(0, 10));
   };
 
+  const pager = w ? (
+    <span className="wk">
+      <button type="button" aria-label="The week before" disabled={k <= 0} onClick={() => meals.show(k > 1 ? weeks[k - 1]! : null)}>
+        ‹
+      </button>
+      <span>{k === 0 ? "This week" : k === 1 ? "Next week" : span(w.start)}</span>
+      <button type="button" aria-label="The week after" disabled={k >= 3} onClick={later}>
+        ›
+      </button>
+    </span>
+  ) : null;
+  const buy = (
+    <button type="button" onClick={() => navigateTo(KITCHEN_SHOP)}>
+      <b>{n || "Nothing"}</b> to buy
+    </button>
+  );
   const foot = (
     <>
       <button type="button" onClick={() => setLikes(true)}>
         What you like
       </button>
-      <button type="button" onClick={() => navigateTo(KITCHEN_SCREEN)}>
-        Kitchen screen
-      </button>
+      {phone ? null : (
+        <button type="button" onClick={() => navigateTo(KITCHEN_SCREEN)}>
+          Kitchen screen
+        </button>
+      )}
     </>
   );
   return (
-    <div className="kt kt-page" style={{ ["--stone" as string]: stone }}>
+    <div className={`kt kt-page${phone ? " is-ph" : ""}`} style={{ ["--stone" as string]: stone }}>
       {!f || !w ? (
         <div className="kt-none">
           {meals.load === "ready" && !file ? <Seed onSeeded={meals.seeded} /> : <p>{meals.load === "failed" || meals.load === "off" ? "The plan isn't answering. It tries again when you come back. Your list is here." : "Setting the table…"}</p>}
@@ -107,20 +128,10 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
         </div>
       ) : (
         <>
-          <header className="top">
+          {phone && page !== "shop" ? null : <header className="top">
             <h1>{page === "shop" ? "Shopping" : "Kitchen"}</h1>
             <div className="sum">
-              {page === "shop" ? null : (
-                <span className="wk">
-                  <button type="button" aria-label="The week before" disabled={k <= 0} onClick={() => meals.show(k > 1 ? weeks[k - 1]! : null)}>
-                    ‹
-                  </button>
-                  <span>{k === 0 ? "This week" : k === 1 ? "Next week" : span(w.start)}</span>
-                  <button type="button" aria-label="The week after" disabled={k >= 3} onClick={later}>
-                    ›
-                  </button>
-                </span>
-              )}
+              {page === "shop" ? null : pager}
               {sum && page !== "shop" ? (
                 <span className="count">
                   <b>{sum.cook}</b> <i>{sum.cook === 1 ? "dinner " : "dinners "}</i>to cook{sum.cook ? <>, <b>{sum.protein} g</b> protein<i> a day</i></> : null}
@@ -130,18 +141,18 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
             <div className="ways">
               {page === "shop" ? (
                 <button type="button" onClick={() => navigateTo(KITCHEN)}>
-                  Back to the week
+                  {phone ? "‹ Kitchen" : "Back to the week"}
                 </button>
               ) : (
-                <button type="button" onClick={() => navigateTo(KITCHEN_SHOP)}>
-                  <b>{n || "Nothing"}</b> to buy
-                </button>
+                buy
               )}
             </div>
-          </header>
+          </header>}
           <main>
             {page === "shop" ? (
               <Shop f={f} meals={meals} items={items} today={today} onTick={onTick} onLook={(meal, from) => look({ meal }, from)} kingSoopers={kingSoopers} />
+            ) : phone ? (
+              <PhoneKitchen key={w.start} f={f} meals={meals} today={today} title={today >= 0 && today < 7 ? "Tonight" : k === 1 ? "Next week" : span(w.start)} weeks={pager} buy={buy} foot={foot} hold={hold?.meal ?? null} onHeld={() => setHold(null)} onOpen={look} />
             ) : (
               <>
                 <Table key={w.start} f={f} meals={meals} today={today} onOpen={look} hold={hold} foot={foot} />

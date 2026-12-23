@@ -714,6 +714,13 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.
   - *A recipe of his own* for a dish is kept with `keep` (`Meal.mine`), and the rack opens the dish that way.
+  - *On a phone* (`Phone.tsx`, `Sheet.tsx`; `handheld.ts` says what a phone is, on its side too) it is its own layout, not
+    the table made small. Tonight comes first, with Cook tonight under the thumb, then the days ahead as rows. A tap on a
+    place opens a sheet with every dish and the night's options; a plate held for a moment is carried to another day, and
+    a whole row counts as the day. Cooking takes the whole screen: the picture on top, large lines, a tall Next (or a
+    swipe), timers under the progress, and portions, size, heat, swaps and "Tell Skippy" behind Adjust. The step he
+    reached is kept on the device for half a day (`places.ts`). Every step of every recipe has to fit a 390 by 664 screen
+    without scrolling. It adds no bar of its own, and the room's floating mic is off here on a phone.
   - To add a recipe to the book: `recipes.js` (ingredients), `method.js` (steps), and a round plate picture in
     `apps/world/public/kitchen/`. `kitchen.test.ts` checks the numbering and the lengths.
 - **Step pictures (#1010, #1016): off since #1357.** The kitchen acts its steps out in 3D, so no step picture is made any

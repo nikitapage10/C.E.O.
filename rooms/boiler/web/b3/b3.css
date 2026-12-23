@@ -130,6 +130,10 @@
 /* the regions as a plain list, for a phone (the 3D tags would overlap) */
 .desk .b3-plist { display: none; }
 
+/* eight sections beside the Showcase switch and Skippy's own buttons: closer together, then scrolling */
+@media (max-width: 1500px) { .desk .b3-tabs a { gap: 7px; padding: 10px 10px; font-size: 11px; letter-spacing: 0.13em; } }
+@media (min-width: 901px) and (max-width: 1320px) { .desk .b3-tabs { left: 160px; right: 280px; transform: none; overflow-x: auto; scrollbar-width: none; } }
+
 /* ---------- phone ---------- */
 @media (max-width: 900px) {
   .desk .b3-tags { display: none; }

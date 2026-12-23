@@ -5,6 +5,7 @@
 export { HOUSES, KERNEL_LORE, LINEAGES, type House } from "@ceo/core";
 export {
   AGENT_QUIPS,
+  DESK_SUBMINDS,
   LORE,
   ROOM_QUIPS,
   SAMPLE_AGENTS,

@@ -122,6 +122,8 @@ export async function memoryGet(request: Request, deps: MemoryDeps): Promise<Res
       facts: m.facts.map((f) => ({ id: f.id, text: f.text, topic: f.topic, source: f.source, at: f.at, sure: isSure(f) })),
       pages: m.pages.map((p) => ({ id: p.id, title: p.title, topic: p.topic, summary: p.summary, source: p.source, at: p.at })),
       journal,
+      recent: m.recent ?? "",
+      tidiedAt: m.distilledAt ?? null,
     }),
     signed,
   );

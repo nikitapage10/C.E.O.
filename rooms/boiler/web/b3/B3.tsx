@@ -14,6 +14,7 @@ import { buildTopology, type Topology } from "../../data/topology.ts";
 import { mountNet, type NetRegion } from "./net.js";
 import { mountTopo } from "./topo.js";
 import { ComplianceDash, ControlsDash, GovernanceDash, SecurityDash, TokenomicsDash } from "./pages.tsx";
+import { CortexDash } from "./Cortex.tsx";
 import "./b3.css";
 
 /**
@@ -28,6 +29,8 @@ const GOLD = "#e8c480", AMBER = "#f6a23c", RED = "#ff5a46", OFFC = "#3a3a40";
 const BASE: Record<NetRegion["id"], string> = { controls: "#d9c49c", map: "#e2c088", security: "#e6c690", governance: "#f0cf8c", compliance: "#e9cf98", tokenomics: "#ecdcae" };
 const toneCol = (id: NetRegion["id"], tone: "ok" | "warn" | "bad") => (tone === "bad" ? "#ff5a3c" : tone === "warn" ? "#f5a845" : BASE[id]);
 const ORDER: NetRegion["id"][] = ["controls", "map", "security", "governance", "compliance", "tokenomics"];
+/** The region a page belongs to on the network; the Overview and the Cortex have none, so the whole network idles. */
+const regionOf = (page: SystemsPage) => (page === "overview" || page === "cortex" ? "" : page);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) => ReactNode }) {
@@ -156,7 +159,9 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
         <MapStage topo={topo} />
       ) : (
         <div className="b3-page">
-          {page === "security" ? (
+          {page === "cortex" ? (
+            <CortexDash />
+          ) : page === "security" ? (
             <SecurityDash sec={sec} failing={failing} reported={reported} agents={agents} legacy={inner(page)} />
           ) : page === "compliance" ? (
             <ComplianceDash legacy={inner(page)} />
@@ -212,7 +217,7 @@ function Net({ regions, page }: { regions: NetRegion[]; page: SystemsPage }) {
     }
     handle.current = h;
     const p = pageRef.current;
-    h.go(p === "overview" ? "" : p);
+    h.go(regionOf(p));
     return () => {
       h?.dispose();
       cv.remove();
@@ -220,7 +225,7 @@ function Net({ regions, page }: { regions: NetRegion[]; page: SystemsPage }) {
     };
   }, [built]);
   useEffect(() => {
-    handle.current?.go(page === "overview" ? "" : page);
+    handle.current?.go(regionOf(page));
   }, [page]);
   // Keep the tags' numbers current between rebuilds.
   useEffect(() => {
@@ -291,10 +296,13 @@ function Tabs({ page, regions }: { page: SystemsPage; regions: NetRegion[] }) {
     const place = () => {
       const a = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
       if (!a || !ink.current) return;
-      ink.current.style.transform = `translateX(${a.offsetLeft + 14}px)`;
-      ink.current.style.width = `${Math.max(0, a.offsetWidth - 28)}px`;
+      ink.current.style.transform = `translateX(${a.offsetLeft + 10}px)`;
+      ink.current.style.width = `${Math.max(0, a.offsetWidth - 20)}px`;
     };
     place();
+    // Where the row scrolls (a phone, a narrow window), the open section is in view.
+    const open = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav.current && open) nav.current.scrollLeft = open.offsetLeft - (nav.current.clientWidth - open.offsetWidth) / 2;
     const ro = new ResizeObserver(place);
     if (nav.current) ro.observe(nav.current);
     document.fonts?.ready.then(place);
@@ -304,7 +312,7 @@ function Tabs({ page, regions }: { page: SystemsPage; regions: NetRegion[] }) {
   return (
     <nav className="b3-tabs" aria-label="Boiler Room sections" ref={nav}>
       {SECTIONS.map((s) => {
-        const c = s.id === "overview" ? GOLD : dot(s.id);
+        const c = dot(s.id) ?? GOLD;
         const tone = c === "#ff5a3c" ? RED : c === "#f5a845" ? AMBER : GOLD;
         return (
           <a

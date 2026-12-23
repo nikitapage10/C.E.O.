@@ -350,7 +350,8 @@ caps. At the cap Skippy stops calling Claude and says so; the gauge under his na
 - `POST /api/skippy-act`: `{ confirm, yes }` (the tap) or `{ tool, input }` (a room's voice hook) →
   `{ ok, text, did? }`, `{ ok, confirm: { id, label, summary } }` or `{ ok: false, text }`.
 - `GET /api/skippy-memory` → `{ core, facts: [{ id, text, topic, source, at }], pages: [{ id, title, topic, summary,
-  source, at }], journal }` (the journal's count only). `POST` with `action`: `core { text }`, `facts { facts[],
+  source, at }], journal, recent, tidiedAt }` (the journal's count only; `recent` is the last few days in a few
+  sentences and `tidiedAt` when the notebook's upkeep last ran). `POST` with `action`: `core { text }`, `facts { facts[],
   topic?, source? }` (at most 200, answered `{ kept, refused: { reason: count } }`), `page { title, topic, summary,
   body }`, `forget { id }`, `settle { id, text? }` (a fact confirmed, or corrected in Nikita's words). A fact carries
   `sure`: false for one Skippy worked out from their talks and Nikita hasn't confirmed, which Skippy reads as
@@ -360,13 +361,34 @@ caps. At the cap Skippy stops calling Claude and says so; the gauge under his na
   tool Skippy has. `POST` with `action`: `add { kind: "rule" | "request", text }`, `edit { id, text }`,
   `state { id, state }`, `remove { id }`. A rule rides in every turn beside the core card, from the next thing Nikita
   says; a request waits there to be built. Skippy sets one himself with the `skippy_note` tool, a rule only when Nikita's
-  own words make one.
+  own words make one. The Boiler Room's **Cortex** tab (`/boiler/cortex`, `rooms/boiler/web/b3/Cortex.tsx`) is where
+  Nikita sees and changes all of it: his rules and requests (typed or spoken), each answer's steps on a line of time, the
+  facts to confirm, fix or forget, the card and pages, the conversations and every ability. Showcase hides the personal
+  parts.
 - `GET /api/skippy-spend` → `{ month, capUsd, warnUsd, spentUsd, leftUsd, state: "ok" | "warn" | "capped", parts:
   { triage, talk, research, web, kernel, agents, senate }, calls, others: { emailCapUsd, textsCapUsd } }`. The Boiler Room's
   Controls (#647) read this shape.
 
-**Later phases** (not built yet): a nightly distiller from the journal into facts and pages, a ChatGPT and file import,
-an interview mode, sub-agents, Managed Agents (inside the same cap), and a remote MCP server.
+**The notebook** (one Skippy, 2026-12-23). Skippy's memory reads like a notebook Nikita can open on the Cortex tab:
+
+- **What is always loaded** (`coreBlock`, `api/_skippy/agent/memory.ts`): the core card, Nikita's rules, his goals
+  (the pages whose topic is `goals`), the last few days in a few sentences, and the notebook's index: every page's
+  title and id by subject, so a whole page is one `memory_read` away.
+- **Upkeep** (`api/_skippy/agent/distill.ts`). The same pass runs after a conversation goes quiet (`skippy_upkeep`,
+  every 15 minutes, only once the last turn is 20 minutes old) and once a night (`skippy_distill`). It reads the turns
+  since it last looked and answers with new facts (unconfirmed until Nikita says so on the Cortex tab), the card when
+  something important changed, up to four pages written or rewritten whole, the last few days, and what to ask next.
+  It only rewrites a page of its own that it was shown in full: a page from the project or an import is never replaced.
+  Every line goes through the memory's rules (never money, legal matters, IDs, contacts, the skip or priority lists).
+  A check with nothing new reads the private store twice and calls no model; a pass is skipped when it doesn't fit
+  under the month's cap.
+- **Every conversation, for good.** `conversation_search` (`api/_skippy/agent/recall.ts`) looks through the archive
+  (`api/_skippy/chatlog.ts`, one file a month, never trimmed), the last twelve months or one named month, and gives
+  back the best matching turns with their dates.
+- **Interview.** "Interview me" has Skippy ask one question at a time about what the notebook is missing, never money,
+  health or legal matters; the upkeep keeps what he learns.
+
+**Later phases** (not built yet): a ChatGPT and file import, sub-agents, Managed Agents (inside the same cap), and a remote MCP server.
 
 ## Skippy sees the screen (#1027)
 

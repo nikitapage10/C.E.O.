@@ -20,6 +20,7 @@ describe("the Desk's pages from the manifests", () => {
       ["Map", "/boiler/map"],
       ["Controls", "/boiler/controls"],
       ["Governance", "/boiler/governance"],
+      ["Cortex", "/boiler/cortex"],
       ["Security", "/boiler/security"],
       ["Compliance", "/boiler/compliance"],
       ["Tokenomics", "/boiler/tokenomics"],

@@ -30,10 +30,10 @@ function memoryBlob(): BlobBackend & { files: Map<string, string> } {
     async etag(path: string) {
       return files.has(path) ? String(tags.get(path)) : null;
     },
-    async put(path: string, body: string, opts: { ifMatch?: string; allowOverwrite?: boolean } = {}) {
+    async put(path: string, body: string | Uint8Array, opts: { ifMatch?: string; allowOverwrite?: boolean } = {}) {
       if (opts.ifMatch !== undefined && opts.ifMatch !== String(tags.get(path))) throw new BlobPreconditionError();
       if (opts.allowOverwrite === false && files.has(path)) throw new Error("exists");
-      files.set(path, String(body));
+      files.set(path, typeof body === "string" ? body : new TextDecoder().decode(body));
       tags.set(path, (tags.get(path) ?? 0) + 1);
     },
   } as unknown as BlobBackend & { files: Map<string, string> };
@@ -271,6 +271,30 @@ describe("the routes", () => {
     // A fill keeps the stories.
     await fillPlants(blob, ["fig"], "desk", NOW);
     expect((await plantView(blob)).absent).toHaveLength(1);
+  });
+
+  it("files a tale's recording by its job, plays it only signed in, and drops it once the tale changes", async () => {
+    const blob = memoryBlob(), d = deps(blob), env = { SUBMIND_FEED_TOKEN: FEED };
+    const put = (body: unknown) => havenPut(req("PUT", body, { "x-ceo-room-key": FEED }), d, env);
+    await put({ journeys: { fig: ["He lived.", "He did."] } });
+    const job = "AAAAAAAAAAAAAAAA", characters = [...'He lived. <break time="1s" /> He did.'];
+    const times = characters.map((_, i) => i / 10);
+    await blob.put(`studio/audio/${job}.json`, JSON.stringify({ status: "done", at: NOW, audio_base64: Buffer.from("0123456789").toString("base64"), alignment: { characters, character_start_times_seconds: times, character_end_times_seconds: times } }), { contentType: "application/json" });
+    for (const bad of [{ id: "zz", job }, { id: "fig", job: "BBBBBBBBBBBBBBBB" }]) expect((await put({ tale: bad })).status).toBe(404);
+    expect((await put({ tale: { id: "../fig", job } })).status).toBe(400);
+    expect(await (await put({ tale: { id: "fig", job } })).json()).toEqual({ ok: true, words: 4 });
+    expect((await plantView(blob)).tales.fig).toMatchObject({ at: NOW, starts: [0, 0.3, 3, 3.3] });
+    const path = "/api/haven?view=tale&id=fig";
+    expect((await havenGet(req("GET", undefined, {}, path), d)).status).toBe(401);
+    const cookie = await signedInCookie(DESK, NOW, d.desk.store!);
+    const get = (range?: string) => havenGet(req("GET", undefined, { Cookie: cookie, ...(range && { Range: range }) }, path), d);
+    expect(await (await get()).text()).toBe("0123456789");
+    const part = await get("bytes=0-1");
+    expect([part.status, part.headers.get("content-range"), await part.text()]).toEqual([206, "bytes 0-1/10", "01"]);
+    expect(await (await get("bytes=-3")).text()).toBe("789");
+    expect((await get("bytes=10-")).status).toBe(416);
+    await put({ journeys: { fig: ["He lived.", "He thrived."] } });
+    expect((await plantView(blob)).tales).toEqual({});
   });
 
   it("opens only that PUT at the site's gate: the key still reads and posts nothing here", async () => {

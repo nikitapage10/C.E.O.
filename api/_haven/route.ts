@@ -43,6 +43,9 @@
  *                                                        put-session, remove-session, reset).
  *   GET  /api/haven?view=plants          passkey session: the plants, their dates and days between fills (#1352,
  *                                        api/_haven/plants.ts) → { plants }. Nothing of them is public.
+ *   GET  /api/haven?view=tale&id=<id>    passkey session: that plant's tale read aloud (MP3, ranges).
+ *   PUT  /api/haven { tale: { id, job } }   the feed key alone: files a recording the Studio's audio line made
+ *                                                        (api/_haven/tales.ts) → how many words.
  *   POST /api/haven { action: "plant-fill", plants, day? }   passkey session: these pots filled now, or on a day
  *                                                        ("2026-01-31") → { id, plants }; `id` is for Undo.
  *   POST /api/haven { action: "plant-wait", plants }     passkey session: still damp, ask again in three days.
@@ -85,7 +88,8 @@ import { PhoneConvo, type ConvoTurn } from "./convo.js";
 import { privateParts } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
 import { boughtForWeek, mealCountsOf } from "./meals.js";
-import { fillPlants, plantView, seedPlants, repotPlant, setAbsent, setJourneys, setPlantEvery, syncPlants, undoPlants, waitPlants } from "./plants.js";
+import { fillPlants, plantView, seedPlants, repotPlant, setAbsent, setJourneys, setPlantEvery, setTale, syncPlants, undoPlants, waitPlants } from "./plants.js";
+import { taleAudio } from "./tales.js";
 import { PhoneKeys, KEY_SHAPE } from "./phones.js";
 import { phoneKeyOf } from "./links.js";
 import { PhoneTodos, type TodoSink } from "./todos.js";
@@ -277,13 +281,17 @@ export async function havenGet(request: Request, deps: HavenDeps): Promise<Respo
     ]);
     return json({ kitchen, todos, gym, meals, lists, ready: true });
   }
-  if (view !== "list" && view !== "lists" && view !== "phones" && view !== "gym" && view !== "plants") return json({ error: "bad-request" }, 400);
+  if (view !== "list" && view !== "lists" && view !== "phones" && view !== "gym" && view !== "plants" && view !== "tale") return json({ error: "bad-request" }, 400);
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
   if (!deps.blob) return withCookie(json({ error: "not-set-up" }, 503), signed);
   if (view === "list") return withCookie(json({ items: await new KitchenList(deps.blob).items(now) }), signed);
   if (view === "lists") return withCookie(json({ lists: await allLists(deps.blob, now) }), signed);
   if (view === "gym") return withCookie(json(await gymView(deps.blob, now)), signed);
+  if (view === "tale") {
+    const res = await taleAudio(deps.blob, new URL(request.url).searchParams.get("id"), request.headers.get("range"));
+    return withCookie(res ?? json({ error: "not-found" }, 404), signed);
+  }
   if (view === "plants") {
     // A reminder ticked off on Today counts here first (#1352); a slow or failing Today never hides the plants.
     await syncPlants(deps.blob, now).catch(() => deps.log("haven: the plants' reminders didn't sync"));
@@ -430,6 +438,10 @@ export async function havenPut(request: Request, deps: HavenDeps, env: Env = pro
   if ("journeys" in body) {
     const kept = await setJourneys(deps.blob, (body as { journeys: unknown }).journeys);
     return kept === null ? json({ error: "bad-request" }, 400) : json({ ok: true, journeys: kept });
+  }
+  if ("tale" in body) {
+    const got = await setTale(deps.blob, (body as { tale: unknown }).tale, deps.desk.now);
+    return got.ok ? json(got) : json({ error: got.error }, got.error === "not-found" ? 404 : 400);
   }
   const { plants, potted } = body as { plants?: unknown; potted?: unknown };
   const got = await (plants === undefined ? seedPlants(deps.blob, potted, deps.desk.now, "pot") : seedPlants(deps.blob, plants, deps.desk.now));

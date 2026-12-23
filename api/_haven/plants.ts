@@ -17,7 +17,8 @@ import type { BlobBackend } from "../_blob.js";
 import { BlobTodoStore, type TodoStore } from "../_today/store.js";
 import type { Todo } from "../_today/todos.js";
 import { readJson, updateJson } from "./json.js";
-import { BACK_DAYS, GROUP_NAME, PLANTS, PLANT_GROUPS, PLANT_IDS, dayKey, dayNumber, daysLeft, dueWord, inGroup, isEvery, isPlantId, levelOf, noonOf, readAbsent, readJourneys, repotOf, roundOf, statesOf, type Absent, type Journeys, type PlantEntry, type PlantGroup, type PlantId, type PlantState, type PlantVia } from "./plantShape.js";
+import { BACK_DAYS, GROUP_NAME, PLANTS, PLANT_GROUPS, PLANT_IDS, dayKey, dayNumber, daysLeft, dueWord, inGroup, isEvery, isPlantId, levelOf, noonOf, readAbsent, readJourneys, repotOf, roundOf, statesOf, type Absent, type Journeys, type PlantEntry, type PlantGroup, type PlantId, type PlantState, type PlantVia, type Tales } from "./plantShape.js";
+import { keepTale, talesFor } from "./tales.js";
 
 export * from "./plantShape.js";
 
@@ -154,10 +155,17 @@ export interface PlantView {
   plants: PlantState[];
   absent: Absent[];
   journeys: Journeys;
+  tales: Tales;
 }
 export async function plantView(blob: BlobBackend): Promise<PlantView> {
   const f = await load(blob);
-  return { plants: statesOf(f.every, f.log), absent: f.absent, journeys: f.journeys };
+  return { plants: statesOf(f.every, f.log), absent: f.absent, journeys: f.journeys, tales: await talesFor(blob, f.absent, f.journeys).catch(() => ({})) };
+}
+
+/** Files a recording of one tale, from the feed key: `{ id, job }` (tales.ts). */
+export async function setTale(blob: BlobBackend, v: unknown, now: number) {
+  const f = await load(blob);
+  return keepTale(blob, v, now, f.absent, f.journeys);
 }
 
 /* ── the reminders on Today ── */

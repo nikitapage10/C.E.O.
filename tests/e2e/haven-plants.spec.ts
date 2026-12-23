@@ -25,6 +25,18 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => new Promise<void>((done) => server.close(() => done())));
 
+/** That many seconds of silence, as a WAV. */
+function hush(secs: number): Buffer {
+  const n = secs * 8_000, b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + n, 4);
+  b.write("WAVEfmt ", 8);
+  for (const [i, v] of [16, 0x10001, 8_000, 8_000, 0x80001].entries()) b.writeUInt32LE(v, 16 + i * 4);
+  b.write("data", 36);
+  b.writeUInt32LE(n, 40);
+  return b;
+}
+
 /** The endpoints, with a small store of their own: fills logged by the page change what it reads next. */
 async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
   const now = Date.now(), posts: Array<Record<string, unknown>> = [];
@@ -46,7 +58,8 @@ async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
       return r.fulfill({ json: { ok: true, id: "fill-1", plants: statesOf({}, log) } });
     }
     const view = new URL(r.request().url()).searchParams.get("view");
-    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }, { name: "Lord Swiss", title: "", species: "Monstera deliciosa", fate: "away", lore: ["He is on the mend."] }, { name: "Lady Palm", title: "", species: "Majesty palm", fate: "gone", lore: ["She is not."] }], journeys: { fig: ["He came through it."] } } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
+    if (view === "tale") return r.fulfill({ contentType: "audio/wav", body: hush(8) });
+    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }, { name: "Lord Swiss", title: "", species: "Monstera deliciosa", fate: "away", lore: ["He is on the mend."] }, { name: "Lady Palm", title: "", species: "Majesty palm", fate: "gone", lore: ["She is not."] }], journeys: { fig: ["He came through it."] }, tales: { fig: { at: 1, secs: 8, starts: [0, 0.2, 0.4, 0.6] } } } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
   });
   return posts;
 }
@@ -76,6 +89,12 @@ test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ p
   await settle(page, "desk");
   await pl.getByRole("button", { name: /Archduke Figginton.*Fiddle leaf fig/ }).click();
   await expect(pl).toContainText("About 50% of its water left");
+  // His tale is read aloud: the words light as they are said, and the panel has scrolled to them.
+  await pl.getByRole("button", { name: /Tell the tale/ }).click();
+  await expect(pl.locator(".pl-w.is-said")).toHaveCount(4, { timeout: 20_000 });
+  await expect(pl.locator(".pl-w.is-now")).toBeInViewport();
+  await pl.getByRole("button", { name: "Pause the tale" }).click();
+  await expect(pl.getByRole("button", { name: "Go on with the tale" })).toBeVisible();
   // Who he is: the real plant under the name, what it likes and doesn't, and his place at court.
   await expect(pl.locator(".pl-name")).toHaveText("Archduke Figginton");
   await expect(pl).toContainText("Baron on the Bookcase");

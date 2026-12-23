@@ -46,7 +46,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   (`plantCourt.ts`) must be true of the species; the lore is made up, so keep the two apart. Lore that names
   a real person goes in the private store (`absent` in `haven/plants.json`), never the repo, and so do the tales of the plants still here (`journeys`), which
   the page shows in place of `lore`. Every tale is a narrative in the voice of an old fairy tale, with a beginning and an end, never a
-  list of facts (Nikita, 2026-12-23), and what really happened is underneath it.
+  list of facts (Nikita, 2026-12-23), and what really happened is underneath it. Each is also read aloud (`tales.ts`, `plantTale.tsx`) by ElevenLabs' "Old Wizard"
+  (`JoYo65swyP8hH6fVMeTO`), an old storybook narrator (Nikita, 2026-12-23), its words lighting and scrolling as he goes. A changed tale
+  loses its button until it is recorded again: `/api/studio-audio` (tts), then `PUT /api/haven { tale: { id, job } }`.
   The plants who left have models too, picked by species (`plantLost.ts`): the ones being nursed look nursed, the dead one is wilted.
   Nobody measures a pot, so repotting is a guess from the calendar plus the signs to look for, and says so. All five are toxic to cats, and each page says so. In the cabinet and the office every plant looks like a plain healthy one, tidy and
   inside the cabinet (Nikita, 2026-12-23); scars, regalia and character show only in its portrait. Opening a plant is its portrait: blackout, one

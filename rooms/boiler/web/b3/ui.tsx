@@ -103,9 +103,11 @@ export function Dash({ name, accent, h, em, emTone, sub, updated, act, kpis, chi
           ) : null}
           {act}
         </header>
-        <div className="kgrid" style={v({ "--n": kpis.length })}>
-          {kpis}
-        </div>
+        {kpis.length ? (
+          <div className="kgrid" style={v({ "--n": kpis.length })}>
+            {kpis}
+          </div>
+        ) : null}
         <div className="body in">{children}</div>
       </div>
       <div className="tip3" ref={tipEl} style={{ display: t ? "block" : "none" }}>

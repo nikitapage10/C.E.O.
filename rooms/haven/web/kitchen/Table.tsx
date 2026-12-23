@@ -92,7 +92,7 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
         who = e.dataset.d ?? null;
       }
       const k = Math.min(1, a);
-      (e.firstChild as HTMLElement).style.transform = `translateX(${Math.sign(d) * k * wide * 0.34}px) translateZ(${80 * (1 - k) - Math.min(a, 7) * 9}px) rotateY(${-Math.sign(d) * k * 57}deg)`;
+      (e.firstChild as HTMLElement).style.transform = `perspective(900px) translateX(${Math.sign(d) * k * wide * 0.34}px) translateZ(${80 * (1 - k) - Math.min(a, 7) * 9}px) rotateY(${-Math.sign(d) * k * 57}deg)`;
       e.style.zIndex = String(99 - Math.round(a * 4));
     }
     setMid(who);

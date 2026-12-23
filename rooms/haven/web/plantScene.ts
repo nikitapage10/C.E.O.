@@ -7,6 +7,7 @@ import type { PlantId } from "../../../api/_haven/plantShape.ts";
 import { Leaves, V, clamp, leafGeo, leafMaker, lerp, picture, reseed, rnd, veins } from "./plantLeaves.ts";
 import { isHouse } from "./plantCrest.ts";
 import { buildLost, lostKind, type Lost, type LostKind } from "./plantLost.ts";
+import { BENCH, OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
 import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
 /**
@@ -182,11 +183,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     }
   });
   boards.wrapS = boards.wrapT = THREE.RepeatWrapping; boards.repeat.set(4, 4);
-  const wall = add(scene, new THREE.PlaneGeometry(14, 6), new THREE.MeshStandardMaterial({ color: 0x8f8272, roughness: 0.96, bumpMap: plaster, bumpScale: 1.6 }), 1, 3, -0.42);
-  wall.castShadow = false;
-  const floor = add(scene, new THREE.PlaneGeometry(14, 9), new THREE.MeshStandardMaterial({ map: boards, roughness: 0.5 }), 1, 0, 4);
-  floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
-  add(scene, new THREE.BoxGeometry(14, 0.11, 0.02), new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.6 }), 1, 0.055, -0.41);
+  const rooms = buildRooms({ add, rod, black: M.black }, { plaster, boards });
+  scene.add(rooms.cabinet, rooms.office);
 
   const wind = { value: 0 }, leafMat = leafMaker(wind);
 
@@ -297,8 +295,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   cab.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = false; });
   const side = new THREE.PointLight(0xe6ecff, 0.85, 2.4, 1.7); side.position.set(W / 2 - 0.08, 1.15, 0.12); scene.add(side);
   const fill = new THREE.PointLight(0xffd9b0, 0.62, 6, 1.6); fill.position.set(-1.1, 1.7, 2.1); scene.add(fill);
-  const lampG = new THREE.PointLight(0x39ff7a, 0.5, 2.4, 1.7); lampG.position.set(3.85, 1.0, 0.0); scene.add(lampG);
-  const lampW = new THREE.SpotLight(0xffdcb4, 7, 4, 0.42, 1, 1.7); lampW.position.set(2.1, 2.2, 1.2); lampW.target.position.set(2.62, 0.75, 0);
+  const lampG = new THREE.PointLight(0x39ff7a, 0.5, 2.4, 1.7); lampG.position.set(0.6, 1.5, 1.4); scene.add(lampG);
+  const lampW = new THREE.SpotLight(0xffdcb4, 7, 4, 0.42, 1, 1.7); lampW.position.set(3.6, 2.9, 1.5); lampW.target.position.set(-0.3, 0, 1.1);
   lampW.castShadow = true; lampW.shadow.mapSize.set(1024, 1024); lampW.shadow.bias = -0.0008; lampW.shadow.normalBias = 0.012; scene.add(lampW, lampW.target);
   const glowTex = picture(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.32)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
   const glow = (x: number, y: number, z: number, w: number, h: number, c: number, o: number) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, opacity: o, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.set(x, y, z); s.scale.set(w, h, 1); s.renderOrder = 7; scene.add(s); return s; };
@@ -408,36 +406,24 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     keep("fig", g, p, mat, V(-0.02, 0.86, 0.05), 0.27);
   }
 
-  /* ── the office pair, on a black table by the green lamps ── */
-  const TOP = 0.56;
-  add(scene, new THREE.BoxGeometry(1.72, 0.045, 0.56), new THREE.MeshStandardMaterial({ color: 0x141315, roughness: 0.42 }), 2.9, TOP - 0.022, -0.1);
-  for (const x of [2.1, 3.7]) for (const z of [-0.3, 0.1]) add(scene, new THREE.BoxGeometry(0.035, TOP - 0.045, 0.035), M.black, x, (TOP - 0.045) / 2, z);
-  add(scene, new THREE.CylinderGeometry(0.02, 0.02, 1.5, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.12, 0.95, 0.32) }), 3.95, 0.9, -0.22, false);
-  glow(3.95, 0.95, -0.2, 0.6, 2.2, 0x39ff7a, 0.16);
-  { // The 3D printer they stand beside: an open black frame, its bed, its gantry and a spool on top.
-    const g = holder(3.36, TOP, -0.12), a = 0.19, h = 0.4;
-    add(g, new THREE.BoxGeometry(a * 2, 0.06, a * 2), M.black, 0, 0.03, 0);
-    for (const x of [-1, 1]) for (const z of [-1, 1]) add(g, new THREE.BoxGeometry(0.022, h, 0.022), M.black, x * (a - 0.011), h / 2, z * (a - 0.011));
-    for (const y of [h, 0.06]) { for (const z of [-1, 1]) add(g, new THREE.BoxGeometry(a * 2, 0.028, 0.022), M.black, 0, y, z * (a - 0.011)); for (const x of [-1, 1]) add(g, new THREE.BoxGeometry(0.022, 0.028, a * 2), M.black, x * (a - 0.011), y, 0); }
-    add(g, new THREE.BoxGeometry(0.27, 0.01, 0.27), new THREE.MeshStandardMaterial({ color: 0x4a4b50, roughness: 0.6, metalness: 0.4 }), 0, 0.12, 0);
-    add(g, new THREE.BoxGeometry(a * 2 - 0.03, 0.016, 0.02), new THREE.MeshStandardMaterial({ color: 0x9a9da3, roughness: 0.3, metalness: 0.8 }), 0, 0.29, 0);
-    add(g, new THREE.BoxGeometry(0.05, 0.075, 0.05), M.black, 0.04, 0.272, 0.02);
-    add(g, new THREE.ConeGeometry(0.008, 0.018, 12), M.bark, 0.04, 0.226, 0.02).rotation.x = Math.PI;
-    const spool = new THREE.MeshStandardMaterial({ color: 0x2f9e58, roughness: 0.6 });
-    for (const [r, w, m] of [[0.085, 0.004, M.black], [0.072, 0.05, spool]] as [number, number, THREE.Material][]) for (const z of m === spool ? [0] : [-0.027, 0.027]) add(g, new THREE.CylinderGeometry(r, r, w, 40), m, 0, h + 0.1, z).rotation.x = Math.PI / 2;
-    add(g, new THREE.PlaneGeometry(0.07, 0.03), new THREE.MeshBasicMaterial({ color: 0xbfe0ff }), -0.1, 0.03, a + 0.001, false);
-  }
+  /* ── the office pair, on the printer's bench (plantRooms.ts) ── */
+  const TOP = BENCH.top;
+  // A tall green lamp in the corner behind.
+  add(rooms.office, new THREE.CylinderGeometry(0.02, 0.02, 1.5, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.06, 0.5, 0.17) }), -0.86, 0.9, -0.3, false);
+  glow(OFFICE_X - 0.86, 0.95, -0.28, 0.6, 2.2, 0x39ff7a, 0.12);
+  /** On the bench beside the printer they stand at their true size; on their own stage they fill it. */
+  const BESIDE: Partial<Record<PlantId, number>> = { snake: 0.83, zz: 0.72 };
   { // Snake plant.
-    const g = holder(2.4, TOP, -0.06), p = pot(g, { r: 0.092, h: 0.15, color: 0x2b3f66, taper: 0.93 }), mat = leafMat(SKIN.snake(), { roughness: 0.5, emissiveIntensity: 0.05 }), L = new Leaves();
-    for (const [a, lean, s, x] of [[0.2, 0.06, 0.74, 0.02], [2.9, 0.09, 0.68, -0.018], [3.3, 0.24, 0.5, -0.034], [1.5, 0.05, 0.56, 0.0], [0.1, 0.36, 0.34, 0.042], [3.0, 0.5, 0.26, -0.05], [4.6, 0.12, 0.44, 0.012], [0.3, 0.6, 0.2, 0.052]] as [number, number, number, number][]) {
+    const g = holder(OFFICE_X - 0.47, TOP, 0.12), p = pot(g, { r: 0.092, h: 0.15, color: 0x2b3f66, taper: 0.93 }), mat = leafMat(SKIN.snake(), { roughness: 0.5, emissiveIntensity: 0.05 }), L = new Leaves();
+    for (const [a, lean, s, x] of [[0.2, 0.06, 0.74, 0.024], [2.9, 0.08, 0.7, -0.024], [3.4, 0.2, 0.57, -0.044], [0.1, 0.24, 0.5, 0.046]] as [number, number, number, number][]) {
       const out = V(Math.cos(a), 0, Math.sin(a) * 0.5);
-      L.put(V(x, 0.125, out.z * 0.03), V(0, 1, 0).addScaledVector(out, lean), V(rnd(-0.5, 0.5), 0, 1), s, rnd(0.85, 1.15));
+      L.put(V(x, 0.125, out.z * 0.03), V(0, 1, 0).addScaledVector(out, lean), V(rnd(-0.35, 0.35), 0, 1), s, rnd(0.85, 1.15));
     }
     L.build(g, leafGeo(SHAPE.sword, 8, 34), mat);
-    keep("snake", g, p, mat, V(2.4, 0.95, -0.04), 0.26);
+    keep("snake", g, p, mat, V(OFFICE_X - 0.47, TOP + 0.36, 0.12), 0.26);
   }
   { // ZZ plant.
-    const g = holder(2.86, TOP, -0.04), p = pot(g, { r: 0.112, h: 0.165, color: 0x35373c, taper: 0.9, rough: 0.5 }), mat = leafMat(SKIN.zz(), { roughness: 0.22, emissiveIntensity: 0.05 }), L = new Leaves();
+    const g = holder(OFFICE_X - 0.06, TOP, 0.2), p = pot(g, { r: 0.112, h: 0.165, color: 0x35373c, taper: 0.9, rough: 0.5 }), mat = leafMat(SKIN.zz(), { roughness: 0.22, emissiveIntensity: 0.05 }), L = new Leaves();
     for (const [a, reach, up] of [[2.7, 0.16, 0.36], [0.5, 0.15, 0.36], [1.6, 0.05, 0.3], [3.6, 0.17, 0.2], [5.8, 0.18, 0.22], [1.0, 0.12, 0.2], [4.7, 0.08, 0.33]] as Point[]) {
       const out = V(Math.cos(a), 0, Math.sin(a) * 0.8), c = new THREE.CatmullRomCurve3([out.clone().multiplyScalar(0.03).setY(0.14), out.clone().multiplyScalar(0.03 + reach * 0.3).setY(0.14 + up * 0.5), out.clone().multiplyScalar(0.03 + reach).setY(0.14 + up)]);
       add(g, new THREE.TubeGeometry(c, 24, 0.0046, 7), M.stem);
@@ -448,7 +434,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       }
     }
     L.build(g, leafGeo(SHAPE.almond, 6, 10), mat);
-    keep("zz", g, p, mat, V(2.86, 0.86, -0.02), 0.25);
+    keep("zz", g, p, mat, V(OFFICE_X - 0.06, TOP + 0.22, 0.2), 0.2);
   }
 
   /* ── the humidifier: back right, a ribbed black tank with a tall water window, its hose carrying the mist up top ── */
@@ -496,6 +482,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
 
   /* ── the stage: which set is up, the room's own things and lights put away, and the blackout between the two ── */
   const roomParts = scene.children.filter((o) => !(o instanceof THREE.Light) && o !== beads && !Object.values(P).some((p) => p.g === o && p.pot));
+  const roomOf = (o: THREE.Object3D): Place => (o.position.x > OFFICE_X / 2 ? "office" : "cabinet");
   const LAMPS: { light: THREE.SpotLight | THREE.PointLight; on: [number, number, number]; aim?: [number, number, number]; power: number; tint: number; angle?: number }[] = [
     { light: grow, on: [0.12, 1.75, 0.75], aim: [0, 0.12, 0], power: 19, tint: 0xffecd2, angle: 0.36 },
     { light: lampW, on: [-0.95, 1.2, -0.75], aim: [0, 0.25, 0], power: 9, tint: 0xbfd0ff, angle: 0.5 },
@@ -503,19 +490,38 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     { light: fill, on: [-0.75, 0.55, 1.5], power: 0.75, tint: 0xffe0bd },
     { light: lampG, on: [0, 0.75, -0.45], power: 0.42, tint: 0xffd9a8 },
   ];
-  const home = LAMPS.map(({ light }) => ({ at: light.position.clone(), aim: light instanceof THREE.SpotLight ? light.target.position.clone() : null, power: light.intensity, tint: light.color.getHex(), angle: light instanceof THREE.SpotLight ? light.angle : 0 }));
+  // What the same five do in each room. By day the window's own light is most of it; after dark, the lamps are.
+  const day = rooms.day, OX = OFFICE_X;
+  type Lamp = { at: THREE.Vector3; aim: THREE.Vector3 | null; power: number; tint: number; angle: number };
+  const home: Record<Place, Lamp[]> = {
+    cabinet: LAMPS.map(({ light }) => ({ at: light.position.clone(), aim: light instanceof THREE.SpotLight ? light.target.position.clone() : null, power: light.intensity, tint: light.color.getHex(), angle: light instanceof THREE.SpotLight ? light.angle : 0 })),
+    office: [
+      { at: V(OX - 1.1, 2.55, 1.9), aim: V(OX - 0.05, 0.75, 0.05), power: 15 + 6 * day, tint: day > 0.5 ? 0xfff1dc : 0xffdcb4, angle: 0.5 },
+      { at: V(OX - 1.5, 3.0, -2.4), aim: V(OX - 0.1, 0.6, 0.3), power: 5 + 26 * day, tint: day > 0.5 ? 0xfff0da : 0x8fa8e0, angle: 0.5 },
+      { at: V(OX + 0.35, 1.9, 0.7), aim: null, power: 0.5, tint: 0xe6ecff, angle: 0 },
+      { at: V(OX - 1.7, 1.7, 2.2), aim: null, power: 0.8, tint: 0xffd9b0, angle: 0 },
+      { at: V(OX - 0.8, 1.15, -0.12), aim: null, power: 0.55, tint: 0x39ff7a, angle: 0 },
+    ],
+  };
+  {
+    const sun = home.cabinet[1]!, sill = home.cabinet[4]!;
+    [sun.power, sun.tint, sun.angle] = [6 + 34 * day, day > 0.5 ? 0xffeccd : 0x93abe6, 0.46];
+    [sill.power, sill.tint] = [0.25 + 0.7 * day, day > 0.5 ? 0xdbe8fa : 0x7f93cc];
+  }
+  const AIR = { cabinet: 0.12 + 0.2 * day, office: 0.16 + 0.2 * day };
   const stages = new Map<StageId, Stage>();
   /** The plants who aren't here, built when their page is first opened. */
   const losts = new Map<LostKind, Lost>();
   const isLost = (id: StageId): id is LostKind => id === "strelitzia" || id === "monstera" || id === "palm";
   const VACANT = V(0, 0.9, 0);
   const footOf = (id: StageId) => (hasHouse(id) ? P[id].g.position : VACANT);
-  let set: StageId | null = null, wanted: StageId | null = null, lit = 1, since = 0;
+  let set: StageId | null = null, wanted: StageId | null = null, lit = 1, since = 0, room: Place = "cabinet";
   function raise(id: StageId | null) {
     set = id;
     since = 0;
-    for (const o of roomParts) o.visible = id === null;
-    for (const p of Object.values(P)) if (p.pot) p.g.visible = id === null || p.id === id;
+    room = place;
+    for (const o of roomParts) o.visible = id === null && roomOf(o) === room;
+    for (const p of Object.values(P)) if (p.pot) { p.g.visible = id === null ? roomOf(p.g) === room : p.id === id; p.g.scale.setScalar(id === null ? (BESIDE[p.id] ?? 1) : 1); }
     cords.visible = id === null;
     figs.plain.visible = !(figs.war.visible = id === "fig");
     if (id !== null && !stages.has(id)) {
@@ -532,7 +538,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     const foot = id && footOf(id), up = id ? stages.get(id)!.lift : 0;
     if (id && foot) stages.get(id)!.group.position.copy(foot);
     LAMPS.forEach((l, i) => {
-      const h = home[i]!;
+      const h = home[room][i]!;
       if (foot) l.light.position.set(...l.on).add(foot).add(V(0, l.light === grow ? up : up * 0.4, 0));
       else l.light.position.copy(h.at);
       l.light.intensity = foot ? l.power * (1 + up * 0.75) : h.power;
@@ -543,13 +549,34 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
         else l.light.target.position.copy(h.aim!);
       }
     });
-    scene.environmentIntensity = foot ? 0.05 : 0.13;
+    scene.environmentIntensity = foot ? 0.05 : AIR[room];
     drag.yaw = drag.pitch = 0;
     cut = true;
   }
+  /**
+   * The plant under the pointer has the light to itself: the room goes down by half and a soft spot finds the plant.
+   * Never quite dark, and only in the rooms; a portrait has its own light.
+   */
+  const solo = new THREE.SpotLight(0xfff1dc, 0, 5, 0.16, 0.9, 1.6);
+  scene.add(solo, solo.target);
+  let near: PlantId | null = null, alone = 0;
+  function single(dt: number) {
+    const k = still ? 1 : 1 - Math.exp(-dt * 5), on = near !== null && !set && !down?.moved && roomOf(P[near].g) === room;
+    if (on) {
+      const at = P[near!].hit.getWorldPosition(V(0, 0, 0)), jump = alone < 0.03 ? 1 : k;
+      solo.target.position.lerp(at, jump);
+      solo.position.lerp(at.add(V(-0.35, 0.9, 1.7)), jump);
+    }
+    alone = lerp(alone, on ? 1 : 0, k);
+    solo.intensity = set ? 0 : 11 * alone;
+    if (set) return;
+    LAMPS.forEach((l, i) => { l.light.intensity = home[room][i]!.power * (1 - 0.62 * alone); });
+    scene.environmentIntensity = AIR[room] * (1 - 0.55 * alone);
+    rooms.dim(1 - 0.6 * alone);
+  }
   /** Down to black, change the set, and the light comes up again. */
   function blackout(dt: number) {
-    if (wanted !== set) {
+    if (wanted !== set || (!wanted && place !== room)) {
       lit = still ? 0 : Math.max(0, lit - dt / 0.3);
       if (lit === 0) raise(wanted);
     } else if (lit < 1) lit = still ? 1 : Math.min(1, lit + dt / 0.8);
@@ -559,20 +586,20 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
 
   /* ── camera ── */
   const VIEWS: Record<Place | PlantId, { at: THREE.Vector3; w: number; h: number; yaw: number; pitch: number }> = {
-    cabinet: { at: V(0, 0.96, 0), w: 1.2, h: 2.02, yaw: 0.2, pitch: 0.07 },
-    office: { at: V(2.86, 0.92, -0.05), w: 1.62, h: 1.06, yaw: -0.16, pitch: 0.1 },
+    cabinet: { at: V(0.02, 0.92, 0), w: 1.3, h: 2.14, yaw: -0.2, pitch: 0.07 },
+    office: { at: V(OFFICE_X - 0.2, 0.92, 0.1), w: 1.95, h: 1.5, yaw: -0.2, pitch: 0.13 },
     pothos: { at: V(-0.25, 1.24, 0.04), w: 0.56, h: 0.72, yaw: -0.16, pitch: 0.1 },
     philodendron: { at: V(0.27, 1.2, 0.04), w: 0.58, h: 0.76, yaw: 0.28, pitch: 0.1 },
     fig: { at: V(-0.02, 0.79, 0.04), w: 0.64, h: 0.86, yaw: 0.14, pitch: 0.13 },
     humidifier: { at: V(0.27, 0.82, -0.06), w: 0.5, h: 0.92, yaw: 0.12, pitch: 0.12 },
-    snake: { at: V(2.4, 0.87, -0.04), w: 0.5, h: 0.8, yaw: -0.18, pitch: 0.12 },
-    zz: { at: V(2.86, 0.83, -0.02), w: 0.56, h: 0.66, yaw: 0.14, pitch: 0.16 },
+    snake: { at: V(OFFICE_X, 1.1, 0), w: 0.5, h: 0.8, yaw: -0.18, pitch: 0.12 },
+    zz: { at: V(OFFICE_X, 1.1, 0), w: 0.56, h: 0.66, yaw: 0.14, pitch: 0.16 },
   };
   const cur = { at: V(0, 0.96, 0), dist: 7, yaw: 0.5, pitch: 0.12 }, drag = { yaw: 0, pitch: 0 };
   let place: Place = "cabinet", open: PlantId | null = null, inset = { l: 0, r: 0, t: 0, b: 0 }, size = { w: 1, h: 1 }, first = true, cut = false;
   const off = { x: 0, y: 0 };
   function aim(dt: number) {
-    const st = set && stages.get(set)!, v = st ? { ...st.view, at: footOf(set!).clone().setY(footOf(set!).y + st.view.y) } : VIEWS[open === "humidifier" ? open : place], fw = Math.max(80, size.w - inset.l - inset.r), fh = Math.max(80, size.h - inset.t - inset.b);
+    const st = set && stages.get(set)!, v = st ? { ...st.view, at: footOf(set!).clone().setY(footOf(set!).y + st.view.y) } : VIEWS[open === "humidifier" ? open : room], fw = Math.max(80, size.w - inset.l - inset.r), fh = Math.max(80, size.h - inset.t - inset.b);
     const tan = Math.tan((cam.fov * Math.PI) / 360), dist = Math.max((v.h * size.h) / fh / 2 / tan, (v.w * size.h) / fw / 2 / tan) + 0.2;
     const jump = first || cut, k = jump || still ? 1 : 1 - Math.exp(-dt * (set ? 1.7 : 4.2));
     cur.at.lerp(v.at, k); cur.dist = lerp(cur.dist, dist, k);
@@ -591,24 +618,48 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   const pick = (e: PointerEvent): PlantId | null => {
     const b = canvas.getBoundingClientRect(), p = new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
     ray.setFromCamera(p, cam);
-    return (ray.intersectObjects(Object.values(P).filter((x) => !set || x.id === set).map((x) => x.hit))[0]?.object.userData.id as PlantId | undefined) ?? null;
+    return (ray.intersectObjects(Object.values(P).filter((x) => (set ? x.id === set : roomOf(x.g) === room)).map((x) => x.hit))[0]?.object.userData.id as PlantId | undefined) ?? null;
   };
   let down: { x: number; y: number; yaw: number; pitch: number; moved: boolean } | null = null;
-  const on = (n: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", f: (e: PointerEvent) => void) => {
+  const on = (n: "pointerleave" | "pointerdown" | "pointermove" | "pointerup" | "pointercancel", f: (e: PointerEvent) => void) => {
     canvas.addEventListener(n, f);
     return () => canvas.removeEventListener(n, f);
   };
   const offs = [
     on("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, yaw: drag.yaw, pitch: drag.pitch, moved: false }; canvas.setPointerCapture?.(e.pointerId); }),
     on("pointermove", (e) => {
-      if (!down) { if (e.pointerType === "mouse") canvas.style.cursor = pick(e) ? "pointer" : "grab"; return; }
+      if (!down) { if (e.pointerType === "mouse") { near = set ? null : pick(e); canvas.style.cursor = near || (set && pick(e)) ? "pointer" : "grab"; } return; }
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       if (Math.hypot(dx, dy) > 6) down.moved = true;
       if (down.moved) { drag.yaw = clamp(down.yaw - dx * 0.005, -0.95, 0.95); drag.pitch = clamp(down.pitch + dy * 0.003, -0.2, 0.4); }
     }),
     on("pointerup", (e) => { if (down && !down.moved) { const id = pick(e); hooks.onPick?.(id); } down = null; }),
+    on("pointerleave", () => { near = null; }),
     on("pointercancel", () => { down = null; }),
   ];
+
+  /* ── Myshka, once he is loaded: in and out of the greenhouse's corner (catRounds) ── */
+  let cat: import("./myshkaHouse.ts").HouseCat | null = null, gone = false;
+  // Mostly he comes in just after you do; sometimes he was here first, asleep or looking.
+  let looked = [1.2, 1.2, 1.2, 12, 24][Math.floor(Math.random() * 5)]!;
+  const rounds = catRounds(rooms.bed);
+  void import("./myshkaHouse.ts").then((m) => m.loadHouseCat()).then((c) => {
+    if (gone) return c.dispose();
+    cat = c;
+    c.group.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+    rooms.cabinet.add(c.group);
+  }).catch(() => undefined);
+  function stroll(dt: number, t: number) {
+    if (!cat || set || room !== "cabinet") return;
+    looked += dt;
+    // A page that keeps still finds him asleep in his bed.
+    const c = rounds(still ? 30 : looked);
+    cat.look(c.up, c.paw);
+    cat.update({ x: c.x, y: c.z, heading: c.heading, mode: c.mode, speed: c.speed }, t, still ? 9 : dt, (x, y) => [x, y], 1);
+    if (c.mode === "nap") cat.group.position.y = 0.045;
+    // The leaf he is batting at gives a little.
+    P.fig.g.rotation.z = Math.sin(t * 17) * 0.012 * c.paw;
+  }
 
   const col = new THREE.Color(), m4 = new THREE.Matrix4();
   function step(dt: number, t: number) {
@@ -652,7 +703,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     blackout(dt);
     if (set) stages.get(set)!.step(since, hasHouse(set) ? P[set].droop : 0, still ? 0 : t);
     if (set && isLost(set)) losts.get(set)!.step(since, still ? 0 : t);
+    single(dt);
     aim(dt);
+    rooms.step(cam.position);
+    stroll(dt, t);
   }
   const resize = () => {
     const b = host.getBoundingClientRect();
@@ -698,6 +752,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       place = id === "snake" || id === "zz" ? "office" : "cabinet";
       drag.yaw = drag.pitch = 0;
     },
+    /** The plant to put in its own light, from the page's own list; null for none. */
+    solo(id: PlantId | null) {
+      near = id;
+    },
     /** A noble who isn't here, as they are now; one of a species we have no model of leaves an empty plinth. */
     vacant(fate: "away" | "gone", species: string) {
       open = null;
@@ -725,6 +783,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       return { x: ((v.x + 1) / 2) * size.w, y: ((1 - v.y) / 2) * size.h };
     },
     dispose() {
+      gone = true;
+      cat?.dispose();
       cancelAnimationFrame(raf);
       ro.disconnect();
       offs.forEach((f) => f());

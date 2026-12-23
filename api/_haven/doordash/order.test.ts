@@ -422,7 +422,7 @@ describe("the Order tab's route (#1195)", () => {
 
   it("refuses a total that doesn't match, an old preview, one over $1,000, or a tip on pick-up", async () => {
     const t = await priced();
-    const place = (over: Record<string, unknown>, at = NOW + 1000) => t.send({ action: "place", previewId: t.previewId, key: `key-${Math.random().toString(16).slice(2, 18)}`, tipCents: 0, totalCents: 3820, ...over }, at);
+    const place = (over: Record<string, unknown>, at = NOW + 1000) => t.send({ action: "place", previewId: t.previewId, key: `key-${Math.random().toString(16).slice(2, 18).padEnd(16, "0")}`, tipCents: 0, totalCents: 3820, ...over }, at);
     expect((await place({ totalCents: 3821 })).body.error).toBe("total-mismatch");
     expect((await place({}, NOW + PREVIEW_MS + 1)).body.error).toBe("stale");
     expect((await place({ tipCents: 50_001, totalCents: 53_821 })).status).toBe(400);

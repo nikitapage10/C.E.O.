@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import type { KitchenItem, ListView } from "@ceo/desk/haven.ts";
 import { Icon } from "./icons.tsx";
@@ -28,9 +30,11 @@ export function ListRow({ l, i }: { l: ListView; i: KitchenItem }) {
 /** One list at a time on Home, with the others a tap away. A ticked thing stays, crossed out, until he clears it. */
 export function ListsPanel({ cls }: { cls: string }) {
   const lists = useLists((s) => s.lists) ?? [], picked = useUi((s) => s.list);
-  const l = lists.find((x) => x.id === picked) ?? lists.find((x) => openOf(x).length) ?? lists[0];
+  const phone = useIsPhone(), [all, setAll] = useState(false);
+  // A phone's quick row has the groceries already: another list opens first there, and a long one shows its top.
+  const l = lists.find((x) => x.id === picked) ?? lists.find((x) => openOf(x).length && !(phone && x.id === "groceries")) ?? lists[0];
   if (!l) return null;
-  const items = openOf(l);
+  const items = openOf(l), some = phone && !all && items.length > 6 ? items.slice(0, 5) : items;
   return (
     <Card k="list" cls={`${cls} lsp`}>
       <Head t="Lists">
@@ -45,9 +49,14 @@ export function ListsPanel({ cls }: { cls: string }) {
         ))}
       </div>
       <div className="lsi">
-        {items.map((i) => (
+        {some.map((i) => (
           <ListRow key={i.id} l={l} i={i} />
         ))}
+        {some.length < items.length && (
+          <button type="button" className="go lmo" onClick={() => setAll(true)}>
+            {`${items.length - some.length} more`}
+          </button>
+        )}
         {!items.length && <p className="mu">{l.items.length ? "All ticked off." : "Nothing on it."}</p>}
       </div>
       <AddLine key={l.id} hint={`Add to ${l.name}`} label={`Add to ${l.name}`} on={(v) => void addTo(l, v)} />

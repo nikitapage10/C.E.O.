@@ -17,6 +17,9 @@ const UP = V(0, 1, 0);
 export const DEEP = new THREE.Color().setRGB(0.0075, 0.0105, 0.019);
 const DEEP_GL = "vec3(.0075,.0105,.0190)";
 
+/** The layer for what the floor doesn't bother to mirror: far, fine or overhead. The camera sees both. */
+export const AIRY = 1;
+
 /* ── the belt's path ── */
 
 /** How high the belt stands. */
@@ -63,6 +66,7 @@ export const light = (o: THREE.ShaderMaterialParameters, fragmentShader: string)
 export const glow = (c: THREE.ColorRepresentation, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 export const UVW = "varying vec2 v;varying vec3 w;void main(){v=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 /** For light in the air: `v` its uv, `n` and `p` its facing and place as the camera sees them. */
+/* Smoothed values run a little past 0 and 1 at an edge, and `pow` of a negative is no number at all in Safari: clamp it. */
 export const AIR = "varying vec2 v;varying vec3 n,p;void main(){v=uv;n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);p=m.xyz;gl_Position=projectionMatrix*m;}";
 
 /** A studio of long lamps, so metal and paint have something to reflect. */
@@ -112,6 +116,8 @@ export interface Hall {
   floor: Reflector;
   /** How much of the wall of computers is busy, 0 to 1. */
   load: { value: number };
+  /** How bright that wall is, so what hangs in front of it can be read. */
+  hush: { value: number };
   warm: THREE.PointLight;
   dust: THREE.Points;
   /** The words painted at the three stations. */
@@ -132,7 +138,7 @@ export function hall(S: THREE.Scene, U: Shared): Hall {
     S.add(x);
     return x;
   };
-  const many = (make: (k: Kit) => void, n: number, place: (i: number) => THREE.Matrix4) => {
+  const many = (make: (k: Kit) => void, n: number, place: (i: number) => THREE.Matrix4, mirrored = true) => {
     const p = parts(make), out: THREE.InstancedMesh[] = [];
     for (const [g, m] of [[p.solid, painted()], [p.lit, glow("#ffdfb5", 1.4)]] as const) {
       if (!g) {
@@ -141,6 +147,7 @@ export function hall(S: THREE.Scene, U: Shared): Hall {
       }
       const x = new THREE.InstancedMesh(g, m, n);
       for (let i = 0; i < n; i++) x.setMatrixAt(i, place(i));
+      if (!mirrored) x.layers.set(AIRY);
       S.add(x);
       out.push(x);
     }
@@ -223,14 +230,14 @@ void main(){
   };
   many((k) => {
     for (const s of [-1, 1]) {
-      k.b(0.13, 0.42, 0.16, 0, 0, s * 0.95, DARK);
-      k.b(0.34, 0.05, 0.34, 0, 0, s * 0.95, STEEL);
+      k.b(0.13, 0.42, 0.16, 0, 0, s * 0.95, DARK, { n: 1 });
+      k.b(0.34, 0.05, 0.34, 0, 0, s * 0.95, STEEL, { n: 1 });
       for (const x of [-0.11, 0.11]) k.c(0.022, 0.03, x, 0.05, s * 1.06, PALE, { n: 6 });
     }
-    k.b(0.09, 0.09, 2, 0, 0.3, 0, STEEL);
+    k.b(0.09, 0.09, 2, 0, 0.3, 0, STEEL, { n: 1 });
   }, 26, (i) => spot(i, 26)).castShadow = true;
   // Rollers showing under the edge, and the drive boxes that turn them.
-  many((k) => k.c(0.075, 2.2, 0, 0.46, 0, STEEL, { rx: Math.PI / 2, mid: true, n: 20 }), 120, (i) => spot(i, 120));
+  many((k) => k.c(0.075, 2.2, 0, 0.46, 0, STEEL, { rx: Math.PI / 2, mid: true, n: 12 }), 120, (i) => spot(i, 120), false);
   many((k) => {
     k.b(0.9, 0.34, 0.24, 0, 0.18, 1.36, DARK, { r: 0.05 });
     k.b(0.3, 0.1, 0.02, 0.2, 0.32, 1.485, "#16181d");
@@ -241,69 +248,75 @@ void main(){
   /* the wall of computers */
   const RN = 21, RW = 2.08;
   many((k) => {
-    k.b(1.9, 8.6, 0.6, 0, 0, -0.2, DARK, { r: 0.04 });
-    for (const x of [-0.92, 0.92]) k.b(0.1, 8.7, 1.1, x, 0, 0, STEEL, { r: 0.02 });
-    k.b(1.9, 0.14, 1.12, 0, 4.25, 0, STEEL, { r: 0.02 });
-    k.b(1.9, 0.3, 1.12, 0, 8.6, 0, DARK, { r: 0.04 });
+    k.b(1.9, 8.6, 0.6, 0, 0, -0.2, DARK, { r: 0 });
+    for (const x of [-0.92, 0.92]) k.b(0.1, 8.7, 1.1, x, 0, 0, STEEL, { r: 0 });
+    k.b(1.9, 0.14, 1.12, 0, 4.25, 0, STEEL, { r: 0 });
+    k.b(1.9, 0.3, 1.12, 0, 8.6, 0, DARK, { r: 0 });
     // Every fourth blade stands a little proud, with its two handles.
     for (let i = 0; i < 9; i++) {
       const y = 0.55 + i * 0.9;
       if (Math.abs(y - 4.2) < 0.3) continue;
-      k.b(1.66, 0.03, 0.24, 0, y, 0.42, STEEL, { r: 0.008 });
-      for (const x of [-0.74, 0.74]) k.b(0.035, 0.3, 0.06, x, y + 0.06, 0.6, STEEL, { r: 0.015 });
+      k.b(1.66, 0.03, 0.24, 0, y, 0.42, STEEL, { r: 0 });
+      for (const x of [-0.74, 0.74]) k.b(0.035, 0.3, 0.06, x, y + 0.06, 0.6, STEEL, { r: 0 });
     }
-  }, RN, (i) => m4.makeTranslation((i - (RN - 1) / 2) * RW, 0, -19.6));
-  const load = { value: 0.4 };
+  }, RN, (i) => m4.makeTranslation((i - (RN - 1) / 2) * RW, 0, -19.6), false);
+  const load = { value: 0.4 }, hush = { value: 1 };
   const leds = mesh(
     new THREE.PlaneGeometry(RN * RW, 8.6),
     new THREE.ShaderMaterial({
-      uniforms: { time: U.time, load },
+      uniforms: { time: U.time, load, hush },
       vertexShader: UVW,
-      fragmentShader: `varying vec2 v;varying vec3 w;uniform float time,load;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X);vec2 c=vec2(rx,v.y*34.);float bl=floor(c.y),by=fract(c.y),in_=step(.1,rx)*step(rx,.9)*step(.12,by)*step(by,.9),id=h(vec2(ri,bl));
-  vec3 col=vec3(.012,.016,.026)*in_*(.7+.6*id);float slot=smoothstep(.3,.34,by)*smoothstep(.7,.66,by);
-  float lx=(rx-.1)/.8*26.,li=floor(lx),dot_=slot*smoothstep(.5,.32,abs(fract(lx)-.5)),busy=step(h(vec2(ri*3.1,bl*1.7)),load),tw=step(.52,h(vec2(li+ri*31.,bl+floor(time*(1.5+4.*id)+id*9.))));
-  vec3 lc=id>.86?vec3(1.,.5,.2):id>.5?vec3(.95,.72,.42):vec3(.25,.5,1.);col+=lc*dot_*in_*(.035+busy*tw*.62)*(li<20.?1.:.35);
-  float wave=exp(-pow(fract(time*.07+ri*.017)*1.2-.1-v.y,2.)*260.);col+=vec3(1.,.62,.3)*wave*in_*.35;
-  col*=smoothstep(0.,.12,v.y);float f=1.-exp(-pow(distance(cameraPosition,w)*.0150,2.));gl_FragColor=vec4(mix(col,${DEEP_GL},f),1.);${OUT}}`,
+      // Three kinds of machine in the racks: rows of small lights, bays of drives with a light each, and load bars.
+      fragmentShader: `varying vec2 v;varying vec3 w;uniform float time,load,hush;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float box(float x,float a,float b){float e=fwidth(x)*.75+1e-4;return smoothstep(a-e,a+e,x)*smoothstep(b+e,b-e,x);}
+void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X),Y=v.y*30.,bl=floor(Y),by=fract(Y),id=h(vec2(ri,bl)),kind=h(vec2(bl*1.3,ri+4.)),x=(rx-.1)/.8,in_=step(0.,x)*step(x,1.),busy=step(h(vec2(ri*3.1,bl*1.7)),load);
+  vec3 col=vec3(.011,.015,.025)*in_*box(by,.05,.95)*(.55+.9*id);
+  col+=vec3(.006,.009,.016)*in_*step(.5,fract(x*70.))*box(by,.14,.86);
+  vec3 cool=vec3(.30,.52,1.),gold=vec3(1.,.66,.30),lc=id>.93?vec3(1.,.36,.16):id>.45?gold:cool;float a=0.;
+  if(kind<.55){float n=floor(x*34.);float on_=step(.45,h(vec2(n+ri*31.,bl+floor(time*(1.2+3.*id)+id*9.))));a=box(fract(x*34.),.28,.72)*box(by,.60,.74)*(.05+busy*on_*.95)*step(n,26.);a+=box(fract(x*34.),.28,.72)*box(by,.34,.42)*.10;}
+  else if(kind<.85){float n=floor(x*12.),fx_=fract(x*12.);col+=vec3(.016,.021,.034)*box(fx_,.08,.92)*box(by,.16,.84)*in_;float on_=step(.35,h(vec2(n+ri*17.,bl+floor(time*(2.+5.*id)))));a=box(fx_,.62,.82)*box(by,.20,.32)*(.08+busy*on_*1.1);}
+  else{float full=.25+.6*(.5+.5*sin(time*(.12+.2*id)+id*40.))*(.4+.6*busy);a=box(by,.45,.58)*box(x,.06,.06+.8*full)*(.22+.5*busy)+box(by,.45,.58)*box(x,.06,.86)*.05;}
+  col+=lc*a*in_;
+  float wv=fract(time*.07+ri*.017)*1.2-.1-v.y,wave=exp(-wv*wv*260.);col+=vec3(1.,.62,.3)*wave*in_*.10;
+  col*=smoothstep(0.,.12,v.y)*hush;float f=1.-exp(-pow(distance(cameraPosition,w)*.0150,2.));gl_FragColor=vec4(mix(col,${DEEP_GL},f),1.);${OUT}}`,
     }),
   );
   leds.position.set(0, 4.3, -19.28);
   // The catwalk along it, and the pipes that keep it cool.
   many((k) => {
-    k.b(4.1, 0.09, 1.5, 0, 4.12, 0, DARK, { r: 0.02 });
-    for (let i = 0; i < 10; i++) k.b(0.03, 0.02, 1.4, -1.9 + i * 0.42, 4.21, 0, STEEL, { r: 0.006 });
+    k.b(4.1, 0.09, 1.5, 0, 4.12, 0, DARK, { r: 0 });
+    for (let i = 0; i < 10; i++) k.b(0.03, 0.02, 1.4, -1.9 + i * 0.42, 4.21, 0, STEEL, { r: 0 });
     for (const y of [4.72, 5.18]) k.c(0.03, 4.1, 0, y, 0.72, STEEL, { rz: Math.PI / 2, mid: true, n: 12 });
     for (const x of [-2, 0]) {
       k.c(0.035, 1.05, x, 4.2, 0.72, STEEL, { n: 12 });
-      k.b(0.12, 0.5, 1.5, x, 3.72, -0.02, DARK, { r: 0.03, rx: 0.32 });
+      k.b(0.12, 0.5, 1.5, x, 3.72, -0.02, DARK, { r: 0, rx: 0.32 });
     }
-    k.b(1.1, 0.03, 0.05, -1, 4.1, 0.72, "#fff", { lit: 1, r: 0.01 });
-  }, 10, (i) => m4.makeTranslation((i - 4.5) * 4.1, 0, -18.1));
+    k.b(1.1, 0.03, 0.05, -1, 4.1, 0.72, "#fff", { lit: 1, r: 0 });
+  }, 10, (i) => m4.makeTranslation((i - 4.5) * 4.1, 0, -18.1), false);
   many((k) => {
     for (const [y, r, c] of [[9.5, 0.2, "#4b5568"], [9.95, 0.14, "#b9643f"], [9.05, 0.1, STEEL]] as const) {
       k.c(r, 6.2, 0, y, 0, c, { rz: Math.PI / 2, mid: true, n: 24 });
       k.t(r + 0.02, 0.035, -2.6, y, 0, STEEL, { ry: Math.PI / 2 });
     }
     k.b(0.08, 1.6, 0.1, -2.6, 9, -0.2, DARK);
-  }, 7, (i) => m4.makeTranslation((i - 3) * 6.2, 0, -18.7));
+  }, 7, (i) => m4.makeTranslation((i - 3) * 6.2, 0, -18.7), false);
 
   /* the roof: trusses, columns, cable trays, and long lamps running away from you */
   many((k) => {
-    for (const y of [0, 1.5]) k.b(46, 0.22, 0.22, 0, y, 0, DARK, { r: 0.02 });
-    for (let i = 0; i < 23; i++) k.b(0.12, 2.5, 0.12, -22 + i * 2, -0.42, 0, DARK, { rz: i % 2 ? 0.9 : -0.9, r: 0.02 });
-  }, 5, (i) => m4.makeTranslation(0, 11.2, -18 + i * 6.5));
+    for (const y of [0, 1.5]) k.b(46, 0.22, 0.22, 0, y, 0, DARK, { r: 0 });
+    for (let i = 0; i < 23; i++) k.b(0.12, 2.5, 0.12, -22 + i * 2, -0.42, 0, DARK, { rz: i % 2 ? 0.9 : -0.9, r: 0 });
+  }, 5, (i) => m4.makeTranslation(0, 11.2, -18 + i * 6.5), false);
   many((k) => {
-    k.b(0.8, 11.5, 0.35, 0, 0, 0, DARK, { r: 0.03 });
-    k.b(0.35, 11.5, 0.9, 0, 0, 0, DARK, { r: 0.03 });
-    k.b(1.3, 0.3, 1.3, 0, 0, 0, STEEL, { r: 0.04 });
-    for (let i = 0; i < 5; i++) k.b(0.84, 0.16, 0.39, 0, 0.4 + i * 0.34, 0, i % 2 ? "#1b1c20" : "#c9973f", { r: 0.01, rm: [0.6, 0.1] });
+    k.b(0.8, 11.5, 0.35, 0, 0, 0, DARK, { r: 0 });
+    k.b(0.35, 11.5, 0.9, 0, 0, 0, DARK, { r: 0 });
+    k.b(1.3, 0.3, 1.3, 0, 0, 0, STEEL, { r: 0 });
+    for (let i = 0; i < 5; i++) k.b(0.84, 0.16, 0.39, 0, 0.4 + i * 0.34, 0, i % 2 ? "#1b1c20" : "#c9973f", { r: 0, rm: [0.6, 0.1] });
   }, 8, (i) => m4.makeTranslation(i % 2 ? 22 : -22, 0, -18 + (i >> 1) * 6.5));
   many((k) => {
-    k.b(0.6, 0.03, 26, 0, 0, 0, STEEL, { r: 0.01 });
-    for (const x of [-0.3, 0.3]) k.b(0.03, 0.2, 26, x, 0, 0, STEEL, { r: 0.01 });
+    k.b(0.6, 0.03, 26, 0, 0, 0, STEEL, { r: 0 });
+    for (const x of [-0.3, 0.3]) k.b(0.03, 0.2, 26, x, 0, 0, STEEL, { r: 0 });
     for (const [x, c] of [[-0.18, "#1b1d22"], [-0.06, "#8a4f36"], [0.06, "#22304a"], [0.17, "#1b1d22"]] as const) k.c(0.05, 26, x, 0.08, 0, c, { rx: Math.PI / 2, mid: true, n: 10 });
-  }, 2, (i) => m4.makeTranslation(i ? 9.8 : -9.8, 10.3, -5));
+  }, 2, (i) => m4.makeTranslation(i ? 9.8 : -9.8, 10.3, -5), false);
   const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.07, 5), glow("#ffdfb5", 0.8), 15);
   for (let i = 0; i < 15; i++) lamps.setMatrixAt(i, m4.makeTranslation(((i % 5) - 2) * 7, 10.1, -15 + Math.floor(i / 5) * 7.2));
   S.add(lamps);
@@ -327,7 +340,7 @@ void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X);vec2 c=vec2(rx,v.y*34.);f
     for (let i = 0; i < 4; i++) k.b(5.4, 0.03, 0.14, 0, 6.98 + i * 0.22, 0.36, DARK, { r: 0.005 });
     for (const x of [-2.65, 2.65]) k.b(0.05, 6.9, 0.06, x, 0.05, 0.72, "#ffb066", { lit: 1, r: 0.01 });
   });
-  const spill = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 15), light({ vertexShader: UVW }, `varying vec2 v;varying vec3 w;void main(){float a=pow(v.y,1.6)*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x);gl_FragColor=vec4(vec3(1.,.58,.28)*a*.16,1.);${OUT}}`));
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 15), light({ vertexShader: UVW }, `varying vec2 v;varying vec3 w;void main(){float a=pow(max(v.y,0.),1.6)*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x);gl_FragColor=vec4(vec3(1.,.58,.28)*a*.16,1.);${OUT}}`));
   spill.rotation.x = -Math.PI / 2;
   spill.position.set(0, 0.03, 7.4);
   door.add(sky, new THREE.Mesh(frame.solid, painted()), new THREE.Mesh(frame.lit!, glow("#ff9a52", 3)), spill);
@@ -386,7 +399,7 @@ void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X);vec2 c=vec2(rx,v.y*34.);f
   bulb("#4f80ff", 70, -12, 5, 1, 17);
   bulb("#46e0b6", 42, 12.5, 5, -1.5, 16);
   bulb("#ff9650", 110, 18.5, 4, -10, 20);
-  const warm = bulb("#ff8c45", 46, 0, 1.2, -1, 10);
+  const warm = bulb("#ff8c45", 30, 0, 4.2, 1.6, 13);
   S.add(new THREE.HemisphereLight("#5f78a8", "#0b0c10", 0.55));
   const back = new THREE.DirectionalLight("#8fb0ff", 0.9);
   back.position.set(-4, 9, -14);
@@ -412,15 +425,16 @@ void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X);vec2 c=vec2(rx,v.y*34.);f
     ),
   );
   dust.frustumCulled = false;
+  dust.layers.set(AIRY);
   S.add(dust);
 
   const shaftG = new THREE.CylinderGeometry(0.35, 2.1, 9.4, 40, 1, true);
   const shaft = (c: string) =>
     new THREE.Mesh(
       shaftG,
-      light({ uniforms: { c: { value: new THREE.Color(c) }, time: U.time }, vertexShader: AIR }, `varying vec2 v;varying vec3 n,p;uniform vec3 c;uniform float time;void main(){float e=pow(abs(dot(normalize(n),normalize(p))),2.2),a=e*pow(v.y,1.3)*smoothstep(0.,.12,v.y)*.17*(.85+.15*sin(v.x*37.+time*.3));gl_FragColor=vec4(c*a,1.);${OUT}}`),
+      light({ uniforms: { c: { value: new THREE.Color(c) }, time: U.time }, vertexShader: AIR }, `varying vec2 v;varying vec3 n,p;uniform vec3 c;uniform float time;void main(){float e=pow(abs(dot(normalize(n),normalize(p)))+1e-4,2.2),a=e*pow(max(v.y,0.),1.3)*smoothstep(0.,.12,v.y)*.17*(.85+.15*sin(v.x*37.+time*.3));gl_FragColor=vec4(c*a,1.);${OUT}}`),
     );
-  return { floor, load, warm, dust, signs, moveSign, redraw: () => again.forEach((f) => f()), shaft };
+  return { floor, load, hush, warm, dust, signs, moveSign, redraw: () => again.forEach((f) => f()), shaft };
 }
 
 /* ── the robot arms ── */
@@ -559,13 +573,95 @@ export function shelf(S: THREE.Scene) {
   });
   const body = new THREE.Mesh(p.solid, painted());
   body.receiveShadow = true;
-  g.add(body, new THREE.Mesh(p.lit!, glow("#ffcf94", 3)));
-  for (const y of [2.4, 5.6]) {
-    const l = new THREE.PointLight("#ffc98a", 34, 9, 1.7);
-    l.position.set(0, y, 2.2);
+  g.add(body, new THREE.Mesh(p.lit!, glow("#ffcf94", 1.7)));
+  // Lit from in front of each end, far enough off that no one cubby is burnt out.
+  for (const [x, y] of [[-2.6, 6.6], [2.6, 2.6]] as const) {
+    const l = new THREE.PointLight("#ffd6a6", 26, 11, 1.7);
+    l.position.set(x, y, 3.6);
     g.add(l);
   }
   g.position.set(SHELF.x, 0, SHELF.z);
   g.rotation.y = SHELF.turn;
   S.add(g);
+}
+
+/* ── what moves about the hall ── */
+
+export interface Drone {
+  g: THREE.Group;
+  claw: THREE.Group;
+  rotors: THREE.Object3D[];
+  line: THREE.Object3D;
+}
+/** A four-rotor carrier with a claw on a line: it takes finished work from the end of the belt to the shelf. */
+export function droneMaker(U: Shared): () => Drone {
+  const body = parts((k) => {
+    k.b(0.62, 0.2, 0.62, 0, 0, 0, PALE, { r: 0.09 });
+    k.b(0.46, 0.08, 0.46, 0, 0.18, 0, DARK, { r: 0.03 });
+    k.c(0.16, 0.14, 0, -0.12, 0, DARK);
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a);
+      k.b(0.72, 0.07, 0.1, x * 0.58, 0.08, z * 0.58, DARK, { ry: -a, r: 0.02 });
+      k.c(0.08, 0.2, x * 0.92, 0.04, z * 0.92, STEEL);
+      k.t(0.4, 0.022, x * 0.92, 0.18, z * 0.92, AMBER, { rx: Math.PI / 2, rm: SHOP });
+    }
+    k.b(0.3, 0.03, 0.02, 0, 0.09, 0.31, "#ffcf87", { lit: 1, r: 0 });
+    for (const x of [-0.24, 0.24]) k.b(0.05, 0.03, 0.02, x, 0.09, -0.31, "#ff6a4a", { lit: 1, r: 0 });
+  }), claw = parts((k) => {
+    k.c(0.12, 0.09, 0, 0, 0, STEEL);
+    k.t(0.34, 0.025, 0, 0, 0, STEEL, { rx: Math.PI / 2 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      k.b(0.3, 0.04, 0.05, Math.cos(a) * 0.2, 0, Math.sin(a) * 0.2, DARK, { ry: -a, r: 0.01 });
+      k.b(0.05, 0.3, 0.06, Math.cos(a) * 0.4, -0.24, Math.sin(a) * 0.4, AMBER, { ry: -a, rz: 0.2, r: 0.015, rm: SHOP });
+    }
+  });
+  const paint = painted(), lit = glow("#fff", 2.4), blade = new THREE.CircleGeometry(0.38, 40).rotateX(-Math.PI / 2);
+  lit.vertexColors = true;
+  const blur = light({ uniforms: { time: U.time }, vertexShader: "varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}" }, `varying vec2 v;uniform float time;void main(){float d=length(v)*2.,a=atan(v.y,v.x)+time*31.;gl_FragColor=vec4(vec3(.55,.62,.75)*(.05+.13*pow(abs(cos(a))+1e-4,8.))*smoothstep(1.,.9,d)*smoothstep(.08,.2,d),1.);${OUT}}`);
+  const cord = new THREE.CylinderGeometry(0.012, 0.012, 1, 6).translate(0, -0.5, 0), wire = new THREE.MeshStandardMaterial({ color: STEEL, metalness: 1, roughness: 0.3 });
+  return () => {
+    const g = new THREE.Group(), c = new THREE.Group(), line = new THREE.Mesh(cord, wire), top = new THREE.Mesh(body.solid, paint), grip = new THREE.Mesh(claw.solid, paint);
+    top.castShadow = grip.castShadow = true;
+    c.add(grip);
+    const rotors = [0, 1, 2, 3].map((i) => {
+      const r = new THREE.Mesh(blade, blur), a = Math.PI / 4 + (i * Math.PI) / 2;
+      r.position.set(Math.cos(a) * 0.92, 0.23, Math.sin(a) * 0.92);
+      return r;
+    });
+    g.add(top, new THREE.Mesh(body.lit!, lit), line, c, ...rotors);
+    return { g, claw: c, line, rotors };
+  };
+}
+
+export interface Cart {
+  g: THREE.Group;
+  load: THREE.Group;
+  /** Lit in the colour of the job it feeds. */
+  glow: THREE.MeshBasicMaterial;
+}
+/** A low cart that brings parts across the floor to the arms of a job being worked on. */
+export function cartMaker(): () => Cart {
+  const base = parts((k) => {
+    k.b(0.95, 0.2, 1.3, 0, 0.07, 0, DARK, { r: 0.07 });
+    k.b(0.99, 0.06, 1.34, 0, 0.12, 0, AMBER, { r: 0.03, rm: SHOP });
+    k.b(0.8, 0.04, 1.1, 0, 0.27, 0, STEEL, { r: 0.01 });
+    for (const x of [-0.4, 0.4]) for (const z of [-0.42, 0.42]) k.c(0.1, 0.09, x, 0.1, z, "#15171c", { rz: Math.PI / 2, mid: true, n: 20 });
+    k.c(0.06, 0.1, 0.32, 0.31, -0.45, DARK);
+  }), bin = parts((k) => {
+    k.b(0.7, 0.05, 0.8, 0, 0.32, 0, DARK);
+    for (const x of [-0.34, 0.34]) k.b(0.04, 0.26, 0.8, x, 0.32, 0, STEEL, { r: 0.01 });
+    for (const z of [-0.39, 0.39]) k.b(0.7, 0.26, 0.04, 0, 0.32, z, STEEL, { r: 0.01 });
+  }), bits = parts((k) => {
+    for (let i = 0; i < 12; i++) k.b(0.15, 0.15, 0.15, ((i % 4) - 1.5) * 0.155, 0.4 + (i % 3) * 0.05, (Math.floor(i / 4) - 1) * 0.22, PALE, { ry: i * 0.7, rz: i * 0.4, r: 0.02, lit: 1 });
+  });
+  const paint = painted(), lamp = new THREE.BoxGeometry(0.7, 0.03, 0.02);
+  return () => {
+    const g = new THREE.Group(), load = new THREE.Group(), m = glow("#ffb070"), body = new THREE.Mesh(base.solid, paint), front = new THREE.Mesh(lamp, m);
+    front.position.set(0, 0.22, 0.66);
+    body.castShadow = true;
+    load.add(new THREE.Mesh(bin.solid, paint), new THREE.Mesh(bits.lit!, m));
+    g.add(body, front, load);
+    return { g, load, glow: m };
+  };
 }

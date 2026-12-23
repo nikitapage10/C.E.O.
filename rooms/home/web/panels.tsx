@@ -8,8 +8,9 @@ import { addLine, finish, isPlaced, logHabit, place, setTask, tapHabit, useHome,
 import { put } from "./homeStore.ts";
 import { Icon, type IconName } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, FOLDERS, goalPct, goalsOf, isDone, logged, meantFor, nextStep, packedOf, paceOf, sortTasks, sourceOf, spentOf, streakOf, tripDates, type Goal, type Habit, type Paper, type Task } from "./model.ts";
-import { PhoneDay, PhoneWater } from "./phone.tsx";
+import { PhoneWater } from "./phone.tsx";
 import { AddLine, Card, css, Go, GoBtn, Head, Ring, Step, Stp, TagHead } from "./parts.tsx";
+import { titleOf } from "./thread.ts";
 import { addDays, clock, dateOf, DAYS, DAYS_LONG, daysTo, dayWord, lengthLong, lengthWord, mondayOf, MONTHS, weekday } from "./time.ts";
 import { open, pathOf } from "./ui.ts";
 
@@ -23,7 +24,8 @@ export function TaskRow({ t }: { t: Task }) {
     <button
       type="button"
       className={`tk ${going ? "done" : ""}`}
-      aria-label={`Done: ${t.t}`}
+      aria-label={`Done: ${titleOf(t.t)}`}
+      title={t.t}
       style={css({ "--c": colorOf(t.a), "--m": `${Math.min(100, (t.m / 45) * 100)}%` })}
       onClick={() => {
         if (going) return;
@@ -34,7 +36,7 @@ export function TaskRow({ t }: { t: Task }) {
       <i className="hm-bx">
         <Icon n="check" />
       </i>
-      <span>{t.t}</span>
+      <span>{titleOf(t.t)}</span>
       <em>{lenWord(t.m)}</em>
     </button>
   );
@@ -47,10 +49,7 @@ export function TodoPanel({ cls }: { cls: string }) {
   const lead = now[0] ?? eve[0];
   const next = h.cal.day(h.today).find((e) => e.a > h.hour);
   const fits = lead && next && lead.m / 60 <= next.a - h.hour && next.a - h.hour < 3;
-  const phone = useIsPhone();
-  // On a phone, the one to do first and a few more: the rest are a tap away.
-  const top = phone ? 3 : 6, evening = phone ? 2 : 4, days = phone ? Math.max(0, 3 - now.length - eve.length) : 4;
-  const many = now.length > top;
+  const many = now.length > 6;
   return (
     <Card k="todo" cls={`${cls} hm-td`}>
       <Head t="To do">
@@ -67,31 +66,31 @@ export function TodoPanel({ cls }: { cls: string }) {
         </div>
       )}
       {lead ? (
-        <button type="button" className="tk lead" style={css({ "--c": colorOf(lead.a) })} aria-label={`Done: ${lead.t}`} onClick={() => finish(lead)}>
+        <button type="button" className="tk lead" style={css({ "--c": colorOf(lead.a) })} aria-label={`Done: ${titleOf(lead.t)}`} title={lead.t} onClick={() => finish(lead)}>
           <i className="hm-bx">
             <Icon n="check" />
           </i>
           <span>
-            <b>{lead.t}</b>
+            <b>{titleOf(lead.t)}</b>
             <small>
               {lengthLong(lead.m / 60)}
-              {fits ? `, fits before ${next.n}` : lead.due ? `, due ${dueWord(lead, h.today)}` : ""}
+              {fits ? `, fits before ${titleOf(next.n)}` : lead.due ? `, due ${dueWord(lead, h.today)}` : ""}
             </small>
           </span>
         </button>
       ) : (
         <p className="mu clr">{h.done.length ? "Clear for today." : "Nothing on your list."}</p>
       )}
-      {now.filter((t) => t !== lead).slice(0, top).map((t) => (
+      {now.filter((t) => t !== lead).slice(0, 6).map((t) => (
         <TaskRow key={t.id} t={t} />
       ))}
-      {many && <GoBtn on={() => open("todos")}>{now.length - top > 1 ? `${now.length - top - 1} more` : "All of them"}</GoBtn>}
+      {many && <GoBtn on={() => open("todos")}>{now.length - 6 > 1 ? `${now.length - 7} more` : "All of them"}</GoBtn>}
       {eve.some((t) => t !== lead) && <h6>This evening</h6>}
-      {eve.filter((t) => t !== lead).slice(0, evening).map((t) => (
+      {eve.filter((t) => t !== lead).slice(0, 4).map((t) => (
         <TaskRow key={t.id} t={t} />
       ))}
-      {week.length > 0 && days > 0 && <h6>Later this week</h6>}
-      {week.slice(0, days).map((t) => (
+      {week.length > 0 && <h6>Later this week</h6>}
+      {week.slice(0, 4).map((t) => (
         <TaskRow key={t.id} t={t} />
       ))}
       <AddLine hint="Add a to-do" label="Add a to-do" on={(v) => addLine(h, v)} />
@@ -126,8 +125,6 @@ export function DayPanel({ cls }: { cls: string }) {
       from = f[0] + Math.max(0.6, taskLength(t)) + 0.25;
     }
   }
-  const phone = useIsPhone();
-  if (phone) return <PhoneDay cls={cls} start={start} offers={ghosts} />;
   const next = h.cal.day(start).find((e) => !live || e.a > h.hour);
   const block = (e: Ev, big: boolean) => (
     <button key={e.id} type="button" className={`ev2 ${e.c === "busy" ? "w" : ""} ${e.b - e.a < 1 ? "sm" : ""}`} style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)` })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
@@ -141,7 +138,7 @@ export function DayPanel({ cls }: { cls: string }) {
         t={
           <>
             {DAYS_LONG[weekday(start)]}
-            {next && <span className="why">{`${next.n} at ${clock(next.a)}`}</span>}
+            {next && <span className="why">{`${titleOf(next.n)} at ${clock(next.a)}`}</span>}
           </>
         }
       >

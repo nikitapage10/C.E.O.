@@ -71,7 +71,7 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
     const errors = errorsOf(page);
     await page.setViewportSize(size);
     await stubHome(page);
-    for (const [path, title] of [["/", "Busy in 40 minutes."], ["/home/calendar", "Oct"], ["/home/todos", "To do"], ["/home/lists", "Lists"], ["/home/habits", "Habits"], ["/home/goals", "Goals"], ["/home/trips", "Trips"], ["/home/papers", "Papers"]] as const) {
+    for (const [path, title] of [["/", name === "a phone" ? "Wednesday" : "Busy in 40 minutes."], ["/home/calendar", "Oct"], ["/home/todos", "To do"], ["/home/lists", "Lists"], ["/home/habits", "Habits"], ["/home/goals", "Goals"], ["/home/trips", "Trips"], ["/home/papers", "Papers"]] as const) {
       await page.goto(BASE + path);
       await expect(page.locator(".hm h1").first(), path).toContainText(title);
       expect(await sideways(page), `${path} scrolls sideways`).toBeLessThanOrEqual(0);
@@ -99,19 +99,54 @@ test("signed out, Home asks for the passkey and shows nothing personal", async (
   await expect(page.locator(".hm")).not.toContainText("Lisbon");
 });
 
-test("a phone gets the week in one row, short panels, and food's words clear of its plate", async ({ page }) => {
+test("a phone opens on one line of the day, and nothing in it overlaps, however long, badly heard or empty", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const line = page.getByRole("region", { name: "Your day" });
+  /** The words on the page that print over other words, and any past the screen's edge. */
+  const clashes = () =>
+    page.locator(".pg").evaluate((root) => {
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), boxes: Array<{ t: string; r: DOMRect }> = [], out: string[] = [];
+      while (walk.nextNode()) {
+        const n = walk.currentNode, el = n.parentElement!;
+        if (!n.textContent?.trim() || el.closest(".pw, .hr1, .lst, svg")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        // What a clamped title hides is not on screen.
+        const b = el.getBoundingClientRect(), r = range.getBoundingClientRect();
+        const top = Math.max(b.top, r.top), bottom = Math.min(b.bottom, r.bottom);
+        boxes.push({ t: n.textContent.trim().slice(0, 40), r: new DOMRect(r.left, top, r.width, bottom - top) });
+      }
+      boxes.forEach((a, i) => {
+        if (a.r.right > innerWidth + 1) out.push(`off the edge: ${a.t}`);
+        for (const b of boxes.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 5) out.push(`${a.t} / ${b.t}`);
+      });
+      return out;
+    });
+
+  await stubHome(page, { rough: true });
+  await page.goto(BASE + "/");
+  await expect(line.getByRole("button", { name: "Done: Move the pasta with mushrooms for instead" })).toBeVisible();
+  await expect(line).toContainText("Laundry, new lamp, pack");
+  await expect(line).toContainText("Leave by 3:45");
+  await expect(line).not.toContainText("Stupid");
+  await expect(page.locator(".hm-hero")).toHaveCount(0);
+  expect(await clashes()).toEqual([]);
+  // The quick tiles are on the first screen, above the bar.
+  const tiles = (await page.getByRole("group", { name: "Quick views" }).boundingBox())!;
+  expect(tiles.y + tiles.height).toBeLessThan(844 - 60);
+  // All he said is one tap away.
+  await line.getByRole("button", { name: /^Send me two or three/ }).click();
+  await expect(line).toContainText("even though it says ready");
+  expect(await clashes()).toEqual([]);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-phone.png` });
+
+  await page.unrouteAll();
   await stubHome(page, { empty: true });
   await page.goto(BASE + "/");
-  await expect(page.locator(".wks button")).toHaveCount(7);
-  await expect(page.locator(".hm .cb")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Start with" }).getByRole("button")).toHaveCount(3);
-  const words = page.locator(".fo3 h3");
-  await expect(words).toBeVisible();
-  const a = (await words.boundingBox())!, b = (await page.locator(".fo3 .pw").boundingBox())!;
-  expect(a.x + a.width).toBeLessThanOrEqual(b.x);
-  // The whole first day in about two looks.
-  expect(await page.locator(".pg").evaluate((el) => el.scrollHeight)).toBeLessThan(1500);
+  await expect(line).toContainText("Nothing waiting on you");
+  await expect(line).toContainText("Nothing booked this week");
+  await expect(page.getByPlaceholder("Add a to-do")).toHaveCount(0);
+  expect(await clashes()).toEqual([]);
   await page.getByRole("button", { name: "Quick add" }).click();
   await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
 });

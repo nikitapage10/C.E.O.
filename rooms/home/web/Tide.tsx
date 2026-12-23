@@ -3,7 +3,8 @@ import { colorOf, sortTasks, type Task } from "./model.ts";
 import type { Cat, Ev } from "./calendar.ts";
 import { useHome, type HomeData } from "./data.ts";
 import { css } from "./parts.tsx";
-import { startTide, SWELLS, type Tide as Sea } from "./tide.ts";
+import { startTide, SWELLS, type Tide as Sea, type TideDay } from "./tide.ts";
+import { titleOf } from "./thread.ts";
 import { addDays, clock, fullDate, hourOf, lengthLong, lengthWord } from "./time.ts";
 
 /** The top of Home: what's next in words, the day as a sea of light, and the time line under it. */
@@ -18,14 +19,16 @@ export interface Stop {
   size: number;
 }
 
+/** The most letters a name under the sea has room for. */
+const LABEL = 13;
 /** The day's stops: what is planned, the to-dos with an hour, and a few marks of the day when little is. */
 export function stopsOf(evs: readonly Ev[], tomorrow: readonly Ev[], tasks: readonly Task[], hour: number): Stop[] {
   const late = hour >= 20;
-  const at = (e: Ev, plus: number): Stop => ({ id: e.id + plus, n: e.n, t: e.a + plus, c: e.c, size: 1 });
+  const at = (e: Ev, plus: number): Stop => ({ id: e.id + plus, n: titleOf(e.n, LABEL), t: e.a + plus, c: e.c, size: 1 });
   const out: Stop[] = [...evs.filter((e) => e.a > hour - 5).map((e) => at(e, 0)), ...(late ? tomorrow.filter((e) => e.a < 15).map((e) => at(e, 24)) : [])];
   for (const t of tasks) {
     const placed = evs.some((e) => e.todo === t.id);
-    if (!placed && t.due && hourOf(t.due) !== 9) out.push({ id: t.id, n: t.t, t: hourOf(t.due), c: t.a, size: 0.8 });
+    if (!placed && t.due && hourOf(t.due) !== 9) out.push({ id: t.id, n: titleOf(t.t, LABEL), t: hourOf(t.due), c: t.a, size: 0.8 });
   }
   const real = out.filter((s) => s.t > hour - 5 && s.t < (late ? 39 : 27));
   // An empty stretch still has a noon and an evening in it.
@@ -47,19 +50,52 @@ export function placer(hour: number, phone: boolean): { now: number; end: number
 export function wordsOf(h: Pick<HomeData, "hour" | "today" | "tasks" | "cal" | "facts">): [string, string] {
   const evs = h.cal.day(h.today), on = evs.find((e) => e.a <= h.hour && e.b > h.hour + 0.05), next = evs.find((e) => e.a > h.hour);
   const lead = sortTasks(h.tasks.filter((t) => t.w === "now"), "smart", h.facts.energy)[0];
-  const second = lead ? `${lead.t.replace(/[.!?]+$/, "")}.` : h.tasks.length ? "Nothing pressing." : "All clear.";
-  if (next && next.a - h.hour <= 1) return [`${next.n} in ${lengthLong(next.a - h.hour)}.`, second];
-  if (on) return [`${on.n} until ${clock(on.b)}.`, second];
-  if (next) return [`${next.n} at ${clock(next.a)}.`, second];
+  const name = (e: Ev) => titleOf(e.n);
+  const second = lead ? `${titleOf(lead.t).replace(/[.!?]+$/, "")}.` : h.tasks.length ? "Nothing pressing." : "All clear.";
+  if (next && next.a - h.hour <= 1) return [`${name(next)} in ${lengthLong(next.a - h.hour)}.`, second];
+  if (on) return [`${name(on)} until ${clock(on.b)}.`, second];
+  if (next) return [`${name(next)} at ${clock(next.a)}.`, second];
   const early = h.hour >= 17 ? h.cal.day(addDays(h.today, 1))[0] : undefined;
-  if (early) return [`${early.n} at ${clock(early.a)} tomorrow.`, second];
+  if (early) return [`${name(early)} at ${clock(early.a)} tomorrow.`, second];
   return [h.hour < 12 ? "Your day is open." : h.hour < 17 ? "Your afternoon is open." : "Nothing booked tonight.", second];
+}
+
+/** The sea drawn on a canvas, following `shape`. `key` the canvas by `tries`, and leave it out from the third on. */
+export function useSea(shape: TideDay) {
+  const done = useHome().done.length;
+  const canvas = useRef<HTMLCanvasElement>(null), sea = useRef<Sea | null>(null);
+  const first = useRef(shape);
+  // A graphics context the browser takes back gets a fresh canvas, twice at most; then the time line stands alone.
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const lost = () => setTries((n) => n + 1);
+    el.addEventListener("webglcontextlost", lost);
+    sea.current = startTide(el, first.current);
+    return () => {
+      el.removeEventListener("webglcontextlost", lost);
+      sea.current?.stop();
+      sea.current = null;
+    };
+  }, [tries]);
+  useEffect(() => {
+    first.current = shape;
+    sea.current?.set(shape);
+  }, [shape]);
+  // Something done sends a swell through from now.
+  const was = useRef(done);
+  useEffect(() => {
+    if (done > was.current) sea.current?.pulse();
+    was.current = done;
+  }, [done]);
+  return { canvas, sea, tries };
 }
 
 /** The time as it is, to the minute: the page itself moves on every half minute. */
 export function Tide({ children }: { children?: React.ReactNode }) {
   const h = useHome();
-  const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), sea = useRef<Sea | null>(null);
+  const root = useRef<HTMLElement>(null);
   const [phone, setPhone] = useState(false);
   useEffect(() => {
     const el = root.current;
@@ -89,31 +125,7 @@ export function Tide({ children }: { children?: React.ReactNode }) {
     return { now: cx(now), next: cx(nx), swells: list.map((s, i) => ({ x: cx(at[i]!), size: s === next ? Math.max(0.7, s.size) : s.size * 0.55, color: colorOf(s.c) })) };
   }, [list, at, now, nx, next, phone]);
 
-  const first = useRef(shape);
-  // A graphics context the browser takes back gets a fresh canvas, twice at most; then the time line stands alone.
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    const el = canvas.current;
-    if (!el) return;
-    const lost = () => setTries((n) => n + 1);
-    el.addEventListener("webglcontextlost", lost);
-    sea.current = startTide(el, first.current);
-    return () => {
-      el.removeEventListener("webglcontextlost", lost);
-      sea.current?.stop();
-      sea.current = null;
-    };
-  }, [tries]);
-  useEffect(() => {
-    first.current = shape;
-    sea.current?.set(shape);
-  }, [shape]);
-  // Something done sends a swell through from now.
-  const done = h.done.length, was = useRef(done);
-  useEffect(() => {
-    if (done > was.current) sea.current?.pulse();
-    was.current = done;
-  }, [done]);
+  const { canvas, sea, tries } = useSea(shape);
 
   const [one, two] = wordsOf(h);
   return (

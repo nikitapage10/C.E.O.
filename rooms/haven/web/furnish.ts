@@ -1,5 +1,5 @@
 import type { HavenPlan, Kind, PlanDevice, PlanItem, PlanRoom, Seg } from "./data.ts";
-import { KIND_STYLE, RISE } from "./style.ts";
+import { HOMEPOD, KIND_STYLE, ON_TOP, RISE, TV } from "./style.ts";
 
 /*
  * Dressing the Haven's main rooms (#747, #764). The plan says where the walls, windows and doors are; a sparse or dated
@@ -144,7 +144,7 @@ function windowWall(R: Rect, p: HavenPlan): Side {
 }
 
 /** Pieces that stand on the floor and take it up (not rugs and mats, not what hangs or sits on something else). */
-const solid = (it: PlanItem) => KIND_STYLE[it.k].height > 2 && KIND_STYLE[it.k].lift < 20;
+const solid = (it: PlanItem) => KIND_STYLE[it.k].height > 2 && KIND_STYLE[it.k].lift < 20 && !ON_TOP.has(it.k);
 const overlaps = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 /** Whether a piece would stand in another's footprint (a rug only clashes with another rug). */
 const clash = (list: PlanItem[], it: PlanItem) => list.some((o) => (solid(it) ? solid(o) : o.k === it.k) && overlaps(boxOf(o), boxOf(it)));
@@ -232,9 +232,11 @@ function living(R: Rect, p: HavenPlan, pinLamp = false): PlanItem[] {
   const out: PlanItem[] = [];
   const conLen = clampLen(L * 0.6, 120, 260);
   out.push(item("console", against(R, tvWall, (L - conLen) / 2, conLen, 40)));
-  // A 77 in screen at most: 67 in across.
-  const tvLen = clampLen(L * 0.5, 100, 67 * RISE);
-  out.push(item("tv", against(R, tvWall, (L - tvLen) / 2, tvLen, 6, 0)));
+  // His 65 in LG C5 stands on it in the middle, a HomePod each side (Nikita, 2026-12-23), all at their real size.
+  const tvLen = TV.wide * RISE, tvDep = TV.stand[1] * RISE, pod = HOMEPOD.wide * RISE;
+  out.push(item("tv", against(R, tvWall, (L - tvLen) / 2, tvLen, tvDep, 8)));
+  const podOut = Math.min(tvLen / 2 + 5 * RISE + pod / 2, conLen / 2 - pod / 2 - 2);
+  for (const s of [-1, 1]) out.push(round("homepod", ...centreOfRect(inFrom(R, tvWall, L / 2 + s * podOut - pod / 2, pod, pod, 20 - pod / 2)), pod));
   // The sectional turns to two walls (Nikita, 2026-11-06, #935: the east and the south unless the plan says otherwise).
   // With the TV on one, the long run faces the TV and the return faces the other; else the L backs onto both, in their
   // corner, still facing the TV: against the walls, unless a balcony door is on the one behind it.

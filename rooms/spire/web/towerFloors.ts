@@ -24,7 +24,7 @@ export interface TowerFacts {
   /** Not the ones set aside; the ones furthest along first. */
   ideas: { id: string; title: string; stage: Exclude<IdeaStage, "shelf">; answered: number }[];
   /** Oldest first. */
-  posts: { id: string; views: number; platform: string }[];
+  posts: { id: string; title: string; views: number; platform: string }[];
   followers: number | null;
   piles: { drafts: number; open: number; overdue: number; paid: number } | null;
   gauges: { id: string; label: string; says: string; used: number }[];
@@ -244,13 +244,31 @@ export function furnish(k: Kit, s: Stuff, into: THREE.Object3D): Rooms {
   k.mesh(swag, velvet, 0, FH - SLAB - 0.32, -5.4, hall);
   // Two rows of seats, their backs to us.
   const seat = k.keep(new RoundedBoxGeometry(0.66, 0.74, 0.2, 4, 0.1).rotateX(0.14)), plush = k.mat({ color: 0x6e1420, roughness: 0.7 });
-  const seats = k.keep(new THREE.InstancedMesh(seat, plush, 27));
+  const seats = k.keep(new THREE.InstancedMesh(seat, plush, 27)), cushions = k.keep(new THREE.InstancedMesh(k.keep(new RoundedBoxGeometry(0.62, 0.16, 0.5, 3, 0.07)), plush, 27));
+  const arms = k.keep(new THREE.InstancedMesh(k.keep(new RoundedBoxGeometry(0.07, 0.46, 0.5, 2, 0.03)), s.dull, 29));
   for (let i = 0; i < 27; i++) {
     const back = i < 14;
-    seats.setMatrixAt(i, m.identity().setPosition((back ? i - 6.5 : i - 20) * 0.84, back ? 0.36 : 0.26, back ? -1.6 : -0.6));
+    const x = (back ? i - 6.5 : i - 20) * 0.84, y = back ? 0.36 : 0.26, z = back ? -1.6 : -0.6;
+    seats.setMatrixAt(i, m.identity().setPosition(x, y, z));
+    cushions.setMatrixAt(i, m.identity().setPosition(x, y - 0.1, z - 0.3));
+    arms.setMatrixAt(back ? i : i + 1, m.identity().setPosition(x - 0.42, y - 0.08, z - 0.2));
+    if (i === 13 || i === 26) arms.setMatrixAt(back ? 14 : 28, m.identity().setPosition(x + 0.42, y - 0.08, z - 0.2));
   }
-  seats.castShadow = seats.receiveShadow = true;
-  hall.add(seats);
+  for (const q of [seats, cushions, arms]) {
+    q.castShadow = q.receiveShadow = true;
+    hall.add(q);
+  }
+  // A chandelier to each side of the house: gold hoops of small lamps, one inside the other.
+  const bulb = k.keep(new THREE.MeshBasicMaterial({ color: 0xffe3ae })), drop = k.keep(new THREE.InstancedMesh(k.keep(new THREE.SphereGeometry(0.045, 8, 6)), bulb, 96));
+  let lamp = 0;
+  for (const x of [-3.9, 3.9]) {
+    for (const [r, y, n] of [[0.85, 4.5, 24], [0.55, 4.26, 16], [0.26, 4.05, 8]] as const) {
+      k.mesh(new THREE.TorusGeometry(r, 0.03, 8, 48).rotateX(Math.PI / 2), s.gold, x, y, -2.8, hall, false);
+      for (let i = 0; i < n; i++) drop.setMatrixAt(lamp++, m.identity().setPosition(x + Math.cos((i / n) * Math.PI * 2) * r, y - 0.09, -2.8 + Math.sin((i / n) * Math.PI * 2) * r));
+    }
+    k.rod(0.025, 1.3, s.gold, "y", x, 4.65, -2.8, hall, 8);
+  }
+  hall.add(drop);
 
   /* ── the model room ── */
   const room = floor("ideas", null, ["#0f1420", "#1c2434", "#80683a"], 0xffd9a0);
@@ -280,6 +298,8 @@ export interface Grower {
 }
 export interface Filled {
   group: THREE.Group;
+  /** Each real thing by its id, and how wide a ring round it is. */
+  things: Map<string, { o: THREE.Object3D; r: number }>;
   growers: Grower[];
   picks: { o: THREE.Object3D; go: Room }[];
 }
@@ -293,7 +313,12 @@ export const barHeight = (views: number, most: number) => (most > 0 ? 0.06 + 1.6
 
 /** `k` is thrown away with the group, so a new set of facts leaves nothing behind. */
 export function fill(k: Kit, s: Stuff, f: TowerFacts): Filled {
-  const group = new THREE.Group(), growers: Grower[] = [], picks: Filled["picks"] = [];
+  const group = new THREE.Group(), growers: Grower[] = [], picks: Filled["picks"] = [], things: Filled["things"] = new Map();
+  /** A thing to point at: what it is, and what it says. */
+  const thing = (o: THREE.Object3D, id: string, r: number, name: string, says: string) => {
+    Object.assign(o.userData, { pick: id, tip: { name: hid(name), says: hid(says) } });
+    things.set(id, { o, r });
+  };
   const at = (go: Room) => {
     const g = new THREE.Group();
     g.position.y = BASE[go];
@@ -357,7 +382,7 @@ export function fill(k: Kit, s: Stuff, f: TowerFacts): Filled {
   f.gauges.slice(0, 8).forEach((g, i) => {
     const x = (i - (n - 1) / 2) * gap, o = new THREE.Group(), hot = g.used >= 0.9;
     o.position.set(x, 0, -3.1);
-    o.userData.pick = g.id;
+    thing(o, g.id, 0.78, g.label, g.says);
     engine.add(o);
     k.rod(0.66, 0.24, s.black, "y", 0, 0.12, 0, o, 40);
     k.rod(0.58, 0.86, s.black, "y", 0, 0.62, 0, o, 40);
@@ -380,10 +405,10 @@ export function fill(k: Kit, s: Stuff, f: TowerFacts): Filled {
   PILES.forEach((id, i) => {
     const o = new THREE.Group();
     o.position.set(PILE_X[i]!, 1.31, COUNTER_Z);
-    o.userData.pick = id;
     house.add(o);
     // Open counts the late ones too, so they lie in one pile only.
     const count = f.piles ? (id === "open" ? f.piles.open - f.piles.overdue : f.piles[id]) : 0;
+    thing(o, id, 0.84, named[id], f.piles ? `${count} ${count === 1 ? "invoice" : "invoices"}` : "");
     const r = rand(hashOf(id)), skin = k.mat({ color: paper[id], roughness: 0.65 });
     for (let q = 0; q < Math.min(PILE_MAX, count); q++) {
       const y = q * 0.115 + 0.045, turn = (r() - 0.5) * 0.24, dx = (r() - 0.5) * 0.1;
@@ -398,7 +423,7 @@ export function fill(k: Kit, s: Stuff, f: TowerFacts): Filled {
   posts.forEach((p, i) => {
     const o = new THREE.Group(), col = p.platform === "tiktok" ? 0x0f9a94 : 0xcc2464;
     o.position.set((i - (posts.length - 1) / 2) * 0.66, 0.55, STAGE_Z);
-    o.userData.pick = p.id;
+    thing(o, p.id, 0.36, p.title, `${p.views.toLocaleString("en-US")} ${p.views === 1 ? "view" : "views"}`);
     hall.add(o);
     k.box(0.5, 0.08, 0.5, s.gold, 0, 0.04, 0, o);
     const bar = k.mesh(new THREE.BoxGeometry(0.36, 1, 0.36).translate(0, 0.5, 0), k.mat({ color: col, emissive: col, emissiveIntensity: 0.2, roughness: 0.3 }), 0, 0.08, 0, o);
@@ -412,7 +437,7 @@ export function fill(k: Kit, s: Stuff, f: TowerFacts): Filled {
     const back = i >= 5, inRow = back ? rear : Math.min(5, ideas.length), q = back ? i - 5 : i;
     const o = new THREE.Group();
     o.position.set((q - (inRow - 1) / 2) * 2.42 + (back && rear === 5 ? 0 : 0), back ? 0.34 : 0, back ? -4.9 : -1.75);
-    o.userData.pick = d.id;
+    thing(o, d.id, 0.9, d.title, d.stage === "run" ? "Running" : d.stage === "test" ? "Trying it" : `${d.answered} of 3 answered`);
     room.add(o);
     const ph = back ? 2.1 : 0.92;
     k.rod(0.74, 0.12, s.gold, "y", 0, 0.06, 0, o, 40);
@@ -424,7 +449,7 @@ export function fill(k: Kit, s: Stuff, f: TowerFacts): Filled {
     o.add(model);
     building(k, s, model, d);
   });
-  return { group, growers, picks };
+  return { group, things, growers, picks };
 }
 
 /**

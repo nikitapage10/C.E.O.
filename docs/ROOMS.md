@@ -170,7 +170,7 @@ rooms/green/
 
 The Spire's page is one tower (#1374), the same shape as the Workshop's bench: `web/Spire.tsx` (page and lift),
 `web/panels.tsx` and `web/InvoicesSection.tsx` (a floor's words), `web/towerScene.ts` with `towerShell.ts` and
-`towerFloors.ts` (the 3D), and `data/floors.ts`, which reads the ideas, the Studio's numbers and Tokenomics. The three.js
+`towerFloors.ts` (the 3D), `web/towerSky.ts` (the hour in Denver, as colours), and `data/floors.ts`, which reads the ideas, the Studio's numbers and Tokenomics. The three.js
 helpers it shares with the Workshop (`Kit`, `Ease`) are `@ceo/engine/web/kit3d.ts`.
 
 The Workshop and the Studio were the first in this shape (step 4): `web/Workshop.tsx` and `workshop.css`,

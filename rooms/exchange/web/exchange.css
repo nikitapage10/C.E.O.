@@ -714,6 +714,12 @@
   .desk .xc-tag > :first-child {
     font-size: 24px;
   }
+  .desk .xc-tag > :nth-child(2) {
+    -webkit-line-clamp: 4;
+  }
+  .desk .xc-tag:has(small) > :nth-child(2) {
+    -webkit-line-clamp: 3;
+  }
   .desk .xc-tag i {
     position: static;
     margin-left: 3px;

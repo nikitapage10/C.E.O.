@@ -796,6 +796,7 @@
   background: var(--gd-gold);
 }
 .desk .gd-bid-n {
+  white-space: nowrap;
   display: grid;
   justify-items: end;
   text-align: right;
@@ -1131,7 +1132,8 @@
     overflow: visible;
     border: 0;
     border-radius: 0;
-    background: none;
+    /* The backing scrolls with the rows, so the stadium never shows through them. */
+    background: linear-gradient(180deg, transparent, rgba(7, 8, 11, 0.9) 130px, #07080b 210px);
     box-shadow: none;
     animation-name: gd-in;
   }
@@ -1154,7 +1156,7 @@
     padding-left: 0;
   }
   .desk .gd-bid {
-    grid-template-columns: auto minmax(0, 1fr) 70px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 12px;
   }
   .desk .gd-pf {

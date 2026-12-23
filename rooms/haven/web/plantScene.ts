@@ -12,6 +12,7 @@ import { createAct, type Act } from "./plantActs.ts";
 import { wither, type Skin } from "./plantProps.ts";
 import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
+import { movers, weld } from "./plantWeld.ts";
 import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
 /**
@@ -117,6 +118,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
   gl.toneMappingExposure = 1.08;
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFShadowMap;
+  // The shadows are drawn on every other picture: nothing here moves fast enough to tell, and they are half the work.
+  gl.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07080b);
   const fog = (scene.fog = new THREE.Fog(0x07080b, 4.2, 9));
@@ -310,7 +313,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
     L.build(g, heart, mat);
   }
 
-  const cords = new THREE.Group();
+  const cords = new THREE.Group(), high = holder(0.27, 1.2, 0.0);
   { // Marble pothos: top left, hung on cords.
     const g = holder(-0.27, 1.16, 0.02).add(cords), p = pot(g, { r: 0.088, h: 0.15, color: 0xcfb9a8, taper: 0.86 }), mat = leafMat(SKIN.pothos());
     for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a); tube(cords, [V(0, -0.004, 0), V(x * 0.082, 0.012, z * 0.082), V(x * 0.096, 0.13, z * 0.096), V(x * 0.05, 0.36, z * 0.05), V(0, 0.51, 0)], 0.0018, M.cord, 24); }
@@ -332,7 +335,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
     ] });
     // One vine up the bracket and along the top in swags, like a ribbon hung for a party. It holds on to the cabinet, so it
     // is a group of its own, and it stays inside: under the top wires, behind the clear front, no lower than Lady Pothos.
-    const high = holder(0.27, 1.2, 0.0), pin = H - 1.2 - 0.065, swag = Array.from({ length: 19 }, (_, i): Point => {
+    const pin = H - 1.2 - 0.065, swag = Array.from({ length: 19 }, (_, i): Point => {
       const u = i / 18;
       return [0.08 - 0.66 * u, pin - 0.105 * Math.abs(Math.sin(u * Math.PI * 3)), 0.1 + 0.015 * Math.sin(u * 11)];
     });
@@ -440,6 +443,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
   let pouring: { id: PlantId; t: number; from: number } | null = null;
 
   /* ── the stage: which set is up, the room's own things and lights put away, and the blackout between the two ── */
+  // Each plant, the cabinet and the humidifier are joined up first, all but the parts that move, clear or swap by themselves.
+  const free = new Set<unknown>([cab, blades, cords, high, hum, figs.plain, figs.war]);
+  for (const { g, pot: q } of Object.values(P)) { free.add(g); if (q) for (const o of [q.inner, q.pool, q.gauge]) free.add(o); }
+  for (const o of [cab, high, ...Object.values(P).map((p) => p.g)]) weld(o, free);
   const roomParts = scene.children.filter((o) => !(o instanceof THREE.Light) && o !== beads && !Object.values(P).some((p) => p.g === o && p.pot));
   const roomOf = (o: THREE.Object3D): Place => (o.position.x > OFFICE_X / 2 ? "office" : "cabinet");
   const LAMPS: { light: THREE.SpotLight | THREE.PointLight; on: [number, number, number]; aim?: [number, number, number]; power: number; tint: number; angle?: number }[] = [
@@ -490,6 +497,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
       scene.add(st.group);
       if (isLost(id)) {
         const lost = buildLost(id, { add, tube, rod, pot, leafMat });
+        weld(lost.group, movers(lost.group, [0, 0.4, 1, 1.7, 2.5, 4, 7, 12].map((t) => () => lost.step(t, t * 1.3))));
         losts.set(id, lost);
         st.group.add(lost.group);
       }
@@ -786,10 +794,12 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
   host.appendChild(canvas);
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
 
-  let time = 0, last = 0, raf = 0;
+  let time = 0, last = 0, raf = 0, drawn = 0;
   const frame = (dt: number) => {
     time += dt;
+    const was = set;
     step(dt, time);
+    gl.shadowMap.needsUpdate = still || set !== was || drawn++ % 2 === 0;
     gl.render(scene, cam);
     hooks.onFrame?.();
   };

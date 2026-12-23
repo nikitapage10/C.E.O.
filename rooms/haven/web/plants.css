@@ -584,7 +584,11 @@
   padding-top: 14px;
   border-top: 1px solid var(--pl-line);
 }
-[data-room="haven"] .pl[data-phone] .pl-stage::after {
+/* Behind the heading and the two tabs; an open plant has neither, so nothing dims it. */
+[data-room="haven"] .pl[data-phone][data-open] .pl-stage::after {
+  background: none;
+}
+[data-room="haven"] .pl[data-phone]:not([data-open]) .pl-stage::after {
   background: linear-gradient(rgba(7, 8, 11, 0.9), rgba(7, 8, 11, 0.74) 128px, transparent 240px);
 }
 [data-room="haven"] .pl[data-phone] .pl-act {
@@ -606,6 +610,11 @@
 }
 [data-room="haven"] .pl[data-phone][data-open] .pl-side {
   height: 56%;
+  transition: height 0.6s ease;
+}
+/* A tale being acted out gets the screen; five lines of it are enough to follow. */
+[data-room="haven"] .pl[data-phone][data-acting] .pl-side {
+  height: 36%;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-room="haven"] .pl * {

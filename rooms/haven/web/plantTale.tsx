@@ -65,10 +65,12 @@ export function useTale(id: string | null, tale: Tale | undefined, panel: RefObj
     const box = panel.current;
     if (!running || !box || !tale) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let words: HTMLElement[] = [], lit = 0, frame = 0, top = box.scrollTop, hands = 0;
+    let words: HTMLElement[] = [], lit = 0, frame = 0, top = box.scrollTop, hands = 0, then = 0;
     const hand = () => void (hands = performance.now());
-    const step = () => {
+    const step = (now: number) => {
       frame = requestAnimationFrame(step);
+      const dt = Math.min(0.25, (now - then) / 1000);
+      then = now;
       const a = audio.current;
       if (!a) return;
       if (!words[0]?.isConnected) [words, lit] = [[...box.querySelectorAll<HTMLElement>(".pl-w")], 0];
@@ -82,7 +84,8 @@ export function useTale(id: string | null, tale: Tale | undefined, panel: RefObj
       const line = words[Math.max(0, n - 1)];
       if (!line || a.paused || performance.now() - hands < HANDS_OFF) return void (top = box.scrollTop);
       const want = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, box.scrollTop + line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight * LINE_AT));
-      top = still || Math.abs(want - top) < 0.5 ? want : top + (want - top) * 0.06;
+      // More than a screen away (the tale has just begun): there at once. Otherwise by the clock, however slow the frames.
+      top = still || Math.abs(want - top) < 0.5 || Math.abs(want - top) > box.clientHeight ? want : top + (want - top) * (1 - Math.exp(-dt * 3.7));
       box.scrollTop = top;
     };
     frame = requestAnimationFrame(step);

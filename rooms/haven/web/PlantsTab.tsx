@@ -116,6 +116,8 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   useEffect(() => {
     for (const p of plants ?? []) scene.current?.level(p.id, levelOf(p, at));
   }, [plants, at, drawn]);
+  const teller = open ?? (told ? taleId(told.name) : null), tale = load.state === "ready" && teller ? load.tales[teller] : undefined;
+  const telling = useTale(teller, tale, side), acting = telling.state !== "off" && telling.state !== "failed", { clock } = telling;
   const shut = !open && !fate;
   useLayoutEffect(() => {
     const el = box.current;
@@ -123,13 +125,13 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     const fit = () => {
       const { width: w, height: h } = el.getBoundingClientRect(), small = w <= PHONE, wide = w > 1150;
       setPhone(small);
-      scene.current?.insets(small ? { l: 10, r: 10, t: shut ? 98 : 6, b: h * (shut ? 0.44 : 0.56) } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
+      scene.current?.insets(small ? { l: 10, r: 10, t: shut ? 98 : 6, b: h * (shut ? 0.44 : acting ? 0.36 : 0.56) } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     fit();
     return () => ro.disconnect();
-  }, [drawn, shut]);
+  }, [drawn, shut, acting]);
 
   // Escape closes the open plant first; the sheet's own Escape has it after that.
   useEffect(() => {
@@ -148,8 +150,6 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const teller = open ?? (told ? taleId(told.name) : null), tale = load.state === "ready" && teller ? load.tales[teller] : undefined;
-  const telling = useTale(teller, tale, side), acting = telling.state !== "off" && telling.state !== "failed", { clock } = telling;
   // While a tale is read, the stage acts it out.
   useEffect(() => {
     scene.current?.tell(acting && tale ? { key: `${teller}-${tale.at}`, clock, cues: tale.cues, secs: tale.secs } : null);
@@ -261,7 +261,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     </section>];
 
   return (
-    <div className="pl" ref={box} data-open={shut ? undefined : ""} data-phone={phone || undefined}>
+    <div className="pl" ref={box} data-open={shut ? undefined : ""} data-acting={acting ? "" : undefined} data-phone={phone || undefined}>
       <div className="pl-stage" ref={stage} role="img" aria-label={`The ${place === "office" ? "office plants" : "plant cabinet"} in 3D. Drag to turn it, tap a plant to open it.`}>
         {drawn !== "on" && <p className="pl-load">{drawn === "none" ? "This browser can't draw the plants in 3D." : "Lighting the cabinet…"}</p>}
       </div>

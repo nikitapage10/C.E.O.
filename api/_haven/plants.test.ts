@@ -47,7 +47,7 @@ describe("the dates and the estimates", () => {
     const p = await one(blob, "fig");
     expect(p).toEqual({ id: "fig", every: 30, last: null, due: null });
     expect([levelOf(p, NOW), daysLeft(p, NOW)]).toEqual([null, null]);
-    expect(plantWords(await plantView(blob), NOW)).toContain("Fiddle leaf fig: no filled date yet, every 30 days");
+    expect(plantWords(await plantView(blob), NOW)).toContain("Archduke Figginton, Baron on the Bookcase (the fiddle leaf fig): no filled date yet, every 30 days");
   });
 
   it("comes due at 9 in the morning, whole days on, across the clocks going forward", async () => {
@@ -116,7 +116,7 @@ describe("the reminders on Today", () => {
     await syncPlants(blob, NOW + DAY, { todos });
     const all = await list(NOW);
     expect(all).toHaveLength(1);
-    expect(all[0]).toMatchObject({ id: "plants-cabinet-2027-04-01", text: "Water the plant cabinet: marble pothos, philodendron and fiddle leaf fig", from: "haven:plants:cabinet" });
+    expect(all[0]).toMatchObject({ id: "plants-cabinet-2027-04-01", text: "Water the plant cabinet: Lady Pothos, Sir Phil O'Dendron and Archduke Figginton", from: "haven:plants:cabinet" });
     expect(dueReminders(await todos.load(due - 60_000), due - 60_000).todos).toEqual([]);
     expect(dueReminders(await todos.load(due), due).todos).toEqual([all[0]!.id]);
   });
@@ -173,7 +173,7 @@ describe("the first dates and Skippy", () => {
 
   it("logs a fill by word, and says when the next is", async () => {
     const blob = memoryBlob();
-    expect(await fillByWord(blob, "office", NOW)).toBe("Logged a fill for the snake plant and ZZ plant. Next is Saturday, May 1.");
+    expect(await fillByWord(blob, "office", NOW)).toBe("Logged a fill for Smaug the Impenetrable and Lady ZZ Magree. Next is Saturday, May 1.");
     expect(await fillByWord(blob, "garden", NOW)).toBeNull();
     expect(plantWords(await plantView(blob), NOW)).toContain("an estimate, nothing measures it");
   });
@@ -214,8 +214,15 @@ describe("the routes", () => {
     expect((await put({ plants: { fig: "2027-02-01" } }, "nope")).status).toBe(401);
     expect((await put({ plants: { fig: "2027-02-01" }, more: 1 })).status).toBe(400);
     expect((await put({ plants: { fig: "2027-02-01" } }, FEED, "/api/haven?view=plants")).status).toBe(400);
+    const story = { name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He <b>wilted</b> nobly."] };
+    expect(await (await put({ absent: [story] })).json()).toEqual({ ok: true, absent: 1 });
+    expect((await plantView(blob)).absent).toEqual([{ ...story, lore: ["He bwilted/b nobly."] }]);
+    for (const bad of ["x", [{ ...story, fate: "lost" }], [{ ...story, lore: [] }], Array(9).fill(story)]) expect((await put({ absent: bad })).status).toBe(400);
     const ok = await put({ plants: { fig: "2027-02-01" } });
     expect(await ok.json()).toEqual({ ok: true, added: 1, kept: 0 });
+    // A fill keeps the stories.
+    await fillPlants(blob, ["fig"], "desk", NOW);
+    expect((await plantView(blob)).absent).toHaveLength(1);
   });
 
   it("opens only that PUT at the site's gate: the key still reads and posts nothing here", async () => {

@@ -1,11 +1,11 @@
-import { PLANT_IDS, isEvery, isPlantId, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
+import { PLANT_IDS, isEvery, isPlantId, readAbsent, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 
 /**
  * The Haven's plants, browser side (#1352; api/_haven/plants.ts): read and changed only in a passkey session, through
  * /api/haven. The dates are worked out on the server; the page counts the days to them with the same shared code.
  */
 
-export type PlantsLoad = { state: "idle" } | { state: "ready"; plants: PlantState[] } | { state: "out" } | { state: "off" } | { state: "failed" };
+export type PlantsLoad = { state: "idle" } | { state: "ready"; plants: PlantState[]; absent: Absent[] } | { state: "out" } | { state: "off" } | { state: "failed" };
 
 const isJson = (res: Response) => (res.headers.get("content-type") ?? "").includes("json");
 const time = (v: unknown): v is number | null => v === null || (typeof v === "number" && Number.isFinite(v));
@@ -23,8 +23,9 @@ export async function loadPlants(f: typeof fetch = fetch): Promise<PlantsLoad> {
     const res = await f("/api/haven?view=plants", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
     if (res.status === 401) return { state: "out" };
     if (res.status === 404 || res.status === 405 || !isJson(res)) return { state: "off" };
-    const plants = res.ok ? readPlants(await res.json().catch(() => null)) : null;
-    return plants ? { state: "ready", plants } : { state: "failed" };
+    const got: unknown = res.ok ? await res.json().catch(() => null) : null;
+    const plants = readPlants(got);
+    return plants ? { state: "ready", plants, absent: readAbsent((got as { absent?: unknown }).absent) ?? [] } : { state: "failed" };
   } catch {
     return { state: "failed" };
   }

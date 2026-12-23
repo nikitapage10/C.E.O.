@@ -45,7 +45,7 @@ async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
       return r.fulfill({ json: { ok: true, id: "fill-1", plants: statesOf({}, log) } });
     }
     const view = new URL(r.request().url()).searchParams.get("view");
-    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log) } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
+    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }] } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
   });
   return posts;
 }
@@ -68,21 +68,29 @@ test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ p
   await page.goto(`${BASE}/haven/plants`);
   const pl = page.locator(".pl");
   await expect(pl.getByRole("heading", { name: "Plants" })).toBeVisible({ timeout: 20_000 });
-  await expect(pl.locator(".pl-head p")).toHaveText("2 pots need filling.");
+  await expect(pl.locator(".pl-sum")).toHaveText("2 pots need filling.");
   // No refill known for the humidifier: it asks, and shows no level.
   await expect(pl.getByRole("button", { name: /Refill it/ })).toContainText("when was the last?");
   await expect(pl.getByRole("button", { name: /Refill it/ }).locator("i")).toHaveCount(0);
   await settle(page, "desk");
-  await pl.getByRole("button", { name: /Fiddle leaf fig/ }).click();
+  await pl.getByRole("button", { name: /Archduke Figginton.*Fiddle leaf fig/ }).click();
   await expect(pl).toContainText("About 50% of its water left");
+  // Who he is: the real plant under the name, what it likes and doesn't, and his place at court.
+  await expect(pl.locator(".pl-name")).toHaveText("Archduke Figginton");
+  await expect(pl).toContainText("Baron on the Bookcase");
+  await expect(pl).toContainText("Fiddle leaf fig, Ficus lyrata");
+  for (const name of ["At court", "Likes", "Doesn't like"]) await expect(pl.getByRole("heading", { name })).toBeAttached();
   await settle(page, "fig");
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/haven\/plants$/);
   await pl.getByRole("button", { name: "Filled the 2 due" }).click();
-  await expect(pl.locator(".pl-head p")).toContainText("All good. Next is the fiddle leaf fig, in 15 days.");
+  await expect(pl.locator(".pl-sum")).toContainText("All good. Next is Archduke Figginton, in 15 days.");
   expect(posts[0]).toEqual({ action: "plant-fill", plants: ["pothos", "philodendron"] });
   await pl.getByRole("button", { name: "Undo" }).click();
-  await expect(pl.locator(".pl-head p")).toHaveText("2 pots need filling.");
+  await expect(pl.locator(".pl-sum")).toHaveText("2 pots need filling.");
+  await pl.getByRole("button", { name: /Lord Fern/ }).click();
+  await expect(pl).toContainText("He wilted nobly.");
+  await pl.getByRole("button", { name: /All plants/ }).click();
   await pl.getByRole("button", { name: "Office", exact: true }).click();
   await settle(page, "office");
   expect(errors).toEqual([]);
@@ -96,9 +104,11 @@ test("on a phone: the list under the cabinet, and a plant opened from it (#1352)
   const pl = page.locator(".pl");
   await expect(pl.getByRole("button", { name: /Refill it/ })).toContainText("in 2 days", { timeout: 20_000 });
   await settle(page, "phone");
-  await pl.getByRole("button", { name: /Marble pothos/ }).click();
+  await pl.getByRole("button", { name: /Lady Pothos/ }).click();
   await expect(pl.getByRole("button", { name: "Filled it" })).toBeInViewport();
   await settle(page, "phone-pothos");
+  await pl.getByRole("heading", { name: "Doesn't like" }).scrollIntoViewIfNeeded();
+  await settle(page, "phone-lore");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

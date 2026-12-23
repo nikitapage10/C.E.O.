@@ -17,7 +17,7 @@ import type { BlobBackend } from "../_blob.js";
 import { BlobTodoStore, type TodoStore } from "../_today/store.js";
 import type { Todo } from "../_today/todos.js";
 import { readJson, updateJson } from "./json.js";
-import { BACK_DAYS, GROUP_NAME, PLANTS, PLANT_GROUPS, PLANT_IDS, dayKey, dayNumber, daysLeft, dueWord, inGroup, isEvery, isPlantId, levelOf, noonOf, roundOf, statesOf, type PlantEntry, type PlantGroup, type PlantId, type PlantState, type PlantVia } from "./plantShape.js";
+import { BACK_DAYS, GROUP_NAME, PLANTS, PLANT_GROUPS, PLANT_IDS, dayKey, dayNumber, daysLeft, dueWord, inGroup, isEvery, isPlantId, levelOf, noonOf, readAbsent, roundOf, statesOf, type Absent, type PlantEntry, type PlantGroup, type PlantId, type PlantState, type PlantVia } from "./plantShape.js";
 
 export * from "./plantShape.js";
 
@@ -29,6 +29,8 @@ export const SETTLE_MS = 2 * 60_000;
 interface PlantFile {
   every: Partial<Record<PlantId, number>>;
   log: PlantEntry[];
+  /** The nobles who aren't here, and their stories (private: they can name people). */
+  absent: Absent[];
 }
 
 const ENTRY_ID = /^p-[a-z0-9]{1,12}-[a-f0-9]{6}$/;
@@ -46,6 +48,7 @@ function fileOf(v: unknown): PlantFile {
   return {
     every: Object.fromEntries(PLANT_IDS.filter((id) => isEvery(set[id])).map((id) => [id, set[id] as number])),
     log: (Array.isArray(f.log) ? f.log : []).filter(isEntry),
+    absent: readAbsent(f.absent) ?? [],
   };
 }
 
@@ -119,12 +122,19 @@ export async function seedPlants(blob: BlobBackend, last: unknown, now: number):
 
 const load = async (blob: BlobBackend) => fileOf(await readJson<unknown>(blob, PLANTS_PATH, {}));
 
+/** The absent nobles' stories, from the feed key: the whole list, replaced. Null when it isn't one. */
+export async function setAbsent(blob: BlobBackend, list: unknown): Promise<number | null> {
+  const absent = readAbsent(list);
+  return absent && change(blob, (f) => ({ next: { ...f, absent }, result: absent.length }));
+}
+
 export interface PlantView {
   plants: PlantState[];
+  absent: Absent[];
 }
 export async function plantView(blob: BlobBackend): Promise<PlantView> {
   const f = await load(blob);
-  return { plants: statesOf(f.every, f.log) };
+  return { plants: statesOf(f.every, f.log), absent: f.absent };
 }
 
 /* ── the reminders on Today ── */
@@ -133,7 +143,7 @@ const REF = "haven:plants:";
 const groupOfTodo = (t: Todo): PlantGroup | null => PLANT_GROUPS.find((g) => t.from === REF + g) ?? null;
 const todoId = (group: PlantGroup, due: number) => `plants-${group}-${dayKey(due)}`;
 const names = (ids: readonly PlantId[]) => {
-  const all = ids.map((id) => PLANTS[id].name.replace(/^(?!ZZ)./, (c) => c.toLowerCase()));
+  const all = ids.map((id) => PLANTS[id].name);
   return all.length < 2 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]!}`;
 };
 
@@ -202,10 +212,11 @@ const dayWords = (ms: number) => new Date(ms).toLocaleDateString("en-US", { time
 export function plantWords(view: PlantView, now: number): string {
   return PLANT_GROUPS.map((g) => {
     const lines = view.plants.filter((p) => PLANTS[p.id].group === g).map((p) => {
+      const { name, title, kind } = PLANTS[p.id], who = title ? `${name}, ${title} (the ${/^ZZ/.test(kind) ? kind : kind.toLowerCase()})` : name;
       const n = daysLeft(p, now), level = levelOf(p, now), did = g === "humidifier" ? "changed" : "filled";
-      if (n === null || p.last === null || p.due === null) return `${PLANTS[p.id].name}: no ${did} date yet, every ${p.every} days`;
+      if (n === null || p.last === null || p.due === null) return `${who}: no ${did} date yet, every ${p.every} days`;
       const left = g === "humidifier" || level === null ? "" : `, by the calendar about ${Math.round(level * 20) * 5}% of its water left (an estimate, nothing measures it)`;
-      return `${PLANTS[p.id].name}: last ${did} ${dayWords(p.last)}, next ${dayWords(p.due)} (${dueWord(n)})${left}`;
+      return `${who}: last ${did} ${dayWords(p.last)}, next ${dayWords(p.due)} (${dueWord(n)})${left}`;
     });
     return `${GROUP_NAME[g]}. ${lines.join("; ")}.`;
   }).join("\n");
@@ -219,5 +230,5 @@ export async function fillByWord(blob: BlobBackend, which: unknown, now: number)
   if (!got.ok) return null;
   await syncPlants(blob, now).catch(() => undefined);
   const next = Math.min(...(await plantView(blob)).plants.filter((p) => plants.includes(p.id) && p.due !== null).map((p) => p.due!));
-  return `Logged ${which === "humidifier" ? "fresh water for the humidifier" : `a fill for the ${names(plants)}`}. Next is ${dayWords(next)}.`;
+  return `Logged ${which === "humidifier" ? "fresh water for the humidifier" : `a fill for ${names(plants)}`}. Next is ${dayWords(next)}.`;
 }

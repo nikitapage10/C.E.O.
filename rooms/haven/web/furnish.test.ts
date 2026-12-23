@@ -542,6 +542,12 @@ describe("dressing the rooms (#747, #764)", () => {
       const hallItems = got.items.filter(inRoom("hall"));
       const gh = hallItems.find((i) => i.k === "greenhouse")!;
       expect(mid(gh)[1]).toBeGreaterThan(Math.max(door[0]![1]!, door[0]![3]!));
+      // Where the bedroom's wall (y 540) has room beside its door, the cabinet's back is to it, right by the balcony door,
+      // not to the balcony's wall (x 40) (#1352).
+      const clear = furnish({ ...bare, doors: base.doors.filter((d) => !(d[1] === 540 && d[3] === 540 && Math.min(d[0], d[2]) < 120)), devices: base.devices.map((d) => (d.kind === "litter" ? { ...d, x: 900, y: 600 } : d)) });
+      const turned = clear.items.filter(inRoom("hall")).find((i) => i.k === "greenhouse")!;
+      expect([turned.w, turned.h, 540 - (turned.y + turned.h)]).toEqual([70, 50, 3]);
+      expect(turned.x - 40).toBeLessThanOrEqual(52);
       // No box across from the coat rack (#1040): the hall's nook keeps only the plant cabinet.
       expect(hallItems.some((i) => i.k === "purifier")).toBe(false);
       expect(hallItems.some((i) => i.k === "petbed")).toBe(false);

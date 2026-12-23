@@ -34,7 +34,7 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Read the plants",
     description:
-      "Nikita's plants: when each was last filled, when it's next due and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
+      "Nikita's plants, by the court names he gave them (Lady Pothos, Sir Phil O'Dendron, Archduke Figginton, Smaug, Lady ZZ Magree): when each was last filled, when it's next due and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
     input: { type: "object", properties: {}, required: [], additionalProperties: false },
     effect: "read",
   },
@@ -43,7 +43,7 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Log watering the plants",
     description:
-      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\"). which: cabinet (its three plants), office (its two), one plant by id, or humidifier. Never for a plan to do it later.",
+      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\"). which: cabinet (its three plants), office (its two), humidifier, or one plant: pothos (Lady Pothos), philodendron (Sir Phil O'Dendron), fig (Archduke Figginton), snake (Smaug), zz (Lady ZZ Magree). Never for a plan to do it later.",
     input: { type: "object", properties: { which: { type: "string", enum: ["cabinet", "office", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] } }, required: ["which"], additionalProperties: false },
     effect: "write",
   },

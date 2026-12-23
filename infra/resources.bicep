@@ -160,7 +160,7 @@ var secrets = [
   // Skippy's trips (api/_skippy/agent/trip.ts): Google's Routes API for a drive with live traffic, and FlightAware's
   // AeroAPI for a flight he is meeting. Both typed by Nikita into the vault in Cloud Shell. Optional: without them the
   // drive and the flight are read off the web, with no live traffic.
-  { setting: 'TOMTOM_API_KEY', secret: 'tomtom-api-key' }
+  { setting: 'TOMTOM_API_KEY', secret: 'tomtom-key' }
   { setting: 'GOOGLE_ROUTES_KEY', secret: 'google-routes-key' }
   { setting: 'FLIGHTAWARE_KEY', secret: 'flightaware-key' }
   // The Studio's posting line (#1225, api/_studio/social.ts): Zernio's API key, typed by Nikita into the vault in the

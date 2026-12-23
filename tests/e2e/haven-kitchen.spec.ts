@@ -142,7 +142,7 @@ test("tapping works too: a dish then a day, and a day's own options", async ({ p
 
 test("cooking bends: portions, a thing that ran out and a swap change the steps as he goes, and no line goes without its number", async ({ page }) => {
   const store = await open(page);
-  await page.getByRole("button", { name: "Cook tonight" }).click();
+  await place(page, "Wednesday").first().click();
   const cook = page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" });
   await expect(cook.getByRole("heading", { name: "Gochujang beef bowls" })).toBeVisible();
   // Thursday's lunch is this dinner's leftovers, so it's already cooked for two.
@@ -287,7 +287,7 @@ test.describe("on a phone", () => {
 
     await page.getByRole("button", { name: "Cook tonight" }).tap();
     const cook = page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" });
-    await cook.getByRole("button", { name: "Start cooking" }).tap();
+    // Cook means cook: straight to the first step, with what's in it one step back.
     const at = cook.locator(".prog [aria-current=step]");
     await expect(at).toHaveAttribute("aria-label", "Step 1");
     // Next sits under the thumb, and everything about the step is on the screen.
@@ -311,9 +311,12 @@ test.describe("on a phone", () => {
     await adjust.getByRole("button", { name: "Close" }).tap();
     await cook.getByRole("button", { name: "Close" }).tap();
 
-    // The phone dropped the page in the meantime: still step 2.
+    // He comes back later: still step 2.
     await page.reload();
     await page.getByRole("button", { name: "Carry on from step 2" }).tap();
+    await expect(at).toHaveAttribute("aria-label", "Step 2");
+    // The phone dropped the page with the pan on: the kitchen opens right on the step, not on the week.
+    await page.goto(BASE + "/haven/kitchen");
     await expect(at).toHaveAttribute("aria-label", "Step 2");
   });
 
@@ -393,6 +396,7 @@ test.describe("on a phone", () => {
     await expect.poll(() => store.edits.length).toBeGreaterThan(before);
     expect(asked).toHaveLength(1);
     // The timer outlives the page.
+    await cook.getByRole("button", { name: "Close" }).tap();
     await page.reload();
     await expect(page.locator(".kph .tm")).toHaveCount(1);
   });

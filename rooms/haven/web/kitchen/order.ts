@@ -4,7 +4,8 @@
  */
 export type Order = { do: "next" | "back" | "read" | "timer" | "hush" | "left" } | { do: "timer"; minutes: number } | { do: "tell"; text: string };
 
-const NAME = /^(?:(?:hey|ok|okay|yo)\s+)?(?:skippy|skippie|skipy|skippi|skip he|skip e)\b[\s,.!?]*/;
+// "Stupid" is what a phone often writes down for his name.
+const NAME = /^(?:(?:hey|ok|okay|yo)\s+)?(?:skippy|skippie|skippy's|(?:stupid|skipping)(?= (?:can|could|no|make|what|how|is|do|does|set|use|swap|where|when|why)\b)|skipy|skippi|skip he|skip e)\b[\s,.!?]*/;
 const N: Record<string, number> = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30 };
 const SHORT: Array<[RegExp, "next" | "back" | "read" | "timer" | "hush" | "left"]> = [
   [/^(?:(?:ok|okay|and|go to the|the)\s+)*next(?:\s+(?:step|one|next))*$|^(?:keep going|(?:ok |okay )?done)$/, "next"],

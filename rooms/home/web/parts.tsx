@@ -23,7 +23,7 @@ export const PanelExtra = createContext<ReactNode>(null);
 
 export function Card({ k, cls = "", a, children }: { k?: string; cls?: string; a?: string; children: ReactNode }) {
   return (
-    <section className={`c gl ${cls}`} data-c={k} style={a ? css({ "--a": a }) : undefined}>
+    <section className={`c hm-gl ${cls}`} data-c={k} style={a ? css({ "--a": a }) : undefined}>
       {children}
     </section>
   );
@@ -166,7 +166,7 @@ export const Bar = ({ v }: { v: number }) => (
   </div>
 );
 export const Title = ({ t, sub, children }: { t: ReactNode; sub?: ReactNode; children?: ReactNode }) => (
-  <div className="pt cp">
+  <div className="hm-pt cp">
     <div>
       <h1>{t}</h1>
       {sub && <p>{sub}</p>}

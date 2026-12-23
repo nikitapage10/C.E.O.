@@ -25,6 +25,7 @@ import { TOOLS as FOUNDRY } from "../../../rooms/foundry/tools.js";
 import { TOOLS as GREEN } from "../../../rooms/green/tools.js";
 import { TOOLS as HAVEN } from "../../../rooms/haven/tools.js";
 import { TOOLS as RELAY } from "../../../rooms/relay/tools.js";
+import { TOOLS as SPIRE } from "../../../rooms/spire/tools.js";
 import { TOOLS as WORKSHOP } from "../../../rooms/workshop/tools.js";
 import { TOOLS as TODAY } from "../../../rooms/today/tools.js";
 import { PRIVATE_LABEL, privateParts } from "../../_privacy.js";
@@ -45,7 +46,7 @@ import { usualStore, type AddInput, type DoorDashTools, type PrepareInput, type 
 import { componentFor, DAY_NAME, DAYS, findMeal, ingredientLine, mealNamed, readEdit, recipeWords, ROLES, weekStage, weekWords, type Day, type EditResult, type Ingredient, type MealEdit, type MealsFile, type Role, type SkipReason, type Spice } from "../../_haven/mealShape.js";
 
 /** Every room's tools, in one fixed order (the prompt cache needs the same bytes every time). */
-export const ALL_TOOLS: readonly RoomTool[] = [...TODAY, ...FOUNDRY, ...RELAY, ...GREEN, ...EXCHANGE, ...BOILER, ...HAVEN, ...WORKSHOP];
+export const ALL_TOOLS: readonly RoomTool[] = [...TODAY, ...FOUNDRY, ...RELAY, ...GREEN, ...EXCHANGE, ...BOILER, ...HAVEN, ...SPIRE, ...WORKSHOP];
 const BY_NAME = new Map(ALL_TOOLS.map((t) => [t.name, t]));
 export const toolNamed = (name: string): RoomTool | undefined => BY_NAME.get(name);
 
@@ -68,6 +69,8 @@ export interface ToolHost {
     add: (ev: { title: string; start: string; minutes?: number; where?: string; who?: string; notes?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>;
     remove?: (title: string, from?: string, to?: string) => Promise<{ ok: boolean; text: string }>;
   } | null;
+  /** A drive's usual minutes, looked up apart from the turn (./driveTime.ts); null when it can't be found. Absent or null with no key. */
+  driveTime?: ((from: string, to: string) => Promise<number | null>) | null;
   /** His to-do list, the one Today shows (api/_today/skippyTodos.ts): read, add, tick off; absent or null with no store. */
   todos?: {
     read: () => Promise<string>;
@@ -89,6 +92,8 @@ export interface ToolHost {
   packages?: { read: () => Promise<string>; picked: () => Promise<number> } | null;
   /** The Workshop's bench (#1366, api/_workshop/workshop.ts): the printer, filament and to-print list in words, and one more thing to print; absent or null with no store. */
   workshop?: { read: () => Promise<string>; add: (title: string) => Promise<string | null> } | null;
+  /** The Spire's business ideas (#1374, api/_spire/ideas.ts): the list in words, and one written down or filled in; absent or null with no store. */
+  ideas?: { read: () => Promise<string>; note: (idea: unknown) => Promise<{ title: string; new: boolean; answered: number } | null> } | null;
   /** The Things to buy list (#735, api/_haven/list.ts); absent or null where there's no private store. */
   buyAdd?: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
   /** The Kitchen's meal planner (#678, api/_haven/meals.ts): the same store and edits as the Kitchen's buttons. */
@@ -395,6 +400,14 @@ const EXECUTORS: Record<string, Executor> = {
     run: async (i, host) => {
       if (!host.calendar) return { ok: false, text: "The calendar isn't set up on this copy." };
       return host.calendar.read(typeof i.from === "string" ? i.from : undefined, typeof i.to === "string" ? i.to : undefined);
+    },
+  },
+  drive_time: {
+    run: async (i, host) => {
+      if (!host.driveTime) return { ok: false, text: "The drive lookup isn't set up on this copy. Say your number is a guess." };
+      const minutes = await host.driveTime(str(i.from), str(i.to));
+      if (minutes === null) return { ok: false, text: "No driving time found. Name each end as a town, airport or landmark (no street address) and try once more; if it still finds nothing, use your best guess and say it is a guess." };
+      return { ok: true, text: `About ${minutes} minutes by car in usual traffic, from a web lookup. Allow a little room on top.` };
     },
   },
   calendar_remove: {
@@ -768,6 +781,15 @@ const EXECUTORS: Record<string, Executor> = {
     },
   },
   packages_read: { run: async (_i, host) => (host.packages ? { ok: true, text: await host.packages.read() } : { ok: false, text: "The package room isn't set up on this copy." }) },
+  spire_ideas: { run: async (_i, host) => (host.ideas ? { ok: true, text: await host.ideas.read() } : { ok: false, text: "The Spire's ideas aren't set up on this copy." }) },
+  spire_idea: {
+    run: async (i, host) => {
+      if (!host.ideas) return { ok: false, text: "The Spire's ideas aren't set up on this copy." };
+      const got = await host.ideas.note(i);
+      if (!got) return { ok: false, text: "That wasn't written down. It needs a short title, and the list may be full." };
+      return { ok: true, text: `${got.new ? "Wrote down" : "Updated"} "${got.title}" in the Spire: ${got.answered} of its 3 questions (cost to try, first step, what would end it) are answered.`, did: got.new ? "Wrote down a business idea" : "Updated a business idea" };
+    },
+  },
   workshop_read: { run: async (_i, host) => (host.workshop ? { ok: true, text: await host.workshop.read() } : { ok: false, text: "The Workshop isn't set up on this copy." }) },
   workshop_add: {
     run: async (i, host) => {

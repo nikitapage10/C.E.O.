@@ -30,7 +30,7 @@ import { createHold, type Hold } from "./navHold.ts";
 export const ROOM_TABS: Record<RoomRoute, { line: string }> = {
   boiler: { line: "Every connection, security and the house" },
   archive: { line: "The day as a story, and the Tide" },
-  spire: { line: "Invoices and the idea scout" },
+  spire: { line: "Your business, floor by floor" },
   exchange: { line: "Markets, research and money" },
   green: { line: "The fantasy league" },
   workshop: { line: "Your 3D printing bench" },

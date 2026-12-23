@@ -31,64 +31,63 @@
 /* ---------- 2. the readout: every room's HUD figures as Boiler KPI tags ---------- */
 /* Each figure stands on a lit dot with a leader line rising from it; dark glass behind it fades to the right (the glass
    fades, the text never does); the label is Jost caps. Rooms whose figures are part of their identity keep their face
-   (the Archive's vellum serif, the Exchange's ticker condensed); the rest take the Boiler's thin Jost. */
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger){gap:12px}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)::before{display:none}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div{
+   (the Archive's vellum serif); the rest take the Boiler's thin Jost. */
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats){gap:12px}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)::before{display:none}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div{
   position:relative;isolation:isolate;margin:0;padding:8px 18px 9px 16px;border:0;border-radius:0 6px 6px 0;text-align:left;
   transition:background-color .35s,transform .35s cubic-bezier(.34,1.56,.64,1);animation:ink-land .9s var(--ink-ease) both}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div::before{
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div::before{
   content:"";position:absolute;inset:0 0 0 1px;z-index:-1;width:auto;height:auto;top:0;left:1px;box-shadow:none;border-radius:inherit;
   background:rgba(5,6,10,.5);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
   -webkit-mask-image:linear-gradient(to right,#000 30%,rgba(0,0,0,.25) 80%,transparent);mask-image:linear-gradient(to right,#000 30%,rgba(0,0,0,.25) 80%,transparent);transition:background-color .35s}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div::after{
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div::after{
   content:"";position:absolute;left:-3px;bottom:-3px;width:7px;height:7px;border-radius:50%;background:var(--rc,#e8c480);box-shadow:0 0 12px var(--rc,#e8c480)}
 /* the leader: drawn as the div's own background so it needs no extra element */
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div{
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div{
   background:linear-gradient(to top,var(--rc,#e8c480),transparent) left bottom/1px 100% no-repeat}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:hover{transform:translateY(-2px)}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:hover::before{background-color:color-mix(in srgb,var(--rc,#e8c480) 7%,rgba(5,6,10,.55))}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:nth-child(2){animation-delay:.07s}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:nth-child(3){animation-delay:.14s}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger)>div:nth-child(n+4){animation-delay:.21s}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="exchange"] .xc-ledger,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats,.desk [data-room="green"] .gd-ledger) dt{
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div:hover{transform:translateY(-2px)}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div:hover::before{background-color:color-mix(in srgb,var(--rc,#e8c480) 7%,rgba(5,6,10,.55))}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div:nth-child(2){animation-delay:.07s}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div:nth-child(3){animation-delay:.14s}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats)>div:nth-child(n+4){animation-delay:.21s}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="archive"] .wt-ledger,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats) dt{
   font:400 10.5px/1.3 var(--ink-sans);letter-spacing:.26em;text-transform:uppercase;color:#b4ab9c;text-shadow:0 1px 8px #000}
 /* thin figures, where the room's face isn't part of its identity */
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats) dd{
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats) dd{
   margin-top:4px;font:200 34px/1 var(--ink-sans);letter-spacing:-.01em;color:#f6efe2;text-shadow:0 2px 18px #000;font-variant-numeric:tabular-nums}
-:is(.desk [data-room="annex"] .an-stats,.desk [data-room="spire"] .sp-counts,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats) dd small{font:300 14px var(--ink-sans);color:#9a9285}
+:is(.desk [data-room="annex"] .an-stats,.desk [data-room="studio"] .st-stats,.desk [data-room="workshop"] .ws-stats) dd small{font:300 14px var(--ink-sans);color:#9a9285}
 @keyframes ink-land{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
 
 /* ---------- 3. console panels: the Boiler's glass, a leader along the top-left, the light lives on the edges ---------- */
 /* No hard boxed border any more: a corner leader in the room's colour (top and left, both fading), the backing a touch
    darker. glow.ts adds the cursor's edge light around each of these. */
-:is(.desk [data-room="exchange"] .xc-panel,.desk [data-room="spire"] .sp-agenda,.desk [data-room="archive"] .wt-sheet,.desk [data-room="green"] .gd-bug){
+:is(.desk [data-room="archive"] .wt-sheet){
   border-color:rgba(255,236,205,.07);animation:ink-land .9s .1s var(--ink-ease) both}
-:is(.desk [data-room="exchange"] .xc-panel-h,.desk [data-room="spire"] .sp-agenda-h){border-bottom-color:rgba(255,236,205,.06)}
-:is(.desk [data-room="exchange"] .xc-panel-h,.desk [data-room="spire"] .sp-agenda-h,.desk [data-room="archive"] .wt-sheet-head,.desk [data-room="green"] .gd-bug-eyb){font-family:var(--ink-sans)}
+:is(.desk [data-room="archive"] .wt-sheet-head){font-family:var(--ink-sans)}
 
 /* ---------- 4. bottom strips: quiet caps tabs with a sliding line of light, no pills or boxes ---------- */
 :is(.desk [data-room="studio"] .st-jump){gap:0;padding:0 6px;border:0;border-radius:0;background:linear-gradient(rgba(5,6,10,.7),rgba(5,6,10,.45));box-shadow:inset 0 -1px 0 rgba(227,201,141,.16)}
-:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button){
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="spire"] .sp-views button,.desk [data-room="archive"] .wt-legend button){
   position:relative;border:0;border-radius:0;background:none;box-shadow:none;font-family:var(--ink-sans);font-weight:400;letter-spacing:.2em;text-transform:uppercase;color:#a49c8f;transition:color .35s}
-:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button)::after{
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="spire"] .sp-views button,.desk [data-room="archive"] .wt-legend button)::after{
   content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--rc,#e7c58a);box-shadow:0 0 10px var(--rc,#e7c58a);opacity:0;transform:scaleX(0);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1)}
-:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button):hover{background:none;color:#f3ead8}
-:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="archive"] .wt-legend button):hover::after{opacity:.45;transform:scaleX(.4)}
-:is(.desk [data-room="workshop"] .ws-views button[aria-pressed=true],.desk [data-room="archive"] .wt-legend button.is-on){background:none;color:#fff6e4}
-:is(.desk [data-room="workshop"] .ws-views button[aria-pressed=true],.desk [data-room="archive"] .wt-legend button.is-on)::after{opacity:1;transform:none}
-:is(.desk [data-room="workshop"] .ws-views){gap:0;padding:0 4px;background:linear-gradient(rgba(5,6,10,.7),rgba(5,6,10,.45));box-shadow:inset 0 -1px 0 rgba(227,201,141,.16)}
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="spire"] .sp-views button,.desk [data-room="archive"] .wt-legend button):hover{background:none;color:#f3ead8}
+:is(.desk [data-room="studio"] .st-jump button,.desk [data-room="workshop"] .ws-views button,.desk [data-room="spire"] .sp-views button,.desk [data-room="archive"] .wt-legend button):hover::after{opacity:.45;transform:scaleX(.4)}
+:is(.desk [data-room="workshop"] .ws-views button[aria-pressed=true],.desk [data-room="spire"] .sp-views button[aria-pressed=true],.desk [data-room="archive"] .wt-legend button.is-on){background:none;color:#fff6e4}
+:is(.desk [data-room="workshop"] .ws-views button[aria-pressed=true],.desk [data-room="spire"] .sp-views button[aria-pressed=true],.desk [data-room="archive"] .wt-legend button.is-on)::after{opacity:1;transform:none}
+:is(.desk [data-room="workshop"] .ws-views,.desk [data-room="spire"] .sp-views){gap:0;padding:0 4px;background:linear-gradient(rgba(5,6,10,.7),rgba(5,6,10,.45));box-shadow:inset 0 -1px 0 rgba(227,201,141,.16)}
 :is(.desk [data-room="archive"] .wt-legend){box-shadow:inset 0 -1px 0 rgba(227,201,141,.12)}
 
 @media (max-width:760px){
-  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.sp-counts,.st-stats,.ws-stats,.gd-ledger){gap:4px}
-  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.sp-counts,.st-stats,.ws-stats,.gd-ledger)>div{padding:5px 8px 6px 11px}
-  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.sp-counts,.st-stats,.ws-stats,.gd-ledger) dt{font-size:9.5px;letter-spacing:.18em}
-  .desk [data-room] :is(.an-stats,.sp-counts,.st-stats,.ws-stats) dd{font-size:26px}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.st-stats,.ws-stats){gap:4px}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.st-stats,.ws-stats)>div{padding:5px 8px 6px 11px}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.st-stats,.ws-stats) dt{font-size:9.5px;letter-spacing:.18em}
+  .desk [data-room] :is(.an-stats,.st-stats,.ws-stats) dd{font-size:26px}
 }
 
 @media (prefers-reduced-motion:reduce){
-  .desk [data-room] :is(.an-stats,.wt-ledger,.xc-ledger,.sp-counts,.st-stats,.ws-stats,.gd-ledger)>div,.desk [data-room] :is(.xc-panel,.sp-agenda,.wt-sheet,.gd-bug){animation:none}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.st-stats,.ws-stats)>div,.desk [data-room] .wt-sheet{animation:none}
 }
 
 /* ---------- the edge light (glow.ts): one overlay per lit panel, drawn outside it, never over its text ---------- */
@@ -110,10 +109,10 @@
 /* No box and no drop shadow: dark glass that thins out toward its edges (the glass fades, the text never does), the
    room's own tether still running down to the thing it names. A state the room marks in colour (a staked bed) shows as
    a hairline under the tag. Hover warms the glass instead of drawing a ring. The Workshop keeps its brass brackets. */
-:is(.desk [data-room="annex"] .an-tag,.desk [data-room="spire"] .sp-tag,.desk [data-room="exchange"] .xc-tag){
+:is(.desk [data-room="annex"] .an-tag){
   border-width:0 0 1px;border-radius:6px;border-bottom-color:transparent;box-shadow:none;
   background:radial-gradient(120% 140% at 50% 50%,rgba(5,6,11,.8),rgba(5,6,11,.55) 60%,rgba(5,6,11,.12));
   transition:background-color .3s}
 .desk [data-room="annex"] .an-tag.is-staked{border-bottom-color:var(--an-stake)}
-:is(.desk [data-room="annex"] .an-tag,.desk [data-room="spire"] .sp-tag,.desk [data-room="exchange"] .xc-tag):is(:hover,:focus-visible){
+:is(.desk [data-room="annex"] .an-tag):is(:hover,:focus-visible){
   box-shadow:none;outline:none;background:radial-gradient(120% 140% at 50% 50%,color-mix(in srgb,var(--rc,#e8c480) 16%,rgba(5,6,11,.82)),rgba(5,6,11,.55) 60%,rgba(5,6,11,.12))}

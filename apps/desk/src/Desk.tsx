@@ -9,6 +9,7 @@ import { useAwaySince } from "./awaySince.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { DeskNav, KEY_ORDER } from "./DeskNav.tsx";
 import { PhoneNav } from "./PhoneNav.tsx";
+import { QuickSheet } from "./quick/QuickSheet.tsx";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { DeskSky } from "./DeskSky.tsx";
 import { startDeskTiming } from "./deskBeacon.ts";
@@ -47,14 +48,14 @@ const PAGES: Partial<Record<DeskPage, ComponentType<PageProps>>> = Object.fromEn
 const SkippyChat = lazy(() => loaders.skippy().then((m) => ({ default: m.SkippyChat })));
 
 // The rooms' 3D scenes (#759): Today's Rotunda, the Haven's house, the Foundry's factory hall (#1372), the Archive's war table
-// (#826), the Exchange's trade floor (#823) and the Spire's boardroom (#825), with the shared three.js chunk they pull in.
+// (#826), the Exchange's trade floor (#823) and the Spire's tower (#1374), with the shared three.js chunk they pull in.
 const scenes = [
   () => import("./rotunda/rotundaScene.ts"),
   () => import("../../../rooms/haven/web/house.ts"),
   () => import("../../../rooms/foundry/web/hall/scene.ts"),
   () => import("../../../rooms/archive/web/warTableScene.ts"),
   () => import("../../../rooms/exchange/web/hallScene.ts"),
-  () => import("../../../rooms/spire/web/boardroomScene.ts"),
+  () => import("../../../rooms/spire/web/towerScene.ts"),
 ];
 
 const idle = (run: () => void, timeout: number) => {
@@ -212,6 +213,9 @@ export function Desk({ route }: { route: DeskPage }) {
           </main>
         </RoomLoader>
       ))}
+
+      {/* The phone's quick views (quick/quick.ts): packages, lights and a cut to review, over any page. */}
+      {phone && <QuickSheet />}
 
       {/* Skippy's dialogue (#224), on every page: the bar's button, Today's avatar and the Ask line all open it. Focus goes
           back to whichever of them opened it. */}

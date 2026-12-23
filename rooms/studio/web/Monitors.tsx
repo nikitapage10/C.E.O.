@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { clock, epLabel, isExperiment, isPosted, slotText, STAGE_LINE, versionsOf, youtubeLine, youtubeOf, type DeskAction, type DeskView, type Episode, type Stage } from "../data/desk.ts";
-import { Carousels, YoutubeQueue } from "./Carousels.tsx";
+import { clock, epLabel, isExperiment, isPosted, slotText, STAGE_LINE, versionsOf, youtubeLine, youtubeOf, whenText, OUT_TEXT, isEpisode, type DeskAction, type DeskView, type Episode, type Stage } from "../data/desk.ts";
+import { Carousels, openCarousels, YoutubeQueue } from "./Carousels.tsx";
+import { Schedule } from "./Schedule.tsx";
 import { usePlayUrl } from "./playUrl.ts";
 import type { Player } from "./screens.tsx";
 
@@ -13,7 +14,8 @@ import type { Player } from "./screens.tsx";
  *   the same moment.
  * - Publish, the right monitor: the cut's readiness, where it goes, the standing slot, Publish and the YouTube
  *   upload, and the YouTube queue.
- * - Up next, in the analytics corner: the carousels to publish and the YouTube schedule.
+ * - Up next, in the analytics corner: the posting schedule by day (Schedule.tsx), any carousel still waiting for Publish
+ *   and the YouTube schedule.
  *
  * Everything here is the desk's real state (GET /api/studio-desk); nothing posts without his tap.
  */
@@ -244,6 +246,16 @@ const ok = (s: { status: string } | undefined) => s?.status === "approved" || s?
 
 /** What a cut needs before it can go: each line with whether it's there. */
 export function readiness(ep: Episode): { t: string; ok: boolean; note: string }[] {
+  // On the schedule, the files are what counts: the thread that made it posts it at its time.
+  const o = ep.out;
+  if (o)
+    return [
+      { t: "The cut", ok: !!o.video, note: o.video ? "Final file kept" : "None yet" },
+      { t: "Cover", ok: !!o.cover, note: o.cover ? "Set" : "None yet" },
+      { t: "Caption", ok: !!o.caption, note: o.caption ? "Written" : "None yet" },
+      ...(isEpisode(ep) ? [{ t: "YouTube title and text", ok: o.youtube, note: o.youtube ? "Written" : "None yet" }] : []),
+      { t: "Your OK", ok: o.state === "approved" || o.state === "sent", note: o.state === "approved" || o.state === "sent" ? "You called this cut done" : "Not yet. Tell the Director when it's done" },
+    ];
   const post = ep.stages.post;
   const render = ep.stages.render;
   return [
@@ -278,7 +290,7 @@ export function readiness(ep: Episode): { t: string; ok: boolean; note: string }
 
 /** Whether the YouTube upload can start for this episode (the same rule as the edit screen's, #1261). */
 export function canYoutubeFor(desk: Pick<DeskView, "youtube">, ep: Episode | undefined): boolean {
-  if (!ep) return false;
+  if (!ep || ep.bare) return false;
   const st = ep.stages.post;
   const yt = youtubeOf(desk, ep.id);
   return !!st && ["ready", "approved", "done"].includes(st.status) && !!(st.media ?? ep.stages.render?.media) && (!yt || yt.state === "failed");
@@ -302,7 +314,8 @@ export function PublishScreen({ desk, ep, run, busy, now = Date.now(), phone }: 
   const yt = youtubeOf(desk, ep.id);
   const canPublish = post?.status === "ready" && !!post.draft;
   const canYt = canYoutubeFor(desk, ep);
-  const episode = !isExperiment(ep) && !/^ad\b/i.test(ep.title) && !ep.id.startsWith("ad-");
+  const episode = isEpisode(ep);
+  const out = ep.out;
   const slot = nextSlot(now);
   return (
     <div className={`sx sx-pub${phone ? " is-phone" : ""}`}>
@@ -340,17 +353,22 @@ export function PublishScreen({ desk, ep, run, busy, now = Date.now(), phone }: 
                       Live
                     </a>
                   ) : (
-                    <em>{posted ? "Posted" : post?.draft ? "Goes with Publish" : "Waiting on the draft"}</em>
+                    <em>{posted ? "Posted" : out ? whenText(out.at, now) : post?.draft ? "Goes with Publish" : "Waiting on the draft"}</em>
                   )}
                 </li>
               );
             })}
             <li data-ok={yt?.state === "up" || undefined}>
               <b>YouTube Shorts</b>
-              <em>{youtubeLine(yt, now) || "Not uploaded yet"}</em>
+              <em>{youtubeLine(yt, now) || (out?.youtube && !posted ? "Goes up right after the others" : "Not uploaded yet")}</em>
             </li>
           </ul>
-          {episode && !posted && (
+          {out && !posted && (
+            <p className="sx-slot">
+              <span>Goes out</span> <b>{whenText(out.at, now)}</b> <small>MT · {OUT_TEXT[out.state].toLowerCase()}</small>
+            </p>
+          )}
+          {episode && !posted && !out && (
             <p className="sx-slot">
               <span>Standing slot</span> <b>{slotText(new Date(slot).toISOString())}</b> <small>MT · a chapter a day</small>
             </p>
@@ -367,21 +385,25 @@ export function PublishScreen({ desk, ep, run, busy, now = Date.now(), phone }: 
           )}
         </section>
       </div>
-      <div className="sx-acts sx-pub-acts">
-        <button type="button" className="sx-go" disabled={busy || !canPublish} onClick={() => void run({ action: "publish", episode: ep.id }, "Publishing in a minute, to Instagram and TikTok.")}>
-          {posted ? "Published" : "Publish"}
-        </button>
-        <button
-          type="button"
-          className="sx-go"
-          disabled={busy || !canYt}
-          onClick={() => void run({ action: "youtube", episode: ep.id }, "Uploading to YouTube as a Short. This takes a few minutes.")}
-          title={youtubeLine(yt, now) || "Upload to YouTube as a Short"}
-        >
-          Publish to YouTube
-        </button>
-        <small role="status">{posted ? "Posted." : canPublish ? "Publish sends it to Instagram and TikTok a minute out." : "Publish opens once the post draft is ready."}</small>
-      </div>
+      {out && !posted && !post?.draft ? (
+        <p className="sx-hint">It posts by itself at its time. Leave notes on the Program monitor to change it first.</p>
+      ) : (
+        <div className="sx-acts sx-pub-acts">
+          <button type="button" className="sx-go" disabled={busy || !canPublish} onClick={() => void run({ action: "publish", episode: ep.id }, "Publishing in a minute, to Instagram and TikTok.")}>
+            {posted ? "Published" : "Publish"}
+          </button>
+          <button
+            type="button"
+            className="sx-go"
+            disabled={busy || !canYt}
+            onClick={() => void run({ action: "youtube", episode: ep.id }, "Uploading to YouTube as a Short. This takes a few minutes.")}
+            title={youtubeLine(yt, now) || "Upload to YouTube as a Short"}
+          >
+            Publish to YouTube
+          </button>
+          <small role="status">{posted ? "Posted." : canPublish ? "Publish sends it to Instagram and TikTok a minute out." : "Publish opens once the post draft is ready."}</small>
+        </div>
+      )}
       <YoutubeQueue list={desk.youtube ?? []} episodes={desk.episodes} now={now} />
     </div>
   );
@@ -389,10 +411,10 @@ export function PublishScreen({ desk, ep, run, busy, now = Date.now(), phone }: 
 
 /* ───────────────────────────── Up next (the analytics corner) ───────────────────────────── */
 
-export function QueueScreen({ desk, run, busy }: { desk: DeskView; run: Run; busy: boolean }) {
+export function QueueScreen({ desk, run, busy, openEp }: { desk: DeskView; run: Run; busy: boolean; openEp: (id: string) => void }) {
   const now = Date.now();
   const yt = (desk.youtube ?? []).some((y) => y.publishAt && Date.parse(y.publishAt) > now && y.state !== "failed");
-  const cars = (desk.carousels ?? []).some((c) => c.status === "ready");
+  const cars = openCarousels(desk, now);
   return (
     <div className="sx sx-queue">
       <header className="sx-bar">
@@ -400,9 +422,10 @@ export function QueueScreen({ desk, run, busy }: { desk: DeskView; run: Run; bus
         <span className="sx-title">What's going out</span>
       </header>
       <div className="sx-queue-body">
+        <Schedule desk={desk} openEp={openEp} />
         <YoutubeQueue list={desk.youtube ?? []} episodes={desk.episodes} now={now} />
-        <Carousels list={desk.carousels ?? []} run={run} busy={busy} />
-        {!yt && !cars && <p className="sx-empty">Nothing waiting: no carousel to publish and no YouTube upload scheduled.</p>}
+        <Carousels list={cars} run={run} busy={busy} />
+        {!yt && !cars.length && !desk.schedule?.length && <p className="sx-empty">Nothing waiting: no post on the schedule, no carousel to publish and no YouTube upload set.</p>}
       </div>
     </div>
   );

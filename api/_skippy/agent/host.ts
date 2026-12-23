@@ -9,6 +9,7 @@
 import { pickBlob, pickBlobIn } from "../../_blob.js";
 import { skipTermsFrom } from "../../_email/filter.js";
 import { githubToken } from "../../_github.js";
+import { claudeKey } from "../../_world/claude.js";
 import { BlobMemory } from "./memory.js";
 import { SkippyNotes } from "./notes.js";
 import { BlobPending } from "./pending.js";
@@ -65,6 +66,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           remove: async (title, from, to) => (await import("../../_haven/google/live.js")).calendarFor(env).remove(title, from, to),
         }
       : null,
+    driveTime: claudeKey(env) ? async (from, to) => (await import("./driveTime.js")).driveTime(claudeKey(env))(from, to) : null,
     todos: blob
       ? {
           read: async () => {
@@ -133,6 +135,22 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
               const { shelfFromEnv, markPicked } = await import("../../_haven/packages.js");
               const shelf = shelfFromEnv(env);
               return shelf ? markPicked(shelf, "all", Date.now()) : 0;
+            },
+          }
+        : null,
+    // The Spire's ideas (#1374): sealed under the home key.
+    ideas:
+      blob && env.HOME_TOKEN_KEY
+        ? {
+            read: async () => {
+              const { ideasFromEnv, ideasText } = await import("../../_spire/ideas.js");
+              const ideas = await ideasFromEnv(env)?.read();
+              return ideas ? ideasText(ideas) : "The Spire's ideas aren't set up on this copy.";
+            },
+            note: async (idea) => {
+              const { ideasFromEnv, noteIdea } = await import("../../_spire/ideas.js");
+              const store = ideasFromEnv(env);
+              return store ? noteIdea(store, idea, Date.now()) : null;
             },
           }
         : null,

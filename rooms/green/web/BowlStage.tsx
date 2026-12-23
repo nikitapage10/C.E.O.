@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
 import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
-import { onBye, pct, pts, yardLine } from "../data/league.ts";
-import type { Bowl } from "./bowl.ts";
+import { onBye, pts } from "../data/league.ts";
+import type { Bowl, BowlShot } from "./bowl.ts";
 import { fpPts, manId, surname, type BowlView, type Man } from "./bowlView.ts";
-import { Face } from "./faces.tsx";
 
 /**
- * The Green's stage (#824): the bowl in 3D (bowl.ts, lazy loaded with three.js) filling the screen under the bar, with
- * a tag riding each starter's pillar (his face, his points, his slot) and the ball's yard line. What the page lays
- * over the scene (the scorebug, the calls) comes in as children. Until the 3D is up, and on a device without WebGL, a
- * flat drawing of the bowl stands in under the same overlays, so the room is whole and usable at once.
+ * The Green's stage (#824): the bowl in 3D (bowl.ts, lazy loaded with three.js) filling the screen under the bar, and
+ * over it what the page lays there (this week's game, or the open view) as children. Each of your starters carries his
+ * points and his name, in the game and lineup views; theirs show when pointed at, so the field stays quiet. Any helmet
+ * opens that starter's row. Until the 3D is up, and on a device without WebGL, a flat drawing of the bowl stands in, so
+ * the room is whole and usable at once.
  */
 
 type GL = "idle" | "loading" | "on" | "off";
@@ -24,11 +24,14 @@ export interface StageProps {
   ups: { mine: Man[]; theirs: Man[] };
   week: number;
   label: string;
-  onLineup: () => void;
+  /** The view on screen: where the stadium is watched from. */
+  shot: BowlShot;
+  /** A starter was picked on the field. */
+  onMan: (id: string) => void;
   children: ReactNode;
 }
 
-export function BowlStage({ view, ups, week, label, onLineup, children }: StageProps) {
+export function BowlStage({ view, ups, week, label, shot, onMan, children }: StageProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Bowl | null>(null);
@@ -38,23 +41,35 @@ export function BowlStage({ view, ups, week, label, onLineup, children }: StageP
   useSceneReady(gl === "on" || gl === "off");
   const live = useRef(view);
   live.current = view;
+  const from = useRef(shot);
+  from.current = shot;
+  const [hot, setHot] = useState<string | null>(null);
+  const hotNow = useRef<string | null>(null);
   const settle = useRef(0);
-  // The tags ride their pillars but never cover one another: yours first, then the ball's, then theirs; one that
+  // The tags ride their pillars but never cover one another: yours first, then theirs; one that
   // would cover a tag already placed is lifted above it, and dropped if it still can't fit.
   const spread = () => {
     settle.current = 0;
+    const words = from.current === "game" && !isPhone() ? host.current?.parentElement?.querySelector<HTMLElement>(".gd-hud") : null;
+    const clear = words ? words.offsetLeft + words.offsetWidth + 6 : -Infinity;
     const order = [...els.current.keys()].sort((a, b) => rankOf(a) - rankOf(b));
     const boxes: { l: number; r: number; t: number; b: number }[] = [];
     for (const id of order) {
       const el = els.current.get(id)!;
       const p = at.current.get(id);
-      if (!p || !p[2]) {
+      // Theirs shows only when pointed at; one not shown takes no room.
+      if (!p || !p[2] || (id.startsWith("t:") && id !== hotNow.current)) {
         el.classList.add("is-away");
         continue;
       }
       const w = el.offsetWidth;
       const h = el.offsetHeight;
       const x = p[0];
+      // Nothing of the field sits over the words in the corner.
+      if (x - w / 2 < clear) {
+        el.classList.add("is-away");
+        continue;
+      }
       let y = p[1];
       let ok = false;
       for (let k = 0; k < 5; k++) {
@@ -92,6 +107,8 @@ export function BowlStage({ view, ups, week, label, onLineup, children }: StageP
             phone: isPhone(),
             reduce: reducedMotion(),
             view: live.current,
+            shot: from.current,
+            shift: slideFor(from.current),
             onPlace: (id, x, y, on) => {
               at.current.set(id, [x, y, on]);
               respread.current();
@@ -123,6 +140,37 @@ export function BowlStage({ view, ups, week, label, onLineup, children }: StageP
     scene.current?.set(live.current);
   }, [sig, gl]);
 
+  useEffect(() => {
+    scene.current?.shot(shot, slideFor(shot));
+  }, [shot, gl]);
+
+  // Pointing at a helmet lifts it and shows its tag; pressing it opens that starter. The nearest one within reach.
+  const near = (e: { clientX: number; clientY: number }, reach: number): string | null => {
+    const box = host.current?.getBoundingClientRect();
+    if (!box) return null;
+    let best: string | null = null;
+    let d = reach;
+    for (const [id, [x, y, on]] of at.current) {
+      if (!on || id === "ball") continue;
+      const q = Math.hypot(e.clientX - box.left - x, e.clientY - box.top - y - 22);
+      if (q < d) {
+        d = q;
+        best = id;
+      }
+    }
+    return best;
+  };
+  const point = (id: string | null) => {
+    if (hotNow.current === id) return;
+    hotNow.current = id;
+    setHot(id);
+    scene.current?.hover(id);
+  };
+  const press = useRef<[number, number] | null>(null);
+  useEffect(() => {
+    if (at.current.size) respread.current();
+  }, [hot, shot]);
+
   const ref = (id: string) => (el: HTMLElement | null) => {
     if (!el) {
       els.current.delete(id);
@@ -131,16 +179,30 @@ export function BowlStage({ view, ups, week, label, onLineup, children }: StageP
     els.current.set(id, el);
     if (at.current.size) respread.current();
   };
-  const yd = view.win === null || !view.them ? null : yardLine(view.win);
 
   return (
-    <section className="gd-bowl" data-gl={gl} aria-label={`The bowl: this week's matchup. ${label}`}>
+    <section className="gd-bowl" data-gl={gl} data-shot={shot} aria-label={`The bowl: this week's matchup. ${label}`}>
       <div className="gd-bowl-flat" aria-hidden="true">
         <i className="gd-bowl-sky" />
         <i className="gd-bowl-stands" />
         <i className="gd-bowl-field" />
       </div>
-      <div ref={host} className="gd-bowl-host">
+      <div
+        ref={host}
+        className="gd-bowl-host"
+        data-hot={hot ? "" : undefined}
+        onPointerMove={(e) => e.pointerType !== "touch" && point(near(e, 34))}
+        onPointerLeave={() => point(null)}
+        onPointerDown={(e) => (press.current = [e.clientX, e.clientY])}
+        onPointerUp={(e) => {
+          const p = press.current;
+          press.current = null;
+          // A drag turns the stadium; only a press that stayed put picks somebody.
+          if (!p || Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 6) return;
+          const id = near(e, e.pointerType === "touch" ? 44 : 34);
+          if (id) onMan(id);
+        }}
+      >
         <canvas ref={canvas} className="gd-bowl-gl" aria-hidden="true" />
       </div>
       <ul className="gd-bowl-tags" aria-label="Both lineups on the field">
@@ -151,32 +213,23 @@ export function BowlStage({ view, ups, week, label, onLineup, children }: StageP
           const what = p ? `${x.mine ? "Yours" : "Theirs"}: ${tok.slot} ${p.name}${tok.state ? `, ${tok.state === "out" && p.inj ? INJ[p.inj] : MARK[tok.state]}` : ""}. ${view.live ? `${pts(x.pts)} scored, ` : ""}FantasyPros ${pts(fpPts(p))}${x.risk ? ", late-game risk" : ""}` : `${tok.slot}: empty`;
           return (
             <li key={id}>
-              <button type="button" ref={ref(id)} className={`gd-pin ${x.mine ? "is-mine" : "is-theirs"}`} data-mark={tok.state || (p && onBye(p, week) ? "bye" : undefined)} data-risk={x.risk || undefined} onClick={onLineup} title={what} aria-label={what}>
-                {p ? <Face p={p} size={x.mine ? 26 : 20} /> : <span className="gd-face is-empty" style={{ "--s": `${x.mine ? 26 : 20}px` } as CSSProperties} />}
+              <button type="button" ref={ref(id)} className={`gd-pin${x.mine ? "" : " is-theirs"}${hot === id ? " is-hot" : ""}`} data-mark={tok.state || (p && onBye(p, week) ? "bye" : undefined)} onClick={() => onMan(id)} onFocus={() => point(id)} onBlur={() => point(null)} aria-label={what}>
                 <b>{p ? pts(shown) : "–"}</b>
-                <small>
-                  <i>{/FLEX/.test(tok.slot) ? "FX" : tok.slot}</i>
-                  {p ? ` ${surname(p.name)}` : ""}
-                </small>
+                <small>{p ? surname(p.name) : `${tok.slot} empty`}</small>
                 {tok.state === "sit" && <em>Sit</em>}
-                {tok.state === "out" && p?.inj && <em className="is-out">{p.inj}</em>}
+                {tok.state === "out" && p?.inj && <em>{INJ[p.inj]}</em>}
                 {tok.state === "bye" && <em>Bye</em>}
               </button>
             </li>
           );
         })}
-        {yd && view.win !== null && (
-          <li aria-hidden="true">
-            <span ref={ref("ball")} className="gd-pin is-ball">
-              <b>{pct(view.win)}</b>
-              <small>{yd.words.toLowerCase()}</small>
-            </span>
-          </li>
-        )}
       </ul>
       {children}
     </section>
   );
 }
 
-const rankOf = (id: string) => (id === "ball" ? 1 : id.startsWith("t:") ? 2 : 0);
+const rankOf = (id: string) => (id.startsWith("t:") ? 1 : 0);
+
+/** How far the picture slides to stay clear of what is laid over it: right for the game's corner, left for an open view. */
+const slideFor = (shot: BowlShot) => (isPhone() ? 0 : shot === "game" ? -0.16 : 0.19);

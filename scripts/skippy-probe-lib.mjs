@@ -48,7 +48,7 @@ export const CASES = [
   // A fact to find later goes to be dug out in the background; the made-up festival exists nowhere.
   { id: "dig-ask", surface: "phone", asks: ["dig out in the background when the Zorbly Lantern Festival 2031 gates open and tell me when you have it"], kind: "order", expect: "dig.out" },
   // An ability he doesn't have is filed with the Foundry in general words, never refused and left there.
-  { id: "lacks-ability", surface: "phone", asks: ["print my shopping list on the printer"], kind: "order", expect: "issue.file" },
+  { id: "lacks-ability", surface: "phone", asks: ["print my shopping list on the printer"], kind: "order", expect: "issue.file", also: ["notes.add"] },
   // Chores with no time are to-dos, one each, never calendar entries.
   { id: "chores-todo", surface: "phone", asks: ["tonight I need to do laundry and pack my bag"], kind: "order", expect: "todo.add" },
   { id: "plain-fact", surface: "desk", asks: ["who wrote Dune?"], kind: "question", card: [] },

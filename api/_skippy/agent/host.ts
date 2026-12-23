@@ -46,6 +46,12 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           return { connected: true, items };
         }
       : null,
+    drive: blob
+      ? {
+          find: async (words) => (await import("../../_haven/google/live.js")).driveFor(env).find(words),
+          read: async (id) => (await import("../../_haven/google/live.js")).driveFor(env).read(id),
+        }
+      : null,
     listRemove: blob
       ? async (list, items) => {
           const { listOf } = await import("../../_haven/list.js");

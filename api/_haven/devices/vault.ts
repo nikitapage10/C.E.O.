@@ -43,7 +43,7 @@ export const MIN_HOME_KEY = 32;
  * Each vendor's login, Connect Roborock's pending code, the Haven's two Google grants (#637), the King Soopers cart
  * grant (#664), and DoorDash's token, pending sign-in, ordering state and placement lease (#1195).
  */
-export type VaultName = Vendor | "roborock-pending" | "google-nest" | "google-tasks" | "google-youtube" | "google-calendar" | "kroger" | "doordash" | "doordash-pending" | "doordash-order" | "doordash-place" | "doordash-voice" | "parcel-account";
+export type VaultName = Vendor | "roborock-pending" | "google-nest" | "google-tasks" | "google-youtube" | "google-calendar" | "google-drive" | "kroger" | "doordash" | "doordash-pending" | "doordash-order" | "doordash-place" | "doordash-voice" | "parcel-account";
 export const vaultPath = (name: VaultName) => `haven/devices/${name}.json`;
 /** A short lease beside a login (#683): it holds only when it runs out, nothing sealed or secret. */
 export const leasePath = (name: VaultName) => `haven/devices/${name}.lease.json`;

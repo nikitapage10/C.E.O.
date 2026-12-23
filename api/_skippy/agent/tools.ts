@@ -57,6 +57,8 @@ export interface ToolHost {
   memory: MemoryStore | null;
   /** The mail Relay has sorted and still shows (api/_email), already without money, legal and skip-list mail; absent or null with no store. */
   mail?: ((which: "needs" | "all") => Promise<{ connected: boolean; items: { from: string; subject: string; summary: string; action: string; needs: boolean; at: number }[] }>) | null;
+  /** His Google Drive, read only (api/_haven/google/drive.ts); absent or null with no store. */
+  drive?: { find(words: string): Promise<{ ok: boolean; text: string }>; read(id: string): Promise<{ ok: boolean; text: string }> } | null;
   /** Things taken off the grocery list or Things to buy, by name (api/_haven/list.ts removeByName); absent or null with no store. */
   listRemove?: ((list: "buy" | "kitchen", items: string[]) => Promise<{ removed: string[]; missing: string[]; ambiguous: { said: string; could: string[] }[] }>) | null;
   /** His Google Calendar (api/_haven/google/calendar.ts): what is on, and an appointment added; absent or null with no store. */
@@ -377,6 +379,8 @@ const EXECUTORS: Record<string, Executor> = {
       return { ok: r.removed.length > 0 || !r.missing.length, text: text || "Nothing changed.", ...(r.removed.length && { did: `Took ${r.removed.length === 1 ? r.removed[0] : `${r.removed.length} things`} off ${name}` }) };
     },
   },
+  drive_find: { run: async (i, host) => (host.drive ? host.drive.find(str(i.words)) : { ok: false, text: "His Drive isn't set up on this copy." }) },
+  drive_read: { run: async (i, host) => (host.drive ? host.drive.read(str(i.id)) : { ok: false, text: "His Drive isn't set up on this copy." }) },
   calendar_read: {
     run: async (i, host) => {
       if (!host.calendar) return { ok: false, text: "The calendar isn't set up on this copy." };

@@ -35,10 +35,13 @@ export const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
 /** Events only: read them and add, change or remove them. Not the calendars' settings or sharing. */
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
-export type Grant = "nest" | "tasks" | "youtube" | "calendar";
-export const GRANTS: readonly Grant[] = ["nest", "tasks", "youtube", "calendar"];
+/** Read only: find and read his files. Nothing in Drive can be changed, shared or deleted with it (./drive.ts). */
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+
+export type Grant = "nest" | "tasks" | "youtube" | "calendar" | "drive";
+export const GRANTS: readonly Grant[] = ["nest", "tasks", "youtube", "calendar", "drive"];
 export const isGrant = (v: unknown): v is Grant => (GRANTS as readonly unknown[]).includes(v);
-export const SCOPE: Record<Grant, string> = { nest: SDM_SCOPE, tasks: TASKS_SCOPE, youtube: YOUTUBE_SCOPE, calendar: CALENDAR_SCOPE };
+export const SCOPE: Record<Grant, string> = { nest: SDM_SCOPE, tasks: TASKS_SCOPE, youtube: YOUTUBE_SCOPE, calendar: CALENDAR_SCOPE, drive: DRIVE_SCOPE };
 
 export const CALLBACK_PATH = "/api/haven/google-callback";
 export const DEFAULT_REDIRECT = `https://${AZURE_HOST}${CALLBACK_PATH}`;

@@ -8,6 +8,7 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
+import { findText as driveFind, readText as driveRead } from "./drive.js";
 import { pickBlob } from "../../_blob.js";
 import { pickAuthStore } from "../../_desk/store.js";
 import { HomeVault, homeKey } from "../devices/vault.js";
@@ -53,6 +54,13 @@ export function calendarDeps(env: Env = process.env): CalendarDeps {
   const d = googleDeps(env);
   return { fetch: d.fetch, client: d.client, vault: d.vault, now: Date.now(), skipTerms: skipTermsFrom(env.EMAIL_SKIP_TERMS) };
 }
+
+/** Skippy's two Drive tools (api/_skippy/agent/host.ts): find and read, nothing else. */
+export const driveFor = (env: Env = process.env) => {
+  const d = googleDeps(env);
+  const deps = { fetch: d.fetch, client: d.client, vault: d.vault, now: Date.now(), skipTerms: skipTermsFrom(env.EMAIL_SKIP_TERMS) };
+  return { find: (words: string) => driveFind(deps, words), read: (id: string) => driveRead(deps, id) };
+};
 
 /** Skippy's two calendar tools (api/_skippy/agent/host.ts). */
 export const calendarFor = (env: Env = process.env) => ({

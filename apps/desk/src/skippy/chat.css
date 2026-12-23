@@ -309,6 +309,26 @@
   color: var(--skp-soft);
   text-align: right;
 }
+.desk .skp-show__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 6px 0 4px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #f2cf8a;
+  color: #17130a;
+  font: 500 14px/1.2 "Jost Variable", "Jost", sans-serif;
+  text-decoration: none;
+}
+.desk .skp-show__link:hover {
+  background: #ffe2a8;
+  color: #17130a;
+}
+.desk .skp-show__link:focus-visible {
+  outline: 2px solid #f2cf8a;
+  outline-offset: 2px;
+}
 /* Options and facts carry a sentence each, so it goes under its name. */
 .desk :is(.skp-show--compare, .skp-show--note) .skp-show__rows li {
   flex-direction: column;
@@ -463,6 +483,7 @@
     min-height: 44px;
   }
   .desk .skp-chat .skp-confirm .btn,
+  .desk .skp-show__link,
   .desk .skp-chat .skp-chip {
     min-height: 44px;
   }

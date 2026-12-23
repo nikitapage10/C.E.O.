@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { HOUSES } from "@ceo/engine/lore";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
 import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
-import { COURT } from "./plantCourt.ts";
+import { COURT, COURT_STORY } from "./plantCourt.ts";
+import { HOUSE_LOOK, PACT, SIGILS, isHouse, type House } from "./plantCrest.ts";
 import "./plants.css";
 
 /**
@@ -100,26 +102,29 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     };
   }, [go, label]);
   useEffect(() => scene.current?.run(shown), [shown, drawn]);
+  const absent = load.state === "ready" ? load.absent : [], told = absent.find((a) => a.name === story), fate = told?.fate;
   useEffect(() => {
     if (open) scene.current?.focus(open);
+    else if (fate) scene.current?.vacant(fate);
     else scene.current?.view(place);
-  }, [open, place, drawn]);
+  }, [open, fate, place, drawn]);
   useEffect(() => {
     for (const p of plants ?? []) scene.current?.level(p.id, levelOf(p, at));
   }, [plants, at, drawn]);
+  const shut = !open && !fate;
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const fit = () => {
       const { width: w, height: h } = el.getBoundingClientRect(), small = w <= PHONE, wide = w > 1150;
       setPhone(small);
-      scene.current?.insets(small ? { l: 10, r: 10, t: 98, b: h * (open ? 0.56 : 0.44) } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
+      scene.current?.insets(small ? { l: 10, r: 10, t: shut ? 98 : 6, b: h * (shut ? 0.44 : 0.56) } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     fit();
     return () => ro.disconnect();
-  }, [drawn, open]);
+  }, [drawn, shut]);
 
   // Escape closes the open plant first; the sheet's own Escape has it after that.
   useEffect(() => {
@@ -159,7 +164,6 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   const wait = (id: PlantId) => void act({ action: "plant-wait", plants: [id] }, (all) => `I'll ask again ${nextOf(id)(all)}`);
 
   const by = (id: PlantId) => plants?.find((p) => p.id === id);
-  const absent = load.state === "ready" ? load.absent : [], told = absent.find((a) => a.name === story);
   const card = open ? by(open) : undefined;
   const slider = (
     <footer className="pl-ahead">
@@ -235,10 +239,16 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
           </button>
         ))}
       </section>
-    )];
+    ),
+    <section className="pl-about is-lore" key="story">
+      <h4>Root and wire</h4>
+      {COURT_STORY.map((t) => (
+        <p key={t}>{t}</p>
+      ))}
+    </section>];
 
   return (
-    <div className="pl" ref={box} data-open={open ? "" : undefined} data-phone={phone || undefined}>
+    <div className="pl" ref={box} data-open={shut ? undefined : ""} data-phone={phone || undefined}>
       <div className="pl-stage" ref={stage} role="img" aria-label={`The ${place === "office" ? "office plants" : "plant cabinet"} in 3D. Drag to turn it, tap a plant to open it.`}>
         {drawn !== "on" && <p className="pl-load">{drawn === "none" ? "This browser can't draw the plants in 3D." : "Lighting the cabinet…"}</p>}
       </div>
@@ -327,8 +337,13 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
       <button type="button" className="pl-back" onClick={onBack}>
         <span aria-hidden="true">‹</span> All plants
       </button>
-      <h3 className="pl-name">{name}</h3>
-      {title && <p className="pl-title">{title}</p>}
+      <div className="pl-noble">
+        {isHouse(p.id) && <Arms id={p.id} house={noble!.house} />}
+        <div>
+          <h3 className="pl-name">{name}</h3>
+          {title && <p className="pl-title">{title}</p>}
+        </div>
+      </div>
       <p className="pl-sub">
         {noble?.species ?? kind}
         <br />
@@ -376,9 +391,13 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
         <>
           <section className="pl-about is-lore">
             <h4>At court</h4>
+            <p className="pl-motto">
+              {noble.house}: “{noble.motto}”
+            </p>
             {noble.lore.map((t) => (
               <p key={t}>{t}</p>
             ))}
+            {isHouse(p.id) && <Pact id={p.id} text={noble.pact} />}
           </section>
           <section className="pl-about">
             <h4>The plant</h4>
@@ -400,6 +419,36 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
         </>
       )}
     </>
+  );
+}
+
+/** A house's arms, the same ones its banners carry in 3D. */
+function Arms({ id, house }: { id: House; house: string }) {
+  return (
+    <svg className="pl-arms" viewBox="0 -4 200 272" role="img" aria-label={`The arms of ${house}`} strokeLinejoin="round" strokeLinecap="round">
+      {HOUSE_LOOK[id].arms.map((s, i) => (
+        <path key={i} d={s.d} fill={s.line ? "none" : s.fill} stroke={s.line ? s.fill : "none"} strokeWidth={s.line} />
+      ))}
+    </svg>
+  );
+}
+
+/** The Great House of the Syntherion a noble keeps a pact with: its sigil, in light, and how that goes. */
+function Pact({ id, text }: { id: House; text: string }) {
+  const to = HOUSES[PACT[id]], { glow, lines } = SIGILS[PACT[id]];
+  return (
+    <div className="pl-pact">
+      <svg viewBox="0 0 200 200" aria-hidden="true" fill="none" strokeLinejoin="round" strokeLinecap="round" style={{ color: glow }}>
+        {lines.map((s) => (
+          <path key={s.d} d={s.d} stroke={s.fill || "currentColor"} strokeWidth={s.line! * 1.5} />
+        ))}
+      </svg>
+      <h4>
+        Pact with {to.name}
+        <small>“{to.words}”</small>
+      </h4>
+      <p>{text}</p>
+    </div>
   );
 }
 

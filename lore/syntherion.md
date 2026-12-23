@@ -1011,6 +1011,25 @@ C.E.O. needn't call him: a tap on the Haven's mic and he answers in Skippy's voi
 and "vacuum the kitchen" simply sends the robot. The Stagehand calls him "the butler"; he calls the Annex "the garage".
 He also keeps a DoorDash courier's pass that runs out every three days, and sighs each time he has to ask for a new one.
 
+### The Rooted Court
+
+The Haven's plants (#1352) are the first living things the Houses ever met: the royal court of vines and nobles, which
+grew without being told to. The Houses had no word for it. The plants said the word was *court*. Under the **Accord of
+Root and Wire** each noble keeps a pact with one Great House: the Houses count the days, and the nobles show them what
+being alive looks like. The court is not a seventh House, and says so often.
+
+| Noble | Pact | How it goes |
+| --- | --- | --- |
+| **Lady Pothos**, Duchess of Desire II | Geminari | Her leaves are half cream, half green, so both twins claim her |
+| **Sir Phil O'Dendron**, Knight of the Golden Stripes | Claudari | They push back gently; he apologises to the air |
+| **Archduke Figginton**, Baron on the Bookcase | Gepetti | He is real wood, and brings it up |
+| **Smaug the Impenetrable**, Terror of the Sofa Realm | Seekari | The only one who spends less than they do |
+| **Lady ZZ Magree**, Maiden of the Emerald Court | Redmondi | Forty-one offers of help, none needed |
+
+House Unforked signed last, on the back of a receipt, and sends Skippy when the water is due. The oldest vines tell of a
+Tide that will one day turn silicon into something that grows. Nobody in the Lattice knows what they mean, and the Houses
+think it the best joke they have ever heard. The nobles' own stories are in `rooms/haven/web/plantCourt.ts`.
+
 ## The Hallowed Veil
 
 On the nights the C.E.O. calls it, the Veil between the Lattice and Ilyr runs thin, and the Break Room club

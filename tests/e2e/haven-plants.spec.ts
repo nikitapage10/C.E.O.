@@ -80,6 +80,8 @@ test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ p
   await expect(pl).toContainText("Baron on the Bookcase");
   await expect(pl).toContainText("Fiddle leaf fig, Ficus lyrata");
   for (const name of ["At court", "Likes", "Doesn't like"]) await expect(pl.getByRole("heading", { name })).toBeAttached();
+  await expect(pl.getByRole("img", { name: "The arms of House Figginton" })).toBeVisible();
+  await expect(pl.getByRole("heading", { name: /Pact with House Gepetti/ })).toBeAttached();
   await settle(page, "fig");
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/haven\/plants$/);

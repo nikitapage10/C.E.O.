@@ -166,6 +166,7 @@ export const ENGINE_KEYS: readonly string[] = [
   // The Topside test page (api/_topside/google.ts), until Topside has a room.
   "GOOGLE_MAPS_DEMO_KEY",
   // Skippy's trips (api/_skippy/agent/trip.ts).
+  "TOMTOM_API_KEY",
   "GOOGLE_ROUTES_KEY",
   "FLIGHTAWARE_KEY",
 ];

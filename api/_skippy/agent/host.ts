@@ -67,7 +67,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
         }
       : null,
     driveTime:
-      claudeKey(env) || env.GOOGLE_ROUTES_KEY
+      claudeKey(env) || env.GOOGLE_ROUTES_KEY || env.TOMTOM_API_KEY
         ? async (from, to, leaveAt) => {
             const live = await import("./tripLive.js");
             const z = leaveAt ? await live.tripDeps(env)?.zone() : null;

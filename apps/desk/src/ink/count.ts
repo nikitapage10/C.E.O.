@@ -6,7 +6,7 @@
  */
 
 /** Readout figures, by room (the <dd>s ink.css dresses). */
-export const FIGURES = [".an-stats dd", ".wt-ledger dd", ".xc-ledger dd", ".fo-stats dd", ".sp-counts dd", ".st-stats dd", ".ws-stats dd", ".gd-ledger dd"].join(",");
+export const FIGURES = [".an-stats dd", ".wt-ledger dd", ".xc-ledger dd", ".fo-stats dd", ".st-stats dd", ".ws-stats dd", ".gd-ledger dd"].join(",");
 
 const RUN_MS = 900;
 const NUM = /^(\D*?)(\d[\d,]*(?:\.\d+)?)(.*)$/s;

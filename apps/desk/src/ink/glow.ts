@@ -8,7 +8,6 @@
 /** Console panels that get the edge light, by room. */
 export const PANELS = [
   ".xc-sheet", // Exchange: the open view
-  ".sp-agenda", // Spire: the agenda
   ".wt-sheet", // Archive: the open sheet
   ".gd-sheet", // Green: the open view
   ".fo-bn-row", // Foundry: what is being built now

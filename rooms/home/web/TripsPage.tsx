@@ -42,7 +42,7 @@ export function TripsPage() {
       </div>
       {t && (
         <>
-          <div className="pt cp hm-sub">
+          <div className="hm-pt cp hm-sub">
             <div>
               <h1>{t.n}</h1>
               <p>{tripDates(t)}</p>

@@ -494,3 +494,11 @@ describe("the agent's endpoints (#646)", () => {
     expect(await (await spend(req("/api/skippy-spend", cookie), deps)).json()).toMatchObject({ capUsd: 60, warnUsd: 50, spentUsd: 12.5, state: "ok", parts: { talk: 12.5, kernel: 0 } });
   });
 });
+
+describe("how hard the first pass thinks", () => {
+  it("gives a long, rambling ask more thought than a quick one", async () => {
+    const { effortFor, LONG_ASK_WORDS } = await import("./loop.ts");
+    expect(effortFor("how many eggs are left")).toBe("low");
+    expect(effortFor(Array.from({ length: LONG_ASK_WORDS }, () => "word").join(" "))).toBe("medium");
+  });
+});

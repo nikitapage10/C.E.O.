@@ -996,3 +996,20 @@ and `drive_read` (`api/_haven/google/drive.ts`, grant `drive.readonly`, connecte
 and read a Doc, Sheet, Slides or text file as text. Only GET requests are made. Files whose name says money, legal,
 health or identity papers are hidden and counted, and a file whose text holds amounts or account numbers is refused.
 The Drive API must be enabled once in the Google Cloud project.
+
+## To-dos, calendar removal and the Listen page's second pass (2026-12-23)
+
+- **To-dos**: `todo_read`, `todo_add`, `todo_done` (rooms/today/tools.ts, api/_today/skippyTodos.ts) work on Today's own
+  to-do store, so what Skippy adds shows on the Desk and reminds like any other. Things to do are to-dos, never calendar
+  entries. A ticked one is kept a week.
+- **Calendar**: `calendar_remove` takes one appointment off by its title, with the drive blocks Skippy added around it.
+  It never guesses between two, and can't name a hidden ("Busy") entry. Google keeps a removed event in its bin 30 days.
+- **The drydock** is Skippy's word for where a missing ability goes to be built. He never says Foundry or Builder for it.
+- **Listen**: talking over him is always on. An iPhone plays everything at about half volume while its microphone is open
+  (WebKit bug 236219, still open), so there an answer is played through Web Audio turned up and held under the ceiling
+  (player.ts `loud`). The page says "Getting ready" until the recognizer reports sound reaching it. Spoken words are
+  shown through tidySaid.
+- **His face**: the model's picture has a face painted on the head. `wipeFace` (hologram/rig.ts) fills it in from the skin
+  around it, once per picture, for Listen, calls and the Senate, so only the face of light shows.
+- **Cortex**: three numbered parts (He needs you, Teach him, What he did), the notebook and abilities folded under
+  "Under the hood", and the notebook's pages scroll in their own box.

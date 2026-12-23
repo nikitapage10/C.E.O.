@@ -328,7 +328,7 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
     if (job.mode === "slot" || job.mode === "slots" || job.mode === "slot-state" || job.mode === "slot-rehearse") {
       if (!deps.blob) return json({ error: "not-set-up" }, 503);
       const slots = await import("./slots.js");
-      if (job.mode === "slots") return json({ slots: await slots.listSlots(deps.blob) });
+      if (job.mode === "slots") return json({ slots: await slots.listSlots(deps.blob), beat: await slots.lastBeat(deps.blob) });
       if (job.mode === "slot-rehearse") {
         const got = await slots.rehearseSlot({ zernio: deps, blob: deps.blob, now: Date.now }, job.id);
         return json(got, got.ok ? 200 : 502);

@@ -204,7 +204,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
             <small>{everyWord(ids.map((id) => by(id)!.every))}</small>
           </div>
           {ids.map((id) => (
-            <Row key={id} p={by(id)!} at={at} name={g === "humidifier" ? "Refill it" : PLANTS[id].name} kind={g === "humidifier" ? undefined : PLANTS[id].kind} onOpen={() => go(id)} />
+            <Row key={id} p={by(id)!} at={at} name={g === "humidifier" ? "Refill it" : PLANTS[id].name} kind={g === "humidifier" ? undefined : PLANTS[id].kind} onOpen={() => go(id)} onNear={(on) => scene.current?.solo(on ? id : null)} />
           ))}
           {empty.length > 1 && !ahead && (
             <button
@@ -315,10 +315,10 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
 
 const everyWord = (days: number[]) => (new Set(days).size === 1 ? `Every ${days[0]} ${days[0] === 1 ? "day" : "days"}` : `Every ${Math.min(...days)} to ${Math.max(...days)} days`);
 
-function Row({ p, at, name, kind, onOpen }: { p: PlantState; at: number; name: string; kind?: string; onOpen: () => void }) {
+function Row({ p, at, name, kind, onOpen, onNear }: { p: PlantState; at: number; name: string; kind?: string; onOpen: () => void; onNear: (on: boolean) => void }) {
   const n = daysLeft(p, at), level = levelOf(p, at), due = n !== null && n <= 0 ? " is-due" : "";
   return (
-    <button type="button" className="pl-row" onClick={onOpen}>
+    <button type="button" className="pl-row" onClick={onOpen} onPointerEnter={(e) => e.pointerType === "mouse" && onNear(true)} onPointerLeave={() => onNear(false)}>
       <span className="pl-n">
         {name}
         {kind && <small>{kind}</small>}

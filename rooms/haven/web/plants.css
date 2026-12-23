@@ -85,7 +85,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(270deg, rgba(7, 8, 11, 0.92) 300px, transparent 580px), radial-gradient(520px 260px at 0 0, rgba(7, 8, 11, 0.7), transparent), radial-gradient(560px 220px at 0 100%, rgba(7, 8, 11, 0.85), transparent);
+  background: linear-gradient(270deg, rgba(7, 8, 11, 0.92) 300px, transparent 580px), radial-gradient(560px 420px at 0 0, rgba(7, 8, 11, 0.86), transparent), radial-gradient(560px 220px at 0 100%, rgba(7, 8, 11, 0.85), transparent);
 }
 [data-room="haven"] .pl[data-open] .pl-stage::after {
   background: linear-gradient(270deg, rgba(7, 8, 11, 0.95) 390px, transparent 640px);
@@ -550,7 +550,7 @@
   border-top: 1px solid var(--pl-line);
 }
 [data-room="haven"] .pl[data-phone] .pl-stage::after {
-  background: radial-gradient(420px 180px at 0 0, rgba(7, 8, 11, 0.75), transparent);
+  background: linear-gradient(rgba(7, 8, 11, 0.82), transparent 190px);
 }
 [data-room="haven"] .pl[data-phone] .pl-act {
   flex: 1 1 auto;

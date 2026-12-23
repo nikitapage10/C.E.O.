@@ -242,7 +242,8 @@ export const foundryIssues = memo(30_000, async () => {
 const CANT = /\b(?:i (?:can(?:'|\u2019)?t|cannot|can not)(?! (?:believe|wait|help but|imagine|stand|stress|overstate|say (?:i|that)|tell you how|argue|complain|blame))|i(?:'m| am) (?:not able|unable) to|you(?:'ll| will) (?:have|need) to (?:do|remove|delete|change|handle|sort|add|fix) (?:it|that|this|them)? ?(?:yourself|by hand|manually)|do (?:it|that) yourself|not something i can|beyond (?:my|what i can))\b/i;
 export const saysCant = (reply: string): boolean => CANT.test(reply);
 /** What Skippy adds when the chat files the ask for him. */
-export const CANT_FILED = "I've sent that down to the Foundry to be built into me, so next time I will.";
+/** Nikita, 2026-12-23: "don't even say to the Foundry", he wanted a word for it. An admiral's ship is refitted in the drydock. */
+export const CANT_FILED = "I've sent that to the drydock to be fitted into me, so next time I will.";
 
 /** The mail tool's title (rooms/relay/tools.ts), as a turn's "looked at" names it. */
 export const MAIL_READ_TITLE = "Read the mail";

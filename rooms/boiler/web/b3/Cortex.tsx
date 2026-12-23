@@ -7,7 +7,7 @@ import { DESK_SUBMINDS, SUBMINDS } from "@ceo/engine/lore";
 import { addNote, forget, kindOf, loadCortex, readPage, removeNote, saveCore, secs, setNoteState, settleFact, sparRound, timeline, typicalMs, useCortex, type Mind, type MindFact, type MindNote, type MindPage, type MindStep, type MindTrace, type SparRound } from "../../data/cortex.ts";
 import { usd } from "../../data/tokenomics.ts";
 import { scrub, useShowcase } from "../b2/showcase.ts";
-import { Al, Dash, HBars, Kpi, Legend, Meter, PAL, Pnl, RED, Row2, Seg } from "./ui.tsx";
+import { Al, Dash, HBars, Kpi, Legend, Meter, PAL, Pnl, RED, Row2 } from "./ui.tsx";
 import "./cortex.css";
 
 /**
@@ -48,13 +48,11 @@ export function CortexDash() {
 }
 
 function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: boolean }) {
-  const { facts, notes, traces, tools, spend } = mind;
+  const { facts, notes, traces, spend } = mind;
   const unsure = facts.filter((f) => !f.sure);
   const rules = notes.filter((n) => n.kind === "rule");
-  const waiting = notes.filter((n) => n.kind === "request" && n.state !== "done");
   const typical = typicalMs(traces);
-  const asks = tools.filter((t) => t.tap).length;
-  const reads = tools.filter((t) => !t.tap && t.effect === "read").length;
+  const lessons = notes.filter((n) => n.kind === "lesson");
   return (
     <Dash
       name="Cortex"
@@ -63,33 +61,62 @@ function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: 
       em={unsure.length ? `${unsure.length} ${unsure.length === 1 ? "thing" : "things"} to confirm.` : "Nothing to confirm."}
       sub="What he knows, how he thinks, and what you've told him to do."
       kpis={[
-        <Kpi key="t" i={0} label="Typical answer" value={typical === null ? "–" : secs(typical)} sub={traces.length ? `middle of the last ${traces.length}` : "no answers recorded yet"} c={PAL.violet} mv={traces.length ? <Speeds traces={traces} /> : null} what="How long an answer takes, from your words reaching Skippy to his words coming back. The time to say it out loud isn't in it." />,
-        <Kpi key="f" i={1} label="Facts" value={String(facts.length)} sub={unsure.length ? `${unsure.length} not confirmed` : "all confirmed"} c={PAL.gold} mv={facts.length ? <Seg parts={[["confirmed", facts.length - unsure.length, PAL.gold], ["to confirm", unsure.length, PAL.amber]]} /> : null} />,
-        <Kpi key="r" i={2} label="Your rules" value={String(rules.length)} sub="followed in every answer" c={PAL.teal} />,
-        <Kpi key="w" i={3} label="Requests" value={String(waiting.length)} sub="waiting to be built" c={PAL.sky} />,
-        <Kpi key="a" i={4} label="Abilities" value={String(tools.length)} sub={`${asks} ask you first`} c={PAL.sand} mv={<Seg parts={[["look", reads, PAL.sky], ["do", tools.length - reads - asks, PAL.gold], ["ask first", asks, PAL.amber]]} />} />,
-        <Kpi key="s" i={5} label="This month" value={showcase ? "$ —" : spend ? usd(spend.spentUsd) : "–"} sub={spend ? `${spend.calls} calls` : "not read"} c={PAL.mint} tone={spend?.state === "capped" ? "red" : spend?.state === "warn" ? "amber" : ""} mv={spend && !showcase ? <Meter n={spend.spentUsd} max={spend.capUsd} c={PAL.mint} lo="$0" hi={`$${spend.capUsd} cap`} mark={spend.warnUsd} /> : null} />,
+        <Kpi key="f" i={0} label="To confirm" value={String(unsure.length + lessons.length)} sub={unsure.length + lessons.length ? "his questions for you, just below" : "nothing waiting on you"} c={PAL.amber} />,
+        <Kpi key="r" i={1} label="Your rules" value={String(rules.length)} sub="followed in every answer" c={PAL.teal} />,
+        <Kpi key="t" i={2} label="Typical answer" value={typical === null ? "–" : secs(typical)} sub={traces.length ? `middle of the last ${traces.length}` : "no answers recorded yet"} c={PAL.violet} mv={traces.length ? <Speeds traces={traces} /> : null} what="How long an answer takes, from your words reaching Skippy to his words coming back. The time to say it out loud isn't in it." />,
+        <Kpi key="s" i={3} label="This month" value={showcase ? "$ —" : spend ? usd(spend.spentUsd) : "–"} sub={spend ? `${spend.calls} calls` : "not read"} c={PAL.mint} tone={spend?.state === "capped" ? "red" : spend?.state === "warn" ? "amber" : ""} mv={spend && !showcase ? <Meter n={spend.spentUsd} max={spend.capUsd} c={PAL.mint} lo="$0" hi={`$${spend.capUsd} cap`} mark={spend.warnUsd} /> : null} />,
       ]}
     >
-      {showcase ? null : <Tell rules={rules} requests={notes.filter((n) => n.kind === "request")} said={said} />}
-      {showcase ? null : <Lessons lessons={notes.filter((n) => n.kind === "lesson")} />}
-      {showcase ? null : <Spar />}
-      <Answers traces={traces} hidden={showcase} />
+      {/* Three things, in the order he uses them (Nikita, 2026-12-23: "it should be pretty intuitive for me to be able to
+          improve his model"): what Skippy needs from him, teaching him, and the log of what he did. The rest is folded. */}
       {showcase ? (
         <Pnl title="Personal" a={ACCENT}>
           <p className="note big">What he knows, the conversations and the rules are hidden in Showcase.</p>
         </Pnl>
       ) : (
         <>
+          {unsure.length + lessons.length ? (
+            <>
+              <Head n="1" title="He needs you" sub="Things he worked out by himself. Say yes, fix them, or throw them out." />
+              <Lessons lessons={lessons} />
+              {unsure.length ? <Knows facts={unsure} title="Did he get these right?" sub="confirm, correct or forget each one" /> : null}
+            </>
+          ) : null}
+          <Head n={unsure.length + lessons.length ? "2" : "1"} title="Teach him" sub="Say a rule and he follows it from the next answer on. Ask for something he can't do and it gets built." />
+          <Tell rules={rules} requests={notes.filter((n) => n.kind === "request")} said={said} />
+          <Spar />
+          <Head n={unsure.length + lessons.length ? "3" : "2"} title="What he did" sub="Every answer, step by step, and every conversation, kept for good." />
+        </>
+      )}
+      <Answers traces={traces} hidden={showcase} />
+      {showcase ? null : <Conversations />}
+      <details className="cx-more">
+        <summary>
+          <b>Under the hood</b>
+          <small>his notebook, everything he knows, and what he can do</small>
+        </summary>
+        {showcase ? null : (
           <Row2>
             <Knows facts={facts} />
             <Card core={mind.core} pages={mind.pages} recent={mind.recent} tidiedAt={mind.tidiedAt} />
           </Row2>
-          <Conversations />
-        </>
-      )}
-      <Abilities mind={mind} showcase={showcase} />
+        )}
+        <Abilities mind={mind} showcase={showcase} />
+      </details>
     </Dash>
+  );
+}
+
+/** A numbered heading over one of the page's three parts. */
+function Head({ n, title, sub }: { n: string; title: string; sub: string }) {
+  return (
+    <div className="cx-head">
+      <i>{n}</i>
+      <div>
+        <h3>{title}</h3>
+        <p>{sub}</p>
+      </div>
+    </div>
   );
 }
 
@@ -309,7 +336,7 @@ function Answers({ traces, hidden }: { traces: MindTrace[]; hidden: boolean }) {
 
 const SHOWN = 8;
 
-function Knows({ facts }: { facts: MindFact[] }) {
+function Knows({ facts, title = "What he knows", sub = "the ones he worked out himself come first, for you to confirm" }: { facts: MindFact[]; title?: string; sub?: string }) {
   const [find, setFind] = useState("");
   const [all, setAll] = useState(false);
   const newest = useMemo(() => [...facts].sort((a, b) => Number(a.sure) - Number(b.sure) || Date.parse(b.at) - Date.parse(a.at)), [facts]);
@@ -317,7 +344,7 @@ function Knows({ facts }: { facts: MindFact[] }) {
   const hits = want ? newest.filter((f) => `${f.text} ${f.topic}`.toLowerCase().includes(want)) : newest;
   const shown = all || want ? hits : hits.slice(0, SHOWN);
   return (
-    <Pnl title="What he knows" sub="the ones he worked out himself come first, for you to confirm" a={PAL.gold} cls="grow" right={facts.length > SHOWN ? <input className="cx-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find" aria-label="Find a fact" /> : null}>
+    <Pnl title={title} sub={sub} a={PAL.gold} cls="grow" right={facts.length > SHOWN ? <input className="cx-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find" aria-label="Find a fact" /> : null}>
       <Private as="div" block>
         {shown.map((f) => (
           <FactRow key={f.id} f={f} />
@@ -509,7 +536,7 @@ function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage
             <p>{recent}</p>
           </div>
         ) : null}
-        <div className="cx-pages">
+        <div className="cx-pages" tabIndex={0} aria-label="His pages">
           {pages.map((p) => (
             <div key={p.id}>
               <button type="button" aria-expanded={open?.id === p.id} onClick={() => void show(p.id)}>

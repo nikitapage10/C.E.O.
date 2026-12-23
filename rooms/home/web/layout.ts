@@ -167,8 +167,8 @@ export interface Page {
   more: string[];
   asleep: string[];
 }
-/** The whole page. `has` says whether a panel has anything real to show just now. */
-export function pageOf(a: Arranged, l: Learned, part: DayPart, now: number, has: (k: string) => boolean): Page {
+/** The whole page. `has` says whether a panel has anything real to show just now, `most` how many stand beside the to-dos. */
+export function pageOf(a: Arranged, l: Learned, part: DayPart, now: number, has: (k: string) => boolean, most = SHOWN): Page {
   const everyone = (Object.keys(PANELS) as PanelId[]).filter(has);
   const asleep = [...everyone, ...a.pins, ...(a.lay ?? []).map((p) => p.k)].filter((k, i, all) => all.indexOf(k) === i && isSnoozed(l, k, now) && has(k));
   const up = (k: string) => has(k) && !asleep.includes(k);
@@ -180,7 +180,7 @@ export function pageOf(a: Arranged, l: Learned, part: DayPart, now: number, has:
   const pinWidth = pins.length === 1 ? 12 : pins.length === 2 || pins.length === 4 ? 6 : 4;
   const rest = everyone.filter((k) => up(k) && k !== "todo" && k !== "hab" && !pins.includes(k)).map((k) => [k, wanted(k, part, l, now)] as const).sort((x, y) => y[1] - x[1]);
   const out = (k: string) => (l[k] ? fresh(l[k], now).s : 0) >= ENOUGH;
-  const good = rest.filter(([k, s]) => s > 0 && !out(k) && !(part === "am" && NOT_MORNING.includes(k))).slice(0, SHOWN).map((x) => x[0]);
+  const good = rest.filter(([k, s]) => s > 0 && !out(k) && !(part === "am" && NOT_MORNING.includes(k))).slice(0, most).map((x) => x[0]);
   // The calendar needs its width beside the to-dos, so while it shows it leads.
   if (good.includes("day")) good.unshift(...good.splice(good.indexOf("day"), 1));
   // A last panel alone on its row would stretch across the page: it waits under More.

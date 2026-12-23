@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
-import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, repotOf, taleId, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
+import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, dayNumber, daysLeft, dueWord, inGroup, levelOf, repotOf, taleId, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
 import { loadOfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
 import { COURT, COURT_STORY } from "./plantCourt.ts";
 import { HOUSE_LOOK, isHouse, type House } from "./plantCrest.ts";
+import { PlantFilm } from "./PlantFilm.tsx";
 import { TaleText, TellButton, useTale } from "./plantTale.tsx";
 import "./plants.css";
 
@@ -21,7 +22,7 @@ const DAY = 86_400_000;
 const AHEAD_MAX = 60;
 const PHONE = 760;
 const placeOf = (id: PlantId): Place => (PLANTS[id].group === "office" ? "office" : "cabinet");
-const POT = "The pot waters it from a hidden reservoir. Fill it only once that's empty and the soil feels dry.";
+const POT = "The pot waters it from a hidden reservoir. The day moves by itself with Denver's sun and with how long this pot lasted before. If the soil still feels damp when it comes, say so and it learns.";
 const NOTE: Partial<Record<PlantId, string>> = { humidifier: "Its manual says to change the water at least every 4 days and clean it weekly." };
 const dayWord = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/Denver", weekday: "short", month: "short", day: "numeric" });
 const monthWord = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/Denver", month: "long", year: "numeric" });
@@ -166,7 +167,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       return setToast({ text: "That didn't save. Try again." });
     }
     setNow(Date.now());
-    setLoad((cur) => ({ state: "ready", plants: got.plants, absent: cur.state === "ready" ? cur.absent : [], journeys: cur.state === "ready" ? cur.journeys : {}, tales: cur.state === "ready" ? cur.tales : {} }));
+    setLoad((cur) => (cur.state === "ready" ? { ...cur, plants: got.plants } : { state: "ready", plants: got.plants, absent: [], journeys: {}, tales: {}, film: [] }));
     if (a.action === "plant-fill" && a.plants.length === 1 && !a.day) scene.current?.pour(a.plants[0]!);
     setToast(say ? { text: say(got.plants), ...(a.action !== "plant-every" && { undo: got.id }) } : null);
   };
@@ -227,6 +228,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
         </section>
       );
     }),
+    load.state === "ready" && load.film.length > 0 && <PlantFilm key="film" film={load.film} />,
     absent.length > 0 && (
       <section className="pl-grp" key="absent">
         <div className="pl-gh">
@@ -318,6 +320,12 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   );
 }
 
+/** How far a date moved itself off the plain count of days. */
+function movedWord(p: PlantState): string {
+  const by = p.last === null || p.due === null ? 0 : dayNumber(p.due) - dayNumber(p.last) - p.every;
+  return by ? `${Math.abs(by)} ${Math.abs(by) === 1 ? "day" : "days"} ${by > 0 ? "later" : "sooner"} than usual. ` : "";
+}
+
 const everyWord = (days: number[]) => (new Set(days).size === 1 ? `Every ${days[0]} ${days[0] === 1 ? "day" : "days"}` : `Every ${Math.min(...days)} to ${Math.max(...days)} days`);
 
 function Row({ p, at, name, kind, onOpen, onNear }: { p: PlantState; at: number; name: string; kind?: string; onOpen: () => void; onNear: (on: boolean) => void }) {
@@ -362,6 +370,7 @@ function Card({ told, p, at, now, busy, journey, onBack, onFill, onWait, onRepot
         {where}
       </p>
       <p className={`pl-big${n !== null && n <= 0 ? " is-due" : ""}`}>{line}</p>
+      {p.why && <p className="pl-why">{movedWord(p)}{p.why}</p>}
       <div className="pl-acts">
         <button type="button" className="pl-act is-pri" disabled={busy} onClick={() => onFill()}>
           {hum ? "Refilled it" : "Filled it"}
@@ -389,7 +398,7 @@ function Card({ told, p, at, now, busy, journey, onBack, onFill, onWait, onRepot
             <dd>{dayWord(p.due)}</dd>
           </>
         )}
-        <dt>Every</dt>
+        <dt>{hum ? "Every" : "Usually every"}</dt>
         <dd className="pl-every">
           {step(-1)}
           <span>

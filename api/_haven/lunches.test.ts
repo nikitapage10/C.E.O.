@@ -100,6 +100,10 @@ describe("lunches in the planner (#719)", () => {
     const g = ok(applyEdit(f, { op: "pass", meal: "chicken-salad", passed: true }, NOW));
     expect(g.week!.slots[0]!.lunch.meal).toBe("steak-salad");
     expect(g.week!.slots.every((s) => !s.lunch.backups.includes("chicken-salad"))).toBe(true);
+    // Passed on after eating it: that day keeps it, and it is still off the rest.
+    const e = ok(applyEdit(f, { op: "pass", meal: "chicken-salad", passed: true, eaten: { day: "mon", course: "lunch" } }, NOW));
+    expect(e.week!.slots[0]!.lunch.meal).toBe("chicken-salad");
+    expect(e.catalog.find((m) => m.id === "chicken-salad")!.passed).toBe(true);
     const h = ok(applyEdit(f, { op: "avoid", term: "snow peas" }, NOW));
     expect(h.week!.slots[4]!.lunch.meal).not.toBe("steak-salad");
   });

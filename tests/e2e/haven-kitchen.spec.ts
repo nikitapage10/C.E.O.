@@ -400,4 +400,20 @@ test.describe("on a phone", () => {
     await page.reload();
     await expect(page.locator(".kph .tm")).toHaveCount(1);
   });
+
+  test("after eating, one tap teaches the planner, and tonight stays what was eaten", async ({ page }) => {
+    const store = await open(page);
+    await page.getByRole("button", { name: "Cook tonight" }).tap();
+    const cook = page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" });
+    await cook.locator(".prog button").last().tap();
+    await cook.getByRole("button", { name: "It's on the table" }).tap();
+    await cook.getByRole("button", { name: "Not for me" }).tap();
+    await cook.getByRole("button", { name: "Done" }).tap();
+    await expect.poll(() => store.file.catalog.find((m) => m.id === "gochujang-beef")!.passed).toBe(true);
+    await expect(page.getByRole("region", { name: "Tonight" }).getByRole("heading")).toHaveText("Gochujang beef bowls");
+    // And back again from What you like.
+    await page.getByRole("button", { name: "What you like" }).tap();
+    await page.getByRole("dialog", { name: "What you like" }).getByRole("button", { name: /^Gochujang beef bowls/ }).tap();
+    await expect.poll(() => store.file.catalog.find((m) => m.id === "gochujang-beef")!.passed).toBe(false);
+  });
 });

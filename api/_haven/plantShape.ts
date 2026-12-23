@@ -11,6 +11,7 @@
  */
 
 import { DEFAULT_HOUR, atWall, wall } from "../_today/parse.js";
+import { SUN_SHARE, dryOn, learnedUnits, usedBetween, whyMoved, type SunDays } from "./plantPace.js";
 
 export const PLANT_IDS = ["humidifier", "pothos", "philodendron", "fig", "snake", "zz"] as const;
 export type PlantId = (typeof PLANT_IDS)[number];
@@ -66,6 +67,10 @@ export interface PlantState {
   due: number | null;
   /** When it went into the pot it is in, as near as anyone knows. */
   potted: number | null;
+  /** When its water should be gone, where the light or its past moved that off the plain count of days. */
+  dry?: number;
+  /** Why its date isn't the plain calendar one, when it isn't. */
+  why?: string;
 }
 
 export const isPlantId = (v: unknown): v is PlantId => typeof v === "string" && (PLANT_IDS as readonly string[]).includes(v);
@@ -97,15 +102,53 @@ export function dayKey(ms: number): string {
   return `${w.y}-${String(w.mo).padStart(2, "0")}-${String(w.d).padStart(2, "0")}`;
 }
 
-/** Where every plant stands, from its log: the newest fill, and a "still damp" since then holding the date back. */
-export function statesOf(every: Partial<Record<PlantId, number>>, log: readonly PlantEntry[]): PlantState[] {
-  return PLANT_IDS.map((id) => {
-    const days = every[id] ?? PLANTS[id].every;
-    const newest = (kind: PlantEntry["kind"]) => log.reduce<number | null>((t, e) => (e.plant === id && e.kind === kind ? Math.max(t ?? 0, Date.parse(e.at)) : t), null);
-    const last = newest("fill"), damp = newest("wait");
-    const due = last === null ? null : Math.max(morningAfter(last, days), damp !== null && damp > last ? morningAfter(damp, WAIT_DAYS) : 0);
-    return { id, every: days, last, due, potted: newest("pot") };
+/** The office pair waits up to this many days to be watered on the cabinet's day: a snake plant and a ZZ like to dry out. */
+export const JOIN_DAYS = 10;
+
+/** The cycles that ended with a pot still damp on its day: what each really lasted, in average days. */
+function dampCycles(log: readonly PlantEntry[], id: PlantId, share: number, sun: SunDays): number[] {
+  const mine = log.filter((e) => e.plant === id && e.kind !== "pot").map((e) => ({ kind: e.kind, day: dayNumber(Date.parse(e.at)) })).sort((a, b) => a.day - b.day);
+  const fills = mine.filter((e) => e.kind === "fill");
+  return fills.slice(1).flatMap((f, i) => {
+    const from = fills[i]!.day;
+    return mine.some((e) => e.kind === "wait" && e.day > from && e.day <= f.day) ? [usedBetween(from, f.day, share, sun)] : [];
   });
+}
+
+/**
+ * Where every plant stands, from its log: the newest fill, and a "still damp" since then holding the date back. With
+ * `sun` the dates also adjust themselves (plantPace.ts): by the light, by what a pot's own past showed, and to share a
+ * trip, so there is one nudge where there would have been two. Without it they are the plain count of days.
+ */
+export function statesOf(every: Partial<Record<PlantId, number>>, log: readonly PlantEntry[], sun?: SunDays): PlantState[] {
+  const states = PLANT_IDS.map((id): PlantState => {
+    const days = every[id] ?? PLANTS[id].every, { group } = PLANTS[id];
+    const newest = (kind: PlantEntry["kind"]) => log.reduce<number | null>((t, e) => (e.plant === id && e.kind === kind ? Math.max(t ?? 0, Date.parse(e.at)) : t), null);
+    const last = newest("fill"), damp = newest("wait"), potted = newest("pot");
+    if (last === null) return { id, every: days, last, due: null, potted };
+    let n = days, why = "";
+    if (sun && group !== "humidifier") {
+      const share = SUN_SHARE[group], from = dayNumber(last), units = learnedUnits(dampCycles(log, id, share, sun), days) ?? days;
+      n = dryOn(from, units, share, sun) - from;
+      why = whyMoved(from, from + n, days, units, sun);
+    }
+    const dry = morningAfter(last, n), held = damp !== null && damp > last ? morningAfter(damp, WAIT_DAYS) : 0;
+    return { id, every: days, last, due: Math.max(dry, held), potted, ...(n !== days && { dry }), ...((held > dry || why) && { why: held > dry ? "You said it was still damp." : why }) };
+  });
+  return sun ? shareTrips(states) : states;
+}
+
+/** Puts days that nearly meet on one: the office pair waits for the cabinet's day, and the humidifier one day at most (its manual says to change the water within four). */
+function shareTrips(states: PlantState[]): PlantState[] {
+  const first = (all: readonly PlantState[], group: PlantGroup) => Math.min(...all.filter((p) => PLANTS[p.id].group === group && p.due !== null).map((p) => p.due!));
+  const wait = (all: PlantState[], group: PlantGroup, to: number, most: number, why: string) => all.map((p) => {
+    if (PLANTS[p.id].group !== group || p.due === null || !Number.isFinite(to)) return p;
+    const gap = dayNumber(to) - dayNumber(p.due);
+    return gap > 0 && gap <= most ? { ...p, due: to, why: [p.why, why].filter(Boolean).join(" ") } : p;
+  });
+  const pots = wait(states, "office", first(states, "cabinet"), JOIN_DAYS, "It waits for the cabinet's day, so that's one trip.");
+  const next = Math.min(first(pots, "cabinet"), first(pots, "office"));
+  return wait(pots, "humidifier", next, 1, "It waits a day for the plants, so that's one trip.");
 }
 
 /** Whole days until a plant is due (0 today, negative when late), or null with no fill known. */
@@ -114,7 +157,7 @@ export const daysLeft = (p: PlantState, now: number): number | null => (p.due ==
 /** About how full it is, 0 to 1, from the days since the last fill. A "still damp" pot is as good as empty by the count. */
 export function levelOf(p: PlantState, now: number): number | null {
   if (p.last === null) return null;
-  return Math.max(0, Math.min(1, 1 - (dayNumber(now) - dayNumber(p.last)) / p.every));
+  return Math.max(0, Math.min(1, 1 - (dayNumber(now) - dayNumber(p.last)) / (p.dry === undefined ? p.every : dayNumber(p.dry) - dayNumber(p.last))));
 }
 
 /** A group's next round: the day its first plant comes due and the plants to fill then, or null with no fill known. */

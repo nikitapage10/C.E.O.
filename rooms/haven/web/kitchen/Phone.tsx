@@ -2,7 +2,9 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { navigateTo } from "../../../../apps/world/src/route.ts";
 import { DAY_NAME, mealKey, portionsOf, type Course, type Meal, type MealsFile } from "../meals.ts";
 import { orderInHref } from "../orderIn.ts";
+import { KITCHEN_SHOP } from "./paths.ts";
 import { low } from "./cooking.js";
+import { eveningOf } from "./evening.ts";
 import { places, placeKey } from "./places.ts";
 import { Plate } from "./Plate.tsx";
 import { Sheet } from "./Sheet.tsx";
@@ -10,7 +12,7 @@ import { DAY3, dishesOf, FILTERS, nightOptions, PlateSlot, setDown, type Look } 
 import { Timers } from "./Timers.tsx";
 import { useDrag, type PlaceAt } from "./useDrag.ts";
 import type { Meals } from "./useMeals.ts";
-import { AWAY, dateOf, eaters, fillOf, missingOf, plateOf, repeatOf, type Put } from "./week.ts";
+import { AWAY, dateOf, eaters, fillOf, missingOf, plateOf, repeatOf, startAt, type Put } from "./week.ts";
 
 /**
  * The kitchen on a phone: tonight first, with the way into cooking under his thumb, then the days to come as a list.
@@ -29,6 +31,20 @@ export function PhoneKitchen({ f, meals, today, title, weeks, buy, foot, hold, o
   };
   const from = Math.max(0, today);
   const later = w.slots.map((s, i) => ({ s, i })).filter(({ i }) => i > today);
+  // An empty stretch ahead: filling it comes before the list of empty plates.
+  const bare = later.filter(({ s }) => plateOf(f, s, "dinner").kind === "open").length > 1;
+  const fill = (
+    <div className="kph-fill">
+      <button type="button" className={bare ? "gold" : "line"} onClick={() => deal(fillOf(f, from), "added, leaning on what's in the house", "Every meal is already planned")}>
+        Fill my week
+      </button>
+      {f.last?.some((d) => d.dinner || d.lunch) ? (
+        <button type="button" className="line" onClick={() => deal(repeatOf(f, from), "brought over from last week", "Nothing open that last week had a dish for")}>
+          Repeat last week
+        </button>
+      ) : null}
+    </div>
+  );
   const close = useCallback(() => setAt(null), []);
   const tap = (i: number, course: Course) => setAt({ i, course });
 
@@ -42,9 +58,10 @@ export function PhoneKitchen({ f, meals, today, title, weeks, buy, foot, hold, o
       {today >= 0 && today < 7 ? <Tonight f={f} i={today} onOpen={onOpen} onTap={tap} onPut={(meal) => place(meal, { i: today, course: "dinner" })} /> : null}
       <section className="kph-week" aria-label="The week">
         <div className="kph-h">
-          <h2>{today >= 0 ? "Next up" : "The week"}</h2>
+          <h2>{today >= 0 ? "Next up" : "Dinners"}</h2>
           {weeks}
         </div>
+        {bare ? fill : null}
         {later.length ? (
           later.map(({ s, i }) => {
             const p = plateOf(f, s, "dinner");
@@ -71,16 +88,7 @@ export function PhoneKitchen({ f, meals, today, title, weeks, buy, foot, hold, o
         ) : (
           <p className="hint">That's the last day of this week. Go on to the next one to plan ahead.</p>
         )}
-        <div className="kph-fill">
-          <button type="button" className="gold" onClick={() => deal(fillOf(f, from), "added, leaning on what's in the house", "Every meal is already planned")}>
-            Fill my week
-          </button>
-          {f.last?.some((d) => d.dinner || d.lunch) ? (
-            <button type="button" className="line" onClick={() => deal(repeatOf(f, from), "brought over from last week", "Nothing open that last week had a dish for")}>
-              Repeat last week
-            </button>
-          ) : null}
-        </div>
+        {bare ? null : fill}
         <p className="hint">Hold a plate for a moment to carry it to another day.</p>
       </section>
       <div className="kph-foot">{foot}</div>
@@ -101,6 +109,8 @@ export function PhoneKitchen({ f, meals, today, title, weeks, buy, foot, hold, o
   );
 }
 
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
 function Tonight({ f, i, onOpen, onTap, onPut }: { f: MealsFile; i: number; onOpen: (l: Look, from?: DOMRect) => void; onTap: (i: number, c: Course) => void; onPut: (meal: string) => void }) {
   const s = f.week!.slots[i]!;
   const p = plateOf(f, s, "dinner");
@@ -119,6 +129,7 @@ function Tonight({ f, i, onOpen, onTap, onPut }: { f: MealsFile; i: number; onOp
   );
   const step = p.kind === "dish" ? (places.get(placeKey(f.week!.start, { i, course: "dinner" }, p.meal.id)) ?? 0) : 0;
   const n = portionsOf(f.week!)[i] ?? 1;
+  const { buy, thaw } = useMemo(() => eveningOf(f, i), [f, i]);
   const rect = () => box.current?.querySelector(".din .pl")?.getBoundingClientRect();
   return (
     <section className="kph-now" ref={box} aria-label="Tonight" data-row>
@@ -127,7 +138,7 @@ function Tonight({ f, i, onOpen, onTap, onPut }: { f: MealsFile; i: number; onOp
           <PlateSlot f={f} s={s} i={i} course="dinner" p={p} today past={false} wait={undefined} onSlot={() => onOpen({ i, course: "dinner" }, rect())} />
           <h2>{p.name}</h2>
           <p>
-            {p.meal.minutes} min, {n === 1 ? "one portion" : `${n} portions`}
+            {p.meal.minutes} min, {n === 1 ? "one portion" : `${n} portions`}. Start at {startAt(p.meal.minutes)} to eat at 7.
           </p>
           <div className="kph-go">
             <button type="button" className="gold" onClick={() => onOpen({ i, course: "dinner", cook: true }, rect())}>
@@ -165,6 +176,24 @@ function Tonight({ f, i, onOpen, onTap, onPut }: { f: MealsFile; i: number; onOp
           </div>
         </>
       )}
+      {buy.length || thaw ? (
+        <ul className="kph-told">
+          {buy.length ? (
+            <li>
+              <button type="button" onClick={() => navigateTo(KITCHEN_SHOP)}>
+                <small>Still to buy for tonight</small>
+                {buy.length > 4 ? `${buy.length} things` : cap(buy.map((l) => low(l.now)).join(", "))}
+              </button>
+            </li>
+          ) : null}
+          {thaw ? (
+            <li>
+              <small>Thaw for tomorrow</small>
+              {cap(low(thaw.now))}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
       <div className="kph-lun">
         <PlateSlot f={f} s={s} i={i} course="lunch" p={l} today={false} past={false} wait={undefined} onSlot={onTap} />
         <span>

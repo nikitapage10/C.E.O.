@@ -1306,6 +1306,8 @@ export class House {
     this.pts.frustumCulled = false;
     this.pts.renderOrder = 10;
     this.disposers.push(() => (g.dispose(), this.nMat.dispose(), this.atlas.dispose()));
+    // Held still they are only stray dots over the rooms (Nikita 2026-12-23), so they are drawn only where they move.
+    this.pts.visible = !this.opts.reduce;
     this.world.add(this.pts);
     for (let i = 1; i < this.plan.path.length; i++) {
       const [a, b] = [this.plan.path[i - 1]!, this.plan.path[i]!];

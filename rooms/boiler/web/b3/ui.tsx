@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { isLite } from "@ceo/engine/web/lite.ts";
 import "./dash.css";
 
 /**
@@ -44,7 +45,8 @@ export function Dash({ name, accent, h, em, emTone, sub, updated, act, kpis, chi
     const move = (e: PointerEvent) => {
       x = e.clientX;
       y = e.clientY;
-      if (!raf) raf = requestAnimationFrame(paint);
+      // The light version has no glow to follow the pointer (lite.css).
+      if (!raf && !isLite()) raf = requestAnimationFrame(paint);
       const tg = (e.target as Element | null)?.closest?.("[data-tip]");
       const tp = tipEl.current;
       if (!tg || !tp) {

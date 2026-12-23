@@ -62,7 +62,7 @@ export function Hall({ view, sel, at, label, onPick, children }: HallProps) {
         const top = el.getBoundingClientRect().top;
         const from = head ? head.getBoundingClientRect().bottom - top : 0;
         const to = foot ? foot.getBoundingClientRect().top - top : 224;
-        frame.current = { left: 8, right: 8, top: head ? from + PHONE_TAGS : PHONE_FIGURES, bottom: Math.max(0, box.height - to + 26) };
+        frame.current = { left: 8, right: 8, top: head ? from + PHONE_TAGS : PHONE_FIGURES, bottom: Math.max(0, box.height - to + 42) };
         return;
       }
       frame.current = {

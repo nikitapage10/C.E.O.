@@ -3,7 +3,7 @@ import { useRoomReady } from "@ceo/engine/web/roomReady.ts";
 import { sectionOf } from "@ceo/engine/web/sections.ts";
 import { ViewBar } from "@ceo/engine/web/ViewBar.tsx";
 import { navigateTo, usePathname } from "../../../apps/world/src/route.ts";
-import { pct, pts, startGreen, useGreen } from "../data/league.ts";
+import { openCalls, pct, pts, startGreen, useGreen } from "../data/league.ts";
 import { SECTIONS, type GreenView } from "../sections.ts";
 import { bowlCalls, bowlView, lineups } from "./bowlView.ts";
 import { BoothView } from "./BoothView.tsx";
@@ -88,7 +88,7 @@ export function Green() {
 
   const m = board?.matchup;
   const label = m ? `Week ${m.week}. Projected ${pts(m.me.proj)} to ${m.them ? pts(m.them.proj) : "a bye"}.${m.win !== null ? ` Win chance ${pct(m.win)}.` : ""}` : whyEmpty(status);
-  const changes = (board?.calls ?? []).filter((c) => c.change).length;
+  const changes = openCalls(board).filter((c) => c.change).length;
 
   return (
     <div className="wv-page fl-page gd" data-room="green" data-view={view} style={{ "--fl-accent": GOLD } as React.CSSProperties}>

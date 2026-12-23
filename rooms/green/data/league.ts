@@ -393,3 +393,14 @@ export function startGreen(): void {
     if (document.visibilityState === "visible" && (!checkedAt || Date.now() - checkedAt > POLL_MS / 2)) void useGreen.getState().refresh();
   });
 }
+
+/**
+ * The start-or-sit calls that can still be made: one is over once either man's game has kicked off, since Sleeper locks
+ * him then. A bench man's game is known from anyone on his NFL team who starts on either side; unknown counts as open.
+ */
+export function openCalls(b: GreenBoard | null): NonNullable<GreenBoard["calls"]> {
+  if (!b?.calls?.length) return [];
+  const slots = [...b.roster.starters, ...(b.matchup?.me.starters ?? []), ...(b.matchup?.them?.starters ?? [])];
+  const begun = new Set(slots.flatMap((s) => (s.player?.team && (s.game === "playing" || s.game === "played") ? [s.player.team] : [])));
+  return b.calls.filter((c) => ![c.start.team, c.sit.team].some((t) => t && begun.has(t)));
+}

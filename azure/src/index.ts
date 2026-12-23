@@ -137,6 +137,7 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // acts through haven/devices.
   ["haven/google", havengoogle.googleRoute],
   ["haven/google-callback", havengoogle.googleCallbackRoute],
+  ["haven/calendar", havengoogle.calendarRoute],
   // Send to King Soopers (#664, docs/HOME-DEVICES.md): the Kitchen list matched at the home store through Kroger's
   // public API and the confirmed picks added to the cart (passkey session only; ?view=status is the public state and a
   // count), and where Kroger sends the browser back after Connect King Soopers. Checkout stays in the King Soopers app.

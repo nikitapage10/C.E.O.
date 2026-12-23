@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type CSSProperties,
 } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
@@ -38,6 +39,9 @@ import {
   type ItemPatch,
   type Occasion,
   type TripWeather,
+  dropLook,
+  saveLook,
+  type Look,
 } from "./closet.ts";
 import { ClosetFilm } from "./ClosetFilm.tsx";
 import { ClosetShop } from "./ClosetShop.tsx";
@@ -60,23 +64,24 @@ import {
   type ScenePiece,
 } from "./closetScene.ts";
 import {
-  SAMPLES,
+  samplesWorn,
   SHAPES,
   isSample,
   sampleUrl,
 } from "./closetSamples.ts";
+import { ClosetWorn, SaveLook, SavedLooks } from "./ClosetWorn.tsx";
 import "@fontsource-variable/bodoni-moda";
 import "@fontsource-variable/jost";
 import "./closet.css";
 
 /**
- * The Haven's closet (#1348): the words and controls over one 3D stage (closetScene.ts). Four views of the same
- * clothes: the Rail to flick along, Today's outfit for the weather, Pack for a trip, and Gaps, where what's missing
- * hangs drawn in line. An empty closet shows a made-up wardrobe (closetSamples.ts), labelled, saved nowhere.
+ * The Haven's closet (#1348): the words and controls over one 3D stage (closetScene.ts). Five views of the same
+ * clothes: the Rail to flick along, Today's outfit for the weather, what was Worn and when, Pack for a trip, and Gaps,
+ * where what's missing hangs as pale tissue. They sit behind one button at the bottom, never a bar at the top. An empty closet shows a made-up wardrobe (closetSamples.ts), labelled, saved nowhere.
  * Passkey only; pictures come through /api/haven-closet with the session's cookie.
  */
 
-export type View = "rail" | "today" | "pack" | "gaps";
+export type View = "rail" | "today" | "worn" | "pack" | "gaps";
 /** From here up there's room for the shop (ClosetShop.tsx); below it, the closet itself. */
 const SHOP_MQ = "(min-width: 900px)";
 const watchWide = (f: () => void) => {
@@ -88,6 +93,7 @@ const isWide = () => window.matchMedia?.(SHOP_MQ).matches ?? false;
 const VIEWS: Array<[View, string]> = [
   ["rail", "Rail"],
   ["today", "Today"],
+  ["worn", "Worn"],
   ["pack", "Pack"],
   ["gaps", "Gaps"],
 ];
@@ -286,7 +292,9 @@ export function ClosetTab() {
   const wide = useSyncExternalStore(watchWide, isWide, () => false);
   const today = dayOf();
   const [load, setLoad] = useState<ClosetLoad>({ state: "idle" });
-  const [samples, setSamples] = useState<ClosetItem[]>(SAMPLES);
+  const [samples, setSamples] = useState<ClosetItem[]>(() => samplesWorn(today));
+  const [demoLooks, setDemoLooks] = useState<Look[]>([]);
+  const [menu, setMenu] = useState(false);
   const [wantSamples, setWantSamples] = useState(false);
   const [view, setView] = useState<View>("rail");
   const [cat, setCat] = useState<Category | "all">("all");
@@ -459,18 +467,44 @@ export function ClosetTab() {
     if (weather === "wait") void loadWeather().then(setWeather);
     else dealRef.current(0, false);
   }, [view, weather, occasion, demo, wide, auth, load.state]);
-  const swap = (id: string) => {
+  const way = useRef(1);
+  const swap = (id: string, dir = 1) => {
     stopDeal();
+    way.current = dir;
     const it = byId.get(id);
     if (!it) return;
     const of = items.filter((i) => i.category === it.category);
-    const next = of[(of.findIndex((i) => i.id === id) + 1) % of.length]!;
+    const next = of[(of.findIndex((i) => i.id === id) + dir + of.length) % of.length]!;
     if (next.id !== id)
       setLook((l) => ({
         ...l,
         ids: l.ids.map((x) => (x === id ? next.id : x)),
         why: "Your own mix.",
       }));
+  };
+
+  /* ── saved outfits ── */
+  const looks = demo ? demoLooks : load.state === "ready" ? load.view.looks : [];
+  const setLooks = async (sample: (l: Look[]) => Look[], send: () => Promise<Look[] | null>) => {
+    if (demo) return setDemoLooks(sample);
+    const got = await send();
+    if (got) setLoad((l) => (l.state === "ready" ? { ...l, view: { ...l.view, looks: got } } : l));
+    setNote(got ? null : "That didn't save. Try again.");
+  };
+  const saved = {
+    looks,
+    byId,
+    src: srcOf,
+    now: look.ids,
+    onSave: () => {
+      const ids = look.ids;
+      void setLooks((l) => [{ id: `sample${l.length}${ids[0]}`, items: ids, added: today }, ...l], () => saveLook(ids));
+    },
+    onDrop: (id: string) => void setLooks((l) => l.filter((x) => x.id !== id), () => dropLook(id)),
+    onPick: (ids: string[]) => {
+      stopDeal();
+      setLook((l) => ({ ...l, ids, why: "One you saved." }));
+    },
   };
 
   /* ── the case ── */
@@ -536,8 +570,8 @@ export function ClosetTab() {
     if (got.ok && got.item) put(got.item);
     return got.ok;
   };
-  const wear = async (ids: string[], undo = false) => {
-    if (!undo) scene.current?.burst(ids);
+  const wear = async (ids: string[], undo = false, day = today) => {
+    if (!undo && day === today) scene.current?.burst(ids);
     let ok = true;
     for (const id of ids) {
       const it = byId.get(id);
@@ -546,11 +580,11 @@ export function ClosetTab() {
         put({
           ...it,
           worn: undo
-            ? it.worn.filter((d) => d !== today)
-            : [...new Set([...it.worn, today])],
+            ? it.worn.filter((d) => d !== day)
+            : [...new Set([...it.worn, day])].sort(),
         });
       else {
-        const got = await woreItem(id, today, undo);
+        const got = await woreItem(id, day, undo);
         if (got.ok && got.item) put(got.item);
         else ok = false;
       }
@@ -612,6 +646,7 @@ export function ClosetTab() {
         else if (view === "pack") tick(id);
         else if (byId.has(id)) setOpen((o) => (o === id ? null : id));
       },
+      onSwipe: (id, dir) => swap(id, dir),
       onRun: (speed, at) => {
         const el = root.current;
         if (!el) return;
@@ -631,6 +666,7 @@ export function ClosetTab() {
         {
           onFocus: h("onFocus"),
           onTap: h("onTap"),
+          onSwipe: h("onSwipe"),
           onRun: h("onRun"),
           onReady: h("onReady"),
         },
@@ -661,7 +697,10 @@ export function ClosetTab() {
     // `front` only says where to stay when the rail changes; following it here would re-hang on every flick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pieces, rail, ready, wide]);
-  useEffect(() => scene.current?.setLook(look.ids), [look.ids, ready, wide]);
+  useEffect(() => {
+    scene.current?.setLook(look.ids, way.current);
+    way.current = 1;
+  }, [look.ids, ready, wide]);
   useEffect(
     () => scene.current?.setPack(inCase, packed),
     [inCase, packed, ready, wide],
@@ -674,7 +713,7 @@ export function ClosetTab() {
       ),
     [sky, ready, wide],
   );
-  useEffect(() => scene.current?.setShown(shown && !film), [shown, film, ready, wide]);
+  useEffect(() => scene.current?.setShown(shown && !film && view !== "worn"), [shown, film, view, ready, wide]);
 
   // The stage keeps clear of whatever covers it: the words, the tag, a view's own controls.
   useEffect(() => {
@@ -706,20 +745,22 @@ export function ClosetTab() {
   }, [view, open, ready, gl, wide]);
   // Escape puts a piece back before it closes the closet.
   useEffect(() => {
-    if (!open) return;
+    if (!open && !menu) return;
     const f = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
-      setOpen(null);
+      if (menu) setMenu(false);
+      else setOpen(null);
     };
     window.addEventListener("keydown", f, true);
     return () => window.removeEventListener("keydown", f, true);
-  }, [open]);
+  }, [open, menu]);
 
   const shut = useCallback(() => setFilm(null), []);
   const go = (v: View) => {
     stopDeal();
     setOpen(null);
+    setMenu(false);
     setView(v);
   };
   const say = (text: string, act?: ReactNode) => (
@@ -781,6 +822,7 @@ export function ClosetTab() {
         onOccasion={(o) => (setSkip([]), setOccasion(o))}
         onAnother={() => deal(look.n + 1, false)}
         more={outfits.length > 1}
+        saved={saved}
         wishes={load.state === "ready" ? load.view.wishes : null}
       />
       {filming}
@@ -824,58 +866,44 @@ export function ClosetTab() {
         />
       )}
 
-      <header className="cl-top" data-inset="top">
-        <nav className="cl-views" aria-label="Closet views">
-          {VIEWS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={view === id}
-              onClick={() => go(id)}
-            >
+      {menu && (
+        <nav className="cl-menu" aria-label="Closet views">
+          {VIEWS.map(([id, label], n) => (
+            <button key={id} type="button" className="cl-go" style={{ "--n": n } as CSSProperties} aria-pressed={view === id && cat === "all"} onClick={() => (setCat("all"), go(id))}>
               {label}
             </button>
           ))}
-        </nav>
-        <button
-          type="button"
-          className="cl-btn cl-add"
-          disabled={!!adding}
-          onClick={() => file.current?.click()}
-        >
-          {adding
-            ? `Adding ${Math.min(adding.done + 1, adding.total)} of ${adding.total}`
-            : "Add clothes"}
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept="image/*,video/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            const files = [...(e.target.files ?? [])];
-            e.target.value = "";
-            void take(files);
-          }}
-        />
-        {view === "rail" && !open && (
-          <div className="cl-kinds" role="group" aria-label="Kind">
-            {(["all", ...CATEGORIES] as const)
-              .filter((c) => c === "all" || items.some((i) => i.category === c))
-              .map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={cat === c}
-                  onClick={() => setCat(c)}
-                >
-                  {c === "all" ? "Everything" : CATEGORY_NAME[c]}
-                </button>
-              ))}
+          <div className="cl-kinds" role="group" aria-label="On the rail">
+            {CATEGORIES.filter((c) => items.some((i) => i.category === c)).map((c) => (
+              <button key={c} type="button" aria-pressed={view === "rail" && cat === c} onClick={() => (setCat(c), go("rail"))}>
+                {CATEGORY_NAME[c]}
+              </button>
+            ))}
           </div>
-        )}
-      </header>
+        </nav>
+      )}
+      {!openItem && (
+        <div className="cl-bar" data-inset="bottom">
+          <button type="button" className="cl-here" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            {menu ? "Close" : view === "rail" && cat !== "all" ? CATEGORY_NAME[cat] : VIEWS.find(([id]) => id === view)![1]}
+          </button>
+          <button type="button" className="cl-btn cl-add" disabled={!!adding} onClick={() => (setMenu(false), file.current?.click())}>
+            {adding ? `Adding ${Math.min(adding.done + 1, adding.total)} of ${adding.total}` : "Add clothes"}
+          </button>
+        </div>
+      )}
+      <input
+        ref={file}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          void take(files);
+        }}
+      />
 
       {openItem ? (
         <Tag
@@ -934,6 +962,21 @@ export function ClosetTab() {
             <Title id="none" text="Nothing missing" hide={false} />
           )}
         </footer>
+      ) : view === "worn" ? (
+        <div className="cl-page">
+          <ClosetWorn
+            items={items}
+            src={srcOf}
+            today={today}
+            onWear={wear}
+            onOpen={(id) => {
+              go("rail");
+              setCat("all");
+              setOpen(id);
+            }}
+          />
+          {demo && <p className="cl-demo">Sample clothes and days, until you add yours.</p>}
+        </div>
       ) : view === "today" ? (
         <section
           className="cl-panel"
@@ -986,8 +1029,10 @@ export function ClosetTab() {
             >
               Another look
             </button>
+            <SaveLook {...saved} className="cl-btn is-quiet" />
           </div>
-          <p className="cl-hint">Tap any piece to swap it for the next one.</p>
+          <SavedLooks {...saved} />
+          {!saved.looks.length && <p className="cl-hint">Swipe a piece sideways to change it.</p>}
         </section>
       ) : (
         <section

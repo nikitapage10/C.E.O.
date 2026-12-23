@@ -1,27 +1,27 @@
 /**
  * How the Listen page is heard (Nikita, 2026-12-23: "it should respond in voice"). An iPhone holds back any sound that no
- * tap asked for, and the Action Button opens the page without one. Safari makes one exception, for a page whose
- * microphone is live: its Web Audio may start. So while his words are on their way, the page opens the microphone for a
- * moment, starts its sound, and lets the microphone go; every answer after that just plays. With the site's Microphone
- * set to Allow that asks nothing. Any tap on the page does the same job.
+ * tap asked for, and the Action Button opens the page without one. So:
  *
- * Between answers the phone's audio is left as the browser wants it (listening needs that); for an answer it is set to
- * play like a video does, so it is heard at full volume and with the phone on silent.
+ *   After any tap on the page   the page's one audio element is free for good, and every answer plays through it. It is
+ *                               the steadiest way an iPhone plays sound, and it is heard with the phone on silent.
+ *   Before any tap              Web Audio, where the browser lets it start by itself (it is tried while his words are
+ *                               still coming, when the microphone is live). Where it won't, the answer shows with a
+ *                               "Hear that answer" button, and that one tap frees the rest.
+ *
+ * The page never opens the microphone itself for this: on an iPhone a second microphone stream beside the speech
+ * recognition left the recognition deaf until the page was reloaded (his report, 2026-12-23). And nothing here may hold
+ * the page: every wait has an end, so a sound that never says it finished is let go and the page listens again.
  */
 
 import { silentWav } from "../roomvoice/roomVoice.ts";
 
-type Session = { type: string };
-const session = (type: "auto" | "playback") => {
-  const s = (navigator as Navigator & { audioSession?: Session }).audioSession;
-  if (s) s.type = type;
-};
-
 let ctx: AudioContext | null = null;
 let meter: AnalyserNode | null = null;
 let samples: Uint8Array<ArrayBuffer> | null = null;
-let now: { end: () => void } | null = null;
+let now: { end: () => void; tag?: true } | null = null;
 let tag: HTMLAudioElement | null = null;
+/** A tap has played the audio element once, so it may play again by itself. */
+let free = false;
 
 const context = (): AudioContext | null => {
   if (ctx || typeof AudioContext === "undefined") return ctx;
@@ -46,41 +46,24 @@ async function resume(ms: number): Promise<boolean> {
 export function unlock(): void {
   void context()?.resume().catch(() => undefined);
   tag ??= new Audio();
-  if (!tag.paused) return;
+  if (free || !tag.paused) return;
   tag.src = silentWav();
-  tag.play().catch(() => undefined);
+  tag.play().then(() => void (free = true), () => undefined);
 }
 
-let waking: Promise<void> | null = null;
-/** With no tap: starts the sound under a live microphone. Never asks where the microphone was refused. */
-export function wake(): Promise<void> {
-  return (waking ??= (async () => {
-    if (await resume(150)) return;
-    const media = navigator.mediaDevices;
-    if (!media?.getUserMedia || !context()) return;
-    const asked = await navigator.permissions?.query({ name: "microphone" as PermissionName }).catch(() => null);
-    if (asked?.state === "denied") return;
-    const mic = await media.getUserMedia({ audio: true }).catch(() => null);
-    if (!mic) return;
-    await resume(700);
-    for (const t of mic.getTracks()) t.stop();
-  })().finally(() => (waking = null)));
+/** With no tap: starts the sound if the browser will let it, and never waits long to find out. */
+export async function wake(): Promise<void> {
+  if (!free) await resume(150);
 }
 
 /** Plays an answer (base64 MP3); resolves when it ends or is hushed, rejects when the browser holds it back. */
 export async function play(data: string): Promise<void> {
-  await waking;
-  session("playback");
-  try {
-    if (await resume(400)) {
-      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-      const sound = await ctx!.decodeAudioData(bytes.buffer).catch(() => null);
-      if (sound) return await playBuffer(sound);
-    }
-    await playTag(data);
-  } finally {
-    session("auto");
+  if (!free && (await resume(300))) {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const sound = await Promise.race([ctx!.decodeAudioData(bytes.buffer).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 4_000))]);
+    if (sound && running()) return await playBuffer(sound);
   }
+  await playTag(data);
 }
 
 const playBuffer = (sound: AudioBuffer) =>
@@ -102,22 +85,35 @@ const playBuffer = (sound: AudioBuffer) =>
     src.onended = end;
     now = { end };
     src.start();
+    // The phone can stop the sound without a word (a call, the lock screen): its own length is the longest it waits.
+    setTimeout(end, sound.duration * 1_000 + 1_500);
   });
 
 /** The plain player, where Web Audio can't: it rejects when the browser wants a tap. */
 const playTag = (data: string) =>
   new Promise<void>((resolve, reject) => {
     const a = (tag ??= new Audio());
+    let over: ReturnType<typeof setInterval> | null = null;
     const end = () => {
       if (now?.end === end) now = null;
-      a.onended = a.onpause = a.onerror = null;
+      if (over) clearInterval(over);
+      a.onended = a.onerror = null;
       a.pause();
       resolve();
     };
     a.src = `data:audio/mpeg;base64,${data}`;
     a.play().then(() => {
-      now = { end };
-      a.onended = a.onpause = a.onerror = end;
+      free = true;
+      now = { end, tag: true };
+      a.onended = a.onerror = end;
+      // An ending the phone never reports: once the sound has stopped moving for two seconds, it is over.
+      let at = -1;
+      let still = 0;
+      over = setInterval(() => {
+        still = a.currentTime === at ? still + 1 : 0;
+        at = a.currentTime;
+        if (a.ended || still >= 4) end();
+      }, 500);
     }, reject);
   });
 
@@ -125,6 +121,8 @@ export const hush = (): void => now?.end();
 
 /** How loud the answer is right now, 0 to 1, for his mouth. */
 export function level(): number {
+  // The audio element has no meter: his mouth keeps a talking rhythm instead.
+  if (now?.tag) return 0.3 + 0.3 * Math.abs(Math.sin(performance.now() / 110)) * Math.abs(Math.sin(performance.now() / 370));
   if (!now || !meter || !samples) return 0;
   meter.getByteTimeDomainData(samples);
   let sum = 0;

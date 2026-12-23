@@ -18,8 +18,14 @@ import { listen, waitLine, type Heard, type Listener } from "../roomvoice/roomVo
 
 export type ListenPhase = "idle" | "listening" | "thinking" | "speaking";
 
-/** This much quiet after the last words sends them. */
-export const QUIET_MS = 1_400;
+/** This much quiet after the last words sends them: room to breathe mid-sentence (Nikita: "give me a little bit of time"). */
+export const QUIET_MS = 2_200;
+/** When the words stop mid-thought ("and", "because", "um"), he is still thinking: wait this long instead. */
+export const THINKING_MS = 4_000;
+/** The longest an answer may take to come back before the turn is given up and it listens again. */
+export const ANSWER_MAX_MS = 60_000;
+/** The longest an answer may play: past it something stuck, and it listens again. */
+export const SPEAK_MAX_MS = 120_000;
 /** With nothing said at all: the first listen waits longer than the ones after an answer. */
 export const FIRST_EMPTY_MS = 12_000;
 export const NEXT_EMPTY_MS = 8_000;
@@ -80,6 +86,11 @@ export interface ListenDeps {
   hush: () => void;
 }
 
+const TRAILING = /(?:^|\s)(?:and|but|so|or|because|cause|if|when|then|that|which|like|um+|uh+|er+|the|a|an|to|of|with|for|my|is|was|in|on|at|from|about|maybe|also|plus|well)[,.…]*$/i;
+/** How long a pause sends these words: longer when they trail off mid-thought. */
+export const quietFor = (words: string): number => (TRAILING.test(words.trim()) ? THINKING_MS : QUIET_MS);
+const within = <T,>(p: Promise<T>, ms: number): Promise<T | "late"> => Promise.race([p, new Promise<"late">((r) => setTimeout(() => r("late"), ms))]);
+
 export const browserDeps: ListenDeps = { listen, fetch: (input, init) => fetch(input, init), play, unlock, wake, hush };
 
 let deps: ListenDeps = browserDeps;
@@ -120,12 +131,22 @@ export function start({ tapped = false, empty = FIRST_EMPTY_MS } = {}): void {
   const n = turn;
   patch({ phase: "listening" });
   const end = () => turn === n && void finish(tapped);
-  listener = deps.listen((words) => {
-    if (turn !== n) return;
-    patch({ heard: words });
-    clear();
-    timer = setTimeout(end, QUIET_MS);
-  }, end);
+  let warmed = false;
+  try {
+    listener = deps.listen((words) => {
+      if (turn !== n) return;
+      patch({ heard: words });
+      clear();
+      timer = setTimeout(end, quietFor(words));
+      // His first words: wake the server and the sound now, so the answer has less to wait for once he stops.
+      if (warmed) return;
+      warmed = true;
+      void deps.fetch("/api/desk-auth", { credentials: "same-origin" }).catch(() => undefined);
+      if (useListen.getState().voice) void deps.wake().catch(() => undefined);
+    }, end);
+  } catch {
+    return patch({ phase: "idle", note: "Tap to talk." });
+  }
   timer = setTimeout(end, empty);
 }
 
@@ -137,7 +158,11 @@ export async function finish(tapped = true): Promise<void> {
   clear();
   const n = ++turn;
   patch({ phase: "thinking" });
-  const got: Heard = await l.finish();
+  // The browser's listen can go quiet without ever saying it ended: the words on screen are then the words.
+  const heard = useListen.getState().heard.trim();
+  const fin = await within(l.finish().catch((): Heard => ({ none: true })), 3_000);
+  if (fin === "late") l.cancel();
+  const got: Heard = fin === "late" ? (heard ? { text: heard } : { none: true }) : fin;
   if (turn !== n) return;
   // Refused with no tap behind it: the browser only wants one, so ask for that rather than call it broken.
   if ("error" in got) return patch({ phase: "idle", heard: "", note: tapped ? `${got.error} Allow it for this site in Safari's settings, then tap again.` : "Tap to talk." });
@@ -155,15 +180,17 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   if (text) add({ who: "nikita", text });
   patch({ heard: "" });
   const { voice: aloud } = useListen.getState();
-  if (aloud) void deps.wake().catch(() => undefined);
   timer = setTimeout(() => turn === n && patch({ waiting: waitLine(text) }), WAIT_LINE_MS);
   let say = "That didn't go through. Try again.";
   let ok = false;
   let voice: string | undefined;
   let sound: string | undefined;
+  const gone = typeof AbortController === "undefined" ? null : new AbortController();
+  const late = setTimeout(() => gone?.abort(), ANSWER_MAX_MS);
   try {
     const res = await deps.fetch(`/api/skippy-room${text ? "" : "?room=listen"}`, {
       method: "POST",
+      ...(gone && { signal: gone.signal }),
       credentials: "same-origin",
       headers: { "Content-Type": "clip" in got ? got.clip.type || "audio/webm" : "application/json" },
       body: "clip" in got ? got.clip : JSON.stringify({ room: "listen", text, history, ...(!aloud && { mute: true }) }),
@@ -182,6 +209,8 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
     if (typeof body.audio === "string" && /^[A-Za-z0-9+/=]{100,}$/.test(body.audio)) sound = body.audio;
   } catch {
     /* the line above says it */
+  } finally {
+    clearTimeout(late);
   }
   if (turn !== n) return;
   clear();
@@ -190,7 +219,8 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   if (sound && useListen.getState().voice) {
     patch({ phase: "speaking" });
     try {
-      await deps.play(sound);
+      // A sound that never says it ended must not hold the page: past the longest answer, it is let go.
+      if ((await within(deps.play(sound), SPEAK_MAX_MS)) === "late") deps.hush();
     } catch {
       if (turn !== n) return;
       held = sound;

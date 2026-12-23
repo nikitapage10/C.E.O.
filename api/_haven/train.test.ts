@@ -172,6 +172,21 @@ describe("the guest's link", () => {
   });
 });
 
+describe("the end of a shared workout", () => {
+  it("says it's done when it ran out or the last set was skipped, and not when it was called off", async () => {
+    const w = await world();
+    const link = (await w.post({ action: "guest-add", name: "Sam" })).body.guests[0]!.link!;
+    await w.post({ action: "start", name: "Core", steps: STEPS, rude: false });
+    expect(await (await w.guest(link, "?since=1", NOW + 400_000)).json()).toMatchObject({ live: null, done: true });
+    await w.post({ action: "start", name: "Core", steps: STEPS, rude: false });
+    for (let k = 0; k < 6; k++) await w.post({ action: "tap", tap: "skip" }, NOW + 10_000);
+    expect(await (await w.guest(link, "?since=1", NOW + 11_000)).json()).toMatchObject({ live: null, done: true });
+    await w.post({ action: "start", name: "Core", steps: STEPS });
+    await w.post({ action: "end" }, NOW + 9000);
+    expect(await (await w.guest(link, "?since=1", NOW + 10_000)).json()).not.toHaveProperty("done");
+  });
+});
+
 describe("his side", () => {
   it("needs the passkey, and keeps what the app saves", async () => {
     const w = await world();

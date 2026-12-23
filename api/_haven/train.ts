@@ -132,7 +132,9 @@ function sinceView(f: RoomFile, since: string | null, now: number) {
   const live = roomView(f, now);
   // A workout that ran out has no new version, so "over" is always said outright.
   if (live && since !== null && Number(since) === f.v) return { now, v: f.v, same: true };
-  return { now, v: f.v, live };
+  // Ran to its end, rather than called off: the phones show "Good work" and his keeps the workout.
+  const done = !live && !!f.room && seek(f.room.steps, f.room.pos, (now - f.room.at) / 1000).done;
+  return done ? { now, v: f.v, live, done } : { now, v: f.v, live };
 }
 
 /** Which guests' pages asked in the last half minute. */
@@ -233,7 +235,7 @@ export async function trainPost(request: Request, deps: TrainDeps): Promise<Resp
     );
   }
 
-  const roomReply = (f: RoomFile | null) => (f ? reply({ now, v: f.v, live: roomView(f, now) }) : reply({ error: "no-workout" }, 409));
+  const roomReply = (f: RoomFile | null) => (f ? reply(sinceView(f, null, now)) : reply({ error: "no-workout" }, 409));
   if (body.action === "start") {
     const name = readName(body.name);
     const steps = readSteps(body.steps);
@@ -366,7 +368,7 @@ export async function guestPost(request: Request, deps: TrainDeps): Promise<Resp
   if (body instanceof Response) return body;
   if (!GUEST_TAPS.includes(body.tap as TrainTap)) return bad();
   const f = await doTap(got.blob, body.tap as TrainTap, "bonga", deps.desk.now, deps.random());
-  return f ? json({ now: deps.desk.now, v: f.v, live: roomView(f, deps.desk.now) }) : json({ error: "no-workout" }, 409);
+  return f ? json(sinceView(f, null, deps.desk.now)) : json({ error: "no-workout" }, 409);
 }
 
 export const trainRoute = {

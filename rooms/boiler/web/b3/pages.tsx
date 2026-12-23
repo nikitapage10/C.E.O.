@@ -473,13 +473,13 @@ function WeekForm({ resetsAt, open, onSaid }: { resetsAt: number | null; open: b
   );
 }
 
-export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase, legacy }: { usage: UsageState; span: UsageSpan; onSpan: (s: UsageSpan) => void; onSaid: () => void; showcase: boolean; legacy: ReactNode }) {
+export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usage: UsageState; span: UsageSpan; onSpan: (s: UsageSpan) => void; onSaid: () => void; showcase: boolean }) {
   const r = usage.status === "ready" ? usage.report : null;
   const money = (n: number) => (showcase ? "$ —" : usd(n));
   if (!r) {
     return (
       <Dash name="Tokenomics" accent={PAL.gold} h="AI usage." em={usage.status === "signed-out" ? "Behind your passkey." : usage.status === "error" ? "The ledger didn't answer." : "Reading the ledger."} sub="What you have left on each AI plan, and what you've used." kpis={[]}>
-        <More>{legacy}</More>
+        {null}
       </Dash>
     );
   }
@@ -637,7 +637,6 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase, legacy }
           <Pnl title="Worth a look" sub="waste the ledger found" a={PAL.amber} cls="side2">
           {r.flags.length ? r.flags.slice(0, 6).map((f, k) => <Al key={k} c={f.tone === "warn" ? PAL.amber : PAL.slate} title={f.feature ?? f.kind} line={f.text} right={f.usd && !showcase ? <small className="mono">{usd(f.usd)}</small> : undefined} />) : <Al c={PAL.teal} title="Nothing flagged" line="no duplicate, uncached or failing calls worth chasing" />}
         </Pnl>
-          {legacy}
         </div>
       </More>
     </Dash>

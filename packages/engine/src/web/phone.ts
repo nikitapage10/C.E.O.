@@ -36,6 +36,12 @@ export function useIsPhone(): boolean {
 
 /** The rungs a phone's scenes draw at (#1070): sharp at 2x, then lighter while frames run slow. */
 export const PHONE_DPR_STEPS = [2, 1.5, 1.25] as const;
+/**
+ * A computer's rungs, for a scene that asks (`everywhere`), and the frame that counts as slow there: well past the 33 ms
+ * a laptop saving its battery holds every page to, which no lighter picture would change.
+ */
+const DESKTOP_DPR_STEPS = [1.5, 1.25, 1] as const;
+const DESKTOP_SLOW_MS = 38;
 /** Frames averaging slower than this for `SLOW_HOLD_MS` step a phone's scenes down a rung. */
 export const SLOW_FRAME_MS = 22;
 export const SLOW_HOLD_MS = 2000;
@@ -58,16 +64,19 @@ export function sceneDpr(desktop = 1.75, phone = 2): number {
  * frame and before any frame-rate throttle. When frames average over `SLOW_FRAME_MS` for `SLOW_HOLD_MS`, it steps the
  * page view down a rung (2x, 1.5x, 1.25x) and hands `apply` the scene's new `sceneDpr(desktop, phone)`; it never steps
  * back up. A gap over a quarter second (a hidden tab, a stall while loading) starts the count again. Off a phone it
- * does nothing.
+ * does nothing, unless the scene asks for it there too (`everywhere`): then a computer that can't keep up steps this one
+ * scene down (1.5x, 1.25x, 1x) for as long as it is open.
  */
-export function dprGuard(apply: (dpr: number) => void, desktop?: number, phone?: number): { frame: (now: number) => void } {
+export function dprGuard(apply: (dpr: number) => void, desktop?: number, phone?: number, everywhere = false): { frame: (now: number) => void } {
   const on = isPhone();
+  // A computer's own rung, this scene's alone.
+  let own = Infinity;
   let last = 0;
   let avg = 0;
   let slow = 0;
   return {
     frame(now) {
-      if (!on) return;
+      if (!on && !everywhere) return;
       const dt = last ? now - last : 0;
       last = now;
       if (!(dt > 0) || dt > 250) {
@@ -75,9 +84,15 @@ export function dprGuard(apply: (dpr: number) => void, desktop?: number, phone?:
         return;
       }
       avg = avg ? avg * 0.9 + dt * 0.1 : dt;
-      slow = avg > SLOW_FRAME_MS ? slow + dt : 0;
+      slow = avg > (on ? SLOW_FRAME_MS : DESKTOP_SLOW_MS) ? slow + dt : 0;
       if (slow < SLOW_HOLD_MS) return;
       avg = slow = 0;
+      if (!on) {
+        const at = Math.min(sceneDpr(desktop, phone), own);
+        const next = DESKTOP_DPR_STEPS.find((s) => s < at);
+        if (next) apply((own = next));
+        return;
+      }
       const was = sceneDpr(desktop, phone);
       rung = PHONE_DPR_STEPS.find((s) => s < rung) ?? rung;
       const next = sceneDpr(desktop, phone);

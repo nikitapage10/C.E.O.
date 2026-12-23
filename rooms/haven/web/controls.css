@@ -348,6 +348,20 @@
     animation: hv-out-of 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
+[data-room="haven"] .hv-scrim {
+  display: none;
+}
+@keyframes hv-scrim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hv-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
 @keyframes hv-out-of {
   from {
     opacity: 0;
@@ -733,16 +747,51 @@
     background: none;
     box-shadow: none;
   }
+  /* A sheet from the foot of the page: it scrolls inside itself, with its name and its close always in reach. */
+  [data-room="haven"] .hv-plinth:has(.hv-popAt) {
+    z-index: 5;
+  }
+  [data-room="haven"] .hv-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    background: rgba(5, 5, 8, 0.66);
+    animation: hv-scrim 0.25s ease;
+  }
   [data-room="haven"] .hv-popAt {
     position: fixed;
     inset: auto 8px calc(var(--ph-bot) + var(--hv-bar, 0px) + 12px);
     width: auto !important;
-    max-height: calc(100svh - var(--ph-top) - var(--ph-bot) - var(--hv-bar, 0px) - 24px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   [data-room="haven"] .hv-popAt > * {
-    max-height: none;
+    max-height: calc(100svh - var(--ph-top) - var(--ph-bot) - var(--hv-bar, 0px) - 64px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    animation: hv-sheet-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  [data-room="haven"] .hv-popAt .hv-th-top {
+    position: sticky;
+    /* The sheet's own padding, which a sticky box is held inside of. */
+    top: -16px;
+    z-index: 3;
+    margin: -16px -18px 0;
+    padding: 18px 18px 8px;
+    border-radius: inherit;
+    background: linear-gradient(180deg, #16141b 78%, transparent);
+    touch-action: none;
+  }
+  /* The grip. */
+  [data-room="haven"] .hv-popAt .hv-th-top::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.22);
   }
   [data-room="haven"] .hv-gauge.is-view {
     height: 60px;
@@ -831,7 +880,7 @@
   [data-room="haven"] :is(.hv-pic, .hv-lt, .hv-lt-fill, .hv-mRing .is-level) {
     transition: none;
   }
-  [data-room="haven"] :is(.hv-mRing, .hv-lt[data-sending] > i, .hv-popAt > *, .hv-lists-body) {
+  [data-room="haven"] :is(.hv-mRing, .hv-lt[data-sending] > i, .hv-popAt > *, .hv-lists-body, .hv-scrim) {
     animation: none !important;
   }
 }

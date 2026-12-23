@@ -155,7 +155,7 @@ export function ClimatePop({ d, onClose }: { d: DeviceReading; onClose: () => vo
   const said = useHome((s) => s.said);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    box.current?.focus();
+    box.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -324,7 +324,7 @@ export function ClimatePop({ d, onClose }: { d: DeviceReading; onClose: () => vo
             ? "Sending…"
             : mine
               ? "Keep adjusting: it sends once, three seconds after the last change."
-              : (said ?? `Drag the dial or tap − and +. Set points stay between ${THERMO_MIN_F} and ${THERMO_MAX_F} °F.`)}
+              : (said ?? `Drag the dial or tap − and +. It stays between ${THERMO_MIN_F} and ${THERMO_MAX_F}°.`)}
       </p>
     </div>
   );

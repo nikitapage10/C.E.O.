@@ -138,9 +138,11 @@ function style(tiles) {
 let glyphs = null;
 let ready = null;
 let lights = null;
+let dayOver = null;
 /** Once a visit: the lettering, and the address of the newest map of the world. */
 function start() {
   ml.setWorkerUrl(mapWorker);
+  ml.addProtocol("daylight", async ({ url }) => ({ data: dayOver(Number(url.split("//")[1])) }));
   ml.addProtocol("jost", async ({ url }) => {
     const [, font, range] = decodeURIComponent(url).match(/jost:\/\/(.+)\/(.+)/);
     if (range === "0-255") {
@@ -160,6 +162,67 @@ function start() {
     });
 }
 const load = () => (ready ||= start().catch((e) => ((ready = null), Promise.reject(e))));
+
+/** Pixels as a picture file. Safari adds specks to what a canvas is read into, so none is used for this. */
+export function png(rgba, size) {
+  const crc = (b) => {
+      let c = -1;
+      for (const x of b) {
+        c ^= x;
+        for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+      }
+      return ~c >>> 0;
+    },
+    n4 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255],
+    chunk = (name, body) => {
+      const b = Uint8Array.from([...[...name].map((c) => c.charCodeAt(0)), ...body]);
+      return [...n4(body.length), ...b, ...n4(crc(b))];
+    },
+    raw = [],
+    z = [0x78, 1];
+  for (let y = 0; y < size; y++) raw.push(0, ...rgba.subarray(y * size * 4, (y + 1) * size * 4));
+  for (let i = 0; i < raw.length; i += 65535) {
+    const part = raw.slice(i, i + 65535),
+      l = part.length;
+    z.push(i + l >= raw.length ? 1 : 0, l & 255, l >> 8, ~l & 255, (~l >> 8) & 255);
+    for (const x of part) z.push(x);
+  }
+  let a = 1,
+    b = 0;
+  for (const x of raw) {
+    a = (a + x) % 65521;
+    b = (b + a) % 65521;
+  }
+  z.push(...n4(((b << 16) | a) >>> 0));
+  return Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, ...chunk("IHDR", [...n4(size), ...n4(size), 8, 6, 0, 0, 0]), ...chunk("IDAT", z), ...chunk("IEND", [])]).buffer;
+}
+/** Day and night over the whole world: a thin warm light where the sun stands, the dark a little deeper where it doesn't. */
+const DAYS = 128;
+function paintDay(sun, when) {
+  const img = { data: new Uint8Array(DAYS * DAYS * 4) };
+  for (let y = 0; y < DAYS; y++) {
+    const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / DAYS))) / RAD;
+    for (let x = 0; x < DAYS; x++) {
+      const up = sun(when, lat, ((x + 0.5) / DAYS) * 360 - 180).alt / RAD,
+        k = Math.max(0, Math.min(1, (up + 9) / 18)),
+        s = k * k * (3 - 2 * k),
+        low = Math.exp(-(((up + 1) / 5) ** 2)),
+        i = (y * DAYS + x) * 4;
+      // warm where it is day, ember along the line between, dark where it is night
+      const day = 30 * Math.max(0, Math.sin(up * RAD)) + 4 * s + 34 * low,
+        night = 130 * (1 - s);
+      img.data[i] = s + low > 0.02 ? 255 : 0;
+      img.data[i + 1] = s + low > 0.02 ? 198 - 74 * low : 0;
+      img.data[i + 2] = s + low > 0.02 ? 112 - 74 * low : 0;
+      img.data[i + 3] = 0;
+      const a = (day + night) / 255;
+      // one see-through pixel standing for the light and the dark together
+      for (let c = 0; c < 3; c++) img.data[i + c] = a ? (img.data[i + c] * day) / (day + night) : 0;
+      img.data[i + 3] = a * 255;
+    }
+  }
+  return png(img.data, DAYS);
+}
 
 /** Seconds the wave of light takes, the view it opens on, and everything else the page can ask of the map: world.d.ts. */
 export async function createWorld(el, opts) {
@@ -244,6 +307,22 @@ export async function createWorld(el, opts) {
     shade();
   });
 
+  // the sun over the globe, seen from far out only
+  const LAT = 85.0511287;
+  let lit = "";
+  function daylight() {
+    if (map.getZoom() > 7) return;
+    const at = Math.floor((opts.when?.() || new Date()).getTime() / 300000),
+      url = `daylight://${at}`;
+    if (url === lit) return;
+    lit = url;
+    dayOver = (n) => paintDay(opts.sun, new Date(n * 300000));
+    if (map.getSource("sunlit")) return void map.getSource("sunlit").updateImage({ url });
+    map.addSource("sunlit", { type: "image", url, coordinates: [[-180, LAT], [180, LAT], [180, -LAT], [-180, -LAT]] });
+    map.addLayer({ id: "sunlit", type: "raster", source: "sunlit", maxzoom: 7, paint: { "raster-opacity": L(0, 1, 4, 0.7, 7, 0), "raster-fade-duration": 0 } }, "webglow");
+  }
+  map.on("zoomend", daylight);
+
   const flow = makeFlow(map, city, { small, on: (yes) => !gone && opts.onTraffic?.(yes) });
 
   /* the hour there: the sun over that place, not over his window */
@@ -272,8 +351,9 @@ export async function createWorld(el, opts) {
       flat = Math.sqrt(1 - rise * rise);
     city.light({ day: day * 0.3, dusk: dusk * 0.7, murk, white: sky.lies, sun: [Math.sin(az) * flat, rise, -Math.cos(az) * flat], noon: day, low: up > -5 ? dusk : dusk * 0.4 });
   }
-  const hourly = setInterval(shade, 60000);
+  const hourly = setInterval(() => (shade(), daylight()), 60000);
   shade();
+  daylight();
 
   /* pins */
   const pins = new Map();
@@ -479,7 +559,7 @@ export async function createWorld(el, opts) {
       shown = "";
       shade();
     },
-    shade,
+    shade: () => (shade(), daylight()),
     setTraffic: flow.set,
     setMe(p) {
       if (!p) {

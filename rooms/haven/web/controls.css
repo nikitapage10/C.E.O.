@@ -554,6 +554,80 @@
     opacity: 0.3;
   }
 }
+/* Edit, a lamp's look: its colors in one even row, the last one any color at all, then brightness and mood. */
+[data-room="haven"] .hv-lights .hv-lt-look {
+  gap: 12px;
+  margin: 6px 0;
+  padding: 12px;
+  border-radius: 14px;
+  animation: hv-scrim 0.2s ease;
+}
+[data-room="haven"] .hv-lights .hv-lt-sw {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 7px;
+}
+[data-room="haven"] .hv-lights .hv-lt-sw > * {
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+[data-room="haven"] .hv-lights .hv-lt-sw > *:is(:hover, :active):not(:disabled) {
+  transform: scale(1.1);
+}
+[data-room="haven"] .hv-lights .hv-lt-sw > :is([aria-pressed="true"], :focus-visible) {
+  outline: 2px solid var(--hv-ink);
+  outline-offset: 2px;
+}
+[data-room="haven"] .hv-lights .hv-lt-pick {
+  -webkit-appearance: none;
+  appearance: none;
+  background: conic-gradient(#ff4a4a, #ffd23a, #48ff6a, #3ad7ff, #5a62ff, #f04aff, #ff4a4a);
+}
+[data-room="haven"] .hv-lights .hv-lt-pick::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+[data-room="haven"] .hv-lights .hv-lt-pick::-webkit-color-swatch {
+  opacity: 0;
+}
+[data-room="haven"] .hv-lights .hv-lt-dim {
+  gap: 12px;
+  font-size: 13px;
+}
+[data-room="haven"] .hv-lights .hv-lt-dim input {
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+}
+[data-room="haven"] .hv-lights .hv-lt-mood {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 34px 0 14px;
+  border-radius: 999px;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--hv-mute) 50%) calc(100% - 20px) 55% / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--hv-mute) 50%) calc(100% - 15px) 55% / 5px 5px no-repeat,
+    rgba(255, 255, 255, 0.05);
+  color: var(--hv-ink);
+  cursor: pointer;
+}
+[data-room="haven"] .hv-lights .hv-lt-mood:focus-visible {
+  outline: 2px solid rgb(var(--hv-gold));
+  outline-offset: 2px;
+}
+[data-room="haven"] .hv-lt-mood option {
+  background: #16141b;
+}
 /* Movie night on its own line, the one-tap scenes side by side under it. */
 [data-room="haven"] .hv-lights .hv-lt-row {
   display: grid;
@@ -802,6 +876,36 @@
   /* The shade is behind the title only: the house below it is the page's picture. */
   [data-room="haven"] .hv-head::before {
     height: 230px;
+  }
+  /* Where to tap for a lamp's place: under the page's title, where he is looking. */
+  [data-room="haven"] .hv-hint.is-ask {
+    top: 92px;
+    bottom: auto;
+    left: 0;
+    padding: 9px 16px;
+    border: 1px solid rgba(var(--hv-gold), 0.5);
+    font-size: 15px;
+    color: rgb(var(--hv-gold));
+    white-space: normal;
+    transform: none;
+  }
+  /* The colors in two rows of four, each a thumb wide. */
+  [data-room="haven"] .hv-lights .hv-lt-sw {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  [data-room="haven"] .hv-lights .hv-lt-sw > * {
+    height: 44px;
+    aspect-ratio: auto;
+    border-radius: 14px;
+  }
+  [data-room="haven"] .hv-lights .hv-lt-dim input {
+    height: 44px;
+  }
+  /* 16px, or an iPhone zooms the page to it. */
+  [data-room="haven"] .hv-lights .hv-lt-mood {
+    min-height: 44px;
+    font-size: 16px;
   }
   /* Movie night and the one-tap scenes share a line. */
   [data-room="haven"] .hv-lights:not([data-edit]) .is-scenes {

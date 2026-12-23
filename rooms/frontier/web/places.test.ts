@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { facing, guessPlace, hourThere, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
+import { facing, guessPlace, hourThere, keptOf, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
 import { joined, readDays, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
@@ -55,6 +55,15 @@ describe("quests said twice", () => {
     const q = questsOf({ places, events, todos: [], ...ask });
     expect(q.map((x) => [x.n, x.guess?.place.id, x.a])).toEqual([["Pick up Alex at Sample Airport", "air", 14], ["The Sample Show", "hall", 19]]);
     expect(questsOf({ places, events: [ev("Drive to Sample Airport", "2026-12-24")], todos: [], ...ask })[0]!.n).toBe("Drive to Sample Airport");
+  });
+});
+
+describe("keeping a suggestion", () => {
+  it("counts what he had there on a day gone by as a visit, and nothing still ahead", () => {
+    const v = placesOf(ITEMS).find((p) => p.id === "v")!;
+    expect(keptOf(v, "2026-12-23")).toMatchObject({ been: [] });
+    expect(keptOf(v, "2027-01-06").been).toEqual(["2027-01-05"]);
+    expect(keptOf(v, "2027-01-06").from).toBeUndefined();
   });
 });
 

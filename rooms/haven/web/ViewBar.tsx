@@ -54,7 +54,7 @@ export function ViewBar({ away, exploring, ask, covered, onZoom, onReset, onBack
         </button>
       </div>
       {(ask || hint) && (
-        <p className="hv-hint" role={ask ? "status" : undefined}>
+        <p className={`hv-hint${ask ? " is-ask" : ""}`} role={ask ? "status" : undefined}>
           {ask ?? (exploring ? "Drag to turn, pinch to zoom, tap a room to go in" : "Drag to turn, scroll to zoom, tap a room to go in")}
         </p>
       )}

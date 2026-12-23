@@ -78,7 +78,7 @@ test("signed in: rooms and lamps, the scenes apart, Edit for a Govee colour, the
   await expect(sb).not.toContainText("Test Floor Lamp");
   // The lights Nikita doesn't use aren't listed (#1002); plain by default: no Colour, no Place, no groups until Edit.
   await expect(panel).not.toContainText("Christmas Tree");
-  await expect(panel.getByRole("button", { name: "Test Floor Lamp: colour and mood" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Test Floor Lamp: color and mood" })).toHaveCount(0);
   await expect(scenes).toContainText("All off");
   await expect(scenes).not.toContainText("Same-Model");
   await expect(panel).not.toContainText("Not on the map");
@@ -97,7 +97,7 @@ test("signed in: rooms and lamps, the scenes apart, Edit for a Govee colour, the
   // Edit: a Govee light's colour, and the groups listed with the scenes, never as lights.
   await panel.getByRole("button", { name: /^Edit the lights/ }).click();
   await expect(scenes).toContainText("Same-Model");
-  await panel.getByRole("button", { name: "Test Floor Lamp: colour and mood" }).click();
+  await panel.getByRole("button", { name: "Test Floor Lamp: color and mood" }).click();
   await panel.getByRole("button", { name: "Test Floor Lamp: Violet" }).click();
   await expect.poll(() => posts.length).toBe(4);
   expect(posts[3]).toEqual({ op: "look", id: "a0000000000e", rgb: "#8a5bff" });

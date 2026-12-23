@@ -42,7 +42,7 @@ const Back = ({ onClick }: { onClick: () => void }) => <button type="button" cla
 
 /* ── The four lists ── */
 
-export function PlacesPanel({ places, ready, today, me, onOpen, onKeep, onDrop }: { onKeep: (p: Place) => void; onDrop: (p: Place) => void; places: Place[]; ready: boolean; today: string; me: { lat: number; lng: number } | null; onOpen: (id: string) => void }) {
+export function PlacesPanel({ onKeepAll, places, ready, today, me, onOpen, onKeep, onDrop }: { onKeepAll: (list: Place[]) => void; onKeep: (p: Place) => void; onDrop: (p: Place) => void; places: Place[]; ready: boolean; today: string; me: { lat: number; lng: number } | null; onOpen: (id: string) => void }) {
   const [only, setOnly] = useState<Cat | "">("");
   if (!ready) return <p className="fr-quiet">Lighting the map…</p>;
   const real = places.filter((p) => !p.from && !p.trip), offered = offeredOf(places, today).filter((p) => !p.offer);
@@ -66,7 +66,7 @@ export function PlacesPanel({ places, ready, today, me, onOpen, onKeep, onDrop }
         </div>
       )}
       {list.map(row)}
-      {!only && offered.length > 0 && <><h3>Are these yours?</h3>{offered.map((p) => (
+      {!only && offered.length > 0 && <><h3>Are these yours?{offered.length > 2 && <button type="button" className="fr-every" onClick={() => onKeepAll(offered)}>Keep all {offered.length}</button>}</h3>{offered.map((p) => (
         <Offer
           key={p.id} color={colorOf(p)} name={p.n} onOpen={() => onOpen(p.id)} onKeep={() => onKeep(p)} onDrop={() => onDrop(p)}
           line={p.when ? `${p.when.n}, ${dayWord(p.when.d, today)}` : `Found in your ${p.from === "skippy" ? "chat with Skippy" : p.from}`}

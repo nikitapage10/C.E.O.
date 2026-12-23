@@ -62,6 +62,9 @@ export interface Weather {
   source: "National Weather Service" | "Open-Meteo";
   now: { temp: number | null; sky: string } | null;
   periods: WeatherPeriod[];
+  /** The week ahead, a line a day, and the next day's temperatures every three hours: for "over the next few days" and a chart of it. */
+  days?: { name: string; high: number | null; low: number | null; sky: string; rain: number | null }[];
+  hours?: { at: string; temp: number }[];
 }
 
 export interface WeatherDeps {
@@ -153,7 +156,31 @@ async function fromNws(d: WeatherDeps, spot: Spot): Promise<Weather | null> {
   // The hour that holds now (the list starts at the current hour; an older copy may lead with a past one).
   const hour = hours.map(o).find((h) => Date.parse(String(h.endTime)) > d.now);
   const now = hour ? { temp: num(hour.temperature), sky: str(hour.shortForecast, 60) } : null;
-  return { place: grid.city || spot.name, source: "National Weather Service", now, periods: periods.slice(0, 4) };
+  const days = daysOf(periods);
+  const ahead = hoursOf(hours, d.now);
+  return { place: grid.city || spot.name, source: "National Weather Service", now, periods: periods.slice(0, 4), ...(days.length > 2 && { days }), ...(ahead.length > 2 && { hours: ahead }) };
+}
+
+/** The periods as days: each daytime's high with the low of the night after it. */
+function daysOf(periods: WeatherPeriod[]): NonNullable<Weather["days"]> {
+  return periods.flatMap((p, i) => {
+    if (!p.daytime) return [];
+    const night = periods[i + 1];
+    return [{ name: p.name, high: p.temp, low: night && !night.daytime ? night.temp : null, sky: p.sky, rain: p.rain }];
+  });
+}
+
+/** Every third hour of the next day, from the hour that holds now. */
+function hoursOf(raw: unknown[], now: number): NonNullable<Weather["hours"]> {
+  return raw
+    .map(o)
+    .filter((h) => Date.parse(String(h.endTime)) > now)
+    .slice(0, 25)
+    .flatMap((h, i) => {
+      const temp = num(h.temperature);
+      const at = Date.parse(String(h.startTime));
+      return i % 3 || temp === null || !Number.isFinite(at) ? [] : [{ at: new Date(at).toLocaleString("en-US", { timeZone: HOME_TZ, weekday: "short", hour: "numeric" }), temp }];
+    });
 }
 
 /** WMO weather codes as words (Open-Meteo). */
@@ -228,6 +255,9 @@ export function weatherText(w: Weather | null, now: number): string {
     w.now ? `Right now: ${deg(w.now.temp)}${w.now.sky ? `, ${w.now.sky.toLowerCase()}` : ""}.` : "",
     ...w.periods.slice(0, 3).map(periodLine),
     "This is today's live forecast: answer from it with confidence in one or two short sentences (the high, the sky, and rain or snow when there is any), without doubting the date or naming the source unless asked.",
+    // Last, so they are the first to go when the text is capped: only a question about the hours or the days needs them.
+    w.hours ? `Hour by hour, only if he asks how it changes (degrees F): ${w.hours.map((h) => `${h.at} ${Math.round(h.temp)}`).join("; ")}.` : "",
+    w.days ? `Day by day, only if he asks about the days ahead (high/low in degrees F, sky, chance of rain or snow): ${w.days.map((x) => `${x.name} ${x.high ?? "?"}/${x.low ?? "?"} ${x.sky.toLowerCase()}${x.rain ? ` ${x.rain}%` : ""}`).join("; ")}.` : "",
   ]);
 }
 

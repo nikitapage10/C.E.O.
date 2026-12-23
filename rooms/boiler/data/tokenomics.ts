@@ -46,7 +46,7 @@ export async function readUsage(res: Response): Promise<UsageState> {
   return body && typeof body === "object" && Array.isArray(body.byFeature) ? { status: "ready", report: body } : { status: "error" };
 }
 
-export function useTokenomics(window: UsageWindow | UsageSpan, signedIn: boolean): UsageState {
+export function useTokenomics(window: UsageWindow | UsageSpan, signedIn: boolean, again = 0): UsageState {
   const [state, setState] = useState<UsageState>({ status: "loading" });
   useEffect(() => {
     if (!signedIn) {
@@ -64,8 +64,54 @@ export function useTokenomics(window: UsageWindow | UsageSpan, signedIn: boolean
     return () => {
       live = false;
     };
-  }, [window, signedIn]);
+  }, [window, signedIn, again]);
   return state;
+}
+
+/** Sends what he read on Claude's own usage page: the percent used, and the reset. */
+export async function sayClaudeWeek(used: number, resetsAt: number): Promise<boolean> {
+  const res = await fetch(USAGE_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ claudeWeek: { used, resetsAt } }) }).catch(() => null);
+  return res?.ok === true;
+}
+
+/** The next time it is this weekday (0 Sunday) and hour, on this device's clock. */
+export function nextAt(weekday: number, hour: number, now: number): number {
+  const d = new Date(now);
+  d.setHours(hour, 0, 0, 0);
+  d.setDate(d.getDate() + ((weekday - d.getDay() + 7) % 7));
+  if (d.getTime() <= now) d.setDate(d.getDate() + 7);
+  return d.getTime();
+}
+
+/** "today", "tomorrow" or "in 5 days". */
+export function inDays(at: number, now: number): string {
+  const n = Math.max(0, Math.ceil((at - now) / 86_400_000));
+  return n === 0 ? "today" : n === 1 ? "within a day" : `in ${n} days`;
+}
+
+export interface Left {
+  /** Percent left, 0 to 100. */
+  pct: number;
+  tone: "ok" | "warn" | "over";
+}
+export const leftOf = (pct: number): Left => ({ pct, tone: pct <= 0 ? "over" : pct <= 20 ? "warn" : "ok" });
+
+/** The Desk's own monthly budgets added up: what is left, and what that comes to a week until they start over. */
+export function budgetsLeft(r: UsageReport): { left: number; cap: number; perWeek: number; resetsAt: number; tight: UsageReport["caps"][number] | null } {
+  const cap = r.caps.reduce((s, c) => s + c.cap, 0);
+  const left = r.caps.reduce((s, c) => s + Math.max(0, c.cap - c.usd), 0);
+  const d = new Date(r.now);
+  const resetsAt = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+  const share = (c: UsageReport["caps"][number]) => (c.cap ? c.usd / c.cap : 0);
+  return { left, cap, resetsAt, perWeek: left / Math.max(1, (resetsAt - r.now) / (7 * 86_400_000)), tight: r.caps.length ? r.caps.reduce((a, b) => (share(b) > share(a) ? b : a)) : null };
+}
+
+/** Whether ElevenLabs' credits last to their reset at the last week's pace, in a sentence. */
+export function lasts(left: number, perDay: number, resetAt: string | null, now: number): string {
+  if (perDay <= 0) return "None used in the last week.";
+  const out = now + (left / perDay) * 86_400_000;
+  if (resetAt && out >= Date.parse(resetAt)) return "At last week's pace, that lasts until the reset.";
+  return `At last week's pace, it runs out around ${shortDay(new Date(Math.min(out, now + 400 * 86_400_000)).toISOString().slice(0, 10))}.`;
 }
 
 /* ── words and figures ── */

@@ -22,6 +22,7 @@ import type { ElevenCredits } from "../_skippy/voice.js";
 import { readEleven, type ElevenKept } from "./eleven.js";
 import type { UsageLine } from "./meter.js";
 import { priceCall, type Tokens } from "./prices.js";
+import { readWeek, type WeekKept } from "./week.js";
 
 export const OUTSIDE_PATH = "desk/usage/outside.json";
 export const STUDIO_FEATURE = "studio.images";
@@ -70,6 +71,8 @@ export interface OutsideRead {
   studio: { at: number; calls: number; uncounted: number } | null;
   claude: OutsideKept["claude"];
   eleven: ElevenKept | null;
+  /** What he last typed about Claude's week (./week.ts). */
+  week?: WeekKept | null;
 }
 
 const NONE: OutsideKept = { studio: null, claude: null };
@@ -176,13 +179,14 @@ export function studioLines(rows: readonly StudioDay[]): UsageLine[] {
 }
 
 export async function readOutside(blob: BlobBackend): Promise<OutsideRead> {
-  const [kept, eleven] = await Promise.all([readJson<OutsideKept>(blob, OUTSIDE_PATH, NONE), readEleven(blob).catch(() => null)]);
+  const [kept, eleven, week] = await Promise.all([readJson<OutsideKept>(blob, OUTSIDE_PATH, NONE), readEleven(blob).catch(() => null), readWeek(blob).catch(() => null)]);
   const rows = kept.studio?.rows ?? [];
   return {
     studioLines: studioLines(rows),
     studio: kept.studio ? { at: kept.studio.at, calls: rows.reduce((s, r) => s + r.calls, 0), uncounted: rows.reduce((s, r) => s + r.uncounted, 0) } : null,
     claude: kept.claude ?? null,
     eleven,
+    week,
   };
 }
 
@@ -255,11 +259,13 @@ export interface ElevenReport {
   /** Credits spent this month and over the window. */
   month: number;
   total: number;
+  /** Credits a day over the last seven whole days, for how long the rest will last. */
+  perDay: number;
   byProduct: { product: string; credits: number }[];
   byDay: { day: string; credits: number }[];
 }
 
-export function elevenReport(kept: ElevenKept | null, days: readonly string[], month: readonly string[]): ElevenReport | null {
+export function elevenReport(kept: ElevenKept | null, days: readonly string[], month: readonly string[], lastWeek: readonly string[]): ElevenReport | null {
   if (!kept) return null;
   const dayTotal = (day: string) => Math.round(Object.values(kept.days[day] ?? {}).reduce((s, n) => s + n, 0));
   const products = new Map<string, number>();
@@ -272,6 +278,7 @@ export function elevenReport(kept: ElevenKept | null, days: readonly string[], m
     pulledAt: kept.pulledAt,
     plan: kept.plan,
     month: month.reduce((s, d) => s + dayTotal(d), 0),
+    perDay: Math.round(lastWeek.reduce((s, d) => s + dayTotal(d), 0) / Math.max(1, lastWeek.length)),
     total: byDay.reduce((s, d) => s + d.credits, 0),
     byProduct: [...products].map(([product, n]) => ({ product, credits: Math.round(n) })).sort((a, b) => b.credits - a.credits),
     byDay,

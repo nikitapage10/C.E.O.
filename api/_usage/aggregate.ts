@@ -11,6 +11,7 @@ import type { Truth, TruthProvider } from "./admin.js";
 import type { UsageLine } from "./meter.js";
 import { claudeReport, elevenReport, type ClaudeReport, type ElevenReport, type OutsideRead } from "./outside.js";
 import type { Provider } from "./prices.js";
+import { claudeWeek, type ClaudeWeek } from "./week.js";
 
 export const PROVIDERS: readonly Provider[] = ["anthropic", "google", "openai"];
 
@@ -94,6 +95,8 @@ export interface UsageReport {
   truth: TruthRow[];
   /** Claude on Nikita's plan (the project's threads), at list-price value: never part of the dollars above. */
   claude: ClaudeReport | null;
+  /** What is left of the plan's week: typed by Nikita, then estimated (./week.ts). */
+  claudeWeek: ClaudeWeek | null;
   /** ElevenLabs, in the plan's credits: never part of the dollars above. */
   eleven: ElevenReport | null;
   /** When the Studio's own image calls were last sent in, and how many of them came with no token count. */
@@ -410,7 +413,8 @@ export function buildReport(ledger: readonly UsageLine[], truth: Truth, opts: { 
     flags: wasteFlags(window.filter((l) => l.calls === undefined)),
     truth: truthRows(window, days, truth, env),
     claude: outside ? claudeReport(outside.claude, days) : null,
-    eleven: outside ? elevenReport(outside.eleven, days, monthDays(now)) : null,
+    eleven: outside ? elevenReport(outside.eleven, days, monthDays(now), windowDays(now - 86_400_000, 7)) : null,
+    claudeWeek: outside ? claudeWeek(outside.week ?? null, outside.claude, now) : null,
     studio: outside?.studio ?? null,
   };
 }

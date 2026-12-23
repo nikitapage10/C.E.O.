@@ -60,13 +60,14 @@ import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { readJson, updateJson } from "../_haven/json.js";
 import { roomKeyOf, STUDIO_DESK_PATH } from "../_site/roomkeys.js";
-import { waitUntil } from "../_waitUntil.js";
+import { collectWaitUntil, waitUntil } from "../_waitUntil.js";
 import { HomeVault, homeKey } from "../_haven/devices/vault.js";
 import { havenClientFrom } from "../_haven/google/oauth.js";
-import { isMediaUrl, PLATFORMS, publishDraft, SLIDES_MAX, SLIDES_MIN, type Platform, type ZernioDeps } from "./social.js";
+import { isMediaUrl, PLATFORMS, SLIDES_MAX, SLIDES_MIN, type Platform, type ZernioDeps } from "./social.js";
 import { SHOW_CHANNEL as SHOW_CHANNEL_ID, setShortCover, uploadShort, type Privacy, type VideoSource, type YoutubeDeps } from "./youtube.js";
 import { isMediaName, STUDIO_KIT_PATH } from "./kit.js";
 import { isSiteHost } from "../_site/hosts.js";
+import { guardedPublish, runSlots, type Slot, type SlotYoutube } from "./slots.js";
 import { readSocial, type Social } from "./stats.js";
 import { isWritersAction, readWriters, scriptsForThread, writersPost, writersPut } from "./script.js";
 import { isMixAction, mixesForThread, mixPost, mixPut, readMixes } from "./mix.js";
@@ -530,7 +531,7 @@ export async function deskPost(request: Request, deps: StudioDeskDeps): Promise<
     const post = e?.stages.post;
     if (!e || !post?.draft || post.status !== "ready") return reply({ error: "not-ready" }, 409);
     if (!deps.zernio.key) return reply({ error: "not-set-up" }, 503);
-    const got = await publishDraft(deps.zernio, post.draft);
+    const got = await guardedPublish(deps.zernio, blob, post.draft, undefined, e.id);
     if (!got.ok) return reply({ error: got.error }, got.status);
     const ep = e.id;
     await change(blob, (cur) => ({ ...cur, episodes: cur.episodes.map((x) => (x.id === ep && x.stages.post ? { ...x, stages: { ...x.stages, post: { ...x.stages.post, status: "approved", at: now } } } : x)), approvals: [...cur.approvals, { at: now, episode: ep, stage: "post" as Stage }].slice(-200) }));
@@ -547,7 +548,7 @@ export async function deskPost(request: Request, deps: StudioDeskDeps): Promise<
     // At its slot while that's still ahead (and within Zernio's 30 days), else a minute out.
     const slot = c.slot ? Date.parse(c.slot) : NaN;
     const at = Number.isFinite(slot) && slot > now + 2 * 60_000 && slot < now + 29 * 86_400_000 ? c.slot : undefined;
-    const got = await publishDraft(deps.zernio, c.draft, at);
+    const got = await guardedPublish(deps.zernio, blob, c.draft, at, c.id);
     if (!got.ok) return reply({ error: got.error }, got.status);
     const id = c.id;
     await change(blob, (cur) => ({ ...cur, carousels: cur.carousels.map((x) => (x.id === id ? { ...x, scheduledFor: got.at, at: now } : x)) }));
@@ -752,6 +753,37 @@ export function shortJob(e: Episode): { video: string; cover?: string; title: st
   if (!post || (post.status !== "ready" && post.status !== "approved" && post.status !== "done") || !video) return null;
   const caption = post.captions?.[0] ?? e.title;
   return { video, ...(post.cover ? { cover: post.cover } : {}), title: e.title, description: caption };
+}
+
+/**
+ * The backup poster's YouTube leg (./slots.ts): the chapter's Desk state as its own thread would leave it, then the same
+ * once-per-episode upload. "wait" while another upload of it is going up.
+ */
+export async function slotYoutube(deps: StudioDeskDeps, slot: Slot & { youtube: SlotYoutube }, coverUrl: string, origin: string): Promise<"done" | "wait" | "failed"> {
+  if (!deps.blob || !slot.video) return "failed";
+  const y = slot.youtube;
+  const media = `${origin}${STUDIO_KIT_PATH}?m=${encodeURIComponent(slot.video)}`;
+  const up = [...(await readState(deps.blob)).youtube].reverse().find((x) => x.episode === slot.id);
+  if (up?.state === "up") return "done";
+  const post: StageState = { status: "done", text: `Posted by the backup timer (no session was awake). Zernio post ${slot.postId ?? "?"}.`, media, cover: coverUrl, captions: [y.description], ...(slot.postId ? { draft: slot.postId } : {}), at: deps.zernio.now };
+  await change(deps.blob, (st) => {
+    const old = st.episodes.find((x) => x.id === slot.id);
+    const e: Episode = { ...(old ?? { id: slot.id, n: y.n, stages: {} }), title: y.title, stages: { ...old?.stages, post } };
+    return { ...st, episodes: [...st.episodes.filter((x) => x.id !== slot.id), e].sort((a, b) => a.n - b.n).slice(-60) };
+  });
+  const { result, pending } = await collectWaitUntil(() => startYoutube(deps, deps.blob!, slot.id, deps.zernio.now));
+  if (result.status !== 202) return (result.body as { error?: string }).error === "youtube-already" ? "wait" : "failed";
+  await Promise.allSettled(pending);
+  const last = [...(await readState(deps.blob)).youtube].reverse().find((x) => x.episode === slot.id);
+  return last?.state === "up" ? "done" : "failed";
+}
+
+/** The backup poster's beat (azure/src/index.ts): what it did, one short line each. */
+export async function runPostBackup(): Promise<string[]> {
+  const deps = liveDeps();
+  if (!deps.blob || !deps.zernio.key) return [];
+  const origin = deps.env.SITE_ORIGIN?.trim() || "https://ceo.nikita.page";
+  return runSlots({ zernio: deps.zernio, blob: deps.blob, now: Date.now, youtube: (slot, cover) => slotYoutube(liveDeps(), slot, cover, origin) });
 }
 
 function liveDeps(): StudioDeskDeps {

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { modelUrl } from "../../../apps/world/src/modelUrl.ts";
-import { MyshkaRig } from "../../../apps/world/src/pets/myshkaPose.ts";
+import { MYSHKA_BONES, MyshkaRig } from "../../../apps/world/src/pets/myshkaPose.ts";
 import type { CatPose } from "./catBrain.ts";
 
 /*
@@ -18,6 +18,8 @@ export interface HouseCat {
   group: THREE.Group;
   /** Poses him from the brain's answer: x, y in plan units through `place`, his gait from his speed. */
   update(p: CatPose, t: number, dt: number, place: (x: number, y: number) => [number, number], unit: number): void;
+  /** Looking up, and a front paw raised to bat at something: both 0 to 1. */
+  look(up: number, paw: number): void;
   dispose(): void;
 }
 
@@ -46,6 +48,10 @@ export async function loadHouseCat(): Promise<HouseCat> {
       group.rotation.y = p.heading;
       // The rig wants his speed in his own model's units a second.
       rig.update(p.mode, t, dt, p.speed / unit / scale);
+    },
+    look(up, paw) {
+      const B = MYSHKA_BONES;
+      rig.extra = up || paw ? new Map([[B.neck1, [-0.34 * up, 0, 0]], [B.head, [-0.5 * up, 0, 0]], [B.foreR[0], [-2.2 * paw, 0, 0]], [B.foreR[2], [-0.3 * paw, 0, 0]]]) : null;
     },
     dispose() {
       rig.dispose();

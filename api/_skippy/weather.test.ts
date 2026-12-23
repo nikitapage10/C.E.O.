@@ -92,6 +92,25 @@ describe("the weather near home (#1069)", () => {
     expect(isEmptyLookup(NO_WEATHER)).toBe(true);
   });
 
+  it("carries the hours and the week ahead, for how it changes", () => {
+    const w: Weather = { place: "Testville", source: "National Weather Service", now: null, periods: [], hours: [{ at: "Thu, 10 AM", temp: 52 }, { at: "Thu, 1 PM", temp: 61.4 }], days: [{ name: "Friday", high: 61, low: 33, sky: "Snow Showers", rain: 30 }, { name: "Saturday", high: 58, low: null, sky: "Sunny", rain: 0 }] };
+    const text = weatherText(w, NOW);
+    expect(text).toContain("Thu, 10 AM 52; Thu, 1 PM 61.");
+    expect(text).toContain("Friday 61/33 snow showers 30%; Saturday 58/? sunny.");
+  });
+
+  it("reads a week from the Weather Service", async () => {
+    const week = ["Thursday", "Friday", "Saturday"].flatMap((d, i) => [period(d, 60 + i, true, "Sunny", 0, ""), period(`${d} Night`, 30 + i, false, "Clear", 0, "")]);
+    const f = (async (u: string) =>
+      new Response(JSON.stringify(String(u).includes("/points/") ? point : String(u).endsWith("/hourly") ? { properties: { periods: Array.from({ length: 48 }, (_, i) => ({ startTime: new Date(NOW + i * 3_600_000).toISOString(), endTime: new Date(NOW + (i + 1) * 3_600_000).toISOString(), temperature: 40 + i })) } } : String(u).startsWith(GEO_BASE) ? { results: [] } : { properties: { periods: week } }))) as unknown as typeof fetch;
+    const w = (await homeWeather({ fetch: f, zip: async () => "", now: NOW }))!;
+    expect(w.days).toHaveLength(3);
+    expect(w.days![1]).toMatchObject({ name: "Friday", high: 61, low: 31 });
+    expect(w.hours).toHaveLength(9);
+    expect(w.hours![1]).toMatchObject({ temp: 43 });
+    expect(w.hours![1]!.at).toMatch(/Thu.*1.*PM/);
+  });
+
   it("reads a period defensively", () => {
     expect(nwsPeriod({})).toBeNull();
     expect(nwsPeriod({ name: "Tonight", temperature: "cold" })).toEqual({ name: "Tonight", temp: null, daytime: false, sky: "", rain: null, wind: "", detail: "" });

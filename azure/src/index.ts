@@ -21,6 +21,7 @@ import * as foundryfeed from "../../api/foundry-feed.js";
 import * as foundryimage from "../../api/foundry-image.js";
 import * as foundryshot from "../../api/foundry-shot.js";
 import * as foundryusage from "../../api/foundry-usage.js";
+import { foundryLineRoute } from "../../api/_foundry/line.js";
 import * as foundry from "../../api/foundry.js";
 import * as exchangemarkets from "../../api/_exchange/route.js";
 import * as exchangepositions from "../../api/_exchange/positions.js";
@@ -216,6 +217,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // AI usage from outside the Function App (#1359, api/_usage/feed.ts): the feed key posts counts, nothing reads back.
   ["usage-feed", usageFeedRoute],
   ["foundry-usage", foundryusage],
+  // The threads on the Foundry's belt (#1372, api/_foundry/line.ts): their steps, models and usage, passkey session only.
+  ["foundry-line", foundryLineRoute],
   ["foundry", foundry],
   // The subminds' room events (#281, docs/SKIPPY.md "Room keys"): POST with the feed key only; GET full for a Desk
   // session or the read key, scrubbed titles for the Lattice. Azure only: both keys live only in this Key Vault.

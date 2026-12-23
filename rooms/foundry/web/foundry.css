@@ -1,626 +1,976 @@
 /*
- * The Foundry on the flow kit (#432): Today's frame (flow.css) with the Builder's forge orange as --fl-accent. Only
- * what the Foundry adds is here: the Deep Furnace's stage (#813: the 3D shaft's overlay, its tags, zone labels and
- * cards), the bench's cards, the crew and the side column. Everything is scoped to .fo, so
- * the Desk's shell (desk.css) and the other pages are untouched; the older Foundry pieces still on this page (the
- * Changelog, the job list, the Usage tables, Suggest) keep their classes and take the kit's type from here.
+ * The Foundry (#1372): the hall is the page, one full screen under the Desk's bar. The words stand on it with no boxes:
+ * a title, one figure, names on leader lines, and one strip at the foot. An open job or panel comes in from the right,
+ * dark enough to read over the hall. On a phone the hall is above and the words are under the thumb.
  */
-
-.desk .fo{
-  --fo-ok:var(--wv-ok);--fo-bad:var(--wv-bad);--fo-run:var(--wv-run);--fo-hot:var(--wv-hot)
+.desk [data-room="foundry"] {
+  --fh-ink: #fbf4e8;
+  --fh-soft: #d8cfbf;
+  --fh-mut: #b3ab9e;
+  --fh-line: rgb(255 232 200 / 0.17);
+  --fh-hot: #f0a468;
+  --fh-gold: #ffd27a;
+  --fh-ok: #9fd58f;
+  --fh-deep: 5 7 12;
+  --fh-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --fh-serif: "Bodoni Moda Variable", "Bodoni Moda", Didot, "Bodoni 72", serif;
+}
+.desk .wv-page.fh-page,
+.desk .desk__main > .wv-page.fh-page,
+.desk .desk__main > div > .wv-page.fh-page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.desk .fh-hall {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  height: max(540px, calc(100svh - 64px));
+  background: rgb(var(--fh-deep));
+  color: var(--fh-ink);
+  font: 400 16px/1.42 var(--ink-sans);
+}
+.desk .fh-hall :is(button, a) {
+  color: inherit;
+  font: inherit;
+}
+.desk .fh-hall button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.desk .fh-hall :focus-visible {
+  outline: 2px solid var(--fh-gold);
+  outline-offset: 3px;
+}
+.desk .fh-hall :is(h1, h2, h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .fh-cv {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+.desk .fh-hall[data-gl="on"] .fh-cv {
+  opacity: 1;
+}
+.desk .fh-hall::before,
+.desk .fh-hall::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.desk .fh-hall::before {
+  top: 0;
+  height: 220px;
+  background: radial-gradient(58% 100% at 0 0, rgb(var(--fh-deep) / 0.94), rgb(var(--fh-deep) / 0.66) 45%, transparent), radial-gradient(38% 100% at 100% 0, rgb(var(--fh-deep) / 0.92), rgb(var(--fh-deep) / 0.62) 45%, transparent);
+}
+.desk .fh-hall::after {
+  bottom: 0;
+  height: 170px;
+  background: linear-gradient(transparent, rgb(var(--fh-deep) / 0.92) 66%);
 }
 
-/* ---------- the stage: the Deep Furnace (#813) ---------- */
-.desk .fo{--fo-gold:#e3c98d;--fo-brass:#c9a85c;--fo-gl:rgba(201,168,92,.3);--fo-panel:rgba(9,9,11,.86)}
-/* The whole screen under the bar (#922): no cap on a tall one. */
-.desk .fo-hall{position:relative;isolation:isolate;overflow:clip;height:max(640px,calc(100svh - 64px));background:#060608;color:var(--wv-ink)}
-.desk .fo-host{position:absolute;inset:0;z-index:0}
-.desk .fo-gl{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 1s ease;touch-action:pan-y}
-.desk .fo-hall[data-gl=on] .fo-gl{opacity:1}
-.desk .fo-vig{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(6,6,8,.7) 0,rgba(6,6,8,0) 170px),linear-gradient(0deg,rgba(6,6,8,.55) 0,rgba(6,6,8,0) 70px)}
-/* The flat shaft: the furnace before the 3D, or without WebGL. */
-.desk .fo-flat{position:absolute;inset:0;z-index:0;transition:opacity 1s ease;background:radial-gradient(40% 26% at 50% 88%,rgba(255,122,42,.5),rgba(255,122,42,0) 70%),radial-gradient(30% 22% at 50% 8%,rgba(255,240,208,.18),transparent 70%),repeating-linear-gradient(90deg,rgba(201,168,92,.05) 0 1px,transparent 1px 48px),#060608}
-.desk .fo-flat-shaft{position:absolute;left:50%;top:6%;bottom:16%;width:min(46%,420px);transform:translateX(-50%);border-left:1px solid var(--fo-gl);border-right:1px solid var(--fo-gl);background:repeating-linear-gradient(0deg,transparent 0 46px,rgba(201,168,92,.24) 46px 48px)}
-.desk .fo-flat-melt{position:absolute;left:50%;bottom:10%;width:min(36%,320px);height:60px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,#fff1c8,#ff8a3d 55%,rgba(255,106,26,0));filter:blur(2px)}
-.desk .fo-hall[data-gl=on] .fo-flat{opacity:0}
-
-/* The head: where the forge stands, and what needs Nikita. */
-.desk .fo-head{position:absolute;z-index:3;left:clamp(16px,3vw,44px);right:clamp(16px,3vw,44px);top:clamp(18px,3vh,34px);pointer-events:none}
-.desk .fo-head>*{pointer-events:auto;max-width:min(540px,40%)}
-.desk .fo-eyb{display:flex;align-items:center;gap:10px;margin:0;font-size:11.5px;font-weight:500;letter-spacing:.24em;text-transform:uppercase;color:var(--fo-gold)}
-.desk .fo-eyb i{width:28px;height:1px;background:var(--fo-brass);opacity:.6}
-.desk .fo-h1.desk__title{margin:8px 0 0;font-family:var(--fl-disp);font-weight:500;font-size:clamp(34px,3.4vw,54px);line-height:1;letter-spacing:-.02em;color:var(--wv-ink);text-wrap:balance}
-.desk .fo-h1 em{font-style:italic;font-weight:400;color:var(--fl-hi);text-shadow:0 0 36px rgba(var(--fl-accent),.35)}
-.desk .fo-say{margin:10px 0 0;max-width:42ch;font-size:15px;line-height:1.5;color:var(--wv-soft);text-wrap:pretty;text-shadow:0 1px 10px #000}
-.desk .fo-needs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.desk .fo-chip-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:16px;border:1px solid var(--fo-gl);background:var(--fo-panel);color:var(--wv-soft);font:inherit;font-size:13px;text-decoration:none;cursor:pointer;backdrop-filter:blur(6px);transition:border-color .2s,color .2s}
-.desk .fo-chip-b b{font-weight:600;color:var(--wv-ink)}
-.desk .fo-chip-b[data-tone=hot]{border-color:rgba(var(--fl-accent),.55)}
-.desk .fo-chip-b[data-tone=hot] b{color:var(--fl-hi)}
-.desk .fo-chip-b[data-tone=bad]{border-color:rgba(255,90,67,.6)}
-.desk .fo-chip-b[data-tone=bad] b{color:var(--fo-bad)}
-.desk .fo-chip-b.is-sug{color:var(--fo-gold)}
-.desk .fo-chip-b svg{width:13px;height:13px}
-.desk .fo-chip-b:hover,.desk .fo-chip-b:focus-visible{border-color:var(--fo-gold);color:var(--wv-ink);outline:none}
-
-/* Five numbers, top right. */
-.desk .fo-head>.fo-stats{position:absolute;right:0;top:4px;display:flex;gap:0;margin:0;max-width:none}
-.desk .fo-stats>div{display:grid;gap:4px;padding:0 16px;border-left:1px solid var(--fo-gl);text-align:right}
-.desk .fo-stats>div:first-child{border-left:0}
-.desk .fo-stats dt{font-size:10px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--wv-faint);white-space:nowrap}
-.desk .fo-stats dd{margin:0;font-family:var(--fl-disp);font-size:30px;font-weight:500;line-height:1;color:var(--wv-ink);font-variant-numeric:lining-nums tabular-nums}
-.desk .fo-stats dd small{font-size:.5em;color:var(--wv-faint)}
-.desk .fo-stats .is-hot dd{color:var(--fl-hi);text-shadow:0 0 22px rgba(var(--fl-accent),.4)}
-.desk .fo-stats [data-tone=pass] dd{color:var(--fo-ok)}
-.desk .fo-stats [data-tone=fail] dd{color:var(--fo-bad)}
-.desk .fo-stats [data-tone=running] dd{color:var(--fo-run)}
-
-/* Zone and coil labels hung off the shaft's rings. */
-.desk .fo-zones{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s}
-.desk .fo-hall[data-gl=on] .fo-zones{opacity:1}
-.desk .fo-zone,.desk .fo-coil-l{position:absolute;left:var(--gx,-200px);top:var(--gy,-200px);white-space:nowrap}
-.desk .fo-zone{transform:translate(-100%,-50%);padding-right:10px;font-size:10.5px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;color:var(--fo-gold);text-shadow:0 1px 8px #000}
-.desk .fo-zone::after{content:"";position:absolute;right:-26px;top:50%;width:22px;height:1px;background:var(--fo-brass);opacity:.55}
-/* Stepped over to the shaft's right where the left would clip it, or (a phone) set on its ring inside the shaft (#932). */
-.desk .fo-zone[data-side=r]{transform:translate(0,-50%);padding:0 0 0 10px}
-.desk .fo-zone[data-side=r]::after{right:auto;left:-26px}
-.desk .fo-zone[data-side=in]{transform:translate(-50%,-50%);padding:2px 8px;border:1px solid rgba(201,168,92,.3);background:rgba(8,7,6,.78)}
-.desk .fo-zone[data-side=in]::after{display:none}
-.desk .fo-coil-l{transform:translate(calc(-100% - 8px),-50%);font-family:"Geist Mono Variable",ui-monospace,monospace;font-size:10.5px;letter-spacing:.06em;color:rgba(227,201,141,.72);text-shadow:0 1px 6px #000}
-.desk .is-away{visibility:hidden}
-
-/* The tags: one per slot, riding its ingot; Rivet's, Rocky's, the cart's and the hatch's. Brass-cornered plates in
-   the Lattice's gold, the hand's paint in a small sigil diamond. */
-.desk .fo-tags{list-style:none;margin:0;padding:0}
-.desk .fo-tag{position:absolute;z-index:4;left:var(--fx);top:var(--fy);transform:translate(-50%,-100%);display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:7px;row-gap:1px;padding:5px 10px 6px;border:1px solid rgba(201,168,92,.3);border-radius:2px;background:linear-gradient(180deg,rgba(22,18,12,.95),rgba(9,8,7,.95));color:var(--wv-ink);font:inherit;text-align:left;cursor:pointer;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:border-color .2s,background .2s,transform .2s,opacity .2s}
-/* Brass corners. */
-.desk .fo-tag::before{content:"";position:absolute;inset:-3px;pointer-events:none;background:linear-gradient(var(--fo-brass),var(--fo-brass)) 0 0/8px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 0/1px 8px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 0/8px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 0/1px 8px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 100%/8px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 100%/1px 8px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 100%/8px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 100%/1px 8px;background-repeat:no-repeat;opacity:.8}
-.desk .fo-hall[data-gl=on] .fo-tag{left:var(--gx,var(--fx));top:var(--gy,var(--fy));transform:translate(-50%,calc(-100% - 12px))}
-/* The tether down to its ingot. */
-.desk .fo-hall[data-gl=on] .fo-tag::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:12px;background:linear-gradient(var(--fo-brass),rgba(201,168,92,0))}
-.desk .fo-tag b{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--c,var(--fo-gold))}
-.desk .fo-tag-n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--wv-mute)}
-.desk .fo-tag small{grid-column:1/-1;font-size:11.5px;color:var(--wv-mute)}
-.desk .fo-tag-s.is-run{color:var(--fo-run)!important}
-.desk .fo-tag-s.is-ok{color:var(--fo-ok)!important}
-.desk .fo-tag-s.is-bad{color:var(--fo-bad)!important}
-.desk .fo-tag-s.is-hot{color:var(--fl-hi)!important}
-/* A job's card: who and which issue, what it builds in a line or two, and where it stands. */
-.desk .fo-tag.fo-job{grid-template-columns:minmax(0,1fr);row-gap:3px;width:max-content;max-width:212px;padding:7px 12px 8px;white-space:normal}
-.desk .fo-job-k{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.desk .fo-job-k i{width:7px;height:7px;flex:none;transform:rotate(45deg);background:var(--c,var(--fo-gold));box-shadow:0 0 8px var(--c,var(--fo-gold))}
-.desk .fo-job-k .fo-tag-n{margin-left:auto;padding-left:6px}
-.desk .fo-job-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--fl-disp);font-size:15.5px;font-weight:500;line-height:1.15;color:var(--wv-ink);text-wrap:balance}
-.desk .fo-job small{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
-.desk .fo-tag[data-stage=red],.desk .fo-tag[data-stage=stuck]{border-color:rgba(255,90,67,.6);background:linear-gradient(180deg,rgba(48,10,7,.95),rgba(22,6,5,.95))}
-.desk .fo-tag[data-stage=ready]{border-color:rgba(232,199,122,.7);box-shadow:0 0 22px rgba(232,199,122,.18),0 6px 18px rgba(0,0,0,.45)}
-.desk .fo-tag.is-free{opacity:.7;padding:4px 9px 5px;border-style:dashed}
-.desk .fo-tag.is-free::before{opacity:.35}
-.desk .fo-tag.is-free small{font-size:11px}
-.desk .fo-tag.is-zone b{color:var(--fo-gold)}
-.desk .fo-tag.is-ship[data-tone=pass] b{color:#fff0c8}
-.desk .fo-tag.is-ship[data-tone=fail]{border-color:rgba(255,90,67,.6)}
-.desk .fo-tag:hover,.desk .fo-tag:focus-visible,.desk .fo-tag.is-lit{border-color:var(--fo-gold);background:linear-gradient(180deg,rgba(32,25,14,.98),rgba(12,10,8,.98));opacity:1;outline:none;z-index:5}
-.desk .fo-more.is-lit{border-color:var(--fo-gold)}
-
-/* The card: what a tag opens. */
-/* Solid, and beside the shaft (FurnaceStage places it), so nothing shows through it (#922). */
-.desk .fo-pop{position:absolute;z-index:6;left:var(--cx,auto);top:var(--cy,auto);right:auto;width:min(360px,calc(100% - 32px));max-height:calc(100% - 112px);overflow:auto;padding:16px 18px 18px;border:1px solid rgba(201,168,92,.4);border-top:2px solid var(--fo-gold);border-radius:3px;background:linear-gradient(180deg,#15110c,#0a0909);box-shadow:0 18px 50px rgba(0,0,0,.7),0 0 0 1px rgba(0,0,0,.5);animation:fo-in .2s var(--fl-ease) both}
-.desk .fo-pop:not(.is-pinned){pointer-events:none}
-.desk .fo-pop-x{position:absolute;right:8px;top:6px;width:30px;height:30px;border:0;background:none;color:var(--wv-mute);font-size:22px;line-height:1;cursor:pointer}
-.desk .fo-pop-x:hover{color:var(--wv-ink)}
-.desk .fo-pop-b{display:grid;gap:11px}
-.desk .fo-pop-k{display:flex;align-items:center;gap:9px;margin:0;padding-right:24px;font-size:12px;color:var(--wv-mute)}
-.desk .fo-pop-k img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1.5px solid var(--c,var(--fo-brass))}
-.desk .fo-pop-k b{font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--c,var(--fo-gold))}
-.desk .fo-pop-h{margin:0;font-family:var(--fl-disp);font-weight:500;font-size:22px;line-height:1.12;color:var(--wv-ink);text-wrap:balance}
-.desk .fo-pop-h a{color:inherit;text-decoration:none}
-.desk .fo-pop-h a:hover{color:var(--fl-hi)}
-.desk .fo-pop-n{margin-left:8px;font-family:var(--fl-text);font-size:13px;color:var(--wv-faint)}
-.desk .fo-pop-p{margin:0;font-size:13.5px;line-height:1.5;color:var(--wv-soft)}
-.desk .fo-pop-bad{margin:0;padding:8px 10px;border-left:2px solid var(--fo-bad);background:rgba(255,59,42,.08);font-size:13px;line-height:1.45;color:#ffc9bf}
-.desk .fo-pop-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.desk .fo-pop-l li{display:grid;gap:1px}
-.desk .fo-pop-l a{font-size:14px;line-height:1.3;color:var(--wv-ink);text-decoration:none}
-.desk .fo-pop-l a:hover{color:var(--fl-hi)}
-.desk .fo-pop-l span{font-size:11.5px;color:var(--wv-faint)}
-.desk .fo-pill{justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;border:1px solid currentColor}
-.desk .fo-pill.is-run{color:var(--fo-run)}
-.desk .fo-pill.is-ok{color:var(--fo-ok)}
-.desk .fo-pill.is-hot{color:var(--fl-hi)}
-.desk .fo-pill.is-bad{color:var(--fo-bad)}
-.desk .fo-pill.is-off{color:var(--wv-mute)}
-/* The Trail: Work, Pictures, Checks, Ship. */
-.desk .fo-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.desk .fo-steps li{position:relative;padding-top:9px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--wv-faint)}
-.desk .fo-steps li::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:2px;background:rgba(201,168,92,.16)}
-.desk .fo-steps li.is-past{color:var(--wv-soft)}
-.desk .fo-steps li.is-past::before{background:var(--fo-brass)}
-.desk .fo-steps li.is-now{color:var(--fl-hi);font-weight:600}
-.desk .fo-steps li.is-now::before{background:rgb(var(--fl-accent));box-shadow:0 0 10px rgba(var(--fl-accent),.7)}
-/* The five checks. */
-.desk .fo-checks5{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:5px 12px}
-.desk .fo-checks5 li{display:flex;align-items:center;gap:6px;font-family:"Geist Mono Variable",ui-monospace,monospace;font-size:11.5px;color:var(--wv-mute)}
-.desk .fo-checks5 i{width:8px;height:8px;border-radius:50%;border:1px solid var(--wv-faint)}
-.desk .fo-checks5 [data-s=run]{color:var(--fo-run)}
-.desk .fo-checks5 [data-s=run] i{border-color:var(--fo-run);background:var(--fo-run);box-shadow:0 0 8px var(--fo-run);animation:fo-blink 1.2s ease-in-out infinite}
-.desk .fo-checks5 [data-s=pass]{color:var(--fo-ok)}
-.desk .fo-checks5 [data-s=pass] i{border-color:var(--fo-ok);background:var(--fo-ok)}
-.desk .fo-checks5 [data-s=fail]{color:var(--fo-bad)}
-.desk .fo-checks5 [data-s=fail] i{border-color:var(--fo-bad);background:var(--fo-bad);box-shadow:0 0 8px var(--fo-bad)}
-@keyframes fo-blink{50%{opacity:.35}}
-.desk .fo-prog{display:flex;align-items:center;gap:10px;min-width:0}
-.desk .fo-prog-bar{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;flex:0 1 150px;min-width:84px}
-.desk .fo-prog-bar>i{height:3px;border-radius:2px;background:rgba(var(--fl-accent),.16)}
-.desk .fo-prog-bar>i[data-on]{background:rgb(var(--fl-accent));box-shadow:0 0 8px rgba(var(--fl-accent),.6)}
-.desk .fo-prog-t{font-size:12px;font-variant-numeric:tabular-nums;color:var(--fl-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.desk .fo-do{display:flex;flex-wrap:wrap;gap:8px}
-.desk .fo-do .fl-btn{height:34px;padding:0 14px;font-size:13px}
-@keyframes fo-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-
-@media (max-width:1100px){
-  .desk .fo-stats dd{font-size:24px}
-  .desk .fo-stats>div{padding:0 10px}
-  .desk .fo-head>*{max-width:min(440px,50%)}
+/* ---------- the title and the figure ---------- */
+.desk .fh-head {
+  position: absolute;
+  top: 26px;
+  left: 32px;
+  z-index: 3;
+  max-width: 60%;
+  text-shadow: 0 0 14px rgb(var(--fh-deep)), 0 1px 4px rgb(var(--fh-deep));
 }
-/* Phone: the head over the top, the numbers in a row under it, the card a sheet at the bottom. */
-@media (max-width:760px){
-  .desk .fo-hall{height:max(680px,calc(100svh - 88px))}
-  .desk .fo-head{left:16px;right:16px;top:16px}
-  .desk .fo-head>*{max-width:none}
-  .desk .fo-h1.desk__title{font-size:clamp(26px,7.6vw,32px)}
-  .desk .fo-say{display:none}
-  .desk .fo-needs{margin-top:10px;gap:6px}
-  .desk .fo-chip-b{height:30px;padding:0 11px;font-size:12.5px}
-  .desk .fo-head>.fo-stats{position:static;margin-top:12px;justify-content:space-between}
-  .desk .fo-stats>div{padding:0;border-left:0;text-align:left}
-  .desk .fo-stats dt{font-size:8.5px;letter-spacing:.14em}
-  .desk .fo-stats dd{font-size:21px}
-  .desk .fo-vig{background:linear-gradient(180deg,rgba(6,6,8,.95) 0,rgba(6,6,8,.7) 260px,rgba(6,6,8,0) 360px),linear-gradient(0deg,rgba(6,6,8,.9) 0,rgba(6,6,8,0) 110px)}
-  .desk .fo-coil-l{display:none}
-  .desk .fo-zone{font-size:9.5px;letter-spacing:.2em}
-  .desk .fo-tag{padding:4px 7px 5px 7px}
-  .desk .fo-tag b{font-size:10.5px}
-  .desk .fo-tag-n{font-size:11.5px}
-  .desk .fo-tag small{font-size:10.5px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
-  /* The jobs beside the shaft, small enough to leave it clear (#932). */
-  .desk .fo-tag.fo-job.is-side{width:max-content;max-width:min(112px,calc(50vw - 92px));padding:5px 7px 6px;row-gap:2px}
-  .desk .fo-tag.fo-job.is-side .fo-job-k b{font-size:9.5px;letter-spacing:.1em}
-  .desk .fo-tag.fo-job.is-side .fo-job-k .fo-tag-n{font-size:10px;padding-left:3px}
-  .desk .fo-tag.fo-job.is-side .fo-job-k i{width:5px;height:5px}
-  .desk .fo-tag.fo-job.is-side .fo-job-t{font-size:12px;line-height:1.12}
-  .desk .fo-tag.fo-job.is-side small{font-size:9px;letter-spacing:.08em}
-  /* The flat stand-in: the tags in two columns down the shaft until the 3D is up. */
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot=ship]{left:50%;top:44%}
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot="0"]{left:28%;top:56%}
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot="1"]{left:72%;top:56%}
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot="2"]{left:28%;top:68%}
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot="3"]{left:72%;top:68%}
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot=rivet]{left:28%;top:80%}
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot=queue]{left:72%;top:80%}
-  .desk .fo-pop{left:12px!important;right:12px;top:auto!important;bottom:12px;width:auto;max-height:72%;padding-bottom:72px}
+.desk .fh-hall :is(h1, h2) {
+  font-family: var(--fh-serif);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.desk .fh-hall h1 {
+  font-size: clamp(34px, 3.4vw, 58px);
+}
+.desk .fh-head p {
+  margin-top: 8px;
+  color: var(--fh-soft);
+  font-size: 17px;
+}
+.desk .fh-hall .fh-needs {
+  min-height: 32px;
+  color: var(--fh-gold);
+  box-shadow: 0 1px 0 rgb(255 210 122 / 0.45);
+}
+.desk .fh-hall .fh-used {
+  position: absolute;
+  top: 26px;
+  right: 32px;
+  z-index: 3;
+  text-align: right;
+  text-shadow: 0 0 14px rgb(var(--fh-deep));
+  transition: opacity 0.4s;
+}
+.desk .fh-hall[data-panel] .fh-used {
+  opacity: 0;
+  pointer-events: none;
+}
+.desk .fh-used strong {
+  display: block;
+  font-size: clamp(36px, 3.6vw, 62px);
+  font-weight: 200;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.desk .fh-used > span {
+  display: block;
+  margin-top: 6px;
+  color: var(--fh-mut);
+  font-size: 15px;
+}
+.desk .fh-used:hover > span:first-of-type {
+  color: var(--fh-ink);
+}
+.desk .fh-key i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 7px 1px 16px;
+  border-radius: 50%;
+  background: #ffb04d;
+  box-shadow: 0 0 9px #ffb04d;
+}
+.desk .fh-key i[data-fable] {
+  background: #a77dff;
+  box-shadow: 0 0 9px #a77dff;
+}
+.desk .fh-hall .fh-used.is-out {
+  min-height: 44px;
+  color: var(--fh-gold);
 }
 
-.desk .fo-link{padding:0;border:0;background:none;font:inherit;font-size:13px;color:var(--fl-hi);text-decoration:none;cursor:pointer;justify-self:start}
-.desk .fo-link:hover{text-decoration:underline;text-underline-offset:3px}
-
-/* ---------- below the stage ---------- */
-.desk .fo-sec{display:grid;gap:4px;margin-bottom:var(--fl-s4)}
-.desk .fo-sec .fl-eyb{margin-bottom:6px}
-.desk .fo-note{margin:0;font-size:13.5px;line-height:1.55;color:var(--wv-mute)}
-.desk .fo-ok{margin:0;font-size:14.5px;line-height:1.5;color:var(--fo-ok)}
-.desk .fo-shelf{margin-top:var(--fl-s4)}
-
-/* The bench: the cards with their pictures, Suggest beside them. */
-.desk .fo-bench-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:var(--fl-s5);align-items:start}
-.desk .fo-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--fl-s4)}
-.desk .fo-card{display:grid;grid-template-rows:auto 1fr;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,rgba(16,13,11,.94),rgba(9,10,14,.92));border:1px solid rgba(var(--fl-accent),.16);scroll-margin:120px;animation:fo-in .5s calc(var(--i,0) * 70ms) var(--fl-ease) both;transition:border-color .3s}
-.desk .fo-card:hover,.desk .fo-card:focus-within{border-color:rgba(var(--fl-accent),.42)}
-.desk .fo-card[data-asking]{border-color:rgba(255,220,170,.32)}
-.desk .fo-card-img{position:relative;aspect-ratio:16/8;overflow:hidden;background:#0c0d11}
-.desk .fo-card-img img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.75) brightness(.72)}
-.desk .fo-card-img.is-own img{filter:none}
-.desk .fo-card-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(9,10,14,.92));pointer-events:none}
-.desk .fo-chip{position:absolute;left:14px;top:12px;z-index:1;padding:3px 10px;border-radius:999px;background:rgba(9,10,14,.72);border:1px solid rgba(var(--fl-accent),.35);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fl-hi)}
-.desk .fo-card-b{display:grid;gap:10px;align-content:start;padding:4px 20px 20px}
-.desk .fo-card-by{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;font-size:12.5px;color:var(--wv-faint)}
-.desk .fo-card-by img{width:22px;height:22px;border-radius:50%;object-fit:cover}
-.desk .fo-card-n{margin-left:auto;color:var(--wv-mute);text-decoration:none}
-.desk .fo-card-n:hover{color:var(--fl-hi)}
-.desk .fo-card-h{margin:0;font-family:var(--fl-disp);font-weight:500;font-size:clamp(24px,1.9vw,30px);line-height:1.08;letter-spacing:-.01em;color:var(--wv-ink);text-wrap:balance}
-.desk .fo-card-p{margin:0;font-size:15px;line-height:1.55;color:var(--wv-soft)}
-.desk .fo-card-q{margin:0;padding-left:12px;border-left:1px solid rgba(255,220,170,.4);font-family:var(--fl-disp);font-style:italic;font-size:18px;line-height:1.4;color:var(--fo-hot)}
-.desk .fo-card-pics{list-style:none;margin:0;padding:0;display:flex;gap:8px;flex-wrap:wrap}
-.desk .fo-card-pics img{width:64px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--wv-line2);display:block}
-.desk .fo-card-do{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.desk .fo-reply{display:flex;gap:8px;align-items:center}
-.desk .fo-reply .wv-input{flex:1;min-width:0}
-.desk .fl-btn.is-ghost{border-color:transparent;color:var(--wv-mute)}
-.desk .fl-btn.is-ghost:hover{color:var(--wv-ink)}
-.desk .fl-btn:disabled{opacity:.45;cursor:not-allowed}
-.desk .fo-side{display:grid;gap:var(--fl-s4)}
-.desk .fo-suggest .fl-h2{font-size:clamp(26px,2vw,32px);margin:6px 0 14px}
-.desk .fo .wv-input{font-family:var(--fl-text)}
-.desk .fo .wv-btn{font-family:var(--fl-text);font-size:14px}
-.desk .fo .wv-btn.is-pri{border-color:rgba(var(--fl-accent),.6);background:rgba(var(--fl-accent),.12);color:var(--fl-hi)}
-.desk .fo .wv-sug-rivet{font-size:13px;color:var(--wv-mute)}
-/* The empty bench: three places waiting, and Nikita's own. */
-.desk .fo-clear{display:grid;gap:var(--fl-s3)}
-.desk .fo-clear>.fl-wait{margin:0;font-size:20px}
-.desk .fo-slots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--fl-s3)}
-.desk .fo-slots>li{display:grid;gap:6px;align-content:start;min-height:130px;padding:18px;border-radius:18px;border:1px dashed var(--wv-line2);animation:fo-in .5s calc(var(--i,0) * 80ms) var(--fl-ease) both}
-.desk .fo-slots b{font-family:var(--fl-disp);font-weight:500;font-size:20px;line-height:1.2;color:var(--wv-soft)}
-.desk .fo-slots small{font-size:12.5px;color:var(--wv-faint)}
-.desk .fo-slots>li.is-yours{padding:0;border-style:solid;border-color:rgba(var(--fl-accent),.4)}
-.desk .fo-slots>li.is-yours button{display:grid;gap:6px;align-content:start;height:100%;padding:18px;border:0;border-radius:18px;background:rgba(var(--fl-accent),.06);color:inherit;font:inherit;text-align:left;cursor:pointer}
-.desk .fo-slots>li.is-yours b{color:var(--fl-hi)}
-
-/* The crew at their stations. */
-.desk .fo-crew-l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid rgba(var(--fl-accent),.3)}
-.desk .fo-crew-l>li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:20px clamp(12px,1.4vw,24px) 6px;border-left:1px solid var(--wv-line)}
-.desk .fo-crew-l>li:first-child{padding-left:0;border-left:0}
-.desk .fo-crew-l>li>img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:1px solid var(--wv-line2);filter:saturate(.7)}
-.desk .fo-crew-l>li[data-live]>img{border-color:rgba(var(--fl-accent),.7);filter:none;box-shadow:0 0 22px rgba(var(--fl-accent),.35)}
-.desk .fo-crew-l b{display:block;font-family:var(--fl-disp);font-weight:500;font-size:26px;line-height:1.05;color:var(--wv-ink)}
-.desk .fo-crew-l em{display:block;margin-top:4px;font-style:normal;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--wv-faint)}
-.desk .fo-crew-l p{margin:8px 0 0;font-size:14.5px;line-height:1.5;color:var(--wv-soft)}
-.desk .fo-dock-m{display:flex;flex-direction:column;gap:4px}
-.desk .fo-dock-m img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1.5px solid;filter:saturate(.8)}
-.desk .fo-crew-l>li.fo-dock[data-live] .fo-dock-m img{filter:none}
-.desk .fo-more-d{margin-top:var(--fl-s4);border-top:1px solid var(--wv-line)}
-.desk .fo-more-d>summary{display:flex;align-items:center;gap:12px;padding:14px 0;cursor:pointer;list-style:none;font-size:12px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--wv-mute)}
-.desk .fo-more-d>summary::-webkit-details-marker{display:none}
-.desk .fo-more-d>summary::after{content:"";width:7px;height:7px;margin-left:auto;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg);transition:transform .3s}
-.desk .fo-more-d[open]>summary::after{transform:rotate(225deg)}
-.desk .fo-more-d>summary .fl-num{font-size:20px;letter-spacing:0;color:var(--fl-hi)}
-.desk .fo-more-d>summary .fo-link{letter-spacing:.02em;text-transform:none}
-.desk .fo-more-d>summary:hover{color:var(--wv-ink)}
-
-/* The Changelog, and the side column. */
-.desk .fo-flow2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:var(--fl-s6) clamp(32px,4vw,72px);align-items:start}
-.desk .fo-log .fl-h2{margin-bottom:var(--fl-s4)}
-.desk .fo .changelog,.desk .fo .fy-crew,.desk .fo .fy-next,.desk .fo .fy-usage,.desk .fo .fy-links{font-family:var(--fl-text)}
-.desk .fo .wv-log-day b{font-family:var(--fl-disp);font-weight:500;font-size:22px}
-.desk .fo .cl-entry__title{font-family:var(--fl-text)}
-.desk .fo .wv-log-in{padding-left:0}
-.desk .fo .wv-log-i{border-left:1px solid rgba(var(--fl-accent),.22);padding-left:18px}
-.desk .fo .wv-log-i[data-c=ok]{border-left-color:rgba(134,212,180,.55)}
-.desk .fo-flow2-r{display:grid;gap:var(--fl-s5)}
-.desk .fo-flow2-r .fl-k{margin-bottom:var(--fl-s3)}
-.desk .fo-runs ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid rgba(var(--fl-accent),.3)}
-.desk .fo-runs li{position:relative;display:grid;gap:4px;padding:14px 12px 16px;border-left:1px solid var(--wv-line)}
-.desk .fo-runs li:first-child{padding-left:0;border-left:0}
-.desk .fo-runs b{font-size:30px;font-weight:500;line-height:1;color:var(--wv-ink)}
-.desk .fo-runs span{font-size:14px;color:var(--wv-soft)}
-.desk .fo-runs em{font-style:normal;font-size:12px;color:var(--wv-faint)}
-/* How far to the next run: a hairline that fills. */
-.desk .fo-runs i{position:absolute;left:0;right:12px;bottom:0;height:1px;background:linear-gradient(90deg,rgba(var(--fl-accent),.7) calc(var(--f) * 100%),var(--wv-line) 0)}
-.desk .fo-runs li:not(:first-child) i{left:12px}
-/* Usage lives in the Boiler Room now (#647): the Foundry keeps one link across. */
-.desk .fo-usage-go{display:grid;gap:4px;padding:var(--fl-s3) 0;border-top:1px solid var(--wv-line);border-bottom:1px solid var(--wv-line);color:inherit;text-decoration:none}
-.desk .fo-usage-go b{font-weight:500;font-size:19px;color:var(--wv-ink);transition:color .25s}
-.desk .fo-usage-go small{font-size:12.5px;color:var(--wv-faint)}
-.desk .fo-usage-go:hover b{color:var(--fl-hi)}
-.desk .fo-usage-go:focus-visible{outline:1px solid rgba(var(--fl-accent),.7);outline-offset:3px}
-.desk .fo-vqa-l{list-style:none;margin:var(--fl-s3) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px}
-.desk .fo-vqa-l li{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--wv-soft)}
-.desk .fo-vqa-l li i{width:6px;height:6px;border-radius:50%;background:var(--rc,var(--wv-mute))}
-.desk .fo-vqa-l li.is-off{color:var(--wv-faint)}
-.desk .fo-vqa-l li.is-off i{background:none;border:1px solid var(--wv-faint)}
-
-/* ---------- narrower: the side panel goes under the headline ---------- */
-@media (max-width:1180px){
-  .desk .fo-crew-l{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}
-  .desk .fo-crew-l>li:nth-child(odd){padding-left:0;border-left:0}
-  .desk .fo-flow2,.desk .fo-bench-g{grid-template-columns:minmax(0,1fr)}
+/* ---------- names on leader lines ---------- */
+.desk .fh-tags button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s;
+}
+.desk .fh-tags i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: var(--l, 0);
+  background: linear-gradient(rgb(255 236 208 / 0.75), rgb(255 236 208 / 0.12));
+}
+.desk .fh-tags button > span {
+  position: absolute;
+  bottom: calc(var(--l, 0px) + 3px);
+  left: 0;
+  display: block;
+  width: max-content;
+  max-width: 158px;
+  padding: 8px 22px 10px;
+  background: radial-gradient(closest-side, rgb(var(--fh-deep) / 0.86), rgb(var(--fh-deep) / 0.74) 45%, rgb(var(--fh-deep) / 0.3) 78%, transparent);
+  text-align: center;
+  white-space: normal;
+  transform: translateX(calc(-50% + var(--x, 0px)));
+}
+.desk .fh-tags [data-under] > span {
+  top: 6px;
+  bottom: auto;
+}
+.desk .fh-tags :is(b, em, small) {
+  display: block;
+  font-style: normal;
+}
+.desk .fh-tags b {
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.desk .fh-tags em {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.18;
+}
+.desk .fh-tags small {
+  color: var(--fh-mut);
+  font-size: 14px;
+}
+.desk .fh-tags [data-on] b {
+  color: #ffc48f;
+}
+.desk .fh-tags [data-needs] :is(b, small) {
+  color: var(--fh-gold);
+}
+.desk .fh-hall[data-overview] .fh-tags button > span {
+  max-width: none;
+  padding: 1px 12px 2px;
+  background: linear-gradient(90deg, transparent, rgb(var(--fh-deep) / 0.8) 14% 86%, transparent);
+  white-space: nowrap;
+}
+.desk .fh-hall[data-overview] .fh-tags :is(b, em) {
+  display: inline;
+  font-size: 15px;
+  font-weight: 400;
+}
+.desk .fh-hall[data-overview] .fh-tags b {
+  margin-right: 7px;
+}
+.desk .fh-hall[data-overview] .fh-tags button:not([data-on], [data-needs]) b {
+  color: var(--fh-mut);
+}
+.desk .fh-hall[data-overview] .fh-tags small {
+  display: none;
 }
 
-/* ---------- phone: the pipeline runs down the page, each lane full width ---------- */
-@media (max-width:760px){
-  .desk .fo-cards{grid-template-columns:minmax(0,1fr)}
-  .desk .fo-crew-l{grid-template-columns:minmax(0,1fr)}
-  .desk .fo-crew-l>li{padding-left:0;border-left:0;border-top:1px solid var(--wv-line)}
-  .desk .fo-crew-l>li:first-child{border-top:0}
-  .desk .fo-runs ul{grid-template-columns:minmax(0,1fr)}
-  .desk .fo-runs li{padding-left:0;border-left:0;border-top:1px solid var(--wv-line);grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline}
-  .desk .fo-runs li:first-child{border-top:0}
-  .desk .fo-runs em{grid-column:2}
-  .desk .fo-runs li:not(:first-child) i{left:0}
-  .desk .fo-slots{grid-template-columns:minmax(0,1fr)}
+/* ---------- the panel ---------- */
+.desk .fh-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(510px, 48%);
+  padding: 16px 0 90px 94px;
+  background: linear-gradient(90deg, transparent, rgb(var(--fh-deep) / 0.88) 17%, rgb(var(--fh-deep) / 0.97));
+  animation: fh-in 0.6s var(--fh-ease) both;
+}
+.desk .fh-panel[data-kind="log"] {
+  width: min(660px, 60%);
+}
+@keyframes fh-in {
+  from {
+    opacity: 0;
+    transform: translateX(44px);
+  }
+}
+.desk .fh-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 44px;
+  margin: 0 22px 8px -14px;
+  color: var(--fh-mut);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.desk .fh-hall .fh-bar button {
+  width: 44px;
+  height: 44px;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  text-align: center;
+}
+.desk .fh-hall .fh-bar button:hover {
+  color: var(--fh-ink);
+}
+.desk .fh-hall .fh-bar .fh-x {
+  margin-left: auto;
+}
+.desk .fh-words {
+  flex: 1;
+  min-height: 0;
+  padding: 0 34px 24px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 232 200 / 0.3) transparent;
+  mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+  animation: fh-in 0.5s var(--fh-ease) both;
+}
+.desk .fh-hall .fh-words > * + * {
+  margin-top: 18px;
+}
+.desk .fh-hall h2 {
+  font-size: 36px;
+}
+.desk .fh-hall h3 {
+  margin: 26px 0 4px;
+  color: var(--fh-ink);
+  font: 500 16px/1.3 var(--ink-sans);
+}
+.desk .fh-words p {
+  color: var(--fh-soft);
+  text-wrap: pretty;
+}
+.desk .fh-hall .fh-words > h2 + .fh-lead {
+  margin-top: 8px;
+}
+.desk .fh-words .fh-lead[data-needs] {
+  color: var(--fh-gold);
+}
+.desk .fh-hall .fh-small {
+  color: var(--fh-mut);
+  font-size: 14px;
+}
+.desk .fh-day + .fh-rows {
+  margin-top: 10px !important;
+}
+.desk .fh-rows + .fh-small {
+  margin-top: 12px !important;
+}
+.desk .fh-two {
+  display: flex;
+  gap: 40px;
+}
+.desk .fh-two strong,
+.desk .fh-day strong {
+  display: block;
+  font-size: 50px;
+  font-weight: 200;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.desk .fh-two strong i {
+  color: var(--fh-mut);
+  font-size: 26px;
+  font-style: normal;
+}
+.desk .fh-two span,
+.desk .fh-day span {
+  display: block;
+  margin-top: 5px;
+  color: var(--fh-mut);
+  font-size: 15px;
+}
+.desk .fh-steps li {
+  position: relative;
+  padding: 6px 0 6px 27px;
+  color: var(--fh-mut);
+  line-height: 1.32;
+}
+.desk .fh-steps li::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 3px;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #77716a;
+  border-radius: 50%;
+}
+.desk .fh-steps [data-s="done"] {
+  color: var(--fh-soft);
+}
+.desk .fh-steps [data-s="done"]::before {
+  border-color: var(--fh-ok);
+  background: var(--fh-ok);
+}
+.desk .fh-steps [data-s="now"] {
+  color: #fff;
+}
+.desk .fh-steps [data-s="now"]::before {
+  border-color: var(--fh-hot);
+  background: var(--fh-hot);
+  box-shadow: 0 0 12px var(--fh-hot);
+}
+.desk .fh-facts {
+  padding-top: 14px !important;
+  border-top: 1px solid var(--fh-line);
+}
+.desk .fh-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 0;
+}
+.desk .fh-facts dt {
+  flex: none;
+  color: var(--fh-mut);
+}
+.desk .fh-facts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.desk .fh-facts a {
+  text-decoration: underline;
+  text-decoration-color: rgb(240 164 104 / 0.6);
+  text-underline-offset: 4px;
+}
+.desk .fh-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.desk .fh-do:empty {
+  display: none;
+}
+.desk .fh-hall .fh-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--fh-line);
+  color: var(--fh-ink);
+  text-decoration: none;
+  transition: background 0.3s, border-color 0.3s;
+}
+.desk .fh-hall .fh-btn.is-pri {
+  border-color: rgb(240 164 104 / 0.65);
+}
+.desk .fh-hall .fh-btn:hover {
+  border-color: var(--fh-hot);
+  background: rgb(240 164 104 / 0.14);
 }
 
-@media (prefers-reduced-motion:reduce){
-  .desk .fo-prog-bar>i{transition:none}
-  .desk .fo-more-d>summary::after{transition:none}
+/* ---------- rows and bars ---------- */
+.desk .fh-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--fh-line);
 }
-.desk .fo-asof{margin:0 0 8px;padding:0 var(--wv-pad,0);font-style:normal;color:var(--wv-faint)}
-
-/* ---------- the console under the furnace (#922) ----------
-   One panel with four tabs instead of a long page, in the furnace's own look (Nikita, 2026-11-06 01:04Z: what sits
-   under a room's hero has to look the part): forged iron, brass corners, gold hairlines, the Lattice's display serif,
-   and the shaft's wire grid and sigil nanites carried on behind it (ConsoleSigils.tsx). Nothing here is a plain web
-   card: no rounded boxes, no grey borders. */
-.desk .fo-deck{position:relative;isolation:isolate;margin:0;scroll-margin-top:72px;padding:0 var(--fl-pad) var(--fl-s5);background:linear-gradient(180deg,#060608 0,#0b0907 120px,#080706 100%);border-top:1px solid rgba(201,168,92,.35);box-shadow:0 -1px 0 rgba(0,0,0,.6)}
-/* A line of light along the top edge, brightest at the shaft's foot, where the console meets the furnace. */
-.desk .fo-deck::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(232,199,122,.9) 50%,transparent);box-shadow:0 0 18px rgba(255,154,42,.45);z-index:1}
-.desk .fo-deck-sig{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 70%,transparent);mask-image:linear-gradient(180deg,#000 0,#000 70%,transparent)}
-.desk .fo-deck>:not(.fo-deck-sig){position:relative;z-index:1}
-
-/* The tabs: brass plates along the top, the open one lit, a sigil diamond on it. */
-.desk .fo-deck-tabs{display:flex;gap:0;margin:0 calc(var(--fl-pad) * -1) var(--fl-s4);padding:0 var(--fl-pad);border-bottom:1px solid rgba(201,168,92,.22);overflow-x:auto;scrollbar-width:none}
-.desk .fo-deck-tabs::-webkit-scrollbar{display:none}
-.desk .fo-deck-tab{position:relative;display:inline-flex;align-items:baseline;gap:10px;flex:none;padding:18px 22px 15px;border:0;background:none;color:var(--wv-mute);font:inherit;font-size:11.5px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:color .2s}
-.desk .fo-deck-tab b{font-family:var(--fl-disp);font-size:21px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--wv-soft)}
-.desk .fo-deck-tab+.fo-deck-tab::before{content:"";position:absolute;left:0;top:30%;bottom:30%;width:1px;background:rgba(201,168,92,.22)}
-.desk .fo-deck-tab::after{content:"";position:absolute;left:18px;right:18px;bottom:-1px;height:2px;background:transparent;transition:background .25s,box-shadow .25s}
-.desk .fo-deck-tab:hover{color:var(--fo-gold)}
-.desk .fo-deck-tab.is-on{color:var(--fo-gold)}
-.desk .fo-deck-tab.is-on b{color:#fff0c8;text-shadow:0 0 18px rgba(232,199,122,.45)}
-.desk .fo-deck-tab.is-on::after{background:linear-gradient(90deg,transparent,var(--fo-gold),transparent);box-shadow:0 0 12px rgba(232,199,122,.6)}
-.desk .fo-deck-tab.is-on>span::before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 1px 0;transform:rotate(45deg);background:var(--fo-gold);box-shadow:0 0 8px var(--fo-gold)}
-.desk .fo-deck-tab:focus-visible{outline:1px solid var(--fo-gold);outline-offset:-4px}
-
-/* The open panel: a dark plate with brass corners, its type the furnace's. */
-.desk .fo-deck-p{position:relative;padding:clamp(18px,2.2vw,30px);border:1px solid rgba(201,168,92,.2);background:linear-gradient(180deg,rgba(14,12,9,.82),rgba(7,7,6,.82));animation:fo-in .3s var(--fl-ease) both}
-.desk .fo-deck-p::before{content:"";position:absolute;inset:-4px;pointer-events:none;background:linear-gradient(var(--fo-brass),var(--fo-brass)) 0 0/14px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 0/1px 14px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 0/14px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 0/1px 14px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 100%/14px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 100%/1px 14px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 100%/14px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 100%/1px 14px;background-repeat:no-repeat}
-.desk .fo-deck .fl-below{margin:0}
-.desk .fo-deck .fl-eyb{color:var(--fo-gold)}
-.desk .fo-deck .fl-eyb i{background:var(--fo-brass);opacity:.6}
-.desk .fo-deck .fl-h2{font-family:var(--fl-disp);font-weight:500;letter-spacing:-.01em;color:var(--wv-ink)}
-.desk .fo-deck .fl-k,.desk .fo-deck .fl-k span{color:var(--fo-gold);letter-spacing:.2em;text-transform:uppercase}
-/* Buttons and fields: brass hairlines, square cut. */
-.desk .fo-deck .fl-btn,.desk .fo-deck .wv-btn{border-radius:2px;border-color:rgba(201,168,92,.45);background:rgba(20,16,10,.7);color:var(--fo-gold)}
-.desk .fo-deck .fl-btn:hover,.desk .fo-deck .wv-btn:hover{border-color:var(--fo-gold);color:#fff0c8;background:rgba(40,30,14,.8)}
-.desk .fo-deck .fl-btn.is-pri,.desk .fo-deck .wv-btn.is-pri{border-color:var(--fo-gold);background:linear-gradient(180deg,rgba(201,168,92,.22),rgba(201,168,92,.08));color:#fff0c8}
-.desk .fo-deck .wv-input{border-radius:2px;border-color:rgba(201,168,92,.3);background:rgba(6,6,5,.8)}
-.desk .fo-deck .wv-input:focus{border-color:var(--fo-gold);box-shadow:0 0 0 1px rgba(232,199,122,.25),0 0 18px rgba(232,199,122,.12)}
-.desk .fo-deck .fy-setup{border-radius:2px;border:1px solid rgba(201,168,92,.25);background:rgba(10,9,7,.8)}
-
-/* The bench's ideas: forged plates, not rounded cards. */
-.desk .fo-deck .fo-card{position:relative;border-radius:2px;border-color:rgba(201,168,92,.26);background:linear-gradient(180deg,rgba(22,18,12,.95),rgba(9,8,7,.95));overflow:visible}
-.desk .fo-deck .fo-card::before{content:"";position:absolute;inset:-3px;z-index:2;pointer-events:none;background:linear-gradient(var(--fo-brass),var(--fo-brass)) 0 0/10px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 0/1px 10px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 0/10px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 0/1px 10px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 100%/10px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 0 100%/1px 10px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 100%/10px 1px,linear-gradient(var(--fo-brass),var(--fo-brass)) 100% 100%/1px 10px;background-repeat:no-repeat}
-.desk .fo-deck .fo-card:hover,.desk .fo-deck .fo-card:focus-within{border-color:rgba(232,199,122,.55);box-shadow:0 0 30px rgba(232,199,122,.08)}
-.desk .fo-deck .fo-card-img{overflow:hidden}
-.desk .fo-deck .fo-card-img img{filter:sepia(.35) saturate(.7) brightness(.7)}
-.desk .fo-deck .fo-chip{border-radius:2px;border-color:rgba(201,168,92,.5);color:var(--fo-gold)}
-.desk .fo-deck .fo-card-q{border-left-color:var(--fo-brass);color:#f0d9a6}
-.desk .fo-deck .fo-card-pics img{border-radius:2px;border-color:rgba(201,168,92,.3)}
-.desk .fo-deck .fo-slots>li{border-radius:2px;border-color:rgba(201,168,92,.25)}
-.desk .fo-deck .fo-slots>li.is-yours,.desk .fo-deck .fo-slots>li.is-yours button{border-radius:2px;border-color:rgba(201,168,92,.5);background:rgba(201,168,92,.05)}
-.desk .fo-deck .fo-slots>li.is-yours b{color:var(--fo-gold)}
-
-/* The crew at their stations: portraits ringed in brass, the line between them gold. */
-.desk .fo-deck .fo-crew{margin:0}
-.desk .fo-deck .fo-crew-l{border-top-color:rgba(201,168,92,.35)}
-.desk .fo-deck .fo-crew-l>li{border-left-color:rgba(201,168,92,.16)}
-.desk .fo-deck .fo-crew-l>li>img{border:1px solid rgba(201,168,92,.4);box-shadow:0 0 0 3px rgba(6,6,5,.9),0 0 0 4px rgba(201,168,92,.18)}
-.desk .fo-deck .fo-crew-l>li[data-live]>img{border-color:var(--fo-gold);box-shadow:0 0 0 3px rgba(6,6,5,.9),0 0 0 4px rgba(232,199,122,.5),0 0 24px rgba(255,154,42,.35)}
-.desk .fo-deck .fo-crew-l em{color:var(--fo-brass)}
-.desk .fo-deck .fo-more-d{border-top-color:rgba(201,168,92,.22)}
-.desk .fo-deck .fo-more-d>summary{color:var(--fo-gold)}
-.desk .fo-deck .fy-jobs,.desk .fo-deck .fy-jobs *{border-radius:2px}
-
-/* The Changelog: days headed in the display serif with a sigil rule, each change hung on a gold thread. */
-.desk .fo-deck .wv-log-day{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid rgba(201,168,92,.18)}
-.desk .fo-deck .wv-log-day b{color:var(--fo-gold)}
-.desk .fo-deck .wv-log-day b::before{content:"ᛟ";margin-right:10px;font-family:"Noto Sans Runic",serif;font-size:.7em;color:var(--fo-brass);opacity:.8}
-.desk .fo-deck .wv-log-i{border-left:1px solid rgba(201,168,92,.28)}
-.desk .fo-deck .wv-log-i[data-c=ok]{border-left-color:rgba(232,199,122,.7)}
-.desk .fo-deck .cl-entry__title{color:var(--wv-ink)}
-.desk .fo-deck .cl-entry__title:hover{color:#fff0c8}
-.desk .fo-deck .cl-entry__link,.desk .fo-deck .wv-link{color:var(--fo-gold)}
-.desk .fo-deck .wv-log-said{border-left:1px solid rgba(201,168,92,.3)}
-
-/* The clock: the runs' hairlines filling in gold. */
-.desk .fo-deck .fo-runs-p{gap:var(--fl-s5)}
-.desk .fo-deck .fo-runs ul{border-top-color:rgba(201,168,92,.35)}
-.desk .fo-deck .fo-runs li{border-left-color:rgba(201,168,92,.16)}
-.desk .fo-deck .fo-runs b{font-family:var(--fl-disp);color:#fff0c8}
-.desk .fo-deck .fo-runs i{background:linear-gradient(90deg,var(--fo-gold) calc(var(--f) * 100%),rgba(201,168,92,.14) 0);box-shadow:0 0 8px rgba(232,199,122,.25)}
-.desk .fo-deck .fo-usage-go{border-color:rgba(201,168,92,.2)}
-.desk .fo-deck .fo-usage-go:hover b{color:#fff0c8}
-.desk .fo-deck .fo-vqa-l li i{transform:rotate(45deg);border-radius:0}
-
-@media (max-width:760px){
-  .desk .fo-deck{padding-bottom:var(--fl-s4)}
-  .desk .fo-deck-tab{padding:14px 14px 12px;font-size:10px;letter-spacing:.16em;gap:7px}
-  .desk .fo-deck-tab b{font-size:17px}
-  .desk .fo-deck-p{padding:16px 14px}
-  .desk .fo-hall:not([data-gl=on]) .fo-tag[data-slot=rocky]{left:50%;top:90%}
+.desk .fh-rows b {
+  flex: none;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
-@media (prefers-reduced-motion:reduce){
-  .desk .fo-deck-p{animation:none}
+.desk .fh-rows.is-jobs li {
+  display: block;
+  padding: 0;
+}
+.desk .fh-hall .fh-rows button {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 0;
+}
+.desk .fh-rows button:hover {
+  color: var(--fh-gold);
+}
+.desk .fh-rows small {
+  display: block;
+  color: var(--fh-mut);
+  font-size: 14px;
+}
+.desk .fh-rows button > i {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: #e39a45;
+  transform-origin: left;
+}
+.desk .fh-bars {
+  display: flex;
+  gap: 2px;
+  height: 128px;
+  margin: 18px 0 8px;
+}
+.desk .fh-hall .fh-bars button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  color: var(--fh-mut);
+  font-size: 13px;
+}
+.desk .fh-bars i {
+  width: min(100%, 26px);
+  border-radius: 4px 4px 0 0;
+  background: #a8733a;
+  transition: background 0.3s;
+}
+.desk .fh-bars button:is(:hover, [aria-pressed="true"]) {
+  color: var(--fh-ink);
+}
+.desk .fh-bars button:is(:hover, [aria-pressed="true"]) i {
+  background: #f0a94f;
+}
+.desk .fh-bars span {
+  flex: none;
+  margin-top: 5px;
 }
 
-/* Suggest: the same forged plate as everything else in the console. */
-.desk .fo-deck .wv-sug-box,.desk .fo-deck .fo-suggest,.desk .fo-deck .wv-sug-form{border-radius:2px;border-color:rgba(201,168,92,.3);background:linear-gradient(180deg,rgba(22,18,12,.92),rgba(9,8,7,.92))}
-.desk .fo-deck .wv-sug-box{position:relative}
-.desk .fo-deck .wv-sug-sp{border-radius:50%}
-/* Phone: smaller job cards, one line of what's built; the shipped count lives in the numbers above. */
-@media (max-width:760px){
-  .desk .fo-tag.fo-job{width:132px;max-width:132px;padding:4px 7px 5px;row-gap:1px}
-  .desk .fo-job-t{-webkit-line-clamp:1;font-size:12px}
-  .desk .fo-job small{display:none}
-  .desk .fo-job-k b{font-size:9.5px;letter-spacing:.1em}
-  .desk .fo-job-k .fo-tag-n{font-size:10.5px}
-  .desk .fo-hall[data-gl=on] .fo-tag.is-ship{display:none}
+/* ---------- the strip ---------- */
+.desk .fh-foot {
+  position: absolute;
+  right: 276px;
+  bottom: 14px;
+  left: 32px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
 }
-.desk .fo-deck .fl-panel{border-radius:2px;border:1px solid rgba(201,168,92,.3);background:linear-gradient(180deg,rgba(22,18,12,.92),rgba(9,8,7,.92))}
-
-/* ---------- the console in the forge's own iron (#932, Nikita 2026-11-06 01:50Z: "pretty boring and lame") ----------
-   Gold wire frames, molten seams, chains and rings, the furnace's motifs: the tabs hang from a rail on short chains and
-   the open one glows along a molten seam; the panel is a double wire frame with a ring riveted at each corner and a seam
-   of melt running its top; every plate inside is forged iron with a cooling seam along its foot; the empty slots are
-   ingot moulds. Only the look changes: what each plate says is the same real data as before. */
-.desk .fo-deck{--fo-melt:255,138,61;--fo-melt-hi:255,214,140}
-.desk .fo-deck-tabs{position:relative;padding-top:18px;background:linear-gradient(180deg,rgba(201,168,92,.35),rgba(201,168,92,.35)) 0 6px/100% 1px no-repeat,linear-gradient(180deg,rgba(6,6,5,.9),rgba(6,6,5,.9)) 0 4px/100% 5px no-repeat}
-.desk .fo-deck-chain{position:absolute;left:22px;top:-12px;width:8px;height:14px;background:radial-gradient(ellipse 3px 4.5px at 50% 50%,transparent 58%,rgba(201,168,92,.7) 62% 82%,transparent 86%) 0 0/8px 7px repeat-y;opacity:.8;transition:opacity .2s}
-.desk .fo-deck-tab{padding-left:40px}
-.desk .fo-deck-tab>span::before{display:none}
-.desk .fo-deck-tab.is-on>span::before{display:none}
-.desk .fo-deck-tab::after{left:14px;right:14px;height:3px;border-radius:2px}
-.desk .fo-deck-tab.is-on::after{background:linear-gradient(90deg,rgba(var(--fo-melt),0),rgb(var(--fo-melt)) 20%,rgb(var(--fo-melt-hi)) 50%,rgb(var(--fo-melt)) 80%,rgba(var(--fo-melt),0)) 0 0/200% 100%;box-shadow:0 0 14px rgba(var(--fo-melt),.75),0 0 30px rgba(var(--fo-melt),.35);animation:fo-seam 4s linear infinite}
-.desk .fo-deck-tab.is-on .fo-deck-chain{opacity:1;filter:drop-shadow(0 0 4px rgba(232,199,122,.6))}
-/* A small ring before each tab's word, lit on the open one. */
-.desk .fo-deck-tab>span{position:relative}
-.desk .fo-deck-tab>span::after{content:"";position:absolute;left:-20px;top:50%;width:11px;height:11px;margin-top:-6px;border-radius:50%;border:1.5px solid rgba(201,168,92,.55)}
-.desk .fo-deck-tab.is-on>span::after{border-color:rgb(var(--fo-melt-hi));box-shadow:0 0 10px rgba(var(--fo-melt),.8),inset 0 0 4px rgba(var(--fo-melt),.8)}
-@keyframes fo-seam{to{background-position:-200% 0}}
-
-/* The panel: a double gold wire frame, a ring riveted at each corner, melt along its top seam. */
-.desk .fo-deck-p{border:1px solid rgba(201,168,92,.32);box-shadow:inset 0 0 0 5px rgba(6,6,5,.92),inset 0 0 0 6px rgba(201,168,92,.16),0 30px 60px -30px rgba(0,0,0,.8);background:radial-gradient(120% 60% at 50% 0,rgba(var(--fo-melt),.06),transparent 60%),linear-gradient(180deg,rgba(16,12,8,.9),rgba(7,7,6,.9))}
-.desk .fo-deck-p::before{inset:-7px;background:radial-gradient(circle at 7px 7px,transparent 3.5px,var(--fo-brass) 4px 5.5px,transparent 6px) 0 0/14px 14px no-repeat,radial-gradient(circle at 7px 7px,transparent 3.5px,var(--fo-brass) 4px 5.5px,transparent 6px) 100% 0/14px 14px no-repeat,radial-gradient(circle at 7px 7px,transparent 3.5px,var(--fo-brass) 4px 5.5px,transparent 6px) 0 100%/14px 14px no-repeat,radial-gradient(circle at 7px 7px,transparent 3.5px,var(--fo-brass) 4px 5.5px,transparent 6px) 100% 100%/14px 14px no-repeat}
-.desk .fo-deck-p::after{content:"";position:absolute;left:24px;right:24px;top:-1px;height:2px;pointer-events:none;background:linear-gradient(90deg,rgba(var(--fo-melt),0),rgb(var(--fo-melt)) 15%,rgb(var(--fo-melt-hi)) 50%,rgb(var(--fo-melt)) 85%,rgba(var(--fo-melt),0)) 0 0/200% 100%;box-shadow:0 0 16px rgba(var(--fo-melt),.6);opacity:.85;animation:fo-seam 6s linear infinite}
-
-/* Every plate inside: forged iron, a hairline of gold wire set in from its edge, a seam cooling along its foot. */
-.desk .fo-deck .fo-card,.desk .fo-deck .fl-panel,.desk .fo-deck .fy-setup,.desk .fo-deck .fo-usage-go,.desk .fo-deck .fo-slots>li{position:relative;background:linear-gradient(180deg,rgba(26,21,15,.96),rgba(10,9,8,.96));box-shadow:inset 0 0 0 3px rgba(6,6,5,.9),inset 0 0 0 4px rgba(201,168,92,.12),inset 0 -2px 0 rgba(var(--fo-melt),.55),0 10px 22px -12px rgba(var(--fo-melt),.35)}
-.desk .fo-deck .fo-card:hover,.desk .fo-deck .fo-card:focus-within,.desk .fo-deck .fo-usage-go:hover{box-shadow:inset 0 0 0 3px rgba(6,6,5,.9),inset 0 0 0 4px rgba(232,199,122,.3),inset 0 -2px 0 rgb(var(--fo-melt)),0 12px 30px -10px rgba(var(--fo-melt),.5)}
-/* The empty slots as ingot moulds: a sunken trapezoid where the ingot will pour, a ring hung over each. */
-.desk .fo-deck .fo-slots>li{border:1px solid rgba(201,168,92,.32);border-style:solid;padding-top:44px}
-.desk .fo-deck .fo-slots>li::before{content:"";position:absolute;left:18px;right:18px;top:14px;height:18px;clip-path:polygon(0 0,100% 0,90% 100%,10% 100%);background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(var(--fo-melt),.12));box-shadow:inset 0 0 0 1px rgba(201,168,92,.4)}
-.desk .fo-deck .fo-slots>li::after{content:"";position:absolute;right:12px;top:-6px;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--fo-brass);background:#0a0908}
-.desk .fo-deck .fo-slots>li.is-yours::before{background:linear-gradient(180deg,rgba(var(--fo-melt),.25),rgba(var(--fo-melt-hi),.45));box-shadow:0 0 18px rgba(var(--fo-melt),.4)}
-/* The changelog's entries hang on a chain down the left, each link a ring. */
-.desk .fo-deck .wv-log-i{border-left:0;padding-left:22px;background:radial-gradient(ellipse 3px 4.5px at 50% 50%,transparent 58%,rgba(201,168,92,.45) 62% 82%,transparent 86%) 0 0/8px 7px repeat-y}
-.desk .fo-deck .wv-log-i[data-c=ok]{background-image:radial-gradient(ellipse 3px 4.5px at 50% 50%,transparent 58%,rgba(232,199,122,.85) 62% 82%,transparent 86%)}
-.desk .fo-deck .wv-log-day b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;border:1.5px solid var(--fo-brass);box-shadow:0 0 8px rgba(var(--fo-melt),.5)}
-/* The crew's stations and the clock's runs: a seam of melt under each hand at work. */
-.desk .fo-deck .fo-crew-l>li[data-live]{box-shadow:inset 0 -2px 0 rgba(var(--fo-melt),.7)}
-.desk .fo-deck .fo-runs i{background:linear-gradient(90deg,rgb(var(--fo-melt)) 0,rgb(var(--fo-melt-hi)) calc(var(--f) * 100%),rgba(201,168,92,.14) 0);box-shadow:0 0 10px rgba(var(--fo-melt),.45)}
-@media (prefers-reduced-motion:reduce){
-  .desk .fo-deck-tab.is-on::after,.desk .fo-deck-p::after{animation:none}
+.desk .fh-stations,
+.desk .fh-acts {
+  display: flex;
+  flex: none;
+}
+.desk .fh-stations {
+  margin-left: -15px;
+}
+.desk .fh-hall :is(.fh-stations, .fh-acts) button {
+  position: relative;
+  min-height: 48px;
+  padding: 4px 15px 6px;
+  color: var(--fh-mut);
+  white-space: nowrap;
+  transition: color 0.3s;
+}
+.desk .fh-hall .fh-acts {
+  margin-right: -13px;
+}
+.desk .fh-hall .fh-acts button {
+  padding: 4px 13px 6px;
+}
+.desk .fh-stations b {
+  margin-right: 8px;
+  color: var(--fh-ink);
+  font-size: 30px;
+  font-weight: 200;
+  vertical-align: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.desk .fh-foot button::after {
+  content: "";
+  position: absolute;
+  right: 15px;
+  bottom: 3px;
+  left: 15px;
+  height: 1px;
+  background: var(--fh-hot);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--fh-ease);
+}
+.desk .fh-foot button[aria-pressed="true"]::after {
+  transform: none;
+}
+.desk .fh-hall .fh-foot button:is(:hover, [aria-pressed="true"]) {
+  color: var(--fh-ink);
+}
+.desk .fh-hall .fh-foot button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.desk .fh-replay {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.desk .fh-hall .fh-replay button {
+  position: relative;
+  min-height: 48px;
+  color: var(--fh-soft);
+  white-space: nowrap;
+}
+.desk .fh-clock {
+  min-width: 128px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.desk .fh-track {
+  position: relative;
+  flex: 1;
+  max-width: 460px;
+  height: 44px;
+}
+.desk .fh-track i {
+  position: absolute;
+  top: 9px;
+  width: 1px;
+  height: 10px;
+  background: var(--fh-ok);
+}
+.desk .fh-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+.desk .fh-track input::-webkit-slider-runnable-track {
+  height: 1px;
+  background: rgb(255 236 205 / 0.4);
+}
+.desk .fh-track input::-moz-range-track {
+  height: 1px;
+  background: rgb(255 236 205 / 0.4);
+}
+.desk .fh-track input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: var(--fh-hot);
+  box-shadow: 0 0 14px var(--fh-hot);
+  appearance: none;
+}
+.desk .fh-track input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fh-hot);
+}
+.desk .fh-list {
+  display: none;
 }
 
-/* ---------- the console, alive (#932, second look) ----------
-   Less a page of lists, more the forge's floor: the panel lets the wire grid and the rising sigils behind it show
-   through; what shipped is cast as ingots, a grid of small plates that pour in hot and cool to gold (no long column to
-   scroll); the clock's runs are three dials, rings of melt filling toward the next run; the empty bench is four moulds
-   that fill the space beside Suggest. The words and numbers are the same real data as before. */
-.desk .fo-deck-p{background:radial-gradient(120% 60% at 50% 0,rgba(var(--fo-melt),.07),transparent 60%),linear-gradient(180deg,rgba(16,12,8,.72),rgba(7,7,6,.6))}
-
-/* What shipped: ingots. */
-.desk .fo-deck .changelog__day{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:18px}
-.desk .fo-deck .changelog__day>.wv-log-day{grid-column:1/-1;margin:6px 0 4px}
-.desk .fo-deck .changelog .wv-log-i.cl-entry{display:flex;flex-direction:column;gap:4px;min-height:112px;margin:0;padding:16px 14px 12px;border:1px solid rgba(201,168,92,.22);border-bottom:0;background:linear-gradient(180deg,rgba(30,24,16,.94),rgba(10,9,8,.94));clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%,0 10px);box-shadow:inset 0 1px 0 rgba(232,199,122,.18),inset 0 -2px 0 rgba(201,168,92,.5);animation:fo-cast 1.6s calc(var(--i,0) * 70ms) ease-out both}
-.desk .fo-deck .changelog .wv-log-i.cl-entry[data-c=ok]{box-shadow:inset 0 1px 0 rgba(232,199,122,.3),inset 0 -2px 0 rgba(var(--fo-melt),.85),inset 0 -14px 18px -14px rgba(var(--fo-melt),.5)}
-.desk .fo-deck .changelog .wv-log-i.cl-entry{text-align:left}
-.desk .fo-deck .changelog .wv-log-i b{font-size:14.5px;line-height:1.3}
-.desk .fo-deck .changelog .wv-log-when{font-family:"Geist Mono Variable",ui-monospace,monospace;font-size:11px;letter-spacing:.04em;color:var(--fo-brass)}
-.desk .fo-deck .changelog .cl-entry__meta{margin-top:auto;flex-wrap:wrap}
-/* The builder's mark struck into the ingot's corner. */
-.desk .fo-deck .changelog .cl-entry::before{content:"ᚱ";position:absolute;right:12px;top:8px;font:12px "Noto Sans Runic",serif;color:rgba(201,168,92,.4)}
-.desk .fo-deck .changelog .cl-entry[data-who=semicolon]::before{content:"ᛁ"}
-.desk .fo-deck .changelog .cl-entry[data-who=caret]::before{content:"ᛟ"}
-.desk .fo-deck .changelog .cl-entry:hover{border-color:rgba(232,199,122,.5)}
-@keyframes fo-cast{0%{opacity:0;transform:translateY(8px);filter:brightness(1.9) sepia(1) saturate(3) hue-rotate(-20deg)}35%{opacity:1;transform:none}100%{filter:none}}
-
-/* The clock: three dials. */
-.desk .fo-deck .fo-runs ul{border-top:0;gap:14px}
-.desk .fo-deck .fo-runs li{grid-template-columns:96px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:18px;align-items:center;align-content:center;padding:16px 18px;border:1px solid rgba(201,168,92,.18);background:linear-gradient(180deg,rgba(26,21,15,.9),rgba(10,9,8,.9))}
-.desk .fo-deck .fo-runs li:first-child{padding-left:18px;border-left:1px solid rgba(201,168,92,.18)}
-.desk .fo-deck .fo-runs li>i{position:relative;left:auto;right:auto;bottom:auto;grid-column:1;grid-row:1/4;width:96px;height:96px;border-radius:50%;box-shadow:0 0 22px -6px rgba(var(--fo-melt),.55);background:conic-gradient(from -90deg,rgb(var(--fo-melt)) 0,rgb(var(--fo-melt-hi)) calc(var(--f) * 360deg),rgba(201,168,92,.14) 0);-webkit-mask:radial-gradient(closest-side,transparent 78%,#000 80% 99%,transparent 100%);mask:radial-gradient(closest-side,transparent 78%,#000 80% 99%,transparent 100%)}
-.desk .fo-deck .fo-runs li:not(:first-child)>i{left:auto}
-/* The dial's ticks and its turning rune sit over the ring. */
-.desk .fo-deck .fo-runs li::before{content:"";grid-column:1;grid-row:1/4;width:96px;height:96px;border-radius:50%;background:repeating-conic-gradient(rgba(201,168,92,.4) 0 1.2deg,transparent 1.2deg 30deg);-webkit-mask:radial-gradient(closest-side,transparent 62%,#000 64% 70%,transparent 72%);mask:radial-gradient(closest-side,transparent 62%,#000 64% 70%,transparent 72%)}
-.desk .fo-deck .fo-runs li::after{content:"ᛟ";position:absolute;left:18px;top:50%;width:96px;margin-top:-10px;text-align:center;font:16px/20px "Noto Sans Runic",serif;color:var(--fo-gold);animation:fo-turn 12s linear infinite;opacity:.8}
-.desk .fo-deck .fo-runs li:nth-child(2)::after{content:"ᛁ"}
-.desk .fo-deck .fo-runs li:nth-child(3)::after{content:"ᚱ"}
-.desk .fo-deck .fo-runs li>b,.desk .fo-deck .fo-runs li>span,.desk .fo-deck .fo-runs li>em{grid-column:2}
-@keyframes fo-turn{to{transform:rotate(360deg)}}
-
-/* The clear bench: four moulds filling the space beside Suggest. */
-.desk .fo-deck .fo-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
-.desk .fo-deck .fo-slots>li{min-height:190px}
-.desk .fo-deck .fo-slots>li::before{animation:fo-mould 5s calc(var(--i,0) * 1.2s) ease-in-out infinite}
-@keyframes fo-mould{0%,100%{box-shadow:inset 0 0 0 1px rgba(201,168,92,.4)}50%{box-shadow:inset 0 0 0 1px rgba(232,199,122,.7),0 0 14px rgba(var(--fo-melt),.35)}}
-
-@media (max-width:760px){
-  .desk .fo-deck .changelog__day{grid-template-columns:minmax(0,1fr)}
-  .desk .fo-deck .changelog .cl-entry--pics{grid-column:auto}
-  .desk .fo-deck .changelog .wv-log-i.cl-entry{min-height:0}
-  .desk .fo-deck .fo-runs li{grid-template-columns:64px minmax(0,1fr);padding:12px}
-  .desk .fo-deck .fo-runs li:first-child{padding-left:12px}
-  .desk .fo-deck .fo-runs li>i,.desk .fo-deck .fo-runs li::before{width:64px;height:64px}
-  .desk .fo-deck .fo-runs li::after{left:12px;width:64px}
-  .desk .fo-deck .fo-runs b{font-size:24px}
-  .desk .fo-deck .fo-slots{grid-template-columns:minmax(0,1fr)}
-  .desk .fo-deck .fo-slots>li{min-height:120px}
-}
-@media (prefers-reduced-motion:reduce){
-  .desk .fo-deck .changelog .wv-log-i.cl-entry,.desk .fo-deck .fo-runs li::after,.desk .fo-deck .fo-slots>li::before{animation:none}
+/* The strip gives way to an open panel. */
+.desk .fh-hall[data-panel] :is(.fh-acts, .fh-replay) {
+  visibility: hidden;
 }
 
-/* The crew at their stations as they stand on the furnace's floor: each on a dark plinth ringed in gold, the one at
-   work lit from below by the melt, their words on a plate under the plinth. */
-.desk .fo-deck .fo-crew-l{gap:14px;border-top:0;padding-top:8px}
-.desk .fo-deck .fo-crew-l>li,.desk .fo-deck .fo-crew-l>li:first-child{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:10px;padding:18px 16px 16px;border:1px solid rgba(201,168,92,.18);background:linear-gradient(180deg,rgba(18,15,11,.75),rgba(8,8,7,.85))}
-.desk .fo-deck .fo-crew-l>li>img,.desk .fo-deck .fo-crew-l .fo-dock-m{position:relative;z-index:1}
-.desk .fo-deck .fo-crew-l>li>img{width:88px;height:88px}
-.desk .fo-deck .fo-crew-l>li::before{content:"";justify-self:center;grid-row:1;align-self:end;width:132px;height:28px;margin-bottom:-14px;border-radius:50%;background:radial-gradient(closest-side,#0b0a09 70%,transparent 72%),radial-gradient(closest-side,transparent 74%,rgba(201,168,92,.55) 76% 82%,transparent 84%);box-shadow:0 8px 18px -6px #000}
-.desk .fo-deck .fo-crew-l>li>img,.desk .fo-deck .fo-crew-l>li>.fo-dock-m{grid-row:1}
-.desk .fo-deck .fo-crew-l>li>div{grid-row:2}
-.desk .fo-deck .fo-crew-l>li[data-live]::before{background:radial-gradient(closest-side,rgba(var(--fo-melt),.35),#0b0a09 70%,transparent 72%),radial-gradient(closest-side,transparent 74%,rgb(var(--fo-melt-hi)) 76% 82%,transparent 84%);box-shadow:0 0 30px rgba(var(--fo-melt),.45);animation:fo-plinth 3s ease-in-out infinite}
-.desk .fo-deck .fo-crew-l>li[data-live]{box-shadow:inset 0 -2px 0 rgba(var(--fo-melt),.7),0 0 40px -20px rgba(var(--fo-melt),.6)}
-.desk .fo-deck .fo-crew-l b{font-size:24px}
-.desk .fo-deck .fo-crew-l p{font-size:13.5px}
-.desk .fo-deck .fo-crew-l .fo-dock-m img{width:44px;height:44px}
-@keyframes fo-plinth{50%{box-shadow:0 0 44px rgba(var(--fo-melt),.7)}}
-@media (prefers-reduced-motion:reduce){.desk .fo-deck .fo-crew-l>li[data-live]::before{animation:none}}
-.desk .fo-deck .fo-crew-l>li>*,.desk .fo-deck .fo-crew-l>li::before{grid-column:1}
-.desk .fo-deck .fo-crew-l .fo-dock-m{display:flex;flex-direction:row;gap:6px;align-self:end}
-.desk .fo-deck .fo-crew-l>li{align-content:start}
+/* ---------- ideas and what shipped, from the Desk's own pieces ---------- */
+.desk .fh-hall .fo-suggest > * + * {
+  margin-top: 14px;
+}
+.desk .fh-hall .fo-suggest .wv-btn.is-pri {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--fh-hot);
+  border-radius: 0;
+  background: rgb(240 164 104 / 0.16);
+  color: var(--fh-ink);
+  font: 400 15px var(--ink-sans);
+}
+.desk .fh-hall .fo-suggest .wv-btn.is-pri:disabled {
+  border-color: var(--fh-line);
+  background: none;
+  color: var(--fh-mut);
+}
+.desk .fh-panel .fo-card {
+  display: grid;
+  gap: 14px;
+}
+.desk .fo-card-q {
+  padding-left: 14px !important;
+  border-left: 1px solid rgb(255 210 122 / 0.5);
+  color: var(--fh-gold) !important;
+  font: italic 400 20px/1.35 var(--fh-serif);
+}
+.desk .fo-card-pics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk .fo-card-pics img {
+  display: block;
+  width: 104px;
+  height: 78px;
+  object-fit: cover;
+}
+.desk .fo-card-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk .fo-reply {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk .fo-reply .wv-input {
+  flex: 1;
+  min-width: 0;
+}
+.desk .fh-hall .fl-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--fh-line);
+  border-radius: 0;
+  background: none;
+  color: var(--fh-ink);
+  font: 400 15px var(--ink-sans);
+}
+.desk .fh-hall .fl-btn.is-pri {
+  border-color: var(--fh-hot);
+  background: rgb(240 164 104 / 0.16);
+}
+.desk .fh-hall .fl-btn:hover:not(:disabled) {
+  background: rgb(240 164 104 / 0.24);
+}
+.desk .fh-hall .fl-btn:disabled {
+  opacity: 0.5;
+}
+.desk .fh-hall :is(.fo-note, .fo-ok) {
+  font-size: 15px;
+}
+.desk .fh-hall .fo-ok {
+  color: var(--fh-ok);
+}
+.desk .fy-changelog h2 {
+  margin-bottom: 18px;
+}
+.desk .fh-hall .fy-changelog .wv-log-in {
+  padding-left: 0;
+}
+.desk .fy-changelog .wv-log-day b {
+  font: 500 18px var(--ink-sans);
+}
+.desk .fh-hall .fy-changelog :is(.wv-log-when, .wv-log-day span, .cl-entry__link, .cl-undo__btn) {
+  color: var(--fh-mut);
+  font-size: 14px;
+}
+.desk .fh-hall .fy-changelog .cl-entry__title {
+  font-size: 17px;
+}
+.desk .fy-changelog .fh-btn {
+  margin-top: 20px;
+}
 
-/* On a phone (#1045): the room's scene fills the one screen between the Desk's bars (@ceo/engine phone.css), so its
-   readings sit above the bottom bar, and a row of tabs wraps instead of scrolling sideways under a finger. */
+/* ---------- narrower screens ---------- */
+@media (max-width: 1500px) {
+  .desk .fh-hall .fh-stations button {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+  .desk .fh-hall .fh-acts button {
+    padding-right: 9px;
+    padding-left: 9px;
+    font-size: 15px;
+  }
+  .desk .fh-stations b {
+    font-size: 26px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1320px) {
+  .desk .fh-foot {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .desk .fh-hall .fh-acts {
+    margin-left: -9px;
+  }
+  .desk .fh-replay {
+    width: 100%;
+  }
+}
+/* With no 3D, the page is its jobs as a list. */
+@media (min-width: 761px) {
+  .desk .fh-hall[data-gl="none"] .fh-list {
+    position: absolute;
+    top: 150px;
+    bottom: 90px;
+    left: 32px;
+    z-index: 2;
+    display: block;
+    width: min(620px, 48%);
+    overflow: auto;
+  }
+}
+.desk .fh-hall .fh-list > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fh-line);
+}
+.desk .fh-list > button span {
+  flex: none;
+  color: var(--fh-mut);
+}
+.desk .fh-list > button[data-needs] span {
+  color: var(--fh-gold);
+}
 @media (max-width: 760px) {
-  [data-room="foundry"] .fo-hall { height: max(540px, calc(100svh - var(--ph-top) - var(--ph-bot))); }
-  [data-room="foundry"] .fo-deck-tabs { flex-wrap: wrap; overflow: visible; }
+  .desk .fh-hall {
+    height: calc(100svh - var(--ph-top) - var(--ph-bot));
+    min-height: 480px;
+  }
+  .desk .fh-cv {
+    bottom: auto;
+    height: 52%;
+    mask-image: linear-gradient(#000 84%, transparent);
+  }
+  /* The talk button sits over the hall, clear of the list and the stations; over a full panel, in its corner. */
+  .desk[data-phone]:has(.fh-hall) .vdock {
+    bottom: calc(var(--ph-bot) + (100svh - var(--ph-top) - var(--ph-bot)) * 0.56 + 6px);
+  }
+  .desk[data-phone]:has(.fh-hall:is([data-panel="log"], [data-panel="usage"], [data-panel="ideas"], [data-panel="signin"])) .vdock {
+    bottom: calc(var(--ph-bot) + 76px);
+  }
+  .desk .fh-hall::before {
+    height: 130px;
+  }
+  .desk .fh-hall::after {
+    display: none;
+  }
+  .desk .fh-head {
+    top: 14px;
+    left: 18px;
+    max-width: calc(100% - 130px);
+  }
+  .desk .fh-hall h1 {
+    font-size: 27px;
+  }
+  .desk .fh-head p {
+    margin-top: 3px;
+    font-size: 15px;
+  }
+  .desk .fh-hall .fh-needs {
+    min-height: 44px;
+    line-height: 1.25;
+  }
+  .desk .fh-hall .fh-used {
+    top: 16px;
+    right: 18px;
+  }
+  .desk .fh-used strong {
+    font-size: 31px;
+  }
+  .desk .fh-used > span {
+    display: none;
+  }
+  .desk .fh-hall .fh-used.is-out {
+    max-width: 104px;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .desk .fh-hall[data-panel="job"] .fh-head {
+    display: none;
+  }
+  .desk .fh-foot {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: block;
+    border-top: 1px solid var(--fh-line);
+    background: #080b12;
+  }
+  .desk .fh-stations {
+    margin: 0;
+  }
+  .desk .fh-hall .fh-stations button {
+    flex: 1;
+    min-width: 0;
+    min-height: 64px;
+    padding: 5px 0 14px;
+    font-size: 14px;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .desk .fh-stations b {
+    display: block;
+    margin: 0;
+    font-size: 25px;
+    line-height: 1.1;
+  }
+  .desk .fh-foot button::after {
+    bottom: 9px;
+    right: 24%;
+    left: 24%;
+  }
+  .desk .fh-acts {
+    display: none;
+  }
+  .desk .fh-replay {
+    gap: 12px;
+    padding: 0 18px;
+  }
+  .desk .fh-clock {
+    min-width: 0;
+    font-size: 14px;
+  }
+  .desk .fh-list {
+    position: absolute;
+    top: 52%;
+    right: 0;
+    bottom: 65px;
+    left: 0;
+    z-index: 3;
+    display: block;
+    padding: 4px 18px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .desk .fh-hall:has(.fh-replay) .fh-list {
+    bottom: 113px;
+  }
+  .desk .fh-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 22px;
+    padding: 8px 0 !important;
+  }
+  .desk .fh-hall .fh-more button {
+    min-height: 44px;
+    color: var(--fh-hot);
+  }
+  .desk .fh-panel,
+  .desk .fh-panel[data-kind="log"] {
+    top: 0;
+    bottom: 65px;
+    left: 0;
+    width: auto;
+    padding: 8px 0 0 18px;
+    background: rgb(var(--fh-deep));
+    animation-name: fh-up;
+  }
+  .desk .fh-panel[data-kind="job"] {
+    top: 44%;
+    background: linear-gradient(transparent, rgb(7 10 17) 40px);
+  }
+  .desk .fh-hall h2 {
+    font-size: 29px;
+  }
+  .desk .fh-bar {
+    margin: 0 8px 4px -10px;
+  }
+  .desk .fh-words {
+    padding-right: 18px;
+  }
 }
-
-/* ---------- Building now (#1204): what's being built, first thing on the page ---------- */
-.desk .fo-bn{position:relative;padding:clamp(18px,2.4vw,30px) var(--fl-pad,clamp(16px,3vw,44px)) clamp(16px,2vw,24px);background:linear-gradient(180deg,#0b0907,#060608);border-bottom:1px solid rgba(201,168,92,.3);color:var(--wv-ink)}
-.desk .fo-bn-head{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
-.desk .fo-bn-h{display:flex;align-items:baseline;gap:12px;margin:0;font-family:var(--fl-disp);font-size:clamp(24px,2.6vw,32px);font-weight:500;letter-spacing:-.01em;color:var(--wv-ink)}
-.desk .fo-bn-h b{font-size:.8em;font-weight:500;color:var(--fo-gold)}
-.desk .fo-bn-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.desk .fo-bn-row{--t:var(--fo-run);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border:1px solid rgba(201,168,92,.22);border-left:2px solid var(--t);border-radius:2px;background:linear-gradient(90deg,rgba(22,18,12,.95),rgba(9,8,7,.9))}
-.desk .fo-bn-row[data-tone=ok]{--t:var(--fo-ok)}
-.desk .fo-bn-row[data-tone=bad]{--t:var(--fo-bad)}
-.desk .fo-bn-row[data-tone=hot]{--t:var(--fo-hot)}
-.desk .fo-bn-row[data-tone=off]{--t:var(--wv-mute)}
-.desk .fo-bn-main{display:flex;flex-direction:column;gap:5px;min-width:0}
-.desk .fo-bn-what{font-size:16px;font-weight:500;color:var(--wv-ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.desk .fo-bn-what:hover{color:#fff0c8;text-decoration:underline;text-underline-offset:3px}
-.desk .fo-bn-n{font-variant-numeric:tabular-nums;color:var(--wv-mute);font-weight:400}
-.desk .fo-bn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12.5px;color:var(--wv-mute)}
-.desk .fo-bn-hand{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
-.desk .fo-bn-thread{padding:1px 8px;border:1px solid rgba(201,168,92,.4);border-radius:2px;color:var(--fo-gold);font-size:11.5px;letter-spacing:.06em}
-.desk .fo-bn-prog{color:var(--wv-soft)}
-.desk .fo-bn-state{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
-.desk .fo-bn-pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--t);white-space:nowrap}
-.desk .fo-bn-pill i{width:7px;height:7px;border-radius:50%;background:var(--t);box-shadow:0 0 8px var(--t)}
-.desk .fo-bn-row[data-tone=run] .fo-bn-pill i{animation:fo-bn-pulse 1.6s ease-in-out infinite}
-.desk .fo-bn-pr{font-size:12.5px;color:var(--fo-gold);text-decoration:none}
-.desk .fo-bn-pr:hover{text-decoration:underline;text-underline-offset:3px}
-.desk .fo-bn-empty{margin:0;font-size:13.5px;color:var(--wv-mute)}
-.desk .fo-bn-cols{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,3vw,40px);margin-top:18px;padding-top:14px;border-top:1px solid rgba(201,168,92,.16)}
-.desk .fo-bn-k{display:flex;align-items:center;gap:8px;min-height:20px;margin:0 0 8px;font-size:11.5px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--fo-gold)}
-.desk .fo-bn-k b{font-family:var(--fl-disp);font-size:15px;line-height:1;letter-spacing:0;color:var(--wv-soft)}
-.desk .fo-bn-mini{display:grid;gap:7px;margin:0;padding:0;list-style:none}
-.desk .fo-bn-mrow{display:flex;flex-direction:column;gap:2px;min-width:0;padding-left:10px;border-left:1px solid rgba(201,168,92,.28)}
-.desk .fo-bn-mrow>a{font-size:14px;color:var(--wv-ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.desk .fo-bn-mrow>a:hover{color:#fff0c8;text-decoration:underline;text-underline-offset:3px}
-.desk .fo-bn-mrow small{font-size:12px;color:var(--wv-mute)}
-.desk .fo-bn-more{font-size:12px;color:var(--wv-mute);padding-left:10px}
-@keyframes fo-bn-pulse{50%{opacity:.35}}
-@media (prefers-reduced-motion: reduce){.desk .fo-bn-row[data-tone=run] .fo-bn-pill i{animation:none}}
-@media (max-width: 760px){
-  .desk .fo-bn{padding:16px 16px 14px}
-  .desk .fo-bn-row{flex-direction:column;align-items:stretch;gap:8px;padding:11px 12px}
-  .desk .fo-bn-what{white-space:normal}
-  .desk .fo-bn-state{flex-direction:row;align-items:center;justify-content:space-between}
-  .desk .fo-bn-pr{display:inline-flex;align-items:center;min-height:44px}
-  .desk .fo-bn-what,.desk .fo-bn-mrow>a{display:flex;align-items:center;gap:6px;min-height:44px}
-  .desk .fo-bn-mrow small{margin-top:-8px}
-  .desk .fo-bn-cols{grid-template-columns:1fr}
+@keyframes fh-up {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk :is(.fh-panel, .fh-words) {
+    animation: none;
+  }
+  .desk :is(.fh-cv, .fh-tags button, .fh-foot button::after) {
+    transition: none;
+  }
 }

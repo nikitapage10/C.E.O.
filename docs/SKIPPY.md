@@ -388,6 +388,12 @@ caps. At the cap Skippy stops calling Claude and says so; the gauge under his na
 - **Interview.** "Interview me" has Skippy ask one question at a time about what the notebook is missing, never money,
   health or legal matters; the upkeep keeps what he learns.
 
+**Sparring** (2026-12-23, `api/_skippy/agent/spar.ts`). On the Cortex tab Skippy answers one sample ask (Nikita's own
+line, or one of the samples) two ways that differ in one thing about his style, and the one Nikita taps is saved as a
+rule (`POST /api/skippy-cortex { action: "spar", ask? }`, then the usual `add`). One small Sonnet call a round, under
+the month's cap as the part `spar`; it reads his card and the rules he has, so each round is about something not
+settled yet.
+
 **The calendar** (2026-12-23). `calendar_read` and `calendar_add` (Today's tools) reach Nikita's Google Calendar
 through its own grant (docs/HOME-DEVICES.md). An appointment is added only once Skippy has the day, the time and, away
 from home, the place: he asks for what is missing in one question, never guesses a time, reads the day first so he can

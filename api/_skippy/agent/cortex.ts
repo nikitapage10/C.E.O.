@@ -7,7 +7,8 @@
  *         together (../trace.ts), Nikita's rules and requests (./notes.ts), and every tool Skippy has.
  *   POST  { action: "add", kind: "rule" | "request", text } | { action: "edit", id, text } |
  *         { action: "state", id, state } | { action: "remove", id } → { ok, note } or why not; a refused text is never
- *         echoed.
+ *         echoed. { action: "spar", ask? } → { ok, round: { ask, about, a: { text, rule }, b: { text, rule } } }: one
+ *         sparring round (./spar.ts); the page saves the rule he picks with "add". 429 when the month is spent.
  *
  * Underscore folder: Vercel never serves it as a function.
  */
@@ -21,6 +22,10 @@ import { BlobTraces, type TraceLog } from "../trace.js";
 import { isNoteId, isNoteKind, NOTE_STATES, SkippyNotes, type NoteSaved, type NoteState } from "./notes.js";
 import { bodyOf } from "./routes.js";
 import { ALL_TOOLS } from "./tools.js";
+import { claudeKey } from "../../_world/claude.js";
+import { BlobChatLedger, KERNEL_LEDGER_PATH, skippySpent } from "../budget.js";
+import { BlobMemory, type MemoryStore } from "./memory.js";
+import { spar, sparModel, type SparDeps } from "./spar.js";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 
@@ -28,6 +33,8 @@ export interface CortexDeps {
   desk: DeskDeps;
   notes: SkippyNotes | null;
   traces: Pick<TraceLog, "list"> | null;
+  /** Sparring (./spar.ts): the model, the month's ledger and his card; absent or null where there's no key or store. */
+  spar?: { deps: SparDeps; memory: Pick<MemoryStore, "load"> } | null;
 }
 
 export async function cortexGet(request: Request, deps: CortexDeps): Promise<Response> {
@@ -52,6 +59,12 @@ export async function cortexPost(request: Request, deps: CortexDeps): Promise<Re
   if (body === "too-big") return send({ error: "too-big" }, 413);
   if (body === "bad") return send({ error: "bad-request" }, 400);
   const answer = (got: NoteSaved) => (got.ok ? send({ ok: true, note: got.note }) : send({ error: got.why === "missing" ? "missing" : "refused", why: got.why }, got.why === "missing" ? 404 : 422));
+  if (body.action === "spar") {
+    if (!deps.spar) return send({ error: "not-set-up" }, 503);
+    const [m, notes] = await Promise.all([deps.spar.memory.load().catch(() => null), deps.notes.list().catch(() => [])]);
+    const got = await spar(deps.spar.deps, m?.core ?? "", notes, typeof body.ask === "string" ? body.ask : undefined);
+    return got.ok ? send({ ok: true, round: got.round }) : send({ error: got.why }, got.why === "capped" ? 429 : 502);
+  }
   if (body.action === "add" && isNoteKind(body.kind) && typeof body.text === "string") return answer(await deps.notes.add(body.kind, body.text, deps.desk.now));
   if (!isNoteId(body.id)) return send({ error: "bad-request" }, 400);
   if (body.action === "edit" && typeof body.text === "string") return answer(await deps.notes.edit(body.id, { text: body.text }));
@@ -64,7 +77,15 @@ const liveDeps = (): CortexDeps => {
   const env = process.env;
   const blob = pickBlob(env);
   const terms = skipTermsFrom(env.EMAIL_SKIP_TERMS);
-  return { desk: { deskKey: env.FOUNDRY_DESK_KEY ?? "", store: pickAuthStore(env), now: Date.now() }, notes: blob ? new SkippyNotes(blob, terms) : null, traces: blob ? new BlobTraces(blob, terms) : null };
+  const key = claudeKey(env);
+  const now = Date.now();
+  const ledger = blob ? new BlobChatLedger(blob) : null;
+  return {
+    desk: { deskKey: env.FOUNDRY_DESK_KEY ?? "", store: pickAuthStore(env), now },
+    notes: blob ? new SkippyNotes(blob, terms) : null,
+    traces: blob ? new BlobTraces(blob, terms) : null,
+    spar: blob && key && ledger ? { deps: { call: sparModel(key), ledger, spent: () => skippySpent(ledger, new BlobChatLedger(blob, KERNEL_LEDGER_PATH), now), env, now }, memory: new BlobMemory(blob, terms) } : null,
+  };
 };
 
 export const cortexRoute = {

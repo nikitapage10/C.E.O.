@@ -393,24 +393,16 @@ function Card({ p, at, now, busy, journey, onBack, onFill, onWait, onRepot, onEv
       {noble && (
         <>
           <section className="pl-about is-lore">
-            <h4>At court</h4>
+            <h4>The tale</h4>
             <p className="pl-motto">
               “{noble.motto}”
             </p>
-            {noble.lore.map((t) => (
+            {(journey ?? noble.lore).map((t) => (
               <p key={t}>{t}</p>
             ))}
             <h4>{noble.house}</h4>
             <p>{noble.seat}</p>
           </section>
-          {journey && (
-            <section className="pl-about">
-              <h4>What really happened</h4>
-              {journey.map((t) => (
-                <p key={t}>{t}</p>
-              ))}
-            </section>
-          )}
           <section className="pl-about">
             <h4>The plant</h4>
             <p>{noble.about}</p>

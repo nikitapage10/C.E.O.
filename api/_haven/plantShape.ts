@@ -157,9 +157,9 @@ export interface Absent {
 export const ABSENT_MAX = 8;
 const plain = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-/** What really happened to each plant, in Nikita's words or near them. Private, like the absent ones' stories. */
+/** Each plant's real history, told as an old fairy tale. Private, like the absent ones' stories. */
 export type Journeys = Partial<Record<PlantId, string[]>>;
-const story = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 5).map((t) => plain(t, 400)).filter(Boolean);
+const story = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 6).map((t) => plain(t, 700)).filter(Boolean);
 
 /** Journeys read from anywhere, checked: known plants and plain capped text, or null when it isn't that. */
 export function readJourneys(v: unknown): Journeys | null {

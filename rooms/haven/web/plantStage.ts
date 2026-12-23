@@ -230,6 +230,24 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   group.add(motes);
 
   /* ── the regalia ── */
+  /** Whatever moves by itself: wings, eyes, sparks. */
+  const live: ((t: number, time: number) => void)[] = [];
+  /** Lights that drift up (`rise`) or twinkle where they are, in a box `w` wide from `y0` to `y1`. */
+  const sparks = (n: number, color: string, [w, y0, y1]: [number, number, number], rise: number, size: number) => {
+    const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) p.set([(((i * 37) % n) / n - 0.5) * w, ((i * 61) % n) / n, (((i * 17) % n) / n - 0.35) * w * 0.7], i * 3);
+    g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+    const m = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Color(color) } },
+      vertexShader: `uniform float uT; varying float vA; void main(){float r=${rise.toFixed(3)},y=fract(position.y+uT*r);vec3 p=vec3(position.x+.02*sin(uT*1.3+position.y*50.)*step(.001,r),mix(${y0.toFixed(3)},${y1.toFixed(3)},y),position.z);float tw=pow(.5+.5*sin(uT*2.1+position.y*97.+position.x*60.),r>0.?1.:7.);vA=tw*(r>0.?1.-y:1.);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=${size.toFixed(1)}*(.6+.4*tw)/-v.z;}`,
+      fragmentShader: `uniform vec3 uC; uniform float uK; varying float vA; void main(){vec2 q=abs(gl_PointCoord-.5)*2.;float d=length(q);float a=pow(max(0.,1.-d),2.)+${rise > 0 ? "0." : "exp(-q.x*22.)*max(0.,1.-q.y)+exp(-q.y*22.)*max(0.,1.-q.x)"};gl_FragColor=vec4(uC*a*vA*uK,1.);}`,
+    });
+    const o = new THREE.Points(g, m);
+    o.frustumCulled = false;
+    o.renderOrder = 5;
+    group.add(o);
+    live.push((t, time) => { m.uniforms.uT!.value = time + 3; m.uniforms.uK!.value = Math.min(1, Math.max(0, t - 0.8)); });
+  };
   const crown = new THREE.Group();
   group.add(crown);
   const band = (r: number, h: number, mat: THREE.Material, gems = 8) => {
@@ -282,6 +300,35 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
         const a = (i / n) * Math.PI * 2, front = Math.pow(Math.max(0, Math.cos(a)), 1.6);
         add(group, new THREE.SphereGeometry(size, 14, 10), pearl, Math.sin(a) * (pot.r + 0.008), pot.h * 0.9 - 0.004 - sag * front, Math.cos(a) * (pot.r + 0.009));
       }
+    // Roses in her hair, and admirers.
+    const rose = std({ color: 0xc92a4e, roughness: 0.55, side: THREE.DoubleSide });
+    for (const [x, y, z, k] of [[-0.085, 0.215, 0.085, 1], [0.1, 0.2, 0.07, 0.85], [0.02, 0.185, 0.125, 1.1]] as const) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.set(0.9, x * 4, 0);
+      g.scale.setScalar(k);
+      group.add(g);
+      for (let i = 0; i < 9; i++) {
+        const r = 0.004 + i * 0.0017, petal = add(g, new THREE.CylinderGeometry(r * 1.35, r * 0.6, 0.016 - i * 0.0006, 14, 1, true, i * 2.2, 2.9), rose, 0, 0.009 - i * 0.0007, 0);
+        petal.rotation.z = 0.06 * (i % 3);
+      }
+    }
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0).bezierCurveTo(0.006, 0.03, 0.034, 0.036, 0.034, 0.018).bezierCurveTo(0.034, 0.006, 0.02, 0.001, 0.014, 0).bezierCurveTo(0.028, -0.004, 0.024, -0.026, 0.012, -0.022).quadraticCurveTo(0.003, -0.016, 0, 0);
+    const wingGeo = new THREE.ShapeGeometry(wingShape, 10);
+    [0xe7b7ff, 0xffd98a, 0x9fd4ff, 0xffb3c8].forEach((color, i) => {
+      const b = new THREE.Group(), silk = std({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.5, side: THREE.DoubleSide });
+      group.add(b);
+      add(b, new THREE.CapsuleGeometry(0.0019, 0.022, 4, 8), iron);
+      const wings = [-1, 1].map((s) => { const w = add(b, wingGeo, silk); w.scale.x = s; w.castShadow = false; return w; });
+      live.push((_t, time) => {
+        const a = i * 1.7 + 0.6 + time * (0.22 + i * 0.03), flap = 0.35 + 0.75 * Math.abs(Math.sin(time * (7 + i) + i));
+        b.position.set(Math.sin(a) * (0.23 + 0.03 * i), 0.06 + i * 0.085 + 0.03 * Math.sin(time * 1.3 + i * 2), 0.16 + Math.cos(a) * 0.08);
+        b.rotation.set(-0.7, 0, -Math.cos(a) * 0.5);
+        wings[0]!.rotation.y = flap;
+        wings[1]!.rotation.y = -flap;
+      });
+    });
   } else if (id === "philodendron") {
     // A knight's winged circlet, and his sword by his side.
     band(0.06, 0.017, gold, 6);
@@ -294,6 +341,18 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     }
     const front = add(crown, flat((s) => s.moveTo(0, 0.034).quadraticCurveTo(-0.02, 0.012, -0.012, 0.003).quadraticCurveTo(-0.004, -0.001, 0, 0.007).quadraticCurveTo(0.004, -0.001, 0.012, 0.003).quadraticCurveTo(0.02, 0.012, 0, 0.034), 0.003), gem, 0, 0.012, 0.064);
     front.scale.setScalar(1.15);
+    // His shield, hung on the plinth where everyone must pass it.
+    const board = document.createElement("canvas");
+    board.width = 300;
+    board.height = 400;
+    drawArms(board.getContext("2d")!, id, 150, 8, 384);
+    const paint = new THREE.CanvasTexture(board);
+    paint.colorSpace = THREE.SRGBColorSpace;
+    const sg = new THREE.PlaneGeometry(0.2, 0.267, 16, 1), sp = sg.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < sp.count; i++) sp.setZ(i, -3.2 * sp.getX(i) ** 2);
+    sg.computeVertexNormals();
+    add(group, sg, new THREE.MeshPhysicalMaterial({ map: paint, alphaTest: 0.5, roughness: 0.3, metalness: 0.25, clearcoat: 1, envMap: env, envMapIntensity: 0.5, side: THREE.DoubleSide }), -0.01, -0.235, R * 0.9 + 0.035);
+    sparks(10, "#ffe9a0", [0.42, -0.35, 0.36], 0, 40);
     const sword = prop(0.25, 0.1, -0.04);
     const blade = add(sword, new THREE.CylinderGeometry(0.019, 0.019, 0.56, 4, 1), steel, 0, 0.32, 0);
     blade.scale.z = 0.28;
@@ -356,6 +415,64 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     coin.castShadow = coin.receiveShadow = true;
     group.add(coin);
     for (const [x, y, z, r] of [[0.155, 0.02, 0.1, 0.017], [-0.13, 0.018, 0.13, 0.013], [-0.33, -T + 0.05, 0.1, 0.022], [0.3, -T + 0.05, 0.2, 0.018]] as const) add(group, new THREE.OctahedronGeometry(r, 0), gem, x, y, z).rotation.set(x * 9, y, 0.6);
+    // He has unfolded: wings, a tail round the pot, two eyes between the blades, and embers.
+    const hide = std({ color: 0x1f4426, roughness: 0.42, side: THREE.DoubleSide, emissive: 0x3a1405, emissiveIntensity: 0.35 }), scale = std({ color: 0x24472a, roughness: 0.5 });
+    const F: [number, number][] = [[0.17, 0.36], [0.33, 0.3], [0.41, 0.14], [0.36, -0.04]], skin = new THREE.Shape();
+    skin.moveTo(0, 0).quadraticCurveTo(0.04, 0.2, F[0]![0], F[0]![1]);
+    for (let i = 1; i < F.length; i++) skin.quadraticCurveTo((F[i - 1]![0] + F[i]![0]) * 0.42, (F[i - 1]![1] + F[i]![1]) * 0.42, F[i]![0], F[i]![1]);
+    skin.quadraticCurveTo(0.15, 0.0, 0, -0.05);
+    const wing = new THREE.ShapeGeometry(skin, 14), wp = wing.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < wp.count; i++) wp.setZ(i, 0.05 * Math.sin(wp.getX(i) * 7));
+    wing.computeVertexNormals();
+    for (const side of [-1, 1]) {
+      const w = new THREE.Group();
+      w.position.set(side * 0.05, 0.16, -0.12);
+      group.add(w);
+      const f = new THREE.Group();
+      f.scale.x = side;
+      w.add(f);
+      add(f, wing, hide);
+      for (const [x, y] of F) {
+        const bone = new THREE.CatmullRomCurve3([V(0, 0, 0.004), V(x * 0.45, y * 0.62, 0.05 * Math.sin(x * 3.2) + 0.006), V(x, y, 0.05 * Math.sin(x * 7) + 0.004)]);
+        add(f, new THREE.TubeGeometry(bone, 18, 0.0046, 7), scale);
+        add(f, new THREE.ConeGeometry(0.005, 0.024, 7), iron, x, y, 0.05 * Math.sin(x * 7) + 0.004).rotation.z = Math.atan2(-x, y);
+      }
+      // They open as the light comes up, and then he breathes.
+      live.push((t, time) => {
+        const k = 1 - Math.pow(1 - Math.min(1, Math.max(0, (t - 0.9) / 1.8)), 3);
+        w.rotation.y = side * (1.35 * (1 - k) - 0.12 + 0.07 * Math.sin(time * 0.9));
+        w.scale.setScalar(0.4 + 0.6 * k);
+      });
+    }
+    const coil = new THREE.CatmullRomCurve3(Array.from({ length: 22 }, (_, i) => { const a = 2.6 + i * 0.27, r = pot.r + 0.024 + i * 0.0032; return V(Math.sin(a) * r, 0.052 + 0.012 * Math.sin(i * 0.8), Math.cos(a) * r); }));
+    const tail = new THREE.TubeGeometry(coil, 90, 1, 9), tp = tail.attributes.position as THREE.BufferAttribute;
+    for (let k = 0; k < tp.count; k++) {
+      const u = Math.floor(k / 10) / 90, c = coil.getPointAt(u), r = 0.017 * (1 - 0.82 * u);
+      tp.setXYZ(k, c.x + (tp.getX(k) - c.x) * r, c.y + (tp.getY(k) - c.y) * r, c.z + (tp.getZ(k) - c.z) * r);
+    }
+    tail.computeVertexNormals();
+    add(group, tail, hide);
+    for (let k = 3; k < 26; k++) { const c = coil.getPointAt(k / 27); add(group, new THREE.ConeGeometry(0.005 * (1 - k / 40), 0.017 * (1 - k / 40), 4), scale, c.x, c.y + 0.019 * (1 - 0.82 * (k / 27)), c.z); }
+    const tipAt = coil.getPointAt(1), spade = add(group, new THREE.ConeGeometry(0.015, 0.036, 4), scale, tipAt.x, tipAt.y, tipAt.z);
+    spade.quaternion.setFromUnitVectors(V(0, 1, 0), coil.getTangentAt(1));
+    const lids: THREE.Group[] = [], amber = new THREE.MeshBasicMaterial({ color: 0xffa01c, toneMapped: false }), slit = new THREE.MeshBasicMaterial({ color: 0x0a0503 });
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Group();
+      eye.position.set(side * 0.047, 0.465, 0.085);
+      eye.rotation.z = side * 0.32;
+      eye.scale.setScalar(1.75);
+      group.add(eye);
+      const lens = new THREE.Shape();
+      lens.moveTo(-0.021, 0).quadraticCurveTo(0, 0.019, 0.021, 0).quadraticCurveTo(0, -0.015, -0.021, 0);
+      add(eye, new THREE.ShapeGeometry(lens, 12), amber).castShadow = false;
+      add(eye, new THREE.CircleGeometry(0.0085, 20), slit, 0, 0.0008, 0.0008).scale.x = 0.3;
+      lids.push(eye);
+    }
+    live.push((t, time) => {
+      const awake = Math.min(1, Math.max(0, (t - 2.1) / 0.5)), blink = (time + 2) % 5.3 < 0.16 ? 0.08 : 1;
+      for (const e of lids) e.scale.y = 1.75 * Math.max(0.02, awake * blink);
+    });
+    sparks(34, "#ff8a30", [0.5, 0, 0.85], 0.07, 17);
     const cup = new THREE.Group();
     cup.position.set(-0.17, 0, 0.06);
     cup.rotation.z = 0.12;
@@ -377,6 +494,20 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
       stoneAt.scale.set(0.85, 1.35, 0.6);
       add(g, new THREE.SphereGeometry(0.0038, 12, 8), i % 2 ? gem : pearl, 0, up + 0.003, 0.002);
     }
+    // Her glass, a bottle of something for the shine, and the shine.
+    const glass = new THREE.Group();
+    glass.position.set(0.145, 0, 0.095);
+    glass.rotation.y = -0.35;
+    group.add(glass);
+    lathe(glass, [[0, 0], [0.032, 0], [0.03, 0.006], [0.008, 0.012], [0.005, 0.03], [0.008, 0.036], [0.004, 0.044], [0, 0.044]], gold);
+    const rim = add(glass, new THREE.TorusGeometry(0.043, 0.0046, 10, 48), gold, 0, 0.1, 0);
+    rim.scale.y = 1.3;
+    add(glass, new THREE.CircleGeometry(0.042, 40), std({ color: 0xcfe8dc, metalness: 1, roughness: 0.06, envMap: env, envMapIntensity: 1.6 }), 0, 0.1, 0.001).scale.y = 1.3;
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; add(glass, new THREE.SphereGeometry(i ? 0.0042 : 0.007, 12, 8), i % 3 ? pearl : gem, Math.sin(a) * 0.048, 0.1 + Math.cos(a) * 0.062, 0.002); }
+    const flask = new THREE.MeshPhysicalMaterial({ color: 0x2fd07a, transparent: true, opacity: 0.65, roughness: 0.05, clearcoat: 1, emissive: 0x0f6a38, emissiveIntensity: 0.5 });
+    lathe(group, [[0, 0], [0.017, 0], [0.021, 0.012], [0.016, 0.028], [0.006, 0.034], [0.006, 0.042], [0, 0.042]], flask).position.set(0.07, 0, 0.165);
+    add(group, new THREE.SphereGeometry(0.0085, 14, 10), gold, 0.07, 0.049, 0.165);
+    sparks(26, "#d8ffe6", [0.46, 0.16, 0.6], 0, 44);
     cushion(0.055, 0.017, -0.135, 0.13);
     orb(group, 0.031, -0.135, 0.062, 0.13);
   } else if (id === "strelitzia") {
@@ -419,6 +550,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
       crown.visible = t > 0.5;
       crown.position.set(cx, cy + (1 - ease) * 0.34 - droop * 0.035, cz);
       crown.rotation.set(0.1, (1 - ease) * 2.4, set.tilt - droop * 0.3);
+      for (const f of live) f(t, time);
       beamMat.uniforms.uK!.value = dustMat.uniforms.uK!.value = Math.min(1, t / 0.9);
       dustMat.uniforms.uT!.value = time;
       // The roots grow in along their length, and each leaf opens as the tip goes by.

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cutsIn, FIRST_EMPTY_MS, QUIET_MS, SPEAK_MAX_MS, THINKING_MS, hear, isGoodbye, press, reset, setVoice, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
+import { cutsIn, FIRST_EMPTY_MS, READY_MAX_MS, QUIET_MS, SPEAK_MAX_MS, THINKING_MS, hear, isGoodbye, press, reset, setVoice, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
 import type { Heard } from "../roomvoice/roomVoice.ts";
+import { tidySaid } from "../tidySaid.ts";
 
 /** A fake browser: words come from the test, answers from `answers`. Everything said is made up. */
 function world() {
-  const listens: { say: (words: string) => void; over: () => void; end: Heard; cancelled: boolean }[] = [];
+  const listens: { say: (words: string) => void; over: () => void; open: () => void; end: Heard; cancelled: boolean }[] = [];
   const sent: Record<string, unknown>[] = [];
   const played: string[] = [];
   const w = {
@@ -17,8 +18,8 @@ function world() {
     status: 200,
     answer: { say: "Two eggs left.", voice: "haven", audio: "A".repeat(120) } as Record<string, unknown>,
     deps: {
-      listen: (onWords, onOver) => {
-        const l = { say: (t: string) => ((l.end = { text: t }), onWords(t)), over: onOver, end: { none: true } as Heard, cancelled: false };
+      listen: (onWords, onOver, onReady) => {
+        const l = { say: (t: string) => ((l.end = { text: t }), onWords(t)), over: onOver, open: () => onReady?.(), end: { none: true } as Heard, cancelled: false };
         listens.push(l);
         return { finish: async () => l.end, cancel: () => void (l.cancelled = true) };
       },
@@ -55,7 +56,7 @@ describe("the Listen page", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(w.sent[0]).toEqual({ room: "listen", text: "how many eggs are left", history: [] });
     expect(useListen.getState().lines.map((l) => [l.who, l.text, l.voice])).toEqual([
-      ["nikita", "how many eggs are left", undefined],
+      ["nikita", tidySaid("how many eggs are left", true), undefined],
       ["skippy", "Two eggs left.", "haven"],
     ]);
     expect(w.played).toHaveLength(1);
@@ -63,7 +64,7 @@ describe("the Listen page", () => {
     w.listens[1]!.say("add a dozen");
     await vi.advanceTimersByTimeAsync(QUIET_MS);
     expect(w.sent[1]!.history).toEqual([
-      { who: "nikita", text: "how many eggs are left" },
+      { who: "nikita", text: tidySaid("how many eggs are left", true) },
       { who: "skippy", text: "Two eggs left." },
     ]);
   });
@@ -177,8 +178,7 @@ describe("the Listen page", () => {
     let end: (() => void) | null = null;
     w.deps.play = (a) => new Promise<void>((r) => (w.played.push(a), (end = r)));
     w.deps.hush = () => (w.hushed++, end?.());
-    w.deps.overhear = w.deps.listen;
-    useListen.setState({ cutIn: true });
+    w.deps.overhear = (a, b) => w.deps.listen(a, b);
     start();
     w.listens[0]!.say("how many eggs are left");
     await vi.advanceTimersByTimeAsync(QUIET_MS);
@@ -197,5 +197,19 @@ describe("the Listen page", () => {
     expect(cutsIn("stop", "Two eggs left.")).toBe(true);
     expect(cutsIn("eggs left", "Two eggs left.")).toBe(false);
     expect(cutsIn("to eggs left", "Two eggs left.")).toBe(false);
+  });
+
+  it("says it is getting ready until the microphone is really open", async () => {
+    const w = world();
+    start();
+    expect(useListen.getState()).toMatchObject({ phase: "listening", ready: false });
+    w.listens[0]!.open();
+    expect(useListen.getState().ready).toBe(true);
+    stop();
+    start();
+    expect(useListen.getState().ready).toBe(false);
+    // A microphone that never says so is taken as open after a few seconds.
+    await vi.advanceTimersByTimeAsync(READY_MAX_MS);
+    expect(useListen.getState().ready).toBe(true);
   });
 });

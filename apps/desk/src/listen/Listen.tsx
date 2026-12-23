@@ -10,7 +10,6 @@ import { unlock } from "./player.ts";
 import {
   hear,
   press,
-  setCutIn,
   setVoice,
   signedIn,
   start,
@@ -21,6 +20,7 @@ import {
 import { Moment } from "../skippy/Moment.tsx";
 import { momentIn, type MomentKind } from "../skippy/moments.ts";
 import { ShowCard, Stressed } from "../skippy/ShowCard.tsx";
+import { tidySaid } from "../tidySaid.ts";
 import "./listen.css";
 
 /** The submind of a room, the Haven's Steward included (it is a Desk submind, not one of the simulator's). */
@@ -32,7 +32,7 @@ const STATE: Record<ListenPhase, string> = {
   idle: "Tap to talk",
   listening: "Listening",
   thinking: "Thinking",
-  speaking: "Tap to cut in",
+  speaking: "Talk to cut in",
 };
 
 /** The voice switch's speaker, its waves gone when it is off. */
@@ -121,6 +121,7 @@ export function Listen() {
     <main
       className="ls"
       data-phase={s.phase}
+      data-ready={s.phase !== "listening" || s.ready || undefined}
       data-talking={lines || undefined}
       data-card={last?.show ? true : undefined}
       style={lead ? ({ "--ls": lead.colour } as CSSProperties) : undefined}
@@ -170,7 +171,7 @@ export function Listen() {
           ))}
           {s.heard && (
             <p className="ls__line ls__line--nikita is-coming">
-              <Private>{s.heard}</Private>
+              <Private>{tidySaid(s.heard) || s.heard}</Private>
             </p>
           )}
           {s.waiting && (
@@ -242,21 +243,12 @@ export function Listen() {
               </button>
               <div className="ls__right">
                 <p className="ls__state" aria-hidden="true">
-                  {s.phase === "listening" && s.heard
-                    ? "Tap to send"
-                    : s.phase === "speaking" && s.cutIn
-                      ? "Talk to cut in"
+                  {s.phase === "listening" && !s.ready
+                    ? "Getting ready"
+                    : s.phase === "listening" && s.heard
+                      ? "Tap to send"
                       : STATE[s.phase]}
                 </p>
-                <button
-                  type="button"
-                  role="switch"
-                  className="ls__cutin"
-                  aria-checked={s.cutIn}
-                  onClick={() => setCutIn(!s.cutIn)}
-                >
-                  {s.cutIn ? "Talk over him: on" : "Talk over him: off"}
-                </button>
               </div>
             </div>
           </>

@@ -17,6 +17,10 @@ import { silentWav } from "../roomvoice/roomVoice.ts";
 
 let ctx: AudioContext | null = null;
 let meter: AnalyserNode | null = null;
+/** Where a louder answer goes in: turned up, then held under the ceiling so it doesn't crackle. */
+let louder: GainNode | null = null;
+/** How far a louder answer is turned up: an iPhone with its microphone open plays at about half. */
+const LOUD = 2.4;
 let samples: Uint8Array<ArrayBuffer> | null = null;
 let now: { end: () => void; tag?: true } | null = null;
 let tag: HTMLAudioElement | null = null;
@@ -30,6 +34,16 @@ const context = (): AudioContext | null => {
   meter.fftSize = 512;
   samples = new Uint8Array(meter.fftSize);
   meter.connect(ctx.destination);
+  louder = ctx.createGain();
+  louder.gain.value = LOUD;
+  const hold = ctx.createDynamicsCompressor();
+  hold.threshold.value = -9;
+  hold.knee.value = 6;
+  hold.ratio.value = 14;
+  hold.attack.value = 0.003;
+  hold.release.value = 0.12;
+  louder.connect(hold);
+  hold.connect(meter);
   return ctx;
 };
 const running = () => ctx?.state === "running";
@@ -56,21 +70,24 @@ export async function wake(): Promise<void> {
   if (!free) await resume(150);
 }
 
-/** Plays an answer (base64 MP3); resolves when it ends or is hushed, rejects when the browser holds it back. */
-export async function play(data: string): Promise<void> {
-  if (!free && (await resume(300))) {
+/**
+ * Plays an answer (base64 MP3); resolves when it ends or is hushed, rejects when the browser holds it back. `loud` turns
+ * it up, which only Web Audio can do, so a loud answer goes that way whenever the sound is running.
+ */
+export async function play(data: string, loud = false): Promise<void> {
+  if ((loud || !free) && (await resume(300))) {
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const sound = await Promise.race([ctx!.decodeAudioData(bytes.buffer).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 4_000))]);
-    if (sound && running()) return await playBuffer(sound);
+    if (sound && running()) return await playBuffer(sound, loud);
   }
   await playTag(data);
 }
 
-const playBuffer = (sound: AudioBuffer) =>
+const playBuffer = (sound: AudioBuffer, loud: boolean) =>
   new Promise<void>((resolve) => {
     const src = ctx!.createBufferSource();
     src.buffer = sound;
-    src.connect(meter!);
+    src.connect(loud && louder ? louder : meter!);
     const end = () => {
       if (now?.end === end) now = null;
       src.onended = null;

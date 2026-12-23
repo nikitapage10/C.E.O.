@@ -6,7 +6,7 @@
  * shows and plays in his voice, and it listens again for the follow-up. A quiet stretch stops it; a tap starts it again.
  * While Skippy talks it keeps an ear open so Nikita can talk over him ("I should be able to interrupt him as he's
  * speaking. It should be conversational"): words that aren't Skippy's own coming back from the speaker cut the answer
- * and become the next ask. The conversation is the one every surface shares, kept
+ * and become the next ask. It is always on (he asked for no switch). The conversation is the one every surface shares, kept
  * on the server; the page holds only the lines on screen.
  *
  * Answers are spoken unless he turned the voice off, which this browser remembers. The browser may refuse what no tap
@@ -18,6 +18,7 @@ import { create } from "zustand";
 import { isMoment, type MomentKind } from "../skippy/moments.ts";
 import { readShow, readStress, type Show } from "../skippy/show.ts";
 import { hush, play, unlock, wake } from "./player.ts";
+import { tidySaid } from "../tidySaid.ts";
 import { listen, micSupported, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
 
 export type ListenPhase = "idle" | "listening" | "thinking" | "speaking";
@@ -68,8 +69,8 @@ export interface ListenStore {
   voice: boolean;
   /** The server says nobody is signed in on this browser. */
   signedOut: boolean;
-  /** Talking over an answer cuts it. Off, only a tap does, and the microphone stays shut while he talks. */
-  cutIn: boolean;
+  /** The microphone is really open. Until it is, the page says it is getting ready, not that it is listening. */
+  ready: boolean;
 }
 
 const VOICE_KEY = "skippy.listen.voice";
@@ -81,30 +82,26 @@ const savedVoice = (): boolean => {
   }
 };
 
-const CUTIN_KEY = "skippy.listen.cutin";
-/**
- * An iPhone turns the sound down whenever the microphone is open (Nikita, 2026-12-23: "it's kind of quiet most of the
- * time"), so there the ear stays shut while Skippy talks unless he asks for it; elsewhere it is on.
- */
-const savedCutIn = (): boolean => {
+/** An iPhone or iPad: it turns the sound down whenever the microphone is open, so an answer there is played louder. */
+const quietPhone = (): boolean => {
   try {
-    const kept = localStorage.getItem(CUTIN_KEY);
-    if (kept) return kept === "on";
-    return !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   } catch {
     return false;
   }
 };
+/** A microphone that never says it opened is taken as open after this long, so the page can't sit getting ready. */
+export const READY_MAX_MS = 4_000;
 
-export const useListen = create<ListenStore>(() => ({ cutIn: savedCutIn(), voice: savedVoice(), phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
+export const useListen = create<ListenStore>(() => ({ ready: false, voice: savedVoice(), phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
 const patch = (p: Partial<ListenStore>) => useListen.setState(p);
 
 /** What the page runs on: the browser's own, or fakes in the tests. */
 export interface ListenDeps {
-  listen: (onWords: (words: string) => void, onOver: () => void) => Listener;
+  listen: (onWords: (words: string) => void, onOver: () => void, onReady?: () => void) => Listener;
   fetch: typeof fetch;
-  /** Plays an answer (base64 MP3); resolves when it ends, rejects when the browser holds it back. */
-  play: (audio: string) => Promise<void>;
+  /** Plays an answer (base64 MP3), louder when asked; resolves when it ends, rejects when the browser holds it back. */
+  play: (audio: string, loud?: boolean) => Promise<void>;
   /** Inside a tap: lets later answers play without one. */
   unlock: () => void;
   /** Without a tap: gets the sound ready while the answer is on its way. */
@@ -147,6 +144,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let turn = 0;
 let lineId = 1;
 let held: string | null = null;
+let readying: ReturnType<typeof setTimeout> | null = null;
 
 const clear = () => {
   if (timer) clearTimeout(timer);
@@ -161,7 +159,9 @@ export function stop(note = ""): void {
   listener?.cancel();
   listener = null;
   deps.hush();
-  patch({ phase: "idle", heard: "", waiting: null, note });
+  if (readying) clearTimeout(readying);
+  readying = null;
+  patch({ phase: "idle", heard: "", waiting: null, note, ready: false });
 }
 
 /** Start a listen. `tapped` is a real tap, which also unlocks the sound. */
@@ -174,13 +174,15 @@ export function start({ tapped = false, empty = FIRST_EMPTY_MS } = {}): void {
     patch({ soundTap: false });
   }
   const n = turn;
-  patch({ phase: "listening" });
+  patch({ phase: "listening", ready: false });
   const end = () => turn === n && void finish(tapped);
+  const open = () => turn === n && !useListen.getState().ready && patch({ ready: true });
+  readying = setTimeout(open, READY_MAX_MS);
   let warmed = false;
   try {
     listener = deps.listen((words) => {
       if (turn !== n) return;
-      patch({ heard: words });
+      patch({ heard: words, ready: true });
       clear();
       timer = setTimeout(end, quietFor(words));
       // His first words: wake the server and the sound now, so the answer has less to wait for once he stops.
@@ -188,7 +190,7 @@ export function start({ tapped = false, empty = FIRST_EMPTY_MS } = {}): void {
       warmed = true;
       void deps.fetch("/api/desk-auth", { credentials: "same-origin" }).catch(() => undefined);
       if (useListen.getState().voice) void deps.wake().catch(() => undefined);
-    }, end);
+    }, end, open);
   } catch {
     return patch({ phase: "idle", note: "Tap to talk." });
   }
@@ -222,7 +224,8 @@ export const isGoodbye = (text: string) => /^(?:ok(?:ay)?,? |thanks,? |thank you
 async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<void> {
   const text = "text" in got ? got.text.slice(0, TEXT_MAX) : "";
   const history = useListen.getState().lines.filter((l) => !l.failed).slice(-HISTORY).map(({ who, text: t }) => ({ who, text: t }));
-  if (text) add({ who: "nikita", text });
+  // His line is shown cleaned up (no ums, repeats or false starts); Skippy still gets the words as heard.
+  if (text) add({ who: "nikita", text: tidySaid(text, true) || text });
   patch({ heard: "" });
   const { voice: aloud } = useListen.getState();
   timer = setTimeout(() => turn === n && patch({ waiting: waitLine(text) }), WAIT_LINE_MS);
@@ -271,10 +274,12 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   patch({ waiting: null });
   if (sound && useListen.getState().voice) {
     patch({ phase: "speaking" });
-    overhear(say, n);
+    // With the ear open an iPhone plays everything quieter (WebKit bug 236219, still open), so the answer is turned up
+    // to make up for it. Nikita: "I can talk over him, but just don't suppress the volume."
+    const loud = overhear(say, n) && quietPhone();
     try {
       // A sound that never says it ended must not hold the page: past the longest answer, it is let go.
-      if ((await within(deps.play(sound), SPEAK_MAX_MS)) === "late") deps.hush();
+      if ((await within(deps.play(sound, loud), SPEAK_MAX_MS)) === "late") deps.hush();
     } catch {
       if (turn !== n) return;
       held = sound;
@@ -290,8 +295,8 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
  * The ear kept open while turn `n`'s answer plays. When Nikita talks over it the answer stops and this same listen
  * carries on as his next ask, so the words that cut in aren't lost.
  */
-function overhear(saying: string, n: number): void {
-  if (!useListen.getState().cutIn || !deps.overhear || (deps === browserDeps && !hasWords())) return;
+function overhear(saying: string, n: number): boolean {
+  if (!deps.overhear || (deps === browserDeps && !hasWords())) return false;
   let cut = false;
   let mine = 0;
   const end = () => cut && turn === mine && void finish(false);
@@ -309,11 +314,13 @@ function overhear(saying: string, n: number): void {
       mine = ++turn;
       deps.hush();
       clear();
-      patch({ phase: "listening", heard: words, waiting: null });
+      patch({ phase: "listening", heard: words, waiting: null, ready: true });
       timer = setTimeout(end, quietFor(words));
     }, end);
+    return true;
   } catch {
     listener = null;
+    return false;
   }
 }
 
@@ -349,16 +356,6 @@ export function setVoice(on: boolean): void {
   if (on) return deps.unlock();
   held = null;
   deps.hush();
-}
-
-/** The talk-over switch, remembered in this browser. */
-export function setCutIn(on: boolean): void {
-  try {
-    localStorage.setItem(CUTIN_KEY, on ? "on" : "off");
-  } catch {
-    /* it holds for this visit */
-  }
-  patch({ cutIn: on });
 }
 
 export function signedIn(): void {

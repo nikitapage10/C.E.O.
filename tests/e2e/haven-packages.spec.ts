@@ -30,7 +30,7 @@ const made = (id: string, kiosk: string, spot: object, code: string, hours: numb
 async function stub(page: Page, some: boolean) {
   const now = Date.now(), posts: Array<Record<string, unknown>> = [];
   let shelf = some ? [made("000000000001", "B", { kind: "box", box: "32", size: "M" }, "50607080", 45), made("000000000002", "A", { kind: "box", box: "14", size: "L" }, "10203040", 9), made("000000000003", "A", { kind: "room" }, "11223344", 4)] : [];
-  let account = { state: "none", checkedAt: null as number | null, okAt: null as number | null };
+  let account = { state: "none", checkedAt: null as number | null, okAt: null as number | null, found: undefined as { waiting: number; collected: number } | undefined };
   const view = () => ({ packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
@@ -44,7 +44,7 @@ async function stub(page: Page, some: boolean) {
       const b = r.request().postDataJSON() as { action: string; ids?: string[]; password?: string };
       posts.push(b);
       if (b.action === "signin" && b.password !== "right-one") return r.fulfill({ status: 422, json: { error: "refused" } });
-      if (b.action === "signin") account = { state: "ok", checkedAt: Date.now(), okAt: Date.now() };
+      if (b.action === "signin") account = { state: "ok", checkedAt: Date.now(), okAt: Date.now(), found: { waiting: 0, collected: 3 } };
       if (b.action === "picked" || b.action === "undo") shelf = shelf.map((p) => (b.ids!.includes(p.id) ? { ...p, cleared: b.action === "picked" ? { how: "tap", at: Date.now() } : null } : p));
     }
     return r.fulfill({ json: view() });
@@ -105,6 +105,7 @@ test("nothing waiting, and the parcel account signed in (#1353)", async ({ page 
   await pk.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(pk.locator(".pk-note")).toContainText("Signed in.");
   await expect(pk.getByRole("button", { name: "Sign out of Parcel Pending" })).toBeVisible();
+  await expect(pk.locator(".pk-acct")).toContainText("0 waiting, 3 picked up in the past 30 days");
   expect(errors).toEqual([]);
 });
 

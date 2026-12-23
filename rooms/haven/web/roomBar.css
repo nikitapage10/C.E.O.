@@ -52,7 +52,8 @@
 [data-room="haven"] .hv-roomb:hover {
   background: rgba(255, 255, 255, 0.07);
 }
-[data-room="haven"] .hv-roomb[aria-pressed="true"] {
+[data-room="haven"] .hv-roomb[aria-pressed="true"],
+[data-room="haven"] .hv-roomb.is-at {
   background: #f3dcae;
   color: #1a140c;
 }
@@ -81,7 +82,7 @@
 @media (max-width: 1040px) {
   [data-room="haven"] .hv-rooms {
     justify-content: flex-start;
-    padding-left: 18px;
+    padding-left: max(18px, env(safe-area-inset-left));
   }
 }
 @media (max-width: 760px) {
@@ -95,18 +96,57 @@
   .desk[data-phone]:has(.hv-rooms) .vdock {
     bottom: calc(var(--ph-bot) + 76px);
   }
+  /* More opens where the mic stands, so the mic steps aside until it closes. */
+  .desk[data-phone]:has(.hv-roomsMore) .vdock {
+    visibility: hidden;
+  }
   [data-room="haven"] .hv-roomsIn {
     width: 100%;
     max-width: 460px;
     gap: 0;
     padding: 3px;
     border-radius: 16px;
+    background: rgba(14, 13, 18, 0.97);
   }
+  /* Four rooms and More, so there is width for each one's name under its icon. */
   [data-room="haven"] .hv-roomb {
     flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
     width: auto;
+    height: 50px;
     min-width: 0;
     border-radius: 12px;
+    font-size: 11px;
+    line-height: 1.2;
+    touch-action: manipulation;
+  }
+  [data-room="haven"] .hv-roomb span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  /* The rest of the rooms, just above the bar and over the room mic. */
+  [data-room="haven"] .hv-roomsMore {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    display: flex;
+    width: calc(100% - 16px);
+    max-width: 460px;
+    padding: 6px;
+    border: 1px solid var(--hv-line);
+    border-radius: 16px;
+    background: rgb(20, 18, 25);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    transform: translateX(-50%);
+    pointer-events: auto;
+  }
+  [data-room="haven"] .hv-roomsMore .hv-roomb {
+    height: 60px;
+    font-size: 12px;
   }
   [data-room="haven"] .hv-roomb svg {
     width: 22px;

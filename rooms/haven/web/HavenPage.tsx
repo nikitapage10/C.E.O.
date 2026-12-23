@@ -543,7 +543,7 @@ export function Haven() {
 
   return (
     <div className="hv fl-page" data-room="haven" data-open={open ? "" : undefined} data-cover={open && covers ? "" : undefined} data-explore={explore || undefined} style={{ ["--fl-accent" as string]: ACCENT, ["--hv-navh" as string]: `${navH}px`, ["--hv-bar" as string]: `${bar}px` }}>
-      {signedIn && <RoomBar at={openTab ?? (open ? null : "house")} onPick={(id) => setOpen(id === "house" ? null : { tab: id as SheetTab })} />}
+      {signedIn && <RoomBar phone={phone} at={openTab ?? (open ? null : "house")} onPick={(id) => setOpen(id === "house" ? null : { tab: id as SheetTab })} />}
       <section className="hv-stage fl-stage" aria-label="The house">
         <div className="hv-houseWrap">
           <div className="hv-house ph-scene" ref={houseHost} data-gl={gl} data-ph-live={explore || undefined} />

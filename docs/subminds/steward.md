@@ -64,7 +64,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL
   draws, as `tests/e2e/haven.spec.ts` does, not by eye.
 - **The room bar** (`RoomBar.tsx`) runs along the bottom, in the same spot in every Haven room: a new room adds a line in `sections.ts` and
-  an icon there, and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second
+  an icon there (on a phone, where only four rooms and More fit, it goes under More), and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second
   menu bar under the Desk's own at the top, anywhere on the site** (Nikita, 2026-12-23): a room's own menu goes at the bottom.
 - **Mobile first:** design every Haven change for the phone too.
 

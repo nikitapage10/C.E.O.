@@ -143,6 +143,9 @@ interface JobsStore {
   busy: boolean;
   /** The last run or save's outcome, in words. */
   said: string | null;
+  /** The job picked off the tree in the Glasshouse (#1375), shown first and open; null for the whole list. */
+  picked: string | null;
+  pickJob: (id: string | null) => void;
   /** Whose search is shown (#1214). */
   who: Person;
   pick: (who: Person) => void;
@@ -169,6 +172,8 @@ export const useJobs = create<JobsStore>((set, get) => ({
   view: null,
   busy: false,
   said: null,
+  picked: null,
+  pickJob: (picked) => set({ picked }),
   who: keptWho(),
   pick: (who) => {
     if (who === get().who) return;
@@ -177,7 +182,7 @@ export const useJobs = create<JobsStore>((set, get) => ({
     } catch {
       /* a private window keeps no choice */
     }
-    set({ who, view: null, load: "loading", said: null });
+    set({ who, view: null, load: "loading", said: null, picked: null });
     void get().refresh();
   },
   refresh: async () => {
@@ -237,6 +242,13 @@ export function jobsGrowth(view: JobsView | null): { parts: { colour: string; n:
   const shown = parts.reduce((n, p) => n + p.n, 0);
   return { parts, share: view.budget ? Math.min(1, view.used / view.budget) : 0, note: shown ? `${count("new")} new · ${count("applied")} applied` : "no jobs yet" };
 }
+
+export const LANTERNS = ["new", "saved", "applied"] as const;
+/** Each lantern's light in the tree, by what was done with the job. */
+export const LANTERN_COLOUR = { new: "#ffbe4d", saved: "#5fdc9f", applied: "#8fb8ff" } as const;
+/** The jobs hanging in the tree in the Glasshouse (#1375), best match first: new, saved and applied, never a hidden one. */
+export const lanternJobs = (view: JobsView | null): Job[] =>
+  view ? view.jobs.filter((j) => !j.hidden && (LANTERNS as readonly JobState[]).includes(j.state)).sort((a, b) => matchOf(b) - matchOf(a) || b.firstSeen.localeCompare(a.firstSeen)) : [];
 
 const wordIn = (text: string, w: string) => {
   const t = w.trim().toLowerCase();

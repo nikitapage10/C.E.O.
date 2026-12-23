@@ -249,9 +249,20 @@
     border-radius: 18px;
     background: linear-gradient(115deg, color-mix(in srgb, var(--c) 24%, #141824), #12151f 70%);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent);
+    min-height: 0;
     transition: opacity 0.3s, transform 0.3s var(--e);
   }
+  /* Done: it slides off and the line closes up behind it */
+  .hm .hm-th .td1 {
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 0.26s 0.2s var(--e), padding 0.26s 0.2s var(--e);
+  }
+  .hm .hm-th .td1.done {
+    grid-template-rows: 0fr;
+    padding-block: 0;
+  }
   .hm .hm-th .done > div {
+    overflow: hidden;
     opacity: 0.35;
     transform: translateX(14px);
   }
@@ -525,25 +536,166 @@
     height: 96px !important;
   }
 
-  /* The calendar's own tools in three rows, not five */
-  .hm[data-page="calendar"] .hm-pt > * + *,
-  .hm[data-page="calendar"] .hm-pt .acts {
+  /* Two rows of tools at most, then the thing itself */
+  .hm .hm-pt.cp:has(.seg) {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+  }
+  .hm[data-page="calendar"] .hm-pt.cp h1 {
+    font-size: 25px;
+    letter-spacing: -0.01em;
+  }
+  .hm[data-page="calendar"] .hm-pt.cp > * + *,
+  .hm[data-page="calendar"] .hm-pt.cp .acts {
+    display: contents;
+  }
+  .hm[data-page="calendar"] .hm-pt.cp .seg {
     display: flex;
-    flex-wrap: wrap;
+    width: 100%;
+  }
+  .hm[data-page="calendar"] .hm-pt.cp .seg button {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    text-align: center;
+  }
+  /* Its search and filters wait under it */
+  .hm[data-page="calendar"] .flt {
+    order: 1;
+  }
+  .hm[data-page="calendar"] .flt .fls:last-child {
+    display: none;
+  }
+  .hm[data-page="calendar"] .flt .fls {
+    flex-wrap: nowrap;
+    width: calc(100% + 24px);
+    margin: 0 -12px;
+    padding: 0 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hm .wk .ev {
+    padding: 4px 7px;
+  }
+  .hm .wk .ev b {
+    display: -webkit-box;
+    flex: 0 1 auto;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .hm .wk .ev.one b {
+    -webkit-line-clamp: 1;
+  }
+  .hm .add + .gh6,
+  .hm .add + div > .gh6 {
+    margin-top: 14px;
+  }
+  .hm .wh7 b,
+  .hm .mo1 b {
+    font-weight: 400;
+  }
+  .hm[data-page="todos"] .flt {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .hm[data-page="todos"] .flt .srt {
+    flex: none;
+    margin-left: 12px;
+  }
+  .hm[data-page="todos"] .flt .fls:first-child {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    margin-right: 0;
+    padding-right: 24px;
+    -webkit-mask: linear-gradient(90deg, #000 84%, transparent);
+    mask: linear-gradient(90deg, #000 84%, transparent);
+  }
+  .hm .srt span {
+    display: none;
+  }
+  .hm .srt .fld {
+    width: 118px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .hm .tb b {
+    font-size: 18px;
+    font-weight: 500;
+  }
+  .hm .tw .ck {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* A to-do opened in its own row */
+  .hm .tw + .tdt {
+    margin: 4px 0 10px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.045);
+    box-shadow: inset 0 0 0 1px rgba(255, 236, 205, 0.1);
+    animation: hm-in 0.28s var(--e);
+  }
+
+  .hm .evs {
+    position: fixed;
+    right: 10px;
+    bottom: calc(var(--phonenav, 72px) + 26px);
+    left: 10px;
+    z-index: 30;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 14px 16px;
+    border-radius: 20px;
+    background: #141826;
+    box-shadow: 0 0 0 1px rgba(255, 236, 205, 0.18), 0 20px 60px 10px #000d;
+    animation: hm-up 0.3s var(--e);
+  }
+  .hm .evs .evd {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .hm .evs h2 {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .hm .evs .hd {
+    align-items: flex-start;
     gap: 8px;
   }
-  .hm[data-page="calendar"] .hm-pt .fnd {
-    flex: 1 1 120px;
-    min-width: 0;
-    width: auto;
+  .hm .agr {
+    padding-block: 7px;
   }
-  .hm[data-page="calendar"] .flt .fls + .fls {
-    display: none;
+  .hm .agr b {
+    flex: 1;
+    min-width: 0;
+    font-weight: 500;
+  }
+  .hm .ag > div:first-child b {
+    font-weight: 400;
   }
 
   /* A thumb's height */
-  .hm :is(.fld, select, .ms) {
+  .hm :is(.fld, select, .ms, .chp, .hm-chip, .go, .bt, .add input),
+  .hm :is(.seg, .seg.sm, .stp) button {
     min-height: 44px;
+  }
+  .hm :is(.rmx, .ply, .xb, .snz > button, .add button, .add.sm button) {
+    width: 44px;
+    height: 44px;
+  }
+  .hm .add {
+    padding-right: 3px;
   }
   .hm .add input {
     text-overflow: ellipsis;
@@ -555,6 +707,12 @@
     transform: scaleY(0);
   }
 }
+@keyframes hm-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
 @keyframes hm-breathe {
   from {
     opacity: 0.35;
@@ -563,7 +721,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .hm .hm-th *,
-  .hm .hm-th ol::before {
+  .hm .hm-th ol::before,
+  .hm .evs {
     animation: none !important;
   }
 }

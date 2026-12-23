@@ -146,7 +146,7 @@ function TodoStop({ t, n, s }: { t: Task; n: string; s: string }) {
             if (going) return;
             go(true);
             noteUse("todo");
-            window.setTimeout(() => finish(t), 320);
+            window.setTimeout(() => finish(t), 460);
           }}
         >
           <i>

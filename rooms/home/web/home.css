@@ -5189,3 +5189,88 @@ html[data-lite] .hm :is(.md .on svg, .rn svg, .ar1 svg, .dl2 .sg.on, .pw .prg) {
     transform: translate(-50%, -50%);
   }
 }
+
+/* ── Long words keep to their box ── */
+.hm :is(.ev2, .gh2) {
+  width: calc(100% - 8px);
+}
+.hm :is(.ev2, .gh2) b {
+  min-width: 0;
+}
+.hm :is(.ev2, .gh2) em {
+  flex: none;
+}
+.hm .cl:not(.t) .ev2.sm em {
+  display: none;
+}
+.hm .hm-chip span {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.hm .hm-chip em {
+  flex: none;
+}
+.hm .tb {
+  min-width: 0;
+}
+.hm .tb b {
+  overflow-wrap: anywhere;
+}
+.hm .fw1 {
+  margin-bottom: 8px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* The words of a to-do, there to be put right */
+.hm .wds {
+  display: block;
+  width: calc(100% + 20px);
+  margin: 2px 0 8px -10px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  outline: 0;
+  overflow: hidden;
+  resize: none;
+  color: var(--ink);
+  background: transparent;
+  font-family: inherit;
+  overflow-wrap: anywhere;
+  transition: background 0.18s;
+}
+.hm .wds.lg {
+  font-size: 18px;
+  line-height: 1.42;
+}
+.hm .wds:hover {
+  background: rgba(255, 236, 205, 0.045);
+}
+.hm .wds:focus {
+  background: rgba(255, 236, 205, 0.07);
+  box-shadow: inset 0 0 0 1px var(--g);
+}
+
+/* The plate stays whole at any width of the panel */
+.hm .fo3 .pw {
+  justify-self: end;
+  width: min(100%, 290px);
+  margin-right: 0;
+}
+
+/* A finished to-do folds away, and the ones under it move up */
+.hm .tk {
+  transition: opacity 0.22s, transform 0.26s var(--e);
+}
+.hm .hm-td .tk.done:not(.lead) {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.hm .cl.t .ev2:not(:has(img, s)) {
+  padding-left: 13px;
+}

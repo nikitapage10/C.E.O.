@@ -7,6 +7,7 @@ import { AREAS, AREA_IDS, colorOf, sortTasks, type Task } from "./model.ts";
 import { readLine } from "./nl.ts";
 import { MiniMonth } from "./panels.tsx";
 import { AddLine, Card, Chp, css, Go, GoBtn, Row, Seg, Stp, Title } from "./parts.tsx";
+import { titleOf } from "./thread.ts";
 import { addDays, clock, clockAp, dateOf, DAYS, DAYS_LONG, daysTo, dayWord, fullDate, lengthWord, mondayOf, MONTHS, shortDate, weekday } from "./time.ts";
 import { pick, say, useUi, type CalView } from "./ui.ts";
 
@@ -59,7 +60,7 @@ export function CalendarPage() {
     pick({ calDay: addDays(at, n * (v === "day" ? 1 : v === "three" ? 3 : 7)) });
   };
   const month = `${MONTHS[dateOf(at).getMonth()]} ${dateOf(at).getFullYear()}`;
-  const title = v === "month" ? month : v === "year" ? String(dateOf(at).getFullYear()) : v === "list" ? "Coming up" : v === "day" ? fullDate(at) : `${shortDate(days[0]!)} to ${shortDate(days.at(-1)!)}`;
+  const title = v === "month" ? month : v === "year" ? String(dateOf(at).getFullYear()) : v === "list" ? "Coming up" : v === "day" ? (phone ? `${DAYS[weekday(at)]}, ${shortDate(at)}` : fullDate(at)) : `${shortDate(days[0]!)} to ${shortDate(days.at(-1)!)}`;
 
   const waiting = sortTasks(h.tasks.filter((t) => !isPlaced(h, t.id)), "smart", h.facts.energy);
   const put = (t: Task, d: string, a: number) => {
@@ -87,13 +88,17 @@ export function CalendarPage() {
   const open = [...new Set([...days, h.today])].flatMap((d) => h.cal.day(d)).find((e) => e.id === event) ?? (event ? findEvent(h, event) : undefined);
   const show = (d: string) => pick({ calView: "day", calDay: d });
 
+  const find = (
+    <label className="fnd">
+      <Icon n="find" />
+      <input value={q} placeholder="Search" aria-label="Search the calendar" onChange={(e) => setQ(e.target.value)} />
+    </label>
+  );
+
   return (
     <div className="pg">
       <Title t={title}>
-        <label className="fnd">
-          <Icon n="find" />
-          <input value={q} placeholder="Search" aria-label="Search the calendar" onChange={(e) => setQ(e.target.value)} />
-        </label>
+        {!phone && find}
         <Stp less={() => go(-1)} more={() => go(1)} names={["Back", "Forward"]} icons={["left", "right"]}>
           <button type="button" className="td0" onClick={() => go(0)}>
             Today
@@ -102,6 +107,7 @@ export function CalendarPage() {
         <Seg label="View" v={v} opts={phone ? VIEWS.filter((x) => x[0] !== "week") : VIEWS} on={(x) => pick({ calView: x })} />
       </Title>
       <div className="flt s12">
+        {phone && find}
         <div className="fls">
           {KINDS.map(([k, n]) => (
             <Chp
@@ -126,7 +132,7 @@ export function CalendarPage() {
       </div>
       <Card k="wk" cls={`s9 calc v-${v}`}>
         <AddLine
-          hint="Add anything, like: Lunch with Alex Friday 1pm"
+          hint={phone ? "Lunch with Alex Friday 1pm" : "Add anything, like: Lunch with Alex Friday 1pm"}
           label="Add an event"
           read={(x) => <ReadChips v={x} dated />}
           on={(x) => {
@@ -143,14 +149,20 @@ export function CalendarPage() {
         ) : v === "list" ? (
           <Agenda cal={cal} from={at} />
         ) : (
-          <Grid cal={cal} days={days} wide={days.length === 1 || (days.length < 4 && !phone)} free={free || !!holding} onFree={(d, a) => {
+          <Grid cal={cal} days={days} wide={days.length === 1 || (days.length < 4 && !phone)} phone={phone} free={free || !!holding} onFree={(d, a) => {
             const t = waiting.find((x) => x.id === holding) ?? waiting[0];
             if (t) put(t, d, a);
           }} />
         )}
       </Card>
+      {/* A phone shows the picked event over the days, at the thumb. */}
+      {open && phone && (
+        <div className="evs">
+          <EventCard key={open.id} e={open} />
+        </div>
+      )}
       <Card k="un" cls="s3 un2">
-        {open && <EventCard e={open} />}
+        {open && !phone && <EventCard e={open} />}
         <div className="hd">
           <h2>To place</h2>
           {waiting.length > 0 && (
@@ -166,6 +178,7 @@ export function CalendarPage() {
               key={t.id}
               type="button"
               className={`hm-chip ${holding === t.id ? "on" : ""}`}
+              title={t.t}
               style={css({ "--c": colorOf(t.a) })}
               onPointerDown={(e) =>
                 pickUp(e, e.currentTarget, {
@@ -175,7 +188,7 @@ export function CalendarPage() {
               }
               onClick={() => setHolding(holding === t.id ? null : t.id)}
             >
-              {t.t}
+              <span>{titleOf(t.t)}</span>
               <em>{`${t.m} min`}</em>
             </button>
           ))}
@@ -207,17 +220,19 @@ interface View {
   bars: (d: string) => Bar[];
 }
 
-function Grid({ cal, days, wide, free, onFree }: { cal: View; days: string[]; wide: boolean; free: boolean; onFree: (d: string, a: number) => void }) {
+function Grid({ cal, days, wide, phone, free, onFree }: { cal: View; days: string[]; wide: boolean; phone: boolean; free: boolean; onFree: (d: string, a: number) => void }) {
   const h = useHome();
   const picked = useUi((s) => s.event);
   const all = days.flatMap((d) => cal.day(d));
-  const a = Math.min(8, ...all.map((e) => Math.floor(e.a))), b = Math.max(22.5, ...all.map((e) => e.b));
+  // A phone starts an hour before now when nothing on these days is earlier.
+  const from = phone && days[0] === h.today ? Math.min(16, Math.floor(h.hour) - 1) : 8;
+  const a = Math.min(Math.max(8, from), ...all.map((e) => Math.floor(e.a))), b = Math.max(22.5, ...all.map((e) => e.b));
   const p = (x: number) => ((x - a) / (b - a)) * 100, n = days.length;
   const block = (e: Ev, lane: [number, number]): ReactNode => (
     <button
       key={e.id}
       type="button"
-      className={`ev ${e.c === "busy" ? "b" : ""} ${wide && e.b - e.a < 0.95 ? "sh" : ""} ${picked === e.id ? "sel" : ""} ${e.own ? "own" : ""}`}
+      className={`ev ${e.c === "busy" ? "b" : ""} ${e.b - e.a < 0.7 ? "one" : ""} ${wide && e.b - e.a < 0.95 ? "sh" : ""} ${picked === e.id ? "sel" : ""} ${e.own ? "own" : ""}`}
       style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)`, ...(lane[1] > 1 && { left: `calc(${(lane[0] / lane[1]) * 100}% + 3px)`, right: `calc(${(1 - (lane[0] + 1) / lane[1]) * 100}% + 3px)` }) })}
       onPointerDown={(x) => {
         if (!e.own || e.weekly) return;
@@ -234,7 +249,7 @@ function Grid({ cal, days, wide, free, onFree }: { cal: View; days: string[]; wi
       }}
       onClick={() => pick({ event: picked === e.id ? null : e.id })}
     >
-      <b>{e.n}</b>
+      <b>{titleOf(e.n)}</b>
       {(wide || e.b - e.a >= 0.95) && <span>{wide ? `${clockAp(e.a)} to ${clockAp(e.b)}` : clock(e.a)}</span>}
     </button>
   );
@@ -273,7 +288,7 @@ function Grid({ cal, days, wide, free, onFree }: { cal: View; days: string[]; wi
             <div key={d} className={`d ${d === h.today ? "now" : ""} ${weekday(d) > 4 ? "we" : ""}`} data-d={d} data-a={a} data-b={b}>
               {free &&
                 d >= h.today &&
-                freeOf(h.cal.day(d), d === h.today ? h.hour : 9).map(([x, y]) => (
+                freeOf(h.cal.day(d), d === h.today ? h.hour : Math.max(9, a)).map(([x, y]) => (
                   <button key={x} type="button" className="free" style={{ top: `${p(x)}%`, height: `calc(${((y - x) / (b - a)) * 100}% - 3px)` }} onClick={() => onFree(d, x)}>
                     {`${n > 3 ? "" : "Free, "}${clock(x)}`}
                     <em>{lengthWord(y - x)}</em>
@@ -298,11 +313,12 @@ function EventCard({ e }: { e: Ev }) {
   return (
     <div className="evd" style={css({ "--c": colorOf(e.c) })}>
       <div className="hd">
-        <h2>{e.n}</h2>
+        <h2>{titleOf(e.n)}</h2>
         <button type="button" className="xb" aria-label="Close" onClick={close}>
           <Icon n="x" />
         </button>
       </div>
+      {titleOf(e.n) !== e.n && <p className="fw1">{e.n}</p>}
       <p>
         {dayWord(e.d, today) === shortDate(e.d) ? fullDate(e.d) : `${dayWord(e.d, today)}, ${shortDate(e.d)}`}
         <br />
@@ -385,7 +401,7 @@ function Month({ cal, at, on }: { cal: View; at: string; on: (d: string) => void
               {show.slice(0, bars.length ? 2 : 3).map((e) => (
                 <i key={e.id} style={css({ "--c": colorOf(e.c) })}>
                   <em>{clock(e.a)}</em>
-                  {e.n}
+                  {titleOf(e.n)}
                 </i>
               ))}
               {busy > 0 && <u style={css({ "--l": Math.min(1, busy / 4) })} />}
@@ -458,8 +474,8 @@ function Agenda({ cal, from }: { cal: View; from: string }) {
                     {gap > 0 && <div className="gap">{`${lengthWord(gap)} free`}</div>}
                     <button type="button" className={`agr ${picked === e.id ? "sel" : ""}`} style={css({ "--c": colorOf(e.c) })} onClick={() => pick({ event: picked === e.id ? null : e.id })}>
                       <i />
-                      <b>{e.n}</b>
-                      <span>{`${clockAp(e.a)} to ${clockAp(e.b)}`}</span>
+                      <b>{titleOf(e.n)}</b>
+                      <span>{`${e.a < 12 === e.b < 12 ? clock(e.a) : clockAp(e.a)} to ${clockAp(e.b)}`}</span>
                     </button>
                   </div>
                 );

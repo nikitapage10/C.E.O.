@@ -1,6 +1,6 @@
 import type { Bar, Ev } from "./calendar.ts";
 import type { Task } from "./model.ts";
-import { addDays, clock, lengthLong } from "./time.ts";
+import { addDays, clock, lengthLong, momentOf } from "./time.ts";
 
 /**
  * What the phone's Home puts on its line of light (#1360, phone.tsx): from now to what comes next, the to-dos where they
@@ -116,7 +116,7 @@ export function threadOf({ today, hour, now, eve, cal, due }: Said): Stretch[] {
       // Said once: on every row it is only noise.
       const fits = !told && before && until - hour < 3;
       if (fits) told = true;
-      stops.push({ k: "todo", t, n: titleOf(t.t), s: d ? `Due ${d.replace(/^today, /, "")}` : late.has(t) ? "This evening" : fits ? `${lengthLong(len)}, fits before ${clock(until)}` : "" });
+      stops.push({ k: "todo", t, n: titleOf(t.t), s: d ? `${d !== "today" && t.due! < momentOf(today, hour) ? "Was due" : "Due"} ${d.replace(/^today, /, "")}` : late.has(t) ? "This evening" : fits ? `${lengthLong(len)}, fits before ${clock(until)}` : "" });
     }
   };
   for (const x of left) {

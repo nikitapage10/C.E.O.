@@ -46,12 +46,14 @@ export function placer(hour: number, phone: boolean): { now: number; end: number
   return { now, end, from, pos: (t) => (t >= hour ? now + 0.76 * log(t - hour, end - hour) : now - 0.185 * log(hour - t, 5)) };
 }
 
+/** The most letters of a name in them. */
+const HEAD = 28;
 /** The two short sentences at the top. */
 export function wordsOf(h: Pick<HomeData, "hour" | "today" | "tasks" | "cal" | "facts">): [string, string] {
   const evs = h.cal.day(h.today), on = evs.find((e) => e.a <= h.hour && e.b > h.hour + 0.05), next = evs.find((e) => e.a > h.hour);
   const lead = sortTasks(h.tasks.filter((t) => t.w === "now"), "smart", h.facts.energy)[0];
-  const name = (e: Ev) => titleOf(e.n);
-  const second = lead ? `${titleOf(lead.t).replace(/[.!?]+$/, "")}.` : h.tasks.length ? "Nothing pressing." : "All clear.";
+  const name = (e: Ev) => titleOf(e.n, HEAD);
+  const second = lead ? `${titleOf(lead.t, HEAD).replace(/[.!?]+$/, "")}.` : h.tasks.length ? "Nothing pressing." : "All clear.";
   if (next && next.a - h.hour <= 1) return [`${name(next)} in ${lengthLong(next.a - h.hour)}.`, second];
   if (on) return [`${name(on)} until ${clock(on.b)}.`, second];
   if (next) return [`${name(next)} at ${clock(next.a)}.`, second];

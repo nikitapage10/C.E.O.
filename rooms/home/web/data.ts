@@ -77,6 +77,14 @@ function restore(did: Did | null) {
   useTodos.getState().dismissDid();
 }
 export const setTask = (id: string, p: Partial<TaskFacts>) => put(`task:${id}`, { ...val(`task:${id}`), ...p });
+/** Its words, put right: many are spoken and badly heard. */
+export function reword(id: string, said: string) {
+  const had = useTodos.getState().state.todos.find((x) => x.id === id), text = said.replace(/\s+/g, " ").trim();
+  if (!had || !text || text === had.text) return;
+  const as = (words: string) => restore({ line: "", at: Date.now(), undo: { todos: [{ ...had, text: words, updated: new Date().toISOString() }] } });
+  as(text);
+  say("Changed", () => as(had.text));
+}
 export const setDue = (id: string, at: number) => {
   change(id, { kind: "remind", at });
   // The new date says where it belongs.

@@ -151,6 +151,35 @@ test("a phone opens on one line of the day, and nothing in it overlaps, however 
   await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
 });
 
+test("on a phone a badly heard to-do opens in its own row and can be put right, and an event opens at the thumb", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stub = await stubHome(page, { rough: true });
+  await page.goto(`${BASE}/home/todos`);
+  const row = page.getByRole("button", { name: /^Move the pasta/ });
+  await expect(page.getByLabel("What it says")).toHaveCount(0);
+  await row.click();
+  const words = page.getByLabel("What it says");
+  await expect(words).toHaveValue(/^Stupid can you move the pasta/);
+  await words.fill("Move the pasta to Friday");
+  await words.press("Enter");
+  await expect.poll(() => stub.todos.some((t) => t.text === "Move the pasta to Friday")).toBe(true);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => stub.todos.some((t) => t.text.startsWith("Stupid can you move the pasta"))).toBe(true);
+
+  await page.goto(`${BASE}/home/calendar`);
+  await page.locator(".hm .wk .ev").first().click();
+  const sheet = page.locator(".hm .evs");
+  await expect(sheet).toBeInViewport({ ratio: 1 });
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
+  // Nothing on any page is wider than the phone.
+  for (const path of ["/", "/home/calendar", "/home/todos", "/home/lists"]) {
+    await page.goto(BASE + path);
+    await expect(page.locator(".hm h1").first()).toBeVisible();
+    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".hm .pg button")].filter((b) => b.offsetParent && !b.closest(".fls, .hr1, .seg, .lst, .qk-row") && b.getBoundingClientRect().right > innerWidth + 1).map((b) => b.className))).toEqual([]);
+  }
+});
+
 /**
  * A room's styles stay loaded after he leaves it, or once it warms up. On Dec 23, 2026 a new Studio rule for its own
  * `.gl` blew Home's panels up over the whole phone, and no test saw it. So: with every stylesheet of the Desk loaded at

@@ -49,7 +49,7 @@ export function TodoPanel({ cls }: { cls: string }) {
   const lead = now[0] ?? eve[0];
   const next = h.cal.day(h.today).find((e) => e.a > h.hour);
   const fits = lead && next && lead.m / 60 <= next.a - h.hour && next.a - h.hour < 3;
-  const many = now.length > 6;
+  const many = now.filter((t) => t !== lead).length > 6;
   return (
     <Card k="todo" cls={`${cls} hm-td`}>
       <Head t="To do">
@@ -74,7 +74,7 @@ export function TodoPanel({ cls }: { cls: string }) {
             <b>{titleOf(lead.t)}</b>
             <small>
               {lengthLong(lead.m / 60)}
-              {fits ? `, fits before ${titleOf(next.n)}` : lead.due ? `, due ${dueWord(lead, h.today)}` : ""}
+              {fits ? `, fits before ${titleOf(next.n, 20)}` : lead.due ? `, due ${dueWord(lead, h.today)}` : ""}
             </small>
           </span>
         </button>
@@ -84,7 +84,7 @@ export function TodoPanel({ cls }: { cls: string }) {
       {now.filter((t) => t !== lead).slice(0, 6).map((t) => (
         <TaskRow key={t.id} t={t} />
       ))}
-      {many && <GoBtn on={() => open("todos")}>{now.length - 6 > 1 ? `${now.length - 7} more` : "All of them"}</GoBtn>}
+      {many && <GoBtn on={() => open("todos")}>{`${now.filter((t) => t !== lead).length - 6} more`}</GoBtn>}
       {eve.some((t) => t !== lead) && <h6>This evening</h6>}
       {eve.filter((t) => t !== lead).slice(0, 4).map((t) => (
         <TaskRow key={t.id} t={t} />
@@ -127,9 +127,9 @@ export function DayPanel({ cls }: { cls: string }) {
   }
   const next = h.cal.day(start).find((e) => !live || e.a > h.hour);
   const block = (e: Ev, big: boolean) => (
-    <button key={e.id} type="button" className={`ev2 ${e.c === "busy" ? "w" : ""} ${e.b - e.a < 1 ? "sm" : ""}`} style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)` })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
-      <b>{e.n}</b>
-      <em>{big && e.b - e.a >= 1 ? `${clock(e.a)} to ${clock(e.b)}` : clock(e.a)}</em>
+    <button key={e.id} type="button" className={`ev2 ${e.c === "busy" ? "w" : ""} ${e.b - e.a < 1 ? "sm" : ""}`} title={e.n} style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)` })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
+      <b>{titleOf(e.n)}</b>
+      <em>{big && e.b - e.a >= 1.4 ? `${clock(e.a)} to ${clock(e.b)}` : clock(e.a)}</em>
     </button>
   );
   return (
@@ -138,7 +138,7 @@ export function DayPanel({ cls }: { cls: string }) {
         t={
           <>
             {DAYS_LONG[weekday(start)]}
-            {next && <span className="why">{`${titleOf(next.n)} at ${clock(next.a)}`}</span>}
+            {next && <span className="why">{`${titleOf(next.n, 30)} at ${clock(next.a)}`}</span>}
           </>
         }
       >
@@ -180,9 +180,9 @@ export function DayPanel({ cls }: { cls: string }) {
               {h.cal.day(d).map((e) => block(e, !i))}
               {!i &&
                 ghosts.map(({ t, a: at }) => (
-                  <button key={t.id} type="button" className="gh2" title={`Put it at ${clock(at)}`} style={css({ "--c": colorOf(t.a), top: `${p(at)}%`, height: `calc(${(Math.max(0.6, taskLength(t)) / (b - a)) * 100}% - 3px)` })} onClick={() => place(t, d, at)}>
+                  <button key={t.id} type="button" className="gh2" title={`Put it at ${clock(at)}: ${t.t}`} style={css({ "--c": colorOf(t.a), top: `${p(at)}%`, height: `calc(${(Math.max(0.6, taskLength(t)) / (b - a)) * 100}% - 3px)` })} onClick={() => place(t, d, at)}>
                     <Icon n="plus" />
-                    <b>{t.t}</b>
+                    <b>{titleOf(t.t)}</b>
                     <em>{clock(at)}</em>
                   </button>
                 ))}

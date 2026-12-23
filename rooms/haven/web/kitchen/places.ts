@@ -6,6 +6,7 @@ import type { Course } from "../meals.ts";
  */
 const KEY = "haven-kitchen-places";
 const KEEP = 12 * 3_600_000;
+export const EATEN = -1;
 type Kept = Record<string, [step: number, at: number]>;
 
 let kept: Kept | null = null;
@@ -57,6 +58,7 @@ export const places = {
     const got = read()[key];
     return got && got[1] > Date.now() - KEEP ? got[0] : undefined;
   },
+  /** `EATEN` once he is done, so the evening stops asking him to cook it. */
   set: (key: string, step: number): void => write({ ...read(), [key]: [step, Date.now()] }),
   delete: (key: string): void => write(Object.fromEntries(Object.entries(read()).filter(([k]) => k !== key))),
 };

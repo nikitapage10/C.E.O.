@@ -685,6 +685,7 @@ export function Haven() {
             thermo={thermo}
             pop={pop === "lists" ? null : pop}
             onPop={togglePop}
+            onClose={closePop}
             canPop={canPop}
             onGym={signedIn ? () => setOpen({ tab: "gym" }) : undefined}
             parcels={parcels}

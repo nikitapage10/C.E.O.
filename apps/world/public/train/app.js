@@ -8,7 +8,7 @@ import { understand, like, freeDay } from './skippy.js';
 import { warmMove } from './cardio.js';
 import { GYM, has, setGym, uses, can, warm, never, setNever } from './gym.js';
 import { PROGRAMS, by, dayOf, steps, minutes, beatT, build, reset, read, warmStep, warmFor, prog, TODAY, ended, moved, date, isoOf, coached, session, weekOf, turnOf, nextAfter, trainer, trainerAt, begin, pause, drop, asideOn, snap, keepMoved, doneOn, record, lifts, recordLifts, weightOf, setWeight, ready, past, weeks8, nice, mine as own, setMine } from './programs.js';
-import { boot, guest, keep, esc, stopped, ask as desk } from './store.js';
+import { boot, alone, guest, keep, esc, stopped, ask as desk } from './store.js';
 import { stillsOf } from './files.js';
 import { seek } from './room.js';
 import { play as perform, nextAct } from './opening.js';
@@ -301,6 +301,9 @@ share.changed = () => { if (opening) return; if (guest) { if (!share.live) away 
 // only the coach on screen is fetched. The others come when they are picked
 if (stopped()) await new Promise(() => {}); document.body.classList.toggle('guest', !!guest);
 if (guest) { S.who = 'bonga'; S.mate = 'bongo'; $('#lask').textContent = '🖕'; $('#lask').setAttribute('aria-label', 'Send the finger to the other phone'); document.querySelector('[data-t=slow]').hidden = true; await need('bonga'); } else { S.who = keep.get('who', 'bongo'); if (!NAMES[S.who]) S.who = 'bongo'; await need(S.who); named(); pics(S.who).then(() => { if (at === 'moves') list(); if (at === 'programs') plist(); if (at === 'program') program(); if (at === 'built') builtDay(); if (at === 'weights') weights(); }).catch(() => {}); }
+// the page's own files stay on the phone, so it opens in a gym with no signal
+navigator.serviceWorker?.register('/train/sw.js', { scope: '/train' }).catch(() => {}); navigator.storage?.persist?.().catch(() => {});
+if (alone && !guest) setTimeout(() => toast('No signal. Everything here still works.'), 900);
 brief(); setTurn(false); const start = () => { S.move = moves[0]; show(guest ? 'join' : 'today'); cut(); if (guest) { if (share.live) join(); } else if (sideways() && prog && session(TODAY)) todayRun(); };
 // the monkey opens the show, unless a workout is waiting or it was open a moment ago
 const act = calm || share.live ? null : nextAct(); let hold = false;

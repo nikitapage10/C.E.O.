@@ -23,6 +23,7 @@ import { PetlibroClient } from "./petlibro.js";
 import { feedCap } from "./rails.js";
 import { RoborockClient } from "./roborock.js";
 import { devicesAction, devicesConnect, devicesGet, devicesMap, type DevicesDeps } from "./route.js";
+import { syncUpkeep } from "./upkeep.js";
 import { HomeVault, homeKey } from "./vault.js";
 import { WhiskerClient } from "./whisker.js";
 import { NestClient } from "../google/nest.js";
@@ -85,6 +86,14 @@ export async function runWetClose(env: Env = process.env): Promise<string> {
   const home = homeFromEnv(env);
   if (!home) return "idle";
   return home.closeDue().catch(() => "failed");
+}
+
+/** What the machines need from Nikita, on Today and off it again by itself (upkeep.ts), from the haven_tasks timer. */
+export async function runUpkeep(env: Env = process.env): Promise<string> {
+  const home = homeFromEnv(env), blob = pickBlob(env), sealKey = homeKey(env.HOME_TOKEN_KEY, "seal");
+  if (!home || !blob || !sealKey) return "idle";
+  const vacuum = new RoborockClient({ fetch: (url, init) => fetch(url, init), vault: new HomeVault(blob, sealKey), idKey: homeKey(env.HOME_TOKEN_KEY, "id"), now: Date.now });
+  return syncUpkeep(blob, Date.now(), { devices: async () => (await home.status()).devices, parts: (id) => vacuum.parts(id) }).catch(() => "failed");
 }
 
 /* ── The handlers Azure registers ── */

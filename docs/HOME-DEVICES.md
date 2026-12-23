@@ -946,6 +946,14 @@ parts are (`vacuumLog.ts`, tested), and its last route lies on the floor in fine
 seconds. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall, `floorStage.ts` draws, `HallPage.tsx` has the
 controls. With no plan it is a plain floor that says why, and the rooms are chips in the panel.
 
+## Upkeep on Today
+
+`api/_haven/devices/upkeep.ts` reads the machines once an hour, 9 AM to 9 PM Mountain, on the `haven_tasks` timer, and the vacuum's
+parts once a day. A need that is still there on the next read (drawer full, food, litter or water low, a filter or a wash due, the
+dock's tanks, a worn brush) becomes one to-do on Today, due then, so it pings once. When the machine says it's done, the to-do ticks
+itself off. Ticked off by hand, it stays quiet for a while, because the fountain's countdowns only restart from the Petlibro app. A
+machine that is offline changes nothing. The note it keeps (`haven/upkeep.json`) holds job names and times only.
+
 ## The package room (#1353)
 
 `/haven/packages` shows what waits in the building's Parcel Pending lockers, with each pickup code as the kiosk's barcode.

@@ -374,6 +374,9 @@ timer("haven_tasks", {
     // Their camera's one still a day, once it has a key (api/_haven/plantCam.ts).
     const look = await plantcam.runCamTick().catch(() => "failed" as const);
     if (look === "failed" || look === "none") context.warn(`haven plants' camera: ${look}`);
+    // What the pet machines and the vacuum need, on Today and ticked off by itself (api/_haven/devices/upkeep.ts).
+    const upkeep = await homedevices.runUpkeep().catch(() => "failed");
+    if (upkeep === "failed") context.warn("haven upkeep: failed");
     const result = await havengoogle.runTasksTick().catch(() => "failed" as const);
     if (result === "failed" || result === "refused") context.warn(`haven tasks: ${result}`);
     // The package shelf (#1353): the parcel account while anything waits, then the one question due.

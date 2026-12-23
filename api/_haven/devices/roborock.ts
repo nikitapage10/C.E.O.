@@ -32,7 +32,7 @@ import { MqttError, requestOnce } from "./mqtt.js";
 import { liveMapOf, mapEndpoint, mapPayload, mapRequestPayload, parseMap, type LiveMap } from "./roborockMap.js";
 import { matchRooms, namedRooms, segmentPairs, type MapRoom } from "./rooms.js";
 import { roborockSchedules, type VacSchedule } from "./schedule.js";
-import { partsOf, recordOf, summaryOf, type VacuumLog } from "./vacuumLog.js";
+import { partsOf, recordOf, summaryOf, type VacuumLog, type VacuumPart } from "./vacuumLog.js";
 import { obj, PLACES, str, type DeviceClient, type DeviceReading, type Found, type RunArgs, type RunResult, type Suction, type Water } from "./types.js";
 import { deviceId, type HomeVault } from "./vault.js";
 
@@ -499,6 +499,14 @@ export class RoborockClient implements DeviceClient<RoborockRef> {
     const [{ totals, last }, parts, map] = await Promise.all([cleans, ask("get_consumable").then(partsOf), this.readMap(login, d)]);
     if (!totals && !last && !parts.length && !map) return null;
     return { log: { ...(last && { last }), ...(totals && { totals }), ...(parts.length > 0 && { parts }) }, ...(map && { map }) };
+  }
+
+  /** How worn its parts are (vacuumLog.ts), for the reminders on Today; null when it doesn't say. */
+  async parts(device: string): Promise<VacuumPart[] | null> {
+    const own = await this.own(device);
+    if (!own) return null;
+    const got = partsOf(await this.rpc(own.login, own.d.duid, own.d.localKey, "get_consumable", []));
+    return got.length ? got : null;
   }
 
   /** The login and the vacuum behind a reading's id. */

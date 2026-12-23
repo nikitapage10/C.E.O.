@@ -155,7 +155,7 @@ export function HallPage({ devices, asking = false, connected, room, plan, planS
         )}
         {gl === "none" && plan && <RoomMap plan={plan} names={names} picked={pick} onToggle={toggle} cleaning={cleaning} disabled={off} />}
       </div>
-      <section className="hl-panel" ref={panel} aria-label="Vacuum">
+      <section className="hl-panel" data-picking={pick.length > 0 || undefined} ref={panel} aria-label="Vacuum">
         {!v && asking ? (
           <h3 role="status">Asking the vacuum…</h3>
         ) : !v ? (

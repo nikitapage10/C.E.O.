@@ -437,6 +437,10 @@
   .hl-when {
     margin-top: 10px;
   }
+  /* With rooms picked, the button that cleans them comes up into view. */
+  .hl-panel[data-picking] :is(.hl-when, .hl-charge) {
+    display: none;
+  }
   .hl-when > div {
     padding: 6px 0;
   }

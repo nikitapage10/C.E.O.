@@ -13,6 +13,7 @@ const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").mat
 
 export function IslandTab() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const far = useRef<HTMLOutputElement>(null);
   const scene = useRef<IslandScene | null>(null);
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
   const [fog, setFog] = useState(false);
@@ -24,7 +25,14 @@ export function IslandTab() {
     void import("./islandScene.ts")
       .then((m) => {
         if (gone || !canvas.current) return;
-        scene.current = new m.IslandScene(canvas.current, { still: reduce(), onLost: () => setGl("none") });
+        scene.current = new m.IslandScene(canvas.current, { still: reduce(), onLost: () => setGl("none"), onMove: (m) => {
+          const el = far.current;
+          if (!el) return;
+          el.dataset.on = m ? "1" : "0";
+          if (!m) return;
+          el.textContent = `${m.feet} ft`;
+          el.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) translate(-50%, -100%)`;
+        } });
         setGl("on");
       })
       .catch(() => !gone && setGl("none"));
@@ -42,9 +50,10 @@ export function IslandTab() {
   return (
     <div className="isl" data-gl={gl}>
       <canvas ref={canvas} className="isl-gl" role="img" aria-label="The kitchen island with the Tide's sea chart on it. Touch it to ring the water, or drag a piece." />
+      <output ref={far} className="isl-far" data-on="0" aria-label="How far the piece has moved" />
       <header className="isl-head">
         <h2>The island</h2>
-        <p>{gl === "none" ? "This browser can't draw the table in 3D." : "Touch the water. Drag a piece."}</p>
+        <p>{gl === "none" ? "This browser can't draw the table in 3D." : "Touch the water. Move a piece."}</p>
         <p className="isl-not">Your island, {ISLAND_SAID}. The real countertop isn't connected yet.</p>
       </header>
       <div className="isl-does" role="group" aria-label="The table">

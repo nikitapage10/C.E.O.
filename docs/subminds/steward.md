@@ -95,10 +95,16 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   never stored, and so is the island's: `islandSize.ts` holds its size once,
   for the house and the page. The Tide's picture, black and silver and drawn in code, is only on the page. `/haven/island` is a stand-in to touch and says so:
   it stays marked that way until the real countertop sends something. The page moves nothing at home.
+  Moving a piece shows its path and the distance as a game counts it (an inch is 5 ft, `islandView.ts`). If the table ever looks
+  too thin, check the camera first: `setViewOffset` was given 1 by 1 and squashed it on a phone (2026-12-23).
 - **One scale, off the real floor plan** (Nikita, 2026-12-23): an inch is `RISE` (1.76) plan units everywhere, walls,
   furniture and island alike; nothing gets a scale of its own. The stored plan is marked `measured`, so `furnish.ts` keeps its
   rooms, doors, windows, balconies, fridge, range and sink exactly where they are; its older fixes (straightened,
   grown or moved rooms) are only for a plan drawn by eye. The plan and its measurements stay in the private store.
+- **The living-room TV is a 65 in LG C5, with a HomePod each side of it on the media stand** (Nikita, 2026-12-23). Their
+  sizes are the makers' (`TV`, `HOMEPOD` in `style.ts`), never worked out from the wall. Heights in a model are stretched
+  by `RISE`, so a picture's height taken from its width comes out 1.76 times too tall: that was the old, square TV. We
+  assume the TV is on its own stand and the HomePods are full-size, in Midnight, until he says otherwise.
 - **A balcony door matches the windows** (Nikita, 2026-12-23): about as wide as the window beside it, in the same black
   frame, with a window of its own over the door, level with the other windows' top lights. One leaf, never a pair.
 - **Look at a new model up close before calling it done**: the kitchen run carries on past its own room, so its cabinet

@@ -6,7 +6,7 @@ import { sigilOf, sigilPath } from "@ceo/engine/sigils/roomSigils.ts";
 import { AccountMenu, KEY_ORDER, LatticeMark, pathOf } from "./DeskNav.tsx";
 import { link } from "./nav.ts";
 import { phoneShelf } from "./phoneShelf.ts";
-import { handsViews, pageName, pageSections, type DeskPage } from "./roomPages.ts";
+import { handsViews, pageName, pageSections, warmPage, type DeskPage } from "./roomPages.ts";
 import { BarMic, HandsFreeLive } from "./roomvoice/RoomMic.tsx";
 import { TabFan, type FanItem } from "./TabFan.tsx";
 import { askSkippy } from "./skippy/callFirst.ts";
@@ -100,7 +100,7 @@ function RoomsSheet({ route, onClose }: { route: DeskPage; onClose: () => void }
         </div>
         <nav className="ph-rooms" aria-label="Every room">
           {KEY_ORDER.map((id) => (
-            <a key={id} href={pathOf(id)} aria-current={route === id ? "page" : undefined} onClick={go(pathOf(id))} style={{ ["--rc" as string]: accentOf(id) }}>
+            <a key={id} href={pathOf(id)} aria-current={route === id ? "page" : undefined} onPointerDown={() => warmPage(id)} onClick={go(pathOf(id))} style={{ ["--rc" as string]: accentOf(id) }}>
               <i>
                 <Sigil id={id} />
               </i>

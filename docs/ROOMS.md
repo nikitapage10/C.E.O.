@@ -304,3 +304,11 @@ and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in an
 - An SVG that animates itself (`<animate>`, `<animateMotion>`), even as a CSS background, never stops on its own and shows in
   no animation list: the Ask Skippy orb kept every page repainting 60 times a second. Give it a still under
   `prefers-reduced-motion`. `tests/e2e/lite.spec.ts` counts the frames a page at rest draws; it should be almost none.
+
+### Safari speckles canvas textures
+
+Safari protects against fingerprinting by adding coloured noise to what a page reads back from a canvas, and a WebGL
+texture made from a canvas counts: the Haven's wood floor was sprinkled with green, pink and blue on an iPhone and clean
+in Chrome (2026-12-23). A finely grained texture there comes from a picture file (`finishReady` and `SHEETS` in
+`rooms/haven/web/finish.ts`, drawn by `scripts/haven-surfaces.mjs`); an `<img>` is never touched. Smooth fills and glows
+hardly show it.

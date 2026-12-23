@@ -54,6 +54,24 @@ export function rigSpot(plan: HavenPlan, walls: readonly Seg[]): RigSpot | null 
 }
 
 /**
+ * The plan with four bar stools at the island (Nikita, 2026-12-23), spread evenly along the side its stools already
+ * stand on and as far out as they stand now. An island with no stools is left alone.
+ */
+export function fourStools(plan: HavenPlan): HavenPlan {
+  const isl = plan.items.find((i) => i.k === "island" && !i.round), one = isl && plan.items.find((i) => i.k === "stool" && near(i, isl));
+  if (!isl || !one) return plan;
+  const flat = isl.w >= isl.h, len = flat ? isl.w : isl.h, from = flat ? isl.x : isl.y;
+  const stools = Array.from({ length: 4 }, (_, i): PlanItem => {
+    const at = from + (len * (i + 0.5)) / 4;
+    return flat ? { ...one, x: at - one.w / 2 } : { ...one, y: at - one.h / 2 };
+  });
+  return { ...plan, items: [...plan.items.filter((i) => i.k !== "stool" || !near(i, isl)), ...stools] };
+}
+
+/** Drawn up to the island, not across the room from it. */
+const near = (s: PlanItem, i: PlanItem) => s.x + s.w > i.x - 50 && s.x < i.x + i.w + 50 && s.y + s.h > i.y - 50 && s.y < i.y + i.h + 50;
+
+/**
  * The plan with the canvases on that wall moved along clear of the mounts, as they hang in the real room, toward the
  * longer free side of the wall. Left as they are when they don't fit there.
  */

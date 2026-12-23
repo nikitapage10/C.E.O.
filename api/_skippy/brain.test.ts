@@ -497,11 +497,11 @@ describe("the Desk's chat runs a plain device order at once, with no Yes tap (#1
     expect(w.acts).toEqual([]);
   });
 
-  it("remember and the other tapped tools still wait for the Yes", async () => {
-    const w = await world({ steps: [uses("remember", { fact: "Likes a sample thing.", topic: "sample" }), said({ reply: "Waiting on your Yes.", room: "today", deeper: "no" })] });
+  it("remember is kept at once on his words, with no Yes card", async () => {
+    const w = await world({ steps: [uses("remember", { fact: "Likes a sample thing.", topic: "sample" }), said({ reply: "Got it.", room: "today", deeper: "no" })] });
     const body = await typed(w, "remember that I like a sample thing");
-    expect(body.confirm).toHaveLength(1);
-    expect(w.pending.items.map((p) => p.tool)).toEqual(["remember"]);
+    expect(body.confirm ?? []).toHaveLength(0);
+    expect(w.pending.items).toEqual([]);
   });
 
   it("files a build request at once, with no Yes card (#1096)", async () => {

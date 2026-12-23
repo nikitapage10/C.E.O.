@@ -6,7 +6,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { PlantId } from "../../../api/_haven/plantShape.ts";
 import { Leaves, V, clamp, leafGeo, leafMaker, lerp, picture, reseed, rnd, veins } from "./plantLeaves.ts";
 import { isHouse } from "./plantCrest.ts";
-import { buildLost, lostKind, type Lost, type LostKind } from "./plantLost.ts";
+import { buildLost, swiss, lostKind, type Lost, type LostKind } from "./plantLost.ts";
+import { createAct, type Act } from "./plantActs.ts";
+import { wither, type Skin } from "./plantProps.ts";
 import { BENCH, OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
 import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
@@ -116,6 +118,9 @@ const SHAPE = {
   sword: { w: (t: number) => 0.052 * (0.62 + 1.1 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.12))) * Math.pow(1 - t, 0.42), lobe: 0, fold: 0.7, curl: 0.03, wave: 0.004 },
   almond: { w: (t: number) => 0.235 * Math.pow(Math.sin(Math.PI * clamp(0.04 + t * 0.96, 0, 1)), 0.85), lobe: 0, fold: 0.35, curl: 0.16 },
 };
+/** Where a recording has got to, and whether it is running. */
+export type TaleClock = () => { t: number; on: boolean };
+export interface Telling { key: string; clock: TaleClock; cues?: Readonly<Record<string, number>>; secs: number }
 export type PlantScene = ReturnType<typeof createPlants>;
 
 export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
@@ -517,6 +522,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   const footOf = (id: StageId) => (hasHouse(id) ? P[id].g.position : VACANT);
   let set: StageId | null = null, wanted: StageId | null = null, lit = 1, since = 0, room: Place = "cabinet";
   function raise(id: StageId | null) {
+    if (id !== set) strike();
     set = id;
     since = 0;
     room = place;
@@ -568,11 +574,108 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       solo.position.lerp(at.add(V(-0.35, 0.9, 1.7)), jump);
     }
     alone = lerp(alone, on ? 1 : 0, k);
-    solo.intensity = set ? 0 : 11 * alone;
-    if (set) return;
+    if (set) return void (show || (solo.intensity = 0));
+    solo.intensity = 11 * alone;
     LAMPS.forEach((l, i) => { l.light.intensity = home[room][i]!.power * (1 - 0.62 * alone); });
     scene.environmentIntensity = AIR[room] * (1 - 0.55 * alone);
     rooms.dim(1 - 0.6 * alone);
+  }
+  /* ── a tale, acted out on the ring round the plinth (plantActs.ts) ── */
+  let show: { id: StageId; act: Act | null; clock: TaleClock; t: number } | null = null, wish: Telling | null = null, telling = false, told = 0;
+  const acts = new Map<string, Act>(), skins = new Map<Skin, THREE.Texture>(), hung = new Map<StageId, { m: THREE.Material; droop: number }[]>();
+  const skinOf: Record<Skin, () => THREE.Texture> = {
+    marble: SKIN.pothos, gold: SKIN.philodendron, sword: SKIN.snake, plain: SKIN.zz, split: () => swiss(false),
+    frond: () => picture(64, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#2f7a3c"); g.addColorStop(0.5, "#5fae52"); g.addColorStop(1, "#2f7a3c"); x.fillStyle = g; x.fillRect(0, 0, w, h); }),
+  };
+  const leaf = (skin: Skin) => { if (!skins.has(skin)) skins.set(skin, skinOf[skin]()); return leafMat(skins.get(skin)!, skin === "split" ? { alphaTest: 0.5 } : {}); };
+  /** The noble's own body, whoever it is, and the leaves on it. */
+  const bodyOf = (id: StageId) => (hasHouse(id) ? P[id].g : isLost(id) ? losts.get(id)?.group : undefined);
+  const leavesOf = (id: StageId, body: THREE.Object3D) => {
+    let l = hung.get(id);
+    if (!l) {
+      const all = new Set<THREE.Material>();
+      body.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !Array.isArray(m) && m.userData.droop) all.add(m); });
+      hung.set(id, (l = [...all].map((m) => ({ m, droop: (m.userData.droop as { value: number }).value }))));
+    }
+    return l;
+  };
+  const catBox = new THREE.Group(), CAT = 0.72, NIGHT = new THREE.Color(0x6d86dc), tint = new THREE.Color();
+  catBox.scale.setScalar(CAT);
+  /** Clears the ring at once and puts the noble back as they were. */
+  function strike() {
+    if (!show) return;
+    const { id, act } = show, body = bodyOf(id), st = stages.get(id);
+    if (act) act.group.visible = false;
+    if (cat && cat.group.parent === catBox) { rooms.cabinet.add(cat.group); cat.look(0, 0); }
+    if (body) {
+      body.scale.setScalar(1);
+      body.rotation.set(0, 0, 0);
+      for (const { m, droop } of leavesOf(id, body)) wither(m, 0, hasHouse(id) ? P[id].droop : droop);
+    }
+    st?.noble.scale.setScalar(1);
+    st?.noble.rotation.set(0, 0, 0);
+    st?.dim(0);
+    solo.angle = 0.16;
+    solo.color.set(0xfff1dc);
+    solo.intensity = 0;
+    show = null;
+    telling = false;
+    told = 0;
+  }
+  /** Sets the stage for the tale the page wants told, once its noble stands in the light. */
+  function begin(id: StageId, { key, cues, secs, clock }: Telling) {
+    let act = acts.get(key) ?? null;
+    if (!act && cues && !still) {
+      act = createAct(id, { env: scene.environment, leaf }, stages.get(id)!.ring, cues, secs);
+      acts.set(key, act);
+      scene.add(act.group);
+    }
+    show = { id, act, clock, t: clock().t };
+  }
+  function perform(dt: number, time: number) {
+    telling = wish !== null;
+    if (wish && set && set === wanted && !show) begin(set, wish);
+    if (!show || show.id !== set) return;
+    if (wish) show.clock = wish.clock;
+    const { id, act, clock } = show, now = clock(), foot = footOf(id), st = stages.get(id)!;
+    // The recording's clock comes in steps; between them the play keeps its own time.
+    if (now.on) show.t += dt;
+    show.t = Math.abs(show.t - now.t) > 0.3 ? now.t : lerp(show.t, now.t, 0.12);
+    told = still ? Number(telling) : clamp(told + (telling ? dt / 1.4 : -dt / 1.8), 0, 1);
+    if (!told && !telling) return void (strike(), raise(set));
+    const k = told * told * (3 - 2 * told), t = show.t, m = act?.mood(t);
+    st.dim(k);
+    const night = k * (m?.night ?? 0), warm = k * (m?.warm ?? 0);
+    LAMPS.forEach((l, i) => {
+      l.light.intensity = l.power * (1 + st.lift * 0.75) * (1 - k * (l.light === grow ? 0.3 : i === 1 ? 0.6 : 0.35)) * (1 - 0.62 * night);
+      l.light.color.copy(tint.set(l.tint)).lerp(NIGHT, 0.75 * night);
+    });
+    solo.position.set(-0.55, 0.95 + st.lift * 0.4, 1.75).add(foot);
+    solo.target.position.set(0, st.ring.y + 0.12, 0.1).add(foot);
+    solo.angle = 0.42;
+    solo.color.set(0xffe2bd).lerp(tint.set(0xffb469), 0.6 * warm).lerp(NIGHT, 0.6 * night);
+    solo.intensity = k * (8 + 6 * warm) * (1 - 0.5 * night);
+    if (!act || !m) return;
+    act.group.visible = true;
+    act.group.position.copy(foot);
+    act.group.scale.setScalar(Math.max(0.001, telling ? 1 : k));
+    act.step(t, time);
+    const body = bodyOf(id), size = Math.max(0.001, lerp(1, m.grow * m.show, k));
+    for (const o of [body, st.noble]) if (o) {
+      o.scale.setScalar(size);
+      o.rotation.set(m.nod * k, m.yaw * k, m.lean * k);
+      o.visible = size > 0.01;
+    }
+    if (body) for (const { m: leafs, droop } of leavesOf(id, body)) wither(leafs, m.dry * k, (hasHouse(id) ? P[id].droop : droop) + m.droop * k);
+    const c = act.cat(t);
+    if (cat && c) {
+      if (cat.group.parent !== catBox) catBox.add(cat.group);
+      if (catBox.parent !== act.group) act.group.add(catBox);
+      cat.look(c.up, c.paw);
+      cat.update({ x: c.x / CAT, y: c.z / CAT, heading: c.heading, mode: c.mode, speed: c.speed / CAT }, time, dt, (x, y) => [x, y], 1);
+      cat.group.position.y = c.y / CAT;
+    }
+    catBox.visible = c !== null;
   }
   /** Down to black, change the set, and the light comes up again. */
   function blackout(dt: number) {
@@ -600,7 +703,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   const off = { x: 0, y: 0 };
   function aim(dt: number) {
     const st = set && stages.get(set)!, v = st ? { ...st.view, at: footOf(set!).clone().setY(footOf(set!).y + st.view.y) } : VIEWS[open === "humidifier" ? open : room], fw = Math.max(80, size.w - inset.l - inset.r), fh = Math.max(80, size.h - inset.t - inset.b);
-    const tan = Math.tan((cam.fov * Math.PI) / 360), dist = Math.max((v.h * size.h) / fh / 2 / tan, (v.w * size.h) / fw / 2 / tan) + 0.2;
+    const tan = Math.tan((cam.fov * Math.PI) / 360), dist = (st ? 1 + 0.09 * told : 1) * Math.max((v.h * size.h) / fh / 2 / tan, (v.w * size.h) / fw / 2 / tan) + 0.2;
     const jump = first || cut, k = jump || still ? 1 : 1 - Math.exp(-dt * (set ? 1.7 : 4.2));
     cur.at.lerp(v.at, k); cur.dist = lerp(cur.dist, dist, k);
     cur.yaw = lerp(cur.yaw, v.yaw + drag.yaw, jump ? 1 : 1 - Math.exp(-dt * 7)); cur.pitch = lerp(cur.pitch, clamp(v.pitch + drag.pitch, 0.02, 0.6), jump ? 1 : 1 - Math.exp(-dt * 7));
@@ -704,6 +807,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     if (set) stages.get(set)!.step(since, hasHouse(set) ? P[set].droop : 0, still ? 0 : t);
     if (set && isLost(set)) losts.get(set)!.step(since, still ? 0 : t);
     single(dt);
+    perform(dt, t);
     aim(dt);
     rooms.step(cam.position);
     stroll(dt, t);
@@ -751,6 +855,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       wanted = isHouse(id) ? id : null;
       place = id === "snake" || id === "zz" ? "office" : "cabinet";
       drag.yaw = drag.pitch = 0;
+    },
+    /** Acts out the open noble's tale by the recording's clock, or, with null, lets the light come back. */
+    tell(tale: Telling | null) {
+      wish = tale;
     },
     /** The plant to put in its own light, from the page's own list; null for none. */
     solo(id: PlantId | null) {

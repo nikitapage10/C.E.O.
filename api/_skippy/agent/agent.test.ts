@@ -99,7 +99,8 @@ describe("the rooms' one tool registry (#646)", () => {
     expect(toolsFor("spoken").some(needsConfirm)).toBe(true);
     const h = host();
     const pending = new MemoryPending();
-    expect(await callTool("remember", { fact: "Likes a sample widget.", topic: "sample" }, h, { pending, surface: "spoken", said: "remember I like a sample widget" })).toMatchObject({ ok: false, text: expect.stringMatching(/waits for Nikita's Yes tap/) });
+    // A fact he asks to be remembered is kept at once on his words, said as well as typed.
+    expect(await callTool("remember", { fact: "Likes a sample widget.", topic: "sample" }, h, { pending, surface: "spoken", said: "remember I like a sample widget" })).toMatchObject({ ok: true, did: "Remembered it" });
     // A build request files at once, said as well as typed (#1096).
     expect(await callTool("implement_it", { title: "Sample widget", pitch: "A made-up widget.", size: "small" }, h, { pending, surface: "spoken", said: "build a sample widget" })).toMatchObject({ ok: true, did: "Filed #9001 for the Builder" });
     expect(h.filed).toEqual(["Sample widget"]);
@@ -171,7 +172,7 @@ describe("the rooms' one tool registry (#646)", () => {
     expect(await callTool("green_board", {}, h, { pending, surface: "desk", tainted: true })).toMatchObject({ ok: true });
   });
 
-  it("refuses a fact the memory won't keep before it ever asks for the tap", async () => {
+  it("refuses a fact the memory won't keep", async () => {
     const pending = new MemoryPending();
     const got = await callTool("remember", { fact: "Bank balance is $9,000", topic: "money" }, host(), { pending, surface: "desk" });
     expect(got).toMatchObject({ ok: false, text: expect.stringMatching(/Money stays out/) });
@@ -318,7 +319,7 @@ describe("the agent loop (#646)", () => {
     expect(r.parts.research).toBeGreaterThan(0);
   });
 
-  it("runs a read, keeps a tap-gated call waiting, and reports what it looked at and what waits", async () => {
+  it("runs a read and keeps a fact at once, and reports what it looked at", async () => {
     const s = script([
       () =>
         msg(
@@ -331,16 +332,15 @@ describe("the agent loop (#646)", () => {
       (p) => {
         const last = p.messages.at(-1)!.content as { type: string; content: string; is_error?: boolean }[];
         expect(last.map((b) => b.type)).toEqual(["tool_result", "tool_result"]);
-        expect(last[1]!.content).toMatch(/Waiting for Nikita's Yes tap/);
-        return answer("The Green's fine, and tap Yes to keep that.");
+        expect(last[1]!.content).toMatch(/^Kept: /);
+        return answer("The Green's fine, and I'll remember that.");
       },
     ]);
     const c = ctx();
     const r = await runAgent(s.call, SKIPPY_PROMPT, "x", c);
     expect(r.looked).toEqual(["Read the Green's board"]);
-    expect(r.confirm).toHaveLength(1);
-    expect(r.confirm[0]!.summary).toBe("Remember: Likes melodic bass");
-    expect((await c.host.memory!.load()).facts).toEqual([]);
+    expect(r.confirm).toHaveLength(0);
+    expect((await c.host.memory!.load()).facts.map((f) => f.text)).toEqual(["Likes melodic bass"]);
   });
 
   it("after a web search, an action the page asked for is refused", async () => {
@@ -383,8 +383,8 @@ describe("the agent loop (#646)", () => {
       () => answer("Basil's on the list."),
     ]);
     const r = await runAgent(s.call, SKIPPY_PROMPT, "x", ctx());
-    // A read and a call still waiting for the tap changed nothing yet.
-    expect(r.wrote).toEqual(["kitchen_add"]);
+    // A read changed nothing.
+    expect(r.wrote).toEqual(["kitchen_add", "remember"]);
   });
 
   it("the last round may not call a tool, so a turn always ends", async () => {

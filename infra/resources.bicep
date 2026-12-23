@@ -154,6 +154,9 @@ var secrets = [
   // under Skippy's month. Typed by Nikita into the vault in Cloud Shell, like SerpApi's; not on the Keys form until the
   // role paste covers it. Without it, world questions go to Claude's own web search as before.
   { setting: 'GEMINI_API_KEY', secret: 'gemini-api-key' }
+  // The Topside test page's Google map (api/_topside/google.ts): Google's free Maps demo key (no billing account, 100
+  // requests a day), typed by Nikita into the vault in Cloud Shell. Handed only to a signed-in browser, and counted.
+  { setting: 'GOOGLE_MAPS_DEMO_KEY', secret: 'google-maps-demo-key' }
   // The Studio's posting line (#1225, api/_studio/social.ts): Zernio's API key, typed by Nikita into the vault in the
   // portal. Optional: without it /api/studio-social answers not-set-up.
   { setting: 'ZERNIO_API_KEY', secret: 'zernio-api-key' }

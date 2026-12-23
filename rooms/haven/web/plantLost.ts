@@ -59,7 +59,8 @@ const paddle = (sick: boolean, tears: readonly [number, number, number][]) => pi
     x.beginPath(); x.moveTo(edge, y - 54); x.quadraticCurveTo(w / 2 + s * w * 0.32, y - 16, inn, y); x.quadraticCurveTo(w / 2 + s * w * 0.34, y + 4, edge, y - 14); x.fill();
   }
 });
-const swiss = (sick: boolean) => picture(512, 512, (x, w, h) => {
+/** A split leaf's skin. */
+export const swiss = (sick: boolean) => picture(512, 512, (x, w, h) => {
   base(x, w, h, sick ? "#a98a26" : "#154a26", sick ? "#c9b244" : "#1f6231");
   veins(x, w, h, 7, sick ? "rgba(250,240,170,.5)" : "rgba(170,215,130,.4)", 3, 0.16);
   scorch(x, w, h, sick ? 60 : 4);

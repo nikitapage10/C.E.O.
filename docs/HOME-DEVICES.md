@@ -885,18 +885,28 @@ from the same models; `plates.ts` says where a reading sits on each.
 
 ## The Pets page
 
-`/haven/pets` is four painted sets in a row, one a machine, with its main reading printed on the wall behind it. Tapping one walks the
-camera to it, opens the machine and puts its day and buttons beside it. A phone starts on the first machine that needs a look.
-`petBooths.ts` holds the paint, the words and the camera (pure, tested), `petStage.ts` draws, `PetsPage.tsx` has the controls. The
-fountain runs only while it flows, the wet feeder's lid is open only while it really is, and two eyes show in the globe only while
-the Litter-Robot says the cat is inside. With no reading a wall says "waiting" and prints nothing.
+`/haven/pets` is the cat's own dining room at night: a white fluted wall (his walls are white) with four brass-trimmed niches, a machine in each and its
+main reading over it in brass. A niche's lamp is lit while its machine answers. Tapping one walks the camera to it, opens the
+machine and puts its day and buttons beside it. A phone starts on the first machine that needs a look. `petBooths.ts` holds the
+words, the niches and the camera (pure, tested), `petStage.ts` draws, `sheen.ts` is the polished floor's reflection (left out in
+the light version), `PetsPage.tsx` has the controls. The fountain runs only while it flows, the wet feeder's lid is open only while
+it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
+niche says "waiting" and nothing else is put up.
+
+Myshka is the Lattice's own model with its own clips (`myshkaHouse.ts`), 13.4 times his size in the house, which is his true size
+beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
+stand, slower in the bends. The rig is always given the speed he is really doing, which is what keeps his paws on the floor.
 
 ## The Hall page
 
-`/haven/hall` is the apartment's own floor in window light, from the private plan, with the Qrevo on its dock about twice life size
-so it can be seen. Tapping rooms polishes their floor and they are cleaned together. While it cleans, the robot stands where its own
-map puts it (about one reading behind) and leaves a shining lane. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall,
-`floorStage.ts` draws, `HallPage.tsx` has the controls. With no plan it is a plain floor and the rooms are chips in the panel.
+`/haven/hall` is the apartment as an architect would model it, from the private plan, in the last light of the day: its own floors,
+white walls capped in brass, and its real furniture (`maquette.ts`, the 3D house's models in one bronze material, nothing taller than the
+floor behind it can bear). The Qrevo on its dock is drawn larger than life so it can be found. Tapping rooms lights and polishes
+their floor and they are cleaned together. The vacuum's turret sweeps a line of light: `lidar.ts` works out how far it sees from
+the home's own walls (tested), so it goes out through doorways and stops at walls; brisk on a run, slow on the dock, dark while
+offline or with reduced motion. While it cleans, the robot stands where its own map puts it (about one reading behind) and leaves a
+shining lane. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall, `floorStage.ts` draws, `HallPage.tsx` has the
+controls. With no plan it is a plain floor and the rooms are chips in the panel.
 
 ## The package room (#1353)
 

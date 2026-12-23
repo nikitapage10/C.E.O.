@@ -15,6 +15,8 @@ export default defineRoom({
     "foundry-image": ["passkey"],
     // Skippy's screenshots for a glitch ticket (#1027): the passkey, or the Builder read key on the read.
     "foundry-shot": ["passkey"],
+    // The threads on the belt (#1372): their own steps, models and usage.
+    "foundry-line": ["passkey"],
     "foundry-feed": ["site"],
     "foundry-usage": ["site"],
   },

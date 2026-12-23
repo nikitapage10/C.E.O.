@@ -171,7 +171,7 @@ rooms/green/
 
 The Spire's page is one tower (#1374), the same shape as the Workshop's bench: `web/Spire.tsx` (page and lift),
 `web/panels.tsx` and `web/InvoicesSection.tsx` (a floor's words), `web/towerScene.ts` with `towerShell.ts` and
-`towerFloors.ts` (the 3D), and `data/floors.ts`, which reads the ideas, the Studio's numbers and Tokenomics. The three.js
+`towerFloors.ts` (the 3D), `web/towerSky.ts` (the hour in Denver, as colours), and `data/floors.ts`, which reads the ideas, the Studio's numbers and Tokenomics. The three.js
 helpers it shares with the Workshop (`Kit`, `Ease`) are `@ceo/engine/web/kit3d.ts`.
 
 The Workshop and the Studio were the first in this shape (step 4): `web/Workshop.tsx` and `workshop.css`,
@@ -189,7 +189,7 @@ the Desk's Systems read them through the old `desk/exchange/*.ts`, which re-expo
 in `skippy.ts`. The Relay followed (step 9): the Thread and its queue, the email and texts sections and the compose card in
 `web/`, with their sheets; the email and texts stores, the Thread's logic, the compose store and Skippy's call tools in
 `data/`, with their tests (moved unchanged; the Desk's Today, Systems and pulses, the Boiler Room's controls and the
-Lattice's Relay read them through the old `desk/email/*` and `desk/texts/*`, which re-export them). The Foundry followed (step 10): `web/FoundryPage.tsx` with the forge stage, its parts, `foundry.css` and its test, and the
+Lattice's Relay read them through the old `desk/email/*` and `desk/texts/*`, which re-export them). The Foundry followed (step 10): `web/FoundryPage.tsx` with its factory hall (`web/hall/`, #1372), its panels, `foundry.css` and its test, and the
 forge and progress helpers with their tests in `data/` (moved unchanged; nothing else imported them, so no re-exports; the
 Foundry's store, graph and crew runs stay in `apps/world/src` because the Desk, Today and Systems share them). The Archive
 followed (step 11): `web/` holds the page, the Chronicle with its hours, tide and weave folios, Today in Ilyr's `DayStory`, the

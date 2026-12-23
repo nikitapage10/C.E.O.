@@ -121,3 +121,6 @@ export const FLOOR_PAINT: Record<Floor, { base: string; grain: "planks" | "tiles
 
 /** The light a lit room glows with: lamplight; a room that needs Nikita leans to the accent's warm coral. */
 export const LIGHT = { lamp: 0xffd6a0, needs: 0xff9a6a, cool: 0xa9c4ff, gym: 0xeef2ff } as const;
+
+/** The home's walls are white (Nikita, 2026-12-23), in every 3D view of it: the one wall white they all share. */
+export const WALL_WHITE = 0xf4f1ec;

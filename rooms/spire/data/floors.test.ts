@@ -3,7 +3,7 @@ import type { UsageReport } from "../../../api/_usage/aggregate.ts";
 import { emptyInvoiceStatus } from "../../../api/_paypal/status.ts";
 import { firstIdeas } from "../../../api/_spire/shape.ts";
 import type { PostStat } from "../../../api/_studio/stats.ts";
-import { gaugesOf, latest, lineOf, postTitle, typical, type Told } from "./floors.ts";
+import { byDay, gaugesOf, latest, lineOf, postTitle, standout, typical, type Told } from "./floors.ts";
 
 /** What the Spire's floors say (#1374), on made-up numbers. */
 const wait = { state: "wait" } as const;
@@ -39,5 +39,13 @@ describe("the Spire's floors (#1374)", () => {
     expect(typical([])).toBeNull();
     expect(postTitle(posts[0]!)).toBe("Who owns the river?");
     expect(lineOf("show", told({ show: ready({ profiles: [{ followers: 1200 }, { followers: 34 }] as never, posts }) })).line).toBe("1,234 followers, about 300 views a post");
+  });
+
+  it("names a post that stood out only when it did, and adds up a day's dollars", () => {
+    const usual = [100, 110, 90, 105, 95].map((v, i) => post(v, i));
+    expect(standout(usual)).toBeNull();
+    expect(standout([...usual, post(900, 6)])).toMatchObject({ post: { views: 900 }, times: 9 });
+    expect(standout([post(900, 1), post(10, 2)])).toBeNull();
+    expect(byDay(report({ byDay: [{ day: "2026-12-02", usd: { openai: 1, google: 0.5 }, calls: 2 }, { day: "2026-12-01", usd: { openai: 2 }, calls: 1 }] }))).toEqual([{ day: "2026-12-01", usd: 2 }, { day: "2026-12-02", usd: 1.5 }]);
   });
 });

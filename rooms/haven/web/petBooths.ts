@@ -4,33 +4,25 @@ import { cycling, flowing, frontBowl } from "./plates.ts";
 import type { PetStates } from "./petStage.ts";
 
 /**
- * The Pets page's four sets: their paint, where they stand, what is printed on their walls, and where the camera goes
- * for each. Pure, so it is tested alone; petStage.ts draws it and PetsPage.tsx says it in words. A reading that never
- * came prints nothing big: the wall says it is waiting.
+ * The Pets page's four niches: where they stand, what is set in brass over them, and where the camera goes for each.
+ * Pure, so it is tested alone; petStage.ts draws it and PetsPage.tsx says it in words. A reading that never came puts
+ * nothing up: the line over the niche says it is waiting.
  */
 export type Booth = "dry" | "wet" | "fountain" | "litter";
-export interface BoothLook {
-  id: Booth;
-  name: string;
-  /** The wall and floor, the stand, the print on the wall, and the ink of the words over it. */
-  paint: string;
-  stand: string;
-  print: string;
-}
-export const BOOTHS: readonly BoothLook[] = [
-  { id: "dry", name: "Dry feeder", paint: "#f2ab26", stand: "#f6bd4e", print: "#8a3a00" },
-  { id: "wet", name: "Wet feeder", paint: "#ef7f66", stand: "#f59a84", print: "#7d1626" },
-  { id: "fountain", name: "Water fountain", paint: "#6cbbe0", stand: "#8dcdea", print: "#0d3f74" },
-  { id: "litter", name: "Litter-Robot", paint: "#93bd7e", stand: "#a9cd96", print: "#1f4a30" },
+export const BOOTHS: readonly { id: Booth; name: string }[] = [
+  { id: "dry", name: "Dry feeder" },
+  { id: "wet", name: "Wet feeder" },
+  { id: "fountain", name: "Water fountain" },
+  { id: "litter", name: "Litter-Robot" },
 ];
 
-/** How wide the four sets are together, in the stage's units (10 cm). */
+/** How wide the four niches are together, in the stage's units (10 cm). */
 export const SPAN = 33;
 export const boothX = (i: number): number => -SPAN / 2 + (SPAN / 4) * (i + 0.5);
 
 export interface Poster {
   name: string;
-  /** The reading itself, as large as the wall: a word or a number. Empty while there is none. */
+  /** The reading itself, in brass: a word or a number. Empty while there is none. */
   big: string;
   /** What it is a reading of. */
   small: string;
@@ -69,21 +61,21 @@ export function statesOf({ dry, wet, water, litter }: Pets, cleaning = false): P
   };
 }
 
-const LOWER: Record<Booth, number> = { dry: -0.3, wet: -0.4, fountain: -1.9, litter: 0 };
-/** How far the wall's word comes down when its set is open: just over the machine, or behind its head where height is short. */
-export const lowerBy = (b: Booth, short: boolean): number => LOWER[b] - (short ? 2.3 : 0);
-/** A phone's picture: little height for its width. */
-export const isShort = (v: { w: number; h: number; top: number; bottom: number }): boolean => v.w < 760 && v.h - v.top - v.bottom < v.w * 1.1;
+/** A niche: its half width, where its arch springs from, and how deep it goes. */
+export const NICHE = { r: 3.35, spring: 6.3, deep: 3.1 };
 
-/** Where the camera looks and how far back it stands, for all four sets or one, in what the words leave free. */
+/** Where the camera looks and how far back it stands, for the whole wall or one niche with the cat beside it, in what the words leave free. */
 export function frameBooth(b: Booth | null, v: { w: number; h: number; top: number; right: number; bottom: number; left: number }, tan: number): { x: number; y: number; d: number; ox: number; oy: number } {
   const fw = Math.max(80, v.w - v.left - v.right), fh = Math.max(80, v.h - v.top - v.bottom);
-  const back = (perPx: number) => (perPx * v.h) / (2 * tan);
+  const back = (perPx: number) => (perPx * v.h) / (2 * tan), ox = (v.right - v.left) / 2, oy = (v.bottom - v.top) / 2;
   if (!b) {
-    // The row fills the width; the floor sits a little above the foot, whatever the window's shape.
+    // The wall fills the width; the floor sits a little above the foot, whatever the window's shape.
     const s = SPAN / fw, tall = s * fh;
-    return { x: 0, y: tall * 0.5 - 2.4 - Math.max(0, tall - 16) * 0.2, d: back(s), ox: (v.right - v.left) / 2, oy: (v.bottom - v.top) / 2 };
+    return { x: 0, y: tall * 0.5 - 3.1 - Math.max(0, tall - 17) * 0.2, d: back(s), ox, oy };
   }
-  const y0 = b === "litter" ? -2.6 : -1, y1 = 12.4 + lowerBy(b, isShort(v)), s = Math.max(8.9 / fw, (y1 - y0) / fh);
-  return { x: boothX(BOOTHS.findIndex((x) => x.id === b)), y: (y0 + y1) / 2, d: back(s), ox: (v.right - v.left) / 2, oy: (v.bottom - v.top) / 2 };
+  const y0 = -2.3, y1 = NICHE.spring + NICHE.r + 0.5, s = Math.max(11.6 / fw, (y1 - y0) / fh);
+  return { x: boothX(BOOTHS.findIndex((x) => x.id === b)) + CAT_SIDE[b] * 0.36, y: (y0 + y1) / 2, d: back(s), ox, oy };
 }
+
+/** Which side of an open niche the cat sits on, and how far off. */
+export const CAT_SIDE: Record<Booth, number> = { dry: 4, wet: 4.6, fountain: 4.4, litter: -5 };

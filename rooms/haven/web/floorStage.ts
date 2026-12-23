@@ -5,15 +5,19 @@ import { centreOf, type HavenPlan, type PlanRoom } from "./data.ts";
 import { floorLook } from "./finish.ts";
 import { dockSpot, FLOOR_UNIT as U, homeBox, homeRooms } from "./floorPlace.ts";
 import { wallsOf } from "./house.ts";
+import { Lidar, type Wall } from "./lidar.ts";
+import { maquette } from "./maquette.ts";
 import { clamp, dice, Ease, makeMats, studioLight, type Mats } from "./machines/kit.ts";
 import { DOCKED_Z, qrevo, qrevoDock, type Dock, type Robot } from "./machines/qrevo.ts";
+import { WALL_WHITE } from "./style.ts";
 import { along, DRIVE_MS, wayTo } from "./vacuumLive.ts";
 import type { Pt, VacuumRun } from "./vacuumPlace.ts";
 
 /**
- * The Hall page's stage: the home's own floors laid out in window light, dusty until they are picked, with the vacuum
- * and its dock standing on them at twice life size. A picked room rises and comes up polished; on a run the robot goes
- * where its own map puts it and leaves a shining lane. docs/HOME-DEVICES.md, "The Hall page".
+ * The Hall page's stage: the home at the end of the day, as an architect would model it: its own floors in low
+ * golden light, white walls capped in brass, its furniture cast in bronze, and the vacuum's turret sweeping a line of light as
+ * far as its walls really let it see. A picked room rises, lit and polished; on a run the robot goes where its own map
+ * puts it and leaves a shining lane. docs/HOME-DEVICES.md, "The Hall page".
  */
 export interface FloorState {
   /** Rooms picked, by plan room id, and the ones the vacuum knows. */
@@ -42,16 +46,18 @@ interface RoomRig {
   at: THREE.Vector3;
 }
 
-/** The machines, over their size at 10 cm a unit: about three times life size on this floor. */
-const BIG = 1.32;
+/** The machines, over their size at 10 cm a unit: larger than life beside the furniture, so they are easy to find and to look at. */
+const BIG = 0.92;
 /** How far the camera stands from it up close. */
-const CLOSE = 27;
-const TALL = 0.95;
-const THICK = 0.3;
+const CLOSE = 20;
+const TALL = 1.5;
+/** The tallest a piece of furniture stands: nothing may hide the floor behind it. */
+const LOW = 2.7;
+const THICK = 0.34;
 /** How far a picked room rises. */
 const RISE = 0.42;
 /** The warm wash over each finish, over its drawn picture. */
-const WASH: Record<string, [number, number, number]> = { wood: [1.95, 1.62, 1.24], tile: [1.35, 1.32, 1.26], stone: [1.8, 1.72, 1.6], carpet: [2.6, 2.45, 2.25], rubber: [1.2, 1.2, 1.2] };
+const WASH: Record<string, [number, number, number]> = { wood: [1.5, 1.02, 0.66], tile: [0.62, 0.6, 0.56], stone: [0.9, 0.82, 0.72], carpet: [1.5, 1.3, 1.1], rubber: [0.7, 0.68, 0.66] };
 /** A stand-in floor for a home with no plan yet: one plain oak room. */
 const PLAIN: PlanRoom = { id: "", name: "", parts: [[0, 0, 620, 420]], floor: "wood", tab: null, vacuum: null, detached: false } as PlanRoom;
 
@@ -79,6 +85,9 @@ export class FloorStage {
   private labels = new Map<string, HTMLElement>();
   private ins: FloorInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   private turn = { yaw: new Ease(0, 5), pitch: new Ease(0, 5), ty: 0, tp: 0 };
+  private lidar = new Lidar([]);
+  private beam = new Ease(0, 1.6);
+  private angle = 0;
   /** 0 beside the robot, 1 at the whole floor. */
   private open: number;
   /** Up close to the vacuum, asked for (0 to 1). */
@@ -102,22 +111,23 @@ export class FloorStage {
     this.open = still ? 1 : 0;
     this.gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: "high-performance" });
     this.gl.toneMapping = THREE.NeutralToneMapping;
+    this.gl.toneMappingExposure = 1.12;
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.gl.shadowMap.autoUpdate = false;
     this.gl.setPixelRatio(sceneDpr());
-    this.gl.setClearColor(0xe9e3d8);
-    this.env = studioLight(this.gl, { sky: 0x8a93a3, floor: 0xb3a899, key: 24, fill: 9 });
+    this.gl.setClearColor(0x0a0807);
+    this.env = studioLight(this.gl, { sky: 0x3a4660, floor: 0x1c1a1c, key: 20, fill: 8 });
     this.scene.environment = this.env.texture;
-    this.scene.environmentIntensity = 0.34;
+    this.scene.environmentIntensity = 0.42;
     this.mats = makeMats();
     this.mats.reflect(this.env.texture, 1.15);
-    this.sun = new THREE.DirectionalLight(0xffe9cc, 4.3);
+    this.sun = new THREE.DirectionalLight(0xffddbb, 5.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.setScalar(isLite() || el.clientWidth < 760 ? 1536 : 2560);
     this.sun.shadow.radius = 5;
     this.sun.shadow.normalBias = 0.05;
-    this.sun.shadow.intensity = 0.86;
+    this.sun.shadow.intensity = 0.93;
     this.scene.add(this.sun, this.sun.target);
     this.lay();
     this.robot = qrevo(this.mats);
@@ -140,17 +150,21 @@ export class FloorStage {
     return [(x - this.mid[0]) * U, (y - this.mid[1]) * U];
   }
 
-  /** The floors, room by room, the low walls between them, and the pale ground they lie on. */
+  /** The floors, room by room, the low walls between them, the furniture on them, and the dark ground they lie on. */
   private lay() {
     const rooms = this.plan ? homeRooms(this.plan) : [PLAIN], box = homeBox(rooms) ?? { x0: 0, y0: 0, x1: 620, y1: 420 };
     this.mid = [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2];
     this.half = [((box.x1 - box.x0) / 2) * U, ((box.y1 - box.y0) / 2) * U];
-    const ground = new THREE.Mesh(this.keep(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2)), this.keep(new THREE.MeshStandardMaterial({ color: 0xd9d3c8, roughness: 0.96 })));
+    const ground = new THREE.Mesh(this.keep(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2)), this.keep(new THREE.MeshStandardMaterial({ color: 0x0c0b0b, roughness: 0.95 })));
     ground.position.y = -0.62;
     ground.receiveShadow = true;
     this.scene.add(ground);
+    const near = (x: number, y: number) => rooms.some((r) => r.parts.some(([px, py, w, h]) => x >= px - 2 && x <= px + w + 2 && y >= py - 2 && y <= py + h + 2));
+    const segs = this.plan ? wallsOf(this.plan).filter(([a, b, c, d]) => near((a + c) / 2, (b + d) / 2)) : [];
+    this.lidar.dispose();
+    this.lidar = this.keep(new Lidar(segs.map(([a, b, c, d]): Wall => [...this.at(a, b), ...this.at(c, d)])));
     const looks = new Map<string, ReturnType<typeof floorLook>>();
-    const side = this.keep(new THREE.MeshStandardMaterial({ color: 0xcdb48f, roughness: 0.7 }));
+    const side = this.keep(new THREE.MeshStandardMaterial({ color: 0x3a2616, roughness: 0.6 }));
     for (const room of rooms) {
       let look = looks.get(room.floor);
       if (!look) looks.set(room.floor, (look = this.keep(floorLook(room.floor, isLite()))));
@@ -165,12 +179,15 @@ export class FloorStage {
           // Dusty as it lies; picked, the dust goes and the colour comes up.
           .replace("#include <map_fragment>", `#include <map_fragment>
             float grey = dot(diffuseColor.rgb, vec3(.3, .55, .15));
-            diffuseColor.rgb = mix(mix(vec3(grey) * vec3(1.05, 1., .93), diffuseColor.rgb, .6) * .84 + .03, diffuseColor.rgb * 1.04, uP);
+            diffuseColor.rgb = mix(mix(vec3(grey) * vec3(1.05, 1., .93), diffuseColor.rgb, .6) * .74, diffuseColor.rgb * 1.2, uP);
             diffuseColor.rgb *= 1. + uHot * .1;`)
           .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
             float d = vAt.x + vAt.y * .6 - uS;
-            totalEmissiveRadiance += vec3(1., .93, .78) * (exp(-d * d * .55) * .34);`);
+            totalEmissiveRadiance += vec3(1., .93, .78) * (exp(-d * d * .55) * .3);
+            // Lit from within when it is picked, warmest at its own grain.
+            totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .74, .42) * uP * .3;`);
       };
+      this.lidar.catch_(mat);
       const group = new THREE.Group();
       for (const [x, y, w, h] of room.parts) {
         const [ax, az] = this.at(x + w / 2, y + h / 2);
@@ -188,18 +205,26 @@ export class FloorStage {
       this.rooms.push({ room, group, mat, uni, lift: new Ease(0, 5), hot: new Ease(0, 9), sweep: 9, at: new THREE.Vector3(wx, 0, wz) });
     }
     if (!this.plan) return;
-    const home = new Set(rooms.flatMap((r) => r.parts)), near = (x: number, y: number) => [...home].some(([px, py, w, h]) => x >= px - 2 && x <= px + w + 2 && y >= py - 2 && y <= py + h + 2);
-    const segs = wallsOf(this.plan).filter(([a, b, c, d]) => near((a + c) / 2, (b + d) / 2));
-    const walls = new THREE.InstancedMesh(this.keep(new THREE.BoxGeometry(1, 1, 1)), this.keep(new THREE.MeshStandardMaterial({ color: 0xf6f1e8, roughness: 0.88 })), segs.length);
+    const box1 = this.keep(new THREE.BoxGeometry(1, 1, 1));
+    const walls = new THREE.InstancedMesh(box1, this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color: WALL_WHITE, roughness: 0.82 })), 1.3), segs.length);
+    // The plan drawn in brass along their tops.
+    const caps = new THREE.InstancedMesh(box1, this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color: 0xf0c987, metalness: 0.9, roughness: 0.32, envMapIntensity: 2.4, emissive: 0xc08a40, emissiveIntensity: 0.62 })), 0.9), segs.length);
     const m = new THREE.Matrix4();
     segs.forEach(([a, b, c, d], i) => {
       const [x, z] = this.at((a + c) / 2, (b + d) / 2);
       m.makeScale(Math.abs(c - a) * U + THICK, TALL + 0.6, Math.abs(d - b) * U + THICK).setPosition(x, (TALL - 0.6) / 2, z);
       walls.setMatrixAt(i, m);
+      m.makeScale(Math.abs(c - a) * U + THICK + 0.03, 0.07, Math.abs(d - b) * U + THICK + 0.03).setPosition(x, TALL + 0.03, z);
+      caps.setMatrixAt(i, m);
     });
-    walls.castShadow = walls.receiveShadow = true;
-    this.trash.push(walls);
-    this.scene.add(walls);
+    for (const w of [walls, caps]) {
+      w.castShadow = w.receiveShadow = true;
+      this.trash.push(w);
+      this.scene.add(w);
+    }
+    const bronze = this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color: 0x675c52, metalness: 0.45, roughness: 0.42, envMapIntensity: 1.8 })), 0.8);
+    const home = this.keep(maquette(this.plan, (x, y) => this.at(x, y), U, LOW, bronze));
+    this.scene.add(home.group);
   }
 
   /** Where a room's name lies: its middle, or the end of its largest part away from the dock when that stands there. */
@@ -260,7 +285,7 @@ export class FloorStage {
       this.leaves.add(twig);
     }
     g.add(this.leaves);
-    const dir = new THREE.Vector3(-0.72, 0.86, -0.34).normalize();
+    const dir = new THREE.Vector3(-0.8, 0.62, -0.36).normalize();
     this.sun.position.copy(dir).multiplyScalar(70);
     g.position.copy(dir).multiplyScalar(44);
     g.lookAt(0, 0, 0);
@@ -307,7 +332,7 @@ export class FloorStage {
       const cv = document.createElement("canvas");
       cv.width = Math.ceil(hx * 2 * k);
       cv.height = Math.ceil(hz * 2 * k);
-      const tex = this.keep(new THREE.CanvasTexture(cv)), mat = this.keep(new THREE.MeshPhysicalMaterial({ color: 0xffe9c4, alphaMap: tex, transparent: true, opacity: 0.46, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false }));
+      const tex = this.keep(new THREE.CanvasTexture(cv)), mat = this.keep(new THREE.MeshPhysicalMaterial({ color: 0xffc068, emissive: 0xc87a20, emissiveIntensity: 0.5, alphaMap: tex, transparent: true, opacity: 0.5, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false }));
       const mesh = new THREE.Mesh(this.keep(new THREE.PlaneGeometry(hx * 2, hz * 2).rotateX(-Math.PI / 2)), mat);
       mesh.position.y = 0.02;
       mesh.receiveShadow = true;
@@ -485,6 +510,10 @@ export class FloorStage {
     }
     if (!still) this.leaves.children.forEach((l, i) => (l.rotation.z = (l.userData.z as number) + Math.sin(this.t * 0.7 + i * 1.7) * 0.035 + Math.sin(this.t * 1.9 + i) * 0.012));
     this.drive(dt);
+    // Its turret: brisk on a run, slow while it waits, dark while it can't be reached.
+    const lit = this.beam.to(still || !this.s.online ? 0 : this.s.cleaning ? 1 : 0.62, dt, still), g = this.robot.group.position;
+    this.angle = (this.angle + dt * (this.s.cleaning ? 0.42 : 0.13)) % 1;
+    this.lidar.set(g.x, g.z, this.angle, lit);
     this.aim(dt);
     this.gl.shadowMap.needsUpdate = true;
     this.place();
@@ -519,7 +548,7 @@ export class FloorStage {
   private aim(dt: number) {
     if (this.open < 1) this.open = this.still ? 1 : Math.min(1, this.open + dt / 2.6);
     const e = this.open, k = e * e * e * (e * (e * 6 - 15) + 10) * (1 - this.close.to(this.near ? 1 : 0, dt, this.still));
-    const phone = this.W < 760, from = phone ? 0 : -0.2, yaw = from + (this.side - from) * (1 - k) + this.turn.yaw.to(this.turn.ty, dt, this.still), pitch = clamp((phone ? 1.06 : 0.92) + this.turn.pitch.to(this.turn.tp, dt, this.still) - (1 - k) * 0.52, 0.3, 1.4);
+    const phone = this.W < 760, from = phone ? 0 : -0.3, yaw = from + (this.side - from) * (1 - k) + this.turn.yaw.to(this.turn.ty, dt, this.still), pitch = clamp((phone ? 1.02 : 0.8) + this.turn.pitch.to(this.turn.tp, dt, this.still) - (1 - k) * 0.52, 0.3, 1.4);
     const { top, right, bottom, left } = this.ins, fw = Math.max(80, this.W - left - right), fh = Math.max(80, this.H - top - bottom), tan = Math.tan((this.cam.fov * Math.PI) / 360);
     const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)), rt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = new THREE.Vector3().crossVectors(rt, fwd);
     // How far back the whole floor fits, near corners and the dock's top included.

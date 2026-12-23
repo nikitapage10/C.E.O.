@@ -4,5 +4,7 @@
  */
 export const nav = {
   name: "Workshop",
+  /** Its views go to the phone's bar once it has loaded (`@ceo/engine/web/roomViews.ts`). */
+  handsViews: true,
   page: () => import("./web/Workshop.tsx").then((m) => ({ default: m.Workshop })),
 };

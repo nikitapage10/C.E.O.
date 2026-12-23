@@ -25,6 +25,7 @@ interface RoomNav {
   name: string;
   page?: () => Promise<{ default: unknown }>;
   sections?: readonly RoomSection[];
+  handsViews?: boolean;
 }
 
 const NAVS = import.meta.glob<RoomNav>("../../../rooms/*/nav.ts", { eager: true, import: "nav" });
@@ -35,6 +36,9 @@ export const pageName = (id: DeskPage): string => BY_ID.get(id)?.name ?? id;
 
 /** A page's sub-menu (its room's `sections`, `@ceo/engine/web/sections.ts`): none for a one-page room. */
 export const pageSections = (id: DeskPage): readonly RoomSection[] => BY_ID.get(id)?.sections ?? [];
+
+/** Whether a page hands its views to the phone's bar when it loads: its button there opens them, never the Rooms sheet, from the first tap. */
+export const handsViews = (id: DeskPage): boolean => !!BY_ID.get(id)?.handsViews;
 
 /** Each page's lazy loader, in the bar's order. Home has none: it is in the first load. */
 export const PAGE_LOADERS: Partial<Record<DeskPage, PageLoader>> = Object.fromEntries(

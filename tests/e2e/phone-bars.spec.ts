@@ -75,8 +75,10 @@ test("a room's button opens its views, Rooms among them, and one tap goes there"
   await menu.getByRole("menuitem", { name: "Rooms" }).tap();
   await expect(page.getByRole("dialog", { name: "Rooms" })).toBeVisible();
   // The Workshop's stops have no addresses: it hands them to the bar.
-  await page.goto(`${BASE}/workshop`);
+  // A tap before it has loaded opens the same grid, which fills in.
+  await page.goto(`${BASE}/workshop`, { waitUntil: "commit" });
   await bar.getByRole("button", { name: "Workshop" }).tap();
+  await expect(page.getByRole("dialog", { name: "Rooms" })).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Filament" }).tap();
   await expect(page.locator(".ph-title")).toContainText("Filament");
 });

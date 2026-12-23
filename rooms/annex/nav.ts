@@ -4,5 +4,7 @@
  */
 export const nav = {
   name: "Annex",
+  /** Its views go to the phone's bar once it has loaded (`@ceo/engine/web/roomViews.ts`). */
+  handsViews: true,
   page: () => import("./web/Annex.tsx").then((m) => ({ default: m.Annex })),
 };

@@ -6,7 +6,7 @@ import { sigilOf, sigilPath } from "@ceo/engine/sigils/roomSigils.ts";
 import { AccountMenu, KEY_ORDER, LatticeMark, pathOf } from "./DeskNav.tsx";
 import { link } from "./nav.ts";
 import { phoneShelf } from "./phoneShelf.ts";
-import { pageName, pageSections, type DeskPage } from "./roomPages.ts";
+import { handsViews, pageName, pageSections, type DeskPage } from "./roomPages.ts";
 import { HandsFreeLive } from "./roomvoice/RoomMic.tsx";
 import { TabFan, type FanItem } from "./TabFan.tsx";
 import { askSkippy } from "./skippy/callFirst.ts";
@@ -152,7 +152,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
     setFanX(r.left + r.width / 2);
     setFan((f) => (f === id ? null : id));
   };
-  const otherTabs = !!other && itemsOf(other).length > 0;
+  const otherTabs = !!other && (handsViews(other) || itemsOf(other).length > 0);
   const viewName = handed?.room === route ? handed.views.find((v) => v.id === handed.current)?.label : section && section.id !== sections[0]?.id ? section.label : null;
   const slot = (id: DeskPage) => (
     <a

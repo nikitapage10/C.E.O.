@@ -150,6 +150,32 @@ test("the Haven on a phone: the house over its controls, and still to the touch 
   await expect(house.locator("canvas.hv-gl")).toHaveCSS("pointer-events", "none");
 });
 
+test("a panel opened on the Haven's phone page starts at its top, keeps its close in reach, and shuts with a tap outside", async ({ page }) => {
+  const now = Date.now(), at = new Date(now - 3_600_000).toISOString();
+  await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
+  await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * 3_600_000, device: "Test device", devices: [] } }));
+  await page.route(/\/api\/haven(\?.*)?$/, (r) => r.fulfill({ json: new URL(r.request().url()).searchParams.get("view") === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } }));
+  const base = { vendor: "petlibro", model: "Test", place: "", online: true, alerts: [] };
+  const all = [
+    { ...base, id: "a00000000001", kind: "dry-feeder", state: "ok", foodLow: false, lastFed: at, manualToday: 0, manualCap: 2, fedPortions: 2, feeds: 1, feedUnit: "cup", plan: [] },
+    { ...base, id: "a00000000002", kind: "wet-feeder", state: "closed", foodLow: false, lastFed: null, manualToday: 0, manualCap: 2, plate: 1, visits: 0, visitSec: 0, meals: [] },
+    { ...base, id: "a00000000003", kind: "fountain", state: "flowing", water: 60, filter: 40, filterDays: 9, cleanDays: 5, drankMl: 0, visits: 0, avgSec: 0 },
+  ];
+  await page.route(/\/api\/haven\/devices(\?.*)?$/, (r) => r.fulfill({ json: { vendors: { roborock: "waiting", petlibro: "live", whisker: "waiting" }, devices: all, feedCap: 2 } }));
+  await page.route(`${BASE}/api/haven-plan`, (r) => r.fulfill({ json: { plan: FAKE_PLAN } }));
+  await page.goto(`${BASE}/haven`);
+  await page.locator('[data-gauge="petlibro"]').tap();
+  const sheet = page.getByRole("dialog", { name: "Food & water" });
+  await expect(sheet).toBeVisible();
+  expect(await sheet.evaluate((el) => el.scrollTop)).toBe(0);
+  const close = sheet.getByRole("button", { name: "Close Food & water" });
+  await expect(close).toBeInViewport();
+  await sheet.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(close).toBeInViewport();
+  await page.touchscreen.tap(195, 75);
+  await expect(sheet).toHaveCount(0);
+});
+
 test("every tap target in the rooms is at least 44px on a phone, by its box or its hit area", async ({ page }) => {
   test.setTimeout(120_000);
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));

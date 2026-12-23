@@ -379,7 +379,7 @@ test.describe("on a phone", () => {
     const at = cook.locator(".prog [aria-current=step]");
     await page.waitForTimeout(200);
     await say("so what are you doing next weekend");
-    await page.waitForTimeout(1_200);
+    await page.waitForTimeout(700);
     await expect(at).toHaveAttribute("aria-label", "Step 1");
     await say("start the timer");
     await expect(cook.locator(".tm")).toHaveCount(1);

@@ -6,6 +6,8 @@ import { orderOf, type Order } from "./order.ts";
 
 /** This much quiet after the last word, and what was said counts. */
 const QUIET_MS = 900;
+/** A gap between words this long starts a new thing said. */
+const BREATH_MS = 600;
 const SHOWN_MS = 9_000;
 
 /**
@@ -92,14 +94,21 @@ export function useEar(act: (o: Order) => void) {
       if (ear) return;
       if (!free()) return void (again = window.setTimeout(open, 1_000));
       used = 0;
-      opened = Date.now();
+      // Where the last breath was: "next" right after a chat with someone still counts.
+      let breath = 0;
+      let length = 0;
+      let heardAt = -Infinity;
+      opened = performance.now();
       let mine: Listener | null = null;
       let over = false;
       mine = listen(
         (words) => {
           if (ear !== mine) return;
           fails = 0;
-          if (words.length < used) used = 0;
+          if (words.length < used) used = breath = 0;
+          if (performance.now() - heardAt > BREATH_MS) breath = Math.min(length, words.length);
+          heardAt = performance.now();
+          length = words.length;
           const said = words.slice(used).trim();
           if (!said) return;
           const n = ++live.current;
@@ -107,7 +116,7 @@ export function useEar(act: (o: Order) => void) {
           window.clearTimeout(quiet);
           quiet = window.setTimeout(() => {
             used = words.length;
-            const o = orderOf(said);
+            const o = orderOf(said) ?? orderOf(words.slice(breath));
             if (o) {
               setLine(null);
               run.current(o);
@@ -119,7 +128,7 @@ export function useEar(act: (o: Order) => void) {
           over = true;
           if (ear !== mine && ear) return;
           ear = null;
-          fails = Date.now() - opened < 1_200 ? fails + 1 : 0;
+          fails = performance.now() - opened < 1_200 ? fails + 1 : 0;
           if (fails > 4) {
             setOn(false);
             setLine({ text: "I can't hear you here. Check that the microphone is allowed for this site.", from: "note" });

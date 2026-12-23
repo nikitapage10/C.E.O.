@@ -160,6 +160,21 @@
   border-radius: 16px;
   background: rgba(255, 240, 214, 0.09);
 }
+/* Still being said: the same bubble, a shade quieter, with a caret, until the finished line takes its place. */
+.desk .skp-turn--hearing > p {
+  background: rgba(255, 240, 214, 0.05);
+}
+.desk .skp-turn--hearing > p::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 4px;
+  vertical-align: -0.14em;
+  border-radius: 1px;
+  background: var(--turn, var(--gold));
+  animation: skp-dot 1.2s ease-in-out infinite;
+}
 /* His own words need no bubble: one lit neuron marks where he starts. */
 .desk .skp-turn--skippy {
   position: relative;
@@ -499,6 +514,7 @@
     transition: none;
   }
   .desk .skp-turn--typing i,
+  .desk .skp-turn--hearing > p::after,
   .desk .skp-turn--pending > p {
     animation: none;
   }

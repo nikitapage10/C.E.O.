@@ -20,6 +20,8 @@ export interface CallHandlers {
   /** The call's tool token (#479), when Skippy's crew is up. */
   tool?: string;
   onMessage: (who: "nikita" | "skippy", text: string) => void;
+  /** Nikita's words while he is still saying them, all of this turn so far; `onMessage` brings the finished line. */
+  onHearing?: (text: string) => void;
   onMode: (mode: "listening" | "speaking") => void;
   /** The ElevenLabs agent that just took the mic: only a stand-in call (the browser tests) reports it; the real one goes through holoEvents. */
   onAgent?: (agentId: string) => void;
@@ -85,6 +87,14 @@ export function escalatedResult(r: unknown): boolean {
   return typeof full === "string" ? /"escalated"\s*:\s*true/.test(full) : !!full && typeof full === "object" && (full as { escalated?: unknown }).escalated === true;
 }
 
+/** The words so far in a `tentative_user_transcript` event, or null for any other event. */
+export function hearingIn(ev: unknown): string | null {
+  const e = ev && typeof ev === "object" ? (ev as { type?: unknown; tentative_user_transcription_event?: { user_transcript?: unknown } }) : null;
+  if (e?.type !== "tentative_user_transcript") return null;
+  const text = e.tentative_user_transcription_event?.user_transcript;
+  return typeof text === "string" && text.trim() && text.trim() !== SPEAK_NOW ? text.trim() : null;
+}
+
 export async function openCall(h: CallHandlers) {
   let speaking = false;
   const guard = greetingGuard();
@@ -119,6 +129,8 @@ export async function openCall(h: CallHandlers) {
     onIncomingEvent: (ev: unknown) => {
       guard.event(ev);
       holoEvents.event(ev);
+      const hearing = hearingIn(ev);
+      if (hearing) h.onHearing?.(hearing);
     },
     onDisconnect: () => h.onEnd(),
     onError: () => h.onError(),

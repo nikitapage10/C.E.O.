@@ -393,8 +393,11 @@ ${TRANSFER_RULES}
 ${TEXTING_PROMPT}
 For anything to do (a home device, the Kitchen list, the meal plan, a build or a fix), anything across rooms and any question your reads couldn't answer, use hand_to_kernel with his words: it is your whole mind with every room's tools, and it usually answers at once, so say the answer then and there. Never say you can't do something it can; never send him to a panel or a page. Only when it goes deeper: one short line, then quiet. The answer is put into the call the moment it lands (a note that the answer is in): say it straight away, answer first, in your own words; don't poll check_answers for it. If the call ends first, the answer lands in the Desk's chat.`;
 
-/** The events every agent sends the browser (#491): the call's own, plus the tools' results, whose transfer names the agent taking the mic. */
-export const CLIENT_EVENTS = ["conversation_initiation_metadata", "ping", "audio", "interruption", "user_transcript", "agent_response", "agent_response_correction", "agent_tool_request", "agent_tool_response_full_payload"] as const;
+/**
+ * The events every agent sends the browser (#491): the call's own, Nikita's words while he is still saying them
+ * (`tentative_user_transcript`, so the chat types along), plus the tools' results, whose transfer names the agent taking the mic.
+ */
+export const CLIENT_EVENTS = ["conversation_initiation_metadata", "ping", "audio", "interruption", "user_transcript", "tentative_user_transcript", "agent_response", "agent_response_correction", "agent_tool_request", "agent_tool_response_full_payload"] as const;
 
 /** The most an agent's turn may run (tokens): room for a whole spoken answer and its tool call, never a cut-off sentence. */
 export const TURN_MAX_TOKENS = 1_024;

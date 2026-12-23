@@ -20,6 +20,7 @@ import {
   setVoiceTarget,
   useRoomMic,
 } from "./roomVoice.ts";
+import { tidySaid } from "../tidySaid.ts";
 import "./roommic.css";
 
 /**
@@ -136,7 +137,7 @@ export function HoldPill() {
       ) : (
         <>
           <i aria-hidden="true" />
-          {heard ? <Private>{heard}</Private> : "Listening… let go of L to send"}
+          {heard ? <Private>{tidySaid(heard)}</Private> : "Listening… let go of L to send"}
         </>
       )}
     </div>
@@ -175,7 +176,7 @@ function VoiceLine({ name }: { name: string }) {
   const failed = useRoomMic((s) => s.failed);
   const actions = useRoomMic((s) => s.actions);
   const ms = useRoomMic((s) => s.ms);
-  const line = phase === "listening" ? heard || "Listening…" : phase === "thinking" ? (waiting ?? "") : phase === "idle" ? hfHeard : say;
+  const line = phase === "listening" ? tidySaid(heard) || "Listening…" : phase === "thinking" ? (waiting ?? "") : phase === "idle" ? tidySaid(hfHeard) : say;
   if (!line) return null;
   const mine = phase === "listening" || phase === "speaking" || (phase === "said" && !failed) || (phase === "idle" && !!hfHeard);
   return (

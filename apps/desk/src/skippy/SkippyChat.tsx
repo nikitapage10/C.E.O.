@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Mic } from "../IdeaCard.tsx";
 import { useDictation } from "../dictate.ts";
+import { tidySaid } from "../tidySaid.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { MESSAGE_MAX, loadRoundTrip, stopSpeaking, useSkippy } from "./chat.ts";
 import { useTalk } from "./talk.ts";
@@ -27,7 +28,14 @@ export function SkippyComposer({ autoFocus = false, compact = false, onSent, pla
   const typed = useRef("");
   const box = useRef<HTMLTextAreaElement>(null);
   const hintId = useId();
-  const dictation = useDictation((finished, tail) => setText(`${typed.current}${typed.current && (finished || tail) ? " " : ""}${finished}${finished && tail ? " " : ""}${tail}`.slice(0, MESSAGE_MAX)));
+  /** The box as dictation last left it: words he has since edited by hand are sent exactly as they stand. */
+  const said = useRef("");
+  const dictation = useDictation((finished, tail) => {
+    const before = typed.current;
+    const words = tidySaid(`${finished} ${tail}`, false, !before || /[.!?]$/.test(before));
+    said.current = `${before}${before && words ? " " : ""}${words}`.slice(0, MESSAGE_MAX);
+    setText(said.current);
+  });
   useEffect(() => {
     if (autoFocus && gate.ready) box.current?.focus({ preventScroll: true });
   }, [autoFocus, gate.ready]);
@@ -40,7 +48,8 @@ export function SkippyComposer({ autoFocus = false, compact = false, onSent, pla
     }
   };
   const submit = () => {
-    const words = text.trim();
+    const words = text && text === said.current && !typed.current ? tidySaid(text, true) : text.trim();
+    said.current = "";
     // Never locked while an answer is out (#952): the box clears at once and the message queues.
     if (!words || !gate.ready) return;
     dictation.stop();

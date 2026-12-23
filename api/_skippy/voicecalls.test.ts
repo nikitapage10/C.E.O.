@@ -124,6 +124,7 @@ describe("the agents on ElevenLabs (#491)", () => {
 
   it("sends the transfers' results to the browser and gives a turn room to finish its sentence", () => {
     expect(CLIENT_EVENTS).toContain("agent_tool_response_full_payload");
+    expect(CLIENT_EVENTS).toContain("tentative_user_transcript"); // his words as he says them
     expect(CLIENT_EVENTS).not.toContain("agent_tool_response"); // one result event per tool, so the hologram's count stays right
     const skippy = agentBody("v", "full", { toolIds: ["t"], transfers: null });
     expect(skippy.conversation_config.conversation.client_events).toEqual([...CLIENT_EVENTS]);

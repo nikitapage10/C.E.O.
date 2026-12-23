@@ -9,6 +9,7 @@ import { SILENCE_CHECK_MS, silenceGuard, type SilenceGuard } from "./silence.ts"
 import { holdBegin, holdCheck, holdEnd, holdHeard } from "./hold.ts";
 import { duckSite } from "@ceo/engine/web/siteSound.ts";
 import { CALL_GIVE_UP_MS, GIVE_UP_NOTE, createLanding, shortSpoken } from "./landing.ts";
+import { tidySaid } from "../tidySaid.ts";
 import { screenJSON } from "@ceo/engine/web/screenFacts.ts";
 
 /** What Nikita is looking at as the call starts (#1027): its metadata goes with the call's asks; never a picture. */
@@ -321,6 +322,8 @@ interface TalkStore {
   phase: TalkPhase;
   /** Who has the floor on a live call. */
   mode: "listening" | "speaking";
+  /** Nikita's line while he is still saying it, cleaned up (tidySaid.ts); "" once the finished line is in the chat. */
+  hearing: string;
   /** The plan's credits from ElevenLabs (#477), null when it didn't answer. */
   credits: TalkCredits | null;
   /** Whether a call can start (null until asked). */
@@ -381,7 +384,7 @@ export const useTalk = create<TalkStore>((set, get) => {
     unwatch?.();
     unwatch = null;
     heard = new Map();
-    set({ phase: "idle", mode: "listening", elapsed: 0, ...(reason && { reason }) });
+    set({ phase: "idle", mode: "listening", hearing: "", elapsed: 0, ...(reason && { reason }) });
     if (reason) note(reason);
     if (id) {
       try {
@@ -397,6 +400,7 @@ export const useTalk = create<TalkStore>((set, get) => {
   return {
     phase: "idle",
     mode: "listening",
+    hearing: "",
     credits: null,
     ready: null,
     reason: null,
@@ -481,7 +485,12 @@ export const useTalk = create<TalkStore>((set, get) => {
             holdHeard();
             // Nikita's own words are the only thing a spoken "send" counts from (texts/compose.ts).
             if (who === "nikita") tx?.heard(text);
-            useSkippy.getState().say(who, text, false, who === "skippy" ? (useHolo.getState().speaker ?? undefined) : undefined);
+            if (who === "nikita") set({ hearing: "" });
+            useSkippy.getState().say(who, who === "nikita" ? tidySaid(text, true) : text, false, who === "skippy" ? (useHolo.getState().speaker ?? undefined) : undefined);
+          },
+          onHearing: (text) => {
+            quiet?.heard();
+            set({ hearing: tidySaid(text) });
           },
           onMode: (mode) => {
             quiet?.heard();

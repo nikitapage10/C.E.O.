@@ -19,7 +19,7 @@ vi.mock("@elevenlabs/client", () => ({
   },
 }));
 
-const { openCall, SPEAK_NOW } = await import("./talkSession.ts");
+const { openCall, hearingIn, SPEAK_NOW } = await import("./talkSession.ts");
 
 // The crew map as /api/skippy-voice's start answer carries it: ElevenLabs agent id → submind id.
 const CREW = { agent_turf01: "turf", agent_soot01: "soot", agent_ember1: "ember" };
@@ -135,5 +135,16 @@ describe("a lookup that went on to the deeper mind (#546)", async () => {
     expect(escalatedResult({ tool_name: "lookup", full_tool_result: '{"read":"sports","text":"Bills 21, Jets 14"}' })).toBe(false);
     expect(escalatedResult({ tool_name: "lookup" })).toBe(false);
     expect(escalatedResult(null)).toBe(false);
+  });
+});
+
+describe("his words as he says them", () => {
+  const ev = (user_transcript: unknown) => ({ type: "tentative_user_transcript", tentative_user_transcription_event: { user_transcript, event_id: 3 } });
+  it("reads only the half-heard line, never the turn the Desk asks for itself", () => {
+    expect(hearingIn(ev(" what's the score "))).toBe("what's the score");
+    expect(hearingIn(ev(SPEAK_NOW))).toBeNull();
+    expect(hearingIn(ev(""))).toBeNull();
+    expect(hearingIn({ type: "user_transcript", user_transcription_event: { user_transcript: "done" } })).toBeNull();
+    expect(hearingIn(null)).toBeNull();
   });
 });

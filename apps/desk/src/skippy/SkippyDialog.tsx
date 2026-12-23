@@ -240,6 +240,7 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
   const shown = placement === "inline" || open;
   const talking = useTalk((s) => s.phase !== "idle");
   const calling = useTalk((s) => s.phase === "starting");
+  const hearing = useTalk((s) => s.hearing);
   const staged = useHolo((s) => s.staged);
   useFollowSpeech(list, talking, turns);
   const signedIn = useDeskAuth((s) => s.auth.status === "in");
@@ -251,7 +252,7 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
   useLayoutEffect(() => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [turns, busy, shown, historyOpen]);
+  }, [turns, busy, shown, historyOpen, hearing]);
   // When the call's stage takes room (or gives it back), the newest line stays in view.
   useEffect(() => {
     const el = list.current;
@@ -418,6 +419,14 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
               {t.who === "skippy" && !t.pending && <TraceChips turn={t} />}
             </li>
           ))}
+          {/* His own line, typing itself as he says it; the finished one takes its place. */}
+          {talking && hearing && (
+            <li className="skp-turn skp-turn--nikita skp-turn--hearing" aria-hidden="true">
+              <p>
+                <Private>{hearing}</Private>
+              </p>
+            </li>
+          )}
           {busy && (
             <li className="skp-turn skp-turn--skippy skp-turn--typing" aria-label="Skippy is thinking">
               <i />

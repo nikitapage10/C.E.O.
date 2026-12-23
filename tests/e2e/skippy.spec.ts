@@ -354,6 +354,16 @@ test("Talk projects Skippy as a hologram, and nothing of it loads before the tap
   // His words are in the conversation under him, without the audio tags (#490).
   await expect(chat.getByText("Monkey, it was always fast. You were slow.", { exact: true })).toBeVisible();
   await expect(chat.getByText(/\[smug\]|\[laughs\]/)).toHaveCount(0);
+  // Nikita's line types itself as he says it, cleaned up, and the finished one takes its place.
+  type Hears = { __holoCall: { onHearing: (t: string) => void; onMessage: (w: string, t: string) => void } };
+  await page.evaluate(() => (window as unknown as Hears).__holoCall.onHearing("um what's the the"));
+  await expect(chat.locator(".skp-turn--hearing")).toHaveText("What's the");
+  await page.evaluate(() => (window as unknown as Hears).__holoCall.onHearing("um what's the the score tonight"));
+  await expect(chat.locator(".skp-turn--hearing")).toHaveText("What's the score tonight");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/call-hearing.png` });
+  await page.evaluate(() => (window as unknown as Hears).__holoCall.onMessage("nikita", "Um, what's the the score tonight?"));
+  await expect(chat.locator(".skp-turn--hearing")).toHaveCount(0);
+  await expect(chat.getByText("What's the score tonight?", { exact: true })).toBeVisible();
   await expect(call).toHaveAttribute("data-expr", "laughing");
   await expect(call.getByText("Live", { exact: true })).toBeVisible();
   await call.getByRole("button", { name: "Mute your microphone" }).click();

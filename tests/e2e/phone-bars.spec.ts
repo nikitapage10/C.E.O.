@@ -28,6 +28,7 @@ const PAGES = {
   "Home and the Senate": ["/", "/home/calendar", "/home/todos", "/home/lists", "/senate"],
   "the Haven": ["/haven", "/haven/kitchen", "/haven/hall", "/haven/pets"],
   "the Haven's other rooms": ["/haven/closet", "/haven/plants", "/haven/packages", "/haven/island"],
+  Frontier: ["/frontier"],
   "the Boiler Room": ["/boiler", "/boiler/map", "/boiler/controls", "/boiler/security", "/boiler/tokenomics"],
   "the Green, the Exchange and Relay": ["/green", "/green/lineup", "/exchange", "/exchange/book", "/relay"],
   "the Studio, the Workshop and the Foundry": ["/studio", "/workshop", "/foundry"],
@@ -93,4 +94,25 @@ test("the room's mic is in the top bar, and nothing floats over the page", async
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
     await expect(page.locator(".vdock__mic")).toHaveCount(0);
   }
+});
+
+test("the bar: Home, Rooms, Skippy, the Haven and Frontier, which goes in first and then opens its views", async ({ page }) => {
+  test.setTimeout(60_000);
+  await stubHome(page);
+  await page.route(/openfreemap\.org|open-meteo\.com/, (r) => r.abort());
+  await page.goto(BASE);
+  const bar = page.locator(".ph-bar"), menu = page.getByRole("menu", { name: "Tabs" });
+  expect(await bar.locator(".ph-slot > span").allTextContents()).toEqual(["Home", "Rooms", "Skippy", "Haven", "Frontier"]);
+  await bar.getByRole("link", { name: "Frontier" }).tap();
+  await expect(page).toHaveURL(`${BASE}/frontier`);
+  await expect(menu).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Rooms" })).toBeVisible();
+  await bar.getByRole("link", { name: "Frontier" }).tap();
+  await menu.getByRole("menuitem", { name: "Quests" }).tap();
+  await expect(page.locator(".ph-title")).toContainText("Quests");
+  // The Senate is in Rooms, and then stands in its slot.
+  await bar.getByRole("button", { name: "Rooms" }).tap();
+  await page.getByRole("dialog", { name: "Rooms" }).getByRole("link", { name: /^Senate/ }).tap();
+  await expect(page).toHaveURL(`${BASE}/senate`);
+  await expect(bar.getByRole("button", { name: /^Senate/ })).toHaveAttribute("aria-current", "page");
 });

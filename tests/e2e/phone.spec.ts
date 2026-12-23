@@ -33,8 +33,8 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   await expect(bar).toBeVisible();
   // No desktop bar, no sideways row of words.
   await expect(page.locator(".wv-tabs")).toHaveCount(0);
-  await expect(bar.getByRole("link")).toHaveText(["Home", "Senate", "Haven"]);
-  // The room on screen takes the last slot; the top bar names it and its tab.
+  await expect(bar.getByRole("link")).toHaveText(["Home", "Haven", "Frontier"]);
+  // The room on screen takes the Rooms slot; the top bar names it and its tab.
   await expect(bar.getByRole("button", { name: "Boiler Room" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".ph-title")).toContainText("Boiler Room");
   await expect(page.locator(".ph-title")).toContainText("Controls");
@@ -64,7 +64,7 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   // The sheet: every room and nothing else, all in sight without a scroll; a tap goes there, at the new page's top.
   await page.locator(".ph-title").tap();
   const sheet = page.getByRole("dialog", { name: "Rooms" });
-  await expect(sheet.getByRole("link")).toHaveCount(13);
+  await expect(sheet.getByRole("link")).toHaveCount(14);
   await page.waitForTimeout(500);
   expect(await sheet.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   await sheet.getByRole("navigation", { name: "Every room" }).getByRole("link", { name: /^Studio/ }).tap();

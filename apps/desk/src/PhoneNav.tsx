@@ -16,10 +16,10 @@ import "./phonenav.css";
  * The Desk on a phone (#1045, Nikita 2026-11-12: "it should look different on mobile than it does on desktop"): its own
  * frame, not the desktop bar made small. At the top a slim fixed bar: the mark (to Home), the room you're in with
  * its tab, which opens the Rooms sheet, and the room's mic, the account and the Lattice on the right. At the bottom a fixed bar of the
- * pages used most, thumb height: Home, the Senate, Skippy in the middle (Nikita, 2026-12-23: "I like the middle"; the bottom
- * right is a computer's), the Haven, and Rooms (or the room you're in, when it's another), which opens every
- * room in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. A room with
- * tabs in the last slot does the same, with Rooms as one more: this bar is the only one on a phone, so no room draws its own over it. Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
+ * pages used most, thumb height: Home, Rooms (or the room you're in, when it's another), Skippy in the middle (Nikita,
+ * 2026-12-23: "I like the middle"; the bottom right is a computer's), the Haven, and Frontier beside it. Rooms opens every
+ * room in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home and Frontier go in first, and fan out when you are on them. A room with
+ * tabs in the Rooms slot does the same, with Rooms as one more: this bar is the only one on a phone, so no room draws its own over it. Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
  * them is the one thing that scrolls.
  */
 
@@ -33,8 +33,16 @@ function Sigil({ id }: { id: DeskPage }) {
   );
 }
 
+/** How many decisions wait in the Senate. */
+const Owed = ({ n }: { n: number }) =>
+  n > 0 ? (
+    <b className="ph-n" aria-label={`${n} need you in the Senate`}>
+      {n}
+    </b>
+  ) : null;
+
 /** The Rooms sheet: every room, an icon and its name, all in sight at once. Nothing else goes in it (Nikita, 2026-12-23: "way too complicated"). */
-function RoomsSheet({ route, onClose }: { route: DeskPage; onClose: () => void }) {
+function RoomsSheet({ route, owed, onClose }: { route: DeskPage; owed: number; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -105,6 +113,7 @@ function RoomsSheet({ route, onClose }: { route: DeskPage; onClose: () => void }
                 <Sigil id={id} />
               </i>
               <span>{pageName(id)}</span>
+              {id === "today" && <Owed n={owed} />}
             </a>
           ))}
         </nav>
@@ -154,29 +163,29 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
   };
   const otherTabs = !!other && (handsViews(other) || itemsOf(other).length > 0);
   const viewName = handed?.room === route ? handed.views.find((v) => v.id === handed.current)?.label : section && section.id !== sections[0]?.id ? section.label : null;
-  const slot = (id: DeskPage) => (
-    <a
-      key={id}
-      className={fan === id ? "ph-slot is-fan" : "ph-slot"}
-      href={pathOf(id)}
-      aria-current={route === id ? "page" : undefined}
-      {...(pageSections(id).length > 0 && { "aria-haspopup": "menu" as const, "aria-expanded": fan === id })}
-      onClick={(e) => {
-        if (!pageSections(id).length || (id === "home" && route !== "home") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return link(id)(e);
-        e.preventDefault();
-        openFan(id, e.currentTarget);
-      }}
-      style={{ ["--rc" as string]: accentOf(id) }}
-    >
-      <Sigil id={id} />
-      <span>{pageName(id)}</span>
-      {id === "today" && owed > 0 && (
-        <b className="ph-n" aria-label={`${owed} need you`}>
-          {owed}
-        </b>
-      )}
-    </a>
-  );
+  const slot = (id: DeskPage) => {
+    const tabs = handsViews(id) || pageSections(id).length > 0;
+    return (
+      <a
+        key={id}
+        className={fan === id ? "ph-slot is-fan" : "ph-slot"}
+        href={pathOf(id)}
+        aria-current={route === id ? "page" : undefined}
+        {...(tabs && { "aria-haspopup": "menu" as const, "aria-expanded": fan === id })}
+        onPointerDown={() => warmPage(id)}
+        onClick={(e) => {
+          // The Haven's rooms open from any page; Home and Frontier go in first.
+          if (!tabs || (id !== "haven" && route !== id) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return link(id)(e);
+          e.preventDefault();
+          openFan(id, e.currentTarget);
+        }}
+        style={{ ["--rc" as string]: accentOf(id) }}
+      >
+        <Sigil id={id} />
+        <span>{pageName(id)}</span>
+      </a>
+    );
+  };
 
   return (
     <>
@@ -207,7 +216,17 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
       <div className="ph-spacer" aria-hidden="true" />
       <nav className="ph-bar" aria-label="Desk">
         {slot(pinned[0])}
-        {slot(pinned[1])}
+        <button type="button" className={otherTabs && fan === other ? "ph-slot ph-more is-fan" : "ph-slot ph-more"} onClick={(e) => (otherTabs ? openFan(other!, e.currentTarget) : setSheet(true))} aria-haspopup={otherTabs ? "menu" : "dialog"} aria-expanded={otherTabs ? fan === other : sheet} aria-current={other ? "page" : undefined} style={other ? { ["--rc" as string]: accentOf(other) } : undefined}>
+          {other ? (
+            <Sigil id={other} />
+          ) : (
+            <svg className="ph-sigil" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M10 10h11v11H10zM27 10h11v11H27zM10 27h11v11H10zM27 27h11v11H27z" />
+            </svg>
+          )}
+          <span>{other ? pageName(other) : "Rooms"}</span>
+          {(!other || other === "today") && <Owed n={owed} />}
+        </button>
         <button type="button" className="ph-slot ph-ask desk__skippy" onClick={askSkippy} aria-controls="skippy-chat" title="Call Skippy (end the call to type instead)">
           <i aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -219,20 +238,11 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
           </i>
           <span>Skippy</span>
         </button>
+        {slot(pinned[1])}
         {slot(pinned[2])}
-        <button type="button" className={otherTabs && fan === other ? "ph-slot ph-more is-fan" : "ph-slot ph-more"} onClick={(e) => (otherTabs ? openFan(other!, e.currentTarget) : setSheet(true))} aria-haspopup={otherTabs ? "menu" : "dialog"} aria-expanded={otherTabs ? fan === other : sheet} aria-current={other ? "page" : undefined} style={other ? { ["--rc" as string]: accentOf(other) } : undefined}>
-          {other ? (
-            <Sigil id={other} />
-          ) : (
-            <svg className="ph-sigil" viewBox="0 0 48 48" aria-hidden="true">
-              <path d="M10 10h11v11H10zM27 10h11v11H27zM10 27h11v11H10zM27 27h11v11H27z" />
-            </svg>
-          )}
-          <span>{other ? pageName(other) : "Rooms"}</span>
-        </button>
       </nav>
       {fan && <TabFan items={fan === other ? [...itemsOf(fan), { id: "rooms", label: "Rooms", act: () => setSheet(true) }] : itemsOf(fan)} accent={accentOf(fan)} x={fanX} onClose={closeFan} />}
-      {sheet && <RoomsSheet route={route} onClose={closeSheet} />}
+      {sheet && <RoomsSheet route={route} owed={owed} onClose={closeSheet} />}
     </>
   );
 }

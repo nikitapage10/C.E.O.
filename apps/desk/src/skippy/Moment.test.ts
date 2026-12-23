@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMoment, momentIn } from "./Moment.tsx";
+import { isMoment, momentIn } from "./moments.ts";
 
 describe("a little moment over an answer", () => {
   it("is read from the plain cases only", () => {

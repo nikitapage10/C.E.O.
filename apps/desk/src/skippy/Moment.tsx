@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import type { MomentKind } from "./moments.ts";
 import "./moment.css";
 
 /**
@@ -9,19 +10,8 @@ import "./moment.css";
  * No Desk imports, so the Listen page and the Desk chat show the same one. `still` (the light version, or a reader
  * who asked for less motion) shows the picture without the movement.
  */
-export const MOMENTS = ["birthday", "congrats", "cheers"] as const;
-export type MomentKind = (typeof MOMENTS)[number];
-export const isMoment = (v: unknown): v is MomentKind => (MOMENTS as readonly unknown[]).includes(v);
 /** How long one stays up. */
 export const MOMENT_MS = 3_400;
-
-/** Until Skippy names the moment himself: the plain cases, read from what he said. */
-export function momentIn(said: string): MomentKind | null {
-  if (/\bhappy (?:\w+ )?birthday\b/i.test(said)) return "birthday";
-  if (/\bcongrat(?:s|ulations)\b/i.test(said)) return "congrats";
-  if (/\bcheers\b[!.]|\ba toast\b/i.test(said)) return "cheers";
-  return null;
-}
 
 const COLOURS = ["#ffcf7a", "#f1ece2", "#7ad7c5", "#ff9d7a", "#9db8ff"];
 

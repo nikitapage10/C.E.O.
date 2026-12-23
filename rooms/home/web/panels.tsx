@@ -52,7 +52,7 @@ export function TodoPanel({ cls }: { cls: string }) {
   const top = phone ? 3 : 6, evening = phone ? 2 : 4, days = phone ? Math.max(0, 3 - now.length - eve.length) : 4;
   const many = now.length > top;
   return (
-    <Card k="todo" cls={`${cls} td`}>
+    <Card k="todo" cls={`${cls} hm-td`}>
       <Head t="To do">
         <Go to={pathOf("todos")}>{h.done.length ? `${h.done.length} done` : "All"}</Go>
       </Head>
@@ -206,7 +206,7 @@ export function DayPanel({ cls }: { cls: string }) {
 /** The first day: Home has no goals or habits of his yet, so one slim row offers to start them. */
 export function StartRow() {
   return (
-    <section className="c gl s12 str1" aria-label="Start with">
+    <section className="c hm-gl s12 str1" aria-label="Start with">
       <h2>Start with</h2>
       <div>
         {([["goals", "A goal", "goal"], ["habits", "A habit", "leaf"], ["trips", "A trip", "trip"]] as const).map(([to, t, i]) => (
@@ -315,7 +315,7 @@ export function MoodPanel({ cls }: { cls: string }) {
   const h = useHome();
   const past = Array.from({ length: 14 }, (_, i) => h.items[`day:${addDays(h.today, i - 13)}`]?.v?.mood).filter((x): x is number => typeof x === "number");
   return (
-    <Card k="mood" cls={`${cls} mo`} a="#9b86d9">
+    <Card k="mood" cls={`${cls} hm-mo`} a="#9b86d9">
       <Head t="How are you?" />
       <div className="md">
         {MOODS.map((m, i) => (

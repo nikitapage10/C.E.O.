@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { canvas, FACE, Kit } from "@ceo/engine/web/kit3d.ts";
 
 /**
  * Nikita's printer in 3D (#1366): a Bambu Lab P2S with an AMS 2 on its lid, built in code at its real size, one unit to
@@ -7,55 +7,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
  * plate that sinks as the print grows under a head on two rods. Plain three.js; benchScene.ts moves it.
  */
 
-/** Makes and keeps track of what has to be thrown away. */
-export class Kit {
-  private readonly bin: { dispose(): void }[] = [];
-  keep<T extends { dispose(): void }>(t: T): T {
-    this.bin.push(t);
-    return t;
-  }
-  mat(o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
-    return this.keep(new THREE.MeshStandardMaterial(o));
-  }
-  tex(c: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
-    const t = this.keep(new THREE.CanvasTexture(c));
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  }
-  mesh(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, into: THREE.Object3D, shadow = true): THREE.Mesh {
-    const o = new THREE.Mesh(this.keep(g), m);
-    o.position.set(x, y, z);
-    o.castShadow = shadow;
-    o.receiveShadow = true;
-    into.add(o);
-    return o;
-  }
-  box(w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, into: THREE.Object3D, shadow = true): THREE.Mesh {
-    return this.mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z, into, shadow);
-  }
-  round(w: number, h: number, d: number, r: number, m: THREE.Material, x: number, y: number, z: number, into: THREE.Object3D, shadow = true): THREE.Mesh {
-    return this.mesh(new RoundedBoxGeometry(w, h, d, 3, r), m, x, y, z, into, shadow);
-  }
-  rod(r: number, l: number, m: THREE.Material, axis: "x" | "y" | "z", x: number, y: number, z: number, into: THREE.Object3D, sides = 16): THREE.Mesh {
-    const g = new THREE.CylinderGeometry(r, r, l, sides);
-    if (axis === "x") g.rotateZ(Math.PI / 2);
-    if (axis === "z") g.rotateX(Math.PI / 2);
-    return this.mesh(g, m, x, y, z, into);
-  }
-  dispose() {
-    for (const t of this.bin) t.dispose();
-  }
-}
-
-export function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext("2d")!];
-}
-export const FACE = '"Geist Variable", "Geist", system-ui, sans-serif';
+export { canvas, FACE, Kit } from "@ceo/engine/web/kit3d.ts";
 
 /* ── spools ── */
 

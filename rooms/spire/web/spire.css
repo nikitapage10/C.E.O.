@@ -1,114 +1,496 @@
 /*
- * The Spire below the boardroom (#825): the sections sit on the engine's gold wire grid with nanites rising out of it
- * (UndoneField), each in a gold-framed panel dark enough to read and clear enough to see the grid through, with a tick
- * at each corner. Each is a thing you'd find in the boardroom: the ledger book (the invoices), the pitch card on a
- * brass easel (the scout), memos clipped in brass (what the room waits on) and binders on a shelf (the ideas for
- * later). Scoped to the Spire's page.
+ * The Spire (#1374): the tower is the page, one full screen under the Desk's bar; the words for the floor in view stand
+ * in one panel beside it, and the strip at the foot is the lift. The same shape as the Workshop's page (#1366).
  */
-
-[data-room="spire"] {
-  --gold: #d6bc72;
-  --gold-hi: #f3dea3;
-  --gold-line: rgba(214, 188, 114, 0.26);
-  --fl-accent: 214, 188, 114;
+.desk .rm-spire {
+  --sp-gold: #e3c98d;
+  --sp-ink: #f5efe3;
+  --sp-soft: #cbc2b2;
+  --sp-dim: #a1988a;
+  --sp-deep: #100e0d;
+  --sp-line: rgb(227 201 141 / 0.18);
+  --sp-alarm: #ff9a7c;
+  --sp-fine: #86cdbf;
+  --sp-strip: 56px;
 }
-[data-room="spire"] .sp-deck { position: relative; isolation: isolate; padding: 1px 0 var(--fl-s5); background: linear-gradient(180deg, #0b0b0d 0, #09090b 200px, #080808 100%); }
-[data-room="spire"] .sp-deck > .sp-deck-sig { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 0, #000 75%, transparent); mask-image: linear-gradient(180deg, #000 0, #000 75%, transparent); }
-[data-room="spire"] .sp-deck > :not(.sp-deck-sig) { position: relative; z-index: 1; }
-[data-room="spire"] .sp-wrap { max-width: 1180px; margin-left: auto; margin-right: auto; padding: 0 var(--fl-pad); }
-@media (min-width: 1280px) { [data-room="spire"] .sp-wrap { padding: 0; } }
-[data-room="spire"] .sp-keeper { --rc: #e3c98d; margin-bottom: var(--fl-s5); }
-[data-room="spire"] .fl-k > span { color: var(--gold-hi); }
-
-/* ── the frame every section shares: see-through, gold hairline, a tick at each corner ── */
-[data-room="spire"] .sp-frame {
-  position: relative;
-  margin-top: var(--fl-s5);
-  padding: clamp(20px, 2.4vw, 32px);
-  border: 1px solid rgba(201, 168, 92, 0.28);
-  border-radius: 2px;
-  background: linear-gradient(180deg, rgba(20, 17, 13, 0.82), rgba(9, 9, 10, 0.78));
-  box-shadow: 0 40px 80px -40px #000, inset 0 1px 0 rgba(232, 199, 122, 0.1);
-  transition: border-color 0.25s ease;
+.desk .wv-page.sp-page,
+.desk .desk__main > .wv-page.sp-page,
+.desk .desk__main > div > .wv-page.sp-page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
-[data-room="spire"] .sp-frame:hover,
-[data-room="spire"] .sp-frame:focus-within { border-color: rgba(232, 199, 122, 0.5); }
-
-/* ── the ledger book: the invoices, ruled, with the margin line down the left ── */
-[data-room="spire"] .sp-book { margin-top: 0; padding-left: clamp(44px, 5vw, 76px); background: repeating-linear-gradient(180deg, transparent 0 33px, rgba(201, 168, 92, 0.07) 33px 34px), linear-gradient(180deg, rgba(22, 19, 14, 0.86), rgba(10, 10, 11, 0.82)); }
-[data-room="spire"] .sp-book::after { content: ""; position: absolute; top: 10px; bottom: 10px; left: clamp(26px, 3vw, 48px); width: 3px; border-left: 1px solid rgba(201, 168, 92, 0.4); border-right: 1px solid rgba(201, 168, 92, 0.2); pointer-events: none; }
-[data-room="spire"] .sp-book .iv { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
-[data-room="spire"] .sp-book .iv-title { font-family: var(--fl-disp); font-size: clamp(24px, 2.2vw, 32px); }
-[data-room="spire"] .sp-book .iv-item { border-radius: 2px; border-color: rgba(201, 168, 92, 0.2); background: rgba(8, 8, 9, 0.6); }
-
-[data-room="spire"] .sp-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--fl-s5); margin-top: var(--fl-s5); }
-[data-room="spire"] .sp-row > .sp-frame { margin-top: 0; }
-
-/* ── the pitch: a card on a brass easel ── */
-[data-room="spire"] .sp-pitch { padding-bottom: 76px; }
-[data-room="spire"] .sp-card { position: relative; margin: var(--fl-s3) auto 0; max-width: 460px; padding: 22px 24px 20px; border: 1px solid rgba(232, 199, 122, 0.55); background: linear-gradient(180deg, #17140f, #0d0c0a); box-shadow: inset 0 0 0 5px #0d0c0a, inset 0 0 0 6px rgba(232, 199, 122, 0.2), 0 24px 40px -24px #000; transform: perspective(900px) rotateX(4deg); transform-origin: 50% 100%; }
-[data-room="spire"] .sp-card blockquote { margin: 0 0 10px; font-family: var(--fl-disp); font-style: italic; font-size: clamp(26px, 2.4vw, 34px); line-height: 1.1; color: color-mix(in srgb, var(--gold) 62%, var(--wv-faint)); }
-[data-room="spire"] .sp-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--wv-mute); }
-[data-room="spire"] .sp-legs { position: absolute; left: 50%; bottom: 14px; width: 180px; height: 62px; transform: translateX(-50%); pointer-events: none; }
-[data-room="spire"] .sp-legs i { position: absolute; top: -6px; bottom: 0; left: 50%; width: 3px; border-radius: 2px; background: linear-gradient(180deg, #c9a85c, #6f5a2c); transform-origin: 50% 0; }
-[data-room="spire"] .sp-legs i:nth-child(1) { transform: rotate(24deg); }
-[data-room="spire"] .sp-legs i:nth-child(2) { transform: rotate(-24deg); }
-[data-room="spire"] .sp-legs i:nth-child(3) { opacity: 0.45; }
-
-/* ── the memos: each wait on its own slip, clipped in brass ── */
-[data-room="spire"] .sp-waits { margin: 0; }
-[data-room="spire"] .sp-waits .rm-h2 { margin: 0 0 var(--fl-s3); font-family: var(--fl-disp); font-weight: 500; }
-[data-room="spire"] .sp-waits ol { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
-[data-room="spire"] .sp-waits li { position: relative; display: grid; gap: 4px; padding: 16px 16px 12px; border: 1px solid rgba(201, 168, 92, 0.22); background: linear-gradient(180deg, rgba(236, 228, 210, 0.06), rgba(236, 228, 210, 0.02)); transform: rotate(-0.6deg); }
-[data-room="spire"] .sp-waits li:nth-child(even) { transform: rotate(0.5deg); }
-[data-room="spire"] .sp-waits li::before { content: ""; position: absolute; top: -7px; left: 22px; width: 26px; height: 12px; border: 2px solid #c9a85c; border-bottom: 0; border-radius: 6px 6px 0 0; box-shadow: 0 0 8px rgba(232, 199, 122, 0.3); }
-[data-room="spire"] .sp-waits li b { font-family: var(--fl-disp); font-weight: 500; font-size: 18px; color: #f4ecda; }
-[data-room="spire"] .sp-waits li span { font-size: 13.5px; line-height: 1.45; color: var(--wv-mute); }
-[data-room="spire"] .sp-waits li em { justify-self: start; font-style: normal; font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
-
-/* ── the shelf: seven binders standing on a brass plank ── */
-[data-room="spire"] .sp-shelf-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: var(--fl-s4); }
-[data-room="spire"] .sp-shelf-h .fl-k { margin-bottom: 6px; }
-[data-room="spire"] .sp-note { margin: 0; max-width: 40ch; font-family: var(--fl-disp); font-style: italic; font-size: 15px; color: var(--wv-mute); }
-[data-room="spire"] .sp-binders { display: flex; align-items: flex-end; gap: 6px; margin: 0; padding: 0 6px; list-style: none; overflow-x: auto; scrollbar-width: thin; }
-[data-room="spire"] .sp-binders li {
-  --h: calc(200px + (var(--i) * 37px) % 46px);
+.desk .sp-hall {
   position: relative;
-  flex: 1 0 96px;
+  isolation: isolate;
+  overflow: clip;
+  height: max(560px, calc(100svh - 64px));
+  background: #0d0b16;
+  color: var(--sp-ink);
+  font: 400 15px/1.45 "Geist Variable", "Geist", system-ui, sans-serif;
+}
+.desk .sp-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.desk .sp-cv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.desk .sp-hall[data-gl="on"] .sp-cv {
+  opacity: 1;
+}
+/* Without 3D, the page is its words on an evening sky. */
+.desk .sp-hall[data-gl="none"] {
+  background: linear-gradient(#10132a, #4a2a44 70%, #a8623f);
+}
+
+/* ---------- the panel ---------- */
+.desk .sp-panel {
+  position: absolute;
+  z-index: 2;
+  top: 24px;
+  right: 24px;
+  width: min(384px, 40%);
+  max-height: calc(100% - 24px - 104px);
+  box-sizing: border-box;
+  padding: 22px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(227 201 141 / 0.3) transparent;
+  border-top: 1px solid var(--sp-gold);
+  background: rgb(15 13 18 / 0.95);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+}
+.desk .sp-words {
+  animation: sp-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes sp-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.desk .sp-panel :is(p, h2, h3, ul, dl, dd, form) {
+  margin: 0;
+}
+.desk .sp-panel .sp-words > * + * {
+  margin-top: 14px;
+}
+.desk .sp-panel h2 {
+  font: 400 27px/1.15 var(--ink-sans);
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.desk .sp-panel .sp-words > h3 {
+  margin-top: 24px;
+  color: var(--sp-gold);
+  font: 500 14px/1.2 var(--ink-sans);
+  letter-spacing: 0.02em;
+}
+.desk .sp-panel p {
+  color: var(--sp-soft);
+  text-wrap: pretty;
+}
+.desk .sp-panel .sp-over {
+  color: var(--sp-gold);
+  overflow-wrap: anywhere;
+}
+.desk .sp-panel .sp-words > .sp-over + h2 {
+  margin-top: 2px;
+}
+.desk .sp-panel .sp-small {
+  color: var(--sp-dim);
+  font-size: 13px;
+}
+.desk .sp-panel :is(.sp-bad, [data-tone="bad"]) {
+  color: var(--sp-alarm);
+}
+.desk .sp-panel .sp-big {
+  color: var(--sp-ink);
+  font: 200 76px/0.9 var(--ink-sans);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.desk .sp-big small {
+  margin-left: 4px;
+  color: var(--sp-gold);
+  font-size: 0.42em;
+}
+.desk .sp-bar {
+  height: 5px;
+  background: rgb(245 239 227 / 0.13);
+}
+.desk .sp-bar i {
+  display: block;
+  height: 100%;
+  background: var(--sp-gold);
+  transition: width 0.8s ease;
+}
+.desk .sp-bar.is-thin {
+  height: 3px;
+  margin-top: 7px;
+}
+.desk .sp-facts {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: var(--h);
-  padding: 22px 12px 26px;
-  border: 1px solid rgba(201, 168, 92, 0.42);
-  border-radius: 3px 3px 1px 1px;
-  background:
-    linear-gradient(180deg, transparent 0 14px, rgba(232, 199, 122, 0.55) 14px 16px, transparent 16px 19px, rgba(232, 199, 122, 0.3) 19px 20px, transparent 20px),
-    linear-gradient(0deg, transparent 0 14px, rgba(232, 199, 122, 0.55) 14px 16px, transparent 16px),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 22%, transparent 80%, rgba(0, 0, 0, 0.4)),
-    linear-gradient(180deg, #1d1912, #120f0b);
-  box-shadow: inset 0 1px 0 rgba(232, 199, 122, 0.15), 0 14px 24px -16px #000;
-  transition: transform 0.35s var(--fl-ease), border-color 0.25s;
+  flex-wrap: wrap;
+  gap: 12px 28px;
 }
-[data-room="spire"] .sp-binders li:nth-child(3n + 2) { background-color: #161a17; }
-[data-room="spire"] .sp-binders li:hover { transform: translateY(-10px); border-color: rgba(232, 199, 122, 0.8); }
-[data-room="spire"] .sp-binders b { font-family: var(--fl-disp); font-weight: 500; font-size: 17px; line-height: 1.15; color: var(--gold-hi); }
-[data-room="spire"] .sp-binders span { font-size: 12px; line-height: 1.4; color: var(--wv-mute); }
-[data-room="spire"] .sp-plank { height: 10px; margin: 0 -6px; border-radius: 1px; background: linear-gradient(180deg, #c9a85c, #6f5a2c); box-shadow: 0 8px 18px -6px #000, 0 0 14px rgba(232, 199, 122, 0.2); }
-
-[data-room="spire"] .rm-guard { margin-top: var(--fl-s5); }
-
-@media (max-width: 860px) {
-  [data-room="spire"] .sp-row { grid-template-columns: minmax(0, 1fr); }
+.desk .sp-facts:empty {
+  display: none;
 }
-@media (max-width: 640px) {
-  [data-room="spire"] .sp-book { padding-left: 34px; }
-  [data-room="spire"] .sp-book::after { left: 16px; }
-  [data-room="spire"] .sp-binders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; overflow: visible; padding: 0; }
-  [data-room="spire"] .sp-binders li { --h: 150px; }
-  [data-room="spire"] .sp-plank { display: none; }
+.desk .sp-facts dt {
+  color: var(--sp-dim);
+  font-size: 13px;
+}
+.desk .sp-facts dd {
+  font: 400 19px/1.3 var(--ink-sans);
+  font-variant-numeric: tabular-nums;
+}
+/* ---------- rows ---------- */
+.desk .sp-rows {
+  padding: 0;
+  list-style: none;
+}
+.desk .sp-rows:empty {
+  display: none;
+}
+.desk .sp-rows > li {
+  padding: 11px 0;
+  border-top: 1px solid var(--sp-line);
+}
+.desk .sp-rows > li[data-on] {
+  box-shadow: -24px 0 0 rgb(227 201 141 / 0.09), 24px 0 0 rgb(227 201 141 / 0.09);
+  background: rgb(227 201 141 / 0.09);
+}
+.desk .sp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk .sp-name {
+  flex: 1;
+  min-width: 0;
+}
+.desk .sp-thumb {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  background: #24201c;
+}
+.desk .sp-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.desk .sp-name {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desk .sp-done summary {
+  min-height: 44px;
+  color: var(--sp-soft);
+  line-height: 44px;
+  cursor: pointer;
+}
+
+/* ---------- hands ---------- */
+.desk .sp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.desk .sp-panel .sp-words > h3 + * {
+  margin-top: 9px;
+}
+.desk .sp-end {
+  margin-top: 22px !important;
+}
+.desk .sp-btn,
+.desk .sp-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 15px;
+  border: 1px solid rgb(227 201 141 / 0.5);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--sp-ink);
+  font: 500 14px/1.2 "Geist Variable", "Geist", system-ui, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.desk .sp-btn:hover,
+.desk .sp-chip:hover {
+  background: rgb(227 201 141 / 0.13);
+}
+.desk .sp-btn.is-main {
+  border-color: var(--sp-gold);
+  background: var(--sp-gold);
+  color: #1c150a;
+}
+.desk .sp-btn.is-main:hover {
+  background: #f2dcab;
+}
+.desk .sp-btn.is-quiet {
+  padding: 0 11px;
+  border-color: rgb(245 239 227 / 0.16);
+  color: var(--sp-soft);
+}
+.desk .sp-chip {
+  padding: 0 12px;
+  border-color: rgb(245 239 227 / 0.16);
+  color: var(--sp-soft);
+}
+.desk .sp-chip[aria-pressed="true"] {
+  border-color: var(--sp-gold);
+  background: rgb(227 201 141 / 0.16);
+  color: var(--sp-ink);
+}
+.desk .sp-hall :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--sp-gold);
+  outline-offset: 2px;
+}
+.desk .sp-hall button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.desk .sp-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sp-gold);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.desk .sp-panel :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid rgb(245 239 227 / 0.22);
+  border-radius: 2px;
+  background: #1b1820;
+  color: var(--sp-ink);
+  font: 400 16px/1 "Geist Variable", "Geist", system-ui, sans-serif;
+  color-scheme: dark;
+}
+.desk .sp-panel input::placeholder {
+  color: #978d7e;
+}
+.desk .sp-field {
+  display: grid;
+  gap: 6px;
+  color: var(--sp-soft);
+  font-size: 13px;
+}
+.desk .sp-panel form > * + * {
+  margin-top: 12px;
+}
+.desk .sp-panel .sp-add {
+  display: flex;
+  gap: 8px;
+}
+.desk .sp-panel .sp-add > * {
+  margin: 0;
+}
+.desk .sp-panel .sp-add .sp-btn {
+  height: 42px;
+}
+/* The hint about the keys stands over the strip, not on it. */
+.desk .sp-hall > .wasd-hint {
+  bottom: 92px !important;
+  left: 24px !important;
+}
+
+/* ---------- the strip along the foot ---------- */
+.desk .sp-hall .sp-views {
+  position: absolute;
+  z-index: 3;
+  bottom: 20px;
+  left: 24px;
+  display: flex;
+  height: var(--sp-strip);
+  background: rgb(12 11 13 / 0.86);
+}
+.desk .sp-hall .sp-views button {
+  min-width: 44px;
+  height: 100%;
+  padding: 0 18px;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.desk .sp-hall .sp-views button[aria-pressed="true"] {
+  color: var(--sp-ink);
+}
+
+@media (max-width: 1000px) and (min-width: 761px) {
+  .desk .sp-hall .sp-views button {
+    padding: 0 11px;
+  }
+}
+@media (max-width: 760px) {
+  .desk .sp-hall {
+    height: calc(100svh - var(--ph-top) - var(--ph-bot));
+    min-height: 480px;
+    margin-bottom: 0;
+  }
+  .desk .sp-panel {
+    inset: auto 0 var(--sp-strip);
+    width: auto;
+    max-height: 54%;
+    padding: 18px 18px 20px;
+  }
+  .desk .sp-hall .sp-views {
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 0;
+    background: #0f0d0c;
+  }
+  .desk .sp-hall .sp-views button {
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 12.5px;
+    letter-spacing: 0;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .desk .sp-hall .sp-views button::after {
+    top: 0;
+    bottom: auto;
+  }
+  .desk .sp-panel h2 {
+    font-size: 24px;
+  }
+  .desk .sp-panel .sp-big {
+    font-size: 60px;
+  }
+  .desk .sp-btn,
+  .desk .sp-chip,
+  .desk .sp-panel :is(input, select),
+  .desk .sp-panel .sp-add .sp-btn {
+    min-height: 44px;
+    height: 44px;
+  }
+  .desk .sp-link {
+    min-height: 44px;
+  }
+}
+/* A phone on its side: the panel beside the tower again. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .desk .sp-hall {
+    min-height: 0;
+    height: calc(100svh - var(--ph-top) - var(--ph-bot));
+  }
+  .desk .sp-panel {
+    inset: 0 0 var(--sp-strip) auto;
+    width: 46%;
+    max-height: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-room="spire"] .sp-binders li, [data-room="spire"] .sp-frame { transition: none; }
+  .desk .sp-words {
+    animation: none;
+  }
+  .desk .sp-cv,
+  .desk .sp-bar i {
+    transition: none;
+  }
+}
+/* On a phone the talk button stands over the tower, clear of the words and the strip. */
+@media (max-width: 760px) {
+  .desk[data-phone]:has(.sp-hall) .vdock {
+    top: calc(var(--ph-top) + 10px);
+    bottom: auto;
+  }
+}
+
+/* ---------- the floors ---------- */
+.desk .sp-row > :first-child:not(.sp-thumb) {
+  flex: 1;
+  min-width: 0;
+}
+.desk .sp-panel .sp-row h3 {
+  color: var(--sp-gold);
+  font: 500 14px/1.2 var(--ink-sans);
+}
+.desk .sp-name :is(b, span) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.desk .sp-name b {
+  font-weight: 540;
+  line-height: 1.3;
+}
+.desk .sp-name > span {
+  color: var(--sp-dim);
+  font-size: 14px;
+}
+.desk .sp-floors .sp-name {
+  width: 100%;
+}
+.desk .sp-floors .sp-name b {
+  font: 400 18px/1.3 var(--ink-sans);
+}
+.desk .sp-name:hover b {
+  color: var(--sp-gold);
+}
+.desk .sp-floors [data-needs] > span {
+  color: var(--sp-alarm);
+}
+.desk a.sp-name {
+  display: block;
+  text-decoration: none;
+}
+.desk .sp-num {
+  flex: none;
+  color: var(--sp-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.desk .sp-panel textarea {
+  height: auto;
+  padding: 9px 12px;
+  line-height: 1.4;
+  resize: vertical;
+  field-sizing: content;
+}
+.desk .sp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.desk .sp-bar[data-hot] i {
+  background: var(--sp-alarm);
 }

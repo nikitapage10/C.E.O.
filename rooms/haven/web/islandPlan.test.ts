@@ -60,9 +60,9 @@ describe("the island as it really is", () => {
     expect(Math.abs(400 - (i.y + i.h / 2) - WALL_TO_MIDDLE_IN * INCH)).toBeLessThanOrEqual(1);
   });
 
-  it("keeps the walkway: it stays put where moving would crowd the cabinets", () => {
+  it("keeps the walkway: where moving would crowd the cabinets, its edge on their side stays put", () => {
     const i = real([...drawn, { ...range, y: 190, x: 300 }]).find((x) => x.k === "island")!;
-    expect(i.y + i.h / 2).toBeCloseTo(235, -1);
+    expect([i.y, i.h]).toEqual([island.y, H]);
   });
 
   it("has four stools along the side they stood on, none in it or in each other, however many the plan has", () => {

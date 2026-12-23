@@ -710,6 +710,8 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     amounts, the steps and the pictures on the spot, and are saved to the plan as ordinary edits (`book.ts`). "Tell
     Skippy" reads plain changes on the device (`hear.ts`) and sends the rest to him. A dish that isn't in `recipes.js`
     shows its own written steps with no pictures. Playing it costs nothing: no image or model call.
+  - *After eating*, "Make it again" puts the dish on his likes and "Not for me" passes on it (`pass` with `eaten`, so the
+    day it was eaten keeps it). Tonight also says when to start, what's still to buy and what to thaw (`evening.ts`).
   - *Shopping* (`Shop.tsx`). What the rest of the week still needs, less what's in the house (`needsOf`, `stock`: plenty,
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.

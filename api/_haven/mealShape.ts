@@ -940,7 +940,8 @@ type BaseEdit =
   /** The house heat for every night (null: as each meal is written); a night's own spice still wins. */
   | { op: "heat"; spice: Spice | null }
   | { op: "goal"; protein: number }
-  | { op: "pass"; meal: string; passed: boolean }
+  /** `eaten` is a place this week it was just eaten at: it stays there, off every other day. */
+  | { op: "pass"; meal: string; passed: boolean; eaten?: Place }
   /** A day's lunch (#719): a quick lunch from the catalog (`meal`), or last night's leftovers (`leftovers`). */
   | { op: "lunch"; day: Day; meal?: string; leftovers?: true }
   | { op: "next-week" }
@@ -1089,8 +1090,11 @@ function readBase(x: Record<string, unknown>): BaseEdit | null {
       return x.spice === null || (SPICES as readonly unknown[]).includes(x.spice) ? { op: "heat", spice: (x.spice as Spice | null) ?? null } : null;
     case "goal":
       return typeof x.protein === "number" && x.protein >= 40 && x.protein <= 400 ? { op: "goal", protein: Math.round(x.protein) } : null;
-    case "pass":
-      return isId(x.meal) && typeof x.passed === "boolean" ? { op: "pass", meal: x.meal, passed: x.passed } : null;
+    case "pass": {
+      if (!isId(x.meal) || typeof x.passed !== "boolean") return null;
+      const at = x.eaten && typeof x.eaten === "object" ? (x.eaten as Record<string, unknown>) : null;
+      return { op: "pass", meal: x.meal, passed: x.passed, ...(at && isDay(at.day) && isCourse(at.course) && { eaten: { day: at.day, course: at.course } }) };
+    }
     case "lunch":
       if (!isDay(x.day) || (x.leftovers === true) === isId(x.meal)) return null;
       return x.leftovers === true ? { op: "lunch", day: x.day, leftovers: true } : { op: "lunch", day: x.day, meal: x.meal as string };
@@ -1676,9 +1680,11 @@ function applyNow(file: MealsFile, edit: MealEdit, now: number): EditResult {
       if (!meal) return { ok: false, error: "not-found" };
       meal.passed = edit.passed;
       changes.push(edit.passed ? `Passed on ${meal.name}.` : `${meal.name} is back in the catalog.`);
+      const here = f.week?.start;
+      const eaten = (day: Day, course: Course) => f.week?.start === here && edit.eaten?.day === day && edit.eaten.course === course;
       forEachWeek(f, () => {
-        if (edit.passed) for (const s of f.week?.slots ?? []) if (s.meal === meal.id) changes.push(replaceMain(f, s.day) ?? "");
-        if (edit.passed) for (const s of f.week?.slots ?? []) if (s.lunch.meal === meal.id) changes.push(replaceLunch(f, s));
+        if (edit.passed) for (const s of f.week?.slots ?? []) if (s.meal === meal.id && !eaten(s.day, "dinner")) changes.push(replaceMain(f, s.day) ?? "");
+        if (edit.passed) for (const s of f.week?.slots ?? []) if (s.lunch.meal === meal.id && !eaten(s.day, "lunch")) changes.push(replaceLunch(f, s));
         if (f.week) refill(f);
       });
       label = edit.passed ? `Passed on ${meal.name}` : `${meal.name} back`;

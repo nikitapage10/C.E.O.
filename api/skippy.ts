@@ -65,7 +65,7 @@ import { KEY_ASKED_ROOMS, readsWithLogKey } from "./_site/roomkeys.js";
 import type { SetupStatus } from "./_desk/setup.js";
 import { memo } from "./_feedcache.js";
 import { githubToken } from "./_github.js";
-import { PRIVATE_LABEL, privateParts } from "./_privacy.js";
+import { chatHeld, PRIVATE_LABEL, privateParts } from "./_privacy.js";
 import { MOMENTS, readExtras, readShow, readStress, type Moment, type Show } from "./_skippy/show.js";
 import { costOf, setupList, type Usage } from "./foundry.js";
 import { AGENT_CEILING_USD, BlobChatLedger, CHAT_MAX_TOKENS, KERNEL_LEDGER_PATH, LOOKUP_MAX_TOKENS, OPUS_PRICE, SEARCH_MAX, SEARCH_USD, SONNET_PRICE, canChat, chatMonth, skippyBudget, skippySpent, skippyWarn, type ChatLedger } from "./_skippy/budget.js";
@@ -586,8 +586,9 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
     if (!deps.traces || paceId === "probe") return;
     await deps.traces.add({ at: new Date(deps.now).toISOString(), via: surface, q: t.q ?? "", tier: t.tier, ms: Date.now() - began, usd: t.usd ?? 0, ...(t.room && t.room !== "none" && { room: t.room }), steps: t.steps }).catch(() => undefined);
   };
-  // The privacy check (#127), on everything that would reach Claude: text that looks private is held back whole.
-  const held = [...new Set([said.message, ...said.history.map((t) => t.text)].flatMap((t) => privateParts(t)))];
+  // The privacy check (#127), on what would reach Claude: a contact, a card, bank or ID number, a key or a password holds
+  // the turn back whole. An address or a name doesn't: that is ordinary talk with his own assistant (./_privacy.ts, chatHeld).
+  const held = [...new Set([said.message, ...said.history.map((t) => t.text)].flatMap((t) => chatHeld(t)))];
   if (held.length) return json({ error: "private", held: held.map((k) => PRIVATE_LABEL[k]) }, 422);
 
   // The pace, per passkey: counted before the call, so a refused or failed call still counts.

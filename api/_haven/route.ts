@@ -85,7 +85,7 @@ import { audioIdOf, greetClip, greetState, makeGreetings, speakForPhone, takeAud
 import { GYM_BODY_MAX, gymCounts, gymView, editGymPlan, logGymSession, readGymEdit, sayGymLogged, unlogGymSession } from "./gym.js";
 import { classify, itemsOf, sayAdded, sayRemoved, sayTodo, spokenOf } from "./classify.js";
 import { PhoneConvo, type ConvoTurn } from "./convo.js";
-import { privateParts } from "../_privacy.js";
+import { chatHeld } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
 import { boughtForWeek, mealCountsOf } from "./meals.js";
 import { fillPlants, plantView, seedPlants, repotPlant, setAbsent, setJourneys, setPlantEvery, setTale, syncPlants, undoPlants, waitPlants } from "./plants.js";
@@ -223,7 +223,7 @@ export async function capture(request: Request, deps: HavenDeps): Promise<Respon
       // rules tier runs a device through its rails on these words as the phone always has (the Council keeps them),
       // then the fast tier and deeper, with every room's tools. A turn that looks private is left out of what Skippy is
       // shown again, so it can't hold up the next ask.
-      const history = (before?.turns ?? []).filter((t) => privateParts(t.text).length === 0);
+      const history = (before?.turns ?? []).filter((t) => chatHeld(t.text).length === 0);
       const turn = await deps.skippy(sorted.kind === "skippy" ? sorted.text || text : text, check.phone.id, history);
       say = turn.error ? SKIPPY_SAYS[turn.error] : spokenOf(turn.reply, turn.handedOff);
       // A plain finished device action is a notification (#652); a refusal, a warning or an opening (#713) is spoken.

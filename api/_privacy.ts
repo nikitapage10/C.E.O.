@@ -152,6 +152,18 @@ export function privateParts(raw: string): PrivateKind[] {
   return ORDER.filter((k) => found.has(k));
 }
 
+/**
+ * What still holds back Nikita's own talk with Skippy, and what may not be kept in his memory or the kept
+ * conversations: contacts (a phone number, an email address), card, bank and ID numbers, keys and passwords. A street
+ * address or a person's name is ordinary talk there ("my family home is…", "pick her up from the airport"), and holding
+ * the whole message for one was wrong (Nikita, 2026-12-23: "That's not right"); he tells Skippy his addresses and his
+ * people so they are remembered. The full check still stands on everything that leaves for the public: Foundry issues,
+ * the Lattice, the Senate, a search.
+ */
+export const CHAT_HOLDS: readonly PrivateKind[] = ["email", "phone", "card", "account", "key"];
+export const chatHeld = (raw: string): PrivateKind[] => privateParts(raw).filter((k) => CHAT_HOLDS.includes(k));
+export const keepHeld = chatHeld;
+
 /** "an email address and a phone number": the kinds in plain words, for the Desk's message. */
 export function heldWords(kinds: PrivateKind[]): string {
   const words = kinds.map((k) => PRIVATE_LABEL[k]);

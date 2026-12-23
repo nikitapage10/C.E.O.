@@ -1,0 +1,120 @@
+import { expect, test, type Page } from "@playwright/test";
+import { execSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Server } from "node:http";
+import { startDistServer } from "./dist-server.ts";
+import { FAKE_PLAN } from "../../api/_haven/plan.fixture.ts";
+
+/**
+ * The Haven's package room (#1353) on the built site, with the endpoints stubbed in the browser and made-up packages and
+ * codes. E2E_SHOTS=<dir> also saves pictures.
+ */
+
+const PORT = Number(process.env.E2E_HAVEN_PACKAGES_PORT ?? 5208);
+const SHOTS = process.env.E2E_SHOTS ?? "";
+const BASE = `http://localhost:${PORT}`;
+const HOUR = 3_600_000;
+let server: Server;
+
+test.beforeAll(async () => {
+  const dist = fileURLToPath(new URL("../../apps/world/dist/index.html", import.meta.url));
+  if (!existsSync(dist)) execSync("npm run build", { cwd: fileURLToPath(new URL("../..", import.meta.url)), stdio: "ignore" });
+  server = await startDistServer(PORT);
+});
+test.afterAll(() => new Promise<void>((done) => server.close(() => done())));
+
+const made = (id: string, kiosk: string, spot: object, code: string, hours: number) => ({ id, kiosk, spot, code, undo: false, carrier: "USPS", deliveredAt: Date.now() - hours * HOUR, freeDays: 2, fee: null, cleared: null as object | null, seenAt: null });
+
+/** The endpoints, with a small shelf of their own: what the page marks changes what it reads next. */
+async function stub(page: Page, some: boolean) {
+  const now = Date.now(), posts: Array<Record<string, unknown>> = [];
+  let shelf = some ? [made("000000000001", "B", { kind: "box", box: "32", size: "M" }, "50607080", 45), made("000000000002", "A", { kind: "box", box: "14", size: "L" }, "10203040", 9), made("000000000003", "A", { kind: "room" }, "11223344", 4)] : [];
+  let account = { state: "none", checkedAt: null as number | null, okAt: null as number | null };
+  const view = () => ({ packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
+  await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
+  await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
+  await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * HOUR, device: "Test device", devices: [] } }));
+  await page.route(/\/api\/haven\/devices(\?.*)?$/, (r) => r.fulfill({ json: { vendors: { roborock: "waiting", petlibro: "waiting", whisker: "waiting" }, devices: [] } }));
+  await page.route(/\/api\/haven\/lights(\?.*)?$/, (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route(`${BASE}/api/haven-plan`, (r) => r.fulfill({ json: { plan: FAKE_PLAN } }));
+  await page.route(/\/api\/haven(\?.*)?$/, (r) => r.fulfill({ json: new URL(r.request().url()).searchParams.get("view") === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } }));
+  await page.route(`${BASE}/api/haven-packages`, (r) => {
+    if (r.request().method() === "POST") {
+      const b = r.request().postDataJSON() as { action: string; ids?: string[]; password?: string };
+      posts.push(b);
+      if (b.action === "signin" && b.password !== "right-one") return r.fulfill({ status: 422, json: { error: "refused" } });
+      if (b.action === "signin") account = { state: "ok", checkedAt: Date.now(), okAt: Date.now() };
+      if (b.action === "picked" || b.action === "undo") shelf = shelf.map((p) => (b.ids!.includes(p.id) ? { ...p, cleared: b.action === "picked" ? { how: "tap", at: Date.now() } : null } : p));
+    }
+    return r.fulfill({ json: view() });
+  });
+  return posts;
+}
+
+const errorsOf = (page: Page) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && /shader|webgl/i.test(m.text()) && errors.push(m.text()));
+  return errors;
+};
+const settle = async (page: Page, name: string, ms = 4_000) => {
+  if (!SHOTS) return;
+  await page.waitForTimeout(ms);
+  await page.screenshot({ path: `${SHOTS}/packages-${name}.png` });
+};
+
+test("the shelf: the most urgent first, the code at the kiosk, Got it and Undo (#1353)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = errorsOf(page), posts = await stub(page, true);
+  await page.goto(`${BASE}/haven/packages`);
+  const pk = page.locator(".pk");
+  await expect(pk.getByRole("heading", { name: "3 packages waiting" })).toBeVisible({ timeout: 20_000 });
+  await expect(pk.locator("h3")).toHaveText("Box 32");
+  await settle(page, "phone", 9_000);
+  await pk.getByRole("button", { name: "Show at the kiosk" }).click();
+  const pass = page.getByRole("dialog", { name: "Pickup code" });
+  await expect(pass).toContainText("5060 7080");
+  await settle(page, "kiosk", 500);
+  await page.keyboard.press("Escape");
+  await expect(pass).toHaveCount(0);
+  await expect(page).toHaveURL(/\/haven\/packages$/);
+  await pk.getByRole("button", { name: "Got it" }).click();
+  await expect(pk.getByRole("heading", { name: "2 packages waiting" })).toBeVisible();
+  await pk.getByRole("button", { name: "Undo" }).click();
+  await expect(pk.getByRole("heading", { name: "3 packages waiting" })).toBeVisible();
+  expect(posts.map((p) => p.action)).toEqual(["opened", "picked", "undo"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("nothing waiting, and the parcel account signed in (#1353)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = errorsOf(page);
+  await stub(page, false);
+  await page.goto(`${BASE}/haven/packages`);
+  const pk = page.locator(".pk");
+  await expect(pk.getByRole("heading", { name: "Nothing waiting" })).toBeVisible({ timeout: 20_000 });
+  await pk.getByRole("button", { name: "Sign in to Parcel Pending" }).click();
+  await settle(page, "signin");
+  await pk.getByLabel("Email").fill("someone@example.com");
+  await pk.getByLabel("Password").fill("wrong-one");
+  await pk.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(pk.locator(".pk-note")).toHaveText("That email and password didn't work. Nothing was kept.");
+  await pk.getByLabel("Password").fill("right-one");
+  await pk.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(pk.locator(".pk-note")).toContainText("Signed in.");
+  await expect(pk.getByRole("button", { name: "Sign out of Parcel Pending" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("on the house: the package room by the Gym says how many wait (#1353)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = errorsOf(page);
+  await stub(page, true);
+  await page.goto(`${BASE}/haven`);
+  const label = page.locator(".hv-lab", { hasText: "Packages" });
+  await expect(label).toContainText("3 waiting", { timeout: 30_000 });
+  await settle(page, "house", 9_000);
+  expect(errors).toEqual([]);
+});

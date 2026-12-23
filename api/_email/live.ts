@@ -6,8 +6,9 @@
  */
 
 import { deliver, webPushSend } from "../desk-pings.js";
-import { liveSubs } from "../_desk/pings.js";
+import { liveSubs, type PingText } from "../_desk/pings.js";
 import { pickAuthStore } from "../_desk/store.js";
+import { liveMailShelf } from "../_haven/packages.js";
 import { emailBudget } from "./budget.js";
 import { clientFrom } from "./route.js";
 import { priorityFrom, skipTermsFrom } from "./filter.js";
@@ -19,11 +20,21 @@ import { tick, type TickDeps, type TickResult } from "./tick.js";
 
 type Env = Record<string, string | undefined>;
 
+/** One ping to every device that turned pings on; how many took it. */
+export function livePing(env: Env = process.env): (text: PingText) => Promise<number> {
+  const auth = pickAuthStore(env);
+  return async (text) => {
+    if (!env.DESK_VAPID_PUBLIC_KEY || !env.DESK_VAPID_PRIVATE_KEY || !auth) return 0;
+    const [state, passkeys] = await Promise.all([auth.pings(), auth.passkeys()]);
+    const subs = liveSubs(state.subs, passkeys);
+    return subs.length ? deliver(auth, subs, text, webPushSend) : 0;
+  };
+}
+
 export function liveTickDeps(env: Env = process.env): TickDeps | null {
   const store = pickEmailStore(env);
   if (!store) return null;
-  const auth = pickAuthStore(env);
-  const pingsReady = Boolean(env.DESK_VAPID_PUBLIC_KEY && env.DESK_VAPID_PRIVATE_KEY && auth);
+  const ping = livePing(env);
   return {
     store,
     fetcher: (url, init) => fetch(url, init),
@@ -37,12 +48,8 @@ export function liveTickDeps(env: Env = process.env): TickDeps | null {
     // Sender logos (#642): fetched with plain fetch and every guard in ./logos.ts, never with Gmail's token.
     logoFetch: (domain) => fetchLogo(domain, { fetcher: (url, init) => fetch(url, init) }, skipTermsFrom(env.EMAIL_SKIP_TERMS)),
     photoKey: photoEmailKey(env.GMAIL_TOKEN_KEY),
-    ping: async (text) => {
-      if (!pingsReady || !auth) return 0;
-      const [state, passkeys] = await Promise.all([auth.pings(), auth.passkeys()]);
-      const subs = liveSubs(state.subs, passkeys);
-      return subs.length ? deliver(auth, subs, text, webPushSend) : 0;
-    },
+    ping,
+    packages: liveMailShelf(ping, env),
   };
 }
 

@@ -209,6 +209,12 @@ The plants' water routine (#1352: fill dates and the days between) is one JSON f
 write-only feed key may add a first date where a plant has none and hears back counts. Bodies are checked against a closed
 set of plants, real days that aren't ahead of now, and clamped numbers. Nothing about the plants is in the public status view.
 
+The package shelf (#1353) holds pickup codes, which open a locker for whoever has them. They live only in
+`haven/packages.json`, sealed whole with AES-256-GCM, and are read only through `/api/haven-packages` in a passkey session
+(TB1); pings, logs and Skippy's tools carry counts and places, never a code. The mail is untrusted: only the exact sender and
+subjects count, every field is matched by a narrow pattern, and no model reads it. The parcel account's login is sealed in the
+home vault, sent only to the vendor's own host, used for reads only, and forgotten at the first refusal.
+
 Skippy sees what Nikita is looking at (#1027) in two steps. Every message to Skippy, from the Desk chat, a room's mic
 or the start of a Talk call, carries a small description of the screen (`useScreenContext`,
 `packages/engine/src/web/screenFacts.ts`): the room, the tab, the open item, its stage and a few fields, about 2 KB at

@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { loadPackages } from "./packages.ts";
+import { PACKAGE_ROOM } from "./packageRoomId.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { startHome, useHome, type Vendor, type VendorState } from "@ceo/desk/homeDevices.ts";
 import { loadCounts, loadKitchen, tickItem, type KitchenItem } from "@ceo/desk/haven.ts";
@@ -46,6 +48,8 @@ import "./sheetdeck.css";
 const ClosetTab = lazy(() => import("./ClosetTab.tsx").then((m) => ({ default: m.ClosetTab })));
 /** The plants (#1352), the same. */
 const PlantsTab = lazy(() => import("./PlantsTab.tsx").then((m) => ({ default: m.PlantsTab })));
+/** The package room (#1353), the same. */
+const PackagesTab = lazy(() => import("./PackagesTab.tsx").then((m) => ({ default: m.PackagesTab })));
 
 const ACCENT = "240,201,135";
 /** The tabs, from the sub-menu past the house (`../sections.ts`), so the bar and the page list the same ones. */
@@ -122,6 +126,8 @@ export function Haven() {
   const homeLoad = useHome((s) => s.load);
   const todos = useTodos((s) => s.state);
   const [items, setItems] = useState<KitchenItem[] | null>(null);
+  // How many packages wait (#1353); null until read. Only the count is kept here, never a code.
+  const [parcels, setParcels] = useState<number | null>(null);
   const [counts, setCounts] = useState<{ kitchen: number; todos: number; gym: { perWeek: number; doneThisWeek: number } | null } | null>(null);
   const [plan, setPlan] = useState<PlanLoad>({ state: "idle" });
   // The open tab is the address's (#871): /haven/kitchen opens the Kitchen, on a reload and back and forward too. A
@@ -204,6 +210,8 @@ export function Haven() {
           else if (l.state === "out") useDeskAuth.getState().lost();
         });
       else setItems(null);
+      if (signedIn) void loadPackages().then((l) => l.state === "ready" && setParcels(l.view.packages.filter((p) => !p.cleared).length));
+      else setParcels(null);
       // The status view's counts: all there is signed out, and the Gym's sessions (#660) signed in too.
       void loadCounts().then((l) => setCounts(l.state === "ready" && l.view.ready ? { kitchen: l.view.kitchen.open, todos: l.view.todos, gym: l.view.gym ?? null } : null));
     };
@@ -330,7 +338,9 @@ export function Haven() {
 
   /* ── the 3D house, only with a plan ── */
   const onPick = useCallback((id: string | null) => {
-    if (id) setOpen({ room: id });
+    // The package room is only on the drawing (#1353): it opens its page.
+    if (id === PACKAGE_ROOM) setOpen({ tab: "packages" });
+    else if (id) setOpen({ room: id });
   }, [setOpen]);
   // The plant cabinet or the office plants tapped on the house (#1352): the Plants page, on that side.
   const [plantsAt, setPlantsAt] = useState<"cabinet" | "office">("cabinet");
@@ -414,8 +424,10 @@ export function Haven() {
       else if (d.kind === "dry-feeder" && d.foodLow) tags[spot] = "food low";
     }
     tags.thermostat = climate.state === "live" ? `${climate.inside}°F${climate.target !== null ? ` → ${climate.target}°F` : ""}` : "Climate: waiting";
-    h.setLit(lit, facts, tags);
-  }, [lit, devices, thePlan, gl, climate]);
+    if (parcels) facts[PACKAGE_ROOM] = { fact: `${parcels} waiting` };
+    h.setLit(parcels ? { ...lit, [PACKAGE_ROOM]: { level: 0.7, needs: false, why: [] } } : lit, facts, tags);
+    h.setPackages(parcels ?? 0);
+  }, [lit, devices, thePlan, gl, climate, parcels]);
 
   // The lights on the house (#931, #974, #1020): each placed light drawn and lit as it really is, with no marker over
   // it (the Lights panel switches and moves them). Until the lights are read (or without their keys), the rooms'
@@ -454,7 +466,7 @@ export function Haven() {
   }, [devices, gl]);
 
   // Opening a room flies the camera in and lays the house behind the content; closing flies back out.
-  const roomId = open && "room" in open ? open.room : open && "tab" in open && thePlan ? (thePlan.rooms.find((r) => tabOf(thePlan, r) === open.tab)?.id ?? null) : null;
+  const roomId = open && "tab" in open && open.tab === "packages" ? PACKAGE_ROOM : open && "room" in open ? open.room : open && "tab" in open && thePlan ? (thePlan.rooms.find((r) => tabOf(thePlan, r) === open.tab)?.id ?? null) : null;
   useEffect(() => {
     house.current?.focus(roomId);
     house.current?.setBackdrop(open !== null);
@@ -643,7 +655,7 @@ export function Haven() {
 
 
       {open && signedIn && (
-        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${openTab === "closet" || openTab === "plants" ? ` is-${openTab}` : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
+        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${openTab === "closet" || openTab === "plants" || openTab === "packages" ? ` is-${openTab}` : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
           <SheetSigils />
           <div className="hv-sheetIn">
             <div className="hv-sheetBar">
@@ -681,6 +693,10 @@ export function Haven() {
             ) : openTab === "plants" ? (
               <Suspense fallback={<p className="hv-note">Opening the plants…</p>}>
                 <PlantsTab start={plantsAt} />
+              </Suspense>
+            ) : openTab === "packages" ? (
+              <Suspense fallback={<p className="hv-note">Opening the package room…</p>}>
+                <PackagesTab onCount={setParcels} />
               </Suspense>
             ) : openRoom && thePlan ? (
               <RoomTab room={openRoom} lit={lit[openRoom.id]} plan={thePlan} devices={devices} />

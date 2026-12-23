@@ -225,6 +225,12 @@ export async function catchUpIds(fetcher: Fetcher, token: string): Promise<strin
   return out;
 }
 
+/** The ids of the mail matching a fixed search, oldest first (#1353, the package shelf's first look). */
+export async function searchIds(fetcher: Fetcher, token: string, q: string, max: number): Promise<string[]> {
+  const b = (await gmailGet(fetcher, token, "/messages", new URLSearchParams({ q, maxResults: String(max) }))) as { messages?: { id?: unknown }[] } | null;
+  return (b?.messages ?? []).map((m) => m?.id).filter((id): id is string => typeof id === "string" && MESSAGE_ID.test(id)).slice(0, max).reverse();
+}
+
 /** The ids of Nikita's own sent mail matching `q` (#615, the style profile), newest first: ids only. */
 export async function sentIds(fetcher: Fetcher, token: string, q: string, max: number): Promise<string[]> {
   const b = (await gmailGet(fetcher, token, "/messages", new URLSearchParams({ q, labelIds: "SENT", maxResults: String(max) }))) as { messages?: { id?: unknown }[] } | null;
@@ -372,6 +378,12 @@ export function inviteOf(payload: Part | undefined, subject: string): { invite?:
   const uid = ics ? /^UID[^:\r\n]*:([^\r\n]{1,300})/m.exec(ics)?.[1]?.trim() : undefined;
   if (uid) return { invite: uid };
   return ics || INVITE_SUBJECT.test(subject.trim()) ? { invite: "" } : {};
+}
+
+/** One header of a Gmail message, or "". */
+export function headerOf(raw: unknown, name: string): string {
+  const h = (raw as { payload?: Part } | null)?.payload?.headers?.find((x) => x.name?.toLowerCase() === name);
+  return typeof h?.value === "string" ? h.value : "";
 }
 
 /** One message of a thread as the closing check sees it: metadata only (#642). */

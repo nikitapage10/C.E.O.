@@ -110,7 +110,7 @@ test("the bar's Haven drop-down lists its tabs, and each opens at its own addres
   await expect(page.getByRole("dialog", { name: "Gym" })).toBeVisible();
   await page.locator('[data-drop="haven"] .wv-tab').hover();
   const drop = page.getByRole("navigation", { name: "Haven tabs" });
-  await expect(drop.getByRole("link")).toHaveText([/^House/, /^Kitchen/, /^Hall/, /^Pets/, /^Gym/, /^Closet/, /^Plants/]);
+  await expect(drop.getByRole("link")).toHaveText([/^House/, /^Kitchen/, /^Hall/, /^Pets/, /^Gym/, /^Closet/, /^Plants/, /^Packages/]);
   await expect(drop.getByRole("link", { name: /^Gym/ })).toHaveAttribute("aria-current", "page");
   await drop.getByRole("link", { name: /^Kitchen/ }).click();
   await expect(page).toHaveURL(`${BASE}/haven/kitchen`);

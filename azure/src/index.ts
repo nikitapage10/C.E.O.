@@ -15,7 +15,7 @@ import * as daystory from "../../api/day-story.js";
 import * as deskauth from "../../api/desk-auth.js";
 import * as deskpings from "../../api/desk-pings.js";
 import * as email from "../../api/_email/route.js";
-import { runEmailTick } from "../../api/_email/live.js";
+import { livePing, runEmailTick } from "../../api/_email/live.js";
 import * as foundryfeed from "../../api/foundry-feed.js";
 import * as foundryimage from "../../api/foundry-image.js";
 import * as foundryshot from "../../api/foundry-shot.js";
@@ -31,6 +31,7 @@ import * as desktiming from "../../api/_boot/deskTiming.js";
 import * as haven from "../../api/_haven/route.js";
 import * as havenphotos from "../../api/_haven/photos.js";
 import * as havencloset from "../../api/_haven/closet.js";
+import * as havenpackages from "../../api/_haven/packages.js";
 import * as homedevices from "../../api/_haven/devices/live.js";
 import * as havenlights from "../../api/_haven/lights/live.js";
 import * as havengoogle from "../../api/_haven/google/live.js";
@@ -116,6 +117,9 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // session only. An upload waits for its flat-lay (about 30 s) up to the usual limit, so a batch goes up at a steady
   // pace and the answer beats the proxy's cut; a slower one finishes on the warm instance.
   ["haven-closet", havencloset.closetRoute],
+  // The package shelf (#1353, api/_haven/packages.ts): what waits in the building's lockers, with the pickup codes. A
+  // passkey session only; signing in to the parcel account waits for the account's answer and its first read.
+  ["haven-packages", havenpackages.packagesRoute],
   // Nikita's home devices (#632, docs/HOME-DEVICES.md): the Roborock vacuum, the Petlibro feeders and fountain and the
   // Litter-Robot, read and run from here with their logins in this Key Vault (or sealed in the private store). A
   // passkey session or a phone key; ?view=status is the public counts and states; connect is Connect Roborock, Desk only.
@@ -330,6 +334,9 @@ timer("haven_tasks", {
     if (plants === "failed") context.warn("haven plants: failed");
     const result = await havengoogle.runTasksTick().catch(() => "failed" as const);
     if (result === "failed" || result === "refused") context.warn(`haven tasks: ${result}`);
+    // The package shelf (#1353): the parcel account while anything waits, then the one question due.
+    const shelf = await havenpackages.runShelfTick(livePing()).catch(() => "failed" as const);
+    if (shelf === "failed" || shelf === "failing" || shelf === "refused") context.warn(`haven packages: ${shelf}`);
   },
 });
 

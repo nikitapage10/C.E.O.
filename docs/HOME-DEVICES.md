@@ -874,3 +874,21 @@ reports its tank, so every level is counted from the last fill.
   hourly ping has it. Ticking it off logs the fill two minutes later at the soonest, so Today's Undo still works; the
   five-minute `haven_tasks` timer, the page and every change run the sync.
 - **Skippy.** `plants_read` and `plants_fill`.
+
+## The package room (#1353)
+
+`/haven/packages` shows what waits in the building's Parcel Pending lockers, with each pickup code as the kiosk's barcode.
+
+- **What arrives.** The Gmail minute hands over parcel notices (`api/_haven/packageMail.ts`). A reminder comes every 24 hours
+  while a parcel is still there, so it renews the same package and never adds one. One code can cover several packages.
+- **What leaves.** No mail says "picked up". A package clears when Nikita taps Got it; when the parcel account lists it as
+  collected (matched by delivery time, `api/_haven/parcelAccount.ts`); or, 45 minutes after a reminder should have come and
+  didn't, worded as "Looks picked up". Undo brings it back.
+- **The parcel account.** Its web API is unofficial. Nikita types the login once on the page; it is tried first, then sealed as
+  `parcel-account` in the home vault. Only the sign-in and the parcel list are ever called, about every 10 minutes and only
+  while something waits. One refused sign-in forgets the login, so it never locks him out.
+- **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
+  cleared package can no longer be undone. Disconnecting Gmail deletes it.
+- **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.
+- **Pings.** Arrived, free pickup ending, "Did you get your package?" (Got it / Not yet), storage now charging. Counts only.
+- **Skippy.** `packages_read` and `packages_picked`; neither ever holds a code.

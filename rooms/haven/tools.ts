@@ -47,6 +47,24 @@ export const TOOLS: readonly RoomTool[] = [
     input: { type: "object", properties: { which: { type: "string", enum: ["cabinet", "office", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] } }, required: ["which"], additionalProperties: false },
     effect: "write",
   },
+  // The package room (#1353): what waits in the building's lockers, never a code.
+  {
+    name: "packages_read",
+    room: "haven",
+    title: "Read the packages",
+    description:
+      "The packages waiting in Nikita's building: which kiosk and box or the package room, who delivered, when, and until when pickup is free. Any \"do I have a package\", \"any deliveries\", \"where's my package\": call this. It never has the pickup codes; those are on the Haven's Packages page.",
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "packages_picked",
+    room: "haven",
+    title: "Clear picked-up packages",
+    description: "Take every waiting package off the shelf, only when Nikita says he has picked them all up (\"I got my packages\"). He can undo it on the Packages page. For one of several, send him to that page instead.",
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    effect: "write",
+  },
   {
     name: "meals_week",
     room: "haven",

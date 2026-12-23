@@ -74,6 +74,13 @@ To set or change the skip list (Azure Cloud Shell; the terms are typed hidden an
 KV=kv-ceo-besgu7fnckib2; read -rsp "Skip terms, comma-separated: " TERMS; echo; az keyvault secret set --vault-name $KV -n email-skip-terms --value "$TERMS" -o none && echo "set email-skip-terms"; unset TERMS; az functionapp config appsettings set -g rg-ceo-prod -n func-ceo-besgu7fnckib2 --settings "EMAIL_SKIP_TERMS=@Microsoft.KeyVault(VaultName=$KV;SecretName=email-skip-terms)" -o none && az functionapp restart -g rg-ceo-prod -n func-ceo-besgu7fnckib2 -o none && echo "skip list in; function app restarted"
 ```
 
+## Parcel notices (#1353)
+
+The building's locker notices ("You have a parcel pending" and its reminders, from `parcelpending.com`) skip the sorting: after
+the private skip list has run, `parcelOf` (`api/_email/tick.ts`) reads the locker, the code and the free days, and hands them
+to the Haven's package shelf. No model sees them, and they never reach the Relay list. The company's card and payment mail is
+money mail like any other. See [HOME-DEVICES.md](HOME-DEVICES.md), "The package room".
+
 ## Nikita's own priorities (#522)
 
 An optional private list (`EMAIL_PRIORITY`, the Key Vault secret `email-priority`, pasted on the Desk's Keys page into a

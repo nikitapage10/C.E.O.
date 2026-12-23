@@ -6,10 +6,13 @@
  *
  * A ping (api/desk-pings.ts) arrives as a push with { title, body, url }: short, lock-screen-safe words written by
  * the server (counts, never issue text). Tapping it opens the Desk at that tab, or brings an open Desk forward there.
+ * A ping that asks about packages (#1353) carries their opaque ids and, where the phone shows buttons, Got it and Not
+ * yet: Got it clears them with the Desk's own session, and opens the shelf when that has run out.
  */
 
 /** The Desk's tabs: the only places a ping may open. Anything else opens the Desk's front page. */
-const TABS = ["/", "/relay", "/foundry", "/systems", "/chronicle"];
+const PACKAGES = "/haven/packages";
+const TABS = ["/", "/relay", "/foundry", "/systems", "/chronicle", PACKAGES];
 
 const OFFLINE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -52,6 +55,7 @@ function readPing(data) {
     title: line(got.title, 60, "C.E.O. Desk"),
     body: line(got.body, 160, "Something needs your call."),
     url: TABS.includes(got.url) ? got.url : "/",
+    ask: Array.isArray(got.ask) ? got.ask.filter((id) => typeof id === "string" && /^[0-9a-f]{12}$/.test(id)).slice(0, 60) : [],
   };
 }
 
@@ -60,12 +64,13 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(ping.title, {
       body: ping.body,
-      // One ping on the screen at a time: a new one replaces the last instead of stacking up.
-      tag: "ceo-desk",
+      // One ping on the screen at a time: a new one replaces the last instead of stacking up. Packages keep their own.
+      tag: ping.url === PACKAGES ? "ceo-packages" : "ceo-desk",
       renotify: true,
       icon: "/desk/icon-192.png?v=648",
       badge: "/desk/badge-96.png?v=648",
-      data: { url: ping.url },
+      data: { url: ping.url, ...(ping.ask.length && { ask: ping.ask }) },
+      ...(ping.ask.length && { actions: [{ action: "got", title: "Got it" }, { action: "later", title: "Not yet" }] }),
     }),
   );
 });
@@ -73,8 +78,19 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = TABS.includes(event.notification.data && event.notification.data.url) ? event.notification.data.url : "/";
+  const ask = event.notification.data && event.notification.data.ask;
+  if (event.action === "later") return;
   event.waitUntil(
     (async () => {
+      if (event.action === "got" && ask) {
+        const done = await fetch("/api/haven-packages", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "picked", ids: ask }),
+        }).catch(() => null);
+        if (done && done.ok) return;
+      }
       const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const desk = open.find((c) => new URL(c.url).origin === self.location.origin);
       if (desk) {

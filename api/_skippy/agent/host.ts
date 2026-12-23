@@ -49,6 +49,22 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           fill: async (which) => (await import("../../_haven/plants.js")).fillByWord(blob, which, Date.now()),
         }
       : null,
+    // The package room (#1353): the shelf is sealed, so it needs its key as well as the store.
+    packages:
+      blob && env.GMAIL_TOKEN_KEY
+        ? {
+            read: async () => {
+              const { shelfFromEnv, shelfText } = await import("../../_haven/packages.js");
+              const shelf = await shelfFromEnv(env)?.read();
+              return shelf ? shelfText(shelf, Date.now()) : "The package room isn't set up on this copy.";
+            },
+            picked: async () => {
+              const { shelfFromEnv, markPicked } = await import("../../_haven/packages.js");
+              const shelf = shelfFromEnv(env);
+              return shelf ? markPicked(shelf, "all", Date.now()) : 0;
+            },
+          }
+        : null,
     buyAdd: blob
       ? async (items) => {
           const { listOf } = await import("../../_haven/list.js");

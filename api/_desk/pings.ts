@@ -218,6 +218,8 @@ export interface PingText {
   body: string;
   /** The Desk tab it opens. */
   url: string;
+  /** A question about these packages (#1353): the phone offers Got it and Not yet where it can. Opaque ids only. */
+  ask?: string[];
 }
 
 /** A ping's words: counts and who is asking, nothing from an issue. Safe on a lock screen. */

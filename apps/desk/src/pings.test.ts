@@ -63,7 +63,7 @@ describe("the Desk as a home-screen app", () => {
 });
 
 /** Runs public/sw.js in a bare context with a fake service worker scope, and hands back its listeners. */
-function loadWorker(clients: { url: string; postMessage: (m: unknown) => void; focus: () => Promise<void> }[] = []) {
+function loadWorker(clients: { url: string; postMessage: (m: unknown) => void; focus: () => Promise<void> }[] = [], net: (url: string, init?: RequestInit) => Promise<Response> = () => Promise.reject(new Error("offline"))) {
   const source = readFileSync(resolve(PUBLIC, "sw.js"), "utf8");
   const listeners: Record<string, (e: unknown) => void> = {};
   const shown: { title: string; options: Record<string, unknown> }[] = [];
@@ -75,7 +75,7 @@ function loadWorker(clients: { url: string; postMessage: (m: unknown) => void; f
     registration: { showNotification: async (title: string, options: Record<string, unknown>) => void shown.push({ title, options }) },
     clients: { claim: async () => undefined, matchAll: async () => clients, openWindow: async (url: string) => void opened.push(url) },
   };
-  runInNewContext(source, { self, fetch: () => Promise.reject(new Error("offline")), Response, URL });
+  runInNewContext(source, { self, fetch: net, Response, URL });
   const fire = async (type: string, event: Record<string, unknown>) => {
     let done: Promise<unknown> = Promise.resolve();
     listeners[type]!({ ...event, waitUntil: (p: Promise<unknown>) => (done = p), respondWith: (p: Promise<unknown>) => (done = p) });
@@ -124,6 +124,23 @@ describe("the Desk's service worker", () => {
     const closed = loadWorker([]);
     await closed.fire("notificationclick", { notification: { close: () => undefined, data: { url: "/foundry" } } });
     expect(closed.opened).toEqual(["/foundry"]);
+  });
+
+  it("a question about packages has Got it and Not yet, and Got it clears just those (#1353)", async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    const ok = loadWorker([], async (url, init) => (sent.push({ url, body: JSON.parse(String(init?.body)) }), new Response("{}")));
+    await ok.fire("push", pushOf({ title: "The Haven", body: "Did you get your package?", url: "/haven/packages", ask: ["0123456789ab", "../nope"] }));
+    expect(ok.shown[0]!.options).toMatchObject({ tag: "ceo-packages", data: { url: "/haven/packages", ask: ["0123456789ab"] }, actions: [{ action: "got" }, { action: "later" }] });
+    const tap = (action: string) => ({ action, notification: { close: () => undefined, data: ok.shown[0]!.options.data } });
+    await ok.fire("notificationclick", tap("later"));
+    expect(sent).toEqual([]);
+    await ok.fire("notificationclick", tap("got"));
+    expect(sent).toEqual([{ url: "/api/haven-packages", body: { action: "picked", ids: ["0123456789ab"] } }]);
+    expect(ok.opened).toEqual([]);
+    // The session has run out: the shelf opens instead.
+    const out = loadWorker([], async () => new Response("{}", { status: 401 }));
+    await out.fire("notificationclick", tap("got"));
+    expect(out.opened).toEqual(["/haven/packages"]);
   });
 });
 

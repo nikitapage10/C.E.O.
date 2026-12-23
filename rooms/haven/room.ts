@@ -24,6 +24,8 @@ export default defineRoom({
     "haven-photos": ["passkey", "token"],
     // The closet (#1348): phone photos of his clothes, a passkey session only.
     "haven-closet": ["passkey"],
+    // The package room (#1353): pickup codes, a passkey session only.
+    "haven-packages": ["passkey"],
   },
   keys: [],
   usesClaude: false,

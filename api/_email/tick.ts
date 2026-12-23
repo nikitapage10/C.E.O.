@@ -14,6 +14,8 @@
  *      the room each tick's MAX_PER_TICK leaves, without pings.
  *   3c. The closing check (#642): a few open items' threads (metadata only); one whose newest message is Nikita's own
  *      closes by itself. One open item per thread or calendar invite (`dedupe`). A few new sender domains' logos.
+ *   3d. The building's parcel notices (#1353) go to the Haven's package shelf (api/_haven/packages.ts) right after the
+ *      private skip list: read by rule, never by a model, never an item here.
  *   4. New needs-you mail pings the phone (the Desk's own Web Push pings), counts only, never 10pm to 7am Mountain.
  *   5. The sealed state is saved, and the public counts (./status.ts) written beside it.
  *
@@ -28,12 +30,15 @@ import { monthOf } from "../_world/budget.js";
 import { addSpend, ADVISE_MODEL, budgetPct, canSpend, SORT_MODEL } from "./budget.js";
 import { emailPhotoHash } from "../_relay/photos.js";
 import { automatedMail, onSkipList, preFilter, selfSent, storedMailSkipped, storedNotAction } from "./filter.js";
-import { accessToken, catchUpIds, currentHistoryId, fullBody, historySince, HistoryGoneError, INVITE_SUBJECT, lastHistoryId, newInboxIds, ownAddress, readMessage, readMessageRaw, threadStarter, threadView, TokenRefusedError, type Fetcher, type OAuthClient, type ThreadMessage } from "./gmail.js";
+import { accessToken, catchUpIds, currentHistoryId, fullBody, headerOf, historySince, HistoryGoneError, INVITE_SUBJECT, lastHistoryId, newInboxIds, ownAddress, readMessage, readMessageRaw, searchIds, threadStarter, threadView, TokenRefusedError, type Fetcher, type OAuthClient, type ThreadMessage } from "./gmail.js";
 import { LOGO_KEEP_MS, LOGOS_PER_TICK, type Logo } from "./logos.js";
 import { itemRuled, keysOf, ruleFor, ruleSends, senderKey } from "./reply.js";
 import { adviseMail, NO_ACTION, oneLine, sortMail, type ClaudeCall } from "./sort.js";
 import { EMAIL_STATUS_VERSION, type EmailStatus } from "./status.js";
 import type { EmailStore } from "./store.js";
+import { isParcelMail, PARCEL_QUERY, readParcelMail } from "../_haven/packageMail.js";
+import type { ParcelMail } from "../_haven/packageShape.js";
+import type { MailShelf } from "../_haven/packages.js";
 import { ITEM_KEEP_MS, MAX_ITEMS, MAX_PER_TICK, MAX_SEEN, type EmailItem, type EmailKind, type EmailState } from "./types.js";
 
 /** A tick holds the state at most this long. */
@@ -64,6 +69,20 @@ export interface TickDeps {
   logoFetch?: (domain: string) => Promise<Logo | null>;
   /** The key sender addresses are hashed under for the Mac's contact photos (#642, api/_relay/photos.ts); left out, none. */
   photoKey?: Buffer | null;
+  /** The Haven's package shelf (#1353); left out, parcel notices are sorted like any other mail. */
+  packages?: MailShelf | null;
+}
+
+/** Parcel notices read back when the shelf starts, and how old one can be and still ping. */
+const PARCEL_BACKFILL_MAX = 25;
+const PARCEL_PING_MS = 2 * 60 * 60_000;
+
+/** The parcel a notice is about, or null for any other mail (and for anything on the private skip list). */
+export function parcelOf(terms: readonly string[], raw: unknown): ParcelMail | null {
+  const mail = readMessage(raw);
+  if (!mail || !isParcelMail(headerOf(raw, "from"), mail.subject)) return null;
+  const body = fullBody(raw);
+  return onSkipList(terms, mail, body) ? null : readParcelMail(mail, body);
 }
 
 /** The closing check looks at an open item's thread at most this often (#642)… */
@@ -323,6 +342,8 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
       };
       /** Sender domains of kept mail whose logo isn't known yet, this tick only (#642). */
       const domains = new Map<string, string>();
+      /** A parcel notice the shelf couldn't keep: it is left unseen, so the next minute reads it again (#1353). */
+      let parcelLost = false;
       /** Reads and sorts one message, remembering it as seen; null when it vanished or was skipped. */
       const readAndSort = async (id: string): Promise<EmailItem | null> => {
         read += 1;
@@ -335,6 +356,16 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
           state = { ...state, seen: [...state.seen, id].slice(-MAX_SEEN) };
           return null;
         }
+        const parcel = deps.packages ? parcelOf(deps.skipTerms ?? [], raw) : null;
+        if (parcel) {
+          try {
+            await deps.packages!.add(parcel, deps.now - parcel.at > PARCEL_PING_MS);
+            state = { ...state, seen: [...state.seen, id].slice(-MAX_SEEN) };
+          } catch {
+            parcelLost = true;
+          }
+          return null;
+        }
         const got = await sortOne(deps, state, raw, await contextFor(raw));
         state = { ...got.state, seen: [...got.state.seen, id].slice(-MAX_SEEN) };
         if (got.claudeFailed) claudeFailed = true;
@@ -342,6 +373,23 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
         if (dk && got.domain && (!state.logos[dk] || deps.now - state.logos[dk]!.at > LOGO_KEEP_MS)) domains.set(dk, got.domain);
         return got.item;
       };
+
+      // The package shelf's first look (#1353), and again after a gap: the last few days' parcel notices, oldest first.
+      let backfilled = false;
+      if (deps.packages) {
+        try {
+          if (await deps.packages.needsBackfill()) {
+            for (const id of await searchIds(deps.fetcher, access, PARCEL_QUERY, PARCEL_BACKFILL_MAX)) {
+              const parcel = parcelOf(deps.skipTerms ?? [], await readMessageRaw(deps.fetcher, access, id));
+              if (parcel) await deps.packages.add(parcel, deps.now - parcel.at > PARCEL_PING_MS);
+            }
+            backfilled = true;
+          }
+        } catch (e) {
+          if (e instanceof TokenRefusedError) throw e;
+        }
+      }
+      let caughtUp = false;
 
       if (!state.historyId) {
         // The first check: new mail is watched from now on; what is already there is the catch-up's (below).
@@ -358,6 +406,7 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
         if (!pages) {
           state = { ...state, historyId: await currentHistoryId(deps.fetcher, access) };
           result = "resynced";
+          await deps.packages?.gap().catch(() => undefined);
         } else {
           const fresh = newInboxIds(pages, state.seen);
           const now = fresh.slice(0, MAX_PER_TICK);
@@ -372,8 +421,9 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
           }
           // When more arrived than one tick reads, the history id stays put and the next tick takes the rest (the
           // ones read now are in `seen`).
-          const historyId = fresh.length > now.length ? state.historyId : lastHistoryId(pages, state.historyId!);
+          const historyId = fresh.length > now.length || parcelLost ? state.historyId : lastHistoryId(pages, state.historyId!);
           state = { ...withItems(state, items, deps.now), historyId, pingPending: state.pingPending + needs };
+          caughtUp = fresh.length <= now.length && !parcelLost;
         }
       }
 
@@ -392,6 +442,9 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
         if (item) caught.push(item);
       }
       state = withItems(state, caught, deps.now);
+
+      // Every mail up to now is read, so a parcel reminder that was due and isn't here never came (#1353).
+      if (caughtUp) await deps.packages?.checked(deps.now, backfilled).catch(() => undefined);
 
       // The closing check (#642): an open item whose thread now ends with Nikita's own message closes by itself.
       const due = state.items

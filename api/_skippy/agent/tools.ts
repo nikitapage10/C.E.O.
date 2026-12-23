@@ -59,6 +59,8 @@ export interface ToolHost {
   lists?: (() => Promise<{ name: string; items: string[] }[]>) | null;
   /** The plants (#1352, api/_haven/plants.ts): their dates in words, and a fill logged; absent or null with no store. */
   plants?: { read: () => Promise<string>; fill: (which: string) => Promise<string | null> } | null;
+  /** The package room (#1353, api/_haven/packages.ts): what waits, in words with no code, and all of it cleared; absent or null with no store. */
+  packages?: { read: () => Promise<string>; picked: () => Promise<number> } | null;
   /** The Things to buy list (#735, api/_haven/list.ts); absent or null where there's no private store. */
   buyAdd?: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
   /** The Kitchen's meal planner (#678, api/_haven/meals.ts): the same store and edits as the Kitchen's buttons. */
@@ -604,6 +606,14 @@ const EXECUTORS: Record<string, Executor> = {
       if (!host.plants) return { ok: false, text: "The plants aren't set up on this copy." };
       const said = await host.plants.fill(str(i.which));
       return said ? { ok: true, text: said, did: "Logged the plants' water" } : { ok: false, text: "I don't know that plant. It's the cabinet, the office, one of the plants by name, or the humidifier." };
+    },
+  },
+  packages_read: { run: async (_i, host) => (host.packages ? { ok: true, text: await host.packages.read() } : { ok: false, text: "The package room isn't set up on this copy." }) },
+  packages_picked: {
+    run: async (_i, host) => {
+      if (!host.packages) return { ok: false, text: "The package room isn't set up on this copy." };
+      const n = await host.packages.picked();
+      return n ? { ok: true, text: `Cleared ${n} package${n === 1 ? "" : "s"}. Undo is on the Packages page.`, did: "Cleared the packages" } : { ok: true, text: "Nothing was waiting." };
     },
   },
   live_scores: { run: async (i, host) => ({ ok: true, text: await (host.scores ?? liveScores)(i.league, i.team, Date.now()).catch(() => "The scoreboard didn't answer just now.") }) },

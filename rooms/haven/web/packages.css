@@ -1,0 +1,414 @@
+/*
+ * The package room (#1353): one green mailroom, floor to ceiling, and the words over it in cream. The canvas is the
+ * page; everything else sits on it. Phone first: the parcel in the hand above, what to do with it under the thumb.
+ */
+[data-room="haven"] .hv-sheet.is-packages {
+  overflow: hidden;
+  background: #0d2a22;
+  border-top: 0;
+}
+[data-room="haven"] .hv-sheet.is-packages::before,
+[data-room="haven"] .hv-sheet.is-packages .hv-sheet-sig,
+[data-room="haven"] .hv-sheet.is-packages .hv-sheetBar,
+[data-room="haven"] .hv-sheet.is-packages .hv-eyb,
+[data-room="haven"] .hv-sheet.is-packages .hv-sheetHead {
+  display: none;
+}
+[data-room="haven"] .hv-sheet.is-packages .hv-sheetIn {
+  position: relative;
+  max-width: none;
+  height: calc(100% - var(--ph-bot, 0px));
+  padding: 0;
+}
+
+.pk {
+  --cream: #f6ecd3;
+  --soft: #c6d8c6;
+  --deep: #0d2a22;
+  --brass: #e9bd63;
+  --alarm: #ff9a72;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--deep);
+  color: var(--cream);
+  font: 400 16px/1.45 "Geist Variable", "Geist", system-ui, sans-serif;
+}
+.pk p,
+.pk h2,
+.pk h3,
+.pk ul {
+  margin: 0;
+}
+.pk-plain {
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+}
+.pk-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.pk[data-gl="on"] .pk-gl {
+  opacity: 1;
+}
+
+.pk-head {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 16px 20px 40px;
+  background: linear-gradient(to top, rgb(9 34 27 / 0), rgb(9 34 27 / 0.9) 48px);
+  pointer-events: none;
+}
+.pk-head > * {
+  pointer-events: auto;
+}
+.pk h2 {
+  font: 500 clamp(30px, 8.4vw, 60px) / 1 "Cormorant Garamond", Georgia, serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  text-shadow: 0 2px 24px rgb(5 24 18 / 0.7);
+  pointer-events: none;
+}
+.pk-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px -20px 0;
+  padding: 2px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pk-tabs button {
+  flex: none;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 1px solid rgb(246 236 211 / 0.28);
+  border-radius: 6px;
+  background: rgb(9 34 27 / 0.78);
+  color: var(--cream);
+  font: inherit;
+  font-weight: 560;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.pk-tabs small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.pk-tabs [aria-pressed="true"] {
+  border-color: var(--cream);
+  background: var(--cream);
+  color: var(--deep);
+}
+.pk-tabs [aria-pressed="true"] small {
+  color: #3c5a4c;
+}
+.pk-tabs [data-tone="soon"]:not([aria-pressed="true"]) small,
+.pk-tabs [data-tone="fee"]:not([aria-pressed="true"]) small {
+  color: var(--alarm);
+}
+
+.pk-panel {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 58%;
+  overflow-y: auto;
+  padding: 44px 20px max(18px, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgb(9 34 27 / 0), rgb(9 34 27 / 0.93) 44px);
+}
+.pk h3 {
+  font: 500 34px/1.05 "Cormorant Garamond", Georgia, serif;
+}
+.pk-where {
+  margin-top: 4px !important;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.pk-fee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-top: 12px !important;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.pk-fee b {
+  color: var(--brass);
+  font-weight: 600;
+}
+.pk-fee:is([data-tone="soon"], [data-tone="fee"]) b {
+  color: var(--alarm);
+}
+.pk-code {
+  margin-top: 12px !important;
+  font: 600 34px/1.2 "Geist Mono Variable", ui-monospace, monospace;
+}
+.pk-acts {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.pk-btn {
+  flex: 1;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--cream);
+  color: var(--deep);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.12s ease;
+}
+.pk-btn:hover {
+  background: #fff;
+}
+.pk-btn:active {
+  transform: translateY(1px);
+}
+.pk-btn.is-quiet {
+  border-color: rgb(246 236 211 / 0.36);
+  background: transparent;
+  color: var(--cream);
+}
+.pk-btn.is-quiet:hover {
+  background: rgb(246 236 211 / 0.1);
+}
+.pk-btn.is-dark {
+  background: var(--deep);
+  color: #fff;
+}
+.pk-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pk :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+.pk-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(246 236 211 / 0.45);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.pk-link:hover {
+  text-decoration-color: currentColor;
+}
+.pk-note {
+  margin-top: 10px !important;
+  color: var(--soft);
+}
+
+.pk-had {
+  margin-top: 14px;
+  border-top: 1px solid rgb(246 236 211 / 0.16);
+}
+.pk-had summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.pk-had ul {
+  padding: 0;
+  list-style: none;
+}
+.pk-had li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 52px;
+}
+.pk-had small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+.pk-had .pk-link {
+  flex: none;
+}
+.pk-acct {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(246 236 211 / 0.16);
+  color: var(--soft);
+  font-size: 14px;
+}
+/* The Desk's mic floats over the corner on a phone. */
+.pk-acct > :is(p, button) {
+  max-width: calc(100% - 72px);
+}
+.pk-acct form {
+  margin-top: 10px;
+  padding-bottom: 72px;
+}
+.pk-acct label {
+  display: block;
+  margin-top: 12px;
+}
+.pk-acct input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid rgb(246 236 211 / 0.36);
+  border-radius: 6px;
+  background: rgb(4 20 15 / 0.6);
+  color: var(--cream);
+  font: inherit;
+  /* 16px keeps an iPhone from zooming in on the field. */
+  font-size: 16px;
+}
+
+/* ── at the kiosk ── */
+.pk-kiosk {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 72px 16px max(24px, env(safe-area-inset-bottom));
+  background: #fff;
+  color: #0c1512;
+  text-align: center;
+}
+.pk-x {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.pk-x svg {
+  width: 24px;
+  fill: none;
+  stroke: #0c1512;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.pk-kPlace {
+  font: 500 40px/1.05 "Cormorant Garamond", Georgia, serif;
+}
+.pk-kPlace > span:last-child {
+  display: block;
+  margin-top: 6px;
+  color: #46544d;
+  font: 400 16px/1.4 "Geist Variable", system-ui, sans-serif;
+}
+.pk-kCode {
+  width: min(100%, 560px);
+}
+.pk-bars {
+  display: block;
+  width: 100%;
+  height: min(32vh, 200px);
+  fill: #000;
+  shape-rendering: crispEdges;
+}
+.pk-kCode strong {
+  display: block;
+  margin-top: 14px;
+  font: 600 clamp(40px, 12.5vw, 68px) / 1 "Geist Mono Variable", ui-monospace, monospace;
+  letter-spacing: 0.01em;
+}
+.pk-kHint {
+  color: #46544d;
+}
+.pk-kiosk .pk-btn {
+  flex: none;
+  width: min(100%, 320px);
+}
+
+@media (min-width: 900px) {
+  .pk {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 420px;
+  }
+  .pk::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 420px;
+    background: linear-gradient(to right, rgb(9 34 27 / 0), rgb(9 34 27 / 0.92) 60px);
+    pointer-events: none;
+  }
+  .pk-head,
+  .pk-panel {
+    position: relative;
+    inset: auto;
+    z-index: 1;
+    grid-column: 2;
+    max-height: none;
+    padding: 36px 44px 0 64px;
+    background: none;
+  }
+  .pk h2 {
+    font-size: 52px;
+  }
+  .pk-tabs {
+    flex-direction: column;
+    margin: 22px 0 0;
+    padding: 0;
+  }
+  .pk-tabs button {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    align-content: center;
+    padding: 12px 14px;
+  }
+  .pk-panel {
+    display: flex;
+    flex-direction: column;
+    /* Clear of Ask Skippy, which floats over the corner. */
+    padding-block: 28px 104px;
+  }
+  .pk-panel > :first-child {
+    margin-top: auto !important;
+  }
+  .pk h3 {
+    font-size: 40px;
+  }
+  .pk-acts {
+    flex-wrap: wrap;
+  }
+  .pk-acct > :is(p, button) {
+    max-width: none;
+  }
+  .pk-acct form {
+    padding-bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-gl,
+  .pk-btn {
+    transition: none;
+  }
+}

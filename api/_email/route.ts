@@ -41,6 +41,7 @@ import { deskKeyFor } from "../_desk/keys.js";
 import { readCookie, readToken, requireSession, signToken, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore, type AuthStore } from "../_desk/store.js";
 import { AZURE_HOST, isSiteHost } from "../_site/hosts.js";
+import { shelfFromEnv } from "../_haven/packages.js";
 import { emailBudget, monthSpend } from "./budget.js";
 import { authUrl, exchangeCode, revoke, type Fetcher, type OAuthClient } from "./gmail.js";
 import { emptyEmailStatus, type EmailStatus } from "./status.js";
@@ -82,6 +83,8 @@ export interface EmailRouteDeps {
   store: EmailStore | null;
   /** The OAuth client, or null until GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET are set. */
   client: OAuthClient | null;
+  /** The Haven's package shelf (#1353), made from this inbox's mail. */
+  packages?: { clear(): Promise<void> } | null;
   claude: boolean;
   budget: number;
   fetcher: Fetcher;
@@ -123,6 +126,7 @@ export function liveRouteDeps(env: Env = process.env): EmailRouteDeps {
     desk: { deskKey: env.FOUNDRY_DESK_KEY ?? "", store, now: Date.now() },
     store: pickEmailStore(env),
     client: clientFrom(env),
+    packages: shelfFromEnv(env),
     claude: Boolean(env.CLAUDE_API_KEY || env.ANTHROPIC_API_KEY),
     budget: emailBudget(env.EMAIL_BUDGET_USD),
     fetcher: (url, init) => fetch(url, init),
@@ -306,7 +310,8 @@ export async function POST(request: Request, deps: EmailRouteDeps = liveRouteDep
     const token = await store.token().catch(() => null);
     if (token) await revoke(deps.fetcher, token.refresh);
     await store.dropToken().catch(() => undefined);
-    // Forget the mail too: a disconnected inbox leaves nothing behind on the Desk.
+    // Forget the mail too: a disconnected inbox leaves nothing behind on the Desk, the package shelf included (#1353).
+    await deps.packages?.clear().catch(() => undefined);
     for (let i = 0; i < 2; i++) {
       const { state, version } = await store.load();
       const next = { ...emptyEmailState(), spend: state.spend, unsorted: state.unsorted };

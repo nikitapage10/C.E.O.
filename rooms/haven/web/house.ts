@@ -8,6 +8,7 @@ import { makeSurroundings, nearFor, STOREY, type Box2 } from "./surroundings.ts"
 import { THREAD_TO, threadPoint, type GaugeId, type Tone } from "./plinth.ts";
 import { FLOOR_PAINT, KIND_STYLE, LIGHT } from "./style.ts";
 import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
+import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
 import { disposeMats, GYM_MODELS, GymGeo, gymMats, gymModel } from "./gymKit.ts";
 import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
@@ -400,7 +401,7 @@ export class House {
     // The Gym drawn filled out (#718): whatever of the kit the plan doesn't place, placed in its free floor.
     // Drawn beyond the home (#729), at the top of the default view, not in front of it.
     // The main rooms dressed from their own walls (#747, furnish.ts), before the Gym is moved out back.
-    this.plan = withGym(gymBeyond(furnish(plan)));
+    this.plan = withPackageRoom(withGym(gymBeyond(furnish(plan))));
     const main = plan.rooms.find((r) => !r.detached), drawn = main && this.plan.rooms.find((r) => r.id === main.id);
     if (main && drawn) this.shift = [main.parts[0]![0] - drawn.parts[0]![0], main.parts[0]![1] - drawn.parts[0]![1]];
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -817,6 +818,7 @@ export class House {
   private furniture() {
     const groups = new Map<string, { x: number; y: number; z: number; sx: number; sy: number; sz: number }[]>();
     this.gymKit();
+    this.packageRoom();
     this.homeKit();
     for (const it of this.plan.items) {
       const st = KIND_STYLE[it.k];
@@ -1050,6 +1052,26 @@ export class House {
         this.gymLights.push(l);
       }
     }
+  }
+
+  private mailroom: PackageBlock | null = null;
+  private waiting = 0;
+
+  /** The building's package room beside the Gym (#1353, packageBlock.ts). */
+  private packageRoom() {
+    const part = this.plan.rooms.find((r) => r.id === PACKAGE_ROOM)?.parts[0];
+    if (!part) return;
+    const G = new GymGeo(gymMats());
+    const block = (this.mailroom = packageBlock(G, part[2] / U, part[3] / U, WH));
+    this.disposers.push(() => (block.dispose(), G.dispose(), disposeMats(G.mats)));
+    block.group.position.set(this.wx(part[0] + part[2] / 2), 0, this.wz(part[1] + part[3] / 2));
+    this.world.add(block.group);
+  }
+
+  /** How many packages wait: its lamp, its open lockers and the parcels on its bench. */
+  setPackages(n: number) {
+    this.waiting = n;
+    this.dirty = true;
   }
 
   private devices() {
@@ -1938,6 +1960,7 @@ export class House {
     const gym = gymRoom(this.plan);
     const gv = gym ? (this.litNow.get(gym.id) ?? 0) : 0;
     for (const l of this.gymLights) l.intensity = (1.5 + gv * 1.4) * (1 - 0.6 * day);
+    this.mailroom?.set(this.waiting, day);
     if (this.realOn && this.real) {
       // Real light (#974): only the lights that are on, each in its own colour; the rooms' activity glow is off.
       const lamps = this.real.step(dt, day, this.opts.reduce);

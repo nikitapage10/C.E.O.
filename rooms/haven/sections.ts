@@ -15,4 +15,5 @@ export const SECTIONS: RoomSection[] = [
   { id: "gym", label: "Gym", path: "/haven/gym", hint: "This week's sessions" },
   { id: "closet", label: "Closet", path: "/haven/closet", hint: "Your clothes, outfits for the weather, packing and gaps" },
   { id: "plants", label: "Plants", path: "/haven/plants", hint: "The plant cabinet and the office plants, and when they want water" },
+  { id: "packages", label: "Packages", path: "/haven/packages", hint: "What waits in the building's package lockers, and its pickup codes" },
 ];

@@ -26,7 +26,7 @@ export interface Sealed {
 }
 
 /** The sealing key for one purpose, or null when GMAIL_TOKEN_KEY isn't set (or is too short to trust). */
-export function sealKey(secret: string | undefined, purpose: "token" | "state"): Buffer | null {
+export function sealKey(secret: string | undefined, purpose: "token" | "state" | "packages"): Buffer | null {
   const s = (secret ?? "").trim();
   if (s.length < MIN_TOKEN_KEY) return null;
   return Buffer.from(hkdfSync("sha256", s, "ceo.email.v1", `ceo.email.${purpose}`, 32));

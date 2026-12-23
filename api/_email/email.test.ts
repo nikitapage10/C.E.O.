@@ -347,6 +347,37 @@ describe("the minute", () => {
     expect(again.pings).toEqual([]);
   });
 
+  it("hands the building's parcel notices to the package shelf, unsorted, and reads one again when it couldn't be kept (#1353)", async () => {
+    const parcel: FakeMail = { id: "18a1b2c3d4e5f621", from: "Parcel Pending <no-reply@parcelpending.com>", subject: "You have a parcel pending", body: "Avoid storage fees of $5.00 per day by picking up within 2 day(s)\nLOCATION:\nKiosk B - Kiosk B (Lounge)\nYour parcel is stored in a box M. Box number: 12.\nTap or scan your pickup code on the locker screen.\n10203040\nDELIVERED BY:\nAmazon Master" };
+    const card: FakeMail = { ...parcel, id: "18a1b2c3d4e5f622", subject: "Your credit card needs attention", body: "Update your card." };
+    const google = () => fakeGoogle({ mails: [parcel, card], history: [page([parcel.id, card.id])] }).fetcher;
+    const store = await connectedStore();
+    const kept: string[] = [], checked: number[] = [];
+    let broken = true;
+    const packages: NonNullable<TickDeps["packages"]> = {
+      add: async (p) => {
+        if (broken) throw new Error("the store is away");
+        kept.push(p.id);
+      },
+      needsBackfill: async () => false,
+      gap: async () => undefined,
+      checked: async (at) => void checked.push(at),
+    };
+    const c = fakeClaude();
+    await tick(tickDeps(store, { packages, claude: c.call, fetcher: google() }));
+    expect((await store.load()).state.seen).not.toContain(parcel.id);
+    expect(checked).toEqual([]);
+    broken = false;
+    await tick(tickDeps(store, { packages, claude: c.call, fetcher: google(), now: NOW + 60_000 }));
+    expect(kept).toEqual([parcel.id]);
+    expect(checked).toEqual([NOW + 60_000]);
+    const { state } = await store.load();
+    expect(state.seen).toContain(parcel.id);
+    // The card notice is money mail: it isn't a parcel, and it isn't on the list.
+    expect(state.items).toEqual([]);
+    expect(JSON.stringify([state, c.requests])).not.toContain("10203040");
+  });
+
   it("holds pings through the quiet hours", async () => {
     const store = await connectedStore();
     const night = Date.UTC(2026, 9, 23, 6, 0, 0); // midnight Mountain

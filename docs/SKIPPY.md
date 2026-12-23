@@ -964,3 +964,10 @@ note, at most eight plain rows. The model fills `card` in its closed answer (kin
 (`/api/skippy`) or `say` (`/api/skippy-room`). He says the short version; the card holds the rest. The Listen page
 and the Desk's chat (`apps/desk/src/skippy/ShowCard.tsx`) draw it under his line. It is never kept in a log. A live
 call's spoken answers don't carry one yet: the call's own mind answers those, not `/api/skippy`.
+
+## Lessons from the logs (2026-12-23)
+
+Nikita: "logs from the thing should be used to train the model". The upkeep pass (`distill.ts`) also returns up to
+three `lessons`: rules for how Skippy should answer, drawn only from moments where he was corrected, had to be asked
+twice or was told how to do it. They are kept as notes of kind "lesson" and change nothing by themselves: the Cortex
+shows them under "Lessons from your conversations", where Keep makes one a rule and Not this drops it.

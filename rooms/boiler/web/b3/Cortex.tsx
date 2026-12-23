@@ -72,6 +72,7 @@ function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: 
       ]}
     >
       {showcase ? null : <Tell rules={rules} requests={notes.filter((n) => n.kind === "request")} said={said} />}
+      {showcase ? null : <Lessons lessons={notes.filter((n) => n.kind === "lesson")} />}
       {showcase ? null : <Spar />}
       <Answers traces={traces} hidden={showcase} />
       {showcase ? (
@@ -371,6 +372,36 @@ function FactRow({ f }: { f: MindFact }) {
         </span>
       }
     />
+  );
+}
+
+/** Lessons: rules the upkeep pass drew from his conversations. Nothing changes until he keeps one. */
+function Lessons({ lessons }: { lessons: MindNote[] }) {
+  const [busy, setBusy] = useState("");
+  if (!lessons.length) return null;
+  const keep = async (l: MindNote) => {
+    setBusy(l.id);
+    if (await addNote("rule", l.text)) await removeNote(l.id);
+    setBusy("");
+  };
+  return (
+    <Pnl title="Lessons from your conversations" sub="what he thinks he should do differently; keep one and it becomes a rule" a={PAL.gold}>
+      <Private as="div" block className="cx-lessons">
+        {lessons.map((l) => (
+          <div key={l.id}>
+            <p>{l.text}</p>
+            <span>
+              <button type="button" className="op" disabled={busy === l.id} onClick={() => void keep(l)}>
+                Keep as a rule
+              </button>
+              <button type="button" className="op" disabled={busy === l.id} onClick={() => void removeNote(l.id)}>
+                Not this
+              </button>
+            </span>
+          </div>
+        ))}
+      </Private>
+    </Pnl>
   );
 }
 

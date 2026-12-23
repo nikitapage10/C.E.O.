@@ -25,7 +25,8 @@ export interface MindPage {
 }
 export interface MindNote {
   id: string;
-  kind: "rule" | "request";
+  /** "lesson": a rule suggested from his conversations, waiting for his yes. */
+  kind: "rule" | "request" | "lesson";
   text: string;
   at: string;
   state?: "waiting" | "building" | "done";

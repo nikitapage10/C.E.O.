@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from "react";
 import { navigateTo, usePathname, type RoomRoute } from "../../world/src/route.ts";
+import { useHandedViews } from "@ceo/engine/web/roomViews.ts";
 import { sectionOf } from "@ceo/engine/web/sections.ts";
 import { sigilOf, sigilPath } from "@ceo/engine/sigils/roomSigils.ts";
 import { AccountMenu, KEY_ORDER, LatticeMark, pathOf, ROOM_TABS } from "./DeskNav.tsx";
@@ -8,7 +9,7 @@ import { phoneShelf } from "./phoneShelf.ts";
 import { QuickRow } from "./quick/QuickRow.tsx";
 import { pageName, pageSections, type DeskPage } from "./roomPages.ts";
 import { HandsFreeLive } from "./roomvoice/RoomMic.tsx";
-import { TabFan } from "./TabFan.tsx";
+import { TabFan, type FanItem } from "./TabFan.tsx";
 import { askSkippy } from "./skippy/callFirst.ts";
 import "./phonenav.css";
 
@@ -18,7 +19,8 @@ import "./phonenav.css";
  * its tab, which opens the Rooms sheet, and the account and the Lattice on the right. At the bottom a fixed bar of the
  * pages used most, thumb height: Home, the Senate, Skippy in the middle (Nikita, 2026-12-23: "I like the middle"; the bottom
  * right is a computer's), the Haven, and Rooms (or the room you're in, when it's another), which opens every page and the
- * room's own tabs in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
+ * room's own tabs in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. A room with
+ * tabs in the last slot does the same, with Rooms as one more: this bar is the only one on a phone, so no room draws its own over it. Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
  * them is the one thing that scrolls.
  */
 
@@ -159,6 +161,20 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
   const sections = pageSections(route);
   const section = sections.length ? sectionOf(sections, pathname) : null;
   const { pinned, other } = phoneShelf(route);
+  // What a room's button opens: the views it handed in (roomViews.ts), else its sections.
+  const handed = useHandedViews((s) => s.at);
+  const itemsOf = (id: DeskPage): FanItem[] => {
+    if (handed?.room === id) return handed.views.map((v) => ({ ...v, current: route === id && v.id === handed.current, act: () => handed.go(v.id) }));
+    const list = pageSections(id), at = route === id && list.length ? sectionOf(list, pathname).id : null;
+    return list.map((s) => ({ id: s.id, label: s.label, href: s.path, current: s.id === at, act: () => navigateTo(s.path + window.location.search) }));
+  };
+  const openFan = (id: DeskPage, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setFanX(r.left + r.width / 2);
+    setFan((f) => (f === id ? null : id));
+  };
+  const otherTabs = !!other && itemsOf(other).length > 0;
+  const viewName = handed?.room === route ? handed.views.find((v) => v.id === handed.current)?.label : section && section.id !== sections[0]?.id ? section.label : null;
   const slot = (id: DeskPage) => (
     <a
       key={id}
@@ -169,9 +185,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
       onClick={(e) => {
         if (!pageSections(id).length || (id === "home" && route !== "home") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return link(id)(e);
         e.preventDefault();
-        const r = e.currentTarget.getBoundingClientRect();
-        setFanX(r.left + r.width / 2);
-        setFan((f) => (f === id ? null : id));
+        openFan(id, e.currentTarget);
       }}
       style={{ ["--rc" as string]: accentOf(id) }}
     >
@@ -193,7 +207,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
         </a>
         <button type="button" className="ph-title" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} style={{ ["--rc" as string]: accentOf(route) }}>
           <b>{route === "today" ? "The Senate" : pageName(route)}</b>
-          {section && section.id !== sections[0]?.id && <small>{section.label}</small>}
+          {viewName && <small>{viewName}</small>}
           <svg viewBox="0 0 10 10" aria-hidden="true">
             <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -224,7 +238,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
           <span>Skippy</span>
         </button>
         {slot(pinned[2])}
-        <button type="button" className="ph-slot ph-more" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} aria-current={other ? "page" : undefined} style={other ? { ["--rc" as string]: accentOf(other) } : undefined}>
+        <button type="button" className={otherTabs && fan === other ? "ph-slot ph-more is-fan" : "ph-slot ph-more"} onClick={(e) => (otherTabs ? openFan(other!, e.currentTarget) : setSheet(true))} aria-haspopup={otherTabs ? "menu" : "dialog"} aria-expanded={otherTabs ? fan === other : sheet} aria-current={other ? "page" : undefined} style={other ? { ["--rc" as string]: accentOf(other) } : undefined}>
           {other ? (
             <Sigil id={other} />
           ) : (
@@ -235,7 +249,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
           <span>{other ? pageName(other) : "Rooms"}</span>
         </button>
       </nav>
-      {fan && <TabFan sections={pageSections(fan)} pathname={pathname} accent={accentOf(fan)} x={fanX} onClose={closeFan} />}
+      {fan && <TabFan items={fan === other ? [...itemsOf(fan), { id: "rooms", label: "Rooms", act: () => setSheet(true) }] : itemsOf(fan)} accent={accentOf(fan)} x={fanX} onClose={closeFan} />}
       {sheet && <RoomsSheet route={route} pathname={pathname} onClose={closeSheet} />}
     </>
   );

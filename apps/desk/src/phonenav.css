@@ -215,6 +215,18 @@
   color: #0b0c10;
   background: var(--wv-hot);
 }
+/* The page you're on has more under its button: a small mark says so. */
+.desk .ph-slot[aria-current="page"][aria-haspopup="menu"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: calc(50% + 17px);
+  width: 5px;
+  height: 5px;
+  border-top: 1.5px solid var(--rc);
+  border-left: 1.5px solid var(--rc);
+  transform: rotate(45deg);
+}
 /* Skippy, raised in the middle. */
 .desk .ph-ask {
   color: var(--ice, #8fd8ff);
@@ -493,7 +505,21 @@
   animation: ph-fan-icon 0.26s cubic-bezier(0.22, 0.61, 0.24, 1) backwards;
   animation-delay: calc(var(--i) * 30ms);
 }
+.desk .ph-fan b {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--wv-hot);
+  color: #0b0c10;
+  font: 600 11px/18px var(--wv-sans);
+  text-align: center;
+}
 .desk .ph-fan i {
+  position: relative;
   display: grid;
   place-items: center;
   width: 46px;

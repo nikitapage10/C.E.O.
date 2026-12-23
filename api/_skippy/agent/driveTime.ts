@@ -60,7 +60,7 @@ export function minutesIn(text: string): number | null {
 
 /** The lookup: minutes by car between two places, or null when it can't be found (or a place isn't fit to send). */
 export function driveTime(key: string, call?: DriveCall): (from: string, to: string) => Promise<number | null> {
-  const create: DriveCall = call ?? ((params) => new Anthropic({ apiKey: key, timeout: 25_000, maxRetries: 0, fetch: meteredFetch("skippy.drive") }).messages.create(params));
+  const create: DriveCall = call ?? ((params) => new Anthropic({ apiKey: key, timeout: 14_000, maxRetries: 0, fetch: meteredFetch("skippy.drive") }).messages.create(params));
   return async (from, to) => {
     if (!placeOk(from) || !placeOk(to)) return null;
     const messages: Anthropic.MessageParam[] = [{ role: "user", content: `Driving time by car from ${from.trim()} to ${to.trim()}.` }];

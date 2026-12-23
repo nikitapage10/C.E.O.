@@ -124,7 +124,7 @@ export const FAST_ROUNDS = 4;
  * seconds, and the page then says "That didn't go through" over an answer that was in fact made (Nikita, 2026-12-23:
  * two slow flight lookups in one ask). Past this, no more tools: he gets what the turn has, in time.
  */
-export const TURN_SOFT_MS = 24_000;
+export const TURN_SOFT_MS = 20_000;
 /** The most the first pass writes a call (the model's own thinking counts in it). */
 export const FAST_MAX_TOKENS = 2_000;
 

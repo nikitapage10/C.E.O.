@@ -110,7 +110,7 @@ test("the bar's Haven drop-down lists its tabs, and each opens at its own addres
   await expect(page.getByRole("dialog", { name: "Gym" })).toBeVisible();
   await page.locator('[data-drop="haven"] .wv-tab').hover();
   const drop = page.getByRole("navigation", { name: "Haven tabs" });
-  await expect(drop.getByRole("link")).toHaveText([/^House/, /^Kitchen/, /^Hall/, /^Pets/, /^Gym/]);
+  await expect(drop.getByRole("link")).toHaveText([/^House/, /^Kitchen/, /^Hall/, /^Pets/, /^Gym/, /^Closet/, /^Plants/]);
   await expect(drop.getByRole("link", { name: /^Gym/ })).toHaveAttribute("aria-current", "page");
   await drop.getByRole("link", { name: /^Kitchen/ }).click();
   await expect(page).toHaveURL(`${BASE}/haven/kitchen`);
@@ -123,10 +123,10 @@ test("the bar's Haven drop-down lists its tabs, and each opens at its own addres
   // From the keyboard: the caret opens it, the arrows move, Escape closes it.
   await page.getByRole("button", { name: "Boiler Room tabs" }).focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("link", { name: /^Map/ })).toBeFocused();
+  await expect(page.getByRole("link", { name: /^Overview/ })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(`${BASE}/boiler/controls`);
+  await expect(page).toHaveURL(`${BASE}/boiler/map`);
 });
 
 test("a room's drop-down closes on leaving, a click elsewhere, Escape and a move, and never stays over another page (#901)", async ({ page }) => {
@@ -219,7 +219,9 @@ for (const [label, size] of [
     await sheet.getByText("Today's bowls").scrollIntoViewIfNeeded();
     await shoot(page, `pets-day-${label}`);
 
-    await sheet.getByRole("button", { name: "Kitchen" }).click();
+    // A phone's sheet has no tab row (#1210): back to the house, whose own row picks the next one.
+    if (label === "phone") await page.keyboard.press("Escape");
+    await (label === "phone" ? page.getByRole("navigation", { name: "Haven rooms" }) : sheet).getByRole("button", { name: "Kitchen" }).click();
     await expect(page.getByRole("dialog", { name: "Kitchen" }).getByText("Lemons")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);

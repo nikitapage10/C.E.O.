@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Foliage, leafMat } from "./leafKit.ts";
 import { ramp, softSheet } from "./finish.ts";
 import type { Kind, Spot } from "./data.ts";
 import type { GymGeo } from "./gymKit.ts";
@@ -181,7 +182,7 @@ export function homeMats(): HomeMats {
     warm: m({ color: 0xfff1d6, roughness: 0.4, emissive: 0xffd29a, emissiveIntensity: 1.2 }),
     dark: m({ color: 0x050506, roughness: 0.6 }),
     grey: m({ color: 0x8a8d92, roughness: 0.6 }),
-    leaf: m({ color: 0x3f8f52, roughness: 0.7, emissive: 0x7dff9a, emissiveIntensity: 0.15 }),
+    leaf: leafMat(),
     mirror: m({ color: 0xc9d3e2, roughness: 0.05, metalness: 0.9, emissive: 0x5a6578, emissiveIntensity: 0.45 }),
     cushion: m({ color: 0xf4f4f2, roughness: 0.85, emissive: 0x9a9a98, emissiveIntensity: 0.35 }),
     caramel: m({ color: 0xa8641e, roughness: 0.25, emissive: 0x3a1e06, emissiveIntensity: 0.4 }),
@@ -204,6 +205,7 @@ function artMat(): THREE.MeshStandardMaterial {
 
 export function disposeHomeMats(m: HomeMats) {
   m.art.map?.dispose();
+  m.leaf.map?.dispose();
   m.underhalo.map?.dispose();
   m.underwash.map?.dispose();
   for (const v of Object.values(m)) v.dispose();
@@ -230,6 +232,16 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
   const doors = (y0: number, y1: number, wide: number, z = fz, gap = 0.013) => {
     const n = Math.max(1, Math.round(L / wide));
     for (let i = 0; i < n; i++) b(M.door, L / n - gap, y1 - y0 - gap * 0.6, 0.012, -L / 2 + (L / n) * (i + 0.5), (y0 + y1) / 2, z - 0.004);
+  };
+  /** Plants, built in metres round the model's middle and turned to face the room. */
+  const plants = (squash: number, fill: (f: Foliage) => void) => {
+    const f = new Foliage(squash);
+    fill(f);
+    const o = f.mesh(M.leaf);
+    made.push(o.geometry);
+    o.rotation.y = Math.PI;
+    g.add(o);
+    return o;
   };
   switch (k) {
     case "counter": {
@@ -552,25 +564,54 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "greenhouse": {
-      // The plant cabinet (#1352; its own page draws it in full, plantScene.ts): a black wire cabinet on wheels, two
-      // pots up under the grow light, the fig alone at the bottom, the humidifier at its back.
-      const h = Math.max(H, 0.6), shelf = h * 0.24, up = h * 0.62;
+      // The plant cabinet (#1352; its own page draws it in full, plantScene.ts, and this is the same cabinet): black wire
+      // shelves on wheels under a grow light, open enough to see in from above; the pothos hanging top left with the clip
+      // fan over it, the philodendron top right, the fig alone at the bottom with the humidifier behind it.
+      const h = Math.max(H, 0.6), Y = (m: number) => (m / 1.82) * h, w = L / 2.1, d = D / 2.1;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        c(M.dark, 0.015, 0.03, (sx * L) / 2.1, 0.015, (sz * D) / 2.1);
-        b(M.black, 0.012, h - 0.04, 0.012, (sx * L) / 2.1, 0.04 + (h - 0.04) / 2, (sz * D) / 2.1);
+        c(M.dark, 0.021, 0.014, sx * w, 0.012, sz * d, "x").scale.x /= RISE;
+        c(M.black, 0.009, h - 0.02, sx * w, 0.02 + (h - 0.02) / 2, sz * d);
       }
-      for (const y of [0.07, shelf, h - 0.01]) b(M.black, L, 0.012, D, 0, y, 0);
-      b(M.white, L - 0.03, 0.005, D - 0.03, 0, shelf + 0.008, 0);
-      b(M.warm, L * 0.8, 0.012, 0.03, 0, h - 0.03, 0);
-      const pot = (mat: THREE.Material, r: number, ph: number, x: number, y: number, z: number) => c(mat, r, ph, x, y + ph / 2, z);
-      for (const sx of [-1, 1]) {
-        pot(M.white, 0.055, 0.05, sx * L * 0.27, up, 0);
-        for (const [x, y, z, r] of [[0, 0.08, 0, 0.075], [sx * 0.06, 0.03, -0.05, 0.045], [sx * 0.075, -0.03, -0.06, 0.036], [sx * 0.07, -0.08, -0.06, 0.026]] as const) G.s(g, M.leaf, r, sx * L * 0.27 + x, up + y, z).scale.y /= RISE;
+      for (const y of [0.13, 0.42, 1.8]) {
+        for (const e of [0, -0.034]) {
+          for (const s of [-1, 1]) b(M.black, w * 2, 0.0035, 0.006, 0, Y(y + e), s * d);
+          for (const s of [-1, 1]) b(M.black, 0.006, 0.0035, d * 2, s * w, Y(y + e), 0);
+        }
+        if (y !== 0.42) for (let i = 1; i < 16; i++) b(M.black, 0.003, 0.002, d * 2, -w + (w * 2 * i) / 16, Y(y), 0);
       }
-      pot(M.dark, 0.085, 0.08, -L * 0.04, shelf + 0.01, -0.02);
-      b(M.wood, 0.012, 0.12, 0.012, -L * 0.04, shelf + 0.14, -0.02);
-      for (const [x, y, z] of [[-0.09, 0.15, -0.04], [0.08, 0.17, 0.02], [-0.02, 0.2, -0.05], [0.03, 0.14, -0.09]] as const) G.s(g, M.leaf, 0.062, -L * 0.04 + x, shelf + y, z).scale.y /= RISE;
-      b(M.dark, 0.11, 0.12, 0.09, -L * 0.32, shelf + 0.07, D * 0.26);
+      b(M.white, L - 0.04, 0.004, D - 0.04, 0, Y(0.424), 0);
+      b(M.black, L * 0.82, Y(0.045), 0.07, 0, Y(1.73), 0.015);
+      b(M.warm, L * 0.78, 0.005, 0.035, 0, Y(1.7), 0.015);
+      const ring = new THREE.TorusGeometry(0.06, 0.006, 6, 24);
+      made.push(ring);
+      const fan = new THREE.Mesh(ring, M.black);
+      fan.position.set(w - 0.085, Y(1.55), 0.07);
+      fan.scale.y = 1 / RISE;
+      g.add(fan);
+      for (const t of [0.4, 1.45, 2.5]) b(M.grey, 0.1, 0.018 / RISE, 0.004, w - 0.085, Y(1.55), 0.07).rotation.z = t;
+      b(M.dark, 0.145, Y(0.385), 0.117, -0.2, Y(0.427 + 0.1925), 0.07);
+      b(M.silver, 0.012, Y(0.2), 0.003, -0.2, Y(0.68), 0.01);
+      c(M.steel, 0.08, 0.008, -0.187, Y(1.193), 0);
+      plants(RISE, (f) => {
+        f.pot([-0.27, 1.16, 0.02], 0.088, 0.15, "clay");
+        for (let i = 0; i < 4; i++) {
+          const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a);
+          f.stem([[x * 0.09, 0.02, z * 0.09], [x * 0.098, 0.14, z * 0.098], [x * 0.05, 0.36, z * 0.05], [0, 0.62, 0]].map(([p, q, r]) => new THREE.Vector3(p! - 0.27, q! + 1.16, r! + 0.02)), 0.0026, "cord", 6);
+        }
+        f.trailing("pothos", [-0.27, 1.16, 0.02], 0.088, 0.15, 22, 0.1, [
+          [[-0.07, 0.14, 0.04], [-0.12, 0.13, 0.08], [-0.14, 0.02, 0.1], [-0.125, -0.12, 0.1], [-0.15, -0.26, 0.09]],
+          [[0.05, 0.14, 0.06], [0.09, 0.15, 0.1], [0.105, 0.05, 0.12], [0.085, -0.08, 0.12]],
+          [[0.02, 0.15, 0], [0.03, 0.27, 0.03], [0.1, 0.37, 0.03], [0.21, 0.4, 0.02], [0.3, 0.36, 0.03]],
+        ]);
+        f.pot([0.27, 1.2, 0], 0.094, 0.14, "pale");
+        f.trailing("philodendron", [0.27, 1.2, 0], 0.094, 0.14, 26, 0.106, [
+          [[0.06, 0.13, 0.06], [0.1, 0.13, 0.1], [0.115, 0.03, 0.12], [0.095, -0.09, 0.12], [0.11, -0.2, 0.11], [0.1, -0.27, 0.11]],
+          [[-0.06, 0.13, 0.07], [-0.1, 0.12, 0.12], [-0.105, 0.02, 0.13], [-0.085, -0.1, 0.13]],
+          [[0, 0.15, 0.02], [-0.03, 0.29, 0.02], [-0.1, 0.37, 0.05], [-0.17, 0.33, 0.07]],
+        ]);
+        f.pot([-0.02, 0.427, 0.03], 0.142, 0.235, "coal");
+        f.fig([-0.02, 0.427, 0.03]);
+      });
       return g;
     }
     case "bowls": {
@@ -679,7 +720,7 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
         for (const [j, x] of spots.entries()) c(j === 1 ? M.black : M.white, 0.024, 0.055, x, y + 0.036, -0.005);
       }
       c(M.white, 0.03, 0.05, L / 2 - 0.04, shelves[0]![0] + 0.033, 0);
-      G.s(g, M.leaf, 0.045, L / 2 - 0.04, shelves[0]![0] + 0.09, 0);
+      plants(1, (f) => f.tuft([0, 0, 0], 0.11)).position.set(L / 2 - 0.04, shelves[0]![0] + 0.055, 0);
       return g;
     }
     case "coffeekit": {
@@ -785,24 +826,54 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "printer": {
-      // A 3D printer (#1044): a dark cube with a glass front, a lit build plate and a spool on top.
-      const s = Math.min(L, D);
-      b(M.black, s, H, s, 0, lift + H / 2, 0);
-      b(M.glass, s * 0.86, H * 0.78, 0.006, 0, lift + H * 0.47, -s / 2 - 0.004);
-      b(M.warm, s * 0.7, 0.01, s * 0.7, 0, lift + H * 0.18, 0);
-      c(M.white, s * 0.22, 0.05, 0, lift + H + 0.03, 0.04, "x");
+      // The 3D printer (#1044): his Bambu Lab P2S at its real size, an open-fronted grey shell with the bed, the gantry
+      // and the head behind its glass door, a small screen on its front corner, and the AMS on top with its four spools
+      // under a clear drum lid.
+      const u = (mm: number) => (mm / 25.4) * (RISE / 100), w = u(392), d = u(406), h = u(478), t = u(26), y = lift, a = u(372), ad = u(280);
+      for (const s of [-1, 1]) b(M.door, t, h, d, s * (w / 2 - t / 2), y + h / 2, 0);
+      b(M.door, w, u(34), d, 0, y + u(17), 0);
+      b(M.door, w, u(66), d, 0, y + h - u(33), 0);
+      b(M.dark, w - t, h - u(80), 0.008, 0, y + h / 2, d / 2 - 0.008);
+      b(M.warm, w * 0.62, 0.004, 0.006, 0, y + h - u(72), -d / 2 + 0.03);
+      b(M.caramel, u(262), u(10), u(262), 0, y + u(170), 0);
+      for (const x of [-1, 1]) c(M.steel, u(5), h - u(110), x * u(140), y + h / 2 - u(16), u(120));
+      c(M.steel, u(5), w - t * 2, 0, y + u(345), 0, "x");
+      b(M.grey, u(76), u(92), u(66), -u(40), y + u(340), -u(32));
+      c(M.green, u(30), u(46), u(18), y + u(198), -u(20));
+      b(M.glass, w - t * 1.4, h - u(98), 0.003, 0, y + h / 2 - u(16), -d / 2 + 0.004);
+      b(M.steel, u(10), u(60), u(14), -w / 2 + t * 1.2, y + h * 0.52, -d / 2 - 0.004);
+      b(M.dark, u(125), u(77), u(11), w / 2 - u(68), y + h + u(14), -d / 2 - 0.004).rotation.x = 0.2;
+      b(M.screen, u(114), u(66), 0.002, w / 2 - u(68), y + h + u(14), -d / 2 - 0.01).rotation.x = 0.2;
+      const up = y + h + u(8);
+      b(M.dark, a, u(34), ad, 0, up + u(17), u(24));
+      for (const s of [-1, 1]) b(M.dark, a, u(100), u(10), 0, up + u(50), u(24) + s * (ad / 2 - u(5)));
+      for (const s of [-1, 1]) {
+        b(M.dark, u(14), u(112), ad, s * (a / 2 - u(7)), up + u(56), u(24));
+        c(M.dark, ad * 0.42, u(14), s * (a / 2 - u(7)), up + u(112), u(24), "x");
+      }
+      for (const [i, m] of [M.white, M.grey, M.caramel, M.vanilla].entries()) {
+        const x = u(-128 + i * 85.5);
+        c(m, u(80), u(50), x, up + u(122), u(24), "x");
+        for (const s of [-1, 1]) c(M.silver, u(96), u(5), x + s * u(29), up + u(122), u(24), "x");
+      }
+      const lid = new THREE.CylinderGeometry(ad * 0.425, ad * 0.425, a - u(28), 24, 1, true, 0, Math.PI);
+      made.push(lid);
+      const cover = new THREE.Mesh(lid, M.glass);
+      cover.rotation.z = Math.PI / 2;
+      cover.position.set(0, up + u(112), u(24));
+      g.add(cover);
       return g;
     }
     case "potplant": {
       // The office pair (#1352) on the desk by the printer: a snake plant's upright blades and a ZZ's arching stems.
-      const r = Math.min(L, D) * 0.27, x = Math.min(L, D) * 0.34;
-      c(M.steel, r, H * 0.42, x, lift + H * 0.21, 0);
-      for (let i = 0; i < 6; i++) {
-        const blade = b(M.leaf, 0.018, H * (0.95 + (i % 3) * 0.25), 0.006, x + Math.cos(i * 1.05) * r * 0.5, lift + H * 0.85, Math.sin(i * 1.05) * r * 0.5);
-        blade.rotation.set(0, i, Math.cos(i * 1.05) * -0.14);
-      }
-      c(M.dark, r * 1.1, H * 0.42, -x, lift + H * 0.21, 0);
-      for (let i = 0; i < 5; i++) for (const t of [0.35, 0.7, 1]) G.s(g, M.leaf, r * 0.36, -x + Math.cos(i * 1.26) * r * 1.2 * t, lift + H * (0.5 + 0.62 * t), Math.sin(i * 1.26) * r * 1.2 * t);
+      // In their own pots, as big as the desk has room for.
+      const x = 0.1;
+      plants(1, (f) => {
+        f.pot([-x, 0, 0], 0.076, 0.125, "navy", 0.93);
+        f.snake([-x, 0, 0], 0.83);
+        f.pot([x, 0, 0], 0.081, 0.119, "coal", 0.9);
+        f.zz([x, 0, 0], 0.72);
+      }).position.y = lift;
       return g;
     }
     case "accent": {

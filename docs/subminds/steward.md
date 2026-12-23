@@ -200,6 +200,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
 
+**Real plants and cloth in the 3D house:** `leafKit.ts` builds his five plants as one geometry in one material (a small
+painted sheet, no canvas, so Safari can't speckle it), placed in metres as `plantScene.ts` has them. When a plant or the
+cabinet changes there, change it here too. `bedding.ts` is the duvet and pillows. Heights are pressed by `RISE` before the
+normals are made, or the light falls wrong.
+
 ## What runs as a unit thread
 
 Every Haven build or device integration (e.g. "Kitchen: phone layout 3"). Quick device questions stay here.

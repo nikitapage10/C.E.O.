@@ -51,7 +51,12 @@ async function open(page: Page, path = "/haven/kitchen") {
   await page.route(/\/api\/haven\/devices(\?.*)?$/, (r) => r.fulfill({ json: { vendors: {}, devices: [] } }));
   await page.route(/\/api\/haven(\?.*)?$/, (r) => {
     if (r.request().method() === "POST") {
-      const body = r.request().postDataJSON() as { action: string; id: string; done: boolean };
+      const body = r.request().postDataJSON() as { action: string; id: string; done: boolean; text?: string };
+      if (body.action === "list-add") {
+        const added = body.text!.split(/\s*,\s*/);
+        added.forEach((name) => store.items.push({ id: `a${store.items.length}`, name, addedAt: new Date(now).toISOString(), source: "desk", done: false }));
+        return r.fulfill({ json: { ok: true, added, already: [], items: store.items } });
+      }
       if (body.action === "tick") {
         store.ticked.push(store.items.find((i) => i.id === body.id)!.name);
         store.items = store.items.map((i) => (i.id === body.id ? { ...i, done: body.done } : i));
@@ -443,5 +448,35 @@ test.describe("on a phone", () => {
       b.click();
     });
     await expect(at).toHaveAttribute("aria-label", "Step 2");
+  });
+
+  test("in the shop: a ticked thing keeps its place, comes back with a tap, and anything can be added", async ({ page }) => {
+    const store = await open(page, "/haven/kitchen/shopping");
+    const shop = page.getByRole("region", { name: "Shopping" });
+    const rows = () => shop.locator(".it").evaluateAll((all) => all.map((e) => (e.getAttribute("aria-label") ?? "").replace(/^(Got|Put) /, "").replace(/ back$/, "").split(",")[0]!.replace(/ \(.*/, "")));
+    const before = await rows();
+    const kimchi = shop.getByRole("button", { name: /^Got Kimchi/ });
+    await kimchi.scrollIntoViewIfNeeded();
+    const y = (await kimchi.boundingBox())!.y;
+    await kimchi.tap();
+    const back = shop.getByRole("button", { name: "Put Kimchi back" });
+    await expect(back).toBeVisible();
+    expect(Math.abs((await back.boundingBox())!.y - y)).toBeLessThan(4);
+    expect(await rows()).toHaveLength(before.length);
+    await expect.poll(() => store.file.stock?.kimchi).toBe(2);
+    await expect(shop.getByText("1 in the basket")).toBeVisible();
+    await shoot(page, "phone-basket");
+    // The phone drops the page between two aisles.
+    await page.reload();
+    await back.tap();
+    await expect(kimchi).toBeVisible();
+    await expect.poll(() => store.file.stock?.kimchi).toBeLessThan(2);
+
+    await shop.getByRole("textbox", { name: "Add something to the list" }).fill("Paper towels, coffee");
+    await shop.getByRole("button", { name: "Add", exact: true }).tap();
+    await shop.getByRole("button", { name: "Got coffee" }).tap();
+    await shop.getByRole("button", { name: "Put coffee back" }).tap();
+    await expect.poll(() => store.items.find((i) => i.name === "coffee")?.done).toBe(false);
+    await expect(shop.getByRole("textbox", { name: "Add something to the list" })).toHaveValue("");
   });
 });

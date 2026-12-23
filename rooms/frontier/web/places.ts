@@ -242,7 +242,7 @@ export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; e
   for (const q of out.filter((o) => ROAD.test(o.n))) if (out.some((o) => o.d === q.d && !ROAD.test(o.n) && o.guess?.place.id === q.guess?.place.id)) out.splice(out.indexOf(q), 1);
   // An appointment found in his email, until it has passed or his calendar has it at that place.
   for (const p of x.places)
-    if (p.when && p.when.d >= x.today && !out.some((q) => q.guess?.place.id === p.id && q.d === p.when!.d)) out.push({ key: `w:${p.id}`, kind: "charter", n: p.when.n, d: p.when.d, ...(p.when.a !== undefined && { a: p.when.a }), guess: { place: p, sure: !p.from } });
+    if (p.when && p.when.d >= x.today && !out.some((q) => q.guess?.place.id === p.id && q.d === p.when!.d)) out.push({ key: `w:${p.id}`, kind: "charter", n: p.when.n, d: p.when.d, ...(p.when.a !== undefined && { a: p.when.a, ...(x.zone && hourThere(p.when.d, p.when.a, x.zone(p.lat, p.lng)).there && { there: true }) }), guess: { place: p, sure: !p.from } });
   out.sort((a, b) => a.d!.localeCompare(b.d!) || (a.a ?? 0) - (b.a ?? 0));
   for (const t of x.todos) {
     const key = `t:${t.id}`;

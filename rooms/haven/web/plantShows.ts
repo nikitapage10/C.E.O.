@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { V, clamp, lerp } from "./plantLeaves.ts";
+import { V, clamp, lerp } from "@ceo/engine/web/home/leaves.ts";
 import type { Props, Toy } from "./plantProps.ts";
 import { smooth } from "./plantProps.ts";
 import { DARK, bolts, eyes, fireworks, flame, flood, shock, shower, sparkle, type Sky, type SparkOptions } from "./plantSpectacle.ts";

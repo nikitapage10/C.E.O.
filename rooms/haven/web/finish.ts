@@ -241,13 +241,18 @@ const appleBrowser = () => typeof navigator !== "undefined" && /Apple/.test(navi
 export const SHEETS: Record<string, () => HTMLCanvasElement> = {
   grain: () => grain(),
   marble: () => marble(),
+  cloth: () => cloth(),
   ...Object.fromEntries((["wood", "tile", "rubber", "stone", "carpet"] as const).map((f) => [f, () => floorSheet(f, PX.plain)])),
 };
+/** The city's sheets, which surroundings.ts draws: their files are fetched with the rest. */
+export const CITY_SHEETS = ["asphalt", "walk", "roof", "brick", "panel"] as const;
+/** A sheet as it comes on this browser: its picture file where one was fetched, else drawn now. */
+export const sheetOf = (name: string, draw: () => HTMLCanvasElement): HTMLCanvasElement | HTMLImageElement => files.get(name) ?? draw();
 /** Wait for this before building the house: on Safari it fetches the sheets (one that fails is drawn instead). */
 export async function finishReady(apple = appleBrowser()): Promise<void> {
   if (!apple) return;
   await Promise.all(
-    Object.keys(SHEETS).map(async (name) => {
+    [...Object.keys(SHEETS), ...CITY_SHEETS].map(async (name) => {
       if (files.has(name)) return;
       const img = new Image();
       img.src = `/desk/haven-${name}.webp`;
@@ -394,7 +399,7 @@ export interface Surfaces {
 
 /** The surfaces the house's own materials wear. `plain`: no relief (a phone, where it is too fine to see and costs a frame). */
 export function surfaces(plain = false): Surfaces {
-  const w = tiling(files.get("grain") ?? grain(), 1.4, 0.35, true, plain), s = tiling(files.get("marble") ?? marble(), 1.3, 1.3, true, plain), k = tiling(cloth(), 0.17, 0.17, false, plain);
+  const w = tiling(sheetOf("grain", grain), 1.4, 0.35, true, plain), s = tiling(sheetOf("marble", marble), 1.3, 1.3, true, plain), k = tiling(sheetOf("cloth", cloth), 0.17, 0.17, false, plain);
   return {
     wood: (m) => {
       m.map = w;

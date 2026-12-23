@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { softDisc } from "./finish.ts";
+import { type CITY_SHEETS, sheetOf, softDisc } from "./finish.ts";
 
 /**
  * What stands round the home (#1007, #1020, #1035, #1040). Nikita, 2026-11-10: the grey all round the apartment was
@@ -565,7 +565,7 @@ export function makeSurroundings(o: { home: Box2; keep: readonly Box2[]; east?: 
   add(box, baked(), solid);
   const texs: THREE.Texture[] = [];
   for (const k of Object.keys(skins) as Skin[]) {
-    const tex = new THREE.CanvasTexture(pattern(k));
+    const tex = new THREE.CanvasTexture(sheetOf(k, () => pattern(k)) as HTMLCanvasElement);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -588,7 +588,7 @@ export function makeSurroundings(o: { home: Box2; keep: readonly Box2[]; east?: 
     const geo = vquads(fac[k]);
     if (!geo) continue;
     geos.push(geo);
-    const tex = new THREE.CanvasTexture(facadeTexture(k));
+    const tex = new THREE.CanvasTexture(sheetOf(k, () => facadeTexture(k)) as HTMLCanvasElement);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -891,3 +891,12 @@ function pattern(k: Skin): HTMLCanvasElement {
   }
   return cv;
 }
+
+/** The city's sheets by name, for the picture files Safari takes instead (finish.ts, scripts/haven-surfaces.mjs). */
+export const CITY: Record<(typeof CITY_SHEETS)[number], () => HTMLCanvasElement> = {
+  asphalt: () => pattern("asphalt"),
+  walk: () => pattern("walk"),
+  roof: () => pattern("roof"),
+  brick: () => facadeTexture("brick"),
+  panel: () => facadeTexture("panel"),
+};

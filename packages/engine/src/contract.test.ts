@@ -48,7 +48,7 @@ function check(name: string, fn: () => void) {
   else it.todo(name);
 }
 
-const EXPECTED = ["today", "relay", "foundry", "boiler", "archive", "spire", "exchange", "green", "workshop", "studio", "annex", "haven"];
+const EXPECTED = ["home", "today", "relay", "foundry", "boiler", "archive", "spire", "exchange", "green", "workshop", "studio", "annex", "haven"];
 /** Leads of the pages with no Lattice room: Skippy for Today, and the Desk-only rooms' own subminds (the Annex's Stagehand, #618). */
 const DESK_LEADS = [KERNEL_LEAD, ...DESK_SUBMINDS.map((s) => s.id)];
 const roomDirs = readdirSync(REPO_ROOT + "rooms", { withFileTypes: true })
@@ -115,8 +115,8 @@ describe("the room manifests", () => {
     expect(new Set(KEY_ORDER).size, "each page once").toBe(manifests.length);
   });
 
-  it("each page past Today loads from its manifest's `page` (the Desk's bar and loaders read the manifests, step 3)", () => {
-    for (const m of manifests) expect(typeof m.page, m.id).toBe(m.id === "today" ? "undefined" : "function");
+  it("each page past Home loads from its manifest's `page` (the Desk's bar and loaders read the manifests, step 3)", () => {
+    for (const m of manifests) expect(typeof m.page, m.id).toBe(m.id === "home" ? "undefined" : "function");
   });
 
   it("a room's sub-menu sits under its own address: the first section at the room's path, the rest one level under it", () => {
@@ -129,8 +129,8 @@ describe("the room manifests", () => {
     }
   });
 
-  it("each room past Today, the Foundry and Relay is one of the Desk's room tabs (ROOM_TABS)", () => {
-    const tabs = manifests.filter((m) => !["today", "foundry", "relay"].includes(m.id)).map((m) => m.id);
+  it("each room past Home, Today, the Foundry and Relay is one of the Desk's room tabs (ROOM_TABS)", () => {
+    const tabs = manifests.filter((m) => !["home", "today", "foundry", "relay"].includes(m.id)).map((m) => m.id);
     expect(tabs.sort()).toEqual([...ROOM_ROUTES].sort());
   });
 

@@ -115,7 +115,7 @@ export const HISTORY_TURNS = 8;
 export const KEEP_TURNS = 40;
 
 export const PAGES: Record<Page, string> = {
-  today: "/",
+  today: "/senate",
   relay: "/relay",
   foundry: "/foundry",
   boiler: "/boiler",

@@ -36,6 +36,19 @@ export function arc(cx: number, cy: number, r: number, a0 = -Math.PI / 2, a1 = a
 const H = { t: [24, 7], ur: [38.72, 15.5], lr: [38.72, 32.5], b: [24, 41], ll: [9.28, 32.5], ul: [9.28, 15.5], c: [24, 24] } as const satisfies Record<string, Pt>;
 
 export const ROOM_SIGILS: Record<string, RoomSigil> = {
+  // Home (#1360): the day's sun over its horizon, and the tide under it.
+  home: {
+    strokes: [
+      arc(24, 24, 10, Math.PI, Math.PI * 2, 20),
+      [[6, 24], [42, 24]],
+      [[24, 9], [24, 5]],
+      [[11, 13], [8, 10]],
+      [[37, 13], [40, 10]],
+      [[9, 31], [16, 29], [24, 32], [32, 29], [39, 31]],
+      [[14, 39], [19, 37], [24, 39], [29, 37], [34, 39]],
+    ],
+    nodes: [[24, 5]],
+  },
   // The Senate (#784): a domed hall on its columns, where Skippy chairs the Council.
   today: {
     strokes: [

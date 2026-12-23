@@ -81,7 +81,7 @@ thing in the room, loyal underneath. Each bends it its own way.
 Skippy himself, in "Skippy, the Magnificent", keeps his own voice (see his lore): theatrical, grand schemes, "bask
 in the awesomeness".
 
-The same personalities show in the Senate, the Desk's first page (called Today until #775), where the Council sits in
+The same personalities show in the Senate, the Desk's second page since #1360 (called Today until #775), where the Council sits in
 3D: each Skippy's idle, gestures, faces, blink rate and reactions to whoever is speaking come from one table,
 `apps/desk/src/rotunda/senators.ts`, played by `senateActor.ts`. Tune a submind's manner there, beside its voice
 here.

@@ -25,6 +25,8 @@ import { Pictures, type AddPicture } from "./HousePicture.tsx";
 import { ViewBar } from "./ViewBar.tsx";
 import { moodOf, useClimateQueue } from "./climateQueue.ts";
 import type { House } from "./house.ts";
+// The page is built on the flow kit's classes (fl-page, fl-stage, fl-eyb), so it loads them itself.
+import "@ceo/engine/sigils/flow.css";
 import "@fontsource/cormorant-garamond/500.css";
 import "@fontsource/cormorant-garamond/500-italic.css";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";

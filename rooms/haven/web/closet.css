@@ -137,6 +137,64 @@
 [data-room="haven"] .cl .cl-go[aria-pressed="true"] {
   color: #111;
 }
+[data-room="haven"] .cl .cl-find {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: auto;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #cfcfcf;
+  border-radius: 0;
+  background: none;
+  font-size: 17px;
+  appearance: none;
+}
+[data-room="haven"] .cl-find:focus {
+  border-color: #111;
+  outline: 0 !important;
+}
+[data-room="haven"] .cl-found {
+  flex: 1 1 100%;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+[data-room="haven"] .cl-found button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #ececec;
+  background: none;
+  font-size: 17px;
+  text-align: left;
+}
+[data-room="haven"] .cl-found img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+[data-room="haven"] .cl-day {
+  align-self: start;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #111 !important;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+[data-room="haven"] .cw-day .is-quiet {
+  margin-left: 22px;
+}
 [data-room="haven"] .cl-kinds {
   display: flex;
   flex-wrap: wrap;

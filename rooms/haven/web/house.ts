@@ -1085,7 +1085,7 @@ export class House {
       // A bed's head is where its nightstands are, whichever wall is nearer.
       const head = it.k === "bed" ? headOf(it, this.plan.items) : null;
       if (head !== null) [rot, along, into] = Math.abs(Math.sin(head)) > 0.5 ? [head, it.h, it.w] : [head, it.w, it.h];
-      const m = seat ? seatModel(G, M, S, it.k, along / U, into / U, st.height / U) : homeModel(G, M, it.k, along / U, into / U, st.height / U, st.lift / U);
+      const m = seat ? seatModel(G, M, S, it.k, along / U, into / U, st.height / U, st.lift / U) : homeModel(G, M, it.k, along / U, into / U, st.height / U, st.lift / U);
       if (!m) continue;
       m.position.set(this.wx((x0 + x1) / 2), 0, this.wz((y0 + y1) / 2));
       if (KEEP_SHAPE.has(it.k)) {

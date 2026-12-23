@@ -17,6 +17,10 @@ import { claudeReport, type OutsideKept } from "./outside.js";
 
 export const WEEK_PATH = "desk/usage/claude-week.json";
 export const WEEK_MS = 7 * 86_400_000;
+/** How many readings are kept: about two months of one a day. */
+const LOG_MAX = 60;
+/** Readings closer together than this aren't both written down. */
+const LOG_EVERY = 3_600_000;
 /** The least change in percent worth learning a rate from: under it, rounding is most of the number. */
 const LEARN_PCT = 5;
 
@@ -31,6 +35,15 @@ export interface WeekKept {
   perPct: number | null;
   /** Read by the Claude app on his PC; absent when he typed it. */
   from?: "pc";
+  /** The readings before and including this one, oldest first, for the week's line and to learn a rate from. */
+  log?: WeekReading[];
+}
+
+export interface WeekReading {
+  at: number;
+  used: number;
+  resetsAt: number;
+  total: number;
 }
 
 /** A reading of Claude's own number, and when it was taken (ms). */
@@ -51,6 +64,8 @@ export interface ClaudeWeek {
   resetsAt: number | null;
   /** The threads' value this week (the last seven days when no reset is known). */
   usd: number;
+  /** This week's readings, oldest first: when, and the percent used. */
+  readings: { at: number; used: number }[];
 }
 
 type Claude = OutsideKept["claude"];
@@ -87,27 +102,34 @@ function since(claude: Claude, start: number, now: number): { usd: number; whole
   return { usd: r?.usd ?? 0, whole: !!r && !r.undated };
 }
 
-/** What he typed, with the rate it teaches: against his last entry in the same week, else against the week so far. */
+const entry = ({ at, used, resetsAt, total }: WeekReading): WeekReading => ({ at, used, resetsAt, total });
+const sameWeek = (a: number, b: number) => Math.abs(a - b) < 86_400_000;
+const logOf = (kept: WeekKept | null): WeekReading[] => kept?.log ?? (kept ? [entry(kept)] : []);
+
+/** A reading, with the rate it teaches: against the first one in the same week, else against the week so far. */
 export function nextWeek(cur: WeekKept | null, said: { used: number; resetsAt: number }, claude: Claude, now: number): WeekKept {
   const total = totalOf(claude);
   let perPct = cur?.perPct ?? null;
-  const more = cur && Math.abs(cur.resetsAt - said.resetsAt) < 86_400_000 ? { pct: said.used - cur.used, usd: total - cur.total } : null;
+  const log = logOf(cur);
+  const first = log.find((l) => sameWeek(l.resetsAt, said.resetsAt));
+  const more = first ? { pct: said.used - first.used, usd: total - first.total } : null;
   const week = since(claude, said.resetsAt - WEEK_MS, now);
   if (more && more.pct >= LEARN_PCT && more.usd > 0) perPct = more.usd / more.pct;
   else if (said.used >= LEARN_PCT && week.whole && week.usd > 0) perPct = week.usd / said.used;
-  return { at: now, ...said, total, perPct };
+  const next = { at: now, ...said, total };
+  return { ...next, perPct, log: [...log, next].slice(-LOG_MAX) };
 }
 
 /**
- * What is known of the week: the PC's reading when it is newer than what is kept, else what is kept. A reading is written
- * down only once it has moved enough to learn a rate from, so most reads of the tab write nothing.
+ * What is known of the week: the PC's reading when it is newer than what is kept, else what is kept. Each daily reading is
+ * written down once, so most reads of the tab write nothing.
  */
 export async function readWeek(blob: BlobBackend, claude: Claude, now: number): Promise<WeekKept | null> {
   const [kept, status] = await Promise.all([readJson<WeekKept | null>(blob, WEEK_PATH, null), readJson<unknown>(blob, PC_STATUS_PATH, null).catch(() => null)]);
   const pc = readPcWeek(status, now);
   if (!pc || (kept && kept.at >= pc.at)) return kept;
-  const next = (cur: WeekKept | null): WeekKept => ({ ...nextWeek(cur, { used: pc.used, resetsAt: pc.resetsAt }, claude, now), at: pc.at, from: "pc" });
-  if (!kept || kept.from !== "pc" || Math.abs(kept.resetsAt - pc.resetsAt) >= 86_400_000 || Math.abs(pc.used - kept.used) >= LEARN_PCT) {
+  const next = (cur: WeekKept | null): WeekKept => ({ ...nextWeek(cur, { used: pc.used, resetsAt: pc.resetsAt }, claude, pc.at), from: "pc" });
+  if (!kept || kept.from !== "pc" || pc.at - kept.at >= LOG_EVERY) {
     await updateJson<WeekKept | null, null>(blob, WEEK_PATH, null, (cur) => ({ next: cur && cur.at >= pc.at ? null : next(cur), result: null })).catch(() => null);
   }
   return next(kept);
@@ -118,11 +140,12 @@ export function saveWeek(blob: BlobBackend, said: { used: number; resetsAt: numb
 }
 
 export function claudeWeek(kept: WeekKept | null, claude: Claude, now: number): ClaudeWeek | null {
-  if (!kept) return claude ? { state: "ask", left: null, saidAt: null, from: null, resetsAt: null, usd: since(claude, now - WEEK_MS + 86_400_000, now).usd } : null;
+  if (!kept) return claude ? { state: "ask", left: null, saidAt: null, from: null, resetsAt: null, usd: since(claude, now - WEEK_MS + 86_400_000, now).usd, readings: [] } : null;
   const weeksOn = now < kept.resetsAt ? 0 : Math.floor((now - kept.resetsAt) / WEEK_MS) + 1;
   const resetsAt = kept.resetsAt + weeksOn * WEEK_MS;
   const usd = since(claude, resetsAt - WEEK_MS, now).usd;
-  const base = { saidAt: kept.at, from: kept.from ?? ("you" as const), resetsAt, usd };
+  const readings = logOf(kept).filter((l) => sameWeek(l.resetsAt, resetsAt)).map(({ at, used }) => ({ at, used }));
+  const base = { saidAt: kept.at, from: kept.from ?? ("you" as const), resetsAt, usd, readings };
   const left = (used: number) => Math.round(Math.min(100, Math.max(0, 100 - used)));
   if (weeksOn) return kept.perPct ? { state: "estimate", left: left(usd / kept.perPct), ...base } : { state: "ask", left: null, ...base };
   // Claude's own number stands as it was read: it counts more than the threads do.

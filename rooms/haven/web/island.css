@@ -40,6 +40,26 @@
 .isl[data-gl="on"] .isl-gl {
   opacity: 1;
 }
+/* How far a piece has been moved, riding over it. */
+.isl-far {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgb(9 11 16 / 0.86);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.isl-far[data-on="1"] {
+  opacity: 1;
+}
 .isl-head {
   position: absolute;
   inset: 0 0 auto;
@@ -105,7 +125,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .isl-gl {
+  .isl-gl,
+  .isl-far {
     transition: none;
   }
 }

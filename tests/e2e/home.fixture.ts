@@ -16,8 +16,8 @@ export interface HomeStub {
   saved: Record<string, unknown>;
 }
 
-export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Date; empty?: boolean; google?: boolean } = {}): Promise<HomeStub> {
-  const { signedIn = true, now = new Date(2026, 9, 14, 13, 20), empty = false, google = true } = opts;
+export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Date; empty?: boolean; google?: boolean; rough?: boolean } = {}): Promise<HomeStub> {
+  const { signedIn = true, now = new Date(2026, 9, 14, 13, 20), empty = false, google = true, rough = false } = opts;
   const at = now.getTime(), iso = (d: Date) => d.toISOString();
   const day = (n: number) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12));
   const time = (n: number, h: number) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, Math.floor(h), (h % 1) * 60));
@@ -28,7 +28,20 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
     todos.push({ id: `todo-${id}`, text, at: iso(new Date(at - 86_400_000)), updated: iso(new Date(at - 86_400_000)), ...(due && { due }) });
     put(`task:todo-${id}`, more);
   };
-  if (!empty) {
+  // How a day looks when most of it was spoken: long, badly heard, more than fits, and no goals or habits yet.
+  if (rough) {
+    const said = [
+      "Stupid can you move the pasta with mushrooms for instead",
+      "Send me two or three different ideas one when I press the start button it still doesn't go I'm sorry when I opened up the page so it doesn't go straight to the first step even though it says ready and then also the picture on the left is cut off at the bottom and I'd like that to be fixed before the weekend",
+      "Hey Skippy can you please remind me to call the landlord about the thing with the window in the back room",
+      "Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft",
+      "Pay the parking",
+      "laundry",
+      "Look up whether the museum is open on Monday, and if not then Tuesday, and what the tickets cost for four people",
+    ];
+    said.forEach((t, i) => todo(`rough${i}`, t, {}, i === 4 ? time(0, 15.25) : undefined));
+  }
+  if (!empty && !rough) {
     todo("renew1", "Renew the library card", { a: "home", m: 20, p: 1, st: [["Find the old card", 1], ["Fill in the form", 0]] }, time(1, 9));
     todo("vet001", "Call the vet", { a: "home", m: 10, p: 1, w: "now" });
     todo("photos", "Send the photos", { a: "people", m: 15, w: "eve" });
@@ -57,7 +70,14 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
     put("event:class001", { n: "Pottery class", c: "mind", d: day(-6), a: 18.5, b: 20, weekly: 1 });
     put("ui:home", { pins: ["g:goalrun1"] });
   }
-  const events = google && !empty
+  const events = google && rough
+    ? [
+        { id: "ra", title: "To-dos: laundry, new lamp, pack for the lake and find the good headlamp", start: time(0, 15), end: time(0, 16), allDay: false },
+        { id: "rb", title: "Drive to Pick up Alex from the airport, terminal two, arrivals", start: time(1, 15.75), end: time(1, 16.5), allDay: false },
+        { id: "rc", title: "Pick up Alex from the airport, terminal two, arrivals", start: time(1, 16.5), end: time(1, 17), allDay: false, where: "Lakeside International Airport, Terminal 2, Arrivals level" },
+        { id: "rd", title: "Lake week with everyone", start: day(2), end: day(6), allDay: true },
+      ]
+    : google && !empty
     ? [
         { id: "a", title: "", start: time(0, 9), end: time(0, 11.5), allDay: false },
         { id: "b", title: "", start: time(0, 14), end: time(0, 15), allDay: false },

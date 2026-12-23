@@ -163,7 +163,7 @@ export const useGoogleCalendar = create<{ state: GoogleState; evs: Ev[]; bars: B
   read: async () => {
     if (useDeskAuth.getState().auth.status !== "in") return set({ state: "off", evs: [], bars: [] });
     try {
-      const res = await fetch("/api/haven/calendar?days=62", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      const res = await fetch("/api/haven/calendar?days=62&back=1", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
       if (res.status === 401) return useDeskAuth.getState().lost();
       const got: unknown = (res.headers.get("content-type") ?? "").includes("json") ? await res.json().catch(() => null) : null;
       if (res.ok && got) return set({ state: "live", ...readGoogle(got) });
@@ -180,17 +180,23 @@ export function useCalendarSync() {
   const auth = useDeskAuth((s) => s.auth.status);
   useEffect(() => {
     if (auth === "checking") return;
-    let at = 0;
+    let at = 0, tries = 0, again = 0;
     const read = () => {
       if (document.visibilityState !== "visible" || Date.now() - at < 180_000) return;
       at = Date.now();
-      void useGoogleCalendar.getState().read();
+      // A phone just picked up often has no signal for a second: a first try that fails gets another soon.
+      void useGoogleCalendar.getState().read().then(() => {
+        if (useGoogleCalendar.getState().state !== "failed" || tries++ >= 3) return;
+        at = 0;
+        again = window.setTimeout(read, 4000 * tries);
+      });
     };
     read();
     const id = window.setInterval(read, 300_000);
     document.addEventListener("visibilitychange", read);
     return () => {
       window.clearInterval(id);
+      window.clearTimeout(again);
       document.removeEventListener("visibilitychange", read);
     };
   }, [auth]);

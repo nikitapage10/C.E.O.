@@ -26,7 +26,7 @@ import { deviceModel, disposeHomeMats, DOCKED_AT, HOME_MODELS, homeMats, homeMod
 import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel, type SeatMats } from "./seatKit.ts";
 import type { HouseCat } from "./myshkaHouse.ts";
 import { islandRig, type IslandRig } from "./islandKit.ts";
-import { clearOfRig, fourStools, rigSpot } from "./islandPlan.ts";
+import { clearOfRig, realIsland, rigSpot } from "./islandPlan.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { isLite } from "@ceo/engine/web/lite.ts";
@@ -471,7 +471,7 @@ export class House {
     // The Gym drawn filled out (#718): whatever of the kit the plan doesn't place, placed in its free floor.
     // Drawn beyond the home (#729), at the top of the default view, not in front of it.
     // The main rooms dressed from their own walls (#747, furnish.ts), before the Gym is moved out back.
-    this.plan = withPackageRoom(withGym(gymBeyond(clearOfRig(fourStools(furnish(plan)), wallsOf))));
+    this.plan = withPackageRoom(withGym(gymBeyond(clearOfRig(realIsland(furnish(plan), wallsOf), wallsOf))));
     const main = plan.rooms.find((r) => !r.detached), drawn = main && this.plan.rooms.find((r) => r.id === main.id);
     if (main && drawn) this.shift = [main.parts[0]![0] - drawn.parts[0]![0], main.parts[0]![1] - drawn.parts[0]![1]];
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;

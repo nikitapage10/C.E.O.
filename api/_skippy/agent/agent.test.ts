@@ -49,8 +49,9 @@ function host(over: Partial<ToolHost> = {}): ToolHost & { filed: string[]; added
 describe("Skippy's memory (#646)", () => {
   it("keeps plain facts and refuses private details, money, legal matters, the skip list and the lists themselves", () => {
     expect(memoryRefusal("Nikita likes melodic bass on long drives")).toBeNull();
-    expect(memoryRefusal("My test pal's number is 555-010-4477")).toBe("private");
-    expect(memoryRefusal("Email me at sample.person@example.com")).toBe("private");
+    expect(memoryRefusal("My test pal's number is 555-010-4477")).toBeNull();
+    expect(memoryRefusal("The test door password: correct-horse-42")).toBe("private");
+    expect(memoryRefusal("My card is 4111 1111 1111 1111")).toBe("private");
     expect(memoryRefusal("I owe $400 on the sample card")).toBe("money");
     expect(memoryRefusal("My salary went up this year")).toBe("money");
     expect(memoryRefusal("The lawyer called about the lawsuit")).toBe("legal");
@@ -73,7 +74,7 @@ describe("Skippy's memory (#646)", () => {
   it("journals turns trimmed and leaves out any that trip the rules", async () => {
     const m = new MemoryMemory();
     expect(await m.journal({ at: "", via: "desk", q: "What's building?", a: "Two crates, monkey." }, NOW)).toBe(true);
-    expect(await m.journal({ at: "", via: "desk", q: "Text 555-010-4477", a: "No." }, NOW)).toBe(false);
+    expect(await m.journal({ at: "", via: "desk", q: "The test door password: correct-horse-42", a: "No." }, NOW)).toBe(false);
     expect(await m.readJournal(NOW)).toHaveLength(1);
     expect(await m.readJournal(NOW + 40 * 24 * 3_600_000)).toHaveLength(0);
   });

@@ -115,7 +115,7 @@ test("the agent's chips, a call waiting for the tap, the month, and the memory p
             did: ["Added 1 to the Kitchen list"],
             confirm: [{ id: "0123456789abcdef0123", label: "Remember it", summary: "Remember: likes a window seat" }],
             spend: { usd: 12.5, cap: 60, warn: 50 },
-            show: { kind: "list", title: "Kitchen list", rows: [{ label: "Basil", value: "1 bunch" }, { label: "Oat milk", value: "" }] },
+            show: { kind: "list", title: "Kitchen list", rows: [{ label: "Basil", value: "1 bunch" }, { label: "Oat milk", value: "" }], link: { label: "Open the Haven", url: "/haven" } },
           },
         }),
   );
@@ -139,6 +139,7 @@ test("the agent's chips, a call waiting for the tap, the month, and the memory p
   await expect(chat.getByRole("list", { name: "What Skippy looked at and did" })).toContainText("The Green's board");
   await expect(chat.getByText("$12.50")).toBeVisible();
   await expect(chat.getByRole("group", { name: "Kitchen list" }).getByRole("listitem")).toHaveText(["Basil1 bunch", "Oat milk"]);
+  await expect(chat.getByRole("link", { name: "Open the Haven" })).toHaveAttribute("href", "/haven");
   // Nothing runs until the tap; the tap sends only the kept call's id.
   expect(acted).toEqual([]);
   await chat.getByRole("button", { name: "Remember it" }).click();
@@ -150,6 +151,12 @@ test("the agent's chips, a call waiting for the tap, the month, and the memory p
   await chat.getByRole("button", { name: "Forget this" }).click();
   await expect(chat.getByText("Waters the plants on Sundays")).toHaveCount(0);
   expect(posted).toEqual([{ action: "forget", id: "f0123456789ab" }]);
+
+  // The card's link opens a room in place: no reload, so the chat (and a call) carries on.
+  await page.evaluate(() => void ((window as { stayed?: boolean }).stayed = true));
+  await chat.getByRole("link", { name: "Open the Haven" }).click();
+  await expect(page).toHaveURL(/\/haven/);
+  expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true);
   expect(errors).toEqual([]);
 });
 

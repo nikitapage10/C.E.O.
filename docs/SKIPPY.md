@@ -971,3 +971,11 @@ Nikita: "logs from the thing should be used to train the model". The upkeep pass
 three `lessons`: rules for how Skippy should answer, drawn only from moments where he was corrected, had to be asked
 twice or was told how to do it. They are kept as notes of kind "lesson" and change nothing by themselves: the Cortex
 shows them under "Lessons from your conversations", where Keep makes one a rule and Not this drops it.
+
+## Mail and Drive, read only (2026-12-23)
+
+`mail_read` reads the mail Relay already sorted (docs/RELAY-PRIVACY.md, "Skippy reads the sorted mail"). `drive_find`
+and `drive_read` (`api/_haven/google/drive.ts`, grant `drive.readonly`, connected on `/connect`) find his Drive files
+and read a Doc, Sheet, Slides or text file as text. Only GET requests are made. Files whose name says money, legal,
+health or identity papers are hidden and counted, and a file whose text holds amounts or account numbers is refused.
+The Drive API must be enabled once in the Google Cloud project.

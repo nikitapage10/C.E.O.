@@ -256,6 +256,21 @@ describe("POST /api/skippy, with Claude stubbed", () => {
     expect(saysCant("Ten eggs.")).toBe(false);
   });
 
+  it("keeps an answer read from his mail out of every log", async () => {
+    const mail: Ask = async () => ({ answer: { reply: "One waits on you: a sample note about Thursday.", actions: [], room: "relay" }, usage: null, looked: ["Read the mail"] });
+    const log = new MemoryRoomLog();
+    const chats: unknown[] = [];
+    const w = await setup({ ask: mail, log, chats: { add: async (t: unknown[]) => chats.push(...t) } as never });
+    const got = await (await w.post({ message: "anything in my email" })).json();
+    expect(got.reply).toContain("sample note");
+    expect(await log.list("relay", NOW)).toEqual([]);
+    expect(chats).toEqual([]);
+    // The same answer without the mail is kept as usual.
+    const plain: Ask = async () => ({ answer: { reply: "Nothing new.", actions: [], room: "relay" }, usage: null });
+    await (await setup({ ask: plain, log })).post({ message: "how is relay" });
+    expect(await log.list("relay", NOW)).toHaveLength(1);
+  });
+
   // #1207: "yeah, we'll do that on DoorDash", and nothing was in the cart.
   it("never lets a reply claim a DoorDash add or order that no DoorDash tool made this turn", async () => {
     const claim: Ask = async () => ({ answer: { reply: "Yeah, we'll do that on DoorDash.", actions: [] }, usage: { input_tokens: 10, output_tokens: 5 } });

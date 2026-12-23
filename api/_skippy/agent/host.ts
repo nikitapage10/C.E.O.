@@ -31,6 +31,27 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
     },
     memory: blob ? new BlobMemory(blob, skipTerms) : null,
     notes: blob ? new SkippyNotes(blob, skipTerms) : null,
+    mail: blob
+      ? async (which) => {
+          const [{ pickEmailStore }, { storedMailSkipped }] = await Promise.all([import("../../_email/store.js"), import("../../_email/filter.js")]);
+          const store = pickEmailStore(env);
+          if (!store || !(await store.token().catch(() => null))) return { connected: false, items: [] };
+          const { state } = await store.load();
+          const items = state.items
+            // The money and legal filter and the skip list run again here, over what is kept, before Skippy sees a word.
+            .filter((m) => !m.done && !m.skipped && !m.closed && (m.kind === "needs-you" || (which === "all" && m.kind === "fyi")) && !storedMailSkipped(skipTerms, m))
+            .sort((a, b) => b.at - a.at)
+            .slice(0, 12)
+            .map((m) => ({ from: m.from, subject: m.subject, summary: m.summary, action: m.action, needs: m.kind === "needs-you", at: m.at }));
+          return { connected: true, items };
+        }
+      : null,
+    drive: blob
+      ? {
+          find: async (words) => (await import("../../_haven/google/live.js")).driveFor(env).find(words),
+          read: async (id) => (await import("../../_haven/google/live.js")).driveFor(env).read(id),
+        }
+      : null,
     listRemove: blob
       ? async (list, items) => {
           const { listOf } = await import("../../_haven/list.js");

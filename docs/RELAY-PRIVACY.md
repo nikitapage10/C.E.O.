@@ -784,3 +784,12 @@ Run by `npm test`:
 - **`apps/hub/build.mjs`** fails the build if the hub's bundle contains the Anthropic SDK or an API-key header.
 - **`rooms/boiler/data/model.test.ts`** keeps the Desk's copy of THREAT-MODEL.md word for word, and
   **`api/_world/prompt.test.ts`** proves the world step never carries Relay-style messages or contacts.
+
+### Skippy reads the sorted mail (2026-12-23)
+
+Nikita approved it read-only, with nothing financial. The tool `mail_read` (`rooms/relay/tools.ts`) gives Skippy the
+mail Relay already keeps for the Desk's list: sender, subject, Dialtone's summary and next step, at most twelve, open
+ones only. Money and legal mail is never kept, so it is never there; the money and legal filter and the skip list run
+again over the kept list before Skippy sees a word (`api/_skippy/agent/host.ts`). The tool sends, marks and deletes
+nothing. A turn that read the mail is answered and kept nowhere: not the room log, the journal, the chat archive, the
+shared conversation or the notebook (`api/skippy.ts`, the same path as a texting ask).

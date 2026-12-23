@@ -295,8 +295,12 @@
 
 /* The plain connect page (/connect): no figure, no motion. */
 .ls--plain {
-  justify-content: center;
-  gap: 28px;
+  justify-content: safe center;
+  gap: 26px;
+  overflow-y: auto;
+}
+.ls--plain .ls__plainhead h1 {
+  font-size: 26px;
 }
 .ls__plainhead h1 {
   margin: 0 0 10px;

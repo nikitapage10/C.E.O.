@@ -244,6 +244,9 @@ export const saysCant = (reply: string): boolean => CANT.test(reply);
 /** What Skippy adds when the chat files the ask for him. */
 export const CANT_FILED = "I've sent that down to the Foundry to be built into me, so next time I will.";
 
+/** The mail tool's title (rooms/relay/tools.ts), as a turn's "looked at" names it. */
+export const MAIL_READ_TITLE = "Read the mail";
+
 export interface ChatDeps {
   deskKey: string;
   store: AuthStore | null;
@@ -741,6 +744,13 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   // A texting ask isn't kept in the room log: who and what to say stay out of every log (docs/RELAY-PRIVACY.md).
   if (asked) await traced("", "relay");
   if (asked) return json({ reply: reply.reply, actions: reply.actions, room: "relay", ...extra });
+  // An answer read from his mail goes to him and nowhere else: no room log, journal, chat archive or notebook holds
+  // who wrote or what it said (docs/RELAY-PRIVACY.md: logs hold no content), the same as a texting ask.
+  if (got.looked?.includes(MAIL_READ_TITLE)) {
+    await traced("", "relay");
+    const card = readShow((got.answer as { card?: unknown } | null)?.card);
+    return json({ ...reply, ...extra, ...(card && { show: card }) });
+  }
   // The answer's card (./_skippy/show.ts): shown beside the line, never kept in a log.
   const show = readShow((got.answer as { card?: unknown } | null)?.card);
   const shown = { ...extra, ...(show && !reply.needs && { show }) };

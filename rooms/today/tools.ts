@@ -56,6 +56,23 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "write",
   },
   {
+    name: "drive_find",
+    room: "today",
+    title: "Searched his Drive",
+    description:
+      "Find files in his Google Drive by a word in their name or their text (\"the apartment checklist\", \"pitch deck\"), or with words \"\" the files he touched last. Names, kinds and dates only, newest first, each with an id for drive_read. Read only. Files about money, legal or health matters and identity papers are kept out and only counted.",
+    input: { type: "object", properties: { words: { type: "string" } }, required: ["words"], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "drive_read",
+    room: "today",
+    title: "Read a file in his Drive",
+    description: "Read one file from his Google Drive as text, by the id drive_find gave: a Google Doc, Sheet or Slides file, or a plain text file (not a PDF or an image). Read only: nothing in Drive can be changed. A file about money, legal or health matters stays out.",
+    input: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false },
+    effect: "read",
+  },
+  {
     name: "calendar_read",
     room: "today",
     title: "Looked at the calendar",

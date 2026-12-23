@@ -73,6 +73,23 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "read",
   },
   {
+    name: "drive_time",
+    room: "today",
+    title: "Looked up the drive",
+    description:
+      "How long a drive usually takes by car, in minutes, looked up on the web. Call it before blocking any drive on the calendar: never guess a drive. Give each end as a town, airport or landmark with its state (\"West Orange, NJ\", \"LaGuardia Airport\"), never a street address or a person's name. It reads the web in a room of its own, so calendar_add still works after it.",
+    input: {
+      type: "object",
+      properties: {
+        from: { type: "string", maxLength: 80, description: "Where the drive starts: a town, airport or landmark. No street address." },
+        to: { type: "string", maxLength: 80, description: "Where it ends: a town, airport or landmark. No street address." },
+      },
+      required: ["from", "to"],
+      additionalProperties: false,
+    },
+    effect: "read",
+  },
+  {
     name: "calendar_read",
     room: "today",
     title: "Looked at the calendar",

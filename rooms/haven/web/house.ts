@@ -5,7 +5,7 @@ import { centreOf, roomAt, type HavenPlan, type Lit, type PlanItem, type PlanRoo
 import { makeNight, type Night, type SkyState } from "./night.ts";
 import { makeSurroundings, nearFor, STOREY, type Box2 } from "./surroundings.ts";
 import { THREAD_TO, threadPoint, type GaugeId, type Tone } from "./plinth.ts";
-import { KIND_STYLE, LIGHT } from "./style.ts";
+import { KEEP_SHAPE, KIND_STYLE, LIGHT, RISE } from "./style.ts";
 import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
 import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
@@ -112,11 +112,21 @@ const RUG = 0.007; // how thick a rug or a mat lies
 const FOG_NIGHT = new THREE.Color().setRGB(0.05, 0.052, 0.066), FOG_DAY = new THREE.Color().setRGB(0.42, 0.44, 0.47);
 const SUN_LOW = new THREE.Color(0xffa766);
 const GREY_SKY = new THREE.Color(0xc3cad6);
-const WH = 1.4; // wall height, in step with the furniture (#806): a little taller than #671's 1.15 for the 12 ft ceilings
+/**
+ * Heights in the house are inches, a hundredth of a unit each, and the whole house (`world`) is stretched upward by RISE
+ * so they stand true to the floor plan (2026-12-23; until then everything stood at 57% of its real height). WH is the
+ * 12 ft walls inside the house, WALL_TOP the same out in the scene, where the camera, the sky and the lamps are.
+ */
+export const WH = 1.44;
+export const WALL_TOP = WH * RISE;
+/** The neighbours' roofs stop short of the home's walls, so they never hide the rooms along that side. */
+const ROOFS = WH * 0.55;
 const SILL = WH * 0.25, WIN_TOP = WH * 0.92; // windows run from a 3 ft sill to a foot below the wall top, never past it
 const DOOR_H = WH * 0.71; // a balcony door: floor to ~8.5 ft of a 12 ft wall
 const T = 0.06; // wall thickness
 const FLY_MS = 300;
+/** How high a lit room's lamp hangs: under the ceiling, but low enough to still pool on the floor. */
+const LAMP_AT = WALL_TOP * 0.7;
 const GLYPHS = SIGILS.slice(0, 64);
 
 /** The orbit: target (tx, tz, and `ly` above the floor, 0 unless a view looks up), turn, tilt from straight down, distance. */
@@ -502,8 +512,9 @@ export class House {
     this.thrCtx = this.thr.getContext("2d");
     for (const [id, to] of Object.entries(THREAD_TO) as [GaugeId, (typeof THREAD_TO)[GaugeId]][]) {
       const p = threadPoint(this.plan, to);
-      if (p) this.ends.set(id, new THREE.Vector3(this.wx(p[0]), p[2] / U, this.wz(p[1])));
+      if (p) this.ends.set(id, new THREE.Vector3(this.wx(p[0]), (p[2] / U) * RISE, this.wz(p[1])));
     }
+    this.world.scale.y = RISE;
     this.scene.add(this.world);
     this.atlasCanvas.width = this.atlasCanvas.height = 1024;
     // Painted just before it is first needed (paintAtlas), not here: a 1024px canvas of glyphs is a tenth of a second
@@ -592,7 +603,7 @@ export class House {
     // A few lamps, moved to whichever rooms (or real lights) are lit: a fixed count, so no shader rebuilds.
     for (let i = 0; i < LAMPS; i++) {
       const l = new THREE.PointLight(LIGHT.lamp, 0, 4.2, 1.6);
-      l.position.set(0, WH * 0.95, 0);
+      l.position.set(0, LAMP_AT, 0);
       this.scene.add(l);
       this.lights.push(l);
     }
@@ -609,14 +620,14 @@ export class House {
       phone: Math.min(window.innerWidth, window.innerHeight) < 600,
     });
     // The plain and its lights down at the street, under the upper floor the home is on (#1035).
-    this.night.group.position.y = -STOREYS_BELOW * STOREY;
+    this.night.group.position.y = -STOREYS_BELOW * STOREY * RISE;
     this.scene.add(this.night.group);
     // The weather round the home, never over its own rooms (#1358).
     if (this.around) this.out = outdoors(this.around.group, [(rooms.x0 + rooms.x1) / 2, (rooms.z0 + rooms.z1) / 2]);
     const box = (parts: readonly (readonly [number, number, number, number])[]): Box2 => ({ x0: this.wx(Math.min(...parts.map((p) => p[0]))), z0: this.wz(Math.min(...parts.map((p) => p[1]))), x1: this.wx(Math.max(...parts.map((p) => p[0] + p[2]))), z1: this.wz(Math.max(...parts.map((p) => p[1] + p[3]))) });
     const home = this.plan.rooms.filter((r) => !r.detached).flatMap((r) => r.parts);
     const inside = [...(home.length ? [box(home)] : []), ...this.plan.rooms.filter((r) => r.detached).map((r) => box(r.parts))];
-    this.falling = new Falling([(rooms.x0 + rooms.x1) / 2, (rooms.z0 + rooms.z1) / 2], -STOREYS_BELOW * STOREY, inside, Math.min(window.innerWidth, window.innerHeight) < 600);
+    this.falling = new Falling([(rooms.x0 + rooms.x1) / 2, (rooms.z0 + rooms.z1) / 2], -STOREYS_BELOW * STOREY * RISE, inside, Math.min(window.innerWidth, window.innerHeight) < 600);
     this.scene.add(this.falling.mesh);
     // Frosted glass walls with bright top edges.
     const boxes = (segs: Seg[], h: number, t: number, y0: number) =>
@@ -626,7 +637,7 @@ export class House {
         return { x: this.wx((s[0] + s[2]) / 2), y: y0 + h / 2, z: this.wz((s[1] + s[3]) / 2), sx: hz ? L : t, sy: h, sz: hz ? t : L };
       });
     // Plain shading: the walls cover much of the picture, and a sheen on glass this faint never showed.
-    const glass = new THREE.MeshLambertMaterial({ color: 0xe6ecf5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
+    const glass = new THREE.MeshLambertMaterial({ color: 0xe6ecf5, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), glass, boxes(this.walls, WH, T, 0), 5));
     const cap = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0.7, depthWrite: false });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), cap, boxes(this.walls, 0.012, T + 0.006, WH), 6));
@@ -692,7 +703,7 @@ export class House {
       const pts = [-1, 1].flatMap((k) => [0, 1.1].map((v) => [alcove!.x - door.out[1] * k * (alcove!.w / 2 + 0.35) + door.out[0] * v, alcove!.z + door.out[0] * k * (alcove!.w / 2 + 0.35) + door.out[1] * v]));
       keep.push({ x0: Math.min(...pts.map((p) => p[0]!)), z0: Math.min(...pts.map((p) => p[1]!)), x1: Math.max(...pts.map((p) => p[0]!)), z1: Math.max(...pts.map((p) => p[1]!)) });
     }
-    this.around = makeSurroundings({ home: W(hx0, hy0, hx1, hy1), keep, east: courtyardEast(P, hx0, hx1), phone: Math.min(window.innerWidth, window.innerHeight) < 600, wallH: WH, below: STOREYS_BELOW, door: alcove });
+    this.around = makeSurroundings({ home: W(hx0, hy0, hx1, hy1), keep, east: courtyardEast(P, hx0, hx1), phone: Math.min(window.innerWidth, window.innerHeight) < 600, wallH: ROOFS, below: STOREYS_BELOW, door: alcove });
     this.world.add(this.around.group);
     return this.around.bounds;
   }
@@ -705,6 +716,8 @@ export class House {
       .then((cat) => {
         if (this.gone) return cat.dispose();
         this.cat = cat;
+        // Himself, not stretched with the house.
+        cat.group.scale.y /= RISE;
         this.world.add(cat.group);
         // The soft dark under him: he moves, so the house's own shadows leave him out.
         const geo = new THREE.PlaneGeometry(0.5, 0.36);
@@ -993,6 +1006,9 @@ export class House {
     const spot = rigSpot(this.plan, this.walls);
     if (!spot) return;
     const rig = (this.table = islandRig(G, M, spot, (x, y) => [this.wx(x), this.wz(y)], U, KIND_STYLE.island.height / U));
+    // Taps are met out in the scene, where the house is stretched.
+    rig.box.min.y *= RISE;
+    rig.box.max.y *= RISE;
     this.still.add(rig.group);
   }
 
@@ -1014,6 +1030,10 @@ export class House {
       const m = seat ? seatModel(G, M, S, it.k, along / U, into / U, st.height / U) : homeModel(G, M, it.k, along / U, into / U, st.height / U, st.lift / U);
       if (!m) continue;
       m.position.set(this.wx((x0 + x1) / 2), 0, this.wz((y0 + y1) / 2));
+      if (KEEP_SHAPE.has(it.k)) {
+        m.scale.y = 1 / RISE;
+        m.position.y = (st.lift / U) * (1 - 1 / RISE);
+      }
       m.rotation.y = rot;
       // A round accent chair faces the coffee table it stands by (#1022), not the wall behind it; a dining chair its
       // table, a stool the island, the office chair its desk.
@@ -1023,6 +1043,8 @@ export class House {
       if (m.userData.dispose) this.disposers.push(m.userData.dispose as () => void);
       if (it.k === "greenhouse" || it.k === "potplant") {
         const box = new THREE.Box3().setFromObject(m);
+        box.min.y *= RISE;
+        box.max.y *= RISE;
         // A little room round the small ones, for a finger.
         if (it.k === "potplant") box.expandByScalar(0.1);
         this.plantBoxes.push({ at: it.k === "greenhouse" ? "cabinet" : "office", box });
@@ -1113,7 +1135,7 @@ export class House {
     const [cx, cy] = centreOf(room);
     const wide = Math.max(...room.parts.map((p) => Math.hypot(p[2], p[3]))) / U;
     this.gymLight = new THREE.PointLight(LIGHT.gym, 1.6, Math.max(4.5, wide * 0.8), 1.1);
-    this.gymLight.position.set(this.wx(cx), WH * 0.95, this.wz(cy));
+    this.gymLight.position.set(this.wx(cx), LAMP_AT, this.wz(cy));
     this.scene.add(this.gymLight);
     const bar0 = new THREE.MeshBasicMaterial({ color: 0xf4f7ff });
     this.disposers.push(() => bar0.dispose());
@@ -1161,6 +1183,7 @@ export class House {
       const model = deviceModel(G, M, d.kind, s);
       if (model) {
         model.position.set(this.wx(d.x), d.lift / U, this.wz(d.y));
+        model.scale.y = 1 / RISE;
         model.rotation.y = this.backing(d.x - 10, d.y - 10, d.x + 10, d.y + 10).rot;
         this.still.add(model);
         if (d.kind === "vacuum" && !this.vac) this.addRobot(G, d, model.rotation.y, s);
@@ -1174,9 +1197,10 @@ export class House {
       else geo = new THREE.CylinderGeometry(5 * s, 5 * s, 2 * s, 24);
       const mesh = new THREE.Mesh(geo, d.kind === "thermostat" || d.kind === "vacuum" ? dark : body);
       const h = d.kind === "litter" ? 22 * s : ((geo as THREE.CylinderGeometry).parameters?.height ?? 30 * s) / 2;
-      mesh.position.set(this.wx(d.x), d.lift / U + h, this.wz(d.y));
+      mesh.position.set(this.wx(d.x), d.lift / U + h / RISE, this.wz(d.y));
       if (d.kind === "thermostat") mesh.rotation.x = Math.PI / 2;
       if (d.kind === "litter") mesh.scale.y = 1.25;
+      if (d.kind !== "thermostat") mesh.scale.y /= RISE;
       this.disposers.push(() => geo.dispose());
       this.still.add(mesh);
     }
@@ -1188,6 +1212,7 @@ export class House {
     const joined = mergeStill(robotModel(G, this.mats!, s));
     this.disposers.push(() => joined.dispose());
     this.vac = new LiveVacuum(joined.group, dock, rot, ([x, y]) => [this.wx(x), this.wz(y)], s, this.opts.reduce);
+    this.vac.group.scale.y = 1 / RISE;
     this.world.add(this.vac.group);
   }
 
@@ -1433,7 +1458,7 @@ export class House {
       el.append(b, em);
       this.labelHost.appendChild(el);
       const [cx, cy] = centreOf(r);
-      this.labels.push({ el, p: new THREE.Vector3(this.wx(cx), WH + 0.04, this.wz(cy)), room: r.id });
+      this.labels.push({ el, p: new THREE.Vector3(this.wx(cx), WALL_TOP + 0.04, this.wz(cy)), room: r.id });
     }
     for (const d of this.plan.devices) {
       const el = document.createElement("div");
@@ -1453,7 +1478,7 @@ export class House {
         this.disposers.push(() => el.removeEventListener("click", tap));
       }
       this.labelHost.appendChild(el);
-      this.labels.push({ el, p: new THREE.Vector3(this.wx(d.x), d.lift / U + 0.42, this.wz(d.y)), spot: d.kind });
+      this.labels.push({ el, p: new THREE.Vector3(this.wx(d.x), (d.lift / U) * RISE + 0.42, this.wz(d.y)), spot: d.kind });
     }
     this.aroundLabels();
   }
@@ -1472,7 +1497,7 @@ export class House {
       el.append(b);
       this.labelHost.appendChild(el);
       const a = this.around.anchors[k];
-      this.labels.push({ el, p: new THREE.Vector3(a.x, a.y, a.z) });
+      this.labels.push({ el, p: new THREE.Vector3(a.x, a.y * RISE, a.z) });
     }
   }
 
@@ -1523,7 +1548,7 @@ export class House {
     const corners: [number, number][] = [];
     for (const r of this.plan.rooms) for (const [px, py, pw, ph] of r.parts) for (const [cx, cy] of [[px, py], [px + pw, py], [px, py + ph], [px + pw, py + ph]] as const) corners.push([this.wx(cx) - tx, this.wz(cy) - tz]);
     const fitWith = (m: typeof m0) => {
-      const fit = fitView({ x0: -hw, x1: hw, z0: -hd, z1: hd, h: WH, corners }, HOME_TH, HOME_PH, this.W, this.H, m);
+      const fit = fitView({ x0: -hw, x1: hw, z0: -hd, z1: hd, h: WALL_TOP, corners }, HOME_TH, HOME_PH, this.W, this.H, m);
       // A touch closer than the fit (Nikita, 07:17Z): the box's outermost corners (the near walls' tops) may just touch the edge.
       return { home: { tx, tz, th: HOME_TH, ph: HOME_PH, r: fit.r * 0.93 } as Cam, pan: fit.pan };
     };
@@ -1595,7 +1620,7 @@ export class House {
     this.camera.updateMatrixWorld();
     const pts: [number, number][] = [];
     for (const [x, z] of corners)
-      for (const y of [0, WH]) {
+      for (const y of [0, WALL_TOP]) {
         this.v.set(x + tx, y, z + tz).project(this.camera);
         pts.push([((this.v.x + 1) / 2) * this.W, ((1 - this.v.y) / 2) * this.H]);
       }
@@ -1656,8 +1681,8 @@ export class House {
     // The kitchen (#747) as it is seen walking out of the bedroom: from the bedroom's side, lower and closer, looking
     // across the island to the fridge and the cabinet run.
     const from = kitchenFrom(this.plan, r);
-    if (from) return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2), th: from, ph: 0.98, r: Math.max(2.6, r0 * 0.72) };
-    return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2) + 0.1, th: HOME_TH + turn * 0.5, ph: 0.55, r: Math.max(3.4, r0) };
+    if (from) return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2), th: from, ph: 0.76, r: Math.max(3.1, r0 * 0.85), ly: 0.3 };
+    return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2) + 0.1, th: HOME_TH + turn * 0.5, ph: 0.55, r: Math.max(3.8, r0 * 1.08), ly: 0.4 };
   }
 
   /** The fit changed under the fly-up: it lands on the new standard view, and starts from the new street view if it hasn't begun. */
@@ -2166,6 +2191,7 @@ export class House {
         const x = lamps[i];
         if (!x) return void (l.intensity = 0);
         l.position.copy(x.p);
+        l.position.y *= RISE;
         l.color.copy(x.colour);
         l.distance = x.distance;
         l.intensity = x.intensity;
@@ -2179,7 +2205,7 @@ export class House {
       const x = ranked[i];
       if (!x || i >= 6) return void (l.intensity = 0);
       const [cx, cy] = centreOf(x.r);
-      l.position.set(this.wx(cx), WH * 0.95, this.wz(cy));
+      l.position.set(this.wx(cx), LAMP_AT, this.wz(cy));
       l.color.setHex(this.lit[x.r.id]?.needs ? LIGHT.needs : LIGHT.lamp);
       l.distance = 4.2;
       // Something running (or wanting Nikita) breathes on top of the steady glow of a connected room (#671).

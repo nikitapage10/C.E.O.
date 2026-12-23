@@ -11,18 +11,20 @@ const ROOM = {
   workshop: ["Workshop", "#62c4c0"],
   archive: ["Archive", "#a890e2"],
 };
+// Each place is the middle of its real building, from the public footprints. up is its real ground height, in metres above the 1586 m the city is drawn at (US Geological Survey).
 const CITY = {
   pl: {
-    home: [-274, 555],
-    station: [-830, -78],
+    home: [-258, 510],
+    station: [-845, -130],
     coors: [-334, -433],
-    mile: [-2550, 899],
-    art: [86, 1642],
-    ogden: [1275, 1298],
+    mile: [-2551, 890],
+    art: [94, 1737],
+    ogden: [1282, 1296],
     city: [3363, 444],
-    conf: [-1558, -300],
-    shop: [-727, -588],
+    conf: [-1528, -300],
+    shop: [-734, -536],
   },
+  up: { home: 5, station: -5, coors: -7, mile: -2, art: 13, ogden: 26, city: 19, conf: -10, shop: -7 },
 };
 const Q = [
   {
@@ -218,11 +220,12 @@ W.init = function () {
     sel: { value: new V3(0, 0, -1) },
     sc: { value: new V3(1, 1, 1) },
     rv: { value: ids.map((k) => new THREE.Vector4(...CITY.pl[k], 1, 0)) },
+    gy: { value: ids.map((k) => CITY.up[k]) },
     pc: { value: PC.map((c) => new V3(...c)) },
     G: { value: null },
     hot: { value: new V3(0, 0, -9) },
   });
-  const C = `precision highp float;uniform float t,rs,hx,vh,px;uniform int st;uniform vec4 rv[9];uniform vec3 pc[9],eye,sel,sc,hot;const vec3 gold=vec3(1.,.76,.40);
+  const C = `precision highp float;uniform float t,rs,hx,vh,px;uniform int st;uniform vec4 rv[9];uniform float gy[9];uniform vec3 pc[9],eye,sel,sc,hot;const vec3 gold=vec3(1.,.76,.40);
  float hs(vec3 p){p=fract(p*vec3(.1031,.1130,.1377));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
  float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(vec3(i,1)),hs(vec3(i+vec2(1,0),1)),f.x),mix(hs(vec3(i+vec2(0,1),1)),hs(vec3(i+1.,1)),f.x),f.y);}
  float known(vec2 p){float k=0.;for(int i=0;i<9;i++){float R=rv[i].z*rs;k=max(k,rv[i].w*(1.-smoothstep(R*.5,R,distance(p,rv[i].xy)+nz(p*.01)*170.-85.)));}return k;}
@@ -230,7 +233,7 @@ W.init = function () {
  vec3 bg(vec3 d){float h=d.y;if(st==3)return mix(vec3(.050,.056,.066),vec3(.008,.009,.012),smoothstep(-.02,.3,h));if(st==1)return mix(vec3(.030,.032,.048),vec3(.010,.011,.018),smoothstep(-.1,.5,h));if(st==4)return mix(vec3(.006,.006,.010),vec3(.030,.032,.050),smoothstep(-.15,.12,h));return mix(vec3(.034,.034,.050),vec3(.010,.011,.019),smoothstep(-.05,.35,h))+vec3(.036,.028,.022)*pow(max(0.,1.-abs(h)*7.),3.)*(st==2?1.:.5);}
  float haze(vec3 p){float d=distance(p,eye);float s=st==1?11000.:st==4?12000.:st==3?6800.:st==2?3000.:4600.;return exp(-pow(d/s,2.));}
  float lvl(float k){return mix(48.,-26.,smoothstep(.05,.8,k));}
- bool out6(vec3 p,vec2 c){vec3 v=p-eye;vec2 q=(eye+v*(eye.y/max(1.,eye.y-p.y))).xz-c;q=abs(q);return max(q.x*.866025+q.y*.5,q.y)>${HR}.*.866;}
+ bool out6(vec3 p,int i){vec3 v=p-eye;vec2 q=(eye+v*((eye.y-gy[i])/max(1.,eye.y-p.y))).xz-rv[i].xy;q=abs(q);return max(q.x*.866025+q.y*.5,q.y)>${HR}.*.866;}
  `;
   const mat = (this.mat = (v, f, o = {}) =>
     new THREE.ShaderMaterial({
@@ -251,15 +254,14 @@ W.init = function () {
   });
   // colours come premultiplied: alpha is how much of Google's picture is covered
   const COV = {
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    },
-    HID = { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 };
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  };
   const put = (o, n = 0, p = S) => {
     o.renderOrder = n;
     o.frustumCulled = false;
@@ -369,7 +371,7 @@ W.init = function () {
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+eye,1.);}",
         `varying vec3 d;void main(){vec3 v=normalize(d),c=bg(v);
   if(st==3){vec3 P=normalize(vec3(-.30,.02,-1.));vec3 m=normalize(vec3(-.22,.075,-1.));vec3 q=normalize(cross(m,vec3(0,1,0))),w=cross(q,m);vec2 s=vec2(dot(v,q),dot(v,w))/.17;float R=length(s);if(dot(v,m)>0.){if(R<1.){vec3 n=vec3(s,sqrt(1.-R*R));float l=pow(max(0.,dot(n,normalize(vec3(-.75,-.45,.35)))),1.4);float cl=nz(s*5.+vec2(nz(s*9.)*1.5,0.))*.6+nz(s*18.)*.4;c+=vec3(.70,.76,.85)*l*(.25+.75*cl)*.55;}float rim=exp(-abs(R-1.)*60.)*.9+exp(-abs(R-1.)*11.)*.22;c+=vec3(.72,.80,.92)*rim*smoothstep(-.35,.9,dot(normalize(s),normalize(vec2(-.75,-.45))));}}
-  vec3 sv=v*150.,si=floor(sv);float s=step(.992,hs(si))*smoothstep(.13,.03,length(fract(sv)-.5));c+=s*vec3(.5,.48,.44)*(st==3?.7:.35)*smoothstep(.02,.2,v.y);float a=st==1?1.:st==3?smoothstep(-.012,.02,v.y):smoothstep(.0,.10,v.y)*.94;gl_FragColor=vec4(c*a,a);}`,
+  vec3 sv=v*150.,si=floor(sv);float s=step(.992,hs(si))*smoothstep(.13,.03,length(fract(sv)-.5));c+=s*vec3(.5,.48,.44)*(st==3?.7:.35)*smoothstep(.02,.2,v.y);float a=st==1?1.:st==3?1.:.88+.08*smoothstep(.0,.10,v.y);gl_FragColor=vec4(c*a,a);}`,
         { ...COV, side: THREE.BackSide },
       ),
     ),
@@ -389,7 +391,7 @@ W.init = function () {
   else if(st==2){a=mix(.34,.0,k);c=vec3(.012,.011,.018)*a;for(int i=0;i<9;i++){if(rv[i].w<.5&&i!=1){float R2=distance(p.xz,rv[i].xy);vec2 g=abs(fract(p.xz/14.)-.5),w=fwidth(p.xz/14.);float L=max(smoothstep(.5-w.x*1.4,.5,g.x),smoothstep(.5-w.y*1.4,.5,g.y))*(1.-smoothstep(.1,.5,max(w.x,w.y))),m=1.-smoothstep(110.,150.,R2);c+=gold*m*(L*.30+.03);a=mix(a,.8,m*.8);}}}
   else if(st==3){}
   else{a=mix(.40,.10,k);c=vec3(.010,.010,.018)*a;}
-  vec3 far=bg(normalize(vec3(V.x,.0,V.z)));if(st!=1){float fa=(1.-H)*.96;c=mix(c,far,fa);a=mix(a,1.,fa);}
+  vec3 far=bg(normalize(vec3(V.x,.0,V.z)));if(st!=1){float fa=(1.-H)*.88;c=mix(c,far,fa);a=mix(a,1.,fa);}
   gl_FragColor=vec4(c,a);}`,
         { ...COV, extensions: { derivatives: true } },
       ),
@@ -400,10 +402,15 @@ W.init = function () {
     const g = new THREE.CircleGeometry(DR, 96);
     g.rotateX(-Math.PI / 2);
     const m = (this.lid = put(
-      new THREE.Mesh(g, mat("void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}", "void main(){gl_FragColor=vec4(1.);}", HID)),
+      new THREE.Mesh(
+        g,
+        mat("void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}", "void main(){gl_FragColor=vec4(1.);}", {
+          colorWrite: false,
+        }),
+      ),
       -5,
     ));
-    m.position.set(DC[0], -1, DC[1]);
+    m.position.set(DC[0], 8, DC[1]);
   }
   // roads
   this.vR = "attribute vec3 a;varying vec3 p,q;void main(){q=a;p=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}";
@@ -417,9 +424,10 @@ W.init = function () {
     // one building at a time, in metres, turned to its street and set down on its lot
     const make = (id, rot, sc, fn) => {
       const [cx, cz] = CITY.pl[id],
+        up = CITY.up[id],
         C = Math.cos(rot),
         N = Math.sin(rot),
-        at = (x, y, z) => [cx + (x * C - z * N) * sc, y * sc, cz + (x * N + z * C) * sc];
+        at = (x, y, z) => [cx + (x * C - z * N) * sc, up + y * sc, cz + (x * N + z * C) * sc];
       let top = 1;
       const seg = [];
       const ln = (a, b) => {
@@ -466,42 +474,42 @@ W.init = function () {
         }
       }
     };
-    make("station", -Math.PI / 4, 1.35, ({ ln, loop, box, arch }) => {
-      box(0, 0, 64, 34, 0, 24, 1);
-      box(0, 0, 68, 38, 24, 27);
+    make("station", -Math.PI / 4, 1, ({ ln, loop, box, arch }) => {
+      box(0, 0, 53, 45, 0, 24, 1);
+      box(0, 0, 56, 48, 22, 24);
       for (const e of [-1, 1]) {
-        box(e * 74, 0, 84, 24, 0, 15, 1, 9);
+        box(e * 52, 0, 52, 22, 0, 14, 1, 7);
       }
-      for (const x of [-20, 0, 20]) arch(x, 17.2, 15, 2, 21);
+      for (const x of [-15, 0, 15]) arch(x, 22.7, 11, 1.5, 17);
       loop([
-        [-24, 27, 17],
-        [-24, 37, 17],
-        [24, 37, 17],
-        [24, 27, 17],
+        [-18, 24, 23],
+        [-18, 31, 23],
+        [18, 31, 23],
+        [18, 24, 23],
       ]);
       for (let i = 0; i < 28; i++) {
         const a = (i / 28) * 6.283,
           b = ((i + 1) / 28) * 6.283;
-        ln([Math.cos(a) * 5, 32 + Math.sin(a) * 5, 18], [Math.cos(b) * 5, 32 + Math.sin(b) * 5, 18]);
+        ln([Math.cos(a) * 3.6, 28 + Math.sin(a) * 3.6, 23.2], [Math.cos(b) * 3.6, 28 + Math.sin(b) * 3.6, 23.2]);
       }
+      // the white canopy over the platforms, behind the hall
       for (let k = 0; k < 13; k++) {
-        const z = -34 - k * 9,
-          m = Math.abs(k - 6) / 6,
-          h = 9 + 12 * m * m,
-          w = 30 + 18 * m;
-        const p = [];
+        const m = Math.abs(k - 6) / 6,
+          h = 8 + 10 * m * m,
+          w = 18 + 9 * m,
+          p = [];
         for (let i = 0; i <= 12; i++) {
           const a = (i / 12) * Math.PI;
-          p.push([Math.cos(a) * w, Math.sin(a) * h + 2, z]);
+          p.push([4 - 57 + k * 9.5, Math.sin(a) * h + 2, -71 + Math.cos(a) * w]);
         }
         loop(p, false);
       }
     });
-    make("mile", 0.05, 1.25, ({ ln }) => {
+    make("mile", Math.PI / 2, 1.02, ({ ln }) => {
       const P = (a, t) => {
           const rx = 128 - 66 * t,
-            rz = 112 - 68 * t,
-            rim = 37 + 11 * Math.cos(2 * a);
+            rz = 116 - 72 * t,
+            rim = 36 - 7 * Math.cos(2 * a);
           return [Math.cos(a) * rx, Math.max(1, t < 0.02 ? 0 : rim * (1 - (t - 0.05) * 1.03)), Math.sin(a) * rz];
         },
         n = 72;
@@ -517,7 +525,7 @@ W.init = function () {
       ln([-50, 1, -24], [50, 1, -24]);
       ln([-50, 1, 24], [50, 1, 24]);
     });
-    make("art", 0.2, 1.5, ({ ln, loop }) => {
+    make("art", -Math.PI / 2, 1, ({ ln, loop }) => {
       const S = [
         [
           [-30, 0, -18],
@@ -540,7 +548,8 @@ W.init = function () {
           [34, 24, 12],
         ],
       ];
-      for (const p of S) {
+      for (const s of S) {
+        const p = s.map((v) => [(v[0] - 17) * 1.46, v[1] * 0.8, (v[2] + 4) * 0.85]);
         loop(p.slice(0, 4));
         loop(p.slice(4));
         for (let i = 0; i < 4; i++) {
@@ -554,7 +563,7 @@ W.init = function () {
         ln(p[4], p[6]);
       }
     });
-    make("ogden", 0, 1.9, ({ loop, box, arch }) => {
+    make("ogden", 0, 0.93, ({ loop, box, arch }) => {
       box(0, 0, 26, 44, 0, 15, 1, 2);
       for (const x of [-7, 0, 7]) arch(x, 22.3, 5.4, 6, 13);
       box(0, 25, 20, 6, 5, 7);
@@ -568,13 +577,14 @@ W.init = function () {
         loop(p, false);
       }
     });
-    make("shop", -Math.PI / 4, 1.35, ({ box }) => {
-      box(0, 0, 78, 56, 0, 11, 1, 12);
-      box(-14, 0, 44, 44, 11, 62, 11, 5);
-      box(26, 6, 20, 30, 11, 30, 4, 2);
-      box(0, 31, 50, 5, 5, 7);
+    make("shop", -Math.PI / 4, 1, ({ box }) => {
+      box(0, 0, 124, 78, 0, 7, 1, 12);
+      box(0, 0, 124, 78, 7, 26, 4, 12);
+      for (const x of [-27, 27]) box(x, 0, 32, 30, 7, 26, 2, 2);
+      box(0, 41, 60, 4, 4, 6);
     });
-    make("conf", 0, 1.5, ({ ln }) => {
+    // the South Platte, and Cherry Creek coming in from the south
+    make("conf", 0, 1, ({ ln }) => {
       for (const [r, y] of [
         [16, 0],
         [24, 0],
@@ -586,24 +596,34 @@ W.init = function () {
             b = ((i + 1) / 48) * 6.2832;
           ln([Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(b) * r, y, Math.sin(b) * r]);
         }
-      for (const [sx, sz] of [
-        [-1, 1],
-        [1, 1],
+      for (const [way, wide] of [
+        [
+          [
+            [-122, 94],
+            [-43, 39],
+            [0, -12],
+            [71, -108],
+          ],
+          5,
+        ],
+        [
+          [
+            [71, 179],
+            [21, 116],
+            [-5, 10],
+            [0, -12],
+          ],
+          2.2,
+        ],
       ])
-        for (let k = 0; k < 7; k++) {
-          let p = null;
-          for (let i = 0; i <= 40; i++) {
-            const u = i / 40,
-              o = (k - 3) * 4.5,
-              q = [
-                sx * (110 * (1 - u) * (1 - u)) + o * (u < 0.6 ? 1 : 1) + Math.sin(u * 9 + k) * 3,
-                1 + Math.sin(u * 14 + k * 2) * 1.5,
-                sz * (130 * (1 - u) - 60 * u),
-              ];
-            if (p) ln(p, q);
-            p = q;
+        for (let k = -3; k <= 3; k++)
+          for (let i = 1; i < way.length; i++) {
+            const [a, b] = [way[i - 1], way[i]],
+              L = Math.hypot(b[0] - a[0], b[1] - a[1]),
+              nx = (-(b[1] - a[1]) / L) * k * wide,
+              nz = ((b[0] - a[0]) / L) * k * wide;
+            ln([a[0] + nx, 1, a[1] + nz], [b[0] + nx, 1, b[1] + nz]);
           }
-        }
     });
     make("home", -Math.PI / 4, 1.3, ({ box, ln }) => {
       for (let f = 0; f < 9; f++) {
@@ -693,7 +713,7 @@ W.init = function () {
     return PTS(
       geo({ position: [P, 3], a: [A, 4], col: [K, 3] }),
       size +
-        `attribute vec4 a;attribute vec3 col;void main(){vec3 p=position;p.y+=sin(t*.5+a.w*2.+float(st))*6.;p+=vec3(sin(t*.7+a.y*80.),cos(t*.6+a.y*50.),sin(t*.8+a.y*30.))*1.6;float on=a.w<0.?1.:(rv[int(a.w)].w>.5||distance(rv[int(a.w)].xy,sel.xy)<1.?1.:.35);vc=vec4(mix(col,vec3(1.,.95,.86),smoothstep(.3,.9,a.x)*.7),a.z*on*(.35+1.1*a.x)*(.8+.2*sin(t*1.3+a.y*99.)));float S=ps(p,${o});vc.a*=min(1.,pow(S/(1.1*px),1.5));S=clamp(S,1.1*px,9.*px);vg=vec2(a.y>.93?a.y:-1.,S);gl_PointSize=S;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);${cl ? "if(out6(p,rv[int(a.w)].xy)&&p.y<0.)gl_Position=vec4(9.,9.,9.,1.);" : ""}}`,
+        `attribute vec4 a;attribute vec3 col;void main(){vec3 p=position;p.y+=sin(t*.5+a.w*2.+float(st))*6.;p+=vec3(sin(t*.7+a.y*80.),cos(t*.6+a.y*50.),sin(t*.8+a.y*30.))*1.6;float on=a.w<0.?1.:(rv[int(a.w)].w>.5||distance(rv[int(a.w)].xy,sel.xy)<1.?1.:.35);vc=vec4(mix(col,vec3(1.,.95,.86),smoothstep(.3,.9,a.x)*.7),a.z*on*(.35+1.1*a.x)*(.8+.2*sin(t*1.3+a.y*99.)));float S=ps(p,${o});vc.a*=min(1.,pow(S/(1.1*px),1.5));S=clamp(S,1.1*px,9.*px);vg=vec2(a.y>.93?a.y:-1.,S);gl_PointSize=S;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);${cl ? "if(p.y<gy[int(a.w)]&&out6(p,int(a.w)))gl_Position=vec4(9.,9.,9.,1.);" : ""}}`,
       cl ? 11 : 9,
       cl ? { depthTest: false } : {},
     );
@@ -752,7 +772,7 @@ W.init = function () {
             i1 = ids.indexOf(a),
             i2 = ids.indexOf(b),
             c = PC[i1].map((x, j) => x + (PC[i2][j] - x) * u);
-          P.push(p[0] + (q[0] - p[0]) * u + ox * b2, 30 + hh * b2, p[1] + (q[1] - p[1]) * u + oz * b2);
+          P.push(p[0] + (q[0] - p[0]) * u + ox * b2, 30 + CITY.up[a] * (1 - u) + CITY.up[b] * u + hh * b2, p[1] + (q[1] - p[1]) * u + oz * b2);
           A.push(u, rn(), 4 + b2 * 10, ids.indexOf(u < 0.5 ? a : b));
           K.push(...c);
         }
@@ -918,8 +938,10 @@ W.init = function () {
       wp = [],
       wn = [],
       wi = [];
-    const hx = (p, k, y, R = HR) => [p[0] + Math.cos((k * Math.PI) / 3) * R, y, p[1] + Math.sin((k * Math.PI) / 3) * R];
+    const hx = (p, k, y, R = HR) => [p[0] + Math.cos((k * Math.PI) / 3) * R, up + y, p[1] + Math.sin((k * Math.PI) / 3) * R];
+    let up = 0;
     for (const q of Q) {
+      up = CITY.up[q.id];
       const id = ids.indexOf(q.id),
         c = PC[id],
         p = CITY.pl[q.id],
@@ -933,7 +955,7 @@ W.init = function () {
       for (let k = 0; k < 6; k++) {
         const a = ((k + 0.5) * Math.PI) / 3;
         quad(hx(p, k, 0), hx(p, k + 1, 0), hx(p, k + 1, -HD), hx(p, k, -HD), [-Math.cos(a), 0, -Math.sin(a)]);
-        for (const v of [[p[0], -HD, p[1]], hx(p, k, -HD), hx(p, k + 1, -HD)]) {
+        for (const v of [[p[0], up - HD, p[1]], hx(p, k, -HD), hx(p, k + 1, -HD)]) {
           wp.push(...v);
           wn.push(0, 1, 0);
           wi.push(id);
@@ -951,17 +973,17 @@ W.init = function () {
           L(hx(p, k, y), hx(p, k + 1, y), m);
         L(hx(p, k, 0), hx(p, k, -HD), 0.6);
         for (let r = 1; r < 4; r++) L(hx(p, k, -HD, (HR * r) / 4), hx(p, k + 1, -HD, (HR * r) / 4), 0.3);
-        L(hx(p, k, -HD), [p[0], -HD, p[1]], 0.22);
+        L(hx(p, k, -HD), [p[0], up - HD, p[1]], 0.22);
       }
       for (let k = 0; k < (small ? 260 : 700); k++) {
         const u = rn(),
           a = rn() * 6.2832,
           d = Math.sqrt(rn()) * HR * 0.7 * (1 - u * 0.5);
-        P.push(p[0] + Math.cos(a) * d, 8 + u * u * 520, p[1] + Math.sin(a) * d);
+        P.push(p[0] + Math.cos(a) * d, up + 8 + u * u * 520, p[1] + Math.sin(a) * d);
         A.push(u, rn(), 9, id);
         K.push(...c);
       }
-      list.push({ n: small ? 1800 : 3600, h: 225, p: [p[0], -HD + 6, p[1]], yaw: 0.3, c, b: 0.9, i: id });
+      list.push({ n: small ? 1800 : 3600, h: 225, p: [p[0], up - HD + 6, p[1]], yaw: 0.3, c, b: 0.9, i: id });
     }
     // the lines between the rooms, run under the streets once a place is visited
     put(
@@ -969,7 +991,7 @@ W.init = function () {
         geo({ position: [wp, 3], normal: [wn, 3], w: [wi, 1] }),
         mat(
           "attribute float w;varying vec3 p,n;varying float i;void main(){p=position;n=normal;i=w;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}",
-          `varying vec3 p,n;varying float i;void main(){int I=int(i+.5);if(out6(p,rv[I].xy)||dot(n,eye-p)<0.)discard;float on=max(rv[I].w,1.-step(1.,distance(rv[I].xy,sel.xy)));float d=-p.y/${HD}.,g=nz(vec2(p.x+p.z,p.y*3.)*.05),st1=step(.86,fract(p.y/17.));vec3 c=vec3(.022,.020,.020)*(.5+.8*g)+gold*.07*st1*step(.4,g)*(1.-d);c+=pc[I]*(n.y>.5?.10+.22*exp(-pow(distance(p.xz,rv[I].xy)/90.,2.)):.02+.16*d*d)*(.35+.9*on);gl_FragColor=vec4(c,1.);}`,
+          `varying vec3 p,n;varying float i;void main(){int I=int(i+.5);if(out6(p,I)||dot(n,eye-p)<0.)discard;float on=max(rv[I].w,1.-step(1.,distance(rv[I].xy,sel.xy)));float d=(gy[I]-p.y)/${HD}.,g=nz(vec2(p.x+p.z,p.y*3.)*.05),st1=step(.86,fract(p.y/17.));vec3 c=vec3(.022,.020,.020)*(.5+.8*g)+gold*.07*st1*step(.4,g)*(1.-d);c+=pc[I]*(n.y>.5?.10+.22*exp(-pow(distance(p.xz,rv[I].xy)/90.,2.)):.02+.16*d*d)*(.35+.9*on);gl_FragColor=vec4(c,1.);}`,
           { ...COV, depthTest: false },
         ),
       ),
@@ -981,7 +1003,7 @@ W.init = function () {
         geo({ position: [LP, 3], col: [LK, 4] }),
         mat(
           "attribute vec4 col;varying vec4 c;varying float on;varying vec3 p;void main(){c=col;p=position;int i=int(col.w+.5);on=max(rv[i].w,1.-step(1.,distance(rv[i].xy,sel.xy)));gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
-          "varying vec4 c;varying float on;varying vec3 p;void main(){if(p.y<-1.&&out6(p,rv[int(c.w+.5)].xy))discard;gl_FragColor=vec4(c.rgb*(.35+.65*on),1.);}",
+          "varying vec4 c;varying float on;varying vec3 p;void main(){if(p.y<gy[int(c.w+.5)]-1.&&out6(p,int(c.w+.5)))discard;gl_FragColor=vec4(c.rgb*(.35+.65*on),1.);}",
           { ...ADD, depthTest: false },
         ),
       ),
@@ -1009,7 +1031,7 @@ W.init = function () {
     ),
   );
 };
-W.arc = function (a, b, w) {
+W.arc = function (a, b, w, ya = 0, yb = 0) {
   const P = [],
     A = [],
     I = [],
@@ -1022,7 +1044,7 @@ W.arc = function (a, b, w) {
     nz = ((b[0] - a[0]) / L) * w;
   for (let i = 0; i <= n; i++) {
     const u = i / n,
-      p = [a[0] + (b[0] - a[0]) * u, 6 + 4 * h * u * (1 - u), a[1] + (b[1] - a[1]) * u];
+      p = [a[0] + (b[0] - a[0]) * u, 6 + ya + (yb - ya) * u + 4 * h * u * (1 - u), a[1] + (b[1] - a[1]) * u];
     if (p0) d += Math.hypot(p[0] - p0[0], p[1] - p0[1], p[2] - p0[2]);
     p0 = p;
     P.push(p[0] + nx, p[1], p[2] + nz, p[0] - nx, p[1], p[2] - nz, p[0], p[1] + w, p[2], p[0], p[1] - w, p[2]);
@@ -1161,6 +1183,12 @@ class Rig {
     const k = still ? 1 : 1 - Math.exp(-dt * 3.4);
     this.t.lerp(this.g.t, k);
     for (const a of ["yaw", "pitch", "dist"]) this[a] += (this.g[a] - this[a]) * k;
+    if (
+      this.t.distanceTo(this.g.t) < 0.3 &&
+      Math.abs(this.dist - this.g.dist) < 0.5 &&
+      Math.abs(this.yaw - this.g.yaw) + Math.abs(this.pitch - this.g.pitch) < 0.0004
+    )
+      this.snap();
   }
 }
 class Tags {
@@ -1263,13 +1291,25 @@ const Goog = {
     rig.pmin = 0.12;
     rig.pmax = 1.45;
   },
+  // only what changed: Google stops loading its city if it is told the same thing every frame
+  put(o) {
+    this.was ??= {};
+    for (const k in o) {
+      const s = JSON.stringify(o[k]);
+      if (this.was[k] !== s) {
+        this.was[k] = s;
+        this.map[k] = o[k];
+      }
+    }
+  },
   // one camera, given to Google's map and to ours in the same frame, so our light stays on Google's buildings
   sync(cam, w, h, dt) {
     const f = STYLES[S].fov;
     this.fov += (f - this.fov) * (still ? 1 : 1 - Math.exp(-dt * 3.4));
+    if (Math.abs(f - this.fov) < 0.02) this.fov = f;
     const v = rig,
       q = Math.cos(v.pitch);
-    Object.assign(this.map, this.google(v));
+    this.put(this.google(v));
     cam.position.set(v.t.x + Math.sin(v.yaw) * q * v.dist, v.t.y + Math.sin(v.pitch) * v.dist, v.t.z + Math.cos(v.yaw) * q * v.dist);
     cam.lookAt(v.t);
     cam.fov = this.fov;
@@ -1289,13 +1329,32 @@ const Goog = {
         this.own.push(e);
       },
       ll = (x, z, y = 0) => ({ lat: LAT0 - z / KY, lng: LON0 + x / KX, altitude: ALT + y }),
-      ring = (p, r, n) => Array.from({ length: n + 1 }, (_, i) => ll(p[0] + Math.cos((i / n) * 6.28319) * r, p[1] + Math.sin((i / n) * 6.28319) * r));
+      ring = (p, r, n, y = 0) => Array.from({ length: n + 1 }, (_, i) => ll(p[0] + Math.cos((i / n) * 6.28319) * r, p[1] + Math.sin((i / n) * 6.28319) * r, y)),
+      // the lot under one of our buildings: its turn, then its edges either way from the middle, in metres
+      lot = (id) => {
+        const [t, x0, x1, z0, z1] = {
+            station: [-Math.PI / 4, -82, 82, -102, 27],
+            shop: [-Math.PI / 4, -65, 65, -42, 44],
+            ogden: [0, -13, 13, -22, 24],
+            art: [-Math.PI / 2, -88, 88, -33, 33],
+          }[id],
+          p = CITY.pl[id],
+          C = Math.cos(t),
+          N = Math.sin(t);
+        return [
+          [x0, z0],
+          [x1, z0],
+          [x1, z1],
+          [x0, z1],
+          [x0, z0],
+        ].map(([x, z]) => ll(p[0] + x * C - z * N, p[1] + x * N + z * C, CITY.up[id]));
+      };
     if ((S == 2 || S == 4) && M.FlattenerElement)
       for (const q of Q)
         if (q.id != "conf" && (S == 4 || !lit(q.id)))
           add(
             new M.FlattenerElement({
-              path: ring(CITY.pl[q.id], S == 4 ? 205 : { mile: 190, station: 135, shop: 85, ogden: 62, art: 95 }[q.id], S == 4 ? 6 : 24),
+              path: S == 4 ? ring(CITY.pl[q.id], 205, 6, CITY.up[q.id]) : q.id == "mile" ? ring(CITY.pl.mile, 150, 24, CITY.up.mile) : lot(q.id),
             }),
           );
     if (S == 3) {
@@ -1439,14 +1498,19 @@ function ui() {
     T = (o, cl) => {
       const r = ROOM[o.room],
         p = CITY.pl[o.id],
-        t = tags.add(`<small>${r[0]}</small><b>${o.place}</b><em>${o.name}, ${dueOf(o)}</em>`, p[0], H(o.id), p[1], cl + (lit(o.id) ? " lit" : ""), () =>
-          pick(o.id),
+        t = tags.add(
+          `<small>${r[0]}</small><b>${o.place}</b><em>${o.name}, ${dueOf(o)}</em>`,
+          p[0],
+          H(o.id) + (S == 1 ? 0 : CITY.up[o.id]),
+          p[1],
+          cl + (lit(o.id) ? " lit" : ""),
+          () => pick(o.id),
         );
       t.e.style.setProperty("--rc", r[1]);
       return t;
     };
   T(q, "sel").must = 1;
-  tags.add("<b>Home</b>", CITY.pl.home[0], S == 1 ? 170 : H("home"), CITY.pl.home[1], "home");
+  tags.add("<b>Home</b>", CITY.pl.home[0], S == 1 ? 170 : H("home") + CITY.up.home, CITY.pl.home[1], "home");
   for (const o of Q) if (o != q) T(o, "");
   boxes();
   const y = $("#cal"),
@@ -1460,7 +1524,7 @@ function path() {
     route.geometry.dispose();
     route.material.dispose();
   }
-  const geo = W.arc(CITY.pl.home, CITY.pl[sel], STYLES[S].road),
+  const geo = W.arc(CITY.pl.home, CITY.pl[sel], STYLES[S].road, CITY.up.home, CITY.up[sel]),
     s = 0,
     L = geo.userData.L,
     c = ROOM[Q.find((q) => q.id == sel).room][1];
@@ -1477,7 +1541,7 @@ function path() {
   route.frustumCulled = false;
   W.s.add(route);
   const p = CITY.pl[sel];
-  W.u.sel.value.set(p[0], p[1], sel == "mile" ? 170 : sel == "conf" ? 1 : 55);
+  W.u.sel.value.set(p[0], p[1], sel == "mile" ? 140 : sel == "conf" ? 1 : 55);
 }
 function style(i) {
   S = i;
@@ -1542,6 +1606,7 @@ function frame(dt, w, h) {
   o.y += (hz - o.y) * Math.min(1, dt * 4);
   hp *= Math.exp(-dt * 1.2);
   o.z = still ? 0 : hp * 1.4;
+  rig.step(dt);
   Goog.sync(cam3, w, h, dt);
   W.render(cam3, w, h + 0);
   tags.place(cam3, w, h, hud);

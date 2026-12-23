@@ -299,8 +299,9 @@ export function buildBoard(input: ModelInput): GreenBoard {
     ? { week, me: strip(meSide), them: themSide ? strip(themSide) : null, win: themSide && (anyProj || live) ? winChance(meSide, themSide) : null, live }
     : null;
 
-  // The roster: starters, bench, reserve.
-  const starterIds = new Set(mine.starters.filter((id) => id !== "0"));
+  // The roster: starters, bench, reserve. Who starts is what the matchup says (`sideOf`): the roster's own list can
+  // still hold last week's, which put this week's starters on the bench.
+  const starterIds = new Set(meSide.starters.flatMap((s) => (s.player ? [s.player.id] : [])));
   const reserveIds = new Set(mine.reserve);
   const bench = mine.players.filter((id) => !starterIds.has(id) && !reserveIds.has(id)).map(player);
   const reserve = mine.reserve.map(player);

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
+import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useAround, useAroundSync } from "@ceo/desk/home/around.ts";
 import { noteUse, pin, saveLayout, saveLearned, snooze, useHome, wake, type HomeData } from "./data.ts";
 import { pickUp } from "./drag.ts";
@@ -7,8 +8,9 @@ import { Icon } from "./icons.tsx";
 import { fillRows, isOnHome, isPanel, pageOf, PANELS, WIDTHS, type Arranged, type Placed, type SnoozeFor } from "./layout.ts";
 import { useLists } from "./lists.ts";
 import { ListsPanel } from "./ListsPanel.tsx";
-import { BalancePanel, DayPanel, EnergyPanel, GoalsPanel, HabitStrip, MonthPanel, MoodPanel, NeedPanel, PapersPanel, Pinned, TodoPanel, TripPanel, useNeeds, waterHabit, WaterPanel, WeekPanel } from "./panels.tsx";
+import { BalancePanel, DayPanel, EnergyPanel, GoalsPanel, HabitStrip, MonthPanel, MoodPanel, NeedPanel, PapersPanel, Pinned, StartRow, TodoPanel, TripPanel, useNeeds, waterHabit, WaterPanel, WeekPanel } from "./panels.tsx";
 import { Chp, PanelExtra } from "./parts.tsx";
+import { useHomeItems } from "./homeStore.ts";
 import { Tide } from "./Tide.tsx";
 import { clockAp, dayKey, dayWord, hourOf } from "./time.ts";
 import { pick, say, useUi } from "./ui.ts";
@@ -47,7 +49,7 @@ function Body({ k, w }: { k: string; w: number }): ReactNode {
     case "hab": return <HabitStrip cls={cls} />;
     case "meal": case "gym": case "pla": case "home":
       return (
-        <Suspense fallback={<section className={`c gl ${cls}`} />}>
+        <Suspense fallback={<section className={`c hm-gl ${cls}`} />}>
           <AroundPanel k={k} cls={cls} />
         </Suspense>
       );
@@ -118,6 +120,7 @@ export function HomePage() {
   const lists = useLists((s) => !!s.lists?.length);
   const needs = useNeeds().length;
   const edit = useUi((s) => s.edit), adding = useUi((s) => s.adding);
+  const phone = useIsPhone(), loaded = useHomeItems((s) => s.status === "live" || s.status === "local");
   const [more, setMore] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
 
@@ -149,8 +152,8 @@ export function HomePage() {
   const there = [...Object.keys(PANELS), ...h.arranged.pins, ...(h.arranged.lay ?? []).map((p) => p.k)].filter(has).join();
   // What it learned while he is here waits for the next hour or visit: nothing moves under his hand.
   const asleep = Object.entries(h.learned).filter(([, x]) => (x.z ?? 0) > h.now).map((x) => x[0]).join();
-  const key = [h.part, there, asleep, JSON.stringify(h.arranged)].join("|");
-  const page = useMemo(() => pageOf(h.arranged, h.learned, h.part, h.now, has), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = [h.part, there, asleep, JSON.stringify(h.arranged), phone].join("|");
+  const page = useMemo(() => pageOf(h.arranged, h.learned, h.part, h.now, has, phone ? 4 : undefined), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useGlide(grid, page.shown.map((p) => p.k + p.w).join() + more);
 
   const panel = (p: Placed) => {
@@ -167,6 +170,11 @@ export function HomePage() {
   return (
     <div className="pg" ref={grid} data-edit={edit || undefined}>
       <Tide>
+        {!edit && phone && (
+          <button type="button" className="edh add1" aria-label="Quick add" title="Quick add" onClick={() => pick({ quick: true })}>
+            <Icon n="plus" />
+          </button>
+        )}
         {!edit && (
           <button type="button" className="edh" aria-label="Edit Home" title="Edit Home" onClick={() => pick({ edit: true })}>
             <Icon n="tune" />
@@ -174,7 +182,7 @@ export function HomePage() {
         )}
       </Tide>
       {edit && (
-        <div className="edb s12 gl">
+        <div className="edb s12 hm-gl">
           <b>Edit Home</b>
           <div className="acts">
             <button type="button" className="bt" onClick={() => pick({ adding: true })}>
@@ -214,6 +222,7 @@ export function HomePage() {
         </div>
       )}
       {page.shown.map(panel)}
+      {loaded && !edit && !h.goals.length && !h.habits.length && <StartRow />}
       {(page.more.length > 0 || page.asleep.length > 0) && (
         <div className="mrw s12">
           {page.more.length > 0 && (

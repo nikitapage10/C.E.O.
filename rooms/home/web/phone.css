@@ -1,0 +1,301 @@
+/* Home on a phone (#1360): what matters in one or two screens. Shorter top, short rows in place of tall grids. */
+
+.hm .str1 {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.hm .str1 h2 {
+  margin: 0;
+}
+.hm .str1 > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .hm .pg {
+    gap: 10px;
+  }
+  .hm .c:not(.hm-hero) {
+    padding: 14px 16px 15px;
+    border-radius: 20px;
+  }
+  .hm .pn .hd {
+    min-height: 32px;
+    margin-bottom: 6px;
+  }
+  .hm .pn .hd h2,
+  .hm .str1 h2 {
+    font-size: 19px;
+  }
+
+  /* The top */
+  .hm .hm-hero.open {
+    height: 296px;
+    border-radius: 0;
+  }
+  .hm .hm-hero.open .tx {
+    padding: 6px 4px;
+  }
+  .hm .hm-hero.open .tx p {
+    margin-bottom: 2px;
+    font-size: 15px;
+  }
+  .hm .hm-hero.open h1 {
+    font-size: 28px;
+    line-height: 1.16;
+  }
+  .hm .hm-hero.open h1 i {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+  .hm .hm-hero .edh {
+    top: 0;
+    right: -4px;
+  }
+  .hm .hm-hero .edh.add1 {
+    right: 42px;
+    color: var(--g);
+  }
+  .hm .hm-hero .edh.add1 svg.i {
+    width: 21px;
+  }
+
+  .hm .mos > u::before {
+    height: 84px;
+  }
+  .hm .mos > u i {
+    height: 128px;
+  }
+
+  /* To do */
+  .hm .hm-td .clr {
+    display: none;
+  }
+  .hm .pn .tk.lead {
+    padding: 12px 14px;
+  }
+  .hm .pn .tk.lead b {
+    font-size: 19px;
+  }
+
+  /* The week in one row, and what comes next */
+  .hm .wks {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin: 0 -8px 8px;
+  }
+  .hm .wks button {
+    display: grid;
+    justify-items: center;
+    gap: 1px;
+    min-width: 0;
+    padding: 7px 0 6px;
+    border-radius: 13px;
+    color: var(--mu);
+    font-size: 12.5px;
+  }
+  .hm .wks b {
+    color: var(--ink);
+    font-size: 19px;
+    font-weight: 300;
+    line-height: 1.25;
+  }
+  .hm .wks .t {
+    color: var(--g);
+    background: rgba(232, 196, 128, 0.13);
+    box-shadow: inset 0 0 0 1px rgba(232, 196, 128, 0.32);
+  }
+  .hm .wks i {
+    display: flex;
+    gap: 3px;
+    height: 4px;
+  }
+  .hm .wks u {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--g);
+  }
+  .hm .ag {
+    position: relative;
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    text-align: left;
+  }
+  .hm .ag::before {
+    content: "";
+    position: absolute;
+    left: 66px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--c);
+  }
+  .hm .ag em {
+    color: var(--mu);
+    font-size: 15px;
+    font-style: normal;
+    white-space: nowrap;
+  }
+  .hm .ag b {
+    overflow: hidden;
+    padding-left: 6px;
+    font-size: 17px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hm .ag span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--mu);
+    font-size: 14.5px;
+  }
+  .hm .ag.on em {
+    color: var(--g);
+  }
+  .hm .ag.of::before {
+    background: repeating-linear-gradient(var(--c) 0 3px, transparent 3px 7px);
+  }
+  .hm .ag.of b {
+    color: var(--mu);
+  }
+  .hm .ag.of span {
+    color: var(--g);
+  }
+  .hm .ag.of svg {
+    width: 15px;
+  }
+
+  /* Food: the words, and a small plate beside them */
+  .hm .pn .fo3 {
+    grid-template-columns: minmax(0, 1fr) 124px;
+    gap: 14px;
+  }
+  .hm .pn .fo1 .pw {
+    width: 124px;
+    margin: -30px 0 0;
+  }
+  .hm .pn .fo3 h3 {
+    margin: 1px 0 8px;
+    font-size: 20px;
+    line-height: 1.2;
+  }
+  .hm .pn .fo3 p {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .hm .pn .fo3 p b {
+    font-size: 24px;
+  }
+  .hm .fo1 .pl-word {
+    font-size: 12px;
+  }
+  .hm .fo1 .snm {
+    z-index: 6;
+  }
+
+  /* One line each: water, habits */
+  .hm .pwat {
+    display: grid;
+    grid-template-columns: auto 1fr auto 44px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 16px !important;
+  }
+  .hm .pwat h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  .hm .pwat .num {
+    color: var(--mu);
+    font-size: 15px;
+  }
+  .hm .wbr {
+    display: flex;
+    gap: 4px;
+  }
+  .hm .wbr i {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: #ffffff1c;
+    transition: background 0.25s;
+  }
+  .hm .wbr .on {
+    background: linear-gradient(90deg, #5b8ade, #a8c9fb);
+  }
+  .hm .pls {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    color: #cfe0ff;
+    background: rgba(127, 168, 232, 0.17);
+  }
+  .hm .pls svg {
+    width: 19px;
+  }
+  .hm .pn .hr1 {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 4px;
+    margin: 0 -16px;
+    padding: 0 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hm .pn .hc {
+    flex: 0 0 72px;
+  }
+
+  /* Goals */
+  .hm .pn .rn {
+    gap: 18px;
+  }
+  .hm .pn .rn svg {
+    width: 112px;
+  }
+
+  .hm .str1 .bt {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  .hm .pn .pch {
+    height: 96px !important;
+  }
+
+  /* The calendar's own tools in three rows, not five */
+  .hm[data-page="calendar"] .hm-pt > * + *,
+  .hm[data-page="calendar"] .hm-pt .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .hm[data-page="calendar"] .hm-pt .fnd {
+    flex: 1 1 120px;
+    min-width: 0;
+    width: auto;
+  }
+  .hm[data-page="calendar"] .flt .fls + .fls {
+    display: none;
+  }
+}

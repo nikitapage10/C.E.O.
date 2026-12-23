@@ -83,7 +83,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the rig small, on the wall across from the cabinets: the projector under one straight arm with **no triangle**, a mirror at
   its end, and the Kinect below on a bracket that **does** have the triangle. **Nothing stands or shines on the
   island in the house, and it has four bar stools** (Nikita, 2026-12-23). The rig's place is worked out from the plan,
-  never stored, and so is the island's: `islandSize.ts` holds its size and the plan's scale (an inch is 1.76 units), once,
+  never stored, and so is the island's: `islandSize.ts` holds its size and the plan's scale (an inch is 2.7 units for the island's floor size only: the island is the yardstick, Nikita 2026-12-23), once,
   for the house and the page. The Tide's picture, black and silver and drawn in code, is only on the page. `/haven/island` is a stand-in to touch and says so:
   it stays marked that way until the real countertop sends something. The page moves nothing at home.
 - **Each page has the machine to itself** (Nikita, 2026-12-23; `apps/desk/src/keptRooms.ts`): never mount, build or draw
@@ -99,6 +99,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   little, and every line's number is on one of them. A test in `rooms/haven/web/kitchen/kitchen.test.ts` holds it.
 - **Groceries:** DoorDash first, King Soopers second.
 - **Mobile first:** design every Haven change for the phone too.
+
+- The 3D house is to scale (2026-12-23, Nikita's 12 ft ceilings and floor area). Floor sizes are plan units, an inch is
+  `RISE` of them; heights (`KIND_STYLE`, model heights) are plain inches over 100, and `house.ts` stretches the whole
+  `world` group upward by `RISE` once. Never multiply a height by it again. Out in the scene (camera, lamps, labels, taps)
+  use `WALL_TOP`, not `WH`. Small round things (`KEEP_SHAPE`, the cat, the devices) are un-stretched where they are placed.
 
 ## Where things live
 

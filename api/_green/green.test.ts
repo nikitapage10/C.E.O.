@@ -194,6 +194,14 @@ describe("the predictions (#252)", () => {
     expect(swaps[0]!.gain).toBe(6);
   });
 
+  it("lists on the bench only who isn't starting in this week's matchup, whatever the roster still says (#1370)", () => {
+    // Sleeper's roster still has last week's second running back; the matchup already starts player 7.
+    const starters = ["1", "2", "7", "4", "5", "6", "15", "MIN"];
+    const board = buildBoard({ ...boardInput(), matchups: shapeMatchups([row(12, 2, starters, {}), row(5, 2, ROSTERS[1]!.starters, {})]) });
+    expect(board.roster.starters.map((x) => x.player?.id)).toEqual(starters);
+    expect(board.roster.bench.map((x) => x.id)).toEqual(["3", "16"]);
+  });
+
   it("builds the board from Sleeper alone", () => {
     const board = sleeperOnlyBoard();
     expect(board.me).toMatchObject({ team: "Denver Dream Team", record: "2-0", rank: 1, pf: 240.5, benchLeft: 19.5, faabLeft: 70, streak: "2W" });

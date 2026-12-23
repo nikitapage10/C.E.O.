@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
 import { startDistServer } from "./dist-server.ts";
@@ -97,4 +97,73 @@ test("signed out, Home asks for the passkey and shows nothing personal", async (
   await expect(page.locator(".hm")).toBeVisible();
   await expect(page.locator(".hm")).not.toContainText("Call the vet");
   await expect(page.locator(".hm")).not.toContainText("Lisbon");
+});
+
+test("a phone gets the week in one row, short panels, and food's words clear of its plate", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubHome(page, { empty: true });
+  await page.goto(BASE + "/");
+  await expect(page.locator(".wks button")).toHaveCount(7);
+  await expect(page.locator(".hm .cb")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Start with" }).getByRole("button")).toHaveCount(3);
+  const words = page.locator(".fo3 h3");
+  await expect(words).toBeVisible();
+  const a = (await words.boundingBox())!, b = (await page.locator(".fo3 .pw").boundingBox())!;
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+  // The whole first day in about two looks.
+  expect(await page.locator(".pg").evaluate((el) => el.scrollHeight)).toBeLessThan(1500);
+  await page.getByRole("button", { name: "Quick add" }).click();
+  await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+});
+
+/**
+ * A room's styles stay loaded after he leaves it, or once it warms up. On Dec 23, 2026 a new Studio rule for its own
+ * `.gl` blew Home's panels up over the whole phone, and no test saw it. So: with every stylesheet of the Desk loaded at
+ * once, no rule written for another room may reach anything of Home's.
+ */
+test("no other room's styles reach Home, with all of them loaded", async ({ page }) => {
+  test.setTimeout(120_000);
+  const sheets = readdirSync(fileURLToPath(new URL("../../apps/world/dist/assets", import.meta.url))).filter((f) => f.endsWith(".css"));
+  expect(sheets.length).toBeGreaterThan(5);
+  const found = new Set<string>();
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await stubHome(page);
+    for (const path of ["/", "/home/calendar", "/home/todos", "/home/lists", "/home/habits", "/home/goals", "/home/trips", "/home/papers"]) {
+      await page.goto(BASE + path);
+      await expect(page.locator(".hm h1").first()).toBeVisible();
+      if (path === "/") await page.getByRole("button", { name: /^More/ }).click();
+      await page.evaluate((all) => Promise.all(all.map((f) => new Promise<void>((done) => {
+        const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `/assets/${f}`, onload: () => done(), onerror: () => done() });
+        document.head.append(l);
+      }))), sheets);
+      const hits = await page.evaluate(() => {
+        const out = new Set<string>(), els = [...document.querySelectorAll(".hm, .hm *")];
+        const walk = (rules: CSSRuleList) => {
+          for (const r of rules) {
+            if (r instanceof CSSStyleRule) {
+              for (const one of r.selectorText.split(/,(?![^(]*\))/).map((x) => x.trim())) {
+                const last = one.replace(/::[\w-]+(\([^)]*\))?/g, "").split(/[\s>+~]+(?![^(]*\))/).at(-1)!;
+                // The Desk's own shared pieces, and Home's: everything else is a room's.
+                if (!/\.[a-z]/i.test(last) || /\.(hm|wv-|desk|ph-|ink|pv|signin)/.test(one)) if (!/^\.desk \.(?!wv-|desk|ph-|ink)/.test(one) || /\.hm/.test(one)) continue;
+                try {
+                  const plain = one.replace(/::[\w-]+(\([^)]*\))?/g, "") || "*";
+                  const el = els.find((e) => e.matches(plain));
+                  if (el) out.add(`${one} on <${el.tagName.toLowerCase()} class="${el.getAttribute("class")}">`);
+                } catch {
+                  /* a selector this browser can't ask about */
+                }
+              }
+            }
+            const inner = (r as CSSGroupingRule).cssRules;
+            if (inner?.length && !(r instanceof CSSStyleRule)) walk(inner);
+          }
+        };
+        for (const s of document.styleSheets) walk(s.cssRules);
+        return [...out];
+      });
+      hits.forEach((h) => found.add(h));
+    }
+  }
+  expect([...found].sort()).toEqual([]);
 });

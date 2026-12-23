@@ -1,0 +1,148 @@
+/*
+ * The bar of a room's views (ViewBar.tsx): fixed along the bottom, on one line with Skippy in the corner. The same place
+ * and shape as the Haven's room bar. A page with one keeps `--rv-bar` clear at its foot.
+ */
+.desk {
+  --rv-bar: 92px;
+}
+.desk .rv-bar {
+  position: fixed;
+  inset: auto 0 max(18px, calc(env(safe-area-inset-bottom) + 10px));
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 58px;
+  padding: 0 8px;
+  pointer-events: none;
+}
+.desk .rv-bar-in {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid rgba(255, 236, 205, 0.14);
+  border-radius: 999px;
+  background: rgba(12, 12, 15, 0.92);
+  pointer-events: auto;
+}
+.desk .rv-bar a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 17px 0 13px;
+  border-radius: 999px;
+  color: #c9c1b2;
+  font: 500 14px var(--ink-sans, system-ui, sans-serif);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.25s, color 0.25s;
+  -webkit-tap-highlight-color: transparent;
+}
+.desk .rv-bar a:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f6efe2;
+}
+.desk .rv-bar a[aria-current="page"] {
+  background: #f3dcae;
+  color: #1a140c;
+}
+.desk .rv-bar a:focus-visible {
+  outline: 2px solid #f3dcae;
+  outline-offset: 2px;
+}
+.desk .rv-bar b {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(243, 220, 174, 0.18);
+  color: #f3dcae;
+  font: 600 11px/18px var(--ink-sans, system-ui, sans-serif);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.desk .rv-bar a[aria-current="page"] b {
+  background: rgba(26, 20, 12, 0.16);
+  color: inherit;
+}
+/* The page fades in where it stands: a page that moves would carry its fixed bar along. */
+.desk .desk__main:has(.rv-bar) > * {
+  animation-name: rv-page-in;
+}
+@keyframes rv-page-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Narrower, it starts from the left so its end never reaches Skippy. */
+@media (max-width: 1160px) {
+  .desk .rv-bar {
+    justify-content: flex-start;
+    padding-left: max(18px, env(safe-area-inset-left));
+  }
+}
+@media (max-width: 760px) {
+  .desk {
+    --rv-bar: 76px;
+  }
+  .desk .rv-bar {
+    bottom: calc(var(--ph-bot, 0px) + 9px);
+    justify-content: center;
+    padding: 0 8px;
+  }
+  /* What scrolls under it is gone before the tabs, not seen in the gap. */
+  .desk .rv-bar::before {
+    content: "";
+    position: absolute;
+    inset: 18px 0 -9px;
+    z-index: -1;
+    background: linear-gradient(0deg, #08080b 40%, transparent);
+  }
+  .desk[data-phone]:has(.desk__main:not([hidden]) .rv-bar) .vdock {
+    bottom: calc(var(--ph-bot) + 76px);
+  }
+  .desk .rv-bar-in {
+    width: 100%;
+    max-width: 460px;
+    gap: 0;
+    padding: 3px;
+    border-radius: 16px;
+    background: rgba(12, 12, 15, 0.97);
+  }
+  .desk .rv-bar a {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    height: 50px;
+    padding: 0;
+    border-radius: 12px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .desk .rv-bar svg {
+    width: 22px;
+    height: 22px;
+  }
+  .desk .rv-bar b {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 7px);
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    background: #f3dcae;
+    color: #1a140c;
+    font-size: 9.5px;
+    line-height: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk .rv-bar a {
+    transition: none;
+  }
+}

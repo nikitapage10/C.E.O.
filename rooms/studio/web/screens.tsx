@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { clock, epLabel, experimentGroups, isAd, isDone, isEpisode, isExperiment, NOTE_STATE_TEXT, short, STAGE_LINE, STATUS_TEXT, versionsOf, youtubeLine, youtubeOf, type DeskAction, type DeskView, type Episode, type Note, type Stage } from "../data/desk.ts";
+import { chapterNo, clock, epLabel, experimentGroups, isDone, isExperiment, isPosted, OUT_TEXT, whenText, NOTE_STATE_TEXT, short, STAGE_LINE, statusText, versionsOf, youtubeLine, youtubeOf, type DeskAction, type DeskView, type Episode, type Note, type Stage } from "../data/desk.ts";
+import { folderOf, Pic } from "./Glance.tsx";
 import type { Sprite } from "../../../api/_studio/desk.ts";
 import type { PostStat, Social } from "../../../api/_studio/stats.ts";
 
@@ -7,7 +8,7 @@ import type { PostStat, Social } from "../../../api/_studio/stats.ts";
  * The Studio desk's three working screens (#1229), drawn on the edit suite's monitors in 3D (soundstage.ts lays each on
  * its glass) and flat when there's no 3D or on a phone:
  *
- * - Edit, the big middle screen: the episodes in production, the selected one's four stages, its versions, the
+ * - Edit, the big middle screen: the cuts by folder (coming up, posted, ads, tests), the selected one's four stages, its versions, the
  *   transport and scrub bar with Nikita's notes on it (a moment, or a range from mark in to mark out), the note box,
  *   his drafts and what the Director did with the sent ones, Send notes, and Approve or Publish.
  * - Pitch, on the writer's desk: a rough idea in, the ideas so far, and each episode's progress.
@@ -46,7 +47,6 @@ const PROFILE = new URL("./props/profile.webp", import.meta.url).href;
 export interface EditProps {
   desk: DeskView;
   ep: Episode | undefined;
-  inProduction: Episode[];
   openEp: (id: string) => void;
   sel: number;
   setSel: (i: number) => void;
@@ -115,11 +115,11 @@ export function useEdit(p: EditProps) {
     if (stage.id === "post") void run({ action: "publish", episode: ep.id }, "Publishing in a minute, to Instagram and TikTok.");
     else void run({ action: "approve", episode: ep.id, stage: stage.id as Stage }, `${stage.t} approved. The Director moves on.`);
   };
-  const canApprove = stage.id === "post" ? st?.status === "ready" && !!st?.draft : st?.status === "ready";
+  const canApprove = !ep?.bare && ep?.out?.state !== "approved" && (stage.id === "post" ? st?.status === "ready" && !!st?.draft : st?.status === "ready");
   // YouTube Shorts (#1261): its own button, once per episode, on Nikita's tap only.
   const yt = ep ? youtubeOf(desk, ep.id) : undefined;
   const ytLine = youtubeLine(yt);
-  const canYoutube = stage.id === "post" && !!ep && !!st && ["ready", "approved", "done"].includes(st.status) && !!(st.media ?? ep.stages.render?.media) && (!yt || yt.state === "failed");
+  const canYoutube = stage.id === "post" && !!ep && !ep.bare && !!st && ["ready", "approved", "done"].includes(st.status) && !!(st.media ?? ep.stages.render?.media) && (!yt || yt.state === "failed");
   const toYoutube = () => {
     if (ep && canYoutube) void run({ action: "youtube", episode: ep.id }, "Uploading to YouTube as a Short. This takes a few minutes.");
   };
@@ -128,21 +128,16 @@ export function useEdit(p: EditProps) {
     if (ep && x && x !== ep.title) void run({ action: "title", episode: ep.id, title: x }, "Retitled.");
     setTitling(false);
   };
-  const canReroll = !!ep && (ep.titles ?? []).some((x) => x !== ep.title);
+  const canReroll = !!ep && !ep.bare && (ep.titles ?? []).some((x) => x !== ep.title);
   const cur = versions.find((v) => v.v === p.version) ?? versions[versions.length - 1];
-  return { cur, stage, st, versions, timed, mark, setMark, text, setText, here, drafts, asks, asking, setAsking, sendNow, titling, setTitling, titleText, setTitleText, reroll, canReroll, saveTitle, range, at, add, approve, canApprove, ytLine, canYoutube, toYoutube };
+  return { cur, stage, st, versions, timed, mark, setMark, text, setText, here, drafts, asks, asking, setAsking, sendNow, titling: titling && !ep?.bare, setTitling, titleText, setTitleText, reroll, canReroll, saveTitle, range, at, add, approve, canApprove, ytLine, canYoutube, toYoutube };
 }
 
 export function EditScreen(p: EditProps) {
   const { ep, sel, player, run, busy } = p;
   const { cur, stage, st, versions, timed, mark, setMark, text, setText, here, drafts, asks, asking, setAsking, sendNow, titling, setTitling, titleText, setTitleText, reroll, range, at, add, ytLine, canYoutube, toYoutube } = useEdit(p);
-  const [adsOpen, setAdsOpen] = useState(false);
-  const [xOpen, setXOpen] = useState(false);
-  const eps = p.inProduction.filter(isEpisode);
-  const ads = p.desk.episodes.filter((e) => isAd(e) && !isExperiment(e));
-  const onAd = !!ep && isAd(ep) && !isExperiment(ep);
-  const xs = experimentGroups(p.desk.episodes);
-  const xCount = xs.reduce((n, g) => n + g.items.length, 0);
+  const [folder, setFolder] = useState<string | null>(null);
+  const folders = useMemo(() => foldersOf(p.desk.episodes), [p.desk.episodes]);
   const script = stage.id === "pitch" ? ep?.stages.mix?.text : undefined;
   return (
     <div className="sx sx-edit">
@@ -163,7 +158,11 @@ export function EditScreen(p: EditProps) {
           </form>
         ) : (
           <span className="sx-title">
-            {ep ? (
+            {ep?.bare ? (
+              <>
+                {epLabel(ep)} · {ep.title}
+              </>
+            ) : ep ? (
               <>
                 {epLabel(ep)} ·{" "}
                 <button
@@ -188,69 +187,17 @@ export function EditScreen(p: EditProps) {
             )}
           </span>
         )}
-        <nav className="sx-eps" aria-label="In production">
-          <span>In production</span>
-          {eps.map((e) => (
-            <button key={e.id} type="button" aria-pressed={e.id === ep?.id} onClick={() => p.openEp(e.id)}>
-              Ep {e.n}
-            </button>
-          ))}
-          {eps.length === 0 && <em>none</em>}
-          {ads.length > 0 && (
-            <span className="sx-folder">
-              <button
-                type="button"
-                className="sx-folderbtn"
-                aria-expanded={adsOpen}
-                aria-pressed={onAd}
-                onClick={() => {
-                  setAdsOpen((o) => !o);
-                  setXOpen(false);
-                }}
-                title="Ads and other cuts"
-              >
-                ▤ Ads <small>{ads.length}</small>
+        <nav className="sx-eps" aria-label="Cuts">
+          {folders.map((f) => (
+            <span key={f.id} className="sx-folder">
+              <button type="button" className="sx-folderbtn" aria-expanded={folder === f.id} aria-pressed={f.groups.some((g) => g.items.some((e) => e.id === ep?.id))} onClick={() => setFolder(folder === f.id ? null : f.id)}>
+                {f.t} <small>{f.groups.reduce((n, g) => n + g.items.length, 0)}</small>
               </button>
-              {adsOpen && (
-                <span className="sx-folderlist" role="menu" aria-label="Ads">
-                  {ads.map((e) => (
-                    <button
-                      key={e.id}
-                      type="button"
-                      role="menuitem"
-                      aria-pressed={e.id === ep?.id}
-                      onClick={() => {
-                        setAdsOpen(false);
-                        p.openEp(e.id);
-                      }}
-                    >
-                      {e.title.replace(/^ad:\s*/i, "")}
-                    </button>
-                  ))}
-                </span>
-              )}
-            </span>
-          )}
-          {xCount > 0 && (
-            <span className="sx-folder">
-              <button
-                type="button"
-                className="sx-folderbtn"
-                aria-expanded={xOpen}
-                aria-pressed={!!ep && isExperiment(ep)}
-                onClick={() => {
-                  setXOpen((o) => !o);
-                  setAdsOpen(false);
-                }}
-                title="Experiments: test cuts, not episodes"
-              >
-                ⚗ Experiments <small>{xCount}</small>
-              </button>
-              {xOpen && (
-                <span className="sx-folderlist" role="menu" aria-label="Experiments">
-                  {xs.map((g) => (
-                    <span key={g.group} className="sx-foldergroup" role="group" aria-label={g.group}>
-                      <small>{g.group}</small>
+              {folder === f.id && (
+                <span className="sx-folderlist" role="menu" aria-label={f.t}>
+                  {f.groups.map((g) => (
+                    <span key={g.t} className="sx-foldergroup" role="group" aria-label={g.t || f.t}>
+                      {g.t && <small>{g.t}</small>}
                       {g.items.map((e) => (
                         <button
                           key={e.id}
@@ -258,11 +205,13 @@ export function EditScreen(p: EditProps) {
                           role="menuitem"
                           aria-pressed={e.id === ep?.id}
                           onClick={() => {
-                            setXOpen(false);
+                            setFolder(null);
                             p.openEp(e.id);
                           }}
                         >
-                          {e.title}
+                          {f.id === "coming" || f.id === "posted" ? <i>{epLabel(e)}</i> : null}
+                          <span>{e.title.replace(/^ad:\s*/i, "")}</span>
+                          {e.out && !isPosted(e) && <em>{whenText(e.out.at)}</em>}
                         </button>
                       ))}
                     </span>
@@ -270,7 +219,7 @@ export function EditScreen(p: EditProps) {
                 </span>
               )}
             </span>
-          )}
+          ))}
         </nav>
       </header>
       {!ep ? (
@@ -287,7 +236,7 @@ export function EditScreen(p: EditProps) {
                       <i aria-hidden="true" />
                       <span>
                         <b>{s.t}</b>
-                        <em>{STATUS_TEXT[status]}</em>
+                        <em>{statusText(ep, s.id)}</em>
                       </span>
                     </button>
                   </li>
@@ -360,6 +309,7 @@ export function EditScreen(p: EditProps) {
                   </button>
                 </form>
                 <p className="sx-hint">Pause anywhere and type, or hold L and say it. Mark in and out to note a whole stretch.</p>
+                <CutCard ep={ep} label={cur?.label} />
               </>
             ) : (
               <div className="sx-read">
@@ -450,6 +400,8 @@ export function EditScreen(p: EditProps) {
                     Publish to YouTube
                   </button>
                 </>
+              ) : ep.bare || ep.out?.state === "approved" ? (
+                <small className="sx-hint">{isPosted(ep) ? "Posted." : ep.out?.state === "approved" ? "Approved. It posts by itself at its time." : "It posts by itself at its time."}</small>
               ) : (
                 <button type="button" className="sx-go" disabled={busy || st?.status !== "ready"} onClick={() => void run({ action: "approve", episode: ep.id, stage: stage.id as Stage }, `${stage.t} approved. The Director moves on.`)}>
                   Approve
@@ -461,6 +413,40 @@ export function EditScreen(p: EditProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** The cuts by folder: what's coming up (soonest first), what's posted (newest first), the ads with anything shelved, the tests. */
+export function foldersOf(episodes: readonly Episode[]): { id: string; t: string; groups: { t: string; items: Episode[] }[] }[] {
+  const time = (e: Episode) => e.out?.at ?? "9";
+  const chapters = episodes.filter((e) => folderOf(e) === "chapters");
+  const flat = (items: Episode[]) => (items.length ? [{ t: "", items }] : []);
+  return [
+    { id: "coming", t: "Coming up", groups: flat(chapters.filter((e) => !isPosted(e)).sort((a, b) => time(a).localeCompare(time(b)) || chapterNo(a) - chapterNo(b))) },
+    { id: "posted", t: "Posted", groups: flat(chapters.filter(isPosted).sort((a, b) => chapterNo(b) - chapterNo(a))) },
+    { id: "ads", t: "Ads", groups: flat(episodes.filter((e) => folderOf(e) === "ads").sort((a, b) => time(a).localeCompare(time(b)))) },
+    { id: "tests", t: "Tests", groups: experimentGroups(episodes).map((g) => ({ t: g.group, items: g.items })) },
+  ].filter((f) => f.groups.length > 0);
+}
+
+/** Under the scrub bar: the cover it posts with, when it goes out, what changed in this version, and its caption. */
+function CutCard({ ep, label }: { ep: Episode; label: string | undefined }) {
+  const post = ep.stages.post;
+  const caption = post?.captions?.[0];
+  if (!post?.cover && !ep.out && !caption && !label) return null;
+  return (
+    <section className="sx-cut" aria-label="This cut">
+      <Pic src={post?.cover} alt="The cover" />
+      <div>
+        {ep.out && (
+          <p className="sx-cut-when">
+            <b>{isPosted(ep) ? "Posted" : whenText(ep.out.at)}</b> {!isPosted(ep) && <small>{OUT_TEXT[ep.out.state]}</small>}
+          </p>
+        )}
+        {label && <p className="sx-cut-new">{label}</p>}
+        {caption && <p className="sx-cut-cap">{caption}</p>}
+      </div>
+    </section>
   );
 }
 

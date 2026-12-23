@@ -161,7 +161,7 @@
   .desk .b3-head p, .desk .b3-hint { display: none; }
   .desk .b3-verdict { left: 20px; right: 20px; font-size: 14px; flex-direction: column; gap: 6px; }
   .desk .b3-tabs { left: 8px; right: 8px; transform: none; overflow-x: auto; scrollbar-width: none; border-radius: 14px; }
-  .desk .b3-tabs a { padding: 12px 12px; font-size: 10.5px; }
+  .desk .b3-tabs a { min-height: 44px; box-sizing: border-box; padding: 12px 12px; font-size: 10.5px; }
   .desk .b3-scx { display: none; }
   .desk .b3-tag { transform-origin: left bottom; }
   .desk .b3-tag b { font-size: 24px; }

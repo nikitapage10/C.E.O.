@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { sceneDpr } from "@ceo/engine/web/phone.ts";
-import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
+import { isPhone, sceneDpr } from "@ceo/engine/web/phone.ts";
+import { isLite, liteStep, mayAuto } from "@ceo/engine/web/lite.ts";
 import { CatRounds, type Stop } from "./catRounds.ts";
 import { CatWalk } from "./catWalk.ts";
 import { add, dice, drawn, Ease, makeMats, studioLight, type Machine, type Mats } from "./machines/kit.ts";
@@ -51,6 +51,8 @@ const WALL_Z = -1.9;
 const FLUTE = 0.46;
 /** Myshka over his size in the house: as big beside the machines as he is at home. */
 const CAT = 13.4;
+/** Between two frames while he sits and nothing else moves, on a phone or a Mac: 30 a second is all that breathing needs. */
+const CALM_MS = 30;
 const HONEY = 0xffd3a1;
 const FONT = '"Bodoni Moda Variable", "Bodoni Moda", Didot, Georgia, serif';
 const SMALL = '"Jost Variable", Jost, "Geist Variable", system-ui, sans-serif';
@@ -111,6 +113,10 @@ export class PetStage {
   private sheen: Sheen | null = null;
   private motes: Motes | null = null;
   private frame = 0;
+  /** A phone or a Mac spares its battery and its fan; the main desktop always draws every frame of everything. */
+  private spare = isPhone() || mayAuto(navigator.platform || "");
+  /** Only breathing, water and dust are moving. */
+  private calm = false;
   private cam = new THREE.PerspectiveCamera(20, 1, 1, 260);
   private mats: Mats;
   private env: { texture: THREE.Texture; dispose(): void };
@@ -219,6 +225,7 @@ export class PetStage {
     const f = new THREE.Mesh(g, mat);
     f.position.z = 40;
     f.receiveShadow = true;
+    f.renderOrder = 1;
     this.scene.add(f);
     if (!isLite()) this.sheen = this.keep(new Sheen(mat));
     return f;
@@ -242,6 +249,8 @@ export class PetStage {
     }
     flutes.receiveShadow = true;
     this.keep(flutes);
+    // The machines first, then the wall and the floor behind them: what they hide is never worked out.
+    flutes.renderOrder = 1;
     this.world.add(flutes);
     // Dark behind them, with the same arches cut out.
     const back = new THREE.Shape([new THREE.Vector2(-76, 0), new THREE.Vector2(76, 0), new THREE.Vector2(76, high), new THREE.Vector2(-76, high)]);
@@ -255,6 +264,7 @@ export class PetStage {
     });
     const dark = new THREE.Mesh(this.keep(new THREE.ShapeGeometry(back, 40)), this.keep(new THREE.MeshStandardMaterial({ color: WALL_WHITE, roughness: 0.9 })));
     dark.position.z = WALL_Z - 0.02;
+    dark.renderOrder = 2;
     this.world.add(dark);
   }
 
@@ -270,7 +280,9 @@ export class PetStage {
     for (let k = 0; k < uv.count; k++) uv.setY(k, ap.getY(k) / (spring + R));
     apse.scale(1, 1, deep / R);
     const shell = this.keep(new THREE.MeshStandardMaterial({ color: 0xa98a68, map: crown, emissive: 0xe0aa6c, emissiveMap: crown, roughness: 0.86, side: THREE.DoubleSide }));
-    add(root, apse, shell, 0, 0, WALL_Z).castShadow = false;
+    const alcove = add(root, apse, shell, 0, 0, WALL_Z);
+    alcove.castShadow = false;
+    alcove.renderOrder = 1;
     // The lamp's light lying on the floor of it, and spilling out in front.
     const pool = this.keep(new THREE.MeshBasicMaterial({ color: HONEY, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: this.soft() }));
     const spill = add(root, this.keep(new THREE.PlaneGeometry(11, 10).rotateX(-Math.PI / 2)), pool, 0, 0.015, WALL_Z + 1.4);
@@ -573,10 +585,14 @@ export class PetStage {
   private readonly tick = (now: number) => {
     this.raf = 0;
     if (this.dead || !this.shown) return;
+    if (this.spare && this.calm && !this.dirty && now - this.last < CALM_MS) {
+      this.raf = requestAnimationFrame(this.tick);
+      return;
+    }
     const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
     this.last = now;
     // A machine that can't keep up gets fewer pixels, not fewer frames.
-    this.slow = raw > 1 / 32 ? this.slow + 1 : Math.max(0, this.slow - 2);
+    this.slow = raw > (this.calm ? 1 / 22 : 1 / 32) ? this.slow + 1 : Math.max(0, this.slow - 2);
     if (this.slow > 45 && this.gl.getPixelRatio() > 1) {
       this.gl.setPixelRatio(Math.max(1, this.gl.getPixelRatio() - 0.5));
       this.gl.setSize(this.W, this.H, false);
@@ -606,7 +622,7 @@ export class PetStage {
   private step(dt: number): boolean {
     this.t += dt;
     const still = this.still;
-    let moving = false;
+    let moving = false, easing = false;
     for (const [i, b] of BOOTHS.entries()) {
       const r = this.rigs.get(b.id)!;
       if (r.in < 1) {
@@ -632,11 +648,13 @@ export class PetStage {
       const to = SET[b.id].yaw * (this.focus === b.id ? 0.8 : 1) + r.turn, yaw = r.spin.to(to, dt, still);
       this.machines[b.id].group.rotation.y = yaw;
       if (Math.abs(yaw - to) > 0.001) moving = true;
+      easing ||= moving;
       if (this.machines[b.id].step(dt, this.t, still) && (this.focus === null || Math.abs(BOOTHS.findIndex((x) => x.id === this.focus) - i) < 2)) moving = true;
     }
     this.motes?.step(this.t, (this.H * this.gl.getPixelRatio()) / 2, BOOTHS.map((b) => this.rigs.get(b.id)!.lit.x));
-    moving = this.moveCat(dt) || moving;
-    moving = this.aim(dt) || moving;
+    const settling = this.aim(dt);
+    moving = this.moveCat(dt) || settling || moving;
+    this.calm = !settling && !easing && this.walk.speed < 0.05;
     // The light stays with what is looked at, so its shadows are as sharp up close as they need to be.
     const x = this.view.x.x, all = this.focus === null, r = all ? SPAN / 2 + 3 : 9;
     this.sun.position.set(x - 8, 20, 17);
@@ -646,15 +664,14 @@ export class PetStage {
       Object.assign(c, { left: -r, right: r, top: all ? 13 : 11, bottom: all ? -13 : -10, near: 1, far: 60 });
       c.updateProjectionMatrix();
     }
-    this.gl.shadowMap.needsUpdate = true;
     return moving;
   }
 
   private render() {
-    this.gl.shadowMap.needsUpdate = true;
-    // The reflection lies blurred: every other frame of it is plenty.
-    if (this.frame++ % 2 === 0 || this.still) this.sheen?.draw(this.gl, this.scene, this.cam, this.world, this.floor);
-    this.gl.shadowMap.needsUpdate = true;
+    // The reflection lies blurred: every other frame of it is plenty. A phone or a Mac draws the shadows on the frames between.
+    const even = this.frame++ % 2 === 0;
+    if (even || this.still) this.sheen?.draw(this.gl, this.scene, this.cam, this.world, this.floor);
+    this.gl.shadowMap.needsUpdate = !even || !this.spare || this.still || this.frame < 3;
     this.gl.render(this.scene, this.cam);
   }
 

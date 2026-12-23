@@ -14,7 +14,7 @@
  *   Schedules (#952, python-roborock's get_schedules), kept SCHEDULE_TTL_MS per instance:
  *     GET  {rriot.r.a}/user/devices/{duid}/jobs  the Roborock app's cleaning schedules (cron, enabled), Hawk-signed
  *   Commands, over the cloud MQTT broker (rriot.r.m), one short session each:
- *     get_status, get_room_mapping, app_start, app_pause, app_charge, app_segment_clean, and (#637 scope) before a
+ *     get_status, get_room_mapping, get_map_v1, get_clean_summary, get_clean_record, get_consumable, app_start, app_pause, app_charge, app_segment_clean, and (#637 scope) before a
  *     start or a rooms clean, only when a mode word was asked: set_custom_mode (101 quiet, 104 max) and
  *     set_water_box_custom_mode (200 off for vacuum only, 202 medium for mop too). Without a word nothing is changed.
  *
@@ -32,6 +32,7 @@ import { MqttError, requestOnce } from "./mqtt.js";
 import { liveMapOf, mapEndpoint, mapPayload, mapRequestPayload, parseMap, type LiveMap } from "./roborockMap.js";
 import { matchRooms, namedRooms, segmentPairs, type MapRoom } from "./rooms.js";
 import { roborockSchedules, type VacSchedule } from "./schedule.js";
+import { partsOf, recordOf, summaryOf, type VacuumLog } from "./vacuumLog.js";
 import { obj, PLACES, str, type DeviceClient, type DeviceReading, type Found, type RunArgs, type RunResult, type Suction, type Water } from "./types.js";
 import { deviceId, type HomeVault } from "./vault.js";
 
@@ -467,11 +468,9 @@ export class RoborockClient implements DeviceClient<RoborockRef> {
    * (the home's floor plan): read on request, never stored or logged. Null when the vacuum or its map can't be read.
    */
   async liveMap(device: string): Promise<{ state: "idle" } | { map: LiveMap } | null> {
-    const { idKey } = this.deps;
-    const login = await this.login();
-    if (!login?.home || !idKey) return null;
-    const d = login.home.devices.find((x) => deviceId(idKey, "roborock", x.duid) === device);
-    if (!d) return null;
+    const own = await this.own(device);
+    if (!own) return null;
+    const { login, d } = own;
     let status: unknown;
     try {
       status = await this.rpc(login, d.duid, d.localKey, "get_status");
@@ -480,6 +479,38 @@ export class RoborockClient implements DeviceClient<RoborockRef> {
     }
     const code = Number(obj(Array.isArray(status) ? status[0] : status).state);
     if (!["cleaning", "returning", "paused", "starting"].includes(STATE[code] ?? "")) return { state: "idle" };
+    const map = await this.readMap(login, d);
+    return map ? { map } : null;
+  }
+
+  /**
+   * What it remembers on its dock, for the Hall: its last clean, totals and parts (vacuumLog.ts), and its own map with the
+   * path it last drove. All read-only. Each is left out when it doesn't come back; the map is as private as the live one.
+   */
+  async lastRun(device: string): Promise<{ log: VacuumLog; map?: LiveMap } | null> {
+    const own = await this.own(device);
+    if (!own) return null;
+    const { login, d } = own;
+    const ask = (method: string, params: unknown = []) => this.rpc(login, d.duid, d.localKey, method, params).catch(() => null);
+    const cleans = ask("get_clean_summary").then(async (a) => {
+      const { totals, newest } = summaryOf(a);
+      return { totals, last: newest === null ? null : recordOf(await ask("get_clean_record", [newest])) };
+    });
+    const [{ totals, last }, parts, map] = await Promise.all([cleans, ask("get_consumable").then(partsOf), this.readMap(login, d)]);
+    if (!totals && !last && !parts.length && !map) return null;
+    return { log: { ...(last && { last }), ...(totals && { totals }), ...(parts.length > 0 && { parts }) }, ...(map && { map }) };
+  }
+
+  /** The login and the vacuum behind a reading's id. */
+  private async own(device: string): Promise<{ login: RoborockLogin; d: RoborockHome["devices"][number] } | null> {
+    const { idKey } = this.deps;
+    const login = await this.login();
+    const d = idKey ? login?.home?.devices.find((x) => deviceId(idKey, "roborock", x.duid) === device) : undefined;
+    return login && d ? { login, d } : null;
+  }
+
+  /** The vacuum's own map, decoded; null when it can't be read. */
+  private async readMap(login: RoborockLogin, d: RoborockHome["devices"][number]): Promise<LiveMap | null> {
     const p = mqttParams(login.rriot);
     const id = (nextId = nextId >= 32_000 ? 10_000 : nextId + 1);
     const ts = Math.floor(this.deps.now() / 1000);
@@ -499,9 +530,8 @@ export class RoborockClient implements DeviceClient<RoborockRef> {
       )) as Buffer;
       const raw = parseMap(blob);
       const names: Record<number, string> = {};
-      for (const r of login.home.maps[d.duid] ?? []) names[r.segment] = r.name;
-      const map = raw ? liveMapOf(raw, names) : null;
-      return map ? { map } : null;
+      for (const r of login.home?.maps[d.duid] ?? []) names[r.segment] = r.name;
+      return raw ? liveMapOf(raw, names) : null;
     } catch {
       return null;
     }

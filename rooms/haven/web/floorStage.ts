@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { sceneDpr } from "@ceo/engine/web/phone.ts";
-import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
+import { isPhone, sceneDpr } from "@ceo/engine/web/phone.ts";
+import { isLite, liteStep, mayAuto } from "@ceo/engine/web/lite.ts";
 import { centreOf, type HavenPlan, type PlanRoom } from "./data.ts";
 import { contactShadows, floorLook } from "./finish.ts";
 import { dockSpot, FLOOR_UNIT as U, homeBox, homeRooms } from "./floorPlace.ts";
@@ -29,6 +29,8 @@ export interface FloorState {
   alert: boolean;
   /** Where its own map puts it, while it is out. */
   run: VacuumRun | null;
+  /** The way it last drove, while it is home. */
+  last?: readonly Pt[] | null;
 }
 export interface FloorInsets {
   top: number;
@@ -59,8 +61,19 @@ const THICK = 0.34;
 const RISE = 0.42;
 /** The warm wash over each finish, over its drawn picture. */
 const WASH: Record<string, [number, number, number]> = { wood: [1.5, 1.02, 0.66], tile: [0.62, 0.6, 0.56], stone: [0.9, 0.82, 0.72], carpet: [1.5, 1.3, 1.1], rubber: [0.7, 0.68, 0.66] };
+/** A whole clean is watched again in this many seconds, whatever its length. */
+const REPLAY_S = 22;
 /** A stand-in floor for a home with no plan yet: one plain oak room. */
 const PLAIN: PlanRoom = { id: "", name: "", parts: [[0, 0, 620, 420]], floor: "wood", tab: null, vacuum: null, detached: false } as PlanRoom;
+
+/** The shorter way round from one heading to another. */
+const turnTo = (from: number, to: number) => ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+
+/** The first `share` of a way, ending on the very spot. */
+function upTo(way: readonly Pt[], share: number): Pt[] {
+  const { at, ahead } = along(way, share);
+  return [...way.slice(0, way.length - 1 - ahead), at];
+}
 
 export class FloorStage {
   /** The home as the 3D house draws it, and how far that moved it from the stored plan the run is told in. */
@@ -87,6 +100,11 @@ export class FloorStage {
   private halo: THREE.Mesh | null = null;
   private told: { run: VacuumRun; drawn: VacuumRun } | null = null;
   private way: Pt[] = [];
+  /** Its last clean, on the drawn plan, how far along it a replay is (0 to 1), and how much of it shows. */
+  private past: readonly Pt[] = [];
+  private again: number | null = null;
+  private pastShow = new Ease(0, 3);
+  private painted = 0;
   private stand: Pt | null = null;
   private drove = 0;
   private heading: number | null = null;
@@ -107,6 +125,8 @@ export class FloorStage {
   private t = 0;
   private last = 0;
   private slow = 0;
+  private frame = 0;
+  private spare = isPhone() || mayAuto(navigator.platform || "");
   private raf = 0;
   private timer = 0;
   private shown = false;
@@ -115,7 +135,7 @@ export class FloorStage {
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
 
-  constructor(private el: HTMLCanvasElement, stored: HavenPlan | null, private on: { onToggle(id: string): void; onMachine(): void }, private still: boolean) {
+  constructor(private el: HTMLCanvasElement, stored: HavenPlan | null, private on: { onToggle(id: string): void; onMachine(): void; onReplayed?(): void }, private still: boolean) {
     this.plan = stored && dressed(stored);
     const was = stored?.rooms.find((r) => !r.detached), now = was && this.plan?.rooms.find((r) => r.id === was.id);
     if (was && now) this.shift = [now.parts[0]![0] - was.parts[0]![0], now.parts[0]![1] - was.parts[0]![1]];
@@ -360,7 +380,13 @@ export class FloorStage {
     for (const r of this.rooms) if (s.picked.includes(r.room.id) && !was.picked.includes(r.room.id)) r.sweep = 0;
     this.robot.setLamp(!s.online ? "off" : s.alert ? "warn" : s.cleaning ? "busy" : "ok");
     this.dock.setLamp(s.online);
+    if (s.last !== was.last) {
+      this.past = s.last?.map(by) ?? [];
+      this.again = null;
+      this.paintLane();
+    }
     if (s.run !== was.run) {
+      if (s.run) this.again = null;
       if (!s.run) {
         this.way = [];
         this.stand = null;
@@ -374,10 +400,19 @@ export class FloorStage {
     this.wake();
   }
 
-  /** The way it has come, wiped into the dust. */
+  /** Watches its last clean again from the start, or leaves off. */
+  replay(on: boolean) {
+    if (on === (this.again !== null) || (on && (this.s.run || this.past.length < 2))) return;
+    this.again = on ? 0 : null;
+    this.heading = null;
+    this.paintLane();
+    this.wake();
+  }
+
+  /** The way it has come, wiped into the dust: this run's, or its last clean's as far as a replay has got. */
   private paintLane() {
-    const run = this.s.run;
-    if (!run) {
+    const path = this.s.run?.path ?? (this.again === null ? this.past : upTo(this.past, this.again));
+    if (!path.length) {
       if (this.lane) this.lane.mesh.visible = false;
       return;
     }
@@ -401,17 +436,18 @@ export class FloorStage {
     c.lineJoin = c.lineCap = "round";
     const line = () => {
       c.beginPath();
-      run.path.forEach((p, i) => {
+      path.forEach((p, i) => {
         const [x, z] = this.at(p[0], p[1]);
         c[i ? "lineTo" : "moveTo"]((x + hx) * k, (z + hz) * k);
       });
       c.stroke();
     };
-    c.strokeStyle = "#b8b8b8";
-    c.lineWidth = 1.7 * k;
+    // As wide as it cleans, with the line it drove bright along the middle: side by side, the passes still read apart.
+    c.strokeStyle = "#4c4c4c";
+    c.lineWidth = 1.9 * k;
     line();
     c.strokeStyle = "#fff";
-    c.lineWidth = 1.3 * k;
+    c.lineWidth = 0.34 * k;
     line();
     tex.needsUpdate = true;
   }
@@ -533,7 +569,7 @@ export class FloorStage {
       this.last = 0;
       return;
     }
-    const wait = liteStep(this.s.cleaning);
+    const wait = liteStep(this.s.cleaning || this.again !== null);
     if (wait > 0)
       this.timer = window.setTimeout(() => {
         this.timer = 0;
@@ -566,6 +602,12 @@ export class FloorStage {
     }
     if (!still) this.leaves.children.forEach((l, i) => (l.rotation.z = (l.userData.z as number) + Math.sin(this.t * 0.7 + i * 1.7) * 0.035 + Math.sin(this.t * 1.9 + i) * 0.012));
     this.drive(dt);
+    if (this.lane) {
+      // Its last clean lies fainter than a run, and makes way for the rooms being picked.
+      const shows = this.s.run ? 1 : this.pastShow.to(!this.past.length || (this.s.picked.length && this.again === null) ? 0 : this.again === null ? 0.6 : 1, dt, still);
+      this.lane.mat.opacity = 0.9 * shows;
+      this.lane.mesh.visible = shows > 0.01;
+    }
     // Its turret: brisk on a run, slow while it waits, dark while it can't be reached.
     const lit = this.beam.to(still || !this.s.online ? 0 : this.s.cleaning ? 1 : 0.62, dt, still), g = this.robot.group.position;
     this.angle = (this.angle + dt * (this.s.cleaning ? 0.42 : 0.13)) % 1;
@@ -579,7 +621,8 @@ export class FloorStage {
       this.halo.visible = on > 0;
     }
     this.aim(dt);
-    this.gl.shadowMap.needsUpdate = true;
+    // On a phone or a Mac the shadows are drawn every other frame: the leaves and the robot are slow enough.
+    this.gl.shadowMap.needsUpdate = !this.spare || this.still || isLite() || this.frame++ % 2 === 0;
     this.place();
   }
 
@@ -593,11 +636,30 @@ export class FloorStage {
       g.position.set(x, 0, z);
       if (a.dir) {
         const want = Math.atan2(a.dir[0], a.dir[1]);
-        this.heading = this.heading === null || this.still ? want : this.heading + ((((want - this.heading) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * (1 - Math.exp(-7 * dt));
+        this.heading = this.heading === null || this.still ? want : this.heading + turnTo(this.heading, want) * (1 - Math.exp(-7 * dt));
         g.rotation.y = this.heading;
       }
       if (!this.still) this.robot.spin(dt, 1);
       return;
+    }
+    if (this.again !== null) {
+      this.again = Math.min(1, this.again + dt / REPLAY_S);
+      const a = along(this.past, this.again), [x, z] = this.at(a.at[0], a.at[1]);
+      g.position.set(x, 0, z);
+      if (a.dir) {
+        const want = Math.atan2(a.dir[0], a.dir[1]);
+        this.heading = this.heading === null ? want : this.heading + turnTo(this.heading, want) * (1 - Math.exp(-14 * dt));
+        g.rotation.y = this.heading;
+      }
+      this.robot.spin(dt, 1);
+      // The lane is a picture: ten times a second is as smooth as it looks.
+      if (this.t - this.painted > 0.1 || this.again === 1) {
+        this.painted = this.t;
+        this.paintLane();
+      }
+      if (this.again < 1) return;
+      this.again = null;
+      this.on.onReplayed?.();
     }
     this.heading = null;
     const d = this.docked(), out = s.cleaning ? 1 : 0;

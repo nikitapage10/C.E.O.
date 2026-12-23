@@ -272,6 +272,21 @@ describe("Roborock's client, end to end over a fake broker", () => {
     expect(await client.run("vacuum.rooms", found!, { rooms: ["garage"] })).toEqual({ ok: false, code: "unknown-room" });
   });
 
+  it("reads what the vacuum remembers on its dock, and never sends it anywhere", async () => {
+    const { client, broker } = await setup({
+      get_clean_summary: { clean_time: 36_000, clean_area: 320_000_000, clean_count: 21, records: [1_766_400_000, 1_766_300_000] },
+      get_clean_record: [{ begin: 1_766_400_000, end: 1_766_402_600, duration: 2580, area: 58_250_000, error: 0, complete: 1 }],
+      get_consumable: [{ filter_work_time: 270_000 }],
+    });
+    const id = deviceId(ID_KEY, "roborock", "TESTDUID000000000001");
+    // This broker sends no map, so there is none; the rest still comes.
+    expect(await client.lastRun(id)).toEqual({ log: { last: { at: 1_766_400_000_000, minutes: 43, m2: 58.3, whole: true }, totals: { count: 21, hours: 10, m2: 320 }, parts: [{ id: "filter", left: 50, hours: 75 }] } });
+    const sent = broker.all.flatMap((b) => b.sent);
+    expect(sent.find((m) => m.method === "get_clean_record")!.params).toEqual([1_766_400_000]);
+    expect(sent.every((m) => m.method.startsWith("get_"))).toBe(true);
+    expect(await client.lastRun("000000000000")).toBeNull();
+  }, 20_000);
+
   it("says vendor when the broker refuses the login", async () => {
     const blob = memoryBlob();
     const vault = new HomeVault(blob, SEAL);

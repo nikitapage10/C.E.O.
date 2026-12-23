@@ -173,4 +173,13 @@ describe("GET /api/haven/devices/map", () => {
     expect((await devicesMap(get(url, { Cookie: cookie }), deps)).status).toBe(404);
     expect(asked).toEqual([DEVICE, DEVICE, DEVICE]);
   });
+
+  it("answers what it remembers on its dock for last=1, to the same passkey session only", async () => {
+    const { deps, cookie } = await setup(async () => ({ state: "idle" }));
+    const url = `/api/haven/devices/map?device=${DEVICE}&last=1`;
+    expect((await devicesMap(get(url, { Cookie: cookie }), deps)).status).toBe(503);
+    deps.lastRun = async () => ({ log: { parts: [] } });
+    expect(await (await devicesMap(get(url, { Cookie: cookie }), deps)).json()).toEqual({ log: { parts: [] } });
+    expect((await devicesMap(get(url), deps)).status).toBe(401);
+  });
 });

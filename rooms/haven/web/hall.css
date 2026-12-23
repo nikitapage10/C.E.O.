@@ -5,7 +5,7 @@
 [data-room="haven"] .hv-sheet.is-hall {
   background: #0a0807;
 }
-.fr {
+.hl {
   --ink: #f3e8d6;
   --soft: #b9a88f;
   --paper: rgb(18 14 11 / 0.82);
@@ -16,15 +16,15 @@
   color: var(--ink);
   font: 400 16px/1.45 "IBM Plex Sans", system-ui, sans-serif;
 }
-.fr :is(p, h3, ol) {
+.hl :is(p, h3, ol) {
   margin: 0;
 }
-.fr-stage {
+.hl-stage {
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
-.fr-gl {
+.hl-gl {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -32,17 +32,17 @@
   opacity: 0;
   transition: opacity 0.6s ease;
 }
-.fr[data-gl="on"] .fr-gl {
+.hl[data-gl="on"] .hl-gl {
   opacity: 1;
 }
 
 /* The rooms' names, lying on their floors. */
-.fr-tags {
+.hl-tags {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.fr-tag {
+.hl-tag {
   position: absolute;
   top: 0;
   left: 0;
@@ -60,7 +60,7 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.fr-tag > span {
+.hl-tag > span {
   display: flex;
   align-items: baseline;
   gap: 7px;
@@ -71,32 +71,32 @@
   white-space: nowrap;
   transition: background 0.2s ease, color 0.2s ease;
 }
-.fr-tag small {
+.hl-tag small {
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.fr-tag:hover > span {
+.hl-tag:hover > span {
   background: #2a2018;
 }
-.fr-tag[aria-checked="true"] > span {
+.hl-tag[aria-checked="true"] > span {
   background: var(--gold);
   color: #1b1208;
 }
-.fr-tag:disabled {
+.hl-tag:disabled {
   cursor: default;
 }
-.fr-tag:focus-visible {
+.hl-tag:focus-visible {
   outline: 0;
 }
-.fr-tag:focus-visible > span {
+.hl-tag:focus-visible > span {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
-.fr-tag.is-off {
+.hl-tag.is-off {
   pointer-events: none;
 }
-.fr-tag.is-off > span {
+.hl-tag.is-off > span {
   background: none;
   box-shadow: none;
   color: #cbb99e;
@@ -104,7 +104,7 @@
   font-weight: 500;
 }
 
-.fr-noplan {
+.hl-noplan {
   position: absolute;
   top: 18px;
   left: 24px;
@@ -114,10 +114,14 @@
   font: 500 16px/1.4 "IBM Plex Sans", system-ui, sans-serif;
   text-shadow: 0 1px 4px #000;
 }
-.fr-near {
+.hl-near {
   position: absolute;
   bottom: 18px;
   left: 24px;
+  display: flex;
+  gap: 8px;
+}
+.hl-near button {
   min-height: 44px;
   padding: 0 16px;
   border: 0;
@@ -128,11 +132,11 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
   cursor: pointer;
 }
-.fr-near:hover {
+.hl-near button:hover {
   background: #2a2018;
 }
 
-.fr-panel {
+.hl-panel {
   position: absolute;
   inset: 0 0 0 auto;
   width: min(384px, 38%);
@@ -143,25 +147,25 @@
   scrollbar-width: thin;
   scrollbar-color: rgb(227 181 101 / 0.4) transparent;
 }
-.fr h3 {
+.hl h3 {
   font-size: 34px;
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
-.fr-charge {
+.hl-charge {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 14px !important;
 }
-.fr-charge b {
+.hl-charge b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 /* A little battery, filled to its charge. */
-.fr-charge > i {
+.hl-charge > i {
   position: relative;
   width: 44px;
   height: 20px;
@@ -170,7 +174,7 @@
   border: 2px solid var(--ink);
   border-radius: 4px;
 }
-.fr-charge > i::after {
+.hl-charge > i::after {
   content: "";
   position: absolute;
   top: 4px;
@@ -179,54 +183,109 @@
   height: 8px;
   background: var(--ink);
 }
-.fr-charge > i > i {
+.hl-charge > i > i {
   display: block;
   height: 100%;
   background: var(--gold);
 }
-.fr-charge.is-warn > i > i {
+.hl-charge.is-warn > i > i {
   background: #ff8a66;
 }
-.fr-note {
+.hl-note {
   margin-top: 12px !important;
   color: var(--soft);
   text-wrap: pretty;
 }
-.fr-note.is-warn {
+.hl-note.is-warn {
   color: #ff9b7a;
   font-weight: 600;
 }
-.fr-run {
+.hl-when {
+  margin: 18px 0 0;
+}
+.hl-when > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid rgb(227 181 101 / 0.22);
+}
+.hl-when dt {
+  color: var(--soft);
+}
+.hl-when dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hl-when small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+/* The life left in its brushes and filter. */
+.hl-parts {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hl-parts li {
+  display: grid;
+  grid-template-columns: 6.2em 1fr 2.9em;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+.hl-parts li > i {
+  height: 4px;
+  background: #2b2119;
+}
+.hl-parts li > i > i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+.hl-parts b {
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hl-parts [data-due] b {
+  color: #ff9b7a;
+}
+.hl-run {
   margin-top: 18px !important;
   padding: 0;
   list-style: none;
 }
-.fr-run li {
+.hl-run li {
   display: flex;
   justify-content: space-between;
   padding: 8px 0;
   border-top: 1px solid rgb(227 181 101 / 0.22);
   font-variant-numeric: tabular-nums;
 }
-.fr-run b {
+.hl-run b {
   font-weight: 500;
 }
-.fr-run [data-state="now"] {
+.hl-run [data-state="now"] {
   font-weight: 600;
 }
-.fr-run [data-state="now"] b {
+.hl-run [data-state="now"] b {
   font-weight: 600;
 }
-.fr-run [data-state="next"] {
+.hl-run [data-state="next"] {
   color: var(--soft);
 }
-.fr-chips {
+.hl-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 18px;
 }
-.fr-chips button {
+.hl-chips button {
   min-height: 44px;
   padding: 0 14px;
   border: 0;
@@ -237,20 +296,20 @@
   font-weight: 500;
   cursor: pointer;
 }
-.fr-chips button[aria-pressed="true"] {
+.hl-chips button[aria-pressed="true"] {
   background: var(--gold);
   color: #1b1208;
 }
 /* Suction and mop, ruled like a floor's boards. */
-[data-room="haven"] .fr .hv-vs-modes {
+[data-room="haven"] .hl .hv-vs-modes {
   display: block;
   margin-top: 24px;
 }
-[data-room="haven"] .fr .hv-vs-seg {
+[data-room="haven"] .hl .hv-vs-seg {
   display: block;
   margin-top: 16px;
 }
-[data-room="haven"] .fr .hv-vs-seg .hv-vs-k {
+[data-room="haven"] .hl .hv-vs-seg .hv-vs-k {
   display: block;
   margin-bottom: 6px;
   color: var(--ink);
@@ -258,28 +317,28 @@
   letter-spacing: 0;
   text-transform: none;
 }
-[data-room="haven"] .fr .hv-vs-seg [role="group"] {
+[data-room="haven"] .hl .hv-vs-seg [role="group"] {
   padding: 0;
   border-radius: 3px;
   background: #1f1812;
   box-shadow: none;
 }
-[data-room="haven"] .fr .hv-vs-seg [role="group"] > i {
+[data-room="haven"] .hl .hv-vs-seg [role="group"] > i {
   inset: 0 auto 0 0;
   width: calc(100% / var(--n));
   border-radius: 3px;
   background: #4a3820;
   box-shadow: inset 0 0 0 1px var(--gold);
 }
-[data-room="haven"] .fr .hv-vs-seg button {
+[data-room="haven"] .hl .hv-vs-seg button {
   min-height: 44px;
   color: var(--ink);
   font: 500 15px/1.2 "IBM Plex Sans", system-ui, sans-serif;
 }
-[data-room="haven"] .fr .hv-vs-seg button[aria-pressed="true"] {
+[data-room="haven"] .hl .hv-vs-seg button[aria-pressed="true"] {
   color: #ffe3b0;
 }
-.fr-go {
+.hl-go {
   width: 100%;
   min-height: 54px;
   margin-top: 26px;
@@ -291,17 +350,17 @@
   font: 600 17px/1.25 "IBM Plex Sans", system-ui, sans-serif;
   cursor: pointer;
 }
-.fr-go:disabled {
+.hl-go:disabled {
   background: #221a14;
   color: #b9a88f;
   cursor: default;
 }
-.fr-more {
+.hl-more {
   display: flex;
   gap: 4px 20px;
   margin-top: 8px;
 }
-.fr-more button {
+.hl-more button {
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -313,48 +372,48 @@
   text-underline-offset: 5px;
   cursor: pointer;
 }
-.fr-more button:hover {
+.hl-more button:hover {
   text-decoration-thickness: 2px;
 }
-.fr-more button:disabled {
+.hl-more button:disabled {
   color: var(--soft);
   text-decoration: none;
   cursor: default;
 }
-.fr button:not(.fr-tag):focus-visible {
+.hl button:not(.hl-tag):focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
-.fr-model {
+.hl-model {
   margin-top: 10px !important;
   color: var(--soft);
   font-size: 15px;
 }
-[data-room="haven"] .fr .hv-said {
+[data-room="haven"] .hl .hv-said {
   color: var(--ink);
 }
 
 @media (max-width: 760px) {
   /* The picture ends where the words begin: nothing is drawn behind them. */
-  .fr-stage {
+  .hl-stage {
     bottom: 48%;
   }
-  .fr-panel {
+  .hl-panel {
     inset: 52% 0 0;
     width: auto;
     padding: 14px 18px 84px;
     border-left: 0;
   }
-  .fr h3 {
+  .hl h3 {
     font-size: 26px;
   }
-  .fr-charge {
+  .hl-charge {
     margin-top: 8px !important;
   }
-  .fr-tag {
+  .hl-tag {
     font-size: 12.5px;
   }
-  .fr-tag > span {
+  .hl-tag > span {
     flex-direction: column;
     align-items: center;
     gap: 0;
@@ -364,37 +423,45 @@
     text-align: center;
   }
   /* Only the rooms it can clean are named where there is this little room. */
-  .fr-tag.is-off {
+  .hl-tag.is-off {
     display: none;
   }
-  .fr-near {
+  .hl-near {
     bottom: 8px;
     left: 10px;
+  }
+  .hl-near button {
     padding: 0 12px;
     font-size: 14px;
   }
-  .fr-tag small {
+  .hl-when {
+    margin-top: 10px;
+  }
+  .hl-when > div {
+    padding: 6px 0;
+  }
+  .hl-tag small {
     font-size: 12px;
   }
-  .fr-go {
+  .hl-go {
     margin-top: 16px;
   }
-  [data-room="haven"] .fr .hv-vs-modes {
+  [data-room="haven"] .hl .hv-vs-modes {
     margin-top: 12px;
   }
-  [data-room="haven"] .fr .hv-vs-seg {
+  [data-room="haven"] .hl .hv-vs-seg {
     display: grid;
     grid-template-columns: 62px minmax(0, 1fr);
     margin-top: 8px;
   }
-  [data-room="haven"] .fr .hv-vs-seg .hv-vs-k {
+  [data-room="haven"] .hl .hv-vs-seg .hv-vs-k {
     margin: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fr-gl,
-  .fr-tag,
-  .fr-tag > span {
+  .hl-gl,
+  .hl-tag,
+  .hl-tag > span {
     transition: none;
   }
 }

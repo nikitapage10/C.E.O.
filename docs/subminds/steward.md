@@ -93,7 +93,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   chest out, and a walk worked out from scratch was worse (2026-12-23). Show him a clip before any other walk goes live. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
-  pet machines are drawn black, a guess he can change. A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".
+  pet machines are black (his word, 2026-12-23). A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
   invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
   the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its
@@ -188,6 +188,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - The cat's machines and the vacuum: `rooms/haven/web/machines/` (the 3D devices), `petBooths.ts`, `petStage.ts`, `catWalk.ts`, `sheen.ts` and
   `PetsPage.tsx` (Pets), `floorPlace.ts`, `floorStage.ts`, `maquette.ts`,
   `lidar.ts` and `HallPage.tsx` (Hall), `sheetfull.css` (both pages' frame).
+- A page's class prefix must be its own across every room: styles stay loaded after a room closes. Frontier's `.fr-panel` threw the
+  Hall's page out of place (2026-12-23), so the Hall is `.hl-` now.
 - Island: `rooms/haven/web/islandKit.ts` (the rig in the 3D house), `islandPlan.ts` (which wall, the real size, the stools),
   `tideTable.ts` (the chart, water and fog), `islandScene.ts`, `islandRoom.ts` (the real island, its stools and floor), `islandBirds.ts`, `islandPieces.ts`, `IslandTab.tsx` (the page).
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every

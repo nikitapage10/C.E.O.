@@ -14,6 +14,7 @@
  *   GET  /api/haven/devices/map?device=<id>  passkey session only (never a phone key): the vacuum's live run on the
  *                                         Hall's map (#814), { state: "idle" } when it isn't out, else { map }. It is the
  *                                         home's floor plan: read on request, never stored or logged; 404 when no map.
+ *                                         With &last=1, what it remembers on its dock: { log, map? } (vacuumLog.ts).
  *   POST /api/haven/devices/connect       passkey session only, Connect Roborock:
  *                                           { vendor: "roborock", step: "send", email }   Roborock emails a code
  *                                           { vendor: "roborock", step: "code", code }    the code; the login is sealed
@@ -57,6 +58,8 @@ export interface DevicesDeps {
   links?: () => Promise<{ tasks: VendorState; kroger: VendorState }>;
   /** The vacuum's live map (#814, roborockMap.ts); null when it can't be read. */
   liveMap?: (device: string) => Promise<{ state: "idle" } | { map: unknown } | null>;
+  /** What it remembers on its dock: its last clean, totals, parts and last path (vacuumLog.ts). */
+  lastRun?: (device: string) => Promise<{ log: unknown; map?: unknown } | null>;
 }
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -125,10 +128,11 @@ export async function devicesMap(request: Request, deps: DevicesDeps): Promise<R
   if ((request.headers.get("authorization") ?? "").startsWith("Bearer ") || request.headers.has(PHONE_KEY_HEADER)) return unauthorized();
   const w = await who(request, deps, false);
   if (!w.ok) return w.response;
-  const device = new URL(request.url).searchParams.get("device") ?? "";
+  const query = new URL(request.url).searchParams, device = query.get("device") ?? "";
   if (!DEVICE_ID.test(device)) return w.send(json({ error: "bad-request" }, 400));
-  if (!deps.liveMap) return w.send(json({ error: "not-set-up" }, 503));
-  const got = await deps.liveMap(device).catch(() => null);
+  const read = query.get("last") === "1" ? deps.lastRun : deps.liveMap;
+  if (!read) return w.send(json({ error: "not-set-up" }, 503));
+  const got = await read(device).catch(() => null);
   if (!got) return w.send(json({ error: "no-map" }, 404));
   return w.send(json(got));
 }

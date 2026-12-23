@@ -12,13 +12,15 @@ import { RoomMap, vacuumName } from "./RoomMap.tsx";
 import { Said } from "./Said.tsx";
 import { pct } from "./say.ts";
 import { matchVacuumRooms } from "./vacuumMatch.ts";
+import { cleanedAt, feet, lastWay, nextClean, PART_NAME, useVacuumLog } from "./vacuumLog.ts";
 import { runOnPlan } from "./vacuumPlace.ts";
 import "./sheetfull.css";
 import "./hall.css";
 
 /**
  * The Hall page: the vacuum, on the home's own floors (floorStage.ts). The floors are the control: pick rooms on them
- * and they come up polished, then send it. While it is out it is drawn where its own map says it is.
+ * and they come up polished, then send it. While it is out it is drawn where its own map says it is; home again, the way
+ * it last drove lies on the floor and can be watched once more.
  */
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -42,6 +44,9 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
   const cleaning = !!v && isCleaning(v.state, v.online);
   const live = useLiveMap(v?.id ?? null, cleaning && shown);
   const run = useMemo(() => (plan && live?.kind === "map" ? runOnPlan(plan, live.map) : null), [plan, live]);
+  const log = useVacuumLog(v?.id ?? null, !!v?.online && !cleaning && shown);
+  const last = useMemo(() => (plan && log?.map && !cleaning ? lastWay(plan, log.map) : null), [plan, log, cleaning]);
+  const [replay, setReplay] = useState(false);
   const done = useMemo(() => new Map(live?.kind === "map" ? live.map.rooms.map((r) => [r.name, r]) : []), [live]);
   const toggle = useCallback((n: string) => setPick((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n])), []);
   const tap = useRef<(id: string) => void>(() => undefined);
@@ -71,7 +76,7 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
     void import("./floorStage.ts")
       .then((m) => {
         if (gone || !canvas.current) return;
-        const s = new m.FloorStage(canvas.current, plan, { onToggle: (id) => tap.current(id), onMachine: () => setNear((n) => !n) }, reduce());
+        const s = new m.FloorStage(canvas.current, plan, { onToggle: (id) => tap.current(id), onMachine: () => setNear((n) => !n), onReplayed: () => setReplay(false) }, reduce());
         stage.current = s;
         s.setInsets(insets());
         s.setLabels(labels.current);
@@ -89,6 +94,7 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
   }, [insets, plan, coming]);
   useEffect(() => stage.current?.setShown(shown), [shown, gl, plan]);
   useEffect(() => stage.current?.setNear(near), [near, gl, plan]);
+  useEffect(() => stage.current?.replay(replay), [replay, gl, plan]);
   useEffect(() => {
     stage.current?.set({
       picked: rooms.filter((r) => pick.includes(matched.get(r.id) ?? "\0")).map((r) => r.id),
@@ -97,62 +103,97 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
       cleaning,
       alert: (v?.alerts.length ?? 0) > 0,
       run,
+      last,
     });
-  }, [rooms, matched, pick, v, cleaning, run, gl]);
+  }, [rooms, matched, pick, v, cleaning, run, last, gl]);
 
   const { chips } = chipsBeside(names, plan);
   const mode = { ...(suction && { suction }), ...(water && { water }) };
   const order = live?.kind === "map" ? live.map.rooms.filter((r) => r.order !== null).sort((a, b) => a.order! - b.order!) : [];
   return (
-    <div className="fr" ref={root} data-gl={gl}>
-      <div className="fr-stage">
-        <canvas ref={canvas} className="fr-gl" aria-hidden="true" />
+    <div className="hl" ref={root} data-gl={gl}>
+      <div className="hl-stage">
+        <canvas ref={canvas} className="hl-gl" aria-hidden="true" />
         {gl !== "none" && rooms.length > 0 && (
-          <div className="fr-tags" role="group" aria-label="Rooms on the floor plan">
+          <div className="hl-tags" role="group" aria-label="Rooms on the floor plan">
             {rooms.map((r) => {
               const n = matched.get(r.id), on = !!n && pick.includes(n), at = n ? done.get(n) : undefined;
               const keep = (el: HTMLElement | null) => void (el ? labels.current.set(r.id, el) : labels.current.delete(r.id));
               return n ? (
-                <button key={r.id} ref={keep} type="button" className="fr-tag" role="checkbox" aria-checked={on} aria-label={`Clean ${r.name}`} disabled={off} onClick={() => toggle(n)}>
+                <button key={r.id} ref={keep} type="button" className="hl-tag" role="checkbox" aria-checked={on} aria-label={`Clean ${r.name}`} disabled={off} onClick={() => toggle(n)}>
                   <span>
                     {r.name}
                     {cleaning && at?.pct != null && <small>{at.pct}%</small>}
                   </span>
                 </button>
               ) : (
-                <span key={r.id} ref={keep} className="fr-tag is-off">
+                <span key={r.id} ref={keep} className="hl-tag is-off">
                   <span>{r.name}</span>
                 </span>
               );
             })}
           </div>
         )}
-        {!plan && !coming && <p className="fr-noplan">{planState === "waiting" ? "Add your floor plan on the House page and your rooms show here." : "Your floor plan didn't load, so the rooms can't be shown. Reload the page to try again."}</p>}
+        {!plan && !coming && <p className="hl-noplan">{planState === "waiting" ? "Add your floor plan on the House page and your rooms show here." : "Your floor plan didn't load, so the rooms can't be shown. Reload the page to try again."}</p>}
         {gl === "on" && plan && v && (
-          <button type="button" className="fr-near" onClick={() => setNear((n) => !n)}>
-            {near ? "Back to the floor" : "See it up close"}
-          </button>
+          <div className="hl-near">
+            <button type="button" onClick={() => setNear((n) => !n)}>
+              {near ? "Back to the floor" : "See it up close"}
+            </button>
+            {last && !near && !reduce() && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPick([]);
+                  setReplay((r) => !r);
+                }}
+              >
+                {replay ? "Stop the replay" : "Replay last clean"}
+              </button>
+            )}
+          </div>
         )}
         {gl === "none" && plan && <RoomMap plan={plan} names={names} picked={pick} onToggle={toggle} cleaning={cleaning} disabled={off} />}
       </div>
-      <section className="fr-panel" ref={panel} aria-label="Vacuum">
+      <section className="hl-panel" ref={panel} aria-label="Vacuum">
         {!v ? (
           <>
             <h3>Not connected yet</h3>
-            <p className="fr-note">{connected ? "Roborock is connected but sent no vacuum." : "Waiting for Roborock: connect it from Today → Home with the emailed code."}</p>
+            <p className="hl-note">{connected ? "Roborock is connected but sent no vacuum." : "Waiting for Roborock: connect it from Today → Home with the emailed code."}</p>
           </>
         ) : (
           <>
             <h3>{vacuumLine(v, run?.room ?? null)}</h3>
-            <p className={`fr-charge${(v.battery ?? 100) < 15 ? " is-warn" : ""}`}>
+            <p className={`hl-charge${(v.battery ?? 100) < 15 ? " is-warn" : ""}`}>
               <i aria-hidden="true">
                 <i style={{ width: `${Math.max(0, Math.min(100, v.battery ?? 0))}%` }} />
               </i>
               <b>{pct(v.battery)}%</b> battery
             </p>
-            {v.alerts.length > 0 && <p className="fr-note is-warn">{v.alerts.join(", ")}</p>}
+            {v.alerts.length > 0 && <p className="hl-note is-warn">{v.alerts.join(", ")}</p>}
+            {!cleaning && v.online && (v.schedule || log?.last) && (
+              <dl className="hl-when">
+                {v.schedule && (
+                  <div>
+                    <dt>Next clean</dt>
+                    <dd>{nextClean(v.schedule, Date.now())}</dd>
+                  </div>
+                )}
+                {log?.last && (
+                  <div>
+                    <dt>{log.last.whole ? "Last clean" : "Last clean, cut short"}</dt>
+                    <dd>
+                      {cleanedAt(log.last.at, Date.now())}
+                      <small>
+                        {log.last.minutes} min, {feet(log.last.m2)} sq ft
+                      </small>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
             {cleaning && order.length > 0 && (
-              <ol className="fr-run">
+              <ol className="hl-run">
                 {order.map((r) => (
                   <li key={r.segment} data-state={r.state}>
                     <span>{r.name}</span>
@@ -163,9 +204,9 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
             )}
             {/* Its map couldn't be laid over the plan: its own drawing of the run instead. */}
             {cleaning && live !== null && !run && <HallLive device={v.id} battery={v.battery} />}
-            {names.length === 0 && <p className="fr-note">The vacuum hasn't sent its map's room names yet.</p>}
+            {names.length === 0 && <p className="hl-note">The vacuum hasn't sent its map's room names yet.</p>}
             {chips.length > 0 && (
-              <div className="fr-chips" role="group" aria-label={plan ? "More rooms on the vacuum's map" : "Rooms on the vacuum's map"}>
+              <div className="hl-chips" role="group" aria-label={plan ? "More rooms on the vacuum's map" : "Rooms on the vacuum's map"}>
                 {chips.map((r) => (
                   <button key={r} type="button" aria-pressed={pick.includes(r)} disabled={off} onClick={() => toggle(r)}>
                     {r}
@@ -175,11 +216,11 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
             )}
             <VacuumModes suction={suction} water={water} onSuction={setSuction} onWater={setWater} />
             {names.length > 0 && (
-              <button type="button" className="fr-go" disabled={off || !pick.length} onClick={() => void act("vacuum.rooms", v.id, pick, mode).then((ok) => ok && setPick([]))}>
+              <button type="button" className="hl-go" disabled={off || !pick.length} onClick={() => void act("vacuum.rooms", v.id, pick, mode).then((ok) => ok && setPick([]))}>
                 {pick.length ? `Clean ${pick.join(", ")}` : plan ? "Pick rooms on the floor" : "Pick rooms above"}
               </button>
             )}
-            <div className="fr-more">
+            <div className="hl-more">
               <button type="button" disabled={off} onClick={() => void act("vacuum.start", v.id, undefined, mode)}>
                 Clean everywhere
               </button>
@@ -191,7 +232,25 @@ export function HallPage({ devices, connected, room, plan, planState = "ready" }
               </button>
             </div>
             <Said />
-            <p className="fr-model">
+            {!cleaning && log && log.parts.length > 0 && (
+              <ul className="hl-parts" aria-label="Life left in its parts">
+                {log.parts.map((p) => (
+                  <li key={p.id} data-due={p.left <= 5 || undefined}>
+                    <span>{PART_NAME[p.id]}</span>
+                    <i aria-hidden="true">
+                      <i style={{ width: `${p.left}%` }} />
+                    </i>
+                    <b>{p.left === 0 ? "Due" : `${p.left}%`}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!cleaning && log?.totals && (
+              <p className="hl-note">
+                {log.totals.count.toLocaleString("en-US")} cleans and {feet(log.totals.m2)} sq ft so far.
+              </p>
+            )}
+            <p className="hl-model">
               <Private>{v.model || "Roborock"}</Private>
             </p>
           </>

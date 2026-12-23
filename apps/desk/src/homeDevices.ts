@@ -55,6 +55,8 @@ export interface DeviceReading {
   battery?: number | null;
   alerts: string[];
   rooms?: string[];
+  /** The vacuum's schedules from the Roborock app; absent when they couldn't be read. */
+  schedule?: VacuumSlot[];
   foodLow?: boolean;
   lastFed?: string | null;
   manualToday?: number;
@@ -100,6 +102,14 @@ export interface DeviceReading {
   hvac?: string;
   heatF?: number | null;
   coolF?: number | null;
+}
+
+/** One of the vacuum's schedules: "HH:MM" Mountain, the weekdays it repeats on (0 Sunday; none is every day) or its one day ("MM-DD"). */
+export interface VacuumSlot {
+  time: string;
+  days: number[];
+  once?: string;
+  on: boolean;
 }
 
 /** Where a meal on today's plan stands (#685; api/_haven/devices/types.ts, MealStatus). */
@@ -170,6 +180,21 @@ export function mealsOf(v: unknown): PetMeal[] | undefined {
     });
   }
   return out;
+}
+
+/** The vacuum's schedules, checked: at most 20, each with a time. */
+function slotsOf(v: unknown): VacuumSlot[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  return v
+    .slice(0, 20)
+    .map(o)
+    .filter((s) => typeof s.time === "string" && HHMM.test(s.time))
+    .map((s) => ({
+      time: s.time as string,
+      days: Array.isArray(s.days) ? s.days.filter((d): d is number => whole(d, 6) !== undefined) : [],
+      ...(typeof s.once === "string" && /^\d{2}-\d{2}$/.test(s.once) && { once: s.once }),
+      on: s.on === true,
+    }));
 }
 
 /** A whole number from 0 to max, or undefined. */
@@ -272,6 +297,7 @@ export function readDevice(v: unknown): DeviceReading | null {
     battery: num(d.battery),
     alerts: Array.isArray(d.alerts) ? d.alerts.filter((a): a is string => typeof a === "string").map((a) => a.slice(0, 40)).slice(0, 8) : [],
     rooms: Array.isArray(d.rooms) ? d.rooms.filter((r): r is string => typeof r === "string").map((r) => r.slice(0, 40)).slice(0, 30) : undefined,
+    ...(d.kind === "vacuum" && Array.isArray(d.schedule) && { schedule: slotsOf(d.schedule) }),
     foodLow: d.foodLow === true,
     lastFed: typeof d.lastFed === "string" ? d.lastFed : null,
     manualToday: num(d.manualToday) ?? undefined,

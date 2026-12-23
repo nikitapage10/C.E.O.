@@ -65,6 +65,7 @@ export function devicesDeps(env: Env = process.env): DevicesDeps {
   const deskKey = env.FOUNDRY_DESK_KEY ?? "";
   const blob = pickBlob(env);
   const sealKey = homeKey(env.HOME_TOKEN_KEY, "seal");
+  const vacuum = () => new RoborockClient({ fetch: (url, init) => fetch(url, init), vault: blob && sealKey ? new HomeVault(blob, sealKey) : null, idKey: homeKey(env.HOME_TOKEN_KEY, "id"), now: Date.now });
   return {
     desk: { deskKey, store: pickAuthStore(env), now: Date.now() },
     blob,
@@ -74,7 +75,8 @@ export function devicesDeps(env: Env = process.env): DevicesDeps {
     fetch: (url, init) => fetch(url, init),
     log: (line) => console.log(line),
     links: () => linksFromEnv(env),
-    liveMap: (device) => new RoborockClient({ fetch: (url, init) => fetch(url, init), vault: blob && sealKey ? new HomeVault(blob, sealKey) : null, idKey: homeKey(env.HOME_TOKEN_KEY, "id"), now: Date.now }).liveMap(device),
+    liveMap: (device) => vacuum().liveMap(device),
+    lastRun: (device) => vacuum().lastRun(device),
   };
 }
 

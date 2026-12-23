@@ -58,6 +58,9 @@ or tap and sends it once, with Cancel and Send now while it waits.
   (#1358), only while it is on screen with nothing open over it and the vacuum is out: the page lines the map up with the
   floor plan by the rooms' names ([`vacuumPlace.ts`](../rooms/haven/web/vacuumPlace.ts)) and the robot drives from
   reading to reading ([`vacuumLive.ts`](../rooms/haven/web/vacuumLive.ts)).
+  With `&last=1`: what it remembers on its dock, `{ log, map? }` ([`vacuumLog.ts`](../api/_haven/devices/vacuumLog.ts)): its last
+  clean, totals and parts from `get_clean_summary`, `get_clean_record` and `get_consumable`, and its map with the path it last
+  drove. Read-only, once when the Hall opens on a docked vacuum, as private as the live map. What it didn't say is left out.
 - `GET /api/haven/sky`: passkey session only. The weather outside now, for the 3D house (#1358,
   [`sky.ts`](../api/_haven/sky.ts)): the nearest National Weather Service station's latest observation, Open-Meteo when
   there is none and for snow on the ground. No key, no new setting; kept 10 minutes. Only a place's rounded coordinates
@@ -913,7 +916,7 @@ from the same models; `plates.ts` says where a reading sits on each.
 `/haven/pets` is the cat's own dining room at night: a white fluted wall (his walls are white) with four brass-trimmed niches, a machine in each and its
 main reading over it in brass. A niche's lamp is lit while its machine answers. Tapping one walks the camera to it, opens the
 machine and puts its day and buttons beside it. A phone starts on the first machine that needs a look. `petBooths.ts` holds the
-words, the niches and the camera (pure, tested), `petStage.ts` draws, `sheen.ts` is the polished floor's reflection (left out in
+words, the niches and the camera (pure, tested), `petStage.ts` draws (on a phone or a Mac at 30 frames a second while he sits, with shadows and reflection on alternate frames), `sheen.ts` is the polished floor's reflection (left out in
 the light version), `PetsPage.tsx` has the controls. The fountain runs only while it flows, the wet feeder's lid is open only while
 it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
 niche says "waiting" and nothing else is put up.
@@ -935,7 +938,9 @@ close-up. The white Qrevo on its dock is drawn larger than life so it can be fou
 their floor and they are cleaned together. The vacuum's turret sweeps a line of light: `lidar.ts` works out how far it sees from
 the home's own walls (tested), so it goes out through doorways and stops at walls; brisk on a run, slow on the dock, dark while
 offline or with reduced motion. While it cleans, the robot stands where its own map puts it (about one reading behind) and leaves a
-shining lane. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall, `floorStage.ts` draws, `HallPage.tsx` has the
+shining lane. Docked, the panel says when it goes out next (the Roborock app's schedule), when it last cleaned and how worn its
+parts are (`vacuumLog.ts`, tested), and its last route lies on the floor in fine gold; "Replay last clean" drives it once more in 22
+seconds. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall, `floorStage.ts` draws, `HallPage.tsx` has the
 controls. With no plan it is a plain floor that says why, and the rooms are chips in the panel.
 
 ## The package room (#1353)

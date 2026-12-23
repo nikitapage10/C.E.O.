@@ -102,7 +102,7 @@ async function token(deps: CalendarDeps): Promise<{ ok: true; token: string } | 
   }
 }
 
-async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown, method?: "DELETE"): Promise<{ status: number; body: Record<string, unknown> }> {
+async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown, method?: "DELETE" | "PATCH"): Promise<{ status: number; body: Record<string, unknown> }> {
   const res = await deps.fetch(url, {
     method: method ?? (body === undefined ? "GET" : "POST"),
     headers: { Authorization: `Bearer ${tok}`, Accept: "application/json", ...(body !== undefined && { "Content-Type": "application/json" }) },
@@ -213,11 +213,64 @@ export async function addEvent(deps: CalendarDeps, ev: NewEvent): Promise<Added>
   const blocks: { start: string; end: string }[] = [];
   if (travel > 0) {
     for (const [name, s, e] of [[`Drive to ${title}`, whole.start, ev.start], [`Drive back from ${title}`, end, whole.end]] as const) {
-      const b = await post(name, s, e);
+      const b = await post(name, s, e, name.startsWith("Drive to ") ? LEAVE_ALERT : {});
       if (b?.status === 200) blocks.push({ start: s, end: e });
     }
   }
   return { ok: true, zone, start: ev.start, end, blocks, clashes: around.events.filter((x) => !x.allDay && overlaps(x, whole)) };
+}
+
+/** The drive out rings on his phone's own calendar ten minutes before it is time to leave. */
+const LEAVE_ALERT = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } };
+
+/** The calendar's zone, and a local time in it as a moment; null when the calendar can't be read. */
+export async function zoneOf(deps: CalendarDeps): Promise<{ zone: string; abs: (local: string) => number; local: (at: number) => string } | null> {
+  const probe = await readEvents(deps, deps.now, deps.now + 60_000);
+  if (!probe.ok) return null;
+  const zone = probe.zone;
+  // The zone's offset at that local time, found by asking what the guess reads as there (right across a clock change).
+  const abs = (local: string) => {
+    const guess = Date.parse(`${local}:00Z`);
+    const off = Date.parse(`${localIn(zone, guess)}:00Z`) - guess;
+    return guess - off;
+  };
+  return { zone, abs, local: (at) => localIn(zone, at) };
+}
+
+export type Moved = { ok: true; start: string; end: string; leave: string } | { ok: false; why: CalendarFail | "none" | "which" | "bad-time" };
+
+/**
+ * One appointment moved to a new start, with the drive before it set to `travel` minutes, in place: the entries are
+ * changed, never taken off and put back, so a failure half way leaves him with what he had. Found by its title on
+ * the day it now sits on. The drive back, when there is one, keeps its length and follows the new end.
+ */
+export async function moveEvent(deps: CalendarDeps, title: string, was: string, start: string, travel: number): Promise<Moved> {
+  if (!LOCAL.test(was) || !LOCAL.test(start)) return { ok: false, why: "bad-time" };
+  const z = await zoneOf(deps);
+  if (!z) return { ok: false, why: "failed" };
+  const want = titleKey(plainLine(title, TITLE_MAX));
+  const got = await readEvents(deps, z.abs(shift(was, -TRAVEL_MAX - 60)), z.abs(shift(was, MINUTES_MAX + TRAVEL_MAX)));
+  if (!got.ok) return got;
+  const found = got.events.filter((e) => !e.allDay && titleKey(e.title) === want);
+  if (!found.length) return { ok: false, why: "none" };
+  if (found.length > 1) return { ok: false, why: "which" };
+  const one = found[0]!;
+  const t = await token(deps);
+  if (!t.ok) return t;
+  const mins = (a: string, b: string) => Math.round((Date.parse(`${b}:00Z`) - Date.parse(`${a}:00Z`)) / 60_000);
+  const end = shift(start, Math.max(5, mins(one.start, one.end)));
+  const out = Math.min(TRAVEL_MAX, Math.max(0, Math.round(travel)));
+  const leave = shift(start, -out);
+  const when = (s: string, e: string) => ({ start: { dateTime: `${s}:00`, timeZone: z.zone }, end: { dateTime: `${e}:00`, timeZone: z.zone } });
+  const patch = (id: string, body: unknown) => call(deps, t.token, `${CALENDAR_API}/${encodeURIComponent(id)}`, body, "PATCH").catch(() => null);
+  const main = await patch(one.id, when(start, end));
+  if (!main || main.status !== 200) return { ok: false, why: refusal(main) };
+  const to = got.events.find((e) => titleKey(e.title) === `drive to ${want}`);
+  const back = got.events.find((e) => titleKey(e.title) === `drive back from ${want}`);
+  if (to && out > 0) await patch(to.id, { ...when(leave, start), ...LEAVE_ALERT });
+  else if (out > 0) await call(deps, t.token, CALENDAR_API, { summary: `Drive to ${one.title}`, ...when(leave, start), ...LEAVE_ALERT }).catch(() => null);
+  if (back) await patch(back.id, when(end, shift(end, Math.max(5, mins(back.start, back.end)))));
+  return { ok: true, start, end, leave };
 }
 
 const FAIL_SAY: Record<CalendarFail, string> = {

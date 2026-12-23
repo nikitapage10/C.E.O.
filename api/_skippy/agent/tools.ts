@@ -70,7 +70,10 @@ export interface ToolHost {
     remove?: (title: string, from?: string, to?: string) => Promise<{ ok: boolean; text: string }>;
   } | null;
   /** A drive's usual minutes, looked up apart from the turn (./driveTime.ts); null when it can't be found. Absent or null with no key. */
-  driveTime?: ((from: string, to: string) => Promise<number | null>) | null;
+  driveTime?: ((from: string, to: string, leaveAt?: string) => Promise<{ minutes: number; live: boolean } | null>) | null;
+  /** A flight's status in words, and a trip set to be watched (./trip.ts); absent or null with no store. */
+  flightStatus?: ((flight: string, near: string) => Promise<{ ok: boolean; text: string }>) | null;
+  tripWatch?: ((ask: { title: string; start: string; from: string; to: string; flight?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>) | null;
   /** His to-do list, the one Today shows (api/_today/skippyTodos.ts): read, add, tick off; absent or null with no store. */
   todos?: {
     read: () => Promise<string>;
@@ -405,9 +408,19 @@ const EXECUTORS: Record<string, Executor> = {
   drive_time: {
     run: async (i, host) => {
       if (!host.driveTime) return { ok: false, text: "The drive lookup isn't set up on this copy. Say your number is a guess." };
-      const minutes = await host.driveTime(str(i.from), str(i.to));
-      if (minutes === null) return { ok: false, text: "No driving time found. Name each end as a town, airport or landmark (no street address) and try once more; if it still finds nothing, use your best guess and say it is a guess." };
-      return { ok: true, text: `About ${minutes} minutes by car in usual traffic, from a web lookup. Allow a little room on top.` };
+      const got = await host.driveTime(str(i.from), str(i.to), typeof i.leaveAt === "string" ? i.leaveAt : undefined);
+      if (!got) return { ok: false, text: "No driving time found. Name each end as a town, airport or landmark (no street address) and try once more. If it still finds nothing, tell him plainly that you don't know the drive time: never book a guess as if it were known." };
+      return { ok: true, text: got.live ? `${got.minutes} minutes by car with the traffic expected at that time (Google's live traffic). Allow ten minutes of room on top.` : `About ${got.minutes} minutes by car in USUAL traffic, from a web lookup: no live traffic source is set up yet, so say that it is the usual time and real traffic may run longer. Allow room on top.` };
+    },
+  },
+  flight_status: {
+    run: async (i, host) => (host.flightStatus ? host.flightStatus(str(i.flight), str(i.near)) : { ok: false, text: "Flights can't be checked on this copy. Say you don't know its status." }),
+  },
+  trip_watch: {
+    run: async (i, host) => {
+      if (!host.tripWatch) return { ok: false, text: "Trips can't be watched on this copy." };
+      const got = await host.tripWatch({ title: str(i.title), start: str(i.start), from: str(i.from), to: str(i.to), ...(typeof i.flight === "string" && i.flight && { flight: i.flight }), ...(typeof i.travelMinutes === "number" && { travel: i.travelMinutes }) });
+      return got.ok ? { ok: true, text: got.text, did: "Set a watch on the trip" } : got;
     },
   },
   calendar_remove: {

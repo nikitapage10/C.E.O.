@@ -328,6 +328,9 @@
   margin-right: 8px;
   color: var(--gd-ink);
 }
+.desk .gd-still-n {
+  display: none;
+}
 .desk .gd-need {
   font-size: 17px;
   color: var(--gd-ink);
@@ -656,6 +659,23 @@
   font-size: 15px;
   font-weight: 400;
   color: var(--gd-mute);
+}
+/* A game on: the bar fills the ghost of his projection. */
+.desk .gd-sl-run {
+  display: flex;
+  max-width: calc(100% - 44px);
+  min-width: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.desk .is-me .gd-sl-run {
+  justify-content: flex-end;
+}
+.desk .gd-sl-run i {
+  max-width: none;
+}
+.desk .gd-sl-who small[data-game="playing"] {
+  color: #9ccf8a;
 }
 .desk .gd-sl-side[data-ahead] strong {
   color: var(--gd-ink);
@@ -1115,6 +1135,20 @@
   }
   .desk .gd-side strong {
     font-size: 38px;
+  }
+  /* A phone says how many are left; their helmets on the field say who. */
+  .desk .gd-still {
+    margin-top: auto;
+    gap: 2px;
+  }
+  .desk .gd-hud > .gd-still + .gd-todo {
+    margin-top: 10px !important;
+  }
+  .desk .gd-still-n {
+    display: inline;
+  }
+  .desk .gd-still-who {
+    display: none;
   }
   .desk .gd-win {
     margin: 8px 0;

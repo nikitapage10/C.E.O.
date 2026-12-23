@@ -41,6 +41,25 @@ describe("things made to size (#1366)", () => {
     expect(stood("clip", { w: 14 }).m.size[2]).toBeCloseTo(14, 3);
   });
 
+  it("stay sound at any size that can be typed", () => {
+    let r = 9;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    for (const make of MAKES) for (let n = 0; n < 40; n++) {
+      // Every corner of what is allowed, then anywhere between.
+      const s = Object.fromEntries(make.fields.map((q, i) => [q.id, sizeFor(q, n < 2 ** make.fields.length ? ((n >> i) & 1 ? q.max : q.min) : q.min + (q.max - q.min) * rnd())]));
+      const t = make.build(s), m = measure(setDown(t, UPRIGHT, 1)), at = `${make.id} ${JSON.stringify(s)}`;
+      expect(looseEdges(t), at).toBe(0);
+      expect(signed(t), at).toBeGreaterThan(0);
+      expect(m.hanging, at).toBe(0);
+      expect(findings(m, 0, P2S, "P2S").find((q) => q.id === "fit")!.ok, at).toBe(true);
+    }
+  });
+
+  it("gives the box a lid that drops in", () => {
+    const { m } = stood("box", { w: 80, d: 50, h: 30 });
+    expect(m.size.map((n) => Math.round(n * 10) / 10)).toEqual([80, 108, 30]);
+  });
+
   it("keeps a typed size to what can be built", () => {
     const [w, , , cols] = makeNamed("tray")!.fields as [never, never, never, never];
     expect(sizeFor(w, 9999)).toBe(256);

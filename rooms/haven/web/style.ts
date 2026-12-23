@@ -96,6 +96,8 @@ export const KIND_STYLE: Record<Kind, KindStyle> = {
   bin: S(0, 28, 0xc9ccd1, 0.35, 0.3),
   accent: S(0, 28, 0x2a2724, 0.9),
   washer: S(0, 75, 0xf1f1ef, 0.35),
+  pantry: S(0, 104, 0x29292d, 0.5),
+  toaster: S(36, 11, 0xb9bcc0, 0.3, 0.8),
   heater: S(0, 60, 0xb9bcc0, 0.45, 0.2),
   potplant: S(30, 22, 0x3f8f52, 0.7),
 };

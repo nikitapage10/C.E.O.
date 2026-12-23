@@ -139,12 +139,37 @@ export const MAKES: readonly Make[] = [
     },
   },
   {
+    id: "box",
+    name: "Box with a lid",
+    note: "Both parts print together. The lid has a lip that drops inside, with a quarter of a millimetre to spare.",
+    fields: [f("w", "Width", 90, 25, 256), f("d", "Depth", 60, 25, 124), f("h", "Height", 40, 12, 250)],
+    build({ w, d, h }) {
+      const s = new Soup(), t = 2, top = 2, lip = 4, y1 = -d! - 8, inside = roundRect(t, t, w! - t * 2, d! - t * 2, 3), box = roundRect(0, 0, w!, d!, 5);
+      s.face(box, [], 0, false);
+      s.wall(box, 0, h!, true);
+      s.face(box, [[...inside].reverse()], h!, true);
+      s.wall(inside, t, h!, false);
+      s.face(inside, [], t, true);
+      // The lid lies on its face, lip up.
+      const lid = roundRect(0, y1, w!, d!, 5), a = t + 0.25, b = a + 1.6, out = roundRect(a, y1 + a, w! - a * 2, d! - a * 2, 2.75), inn = roundRect(b, y1 + b, w! - b * 2, d! - b * 2, 1.4);
+      s.face(lid, [], 0, false);
+      s.wall(lid, 0, top, true);
+      s.face(lid, [[...out].reverse()], top, true);
+      s.wall(out, top, top + lip, true);
+      s.face(out, [[...inn].reverse()], top + lip, true);
+      s.wall(inn, top, top + lip, false);
+      s.face(inn, [], top, true);
+      return s.done();
+    },
+  },
+  {
     id: "pot",
     name: "Plant pot",
     note: "With a drain hole. PETG stands up to water and sun better than PLA.",
     fields: [f("w", "Top width", 120, 40, 250), f("h", "Height", 105, 30, 250)],
     build({ w, h }) {
-      const R = w! / 2, r = R * 0.76, hole = Math.max(4, R * 0.12), t = 2.4;
+      // Never leans out far enough to need holding up, however low and wide.
+      const R = w! / 2, r = Math.max(R * 0.76, R - h! * 0.6), hole = Math.max(4, R * 0.12), t = 2.4;
       return lathe([[hole, 0], [r, 0], [R, h!], [R - t, h!], [r - t + ((R - r) * t) / h!, t], [hole, t]]);
     },
   },

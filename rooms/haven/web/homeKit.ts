@@ -21,10 +21,14 @@ export const HOME_MODELS = new Set<Kind>([
   "desk", "monitor", "tower", "speaker", "printer", "potplant",
   // #1060: the coffee things, the balcony's patio set, the bedroom's dresser with its mirror.
   "coffeekit", "patiochair", "patiotable", "dresser",
+  // 2026-12-23: the kitchen and the laundry off his photo and floor plan.
+  "sink", "pantry", "toaster", "washer", "heater",
 ]);
 
 export interface HomeMats {
   black: THREE.MeshStandardMaterial;
+  /** The kitchen's flat cabinet doors: charcoal, light enough that the gaps between them show at night. */
+  door: THREE.MeshStandardMaterial;
   soft: THREE.MeshStandardMaterial;
   stone: THREE.MeshStandardMaterial;
   marble: THREE.MeshStandardMaterial;
@@ -159,6 +163,7 @@ export function homeMats(): HomeMats {
   const m = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
   return {
     black: m({ color: 0x111113, roughness: 0.45 }),
+    door: m({ color: 0x6a6a72, roughness: 0.46 }),
     soft: m({ color: 0x18181b, roughness: 0.95 }),
     stone: m({ color: 0xeeece8, roughness: 0.3 }),
     marble: m({ color: 0xe4e3e0, roughness: 0.22, emissive: 0x101012, emissiveIntensity: 0.2 }),
@@ -210,40 +215,125 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
   const b = (mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number) => G.b(g, mat, sx, sy, sz, x, y, z);
   const c = (mat: THREE.Material, r: number, len: number, x: number, y: number, z: number, axis: "x" | "y" | "z" = "y") => G.c(g, mat, r, len, x, y, z, axis);
   const fz = -D / 2;
+  // Flat doors across a cabinet's front, a dark gap round each: from `y0` to `y1`, about `wide` each.
+  const doors = (y0: number, y1: number, wide: number, z = fz, gap = 0.013) => {
+    const n = Math.max(1, Math.round(L / wide));
+    for (let i = 0; i < n; i++) b(M.door, L / n - gap, y1 - y0 - gap * 0.6, 0.012, -L / 2 + (L / n) * (i + 0.5), (y0 + y1) / 2, z - 0.004);
+  };
   switch (k) {
     case "counter": {
-      // Black flat-front base cabinets, a white stone top, a white marble backsplash up to the uppers.
-      b(M.black, L, H - 0.03, D - 0.02, 0, (H - 0.03) / 2, 0.01);
-      b(M.stone, L + 0.01, 0.03, D + 0.01, 0, H - 0.015, 0);
+      // Flat charcoal doors with a drawer over each, set back at the foot, a white stone top, a marble backsplash up to
+      // the uppers.
+      const foot = 0.04, top = 0.022;
+      b(M.dark, L - 0.02, foot, D - 0.08, 0, foot / 2, 0.03);
+      b(M.dark, L, H - foot - top, D - 0.03, 0, foot + (H - foot - top) / 2, 0.015);
+      doors(foot, H - top - 0.075, 0.42, fz + 0.012);
+      doors(H - top - 0.075, H - top - 0.006, 0.42, fz + 0.012);
+      b(M.stone, L + 0.004, top, D + 0.01, 0, H - top / 2, -0.005);
       b(M.marble, L, 0.27, 0.012, 0, H + 0.135, D / 2 - 0.006);
-      const n = Math.max(1, Math.round(L / 0.5));
-      for (let i = 1; i < n; i++) b(M.dark, 0.004, H - 0.06, 0.004, -L / 2 + (L * i) / n, (H - 0.03) / 2, fz - 0.001);
       return g;
     }
     case "upper": {
-      // Floating black cabinets above the counter.
-      b(M.black, L, H, D, 0, lift + H / 2, 0);
+      // Floating charcoal cabinets above the counter, their doors to the top.
+      b(M.dark, L, H, D - 0.012, 0, lift + H / 2, 0.006);
+      doors(lift, lift + H, 0.3, fz + 0.012);
+      return g;
+    }
+    case "pantry": {
+      // The tall cabinet at the run's end: a low door and a high one.
+      b(M.dark, L, H, D - 0.012, 0, H / 2, 0.006);
+      doors(0.04, H * 0.66, L, fz + 0.012);
+      doors(H * 0.66, H, L, fz + 0.012);
+      return g;
+    }
+    case "sink": {
+      // An undermount steel sink in the stone, a black gooseneck tap behind it.
+      const y = lift + 0.001;
+      const bowl = D - 0.09;
+      b(M.steel, L, 0.004, bowl, 0, y, fz + bowl / 2);
+      b(M.dark, L - 0.04, 0.005, bowl - 0.04, 0, y + 0.001, fz + bowl / 2);
+      c(M.steel, 0.02, 0.004, 0, y + 0.004, fz + bowl / 2);
+      const z = D / 2 - 0.035;
+      c(M.black, 0.016, 0.012, 0, lift + 0.006, z);
+      c(M.black, 0.008, 0.17, 0, lift + 0.085, z);
+      b(M.black, 0.016, 0.01, 0.14, 0, lift + 0.17, z - 0.064);
+      c(M.black, 0.009, 0.04, 0, lift + 0.152, z - 0.13);
+      b(M.black, 0.05, 0.007, 0.01, 0.03, lift + 0.04, z);
+      return g;
+    }
+    case "toaster": {
+      // A steel toaster oven: its glass door, the handle over it, a column of knobs.
+      b(M.steel, L, H, D, 0, lift + H / 2, 0);
+      b(M.dark, L * 0.68, H * 0.7, 0.006, -L * 0.1, lift + H * 0.46, fz - 0.002);
+      b(M.warm, L * 0.6, 0.004, 0.004, -L * 0.1, lift + H * 0.26, fz - 0.005);
+      c(M.chrome, 0.006, L * 0.56, -L * 0.1, lift + H * 0.88, fz - 0.018, "x");
+      for (const y of [0.25, 0.5, 0.75]) c(M.black, 0.014, 0.016, L * 0.37, lift + H * y, fz - 0.006, "z");
+      return g;
+    }
+    case "washer": {
+      // A dryer stacked on a washer: two round glass doors in chrome rings, a panel over each.
+      b(M.white, L, H - 0.02, D, 0, 0.02 + (H - 0.02) / 2, 0);
+      b(M.dark, L - 0.04, 0.02, D - 0.06, 0, 0.01, 0);
+      b(M.grey, L, 0.005, 0.004, 0, H / 2, fz - 0.001);
+      // The house stretches heights: a ring of the same across and up is squashed to match.
+      for (const y of [0.24, 0.72]) {
+        for (const [mat, r, z] of [[M.chrome, 0.34, 0.006], [M.dark, 0.28, 0.012], [M.glass, 0.24, 0.018]] as const) c(mat, L * r, 0.012, 0, H * y * 0.98, fz - z, "z").scale.z /= RISE;
+        b(M.grey, L * 0.86, H * 0.05, 0.004, 0, H * (y + 0.215), fz - 0.002);
+        c(M.chrome, 0.018, 0.014, L * 0.26, H * (y + 0.215), fz - 0.008, "z").scale.z /= RISE;
+        b(M.screen, L * 0.24, H * 0.024, 0.004, -L * 0.1, H * (y + 0.215), fz - 0.005);
+      }
+      return g;
+    }
+    case "heater": {
+      // A water heater: a grey tank on its pan, two seams, copper-topped pipes and its small control box.
+      const r = Math.min(L, D) / 2;
+      c(M.dark, r * 1.08, 0.02, 0, 0.01, 0);
+      c(M.grey, r, H - 0.04, 0, 0.02 + (H - 0.04) / 2, 0);
+      for (const y of [0.12, 0.9]) c(M.silver, r * 1.01, 0.008, 0, H * y, 0);
+      c(M.silver, r * 0.96, 0.016, 0, H - 0.01, 0);
+      for (const x of [-1, 1]) c(M.caramel, 0.014, 0.12, x * r * 0.5, H + 0.05, 0);
+      b(M.black, 0.09, 0.07, 0.03, 0, H * 0.2, -r - 0.008);
       return g;
     }
     case "range": {
-      // A stainless gas range set into the run, its grates, and the stainless microwave over it.
-      const top = 0.37;
-      b(M.steel, L, top, D + 0.02, 0, top / 2, -0.01);
-      b(M.dark, L * 0.86, 0.012, D * 0.8, 0, top + 0.006, 0);
-      b(M.dark, L * 0.7, top * 0.45, 0.004, 0, top * 0.42, fz - 0.012);
-      b(M.steel, L, 0.15, Math.max(0.2, D * 0.9), 0, 0.5 + 0.075, D / 2 - Math.max(0.2, D * 0.9) / 2);
-      b(M.dark, L * 0.62, 0.11, 0.004, -L * 0.1, 0.575, D / 2 - Math.max(0.2, D * 0.9) - 0.002);
+      // A stainless gas range set into the run: the oven's window under a long handle, five knobs, black grates over
+      // the burners with a pan on one, and the over-the-range microwave with its curved handle.
+      const top = 0.37, z = fz - 0.012;
+      b(M.steel, L, top - 0.04, D + 0.02, 0, 0.04 + (top - 0.04) / 2, -0.002);
+      b(M.dark, L - 0.03, 0.04, D - 0.06, 0, 0.02, 0.02);
+      b(M.dark, L, 0.003, 0.004, 0, 0.095, z - 0.001);
+      b(M.dark, L * 0.72, 0.1, 0.004, 0, 0.19, z - 0.001);
+      c(M.chrome, 0.009, L * 0.84, 0, 0.283, z - 0.028, "x");
+      for (const s of [-1, 1]) b(M.chrome, 0.012, 0.008, 0.028, s * L * 0.38, 0.283, z - 0.014);
+      for (let i = 0; i < 5; i++) c(M.black, 0.018, 0.022, (i - 2) * L * 0.18, 0.335, z - 0.01, "z").scale.z /= RISE;
+      b(M.dark, L * 0.94, 0.008, D * 0.86, 0, top + 0.004, 0);
+      for (const x of [-1, 0, 1])
+        for (const [dx, dz, sx, sz] of [[0, 0, 0.012, D * 0.78], [0, -D * 0.2, L * 0.27, 0.012], [0, D * 0.2, L * 0.27, 0.012], [-L * 0.135, 0, 0.01, D * 0.78], [L * 0.135, 0, 0.01, D * 0.78]] as const) b(M.black, sx, 0.012, sz, x * L * 0.3 + dx, top + 0.02, dz);
+      c(M.black, 0.085, 0.024, L * 0.27, top + 0.038, -D * 0.18);
+      c(M.grey, 0.077, 0.002, L * 0.27, top + 0.0505, -D * 0.18);
+      b(M.black, 0.018, 0.01, 0.16, L * 0.27, top + 0.044, -D * 0.18 - 0.15);
+      const md = Math.max(0.2, D * 0.72), mz = D / 2 - md;
+      b(M.steel, L, 0.17, md, 0, 0.555, D / 2 - md / 2);
+      b(M.dark, L * 0.66, 0.115, 0.004, -L * 0.13, 0.558, mz - 0.002);
+      b(M.dark, L * 0.17, 0.14, 0.004, L * 0.38, 0.556, mz - 0.002);
+      b(M.screen, L * 0.12, 0.014, 0.004, L * 0.38, 0.61, mz - 0.005);
+      c(M.chrome, 0.009, 0.12, L * 0.25, 0.556, mz - 0.026);
       return g;
     }
     case "fridge": {
-      // A stainless French-door fridge, its freezer drawer below, set into floor-to-ceiling black cabinets.
-      const h = Math.max(H, 0.8);
-      b(M.black, L + 0.12, 1.04, D, 0, 0.52, 0.01);
-      b(M.steel, L, h, D * 0.96, 0, h / 2, -0.02);
-      b(M.dark, 0.006, h * 0.6, 0.004, 0, h * 0.68, fz - 0.002);
-      b(M.dark, L, 0.006, 0.004, 0, h * 0.38, fz - 0.002);
-      for (const s of [-1, 1]) c(M.chrome, 0.008, h * 0.4, s * 0.04, h * 0.66, fz - 0.03);
-      b(M.chrome, L * 0.6, 0.012, 0.012, 0, h * 0.34, fz - 0.03);
+      // A stainless French-door fridge, its freezer drawer below, set into floor-to-ceiling charcoal cabinets.
+      const h = Math.max(H, 0.8), tall = 1.04, z = fz - 0.022;
+      b(M.dark, L + 0.05, tall, D - 0.012, 0, tall / 2, 0.006);
+      for (const s of [-1, 1]) b(M.door, 0.022, tall, D, s * (L / 2 + 0.014), tall / 2, 0);
+      for (const s of [-1, 1]) b(M.door, L / 2 - 0.006, tall - h - 0.012, 0.012, (s * L) / 4, (tall + h) / 2 + 0.004, fz - 0.002);
+      b(M.dark, L, h, D * 0.96, 0, h / 2, -0.01);
+      for (const s of [-1, 1]) b(M.steel, L / 2 - 0.007, h * 0.61 - 0.006, 0.05, (s * L) / 4, h * 0.695, fz - 0.002);
+      b(M.steel, L - 0.006, h * 0.36, 0.05, 0, h * 0.2, fz - 0.002);
+      for (const s of [-1, 1]) {
+        c(M.chrome, 0.011, h * 0.42, s * 0.045, h * 0.66, z - 0.032);
+        for (const y of [0.47, 0.85]) b(M.chrome, 0.014, 0.01, 0.034, s * 0.045, h * y, z - 0.016);
+      }
+      c(M.chrome, 0.011, L * 0.72, 0, h * 0.335, z - 0.032, "x");
       return g;
     }
     case "island": {
@@ -362,8 +452,14 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
     case "tub": {
       // An alcove tub: the white tub, marble-look tile on the wall, a chrome head, a steel rod and a black curtain,
       // two black wire caddies.
-      b(M.white, L, 0.24, D, 0, 0.12, 0);
-      b(M.grey, L - 0.08, 0.01, D - 0.08, 0, 0.245, 0);
+      const rim = 0.055;
+      for (const e of [-1, 1]) {
+        b(M.white, L, 0.24, rim, 0, 0.12, e * (D / 2 - rim / 2));
+        b(M.white, rim, 0.24, D, e * (L / 2 - rim / 2), 0.12, 0);
+      }
+      b(M.white, L - 0.02, 0.05, D - 0.02, 0, 0.025, 0);
+      c(M.chrome, 0.02, 0.004, L * 0.38, 0.052, 0);
+      c(M.chrome, 0.014, 0.1, -L / 2 + 0.07, 0.34, D / 2 - 0.12, "z");
       b(M.marble, L, 0.84, 0.02, 0, 0.66, D / 2 - 0.01);
       c(M.chrome, 0.04, 0.01, -L * 0.3, 0.88, D / 2 - 0.1);
       c(M.steel, 0.008, L, 0, 0.98, fz + 0.02, "x");
@@ -525,11 +621,11 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "coffeebar": {
-      // The coffee station (#1022): a black cabinet with drawers and a white stone top.
-      b(M.black, L, H - 0.03, D - 0.02, 0, (H - 0.03) / 2, 0.01);
-      b(M.stone, L + 0.01, 0.03, D + 0.01, 0, H - 0.015, 0);
-      for (const y of [0.33, 0.66]) b(M.dark, L - 0.02, 0.004, 0.004, 0, H * y, fz - 0.001);
-      for (const y of [0.16, 0.5, 0.83]) b(M.steel, L * 0.3, 0.01, 0.012, 0, H * y, fz - 0.008);
+      // The coffee station (#1022): a charcoal cabinet with drawers and a white stone top.
+      b(M.dark, L, H - 0.022, D - 0.03, 0, (H - 0.022) / 2, 0.015);
+      b(M.stone, L + 0.01, 0.022, D + 0.01, 0, H - 0.011, 0);
+      for (const y of [0, 1, 2]) b(M.door, L - 0.008, (H - 0.062) / 3 - 0.006, 0.012, 0, 0.04 + ((H - 0.062) / 3) * (y + 0.5), fz + 0.008);
+      for (const y of [0.2, 0.5, 0.81]) b(M.steel, L * 0.3, 0.01, 0.012, 0, H * y, fz - 0.008);
       return g;
     }
     case "cupshelf": {
@@ -696,14 +792,18 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       for (let i = 0; i < n; i++) {
         const cx = -L / 2 + pw / 2 + i * (pw + gap);
         b(M.white, pw, H, dep, cx, lift + H / 2, D / 2 - dep / 2);
-        const geo = new THREE.PlaneGeometry(pw, H);
-        const j = n - 1 - i, uv = geo.attributes.uv as THREE.BufferAttribute;
-        for (let v = 0; v < uv.count; v++) uv.setX(v, (j + uv.getX(v)) / n);
-        planes.push(geo);
-        const face = new THREE.Mesh(geo, M.art);
-        face.rotation.y = Math.PI;
-        face.position.set(cx, lift + H / 2, D / 2 - dep - 0.002);
-        g.add(face);
+        // On the back too: the walls inside the home are glass here, and from the far side five blank white boards
+        // stood in the air (2026-12-23).
+        for (const front of [true, false]) {
+          const geo = new THREE.PlaneGeometry(pw, H);
+          const j = front ? n - 1 - i : i, uv = geo.attributes.uv as THREE.BufferAttribute;
+          for (let v = 0; v < uv.count; v++) uv.setX(v, (j + uv.getX(v)) / n);
+          planes.push(geo);
+          const face = new THREE.Mesh(geo, M.art);
+          if (front) face.rotation.y = Math.PI;
+          face.position.set(cx, lift + H / 2, front ? D / 2 - dep - 0.002 : D / 2 + 0.002);
+          g.add(face);
+        }
       }
       g.userData.dispose = () => planes.forEach((p) => p.dispose());
       return g;

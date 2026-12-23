@@ -95,12 +95,24 @@ export function money(n: number): string {
 /** The sparkline's path in a w×h box, the price axis from 0 to 1 widened to the day's range. */
 export function sparkPath(ps: number[], w: number, h: number): string {
   if (ps.length < 2) return "";
+  const y = sparkY(ps, h);
+  return ps.map((p, i) => `${i ? "L" : "M"}${((i / (ps.length - 1)) * w).toFixed(1)} ${y(p).toFixed(1)}`).join("");
+}
+
+/** Where a price sits on that line's scale: its own low and high, with a little air. */
+export function sparkY(ps: number[], h: number): (p: number) => number {
   const lo = Math.min(...ps);
   const hi = Math.max(...ps);
   const pad = Math.max(0.01, (hi - lo) * 0.15);
   const a = Math.max(0, lo - pad);
   const b = Math.min(1, hi + pad);
-  return ps.map((p, i) => `${i ? "L" : "M"}${((i / (ps.length - 1)) * w).toFixed(1)} ${(h - ((p - a) / (b - a || 1)) * h).toFixed(1)}`).join("");
+  return (p) => h - ((p - a) / (b - a || 1)) * h;
+}
+
+/** A point on the day's line, said as a time: "now", "40 min ago", "5 h ago". The line runs evenly over the last day. */
+export function sparkAgo(i: number, n: number): string {
+  const min = Math.round(((n - 1 - i) / Math.max(1, n - 1)) * 1440);
+  return min < 10 ? "now" : min < 90 ? `${Math.round(min / 10) * 10} min ago` : `${Math.round(min / 60)} h ago`;
 }
 
 /** The link's state for Systems and the Boiler Room's pipe. */

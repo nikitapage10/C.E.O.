@@ -340,4 +340,60 @@ test.describe("on a phone", () => {
     await page.getByRole("dialog", { name: /^Move/ }).getByRole("button", { name: /^Thursday dinner/ }).tap();
     await expect(thursday).toHaveAttribute("aria-label", `Thursday dinner: ${was}`);
   });
+
+  test("hands-free: said out loud, it turns the step, starts the timer and asks Skippy, and lets the rest of the room talk", async ({ page }) => {
+    // The browser's own speech recognition, played by the test.
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, unknown>;
+      class Rec {
+        onresult?: (e: unknown) => void;
+        onend?: () => void;
+        words = "";
+        start() {
+          w.say = (t: string) => {
+            this.words += ` ${t}`;
+            this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: this.words }], { isFinal: false })] });
+          };
+        }
+        stop() {
+          this.onend?.();
+        }
+        abort() {
+          this.onend?.();
+        }
+      }
+      w.SpeechRecognition = w.webkitSpeechRecognition = Rec;
+    });
+    const asked: string[] = [];
+    await page.route("**/api/skippy-room", (r) => {
+      const body = r.request().postDataJSON() as { text?: string };
+      if (body.text) asked.push(body.text);
+      return r.fulfill({ json: { say: "Rinse it three times.", kind: "skippy" } });
+    });
+    const store = await open(page);
+    await place(page, "Wednesday").first().tap();
+    const cook = page.getByRole("dialog", { name: /^Cooking/ });
+    await cook.getByRole("button", { name: "Start cooking" }).tap();
+    await cook.getByRole("button", { name: "Hands-free" }).tap();
+    const say = (t: string) => page.evaluate((x) => (window as unknown as { say: (t: string) => void }).say(x), t);
+    const at = cook.locator(".prog [aria-current=step]");
+    await page.waitForTimeout(200);
+    await say("so what are you doing next weekend");
+    await page.waitForTimeout(700);
+    await expect(at).toHaveAttribute("aria-label", "Step 1");
+    await say("start the timer");
+    await expect(cook.locator(".tm")).toHaveCount(1);
+    await say("next");
+    await expect(at).toHaveAttribute("aria-label", "Step 2");
+    await say("Skippy, how many times do I rinse the rice");
+    await expect(cook.getByRole("status").filter({ hasText: "Rinse it three times." })).toBeVisible();
+    expect(asked).toEqual(["how many times do i rinse the rice"]);
+    const before = store.edits.length;
+    await say("Skippy make it for 3");
+    await expect.poll(() => store.edits.length).toBeGreaterThan(before);
+    expect(asked).toHaveLength(1);
+    // The timer outlives the page.
+    await page.reload();
+    await expect(page.locator(".kph .tm")).toHaveCount(1);
+  });
 });

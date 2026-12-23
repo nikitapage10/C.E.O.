@@ -178,6 +178,7 @@ describe("the Listen page", () => {
     w.deps.play = (a) => new Promise<void>((r) => (w.played.push(a), (end = r)));
     w.deps.hush = () => (w.hushed++, end?.());
     w.deps.overhear = w.deps.listen;
+    useListen.setState({ cutIn: true });
     start();
     w.listens[0]!.say("how many eggs are left");
     await vi.advanceTimersByTimeAsync(QUIET_MS);

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { UsageReport, UsageRow } from "../../../api/_usage/aggregate.ts";
+import type { UsageReport, UsageRow, UsageSpan } from "../../../api/_usage/aggregate.ts";
 import type { Provider } from "../../../api/_usage/prices.ts";
 
 /**
- * The Tokenomics tab's data (#1142), browser side: GET /api/boiler-usage?days=N in the Desk's passkey session, once
+ * The Tokenomics tab's data (#1142), browser side: GET /api/boiler-usage?span=month (or ?days=N) in the Desk's passkey session, once
  * when the tab opens and when the window changes. The report is made on the server from the usage ledger and the
  * providers' own totals (api/_usage); this file only reads it and words it. Real data only: signed out, unset or
  * empty, the tab says so and shows no figures.
@@ -12,6 +12,26 @@ import type { Provider } from "../../../api/_usage/prices.ts";
 export const USAGE_PATH = "/api/boiler-usage";
 export const WINDOWS = [7, 30, 90] as const;
 export type UsageWindow = (typeof WINDOWS)[number];
+
+/** The page's switch, and how each span reads in a sentence. */
+export const SPAN_NAMES: readonly [UsageSpan, string][] = [["day", "Day"], ["week", "Week"], ["month", "Month"], ["all", "All time"]];
+export function spanWords(r: UsageReport): string {
+  if (r.span === "day") return "today";
+  if (r.span === "week") return "in the last 7 days";
+  if (r.span === "all") return `since ${shortDay(r.from)}`;
+  return r.span === "month" ? `in ${r.month.label}` : `in the last ${r.days} days`;
+}
+
+/** The day chart's columns, by the week once there are too many days to tell apart. */
+export function columns(days: { day: string; parts: number[] }[], most = 62): { label: string; parts: number[] }[] {
+  if (days.length <= most) return days.map((d) => ({ label: shortDay(d.day), parts: d.parts }));
+  const out: { label: string; parts: number[] }[] = [];
+  for (let end = days.length; end > 0; end -= 7) {
+    const week = days.slice(Math.max(0, end - 7), end);
+    out.unshift({ label: shortDay(week[0]!.day), parts: week[0]!.parts.map((_, k) => week.reduce((s, d) => s + (d.parts[k] ?? 0), 0)) });
+  }
+  return out;
+}
 
 export type UsageState = { status: "loading" } | { status: "ready"; report: UsageReport } | { status: "signed-out" } | { status: "not-set-up" } | { status: "error" };
 
@@ -26,7 +46,7 @@ export async function readUsage(res: Response): Promise<UsageState> {
   return body && typeof body === "object" && Array.isArray(body.byFeature) ? { status: "ready", report: body } : { status: "error" };
 }
 
-export function useTokenomics(days: UsageWindow, signedIn: boolean): UsageState {
+export function useTokenomics(window: UsageWindow | UsageSpan, signedIn: boolean): UsageState {
   const [state, setState] = useState<UsageState>({ status: "loading" });
   useEffect(() => {
     if (!signedIn) {
@@ -35,7 +55,7 @@ export function useTokenomics(days: UsageWindow, signedIn: boolean): UsageState 
     }
     let live = true;
     setState((s) => (s.status === "ready" ? s : { status: "loading" }));
-    fetch(`${USAGE_PATH}?days=${days}`, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+    fetch(`${USAGE_PATH}?${typeof window === "number" ? "days" : "span"}=${window}`, { headers: { Accept: "application/json" }, credentials: "same-origin" })
       .then(readUsage)
       .catch((): UsageState => ({ status: "error" }))
       .then((next) => {
@@ -44,7 +64,7 @@ export function useTokenomics(days: UsageWindow, signedIn: boolean): UsageState 
     return () => {
       live = false;
     };
-  }, [days, signedIn]);
+  }, [window, signedIn]);
   return state;
 }
 

@@ -24,7 +24,7 @@ export interface Tip {
 export const tip = (x: Tip) => ({ "data-tip": JSON.stringify(x) });
 
 /** The page: eyebrow, headline with its accent clause, the KPI row, the body. One floating tip, edge glow on panels. */
-export function Dash({ name, accent, h, em, emTone, sub, updated, kpis, children }: { name: string; accent: string; h: string; em: string; emTone?: string; sub: string; updated?: string | null; kpis: ReactNode[]; children: ReactNode }) {
+export function Dash({ name, accent, h, em, emTone, sub, updated, act, kpis, children }: { name: string; accent: string; h: string; em: string; emTone?: string; sub: string; updated?: string | null; act?: ReactNode; kpis: ReactNode[]; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
   const [t, setT] = useState<Tip | null>(null);
@@ -101,6 +101,7 @@ export function Dash({ name, accent, h, em, emTone, sub, updated, kpis, children
               </span>
             </div>
           ) : null}
+          {act}
         </header>
         <div className="kgrid" style={v({ "--n": kpis.length })}>
           {kpis}

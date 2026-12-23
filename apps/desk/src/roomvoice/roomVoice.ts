@@ -295,12 +295,13 @@ export interface Listener {
   cancel(): void;
 }
 
-export function listen(onWords: (words: string) => void): Listener {
+/** `onOver` hears the browser end the listen on its own (a refusal, a long quiet), so the caller can finish at once. */
+export function listen(onWords: (words: string) => void, onOver?: () => void): Listener {
   const Rec = recognitionClass();
-  return Rec ? recognise(Rec, onWords) : record();
+  return Rec ? recognise(Rec, onWords, onOver) : record();
 }
 
-function recognise(Rec: new () => Recognition, onWords: (words: string) => void): Listener {
+function recognise(Rec: new () => Recognition, onWords: (words: string) => void, onOver?: () => void): Listener {
   const r = new Rec();
   r.lang = navigator.language || "en-US";
   r.continuous = true;
@@ -326,8 +327,10 @@ function recognise(Rec: new () => Recognition, onWords: (words: string) => void)
   };
   r.onend = () => {
     released(r);
+    const own = !ended && !done;
     ended = true;
     done?.();
+    if (own) onOver?.();
   };
   // One recognition holds the phone's mic at a time (#1094): any other is let go, and this one waits for its end.
   claim(r);
@@ -338,6 +341,7 @@ function recognise(Rec: new () => Recognition, onWords: (words: string) => void)
     } catch {
       error = "Couldn't start listening.";
       ended = true;
+      onOver?.();
     }
   };
   if (micBusy()) void micFree().then(go);

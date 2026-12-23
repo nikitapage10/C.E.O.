@@ -204,6 +204,7 @@ describe("Desk Skippy's chat as the room's submind (#638)", () => {
     expect(turn).toEqual({
       reply: "Nothing's leaking. Yet.",
       handedOff: false,
+      room: "boiler",
     });
     expect(asked[0]).toContain("The Pessimist");
     const [kept] = await log.list("boiler", NOW);

@@ -97,7 +97,7 @@
 @media (max-width: 1100px) { .desk .b3d .cdk-two { grid-template-columns: minmax(0, 1fr); } .desk .b3d .cdk-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 800px) {
   .desk .b3d .cdk-doors { gap: 12px; } .desk .b3d .cdk-door { padding: 16px; } .desk .b3d .cdk-dn { letter-spacing: 0.14em; } .desk .b3d .cdk-db { font-size: 32px; }
-  .desk .b3d .cdk-sw { flex-wrap: wrap; } .desk .b3d .cdk-sw > div:first-child { flex: 1 1 200px; min-width: 0; } .desk .b3d .cdk-sw .sgm button { min-height: 40px; }
+  .desk .b3d .cdk-sw { flex-wrap: wrap; } .desk .b3d .cdk-sw > div:first-child { flex: 1 1 200px; min-width: 0; } .desk .b3d .cdk-sw .sgm button { min-height: 44px; }
   .desk .b3d .cdk-runs li { grid-template-columns: minmax(0, 1fr) auto; } .desk .b3d .cdk-runs small { grid-column: 1 / -1; grid-row: 2; } .desk .b3d .cdk-runs li { row-gap: 2px; }
   .desk .cdk-dr { border-left: 0; } .desk .cdk-dr > header { padding: calc(20px + env(safe-area-inset-top, 0px)) 20px 16px; } .desk .cdk-body { padding-left: 20px; padding-right: 20px; }
   .desk .cdk .fl-btn, .desk .cdk .hd-connect button { min-height: 44px; } .desk .cdk input { height: 46px; font-size: 16px; } .desk .cdk .hd-connect b { flex-basis: 128px; }

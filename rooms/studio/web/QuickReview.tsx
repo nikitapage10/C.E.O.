@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
-import { act, clock, loadDesk, NOTE_STATE_TEXT, versionsOf, type DeskAction, type DeskView } from "../data/desk.ts";
+import { act, clock, loadDesk, NOTE_STATE_TEXT, versionsOf, whenText, type DeskAction, type DeskView } from "../data/desk.ts";
 import { draftsOf, epLabel, toReview } from "../data/review.ts";
 import { usePlayUrl } from "./playUrl.ts";
 import "./quickReview.css";
@@ -133,6 +133,7 @@ export function QuickReview() {
         <small>
           Version {cut.v}
           {cut.label ? `, ${cut.label}` : ""}
+          {ep.out ? `. Goes out ${whenText(ep.out.at).replace(/^To/, "to")}` : ""}
         </small>
         {notes.length > 0 && (
           <ul>

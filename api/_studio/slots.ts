@@ -203,8 +203,8 @@ export async function guardedPublish(deps: ZernioDeps, blob: BlobBackend | null 
     claimed = await changeSlot(blob, slot.id, (s) => {
       before = null;
       if (s.state === "sending" || s.state === "backup") return null;
-      // The same slot's second post: only its own first one again (a re-time, or a retry).
-      if (s.state === "thread" && s.postId && s.postId !== id) return null;
+      // Already out, or marked posted by hand: only that same post again (a re-time, or a retry).
+      if (s.state === "thread" && s.postId !== id) return null;
       before = s;
       return { ...s, state: "thread", postId: id, since: deps.now };
     });

@@ -173,6 +173,14 @@ describe("the backup poster", () => {
     expect(z.live()).toHaveLength(1);
   });
 
+  it("refuses a publish for a slot marked posted by hand", async () => {
+    const { blob, z, at } = await setup(EP);
+    await setSlot(blob, "ep24", "thread", AT);
+    expect(await guardedPublish(at(AT).zernio, blob, z.draft(CAP))).toMatchObject({ error: "already-posted" });
+    expect(await runSlots(at(DUE))).toEqual([]);
+    expect(z.live()).toHaveLength(0);
+  });
+
   it("publishes a post with no slot as before, and nothing while the slots can't be read", async () => {
     const { blob, z, at } = await setup(EP);
     expect(await guardedPublish(at(AT).zernio, blob, z.draft("A story"))).toMatchObject({ ok: true });

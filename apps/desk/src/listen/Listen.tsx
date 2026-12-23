@@ -64,7 +64,7 @@ export function Listen() {
       <Figure phase={s.phase} room={last?.voice ?? null} colour={lead?.colour ?? null} />
 
       <header className="ls__top">
-        <h1>{lead ? lead.name : "Skippy"}</h1>
+        <h1>{lead ? `Skippy, ${lead.name.replace(/^The /, "the ")}` : "Skippy the Magnificent"}</h1>
         <a href="/">Open the Desk</a>
       </header>
 

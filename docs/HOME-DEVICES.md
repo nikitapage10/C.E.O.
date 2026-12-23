@@ -889,7 +889,15 @@ reports its tank, so every level is counted from the last fill.
 - **Reminders.** `syncPlants` (`api/_haven/plants.ts`) keeps one to-do a group on Today, hidden until its morning, when the
   hourly ping has it. Ticking it off logs the fill two minutes later at the soonest, so Today's Undo still works; the
   five-minute `haven_tasks` timer, the page and every change run the sync.
-- **Skippy.** `plants_read` and `plants_fill`.
+- **Dates that move by themselves** (`plantPace.ts`, `plantLight.ts`). A day counts for more or less than one by Denver's
+  sun: Open-Meteo's measured total for each day gone (once a day, `haven/plant-light.json`), the season's average
+  otherwise. A pot that was still damp on its day gets what it really lasted, a mean of its last three. The office pair
+  waits up to 10 days for the cabinet's day and the humidifier one, so near days are one trip. `why` says what moved it.
+- **The camera** (`plantCam.ts`, `PlantFilm.tsx`), off until `ECOWITT_CAMERA` is set. An Ecowitt WittCam HP10 sends stills to
+  its maker's cloud; the Desk takes one after 1 PM, cuts it to the plants (`PUT /api/haven { plantCut }`), and `gpt-4.1-mini`
+  compares it with one a week older. The same trouble two days running makes one to-do on Today, then that plant is
+  quiet for two weeks. The page plays the days as a film once there is one.
+- **Skippy.** `plants_read`, and `plants_fill` for what he says he did: one plant, a group, all, or the ones due, filled or still damp.
 
 ## The machines in 3D (#1369)
 

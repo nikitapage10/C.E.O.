@@ -163,6 +163,7 @@ az functionapp config appsettings set -g $RG -n "$FA" --settings "KEYVAULT_REFRE
    | `google-maps-demo-key` (the Google version of the Topside map demo at `/topside-google/`, `api/_topside/google.ts`; Azure only, Google's free demo key, typed in Cloud Shell, never on the Desk's Keys form. Handed only to a signed-in browser, at most 40 maps, 40 place lookups and 40 routes a day) | `GOOGLE_MAPS_DEMO_KEY` |
    | `builder-read-key` (the Builder's read-only key, #800; Azure only, added by hand, see [The Builder's read key](#the-builders-read-key)) | `BUILDER_READ_KEY` |
    | `skippy-probe-token` (the upkeep run's Skippy probe, #955; Azure only, added by hand, see [The Skippy probe's key](#the-skippy-probes-key)) | `SKIPPY_PROBE_TOKEN` |
+| `ecowitt-camera` (the plants' camera, #1352; optional, typed in Cloud Shell once there is one: an Ecowitt application key, an API key and the camera's MAC, with a space between; see [HOME-DEVICES.md](HOME-DEVICES.md), "The plants") | `ECOWITT_CAMERA` |
 | `anthropic-admin-key`, `openai-admin-key` (the Tokenomics tab's providers' own numbers, #1142; Azure only, optional, typed in Cloud Shell, never on the Desk's Keys form; see [SECURITY.md](SECURITY.md), "The usage ledger") | `ANTHROPIC_ADMIN_KEY`, `OPENAI_ADMIN_KEY` |
 | `submind-log-token`, `submind-feed-token` (the subminds' room keys, #281, #312; Azure only, at least 32 random characters; see [The subminds' room keys](#the-subminds-room-keys)) | `SUBMIND_LOG_TOKEN`, `SUBMIND_FEED_TOKEN` |
 

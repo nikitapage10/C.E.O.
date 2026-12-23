@@ -71,7 +71,7 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Read the plants",
     description:
-      "Nikita's plants, by the court names he gave them (Lady Pothos, Sir Phil O'Dendron, Archduke Figginton, Smaug, Lady ZZ Magree): when each was last filled, when it's next due and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
+      "Nikita's plants, by the court names he gave them (Lady Pothos, Sir Phil O'Dendron, Archduke Figginton, Smaug, Lady ZZ Magree): when each was last filled, when it's next due, why that date moved, and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
     input: { type: "object", properties: {}, required: [], additionalProperties: false },
     effect: "read",
   },
@@ -80,8 +80,8 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Log watering the plants",
     description:
-      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\"). which: cabinet (its three plants), office (its two), humidifier, or one plant: pothos (Lady Pothos), philodendron (Sir Phil O'Dendron), fig (Archduke Figginton), snake (Smaug), zz (Lady ZZ Magree). Never for a plan to do it later.",
-    input: { type: "object", properties: { which: { type: "string", enum: ["cabinet", "office", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] } }, required: ["which"], additionalProperties: false },
+      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\", \"plants are done\"). which: due when he doesn't say which plants, cabinet (its three plants), office (its two), all, humidifier, or one plant: pothos (Lady Pothos), philodendron (Sir Phil O'Dendron), fig (Archduke Figginton), snake (Smaug), zz (Lady ZZ Magree). still_damp: true when he says the soil was still wet and he did not fill it; that pot then waits longer. Never for a plan to do it later.",
+    input: { type: "object", properties: { which: { type: "string", enum: ["due", "cabinet", "office", "all", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] }, still_damp: { type: "boolean" } }, required: ["which"], additionalProperties: false },
     effect: "write",
   },
   // The package room (#1353): what waits in the building's lockers, never a code.

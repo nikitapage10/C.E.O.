@@ -57,6 +57,10 @@
  *   POST /api/haven { action: "plant-repot", plant, day? }   passkey session: moved to a new pot → { id, plants }.
  *   PUT  /api/haven { potted: { <id>: day } } or { journeys: { <id>: [...] } }   the feed key alone: the day each came in
  *                                                        its pot (only where there is none), and their true stories.
+ *   GET  /api/haven?view=plant-day&day=2026-12-22   passkey session: that day's picture from the plants' camera
+ *                                                        (api/_haven/plantCam.ts), a private JPEG.
+ *   PUT  /api/haven { plantCut: { x, y, w, h } }   the feed key alone, no query: the part of the camera's picture that
+ *                                                        is plants, in fractions; the rest is never kept.
  *   PUT  /api/haven { absent: [...] }   the feed key alone, no query: the stories of the plants that aren't here any
  *                                        more, replaced whole (private, they can name people) → a count.
  *   GET  /api/haven?view=phones          passkey session: the phones (label, added, last used, revoked) and the
@@ -90,6 +94,9 @@ import { chatHeld } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
 import { boughtForWeek, mealCountsOf } from "./meals.js";
 import { fillPlants, plantView, seedPlants, repotPlant, setAbsent, setJourneys, setPlantEvery, setTale, syncPlants, undoPlants, waitPlants } from "./plants.js";
+import { camPictures, filmFrame, filmOf, setCut } from "./plantCam.js";
+import { refreshSun } from "./plantLight.js";
+import { readKroger } from "./kroger/store.js";
 import { TALE_BYTES_MAX, taleAudio } from "./tales.js";
 import { PhoneKeys, KEY_SHAPE } from "./phones.js";
 import { phoneKeyOf } from "./links.js";
@@ -284,7 +291,7 @@ export async function havenGet(request: Request, deps: HavenDeps): Promise<Respo
     ]);
     return json({ kitchen, todos, gym, meals, lists, ready: true });
   }
-  if (view !== "list" && view !== "lists" && view !== "phones" && view !== "gym" && view !== "plants" && view !== "tale") return json({ error: "bad-request" }, 400);
+  if (view !== "list" && view !== "lists" && view !== "phones" && view !== "gym" && view !== "plants" && view !== "tale" && view !== "plant-day") return json({ error: "bad-request" }, 400);
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
   if (!deps.blob) return withCookie(json({ error: "not-set-up" }, 503), signed);
@@ -298,8 +305,10 @@ export async function havenGet(request: Request, deps: HavenDeps): Promise<Respo
   if (view === "plants") {
     // A reminder ticked off on Today counts here first (#1352); a slow or failing Today never hides the plants.
     await syncPlants(deps.blob, now).catch(() => deps.log("haven: the plants' reminders didn't sync"));
-    return withCookie(json(await plantView(deps.blob)), signed);
+    const [plants, film] = await Promise.all([plantView(deps.blob), filmOf(deps.blob).catch(() => [])]);
+    return withCookie(json({ ...plants, film }), signed);
   }
+  if (view === "plant-day") return withCookie((await filmFrame(camPictures(), new URL(request.url).searchParams.get("day"))) ?? json({ error: "not-found" }, 404), signed);
   const phones = new PhoneKeys(deps.blob, await deps.pepper());
   const [list, greet] = await Promise.all([phones.list(), greetState(deps.blob).catch(() => ({ made: null, clips: 0 }))]);
   return withCookie(json({ phones: list, greetings: greet, voice: Boolean(deps.voice?.eleven) }), signed);
@@ -446,6 +455,7 @@ export async function havenPut(request: Request, deps: HavenDeps, env: Env = pro
     const got = await setTale(deps.blob, (body as { tale: unknown }).tale, deps.desk.now);
     return got.ok ? json(got) : json({ error: got.error }, got.error === "not-found" ? 404 : 400);
   }
+  if ("plantCut" in body) return (await setCut(deps.blob, (body as { plantCut: unknown }).plantCut)) ? json({ ok: true }) : json({ error: "bad-request" }, 400);
   const { plants, potted } = body as { plants?: unknown; potted?: unknown };
   const got = await (plants === undefined ? seedPlants(deps.blob, potted, deps.desk.now, "pot") : seedPlants(deps.blob, plants, deps.desk.now));
   if (!got) return json({ error: "bad-request" }, 400);
@@ -466,7 +476,10 @@ export async function greeting(_request: Request, deps: HavenDeps): Promise<Resp
 export async function runPlantsTick(env: Env = process.env): Promise<"ok" | "off"> {
   const blob = pickBlob(env);
   if (!blob) return "off";
-  await syncPlants(blob, Date.now());
+  const now = Date.now();
+  // The sun first (plantLight.ts), so the dates it moves are the ones Today hears; without it they count on the season's average.
+  await refreshSun(blob, { fetch: (u, i) => fetch(u, i), zip: async () => (await readKroger(blob)).zip, now }).catch(() => "failed");
+  await syncPlants(blob, now);
   return "ok";
 }
 

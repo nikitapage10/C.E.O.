@@ -9,6 +9,7 @@
 import { pickBlob, pickBlobIn } from "../../_blob.js";
 import { skipTermsFrom } from "../../_email/filter.js";
 import { githubToken } from "../../_github.js";
+import { claudeKey } from "../../_world/claude.js";
 import { BlobMemory } from "./memory.js";
 import { SkippyNotes } from "./notes.js";
 import { BlobPending } from "./pending.js";
@@ -65,6 +66,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           remove: async (title, from, to) => (await import("../../_haven/google/live.js")).calendarFor(env).remove(title, from, to),
         }
       : null,
+    driveTime: claudeKey(env) ? async (from, to) => (await import("./driveTime.js")).driveTime(claudeKey(env))(from, to) : null,
     todos: blob
       ? {
           read: async () => {

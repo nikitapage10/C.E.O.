@@ -6,10 +6,12 @@ import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { roomLight } from "./finish.ts";
 import { Flock } from "./islandBirds.ts";
 import { STAND, traveller } from "./islandPieces.ts";
+import { islandRoom, IN, RIM, shadeMaterial, STOOL_TOPS } from "./islandRoom.ts";
+import { ISLAND_IN, PICTURE_LONG } from "./islandSize.ts";
 import { chart, tableMaterial, Waves, type Chart } from "./tideTable.ts";
 
 /**
- * The Island page's table (#1367): the kitchen island in the dark with the Tide's chart on it, touched the way the real
+ * The Island page's table (#1367): the kitchen island at its real size, in the dark, with the Tide's chart on it, touched the way the real
  * one will be. A finger rings the water, a sweep of the hand turns the birds, a piece is picked up and set down, and the
  * fog lifts round it. A mouse stands in for a hand held over the table; every finger on a touch screen counts.
  *
@@ -19,13 +21,13 @@ import { chart, tableMaterial, Waves, type Chart } from "./tideTable.ts";
  */
 
 export interface IslandOpts {
-  /** The picture's length for its depth: the real island's, from the plan. */
-  long: number;
   still: boolean;
   onLost?: () => void;
 }
 
-const TOP = 0.05, LIP = 0.075, TALL = 0.36, RING = 0.075, BIRDS = 26;
+const TALL = 0.16, RING = 0.058, BIRDS = 26;
+/** Drops a second, over the whole table. */
+const RAIN = 14;
 const FOV = 30;
 
 interface Piece {
@@ -58,6 +60,8 @@ export class IslandScene {
   private shown = true;
   private gone = false;
   private birdsOn = true;
+  private raining = false;
+  private owed = 0;
   private swing = { turn: 0, lift: 0, near: 1 };
   private keys: WasdPan;
   private guard: { frame: (now: number) => void };
@@ -74,11 +78,11 @@ export class IslandScene {
       this.dirty = true;
     }, 2);
     const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-    this.map = chart(r, opts.long, small ? 640 : 1024);
-    this.waves = new Waves(Math.round(88 * opts.long), 88);
-    this.mat = tableMaterial(this.map.texture, opts.long, this.waves);
+    this.map = chart(r, PICTURE_LONG, small ? 640 : 1024);
+    this.waves = new Waves(Math.round(88 * PICTURE_LONG), 88);
+    this.mat = tableMaterial(this.map.texture, PICTURE_LONG, this.waves);
     this.mat.uniforms.dim.value = 1.35;
-    this.flock = new Flock(BIRDS, opts.long);
+    this.flock = new Flock(BIRDS, PICTURE_LONG);
     this.room();
     this.wings = this.birds();
     this.stand();
@@ -104,47 +108,23 @@ export class IslandScene {
     this.run();
   }
 
-  /** The room in the dark: the countertop, the island under it with its green light, a little of the floor. */
+  /** The room in the dark: the real island and its stools (islandRoom.ts), and the picture lying on it. */
   private room() {
-    const { scene } = this, L = this.opts.long;
+    const { scene } = this;
     const env = roomLight(this.renderer);
     scene.environment = env.texture;
-    scene.environmentIntensity = 0.22;
-    const stone = new THREE.CanvasTexture(veins());
-    stone.colorSpace = THREE.SRGBColorSpace;
-    stone.anisotropy = 8;
-    const top = new THREE.MeshStandardMaterial({ map: stone, color: 0xa9abb2, roughness: 0.32 });
-    const side = new THREE.MeshStandardMaterial({ color: 0xd9dade, roughness: 0.7 });
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(L + LIP * 2, TOP, 1 + LIP * 2), [top, top, top, top, top, top]);
-    slab.position.y = -TOP / 2;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(L - 0.06, TALL, 0.94), side);
-    body.position.y = -TOP - TALL / 2;
-    const glow = new THREE.MeshBasicMaterial({ map: fall(), color: 0x1fe06a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-    const wash = (w: number, x: number, z: number, turn: number) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, TALL), glow);
-      m.position.set(x, -TOP - TALL / 2, z);
-      m.rotation.y = turn;
-      scene.add(m);
-    };
-    wash(L - 0.06, 0, 0.472, 0);
-    wash(0.94, L / 2 - 0.028, 0, Math.PI / 2);
-    wash(0.94, -L / 2 + 0.028, 0, -Math.PI / 2);
-    // The picture's light on the stone round it.
-    const spill = new THREE.MeshBasicMaterial({ map: halo(L), color: 0xaebfe0, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
-    const round = new THREE.Mesh(new THREE.PlaneGeometry(L + LIP * 2, 1 + LIP * 2), spill);
-    round.rotation.x = -Math.PI / 2;
-    round.position.y = 0.0006;
-    const picture = new THREE.Mesh(new THREE.PlaneGeometry(L, 1), this.mat);
+    scene.environmentIntensity = 0.3;
+    const picture = new THREE.Mesh(new THREE.PlaneGeometry(PICTURE_LONG, 1), this.mat);
     picture.rotation.x = -Math.PI / 2;
     picture.position.y = 0.0015;
     picture.renderOrder = 1;
-    scene.add(slab, body, round, picture);
-    // The kitchen's few warm lights a long way off, and the light the picture throws back up at what stands on it.
+    scene.add(islandRoom(), picture);
+    // The kitchen's few warm lights overhead, and the light the picture throws back up at what stands on it.
     const lamp = new THREE.DirectionalLight(0xffe6c8, 1.5);
-    lamp.position.set(-1.6, 2.2, -2.6);
-    const cool = new THREE.DirectionalLight(0xe6ecf8, 1.9);
+    lamp.position.set(-1.6, 2.6, -1.6);
+    const cool = new THREE.DirectionalLight(0xe6ecf8, 1.7);
     cool.position.set(2.4, 3, 2.2);
-    scene.add(lamp, cool, new THREE.HemisphereLight(0x565b66, 0xd6dce8, 1));
+    scene.add(lamp, cool, new THREE.HemisphereLight(0x565b66, 0xd6dce8, 0.9));
     this.off.push(() => env.dispose());
   }
 
@@ -166,10 +146,10 @@ export class IslandScene {
   /** The pieces, printed in grey, each with the soft dark it stands in. */
   private stand() {
     const grey = new THREE.MeshStandardMaterial({ color: 0xc3c6cc, roughness: 0.55, metalness: 0.05 });
-    const soft = new THREE.MeshBasicMaterial({ map: dot(), color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false });
-    const flat = new THREE.PlaneGeometry(0.2, 0.2);
+    const soft = shadeMaterial();
+    const flat = new THREE.PlaneGeometry(0.15, 0.15);
     for (const p of STAND) {
-      const mesh = new THREE.Mesh(traveller(p.kind, 0.21), grey), shade = new THREE.Mesh(flat, soft);
+      const mesh = new THREE.Mesh(traveller(p.kind, TALL), grey), shade = new THREE.Mesh(flat, soft);
       mesh.rotation.y = p.face;
       shade.rotation.x = -Math.PI / 2;
       shade.renderOrder = 2;
@@ -189,6 +169,11 @@ export class IslandScene {
 
   setBirds(on: boolean) {
     this.birdsOn = on;
+    this.wake();
+  }
+
+  setRain(on: boolean) {
+    this.raining = on;
     this.wake();
   }
 
@@ -223,7 +208,7 @@ export class IslandScene {
 
   private bind() {
     const { el } = this, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = new THREE.Vector3();
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), L = this.opts.long;
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), L = PICTURE_LONG;
     const aim = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
@@ -240,7 +225,7 @@ export class IslandScene {
       let best: Piece | null = null, near = 0.1;
       for (const p of this.pieces) {
         if (p.held !== null) continue;
-        const d = ray.ray.distanceToPoint(mid.copy(p.mesh.position).setY(0.1));
+        const d = ray.ray.distanceToPoint(mid.copy(p.mesh.position).setY(TALL / 2));
         if (d < near) [best, near] = [p, d];
       }
       return best;
@@ -316,14 +301,14 @@ export class IslandScene {
     this.wake();
   }
 
-  /** The whole countertop in the frame: from the stools' side, or from its end on an upright screen. */
+  /** The whole countertop in the frame: from the cabinets' side with the stools beyond it, or from its end on an upright screen, the stools on the left. */
   private aim() {
-    const L = this.opts.long, c = this.camera, upright = c.aspect < 0.95;
-    const turn = (upright ? Math.PI / 2 : 0) + this.swing.turn, tilt = upright ? 0.74 : 0.62;
+    const L = PICTURE_LONG, c = this.camera, upright = c.aspect < 0.95;
+    const turn = (upright ? -Math.PI / 2 : -0.16) + this.swing.turn, tilt = upright ? 0.72 : 0.8;
     const dir = new THREE.Vector3(Math.sin(turn) * Math.sin(tilt), Math.cos(tilt), Math.cos(turn) * Math.sin(tilt));
-    const X = L / 2 + LIP, Z = 0.5 + LIP, p = new THREE.Vector3();
+    const X = L / 2 + RIM, Z = 0.5 + RIM, foot = (-ISLAND_IN.high * IN) * (upright ? 0.3 : 0.6), p = new THREE.Vector3();
     // Room above for the words, below for the buttons.
-    const h = this.el.clientHeight, box = upright ? { x: 0.94, lo: -1 + 252 / h, hi: 1 - 272 / h } : { x: 0.92, lo: -0.72, hi: 0.78 };
+    const h = this.el.clientHeight, box = upright ? { x: 0.94, lo: -1 + 160 / h, hi: 1 - 250 / h } : { x: 0.86, lo: -0.78, hi: 0.84 };
     const span = (r: number, y: number) => {
       c.position.copy(dir).multiplyScalar(r);
       c.lookAt(0, 0, 0);
@@ -331,7 +316,7 @@ export class IslandScene {
       c.updateProjectionMatrix();
       c.updateMatrixWorld();
       let x = 0, lo = 9, hi = -9;
-      for (const [a, b, d] of [[-X, 0, -Z], [X, 0, -Z], [-X, 0, Z], [X, 0, Z], [-X, -0.2, Z], [X, -0.2, Z], ...this.pieces.map((q) => [(q.u - 0.5) * L, 0.22, 0.5 - q.v])]) {
+      for (const [a, b, d] of [[-X, 0, -Z], [X, 0, -Z], [-X, 0, Z], [X, 0, Z], [-X, foot, Z], [X, foot, Z], ...STOOL_TOPS, ...this.pieces.map((q) => [(q.u - 0.5) * L, TALL, 0.5 - q.v])]) {
         p.set(a!, b!, d!).project(c);
         x = Math.max(x, Math.abs(p.x));
         lo = Math.min(lo, p.y);
@@ -375,6 +360,8 @@ export class IslandScene {
     if (!this.opts.still) this.t += dt;
     const go = Math.sign(this.fogTo - this.fog) * dt * 0.9;
     this.fog = Math.abs(this.fogTo - this.fog) <= Math.abs(go) ? this.fogTo : this.fog + go;
+    if (this.raining && !this.opts.still)
+      for (this.owed = Math.min(3, this.owed + dt * RAIN); this.owed >= 1; this.owed--) this.waves.press(Math.random(), Math.random(), 0.5 + Math.random() * 0.5, 2.1);
     this.waves.step(dt);
     if (this.birdsOn && (!this.opts.still || [...this.hands.values()].some((h) => h.down))) this.flock.step(dt, [...this.hands.values()], this.t);
     for (const p of this.pieces) p.up += ((p.held !== null ? 1 : 0) - p.up) * Math.min(1, dt * 12);
@@ -382,7 +369,7 @@ export class IslandScene {
   };
 
   private draw() {
-    const { o, wings } = this, L = this.opts.long, u = this.mat.uniforms;
+    const { o, wings } = this, L = PICTURE_LONG, u = this.mat.uniforms;
     u.t.value = this.t;
     u.fog.value = this.fog * this.fog * (3 - 2 * this.fog);
     this.pieces.forEach((p, i) => {
@@ -416,83 +403,9 @@ export class IslandScene {
       if (!(m instanceof THREE.Mesh)) return;
       (m.geometry as THREE.BufferGeometry).dispose();
       for (const x of [m.material as THREE.Material].flat()) {
-        (x as THREE.MeshBasicMaterial).map?.dispose();
         x.dispose();
       }
     });
     this.renderer.dispose();
   }
 }
-
-/* ── pictures drawn here, none downloaded ── */
-
-function canvas(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const x = c.getContext("2d");
-  if (x) draw(x);
-  return c;
-}
-
-/** White stone with a few faint grey veins. */
-const veins = () =>
-  canvas(1024, 512, (x) => {
-    x.fillStyle = "#e9e9ea";
-    x.fillRect(0, 0, 1024, 512);
-    let seed = 5;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    x.filter = "blur(1.2px)";
-    for (let i = 0; i < 26; i++) {
-      let px = rnd() * 1024, py = rnd() * 512, a = rnd() * 6.3;
-      x.strokeStyle = `rgba(126,130,140,${0.08 + rnd() * 0.16})`;
-      x.lineWidth = 0.6 + rnd() * 2;
-      x.beginPath();
-      x.moveTo(px, py);
-      for (let k = 0; k < 30; k++) {
-        a += (rnd() - 0.5) * 0.7;
-        x.lineTo((px += Math.cos(a) * 14), (py += Math.sin(a) * 9));
-      }
-      x.stroke();
-    }
-  });
-
-const fall = () => {
-  const t = new THREE.CanvasTexture(
-    canvas(4, 128, (x) => {
-      const g = x.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, "#fff");
-      g.addColorStop(0.25, "#777");
-      g.addColorStop(1, "#080808");
-      x.fillStyle = g;
-      x.fillRect(0, 0, 4, 128);
-    }),
-  );
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-};
-
-/** Bright along the picture's edge, gone at the countertop's. */
-const halo = (long: number) =>
-  new THREE.CanvasTexture(
-    canvas(512, Math.round((512 * (1 + LIP * 2)) / (long + LIP * 2)), (x) => {
-      const { width: w, height: h } = x.canvas, pad = (LIP / (long + LIP * 2)) * w;
-      x.fillStyle = "#000";
-      x.fillRect(0, 0, w, h);
-      x.filter = `blur(${pad * 0.45}px)`;
-      x.fillStyle = "#fff";
-      x.fillRect(pad, pad, w - pad * 2, h - pad * 2);
-    }),
-  );
-
-const dot = () =>
-  new THREE.CanvasTexture(
-    canvas(64, 64, (x) => {
-      const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.55, "rgba(255,255,255,.7)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      x.fillStyle = g;
-      x.fillRect(0, 0, 64, 64);
-    }),
-  );

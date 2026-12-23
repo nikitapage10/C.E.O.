@@ -98,7 +98,7 @@ for (const [label, width, height] of [
     test.setTimeout(240_000);
     await page.setViewportSize({ width, height });
     await stub(page, true);
-    await page.goto(BASE + "/");
+    await page.goto(BASE + "/senate");
     await expect(page.locator(".today .desk__title")).toBeVisible();
     await expect(page.locator(".rt-stage")).toHaveAttribute("data-gl", "on", { timeout: 90_000 });
     await page.waitForTimeout(4_000);
@@ -122,7 +122,7 @@ test("signed in: the docket in the chamber, the Council's pods and the to-dos", 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await stub(page, true);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   const now = page.locator(".td-now.is-rotunda");
   await expect(now.getByRole("heading", { level: 1 })).toHaveText("Two items before you, Nikita.");
 
@@ -199,7 +199,7 @@ test("signed in: the docket in the chamber, the Council's pods and the to-dos", 
 
 test("signed out: the chamber and the counts, no private words", async ({ page }) => {
   await stub(page, false);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await expect(page.locator(".today .desk__title")).toBeVisible();
   await expect(page.getByText("Book the vet")).toHaveCount(0);
   const council = page.getByRole("group", { name: /the Council of Skippies/i });
@@ -215,7 +215,7 @@ test("reduced motion: the chamber holds near still and the page still works", as
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await stub(page, true);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await expect(page.locator(".rt-stage")).not.toHaveAttribute("data-gl", /idle|loading/, { timeout: 90_000 });
   await page.getByRole("button", { name: /^The Pessimist, Boiler Room/ }).click();
   await expect(page.getByRole("complementary", { name: "The Pessimist, Boiler Room" })).toBeVisible();
@@ -239,7 +239,7 @@ test("the sound: off by default, on with a tap, remembered, and every line asked
     asked.push(body);
     return r.fulfill({ json: { say: body.speak, kind: "spoken" } });
   });
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   const sound = page.getByRole("button", { name: /Sound (on|off)/ });
   await expect(sound).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".rt-stage")).toHaveAttribute("data-gl", "on", { timeout: 90_000 });
@@ -258,7 +258,7 @@ test("the sound: off by default, on with a tap, remembered, and every line asked
   await expect(page.locator(".rt-chair")).toContainText(/Item i|The chair recognizes|put to you|a duty/, { timeout: 60_000 });
   // A fresh visit on the same device remembers the choice.
   await page.goto("about:blank");
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   await expect(page.getByRole("button", { name: /Sound (on|off)/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: /Sound (on|off)/ }).click();
   await expect(page.getByRole("button", { name: /Sound (on|off)/ })).toHaveAttribute("aria-pressed", "false");
@@ -268,7 +268,7 @@ test("the sound: off by default, on with a tap, remembered, and every line asked
 test("on a phone the docket sits under the chamber, with no sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stub(page, true);
-  await page.goto(BASE + "/");
+  await page.goto(BASE + "/senate");
   // Read once both are laid out: straight after the load the dock can still be on its way in (#990).
   await expect(page.locator(".rt-dock")).toBeVisible();
   await expect

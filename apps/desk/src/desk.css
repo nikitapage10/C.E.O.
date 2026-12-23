@@ -27,6 +27,7 @@
   --warn: var(--amber);
   --bad: var(--rose);
   /* The rooms' colours, as their subminds wear them (docs/SKIPPY.md): the threads, dots and accents. */
+  --room-home: #e8c480;
   --room-relay: #7d9fe2;
   --room-foundry: #e4985e;
   --room-spire: #d6bc72;

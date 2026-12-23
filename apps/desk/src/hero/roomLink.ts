@@ -5,7 +5,7 @@ import { link } from "../nav.ts";
 export function roomLink(href: string) {
   if (href.startsWith("/lattice")) return link("lattice");
   const route = routeOf(href);
-  if (route === "today" && href !== "/") {
+  if (route === "home" && href !== "/") {
     return (e: React.MouseEvent) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();

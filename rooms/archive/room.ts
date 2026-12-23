@@ -6,7 +6,7 @@ export default defineRoom({
   id: "archive",
   ...nav,
   path: "/archive",
-  navKey: "6",
+  navKey: "7",
   accent: "--room-archive",
   submind: "vellum",
   live: false,

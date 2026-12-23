@@ -13,8 +13,8 @@ import type { QuickId } from "./quick.ts";
 
 export const STALE_MS = 90_000;
 
-/** The quick views, and Groceries, which is Home's own page of lists. */
-export type TileId = QuickId | "groceries";
+/** The quick views, and the two tiles that go to a page as quick: Home's lists and the phone's Studio. */
+export type TileId = QuickId | "groceries" | "review";
 
 interface Counts {
   n: Record<TileId, number | null>;

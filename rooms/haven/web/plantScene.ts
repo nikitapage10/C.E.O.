@@ -552,6 +552,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     }
     return l;
   };
+  // One light for the tales' own colours. It is always there, dark, so nothing has to be rebuilt when a tale begins.
+  const tint2 = new THREE.PointLight(0xffffff, 0, 3.2, 1.5);
+  scene.add(tint2);
+  let shake = 0, push = 0;
   const catBox = new THREE.Group(), CAT = 0.72, NIGHT = new THREE.Color(0x6d86dc), tint = new THREE.Color();
   catBox.scale.setScalar(CAT);
   /** Clears the ring at once and puts the noble back as they were. */
@@ -571,6 +575,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     solo.angle = 0.16;
     solo.color.set(0xfff1dc);
     solo.intensity = 0;
+    tint2.intensity = shake = push = 0;
     show = null;
     telling = false;
     told = 0;
@@ -582,6 +587,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       act = createAct(id, { env: scene.environment, leaf }, stages.get(id)!.ring, cues, secs);
       acts.set(key, act);
       scene.add(act.group);
+      void gl.compileAsync(act.group, cam, scene).catch(() => undefined);
     }
     show = { id, act, clock, t: clock().t };
   }
@@ -613,9 +619,13 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     act.group.position.copy(foot);
     act.group.scale.setScalar(Math.max(0.001, telling ? 1 : k));
     act.step(t, time);
+    tint2.intensity = k * act.lamp(t, time, tint2);
+    tint2.position.add(foot);
+    shake = k * act.shake(t);
+    push = k * act.push(t);
     const body = bodyOf(id), size = Math.max(0.001, lerp(1, m.grow * m.show, k));
     for (const o of [body, st.noble]) if (o) {
-      o.scale.setScalar(size);
+      o.scale.set(size * (1 + 0.6 * m.squash * k), size * (1 - m.squash * k), size * (1 + 0.6 * m.squash * k));
       o.rotation.set(m.nod * k, m.yaw * k, m.lean * k);
       o.visible = size > 0.01;
     }
@@ -656,7 +666,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   const off = { x: 0, y: 0 };
   function aim(dt: number) {
     const st = set && stages.get(set)!, v = st ? { ...st.view, at: footOf(set!).clone().setY(footOf(set!).y + st.view.y) } : VIEWS[open === "humidifier" ? open : room], fw = Math.max(80, size.w - inset.l - inset.r), fh = Math.max(80, size.h - inset.t - inset.b);
-    const tan = Math.tan((cam.fov * Math.PI) / 360), dist = (st ? 1 + 0.09 * told : 1) * Math.max((v.h * size.h) / fh / 2 / tan, (v.w * size.h) / fw / 2 / tan) + 0.2;
+    const tan = Math.tan((cam.fov * Math.PI) / 360), dist = (st ? 1 + 0.09 * told - 0.13 * push : 1) * Math.max((v.h * size.h) / fh / 2 / tan, (v.w * size.h) / fw / 2 / tan) + 0.2;
     const jump = first || cut, k = jump || still ? 1 : 1 - Math.exp(-dt * (set ? 1.7 : 4.2));
     cur.at.lerp(v.at, k); cur.dist = lerp(cur.dist, dist, k);
     cur.yaw = lerp(cur.yaw, v.yaw + drag.yaw, jump ? 1 : 1 - Math.exp(-dt * 7)); cur.pitch = lerp(cur.pitch, clamp(v.pitch + drag.pitch, 0.02, 0.6), jump ? 1 : 1 - Math.exp(-dt * 7));
@@ -667,6 +677,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     const c = Math.cos(cur.pitch);
     cam.position.set(cur.at.x + Math.sin(cur.yaw) * c * cur.dist, Math.max(0.12, cur.at.y + Math.sin(cur.pitch) * cur.dist), cur.at.z + Math.cos(cur.yaw) * c * cur.dist);
     cam.lookAt(cur.at);
+    if (shake) { cam.position.y += 0.006 * shake; cam.rotation.z += 0.0035 * shake; }
     fog.near = cur.dist + 0.6; fog.far = cur.dist + 5;
     cam.setViewOffset(size.w, size.h, off.x, off.y, size.w, size.h);
   }

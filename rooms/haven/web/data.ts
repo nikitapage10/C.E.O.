@@ -106,7 +106,7 @@ export interface Lit {
 
 export interface LitInput {
   devices: DeviceReading[] | null;
-  /** The Kitchen list's open items, or null when it couldn't be read. */
+  /** The Kitchen list's open items, or null when it couldn't be read. It lights the kitchen and is not said there: his lists live on Home. */
   kitchenOpen: number | null;
   climate: Climate;
   /** The Gym's plan is there (#660): its room is lit while it is. */
@@ -227,7 +227,7 @@ export function litRooms(plan: HavenPlan, input: LitInput): Record<string, Lit> 
     }
   }
   const byTab = (tab: Tab) => plan.rooms.filter((r) => r.tab === tab);
-  if (input.kitchenOpen !== null) for (const r of byTab("kitchen")) merge(out, r.id, input.kitchenOpen ? { level: 0.55, needs: false, why: [`${input.kitchenOpen} to get`] } : ALIVE);
+  if (input.kitchenOpen !== null) for (const r of byTab("kitchen")) merge(out, r.id, input.kitchenOpen ? { level: 0.55, needs: false, why: [] } : ALIVE);
   if (input.gym) for (const r of byTab("gym")) merge(out, r.id, ALIVE);
   return out;
 }

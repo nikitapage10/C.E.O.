@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_PLAN } from "../../../api/_haven/plan.fixture.ts";
 import type { DeviceReading } from "@ceo/desk/homeDevices.ts";
-import { angleOf, DIAL_A0, DIAL_SWEEP, gaugesOf, setOf, threadPoint, THREAD_TO, turnTo, type GaugeInput } from "./plinth.ts";
+import { angleOf, cardOf, clockWord, DIAL_A0, DIAL_SWEEP, gaugesOf, setOf, threadPoint, THREAD_TO, turnTo, type GaugeInput } from "./plinth.ts";
 import { HOME_PH, HOME_TH, hullHits, hullOf, RISE_HOLD_MS, RISE_MS, riseFrom } from "./house.ts";
 import { HUSH } from "./surroundings.ts";
 import { HUSH_DAY, HUSH_NIGHT } from "./night.ts";
 
-/** The instrument plinth (#680), from made-up readings on the made-up plan. */
+/** The house-wide controls (#680), from made-up readings on the made-up plan. */
 
 const base: GaugeInput = {
   signedIn: true,
@@ -14,20 +14,17 @@ const base: GaugeInput = {
   vendors: { roborock: "live", petlibro: "down", whisker: "waiting", nest: "live" },
   devices: [{ kind: "vacuum", state: "docked", online: true }],
   climate: { state: "live", inside: 73, target: 70, mode: "heat", running: false },
-  kitchenOpen: 0,
   gym: { perWeek: 2, doneThisWeek: 1 },
-  todos: 3,
 };
 const nest = (over: Partial<DeviceReading>): DeviceReading => ({ id: "0123456789ab", vendor: "nest", kind: "thermostat", model: "", place: "", online: true, state: "heating", alerts: [], tempF: 68, mode: "heat", heatF: 70, coolF: null, eco: false, ...over });
 
 describe("the gauges", () => {
-  it("reads every house-wide source, left to right, with Climate first", () => {
+  it("reads every house-wide source, with Climate first", () => {
     const g = gaugesOf(base);
-    expect(g.map((x) => x.id)).toEqual(["climate", "roborock", "petlibro", "whisker", "kitchen", "gym", "todos"]);
+    expect(g.map((x) => x.id)).toEqual(["climate", "roborock", "petlibro", "whisker", "gym"]);
     expect(g[0]).toMatchObject({ value: "73°", state: "holding · heat to 70°", tone: "on" });
     expect(g[1]).toMatchObject({ value: "Docked", tone: "on" });
-    expect(g[5]).toMatchObject({ value: "1 of 2", state: "this week" });
-    expect(g[6]).toMatchObject({ value: "3", state: "open" });
+    expect(g[4]).toMatchObject({ value: "1 of 2", state: "this week" });
   });
 
   it("lights a down device ember and leaves an unconnected one waiting", () => {
@@ -36,10 +33,44 @@ describe("the gauges", () => {
     expect(g[3]).toMatchObject({ value: "Waiting", state: "not connected", tone: "wait" });
   });
 
-  it("makes nothing up: no climate, counts or gym say waiting", () => {
-    const g = gaugesOf({ ...base, vendors: { ...base.vendors, nest: "waiting" }, climate: { state: "waiting" }, kitchenOpen: null, gym: null, todos: null });
+  it("makes nothing up: no climate or gym says waiting", () => {
+    const g = gaugesOf({ ...base, vendors: { ...base.vendors, nest: "waiting" }, climate: { state: "waiting" }, gym: null });
     expect(g[0]).toMatchObject({ value: "Waiting", tone: "wait" });
-    for (const i of [4, 5, 6]) expect(g[i]).toMatchObject({ value: "–", state: "waiting", tone: "wait" });
+    expect(g[4]).toMatchObject({ value: "–", state: "waiting", tone: "wait" });
+  });
+});
+
+describe("a machine's card", () => {
+  const dev = (over: Partial<DeviceReading>): DeviceReading => ({ id: "0123456789ab", vendor: "petlibro", kind: "fountain", model: "", place: "", online: true, state: "ready", alerts: [], ...over });
+  const dry = dev({ kind: "dry-feeder", foodLow: false, plan: [{ time: "18:30", portions: 2, on: true, status: "next" }, { time: "06:30", portions: 2, on: true, status: "done" }] });
+  const water = dev({ water: 58 });
+
+  it("says what the vacuum is doing and its battery, or its alert instead", () => {
+    const v = dev({ vendor: "roborock", kind: "vacuum", state: "docked", battery: 81 });
+    expect(cardOf("roborock", [v])).toEqual({ value: "Docked", line: "Battery 81%", needs: false });
+    expect(cardOf("roborock", [{ ...v, alerts: ["clean water tank empty"] }])).toEqual({ value: "Docked", line: "Clean water tank empty", needs: true });
+  });
+
+  it("says the next meal and the water, and food running low before either", () => {
+    expect(cardOf("petlibro", [dry, water])).toEqual({ value: "6:30 PM", line: "Next meal · Water 58%", needs: false });
+    expect(cardOf("petlibro", [{ ...dry, foodLow: true }, water])).toEqual({ value: "Food low", line: "Water 58%", needs: true });
+    expect(cardOf("petlibro", [dry, { ...water, water: 12 }])).toMatchObject({ needs: true });
+  });
+
+  it("says when the litter box's drawer is full", () => {
+    const box = dev({ vendor: "whisker", kind: "litter", drawer: 30, litter: 80 });
+    expect(cardOf("whisker", [box])).toEqual({ value: "Ready", line: "Drawer 30% · litter 80%", needs: false });
+    expect(cardOf("whisker", [{ ...box, drawer: 92 }])).toMatchObject({ value: "Drawer full", needs: true });
+  });
+
+  it("has nothing to add for a device that is offline or not read", () => {
+    expect(cardOf("roborock", null)).toBeNull();
+    expect(cardOf("whisker", [dev({ vendor: "whisker", kind: "litter", online: false })])).toBeNull();
+    expect(cardOf("climate", [dry])).toBeNull();
+  });
+
+  it("writes a clock time the way he reads it", () => {
+    expect(["00:05", "06:30", "12:00", "18:30"].map(clockWord)).toEqual(["12:05 AM", "6:30 AM", "12:00 PM", "6:30 PM"]);
   });
 });
 
@@ -70,18 +101,16 @@ describe("the Climate dial", () => {
   });
 });
 
-describe("the threads", () => {
-  it("land on the devices, the kitchen's fridge and the gym", () => {
+describe("the line from a control", () => {
+  it("lands on the devices and the gym", () => {
     const climate = FAKE_PLAN.devices.find((d) => d.kind === "thermostat");
     if (climate) expect(threadPoint(FAKE_PLAN, THREAD_TO.climate)?.slice(0, 2)).toEqual([climate.x, climate.y]);
-    const fridge = FAKE_PLAN.items.find((i) => i.k === "fridge")!;
-    expect(threadPoint(FAKE_PLAN, THREAD_TO.kitchen)?.slice(0, 2)).toEqual([fridge.x + fridge.w / 2, fridge.y + fridge.h / 2]);
     const gym = threadPoint(FAKE_PLAN, THREAD_TO.gym)!;
     expect(gym[1]).toBeGreaterThan(900);
     expect(threadPoint({ ...FAKE_PLAN, rooms: FAKE_PLAN.rooms.filter((r) => r.tab !== "gym") }, THREAD_TO.gym)).toBeNull();
   });
 
-  it("tells when the house would run under the strip", () => {
+  it("tells when the house would run under a panel", () => {
     const h = hullOf([[0, 0], [100, 0], [100, 100], [0, 100], [50, 50]]);
     expect(h).toHaveLength(4);
     expect(hullHits(h, [90, 90, 200, 200])).toBe(true);

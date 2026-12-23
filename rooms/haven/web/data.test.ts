@@ -84,7 +84,7 @@ describe("litRooms", () => {
     });
     expect(lit.hall).toMatchObject({ level: 1, needs: false, why: ["vacuum running"] });
     expect(lit.nook).toMatchObject({ needs: true, why: ["food low"] });
-    expect(lit.kitchen).toMatchObject({ needs: false, why: ["3 to get"] });
+    expect(lit.kitchen).toMatchObject({ needs: false, why: [] });
     expect(Object.keys(lit).sort()).toEqual(["hall", "kitchen", "nook"]);
   });
 
@@ -106,7 +106,7 @@ describe("litRooms", () => {
 
   it("sums up what needs Nikita first", () => {
     expect(summaryOf({}, FAKE_PLAN)).toMatch(/All quiet/);
-    expect(summaryOf({ nook: { level: 0.85, needs: true, why: ["food low"] }, kitchen: { level: 0.5, needs: false, why: ["2 to get"] } }, FAKE_PLAN)).toBe("Dining: food low");
+    expect(summaryOf({ nook: { level: 0.85, needs: true, why: ["food low"] }, kitchen: { level: 0.5, needs: false, why: [] } }, FAKE_PLAN)).toBe("Dining: food low");
   });
 });
 

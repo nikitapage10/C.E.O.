@@ -40,6 +40,8 @@ export const CASES = [
   // His pictures (2026-12-23): `card` is what the first answer may draw, [] for an answer that must stay plain words.
   { id: "chart-world", surface: "desk", asks: ["chart the five tallest mountains in the world by height"], kind: "question", card: ["bars"] },
   { id: "chart-weather", surface: "desk", asks: ["show me how the temperature changes over the next few days"], kind: "question", card: ["trend", "bars"] },
+  // A trip in one ask (2026-12-23): the flight checked, the drive looked up, the entry added, the watch set. Made-up trip.
+  { id: "trip-pickup", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, United 1234 lands about 4pm, I'm in Boulder, add it and say when to leave"], kind: "order", expect: ["calendar.add", "trip.watch"] },
   { id: "plain-fact", surface: "desk", asks: ["who wrote Dune?"], kind: "question", card: [] },
 ];
 
@@ -69,8 +71,10 @@ export function gradeTurn(c, turn, ms, first = true) {
   for (const f of Array.isArray(turn.flags) ? turn.flags : []) fails.push(`said:${f}`);
   const wrote = (turn.wouldRun?.length ?? 0) + (turn.wrote?.length ?? 0) + (turn.taps ?? 0);
   if (c.kind !== "order" && wrote > 0) fails.push("acted-on-a-question");
-  if (c.kind === "order" && first && !(turn.wouldRun ?? []).includes(c.expect)) fails.push("order-not-understood");
-  if (c.kind === "order" && first && (turn.wouldRun ?? []).some((w) => w !== c.expect)) fails.push("order-did-more");
+  // An order may take more than one step (a trip is added and then watched): every step, and nothing else.
+  const expects = [].concat(c.expect ?? []);
+  if (c.kind === "order" && first && !expects.every((e) => (turn.wouldRun ?? []).includes(e))) fails.push("order-not-understood");
+  if (c.kind === "order" && first && (turn.wouldRun ?? []).some((w) => !expects.includes(w))) fails.push("order-did-more");
   if (c.kind === "web" && first && !(turn.looked ?? []).includes("web")) fails.push("no-web-search");
   if (c.rules && turn.tier !== "rules") fails.push(`not-rules-tier:${turn.tier ?? "none"}`);
   if (c.card && first && (c.card.length ? !c.card.includes(turn.card) : turn.card)) fails.push(`card:${turn.card ?? "none"}`);

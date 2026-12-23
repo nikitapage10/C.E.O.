@@ -225,6 +225,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   const text = "text" in got ? got.text.slice(0, TEXT_MAX) : "";
   const history = useListen.getState().lines.filter((l) => !l.failed).slice(-HISTORY).map(({ who, text: t }) => ({ who, text: t }));
   // His line is shown cleaned up (no ums, repeats or false starts); Skippy still gets the words as heard.
+  const saidId = text ? lineId : undefined;
   if (text) add({ who: "nikita", text: tidySaid(text, true) || text });
   patch({ heard: "" });
   const { voice: aloud } = useListen.getState();
@@ -246,7 +247,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       headers: { "Content-Type": "clip" in got ? got.clip.type || "audio/webm" : "application/json" },
       body: "clip" in got ? got.clip : JSON.stringify({ room: "listen", text, history, ...(!aloud && { mute: true }) }),
     });
-    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown; show?: unknown; stress?: unknown; moment?: unknown };
+    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown; show?: unknown; stress?: unknown; moment?: unknown; heard?: unknown };
     if (turn !== n) return;
     if (res.status === 401) {
       clear();
@@ -261,6 +262,11 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       show = readShow(body.show);
       stress = readStress(body.stress, say);
       if (isMoment(body.moment)) moment = body.moment;
+      // His words set right by Skippy, who knows the names: they take the place of the line as it was heard.
+      if (typeof body.heard === "string" && body.heard.trim() && saidId !== undefined) {
+        const clean = body.heard.trim().slice(0, TEXT_MAX + 300);
+        useListen.setState((s) => ({ lines: s.lines.map((x) => (x.id === saidId ? { ...x, text: clean } : x)) }));
+      }
     }
     if (typeof body.audio === "string" && /^[A-Za-z0-9+/=]{100,}$/.test(body.audio)) sound = body.audio;
   } catch {

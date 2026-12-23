@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyInvoiceStatus } from "../../../api/_paypal/status.ts";
 import { useSystems } from "../../../apps/world/src/systems.ts";
-import { checkForm, draftPayload, formTotal, invoicesLine, linkOf, readItem, readView, useInvoices, type DraftForm } from "./invoices.ts";
+import { checkForm, draftPayload, formTotal, invoicesLine, linkOf, owed, readItem, readView, useInvoices, type DraftForm } from "./invoices.ts";
 
 const NOW = Date.UTC(2026, 9, 22, 18);
 const live = { ...emptyInvoiceStatus(NOW, "live"), open: 2, overdue: 1, drafts: 1 };
@@ -62,5 +62,12 @@ describe("the Spire's invoices on the Desk", () => {
     expect(useInvoices.getState().load).toBe("off");
     expect(invoicesLine(useInvoices.getState().load, useInvoices.getState().status)).toBe("Invoices: on the Azure copy");
     expect(useSystems.getState().links.find((l) => l.id === "paypal")?.state).toBe("off");
+  });
+});
+
+describe("what is owed", () => {
+  it("adds up what was sent and not paid, a currency at a time, by what is still due", () => {
+    const one = (state: string, total: string, due = total, currency = "USD") => readItem({ id: "INV2-AAAA-BBBB-CCCC-DDDD", state, total, due, currency })!;
+    expect(owed([one("unpaid", "100.00", "40.00"), one("overdue", "10.50"), one("draft", "999.00"), one("paid", "5.00"), one("unpaid", "7.00", "7.00", "EUR")])).toEqual([{ currency: "USD", sum: 50.5 }, { currency: "EUR", sum: 7 }]);
   });
 });

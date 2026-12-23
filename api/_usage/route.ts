@@ -2,7 +2,7 @@
  * GET /api/boiler-usage?days=30 (#1142): the Boiler Room's Tokenomics tab. The Desk's passkey session only
  * (requireSession, before anything is read: 401 signed out, 403 cross-site, 503 not set up), like the room's other
  * private reads. It reads the usage ledger's day files (./meter.ts) for the window and this month, and the providers'
- * own totals (./admin.ts), and answers with the report (./aggregate.ts): dollars, tokens, models, feature ids and
+ * own totals (./admin.ts) and what is used outside the Function App (./outside.ts), and answers with the report (./aggregate.ts): dollars, tokens, models, feature ids and
  * plain-language flags. Never a prompt, an answer or a key; the ledger holds none.
  *
  * Underscore folder: Vercel never serves it as a function.
@@ -14,6 +14,7 @@ import { pickAuthStore } from "../_desk/store.js";
 import { readTruth, type Truth } from "./admin.js";
 import { buildReport, monthDays, readLine, windowDays } from "./aggregate.js";
 import { usagePath, type UsageLine } from "./meter.js";
+import { readOutside, type OutsideRead } from "./outside.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -30,6 +31,8 @@ export function daysOf(raw: string | null): number {
 export interface UsageReader {
   day(day: string): Promise<UsageLine[]>;
   truth(): Promise<Truth>;
+  /** What is used outside the Function App (./outside.ts). */
+  outside(): Promise<OutsideRead>;
 }
 
 export class BlobUsageReader implements UsageReader {
@@ -45,6 +48,9 @@ export class BlobUsageReader implements UsageReader {
   }
   truth(): Promise<Truth> {
     return readTruth(this.blob);
+  }
+  outside(): Promise<OutsideRead> {
+    return readOutside(this.blob);
   }
 }
 
@@ -68,8 +74,8 @@ export async function usageGet(request: Request, deps: UsageDeps): Promise<Respo
   const want = [...new Set([...windowDays(now, days), ...monthDays(now)])];
   try {
     const reader = deps.reader;
-    const [lines, truth] = await Promise.all([Promise.all(want.map((d) => reader.day(d).catch(() => [] as UsageLine[]))).then((all) => all.flat()), reader.truth().catch(() => ({}) as Truth)]);
-    return send(buildReport(lines, truth, { now, days, env: deps.env }));
+    const [lines, truth, outside] = await Promise.all([Promise.all(want.map((d) => reader.day(d).catch(() => [] as UsageLine[]))).then((all) => all.flat()), reader.truth().catch(() => ({}) as Truth), reader.outside().catch(() => undefined)]);
+    return send(buildReport(lines, truth, { now, days, env: deps.env, ...(outside && { outside }) }));
   } catch {
     return send({ error: "unreadable" }, 502);
   }

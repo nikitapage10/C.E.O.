@@ -66,6 +66,8 @@ import * as skippycortex from "../../api/_skippy/agent/cortex.js";
 import * as visualqafeed from "../../api/visual-qa-feed.js";
 import * as worldstep from "../../api/world-step.js";
 import * as boilerusage from "../../api/_usage/route.js";
+import { usageFeedRoute } from "../../api/_usage/feed.js";
+import { runElevenPull } from "../../api/_usage/eleven.js";
 import { flushUsage } from "../../api/_usage/meter.js";
 import { PULL_SCHEDULE, runUsagePull } from "../../api/_usage/admin.js";
 import * as world from "../../api/world.js";
@@ -192,6 +194,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The Boiler Room's Tokenomics tab (#1142, api/_usage): the AI usage ledger's report and the providers' own daily
   // totals. Passkey session only; dollars, tokens, models and feature ids, never a prompt or a key.
   ["boiler-usage", boilerusage.usageRoute],
+  // AI usage from outside the Function App (#1359, api/_usage/feed.ts): the feed key posts counts, nothing reads back.
+  ["usage-feed", usageFeedRoute],
   ["foundry-usage", foundryusage],
   ["foundry", foundry],
   // The subminds' room events (#281, docs/SKIPPY.md "Room keys"): POST with the feed key only; GET full for a Desk
@@ -419,7 +423,8 @@ timer("annex_jobs_fit", {
 });
 
 // The providers' own AI spend (#1142, api/_usage/admin.ts): once a night, Anthropic's and OpenAI's daily cost and
-// tokens by model for the last 31 days, when ANTHROPIC_ADMIN_KEY or OPENAI_ADMIN_KEY is set. Counts only.
+// tokens by model for the last 31 days, when ANTHROPIC_ADMIN_KEY or OPENAI_ADMIN_KEY is set, and ElevenLabs' credits
+// by day (#1359, api/_usage/eleven.ts). Counts only.
 timer("usage_pull", {
   schedule: PULL_SCHEDULE,
   runOnStartup: false,
@@ -429,5 +434,7 @@ timer("usage_pull", {
     const got = await runUsagePull({ env: process.env, fetcher: (url, init) => fetch(url, init), blob: pickBlob(process.env), now: Date.now() }).catch(() => "failed" as const);
     if (got === "failed") context.warn("usage pull: failed");
     else if (got !== "not-set-up") context.log(`usage pull: ${Object.entries(got).map(([p, v]) => `${p} ${v}`).join(", ")}`);
+    const eleven = await runElevenPull({ env: process.env, fetcher: (url, init) => fetch(url, init), blob: pickBlob(process.env), now: Date.now() }).catch(() => "failed" as const);
+    if (eleven === "failed") context.warn("usage pull: elevenlabs failed");
   },
 });

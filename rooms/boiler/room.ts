@@ -17,7 +17,7 @@ export default defineRoom({
     "lattice-timing": ["site"],
     "talk-timing": ["site"],
     // The Tokenomics tab (#1142): the AI usage ledger's report, passkey session only.
-    "boiler-usage": ["passkey"],
+    "boiler-usage", "usage-feed": ["passkey"],
   },
   // The home devices (#632, docs/HOME-DEVICES.md): the sealing key and the Petlibro and Whisker logins.
   // The Haven's connections (#637, docs/HOME-DEVICES.md): Google (Nest, Tasks), and King Soopers through Kroger (#664;

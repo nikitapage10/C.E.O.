@@ -9,6 +9,7 @@
 
 import type { Truth, TruthProvider } from "./admin.js";
 import type { UsageLine } from "./meter.js";
+import { claudeReport, elevenReport, type ClaudeReport, type ElevenReport, type OutsideRead } from "./outside.js";
 import type { Provider } from "./prices.js";
 
 export const PROVIDERS: readonly Provider[] = ["anthropic", "google", "openai"];
@@ -83,6 +84,12 @@ export interface UsageReport {
   drivers: UsageRow[];
   flags: WasteFlag[];
   truth: TruthRow[];
+  /** Claude on Nikita's plan (the project's threads), at list-price value: never part of the dollars above. */
+  claude: ClaudeReport | null;
+  /** ElevenLabs, in the plan's credits: never part of the dollars above. */
+  eleven: ElevenReport | null;
+  /** When the Studio's own image calls were last sent in, and how many of them came with no token count. */
+  studio: { at: number; calls: number; uncounted: number } | null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -108,13 +115,18 @@ const k = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** The calls a line stands for: one, or a day's total from outside the Function App. */
+const callsOf = (l: UsageLine) => l.calls ?? 1;
+const countCalls = (lines: readonly UsageLine[]) => lines.reduce((s, l) => s + callsOf(l), 0);
+
 /** Lines summed into one row. */
 export function rowOf(key: string, lines: readonly UsageLine[]): UsageRow {
   const row: UsageRow = { key, calls: 0, errors: 0, usd: 0, tokensIn: 0, tokensOut: 0, cacheRead: 0, cacheWrite: 0, searches: 0, ms: 0, cacheHit: 0 };
   let ms = 0;
+  let timed = 0;
   const providers = new Set<Provider>();
   for (const l of lines) {
-    row.calls += 1;
+    row.calls += callsOf(l);
     if (!l.ok) row.errors += 1;
     row.usd += l.usd;
     row.tokensIn += l.tokensIn;
@@ -122,12 +134,16 @@ export function rowOf(key: string, lines: readonly UsageLine[]): UsageRow {
     row.cacheRead += l.cacheRead;
     row.cacheWrite += l.cacheWrite + (l.cacheWrite1h ?? 0);
     row.searches += l.searches;
-    ms += l.ms;
+    // A day's total from outside carries no timings, so it stays out of the mean.
+    if (l.calls === undefined) {
+      ms += l.ms;
+      timed += 1;
+    }
     providers.add(l.provider);
   }
   const input = row.tokensIn + row.cacheRead + row.cacheWrite;
   row.usd = r6(row.usd);
-  row.ms = row.calls ? Math.round(ms / row.calls) : 0;
+  row.ms = timed ? Math.round(ms / timed) : 0;
   row.cacheHit = input ? row.cacheRead / input : 0;
   if (providers.size === 1) row.provider = [...providers][0];
   return row;
@@ -295,8 +311,9 @@ function truthRows(window: readonly UsageLine[], days: readonly string[], truth:
  * The report. `lines`: every ledger line of the window and of this month so far (either may be longer; each part
  * picks its own days). `days`: the window's length, ending today (UTC).
  */
-export function buildReport(lines: readonly UsageLine[], truth: Truth, opts: { now: number; days: number; env: Env }): UsageReport {
-  const { now, env } = opts;
+export function buildReport(ledger: readonly UsageLine[], truth: Truth, opts: { now: number; days: number; env: Env; outside?: OutsideRead }): UsageReport {
+  const { now, env, outside } = opts;
+  const lines = outside?.studioLines.length ? [...ledger, ...outside.studioLines] : ledger;
   const days = windowDays(now, opts.days);
   const inWindow = new Set(days);
   const window = lines.filter((l) => inWindow.has(dayKey(l.at)));
@@ -310,7 +327,7 @@ export function buildReport(lines: readonly UsageLine[], truth: Truth, opts: { n
     for (const l of window) {
       if (dayKey(l.at) !== day) continue;
       usd[l.provider] += l.usd;
-      calls += 1;
+      calls += callsOf(l);
     }
     for (const p of PROVIDERS) usd[p] = r6(usd[p]);
     return { day, usd, calls };
@@ -329,7 +346,7 @@ export function buildReport(lines: readonly UsageLine[], truth: Truth, opts: { n
     days: opts.days,
     from: days[0] ?? "",
     to: days[days.length - 1] ?? "",
-    month: { label: d.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }), usd: r6(monthUsd), calls: month.length, projected: r6((monthUsd / elapsed) * daysIn), byProvider: monthBy },
+    month: { label: d.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }), usd: r6(monthUsd), calls: countCalls(month), projected: r6((monthUsd / elapsed) * daysIn), byProvider: monthBy },
     caps: CAP_GROUPS.map((g) => ({ id: g.id, label: g.label, features: g.features, cap: capOf(env[g.setting], g.fallback), usd: r6(month.filter((l) => g.features.some((f) => l.feature.startsWith(f))).reduce((s, l) => s + l.usd, 0)) })),
     totals: rowOf("all", window),
     byProvider,
@@ -337,8 +354,12 @@ export function buildReport(lines: readonly UsageLine[], truth: Truth, opts: { n
     byModel: groupBy(window, (l) => l.model || "unknown"),
     byDay,
     drivers: groupBy(window, (l) => `${l.feature} · ${l.model || "unknown"}`).slice(0, 6),
-    flags: wasteFlags(window),
+    // The flags read single calls, so a day's total from outside isn't one of them.
+    flags: wasteFlags(window.filter((l) => l.calls === undefined)),
     truth: truthRows(window, days, truth, env),
+    claude: outside ? claudeReport(outside.claude, days) : null,
+    eleven: outside ? elevenReport(outside.eleven, days, monthDays(now)) : null,
+    studio: outside?.studio ?? null,
   };
 }
 

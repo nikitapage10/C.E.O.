@@ -28,6 +28,8 @@
  *                        (#1225, api/_studio/social.ts: it publishes only its own drafts, after Nikita says "go" in the thread). Otherwise it reads nothing: each answer
  *                        says only that the write was kept (the plan's, counts). PUT /api/studio-desk sets an
  *                        episode's stages on the Studio desk (#1227, api/_studio/desk.ts) and answers only that it was kept.
+ *                        POST /api/usage-feed adds AI usage from outside the Function App (#1359, api/_usage/feed.ts):
+ *                        token counts and thread totals in, counts and states back, never a figure it already holds.
  *
  * Neither key can change a setting (no other POST, and the Desk's own writes still need a passkey session), trade
  * (positions are read through the allow-listed GETs in api/_exchange/positions.ts), send anything (no email, invoice
@@ -89,8 +91,11 @@ export const STUDIO_DESK_PATH = "/api/studio-desk";
 /** The Studio's render kit (#1235, api/_studio/kit.ts): the feed key PUTs a file (no query) and POSTs for signed links. */
 export const STUDIO_KIT_PATH = "/api/studio-kit";
 
+/** Usage outside the Function App (#1359, api/_usage/feed.ts): the feed key adds token counts and thread totals; only a passkey session reads them. */
+export const USAGE_FEED_PATH = "/api/usage-feed";
+
 /** The paths the feed key may POST to, with no query. */
-export const FEED_WRITES: readonly string[] = [ROOM_FEED_PATH, SETUP_ASKS_PATH, SKIPPY_MEMORY_PATH, STUDIO_AUDIO_PATH, STUDIO_IMAGE_PATH, STUDIO_SOCIAL_PATH, STUDIO_KIT_PATH];
+export const FEED_WRITES: readonly string[] = [ROOM_FEED_PATH, SETUP_ASKS_PATH, SKIPPY_MEMORY_PATH, STUDIO_AUDIO_PATH, STUDIO_IMAGE_PATH, STUDIO_SOCIAL_PATH, STUDIO_KIT_PATH, USAGE_FEED_PATH];
 
 /** A query rule: which keys a read may carry, and what each must look like. Absent keys are fine unless required. */
 type QueryRule = { [key: string]: { required?: boolean; ok: (v: string) => boolean } };

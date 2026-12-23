@@ -115,10 +115,12 @@ export interface Shell {
   /** Puts away the walls the camera has gone behind; `x` in the set's own metres. */
   step(x: number): void;
 }
+/** His walls are white (Nikita, 2026-12-23): the same plain warm white as the 3D house. */
+export const WALL_WHITE = 0xf4f2ee;
 /** What every room of the set is put up with: walls with holes in them, floors, and the hour outside. */
 export function shell({ add }: RoomKit, { plaster, boards, now = new Date() }: { plaster: THREE.Texture; boards: THREE.Texture; now?: Date }): Shell {
   const alt = sunAt(now).alt, day = dayLevel(alt), sky = outside(day, glowLevel(alt));
-  const paint = std({ color: 0x8f8272, roughness: 0.96, bumpMap: plaster, bumpScale: 1.6 }), white = std({ color: 0xd8d2c8, roughness: 0.6 });
+  const paint = std({ color: WALL_WHITE, roughness: 0.9, bumpMap: plaster, bumpScale: 0.7 }), white = std({ color: 0xfbfaf7, roughness: 0.6 });
   const floorMat = std({ map: boards, roughness: 0.5 });
   const sides: { g: THREE.Object3D; x: number; out: 1 | -1 }[] = [];
   /** A wall across z = 0 from x0 to x1, with holes cut in it, and its skirting. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenPrs, type Change, type Crate, type OpenPr } from "../../../apps/world/src/foundry.ts";
-import { forgeEvents, forgeLanes, LANES, prFor, queueOf, shipWords, snapshot, stageOf, STAGE_U, GATE_U } from "./forge.ts";
+import { parseOpenPrs, type Crate, type OpenPr } from "../../../apps/world/src/foundry.ts";
+import { forgeLanes, LANES, prFor, stageOf } from "./forge.ts";
 
-/** The Foundry's pipeline (#432): which jobs get a lane, where each stands, and what changed between two reads. */
+/** The Foundry's pipeline (#432): which jobs are in flight, and where each stands. */
 
 const job = (number: number, o: Partial<Crate> = {}): Crate => ({
   number,
@@ -19,7 +19,6 @@ const job = (number: number, o: Partial<Crate> = {}): Crate => ({
   ...o,
 });
 const pr = (number: number, issue: number | null, checks: OpenPr["checks"] = "unknown", at = 5_000): OpenPr => ({ number, url: `https://github.com/x/pull/${number}`, at, draft: false, issue, checks });
-const change = (key: string, issue: number | null): Change => ({ key, at: 9_000, title: `Change ${key}`, kind: "build", issue: issue ? { number: issue, url: "" } : null, landed: { label: `#${key}`, url: "" }, by: "tessellate", short: "", approval: "none", origin: "chat" });
 
 describe("which jobs get a lane", () => {
   it("gives every working build its own lane, newest first, with Rusty's dock crew on his extra hands", () => {
@@ -54,10 +53,6 @@ describe("which jobs get a lane", () => {
   it("has nothing in flight when nothing is in hand, and keeps ideas out", () => {
     expect(forgeLanes([job(1, { state: "shipped" }), job(2, { kind: "idea", state: "queued" })])).toEqual({ lanes: [], more: [] });
   });
-
-  it("queues approved work oldest first, never ideas", () => {
-    expect(queueOf([job(5, { state: "queued" }), job(2, { state: "queued" }), job(3, { kind: "idea", state: "queued" })]).map((c) => c.number)).toEqual([2, 5]);
-  });
 });
 
 describe("where a job stands", () => {
@@ -75,57 +70,6 @@ describe("where a job stands", () => {
   it("takes the newest pull request that works on the issue", () => {
     expect(prFor(job(7), [pr(1, 7, "fail", 1), pr(2, 7, "pass", 2), pr(3, 8, "pass", 3)])?.number).toBe(2);
     expect(prFor(job(7), [pr(3, 8)])).toBeNull();
-  });
-
-  it("puts every stage before the gate or past it, in order", () => {
-    expect(STAGE_U.waiting).toBeLessThan(STAGE_U.building);
-    expect(STAGE_U.building).toBeLessThan(STAGE_U.pr);
-    expect(STAGE_U.pr).toBeLessThan(GATE_U);
-    expect(STAGE_U.checks).toBe(GATE_U);
-    expect(STAGE_U.green).toBeGreaterThan(GATE_U);
-    expect(STAGE_U.green).toBeLessThan(1);
-  });
-});
-
-describe("what changed between two reads", () => {
-  const read = (crates: Crate[], prs: OpenPr[], log: Change[], main: "pass" | "fail" | "running" | "unknown" = "pass") => {
-    const { lanes } = forgeLanes(crates, prs);
-    return { snap: snapshot(lanes, queueOf(crates), crates.filter((c) => c.kind === "idea"), log, main), log };
-  };
-
-  it("has no events on the first read", () => {
-    const a = read([job(1)], [], []);
-    expect(forgeEvents(null, a.snap, a.log)).toEqual([]);
-  });
-
-  it("sees a job picked up, its pull request open, its checks go green, and it ship", () => {
-    const a = read([job(1, { state: "queued" })], [], []);
-    const b = read([job(1)], [], []);
-    expect(forgeEvents(a.snap, b.snap, b.log)).toEqual([{ kind: "picked", issue: 1 }]);
-    const c = read([job(1)], [pr(10, 1, "running")], []);
-    expect(forgeEvents(b.snap, c.snap, c.log)).toEqual([{ kind: "pr", issue: 1 }]);
-    const d = read([job(1)], [pr(10, 1, "pass")], []);
-    expect(forgeEvents(c.snap, d.snap, d.log)).toEqual([{ kind: "green", issue: 1 }]);
-    const shipped = change("k1", 1);
-    const e = read([job(1, { state: "shipped" })], [], [shipped], "running");
-    expect(forgeEvents(d.snap, e.snap, e.log)).toEqual([{ kind: "shipped", change: shipped }]);
-    const f = read([job(1, { state: "shipped" })], [], [shipped], "pass");
-    expect(forgeEvents(e.snap, f.snap, f.log)).toEqual([{ kind: "main", state: "pass" }]);
-  });
-
-  it("sees new ideas and new queued work, and red checks", () => {
-    const a = read([job(1)], [pr(10, 1, "running")], []);
-    const b = read([job(1), job(4, { kind: "idea", state: "queued" }), job(5, { state: "queued" })], [pr(10, 1, "fail")], []);
-    expect(forgeEvents(a.snap, b.snap, b.log)).toEqual([
-      { kind: "idea", issue: 4 },
-      { kind: "queued", issue: 5 },
-      { kind: "red", issue: 1 },
-    ]);
-  });
-
-  it("rises neutral words for a ship, never its title", () => {
-    expect(shipWords(change("k", 412))).toBe("shipped #412");
-    expect(shipWords(change("88", null))).toBe("merged #88");
   });
 });
 

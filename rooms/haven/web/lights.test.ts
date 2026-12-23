@@ -4,7 +4,7 @@ import { readPlan } from "../../../api/_haven/planShape.ts";
 import { gymBeyond } from "./gymFill.ts";
 import { afterScene, afterSet, deskRoom, downNote, fixtureOf, held, HIDDEN_LIGHTS, HOLD_MS, holdScene, isOffScene, loadLights, type Holds, placeLights, roomLightOf, shownLights, type Light, type LightsView } from "./lights.ts";
 import { boxOf, colourOf, drawList, roomReach } from "./realLights.ts";
-import { dayLevel, sunAt } from "./daylight.ts";
+import { dayLevel, sunAt } from "@ceo/engine/web/home/daylight.ts";
 
 /** Where the lights go on the house (#931), on the made-up plan: nothing here is anyone's real home. */
 

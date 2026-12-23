@@ -7,6 +7,7 @@ import { SetupAsks } from "@ceo/desk/skippy/SetupAsks.tsx";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomReady, useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
+import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
 import { ensureSignedIn, useDeskAuth } from "@ceo/engine/web/signin.ts";
@@ -30,7 +31,8 @@ export { heldMessage, IdeaCard, ideaTitle, nextCheck, useSetup };
  * ship is a thing on its belt, moving from Asked to Live, built only as far as its real steps are done, with its usage
  * pouring in from a wall of computers. The strip at the foot walks between the stations and holds what can be done:
  * suggest an idea, read everything that shipped, walk the line job by job, or play the last day again. A tap on a job
- * opens it (JobPanel.tsx). On a phone the hall is above and the station's jobs are a list under the thumb.
+ * opens it (JobPanel.tsx). On a phone the hall is above, the station's jobs are a list under the thumb, and the stations
+ * open from the Foundry's button in the Desk's own bar, never as a second bar.
  */
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -46,6 +48,19 @@ export function nextIdeas(now: number): number {
   if (wait <= 0) wait += 24 * HOUR;
   return now + wait - (now % 60_000);
 }
+
+/** A mark for each station in the phone's bar: a thought, a drawing, an arm, a scanner, a shelf. */
+const MARKS = [
+  "M12 4a6 6 0 0 0-3.4 10.9V17h6.8v-2.1A6 6 0 0 0 12 4ZM9.6 20h4.8",
+  "M4 20h16M6 16 16.2 5.8l2 2L8 18H6v-2ZM14 8l2 2",
+  "M5 20h8M9 20v-5M9 15 6.5 9.5 14 5l5 3.5M19 8.5v3M17 11.5h4",
+  "M6 20V5h12v15M3.5 12.5h17M9.5 9h5M9.5 16h5",
+  "M4.5 4.5h15v15h-15ZM4.5 12h15M12 4.5v15",
+].map((d) => (
+  <svg key={d} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+));
 
 type Panel = { kind: "job"; id: string } | { kind: "ideas" | "usage" | "log" | "signin" };
 
@@ -93,6 +108,8 @@ export function FoundryPage({ now }: { now: number }) {
   const busiest: Station = ([2, 3, 1, 4] as const).find((s) => count(s).length) ?? 0;
   const focus = station ?? (phone ? busiest : null);
   const here = focus === null ? [] : count(focus).sort((a, b) => orderAt(b) - orderAt(a));
+  // A crowded station names its jobs on one line each, as the whole hall does.
+  const lines = focus === null || (focus !== 4 && here.length > 5);
   const show = useCallback((id: string | null) => {
     setWalking(false);
     setPanel(id ? { kind: "job", id } : null);
@@ -132,7 +149,7 @@ export function FoundryPage({ now }: { now: number }) {
   seen.current = {
     tags: new Map(jobs.map((j) => [j.id, !phone && !open && (focus === null ? (j.stage > 0 && j.stage < 4) || j.id === hover : j.stage === focus || j.id === hover)])),
     hover,
-    overview: focus === null,
+    overview: lines,
   };
   const refit = useRef(() => {});
   const inset = useRef<Insets>({ l: 0, r: 0, t: 0, b: 0 });
@@ -149,13 +166,15 @@ export function FoundryPage({ now }: { now: number }) {
     let gone = false, ro: ResizeObserver | null = null;
     const fit = () => {
       const r = canvas.current?.getBoundingClientRect(), p = aside.current?.getBoundingClientRect(), f = strip.current?.getBoundingClientRect();
-      if (!r || !f) return;
+      if (!r) return;
       const beside = !!p && p.width < r.width * 0.75;
-      inset.current = { l: 0, r: beside ? Math.max(0, r.right - p.left - 40) : 0, t: r.width > 760 ? 60 : 0, b: Math.max(0, r.bottom - f.top) };
+      inset.current = { l: 0, r: beside ? Math.max(0, r.right - p.left - 40) : 0, t: r.width > 760 ? 60 : 0, b: f ? Math.max(0, r.bottom - f.top) : 0 };
       scene.current?.insets(inset.current);
     };
     refit.current = fit;
+    // A dropped connection gets a second try before the page settles for its lists.
     void import("./hall/scene.ts")
+      .catch(() => new Promise((go) => setTimeout(go, 2_500)).then(() => import("./hall/scene.ts")))
       .then(({ createHall }) => {
         if (gone || !canvas.current) return;
         scene.current = createHall(canvas.current, { onPick: (id) => pick.current(id), onHover: setHover, onFrame: lay });
@@ -222,6 +241,8 @@ export function FoundryPage({ now }: { now: number }) {
     show(null);
     setStation((cur) => (cur === s && !phone ? null : s));
   };
+  // A phone has one bar, the Desk's: its Foundry button opens the stations, and no strip is drawn over it.
+  const handed = useRoomViews("foundry", STATIONS.map((n, i) => ({ id: String(i), label: n, icon: MARKS[i], mark: i === 4 && clock === null ? hall.live : count(i as Station).length })), String(focus ?? busiest), (id) => toStation(Number(id) as Station));
   const toggle = (kind: "ideas" | "usage" | "log") => {
     setWalking(false);
     setPanel((p) => (p?.kind === kind ? null : { kind }));
@@ -237,7 +258,7 @@ export function FoundryPage({ now }: { now: number }) {
 
   return (
     <div className="wv-page fh-page" data-room="foundry">
-      <section ref={root} className="fh-hall" data-gl={gl} data-panel={panel?.kind} data-overview={focus === null ? "" : undefined} aria-label="The factory hall">
+      <section ref={root} className="fh-hall" data-gl={gl} data-panel={panel?.kind} data-overview={lines ? "" : undefined} aria-label="The factory hall">
         <canvas ref={canvas} className="fh-cv" role="img" aria-label="The production line, with every job at its station" />
 
         <header className="fh-head">
@@ -291,6 +312,15 @@ export function FoundryPage({ now }: { now: number }) {
         </div>
 
         <div className="fh-list">
+          {handed && focus !== null && (
+            <div className="fh-at">
+              <button type="button" aria-label={`Back to ${STATIONS[(focus + 4) % 5]}`} onClick={() => toStation(((focus + 4) % 5) as Station)}>‹</button>
+              <h2>
+                {STATIONS[focus]} <b>{!connected ? "" : focus === 4 && clock === null ? hall.live : here.length}</b>
+              </h2>
+              <button type="button" aria-label={`On to ${STATIONS[(focus + 1) % 5]}`} onClick={() => toStation(((focus + 1) % 5) as Station)}>›</button>
+            </div>
+          )}
           {(gl === "none" && !phone ? order : here).map((j) => (
             <button key={j.id} type="button" data-needs={j.needs ? "" : undefined} onClick={() => show(j.id)}>
               {words(j)}
@@ -373,15 +403,15 @@ export function FoundryPage({ now }: { now: number }) {
           </aside>
         )}
 
-        <footer ref={strip} className="fh-foot">
-          <nav className="fh-stations" aria-label="Stations">
+        {(!handed || clock !== null) && <footer ref={strip} className="fh-foot">
+          {!handed && <nav className="fh-stations" aria-label="Stations">
             {STATIONS.map((n, i) => (
               <button key={n} type="button" aria-pressed={focus === i} title={i === 4 ? "Live in the last day" : undefined} onClick={() => toStation(i as Station)}>
                 <b>{!connected ? "·" : i === 4 && clock === null ? hall.live : count(i as Station).length}</b>
                 {n}
               </button>
             ))}
-          </nav>
+          </nav>}
           {clock === null ? (
             <div className="fh-acts">
               <button type="button" aria-pressed={panel?.kind === "ideas"} onClick={() => toggle("ideas")}>Suggest an idea</button>
@@ -422,7 +452,7 @@ export function FoundryPage({ now }: { now: number }) {
               <button type="button" onClick={() => setClock(null)}>Back to now</button>
             </div>
           )}
-        </footer>
+        </footer>}
       </section>
     </div>
   );

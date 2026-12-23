@@ -4,5 +4,6 @@
  */
 export const nav = {
   name: "Foundry",
+  handsViews: true,
   page: () => import("./web/FoundryPage.tsx").then((m) => ({ default: m.FoundryPage })),
 };

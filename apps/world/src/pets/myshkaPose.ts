@@ -2,19 +2,17 @@ import { AnimationMixer, Euler, LoopPingPong, LoopRepeat, Quaternion, Vector3, t
 import type { PetMode } from "./types.ts";
 
 /*
- * How Myshka moves. His body is a Meshy export with no clips of its own; scripts/retarget-cat.mjs bakes four
- * onto it from other cat rigs (Walk, Run, Groom and a plain Sit), and this file plays them and adds everything
- * the clips don't do:
+ * How Myshka moves. His body is a Meshy export with no clips of its own. Two clips baked onto it from another cat's
+ * rig are played (Groom and a plain Sit, scripts/retarget-cat.mjs); everything else is worked out here on his own
+ * skeleton:
  *
- * - The gait follows his real speed: Walk and Run are cross-faded by how fast he's travelling and run at the
- *   rate that keeps his paws planted (each clip knows its stride), so he never skates across the floor. A slow
- *   amble, a brisk walk, and a flat-out gallop for the zoomies.
+ * - Walk, trot and gallop: each paw is put where a cat's goes and the leg bent to reach it (MYSHKA_WALK). A paw that
+ *   is down goes back under him at exactly the speed he goes forward, so he never skates across the floor.
  * - Idle: standing, breathing, looking about, weight shifting, ears swivelling, tail swishing.
  * - Sit: the baked sit, with his head free to look around.
  * - Nap: a loaf, built on his own skeleton, legs tucked, chin down, tail wrapped round, slow breathing.
  * - Stretch: getting up from a nap he does the long front stretch first, chest down and rump up.
  * - Groom: the baked clip, sitting and washing a paw and his face.
- * - Carriage: head up and chest in, mostly on the walk, whose source rig carries its head low (MYSHKA_CARRIAGE).
  * - On top of all of it a "life" layer: ear flicks, tail sway, looking at things, which runs through the clips too.
  *
  * Procedural turns are about the cat's own axes (+Y up, +Z forward, +X his left), applied after the mixer, so
@@ -54,22 +52,11 @@ export const MYSHKA_BONES = {
 /** The ruff is pulled in: shrunk about its root and tipped back toward the chest, so it sits like fur, not a bib. */
 export const MYSHKA_RUFF = { scale: 0.6, tuck: 0.45 };
 
-/**
- * How he carries his head and chest. The baked Walk comes from a rig that walks head-low, so on his body the neck
- * runs flat out from the shoulders, the head drops to shoulder height and the bib under his chin juts out ahead of
- * his forelegs like a ship's prow. `gait` lifts the shoulders and neck back up (the forelegs turn back by the same
- * amount, so the paws land where the clip puts them), levels the head again and tucks the bib in under his chin.
- * It is full on the walk and most of the way on the run; `rest` is a lighter tuck for everything else.
- */
-export const MYSHKA_CARRIAGE = {
-  gait: { shoulders: -0.25, neck1: -0.25, neck2: -0.15, head: 0.4, bib: 0.35, ruff: 0 },
-  rest: { shoulders: 0, neck1: -0.06, neck2: 0, head: 0.06, bib: 0.15, ruff: 0.1 },
-  /** How much of `gait` the run gets. */
-  run: 0.6,
-};
+/** The bib under his chin tucked in and the neck lifted a touch, whatever he is doing. */
+export const MYSHKA_CARRIAGE = { neck1: -0.06, head: 0.06, bib: 0.15, ruff: 0.1 };
 
-/** Clip names as baked, and how fast each gait plays at its natural pace, in model units a second. */
-export const MYSHKA_CLIPS = { walk: "Walk", run: "Run", groom: "Groom", sit: "Sit" } as const;
+/** Clip names as baked. */
+export const MYSHKA_CLIPS = { groom: "Groom", sit: "Sit" } as const;
 
 /** Tuning. Speeds in model units a second (he's 1.7 tall and 2.7 long at rest). */
 export const MYSHKA_GAIT = {
@@ -78,12 +65,34 @@ export const MYSHKA_GAIT = {
   /** Walk fades out and the gallop in across this band. */
   runFrom: 3.4,
   runTo: 5.2,
-  /** How far the gaits are allowed to speed up or slow down before his feet are allowed to slide a little. */
-  walkRate: [0.55, 2.2] as const,
-  runRate: [0.7, 2.4] as const,
   /** Seconds a stretch takes on getting up. */
   stretch: 2.6,
 };
+
+/**
+ * His gaits, worked out rather than played: the walk and run baked from another cat's rig kept his forearms folded back
+ * under his belly and his neck flat out, so his legs trailed him and his chest led. All in model units, measured from
+ * the skeleton's own rest pose.
+ *
+ * A cat walks hind, fore, hind, fore up one side and then the other, each paw on the ground well over half the time.
+ * Faster, the diagonal pairs close up into a trot, and flat out the hind legs drive together and the back bends and
+ * opens with them. `lead` is where the middle of a paw's step lies along him.
+ */
+export const MYSHKA_WALK = {
+  /** Travel in one full stride: at a standstill, and more for each unit a second. */
+  stride: [0.72, 0.42] as const,
+  strideMax: 1.75,
+  gallop: [0.95, 0.33] as const,
+  /** How much of a stride each paw is down: strolling, trotting, flat out. */
+  duty: [0.66, 0.54, 0.3] as const,
+  fore: { lead: 0.76, stand: 0.76, track: 0.085, lift: 0.13 },
+  hind: { lead: -0.5, stand: -0.56, track: 0.085, lift: 0.08 },
+  /** He goes a little lower than he stands. */
+  sink: 0.035,
+};
+/** When each paw comes down, as a part of the stride. In the order left hind, left fore, right hind, right fore. */
+const FALL = { walk: [0, 0.23, 0.5, 0.73], trot: [0, 0.5, 0.5, 1], gallop: [0, 0.48, 0.1, 0.6] } as const;
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const bump = (x: number) => (x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x));
@@ -120,7 +129,6 @@ export class MyshkaRig {
   private readonly rootRest: Vector3;
   private readonly mixer: AnimationMixer;
   private readonly actions: Partial<Record<keyof typeof MYSHKA_CLIPS, AnimationAction>> = {};
-  private readonly pace: Partial<Record<keyof typeof MYSHKA_CLIPS, number>> = {};
   /** Clip weights, eased. */
   private readonly w = { walk: 0, run: 0, groom: 0, sit: 0 };
   /** Procedural weights, eased. */
@@ -141,6 +149,12 @@ export class MyshkaRig {
   private shift = 0;
   private shiftTarget = 0;
   private nextShift = 0;
+  /** Where he is in his stride, 0 to 1, and his paws' own bones and lengths. */
+  private stride = 0;
+  private readonly legs: Leg[];
+  /** His front paws up on something this high, in model units; and how far his right fore is his own to play with, 0 to 1. */
+  step = 0;
+  free = 0;
   /** Extra turns stacked on top, for tuning poses from the harness. */
   extra: Map<string, Turn> | null = null;
 
@@ -159,6 +173,14 @@ export class MyshkaRig {
     this.root = bones.get(MYSHKA_BONES.root)!;
     bones.get(MYSHKA_BONES.ruff)?.scale.setScalar(MYSHKA_RUFF.scale);
     this.rootRest = this.root.position.clone();
+    model.updateMatrixWorld(true);
+    this.legs = [MYSHKA_BONES.hindL, MYSHKA_BONES.foreL, MYSHKA_BONES.hindR, MYSHKA_BONES.foreR].map((names, i) => {
+      const fore = i % 2 === 1, b = names.map((n) => bones.get(n)!), at = (o: Object3D) => model.worldToLocal(o.getWorldPosition(new Vector3()));
+      // Hind: thigh, shin, hock, ball of the foot. Fore: shoulder, elbow, wrist, ball of the paw.
+      const [top, mid, end, ball] = fore ? [b[0]!, b[2]!, b[3]!, b[4]!] : [b[0]!, b[1]!, b[2]!, b[3]!];
+      const [T, M, E, B] = [at(top), at(mid), at(end), at(ball)];
+      return { fore, side: i < 2 ? 1 : -1, top, mid, end, ball, a: T.distanceTo(M), b: M.distanceTo(E), c: E.distanceTo(B), ground: B.y, toeTilt: Math.atan2(E.z - B.z, E.y - B.y) };
+    });
     this.mixer = new AnimationMixer(model);
     for (const [key, name] of Object.entries(MYSHKA_CLIPS) as [keyof typeof MYSHKA_CLIPS, string][]) {
       const clip = clips.find((c) => c.name === name);
@@ -169,8 +191,6 @@ export class MyshkaRig {
       a.setEffectiveWeight(0);
       a.play();
       this.actions[key] = a;
-      const stride = (clip.userData as { stride?: number }).stride;
-      if (stride) this.pace[key] = stride / clip.duration;
     }
     // Slow the tiny sit loop right down: it's a breath, not a fidget.
     this.actions.sit?.setEffectiveTimeScale(0.35);
@@ -217,21 +237,12 @@ export class MyshkaRig {
       const fast = k === "walk" || k === "run";
       this.w[k] += (want[k] - this.w[k]) * (fast ? easeGait : easePose);
       if (this.w[k] < 1e-3 && want[k] === 0) this.w[k] = 0;
-      this.actions[k]?.setEffectiveWeight(this.w[k]);
+      if (k === "groom" || k === "sit") this.actions[k]?.setEffectiveWeight(this.w[k]);
     }
     for (const k of Object.keys(this.pw) as (keyof typeof this.pw)[]) this.pw[k] += (wantP[k] - this.pw[k]) * easePose;
 
-    // Play the gaits at the rate that plants the paws.
-    const rate = (key: "walk" | "run", band: readonly [number, number]) => {
-      const pace = this.pace[key];
-      const a = this.actions[key];
-      if (!a) return;
-      const r = pace ? speed / pace : 1;
-      // A gait fading out keeps going at its last rate, so he finishes the step he's in.
-      if (this.w[key] > 0.02) a.setEffectiveTimeScale(Math.min(band[1], Math.max(band[0], r)));
-    };
-    rate("walk", g.walkRate);
-    rate("run", g.runRate);
+    const W = MYSHKA_WALK, flat = this.w.run / Math.max(0.001, this.w.walk + this.w.run), long = mix(Math.min(W.strideMax, W.stride[0] + W.stride[1] * speed), W.gallop[0] + W.gallop[1] * speed, flat);
+    if (moving) this.stride = (this.stride + (speed / long) * dt) % 1;
 
     // --- bones back to rest, clips on top
     for (const b of this.order) b.quaternion.copy(this.rest.get(b)!);
@@ -249,6 +260,8 @@ export class MyshkaRig {
     this.idlePose(p, t, this.pw.idle * (1 - clipW));
     this.napPose(p, t, this.pw.nap);
     this.stretchPose(p, t, this.pw.stretch);
+    this.walkPose(p, this.w.walk);
+    this.runPose(p, this.w.run);
     if (this.extra) for (const [name, turn] of this.extra) add(p, name, ...turn);
 
     for (const b of this.order) {
@@ -261,23 +274,107 @@ export class MyshkaRig {
       b.quaternion.premultiply(q);
     }
     this.root.position.y += p.lift;
+    this.plant(speed, long, flat);
   }
 
-  /** Head up and chest in: a lot on the walk, a touch everywhere else (see MYSHKA_CARRIAGE). */
+  /** The body over a walk: the hips swing and roll with the hind legs, the shoulders answer, the head stays level. */
+  private walkPose(p: Pose, w: number) {
+    if (w < 1e-3) return;
+    const B = MYSHKA_BONES, a = this.stride * Math.PI * 2, one = Math.sin(a + 0.6), two = Math.sin(a * 2 + 0.4);
+    add(p, B.hips, 0, 0.06 * one * w, 0.045 * one * w);
+    add(p, B.spine1, 0, -0.05 * one * w, -0.02 * one * w);
+    add(p, B.chest, 0.012 * two * w, -0.035 * one * w, -0.03 * one * w);
+    add(p, B.shoulders, 0, 0.035 * one * w, -0.02 * one * w);
+    // Head a little forward and down of how he stands, carried still.
+    add(p, B.neck1, (0.2 + 0.02 * two) * w, -0.01 * one * w, 0.02 * one * w);
+    add(p, B.neck2, 0.06 * w);
+    add(p, B.head, (-0.2 - 0.03 * two) * w);
+    // Tail up off the floor, level at its root and curling up to the tip, swinging a beat behind his hips.
+    const lift = [0.62, 0.16, 0.2, 0.22, 0.2, 0.16];
+    for (const [i, bone] of B.tail.entries()) add(p, bone, lift[i]! * w, 0.07 * Math.sin(a - 0.5 - i * 0.5) * w);
+    p.lift += (-MYSHKA_WALK.sink + 0.012 * two) * w;
+  }
+
+  /** Flat out: the back closes as the hind legs come through and opens as they drive, and he leaves the ground between. */
+  private runPose(p: Pose, w: number) {
+    if (w < 1e-3) return;
+    const B = MYSHKA_BONES, a = this.stride * Math.PI * 2, shut = Math.cos(a + 0.35), rock = Math.sin(a + 0.35);
+    add(p, B.hips, (-0.16 * shut + 0.05 * rock) * w);
+    add(p, B.spine1, (0.2 * shut + 0.02) * w);
+    add(p, B.chest, 0.12 * shut * w);
+    add(p, B.shoulders, -0.08 * shut * w);
+    // Head low and forward, held level whatever the back does.
+    add(p, B.neck1, (0.34 - 0.06 * shut) * w);
+    add(p, B.neck2, 0.12 * w);
+    add(p, B.head, (-0.42 - 0.04 * shut) * w);
+    const lift = [0.7, 0.08, -0.04, -0.06, -0.04, 0];
+    for (const [i, bone] of B.tail.entries()) add(p, bone, (lift[i]! + 0.1 * Math.sin(a - 0.8 - i * 0.55)) * w);
+    p.lift += (-0.07 + 0.045 * Math.cos(a * 2 + 0.9)) * w;
+  }
+
+  /** Puts each paw where it belongs, standing or in its step, and bends the leg to reach it. Lying down, he folds onto them and only then tucks them in. */
+  private plant(speed: number, long: number, flat: number) {
+    const W = MYSHKA_WALK, w = this.w, on = Math.max(0, 1 - w.groom - w.sit - smooth((this.pw.nap - 0.6) / 0.35) - this.pw.stretch);
+    if (on < 1e-3) return;
+    const go = w.walk + w.run, walk = Math.min(1, go / Math.max(0.001, go + this.pw.idle)), quick = Math.max(flat, smooth((speed - 2) / 1.4));
+    // However long the stride, a paw is down only as far as the leg can carry it.
+    const duty = Math.min(1 / long, mix(mix(W.duty[0], W.duty[1], quick), W.duty[2], flat));
+    this.model.updateMatrixWorld(true);
+    for (const [i, leg] of this.legs.entries()) {
+      const o = leg.fore ? W.fore : W.hind, fall = mix(mix(FALL.walk[i]!, FALL.trot[i]!, quick), FALL.gallop[i]!, flat), u = (((this.stride - fall) % 1) + 1) % 1, half = (long * duty) / 2;
+      let z: number, y = 0, tilt: number;
+      if (u < duty) {
+        // Down: carried straight back under him at just the speed he goes forward. The heel comes up as it leaves.
+        const s = u / duty;
+        z = half * (1 - 2 * s);
+        tilt = -0.14 + 0.2 * s + (leg.fore ? 0.62 : 0.5) * Math.max(0, (s - 0.55) / 0.45) ** 2;
+      } else {
+        // Up: away gently, folded, through, and set down reaching.
+        const s = (u - duty) / (1 - duty), e = s - Math.sin(s * Math.PI * 2) / (Math.PI * 2);
+        z = half * (-1 + 2 * (e * 0.75 + smooth(s) * 0.25));
+        y = o.lift * Math.sin(Math.PI * Math.min(1, s * 1.08)) ** 1.3 * (0.7 + 0.3 * quick + 0.9 * flat);
+        tilt = (leg.fore ? 0.68 : 0.56) * (1 - smooth(s)) - 0.14 * smooth(s) + (leg.fore ? 1.05 : 0.5) * bump(s ** 0.8);
+      }
+      if (!leg.fore) z += 0.2 * flat;
+      ball.set(leg.side * (o.track + (0.12 - o.track) * (1 - walk)), leg.ground + y * walk, o.stand + (o.lead + z - o.stand) * walk);
+      if (leg.fore) ball.y += this.step * (1 - walk);
+      // Up on his toes the paw stands on their tips, not through the floor.
+      ball.y += 0.05 * Math.max(0, tilt - 0.15) * walk;
+      const lean = leg.toeTilt + tilt * walk;
+      end.set(ball.x, ball.y + Math.cos(lean) * leg.c, ball.z + Math.sin(lean) * leg.c);
+      this.reach(leg, end, ball, i === 3 ? on * (1 - this.free) : on);
+    }
+  }
+
+  /** Two bones to a point, the elbow bending back and the knee forward, then the foot turned to its ball. */
+  private reach(leg: Leg, to: Vector3, foot: Vector3, w: number) {
+    const top = this.place(leg.top, v0), d = v1.copy(to).sub(top), far = Math.min(d.length(), (leg.a + leg.b) * 0.997);
+    d.normalize();
+    const cos = (leg.a * leg.a + far * far - leg.b * leg.b) / (2 * leg.a * far), along = leg.a * cos, out = leg.a * Math.sqrt(Math.max(0, 1 - cos * cos));
+    const pole = v2.set(0, 0, leg.fore ? -1 : 1);
+    pole.addScaledVector(d, -pole.dot(d)).normalize();
+    const knee = v3.copy(top).addScaledVector(d, along).addScaledVector(pole, out);
+    this.aim(leg.top, leg.mid, knee, w);
+    this.aim(leg.mid, leg.end, to, w);
+    this.aim(leg.end, leg.ball, foot, w);
+  }
+  private place(o: Object3D, out: Vector3): Vector3 {
+    return this.model.worldToLocal(out.setFromMatrixPosition(o.matrixWorld));
+  }
+  /** Turns `bone` so that `child` lies toward `to`. */
+  private aim(bone: Bone, child: Bone, to: Vector3, w: number) {
+    const from = this.place(bone, v4), now = this.place(child, v5).sub(from).normalize(), want = v6.copy(to).sub(from).normalize();
+    parentTurn(this.model, bone, pq);
+    rq.setFromUnitVectors(now, want);
+    if (w < 1) rq.slerp(q.identity(), 1 - w);
+    q.copy(pq).invert().multiply(rq).multiply(pq);
+    bone.quaternion.premultiply(q);
+    bone.updateMatrixWorld(true);
+  }
+
+  /** Neck up a touch and chest in. */
   private carriage(p: Pose) {
-    const B = MYSHKA_BONES;
-    const c = MYSHKA_CARRIAGE;
-    const g = Math.min(1, this.w.walk + this.w.run * c.run);
-    const turn = (k: keyof typeof c.gait) => c.gait[k] * g + c.rest[k] * (1 - g);
-    const shoulders = turn("shoulders");
-    add(p, B.shoulders, shoulders);
-    add(p, B.foreL[0], -shoulders);
-    add(p, B.foreR[0], -shoulders);
-    add(p, B.neck1, turn("neck1"));
-    add(p, B.neck2, turn("neck2"));
-    add(p, B.head, turn("head"));
-    add(p, B.bib, turn("bib"));
-    add(p, B.ruff, turn("ruff"));
+    for (const k of Object.keys(MYSHKA_CARRIAGE) as (keyof typeof MYSHKA_CARRIAGE)[]) add(p, MYSHKA_BONES[k], MYSHKA_CARRIAGE[k]);
   }
 
   /** The slow, wandering attention, ear flicks and tail flicks, timed. */
@@ -435,6 +532,22 @@ export class MyshkaRig {
   }
 }
 
+interface Leg {
+  fore: boolean;
+  side: number;
+  top: Bone;
+  mid: Bone;
+  end: Bone;
+  ball: Bone;
+  /** Upper, lower and foot, in model units. */
+  a: number;
+  b: number;
+  c: number;
+  /** How high the ball of the foot is with the paw on the floor, and how the foot leans at rest. */
+  ground: number;
+  toeTilt: number;
+}
+const [v0, v1, v2, v3, v4, v5, v6, ball, end] = Array.from({ length: 9 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
 const q = new Quaternion();
 const pq = new Quaternion();
 const rq = new Quaternion();

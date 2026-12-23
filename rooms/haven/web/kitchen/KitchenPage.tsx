@@ -1,7 +1,7 @@
 import "@fontsource-variable/bodoni-moda";
 import "@fontsource-variable/jost";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { KitchenItem } from "@ceo/desk/haven.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { navigateTo, usePathname } from "../../../../apps/world/src/route.ts";
@@ -9,6 +9,7 @@ import { MEALS_NOTE, mealsAction, weekStage, type MealsFile } from "../meals.ts"
 import { Cook } from "./Cook.tsx";
 import { Likes } from "./Likes.tsx";
 import { useHandheld } from "./handheld.ts";
+import { stove } from "./places.ts";
 import { PhoneKitchen } from "./Phone.tsx";
 import { useStone } from "./Plate.tsx";
 import { Screen } from "./Screen.tsx";
@@ -66,7 +67,19 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
   const n = count ? count.needs.length + count.others.length : 0;
   const sum = f ? sumOf(f, today) : null;
   const look = useCallback((l: Look, from?: DOMRect) => setOpen({ look: l, from }), []);
-  const close = useCallback(() => setOpen(null), []);
+  const close = useCallback(() => {
+    stove.set(null);
+    setOpen(null);
+  }, []);
+  // Something is on the stove: the kitchen opens on that step, not on the week.
+  const start = w?.start;
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!start || resumed.current) return;
+    resumed.current = true;
+    const on = page === "week" ? stove.get(start) : null;
+    if (on) setOpen({ look: { ...on, cook: true } });
+  }, [start, page]);
 
   useScreenContext(
     f && w && !open

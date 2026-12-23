@@ -130,7 +130,7 @@ function Tonight({ f, i, onOpen, onTap, onPut }: { f: MealsFile; i: number; onOp
             {p.meal.minutes} min, {n === 1 ? "one portion" : `${n} portions`}
           </p>
           <div className="kph-go">
-            <button type="button" className="gold" onClick={() => onOpen({ i, course: "dinner" }, rect())}>
+            <button type="button" className="gold" onClick={() => onOpen({ i, course: "dinner", cook: true }, rect())}>
               {step ? `Carry on from step ${step}` : "Cook tonight"}
             </button>
             <button type="button" className="line" aria-label="Change tonight" onClick={() => onTap(i, "dinner")}>

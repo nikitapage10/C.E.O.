@@ -33,7 +33,7 @@ export function Screen({ f, today, onOpen, onLeave }: { f: MealsFile; today: num
   const buy = p?.kind === "dish" ? needs(s).filter((l) => house.level(l.now) === 0) : [];
   const thaw = q?.kind === "dish" ? needs(next).find((l) => roomFor(l.now) === "Freezer" && house.level(l.now) > 0) : undefined;
   const extra = s && (portionsOf(f.week!)[today] ?? 1) > eaters(s);
-  const open = (e: { currentTarget: HTMLElement }) => onOpen({ i: today, course: "dinner" }, e.currentTarget.closest(".idle")?.querySelector(".pl")?.getBoundingClientRect());
+  const open = (e: { currentTarget: HTMLElement }) => onOpen({ i: today, course: "dinner", ...(e.currentTarget.closest(".go") && { cook: true as const }) }, e.currentTarget.closest(".idle")?.querySelector(".pl")?.getBoundingClientRect());
   return createPortal(
     <div data-room="haven" className="kt kt-over kt-screen" style={{ ["--stone" as string]: stone }}>
       <div className="idle">

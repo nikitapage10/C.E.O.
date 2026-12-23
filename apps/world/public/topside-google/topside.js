@@ -251,15 +251,14 @@ W.init = function () {
   });
   // colours come premultiplied: alpha is how much of Google's picture is covered
   const COV = {
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    },
-    HID = { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 };
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  };
   const put = (o, n = 0, p = S) => {
     o.renderOrder = n;
     o.frustumCulled = false;
@@ -369,7 +368,7 @@ W.init = function () {
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+eye,1.);}",
         `varying vec3 d;void main(){vec3 v=normalize(d),c=bg(v);
   if(st==3){vec3 P=normalize(vec3(-.30,.02,-1.));vec3 m=normalize(vec3(-.22,.075,-1.));vec3 q=normalize(cross(m,vec3(0,1,0))),w=cross(q,m);vec2 s=vec2(dot(v,q),dot(v,w))/.17;float R=length(s);if(dot(v,m)>0.){if(R<1.){vec3 n=vec3(s,sqrt(1.-R*R));float l=pow(max(0.,dot(n,normalize(vec3(-.75,-.45,.35)))),1.4);float cl=nz(s*5.+vec2(nz(s*9.)*1.5,0.))*.6+nz(s*18.)*.4;c+=vec3(.70,.76,.85)*l*(.25+.75*cl)*.55;}float rim=exp(-abs(R-1.)*60.)*.9+exp(-abs(R-1.)*11.)*.22;c+=vec3(.72,.80,.92)*rim*smoothstep(-.35,.9,dot(normalize(s),normalize(vec2(-.75,-.45))));}}
-  vec3 sv=v*150.,si=floor(sv);float s=step(.992,hs(si))*smoothstep(.13,.03,length(fract(sv)-.5));c+=s*vec3(.5,.48,.44)*(st==3?.7:.35)*smoothstep(.02,.2,v.y);float a=st==1?1.:st==3?smoothstep(-.012,.02,v.y):smoothstep(.0,.10,v.y)*.94;gl_FragColor=vec4(c*a,a);}`,
+  vec3 sv=v*150.,si=floor(sv);float s=step(.992,hs(si))*smoothstep(.13,.03,length(fract(sv)-.5));c+=s*vec3(.5,.48,.44)*(st==3?.7:.35)*smoothstep(.02,.2,v.y);float a=st==1?1.:st==3?1.:.88+.08*smoothstep(.0,.10,v.y);gl_FragColor=vec4(c*a,a);}`,
         { ...COV, side: THREE.BackSide },
       ),
     ),
@@ -389,7 +388,7 @@ W.init = function () {
   else if(st==2){a=mix(.34,.0,k);c=vec3(.012,.011,.018)*a;for(int i=0;i<9;i++){if(rv[i].w<.5&&i!=1){float R2=distance(p.xz,rv[i].xy);vec2 g=abs(fract(p.xz/14.)-.5),w=fwidth(p.xz/14.);float L=max(smoothstep(.5-w.x*1.4,.5,g.x),smoothstep(.5-w.y*1.4,.5,g.y))*(1.-smoothstep(.1,.5,max(w.x,w.y))),m=1.-smoothstep(110.,150.,R2);c+=gold*m*(L*.30+.03);a=mix(a,.8,m*.8);}}}
   else if(st==3){}
   else{a=mix(.40,.10,k);c=vec3(.010,.010,.018)*a;}
-  vec3 far=bg(normalize(vec3(V.x,.0,V.z)));if(st!=1){float fa=(1.-H)*.96;c=mix(c,far,fa);a=mix(a,1.,fa);}
+  vec3 far=bg(normalize(vec3(V.x,.0,V.z)));if(st!=1){float fa=(1.-H)*.88;c=mix(c,far,fa);a=mix(a,1.,fa);}
   gl_FragColor=vec4(c,a);}`,
         { ...COV, extensions: { derivatives: true } },
       ),
@@ -400,10 +399,15 @@ W.init = function () {
     const g = new THREE.CircleGeometry(DR, 96);
     g.rotateX(-Math.PI / 2);
     const m = (this.lid = put(
-      new THREE.Mesh(g, mat("void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}", "void main(){gl_FragColor=vec4(1.);}", HID)),
+      new THREE.Mesh(
+        g,
+        mat("void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}", "void main(){gl_FragColor=vec4(1.);}", {
+          colorWrite: false,
+        }),
+      ),
       -5,
     ));
-    m.position.set(DC[0], -1, DC[1]);
+    m.position.set(DC[0], 8, DC[1]);
   }
   // roads
   this.vR = "attribute vec3 a;varying vec3 p,q;void main(){q=a;p=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}";
@@ -1161,6 +1165,12 @@ class Rig {
     const k = still ? 1 : 1 - Math.exp(-dt * 3.4);
     this.t.lerp(this.g.t, k);
     for (const a of ["yaw", "pitch", "dist"]) this[a] += (this.g[a] - this[a]) * k;
+    if (
+      this.t.distanceTo(this.g.t) < 0.3 &&
+      Math.abs(this.dist - this.g.dist) < 0.5 &&
+      Math.abs(this.yaw - this.g.yaw) + Math.abs(this.pitch - this.g.pitch) < 0.0004
+    )
+      this.snap();
   }
 }
 class Tags {
@@ -1263,13 +1273,25 @@ const Goog = {
     rig.pmin = 0.12;
     rig.pmax = 1.45;
   },
+  // only what changed: Google stops loading its city if it is told the same thing every frame
+  put(o) {
+    this.was ??= {};
+    for (const k in o) {
+      const s = JSON.stringify(o[k]);
+      if (this.was[k] !== s) {
+        this.was[k] = s;
+        this.map[k] = o[k];
+      }
+    }
+  },
   // one camera, given to Google's map and to ours in the same frame, so our light stays on Google's buildings
   sync(cam, w, h, dt) {
     const f = STYLES[S].fov;
     this.fov += (f - this.fov) * (still ? 1 : 1 - Math.exp(-dt * 3.4));
+    if (Math.abs(f - this.fov) < 0.02) this.fov = f;
     const v = rig,
       q = Math.cos(v.pitch);
-    Object.assign(this.map, this.google(v));
+    this.put(this.google(v));
     cam.position.set(v.t.x + Math.sin(v.yaw) * q * v.dist, v.t.y + Math.sin(v.pitch) * v.dist, v.t.z + Math.cos(v.yaw) * q * v.dist);
     cam.lookAt(v.t);
     cam.fov = this.fov;
@@ -1542,6 +1564,7 @@ function frame(dt, w, h) {
   o.y += (hz - o.y) * Math.min(1, dt * 4);
   hp *= Math.exp(-dt * 1.2);
   o.z = still ? 0 : hp * 1.4;
+  rig.step(dt);
   Goog.sync(cam3, w, h, dt);
   W.render(cam3, w, h + 0);
   tags.place(cam3, w, h, hud);

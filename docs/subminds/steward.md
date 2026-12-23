@@ -81,7 +81,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the rig small, on the wall across from the cabinets: the projector under one straight arm with **no triangle**, a mirror at
   its end, and the Kinect below on a bracket that **does** have the triangle. **Nothing stands or shines on the
   island in the house, and it has four bar stools** (Nikita, 2026-12-23). The rig's place is worked out from the plan,
-  never stored. The Tide's picture, black and silver and drawn in code, is only on the page. `/haven/island` is a stand-in to touch and says so:
+  never stored, and so is the island's: `islandSize.ts` holds its size and the plan's scale (an inch is 1.76 units), once,
+  for the house and the page. The Tide's picture, black and silver and drawn in code, is only on the page. `/haven/island` is a stand-in to touch and says so:
   it stays marked that way until the real countertop sends something. The page moves nothing at home.
 - **Each page has the machine to itself** (Nikita, 2026-12-23; `apps/desk/src/keptRooms.ts`): never mount, build or draw
   anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
@@ -120,8 +121,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   `rooms/haven/web/packageScene.ts` (the 3D), `PackagesTab.tsx`, `barcode.ts` (Code 128 C from the digits).
 - The cat's machines and the vacuum: `rooms/haven/web/machines/` (the 3D devices), `petBooths.ts`, `petStage.ts` and
   `PetsPage.tsx` (Pets), `floorPlace.ts`, `floorStage.ts` and `HallPage.tsx` (Hall), `sheetfull.css` (both pages' frame).
-- Island: `rooms/haven/web/islandKit.ts` (the rig in the 3D house), `islandPlan.ts` (which wall, the stools),
-  `tideTable.ts` (the chart, water and fog), `islandScene.ts`, `islandBirds.ts`, `islandPieces.ts`, `IslandTab.tsx` (the page).
+- Island: `rooms/haven/web/islandKit.ts` (the rig in the 3D house), `islandPlan.ts` (which wall, the real size, the stools),
+  `tideTable.ts` (the chart, water and fog), `islandScene.ts`, `islandRoom.ts` (the real island, its stools and floor), `islandBirds.ts`, `islandPieces.ts`, `IslandTab.tsx` (the page).
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
 

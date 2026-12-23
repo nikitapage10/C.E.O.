@@ -350,10 +350,6 @@ export function Haven() {
   }, [setOpen]);
   // The kitchen island (#1367): a tap opens its page.
   const onIsland = useCallback(() => setOpen({ tab: "island" }), [setOpen]);
-  const islandLong = useMemo(() => {
-    const i = thePlan?.items.find((x) => x.k === "island");
-    return i ? Math.max(1.5, Math.min(3.2, Math.max(i.w, i.h) / Math.min(i.w, i.h))) : 2;
-  }, [thePlan]);
   useEffect(() => {
     if (!thePlan || !wanted || !houseHost.current || !labelHost.current) return;
     let gone = false;
@@ -703,7 +699,7 @@ export function Haven() {
               </Suspense>
             ) : openTab === "island" ? (
               <Suspense fallback={<p className="hv-note">Lighting the island…</p>}>
-                <IslandTab long={islandLong} />
+                <IslandTab />
               </Suspense>
             ) : openRoom && thePlan ? (
               <RoomTab room={openRoom} lit={lit[openRoom.id]} plan={thePlan} devices={devices} />

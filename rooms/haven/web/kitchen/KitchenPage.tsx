@@ -15,7 +15,7 @@ import { PhoneKitchen } from "./Phone.tsx";
 import { useStone } from "./Plate.tsx";
 import { Screen } from "./Screen.tsx";
 import { Shop, toBuy } from "./Shop.tsx";
-import { dishStage, dropStage } from "./stage.ts";
+import { dropStage, warmTonight } from "./stage.ts";
 import { Table, type Look } from "./Table.tsx";
 import { useMeals } from "./useMeals.ts";
 import { dateOf, plateOf, sumOf, todayIn } from "./week.ts";
@@ -52,17 +52,20 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
     const t = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(t);
   }, []);
-  // The 3D dish is fetched while he's looking at the week, so the first one opens at once.
-  useEffect(() => {
-    const t = window.setTimeout(() => void dishStage().catch(() => undefined), 2500);
-    return () => {
-      window.clearTimeout(t);
-      dropStage();
-    };
-  }, []);
-
   const w = f?.week ?? null;
   const today = w ? todayIn(w.start, now) : -1;
+  // The 3D dish is fetched while he's looking at the week, with tonight's first step ready to play, so it opens at once.
+  const tonight = useRef<() => Promise<void>>(async () => undefined);
+  tonight.current = async () => {
+    if (f) await warmTonight(f, w?.slots[today]);
+  };
+  const read = !!f;
+  useEffect(() => {
+    if (!read) return;
+    const t = window.setTimeout(() => void tonight.current().catch(() => undefined), 900);
+    return () => window.clearTimeout(t);
+  }, [read]);
+  useEffect(() => dropStage, []);
   const count = useMemo(() => (f?.week ? toBuy(f, items, today) : null), [f, items, today]);
   const n = count ? count.needs.length + count.others.length : 0;
   const sum = f ? sumOf(f, today) : null;

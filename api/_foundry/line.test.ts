@@ -4,9 +4,11 @@ import { signedInCookie } from "../_desk/testing.ts";
 import { mergeThreads, type ClaudeThread } from "../_usage/outside.ts";
 import { usageFeed } from "../_usage/feed.ts";
 import { memoryBlob } from "../_usage/testing.ts";
-import { hallRead, LINE_KEEP_MS, LINE_PATH, lineGet, mergeLine, readLine, type LineKept, type LineSent } from "./line.ts";
+import { hallRead, LINE_KEEP_MS, LINE_PATH, lineGet, mergeBeat, mergeLine, readBeat, readLine, type LineKept, type LineSent } from "./line.ts";
 // @ts-expect-error a plain node script, with no types of its own
 import { entry, steps } from "../../scripts/foundry-line.mjs";
+// @ts-expect-error the same
+import { roomsOf, threadOf } from "../../scripts/foundry-beat.mjs";
 
 /** What each thread says it is doing (#1372). Every title, step and key is made up. */
 
@@ -26,6 +28,25 @@ describe("the script that sends a checklist", () => {
     expect(e).toEqual({ id: "threadAAAA1", title: "Paint the shed", state: "waiting", steps: [{ s: "now", t: "Paint it" }], issue: 12, model: "claude-opus-5-6" });
     expect(readLine([e])).toEqual([e]);
     expect(() => entry(["--title", "x"], "", {})).toThrow();
+  });
+});
+
+describe("the sign that a thread is at work", () => {
+  it("is sent from a Claude cloud thread only, with room names and nothing else about the files", () => {
+    expect(threadOf({ CLAUDE_CODE_REMOTE_SESSION_ID: "cse_threadAAAA1" })).toBe("threadAAAA1");
+    expect(threadOf({})).toBeNull();
+    expect(threadOf({ CLAUDE_CODE_REMOTE_SESSION_ID: "cse_threadAAAA1", CI: "true" })).toBeNull();
+    expect(roomsOf(["rooms/green/web/Green.tsx", "api/_green/news.ts", "rooms/exchange/room.ts", "docs/HAVEN.md", "rooms/nowhere/x.ts"])).toEqual(["exchange", "green"]);
+  });
+
+  it("reads or is refused, starts a new round after a gap, and leaves the checklists alone", () => {
+    for (const bad of [null, { id: "../x", rooms: [] }, { id: "threadAAAA1" }, { id: "threadAAAA1", rooms: ["<b>"] }]) expect(readBeat(bad)).toBeNull();
+    const a = mergeBeat(mergeLine(NONE, [sent()], NOW), { id: "threadAAAA1", rooms: ["green"] }, NOW);
+    const b = mergeBeat(a, { id: "threadAAAA1", rooms: [] }, NOW + 1000);
+    expect(b.beats!.threadAAAA1).toEqual({ at: NOW + 1000, first: NOW, rooms: ["green"] });
+    expect(mergeBeat(b, { id: "threadAAAA1", rooms: [] }, NOW + 9 * 3_600_000).beats!.threadAAAA1).toMatchObject({ first: NOW + 9 * 3_600_000, rooms: [] });
+    expect(mergeLine(b, [sent()], NOW + 2000).beats).toEqual(b.beats);
+    expect(hallRead(b, undefined as never, NOW + 2000).threads[0]).toMatchObject({ title: "Paint the shed", beat: { rooms: ["green"] } });
   });
 });
 

@@ -204,7 +204,10 @@ proof that anyone is building:
 
 - What landed on `main` counts. A commit belongs to a job when it names the issue (`#12`) or carries the thread's
   `Claude-Session` line. With nothing said for half an hour after it (or every step ticked), the job is Live.
-- Two hours with no word (no checklist, no commit, nothing on the issue) and it leaves the belt; an issue is then listed
+- A thread at work in the repo shows even when it never sends its steps: installing, testing or building there sends its id
+  and the rooms it has changed (`scripts/foundry-beat.mjs`, at most every ten minutes, from Claude cloud threads only). It
+  stands at Building with no steps, and counts as word from it.
+- Two hours with no word (no sign of work, no checklist, no commit, nothing on the issue) and it leaves the belt; an issue is then listed
   under Asked as left open. What waits for Nikita stays a week, and so does an issue nobody has started.
 - Every hour `foundry-tidy.yml` closes, as `foundry:shipped`, each `foundry:working` issue whose work is on `main` and that
   has been quiet for six hours (`scripts/foundry-tidy-lib.mjs`). Reopen it and put the label back if there is more to do.

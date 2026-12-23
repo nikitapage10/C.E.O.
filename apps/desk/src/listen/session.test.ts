@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIRST_EMPTY_MS, QUIET_MS, hear, isGoodbye, press, reset, setVoice, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
+import { FIRST_EMPTY_MS, QUIET_MS, SPEAK_MAX_MS, THINKING_MS, hear, isGoodbye, press, reset, setVoice, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
 import type { Heard } from "../roomvoice/roomVoice.ts";
 
 /** A fake browser: words come from the test, answers from `answers`. Everything said is made up. */
@@ -140,5 +140,35 @@ describe("the Listen page", () => {
     w.listens.at(-1)!.say("hello");
     await vi.advanceTimersByTimeAsync(QUIET_MS);
     expect(useListen.getState().signedOut).toBe(true);
+  });
+
+  it("gives him longer when the words trail off mid-thought", async () => {
+    const w = world();
+    start();
+    w.listens[0]!.say("add milk and");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(w.sent).toHaveLength(0);
+    w.listens[0]!.say("add milk and some basil");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(w.sent[0]).toMatchObject({ text: "add milk and some basil" });
+    expect(THINKING_MS).toBeGreaterThan(QUIET_MS);
+  });
+
+  it("keeps going, turn after turn, when the browser's listen or the sound never says it finished", async () => {
+    const w = world();
+    // A listen that never settles, and a sound that never ends: neither may hold the page.
+    const listen = w.deps.listen;
+    w.deps.listen = (onWords, onOver) => ({ ...listen(onWords, onOver), finish: () => new Promise<Heard>(() => undefined) });
+    w.deps.play = () => new Promise<void>(() => undefined);
+    start();
+    for (const words of ["how many eggs", "and the milk situation", "what about bread"]) {
+      w.listens.at(-1)!.say(words);
+      await vi.advanceTimersByTimeAsync(QUIET_MS + 3_100);
+      expect(useListen.getState().phase).toBe("speaking");
+      await vi.advanceTimersByTimeAsync(SPEAK_MAX_MS);
+      expect(useListen.getState().phase).toBe("listening");
+    }
+    expect(w.sent.map((x) => x.text)).toEqual(["how many eggs", "and the milk situation", "what about bread"]);
+    expect(w.hushed).toBeGreaterThanOrEqual(3);
   });
 });

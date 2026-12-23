@@ -30,8 +30,15 @@ The words come from the phone's own speech recognition; `POST /api/skippy-room` 
 that won't start the mic, or play sound, without a tap shows one button for it.
 
 **The voice** is on by default; the **Voice on** switch at the foot turns it off, this browser remembers, and no speech is
-made while it is off (`mute: true`). An iPhone holds back sound no tap asked for unless the page's microphone is live, so
-the page opens the microphone for a moment while the answer is on its way (`apps/desk/src/listen/player.ts`).
+made while it is off (`mute: true`). An iPhone holds back sound no tap asked for. After any tap on the page every
+answer plays through the page's one audio element; before one, Web Audio is tried while his words are still coming, and
+where the phone won't allow it the answer shows with a **Hear that answer** button (`apps/desk/src/listen/player.ts`).
+The page never opens a second microphone stream for this: beside the speech recognition that left an iPhone deaf until a
+reload.
+
+**The pause.** A pause of 2.2 seconds sends the words, 4 seconds when they trail off mid-thought ("and", "because",
+"um"). His first words wake the server so the answer has less to wait for. Every wait has an end (the listen closing,
+the answer coming back, the sound finishing), so a turn that fails is said in a line and the page listens again.
 
 **The figure** is the calls' 3D Skippy (`apps/desk/src/hologram/holoScene.ts`), fetched only once the page is already
 listening; his portrait stands in until then, and stays where the browser can't draw him.

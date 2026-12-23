@@ -133,5 +133,5 @@ section>header .coach{position:absolute;right:0;top:4px;font-size:16px;min-heigh
 
 .note2 button{padding:12px 6px;margin:-12px -6px}.page.bare{background:none}.bare .scroll{-webkit-mask-image:none;mask-image:none;pointer-events:none;overflow:hidden}.none{position:absolute;inset:auto 18px calc(var(--b) + 74px);display:grid;gap:18px}.none p{color:var(--soft);line-height:1.4;text-align:center;text-wrap:balance}.none button{pointer-events:auto}
 #lkps b{font-size:33px}#lkps b:has(+i){white-space:nowrap}#lkps div{padding-right:6px}
-#mute{position:absolute;z-index:2;left:22px;top:calc(var(--t) + 62px)}#mute .x,#mute[aria-pressed=true] .w{display:none}#mute[aria-pressed=true] .x{display:block}.lead #mute,.rude #mute{opacity:0;pointer-events:none}.land #mute{left:124px;top:26px}
+#mute{position:absolute;z-index:2;left:22px;top:calc(var(--t) + 62px)}#mute .x,#mute .v,#mute[data-m=off] .w,#mute[data-m=voice] .w,#mute[data-m=voice] .s{display:none}#mute[data-m=off] .x,#mute[data-m=voice] .v{display:block}.lead #mute,.rude #mute{opacity:0;pointer-events:none}.land #mute{left:124px;top:26px}
 #screen.gag #cue,#screen.gag #log{opacity:0;pointer-events:none}#screen.gag #heard{bottom:calc(var(--b) + 340px);font-size:26px;font-weight:200;color:var(--ink)}

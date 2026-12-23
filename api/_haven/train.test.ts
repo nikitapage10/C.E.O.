@@ -257,3 +257,29 @@ describe("without a signal (#1379)", () => {
     expect(src("train/app.js")).toContain("scope: '/train'");
   });
 });
+
+describe("the coach out loud (#1379)", () => {
+  type Step = Record<string, unknown>;
+  const lines = async (steps: Step[], weight: string) => {
+    const { line, takes } = (await import(new URL("../../apps/world/public/train/voice.js", import.meta.url).href)) as { line(run: object, said: Set<string>, w: () => string): string; takes(t: string): number };
+    const run = { steps, i: 0, t: 0, rest: 0, restOf: 0, lead: 3.99 }, said = new Set<string>(), out: string[] = [];
+    while (run.i < steps.length) {
+      const now = line(run, said, () => weight), step = steps[run.i] as { len: number; rest: number };
+      if (now) out.push(now);
+      // the next move is over before the last three seconds are counted
+      if (now && run.rest > 0 && run.restOf > 12) expect(takes(now), now).toBeLessThan(run.rest);
+      if (run.lead > 0) run.lead -= 0.05;
+      else if (run.rest > 0) run.rest = Math.max(0, run.rest - 0.05);
+      else if ((run.t += 0.05) >= step.len) Object.assign(run, { i: run.i + 1, t: 0, rest: step.rest, restOf: step.rest });
+    }
+    return out;
+  };
+  it("says the next move, its weight and the last set, each once", async () => {
+    const m = { name: "Goblet squat", cues: ["Elbows in."] }, set = (round: number, rest: number) => ({ m, r: { dose: { reps: 10, txt: "10 to 12" } }, len: 30, rest, round, rounds: 3, solo: true });
+    expect(await lines([set(1, 60), set(2, 60), set(3, 0)], "20 pounds each")).toEqual(["First, goblet squat. 10 to 12 reps, 20 pounds each. Set 1 of 3.", "Elbows in.", "Two more.", "Same again. Set 2 of 3.", "Ten seconds.", "Two more.", "Same again. Last set.", "Ten seconds.", "Two more."]);
+  });
+  it("names the side, and stays short in a short rest", async () => {
+    const m = { name: "Side plank", cues: ["Hips up."] }, set = (side: string, rest: number) => ({ m, side, timed: true, r: { dose: { secs: 40, txt: "40 sec a side" } }, len: 40, rest, round: 1, rounds: 1 });
+    expect(await lines([set("Left side", 10), set("Right side", 0)], "")).toEqual(["First, side plank, left side. 40 seconds.", "Hips up.", "Halfway.", "Now the right side.", "Halfway."]);
+  });
+});

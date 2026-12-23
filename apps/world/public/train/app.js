@@ -3,7 +3,8 @@ import { moves } from './more.js';
 import { salute, kiss, crank } from './extra.js';
 import { gagAt, GAGS } from './gags.js';
 import { cheek as walking } from './cardio.js';
-import { hear, wake, sounding, muted, setMuted } from './sound.js';
+import { hear, wake, sounding, sound, setSound } from './sound.js';
+import { hush, line, speak, speaks } from './voice.js';
 import { understand, like, freeDay } from './skippy.js';
 import { warmMove } from './cardio.js';
 import { GYM, has, setGym, uses, can, warm, never, setNever } from './gym.js';
@@ -276,8 +277,9 @@ let left = 0; $('#tap').onclick = () => { if (share.on) { S.paused = !S.paused; 
 const enough = () => !run.lead && !run.rest && run.t >= run.steps[run.i].len * .5;
 const SAID = { slow: 'Slowing down.', rest: '20 more seconds.', skip: 'Skipping.', finger: 'Delivered.' }; let shot = 0;
 const talk = t => { if (!t || !run || run.salute > 0) return; if (share.on) { if (t === 'finger' && performance.now() - shot < 4000) return; if (t === 'finger') shot = performance.now(); say(t === 'skip' && (run.rest > 0 || enough()) ? run.rest > 0 ? 'Here we go.' : 'Good.' : SAID[t]); return void send(t); } if (t === 'slow') { run.pace = Math.max(.55, run.pace - .15); S.speed = run.pace; say('Slowing down.'); } if (t === 'rest') { if (run.rest) { run.rest += 20; run.restOf = run.rest; run.lazy = run.lazyAt === run.i ? run.lazy + 1 : 1; run.lazyAt = run.i; if (run.lazy === 2 && cheeky()) cheek('Take your time.', 'back'); else say('20 more seconds.'); } else { run.rest = run.restOf = 20; S.t = 0; run.t = 0; label(); say('Take 20 seconds.'); } } if (t === 'skip') { if (run.lead > 0) { run.lead = 0; S.t = 0; label(); } else if (run.rest) { say('Skipping.'); run.rest = 0; S.t = 0; label(); } else if (enough()) { say('Good.'); advance(); } else if (cheeky()) flip(); else { say('Skipping.'); advance(); } } };
-const muteLook = () => { $('#mute').setAttribute('aria-pressed', muted()); $('#mute').setAttribute('aria-label', muted() ? 'Turn the sounds on' : 'Turn the sounds off'); }; $('#mute').onclick = () => { setMuted(!muted()); muteLook(); say(muted() ? 'Sounds off.' : 'Sounds on.'); }; muteLook();
-$('#jsound').onclick = async () => { setMuted(false); muteLook(); await wake(); $('#jsound').hidden = true; };
+const MODES = speaks ? ['voice', 'ticks', 'off'] : ['ticks', 'off'], MODE = { voice: 'Voice on.', ticks: 'Ticks only.', off: 'Silent.' }, muteLook = () => { const m = sound(guest); $('#mute').dataset.m = m; $('#mute').setAttribute('aria-label', `Sound: ${MODE[m]} Tap to change`); };
+$('#mute').onclick = () => { const m = MODES[(MODES.indexOf(sound(guest)) + 1) % MODES.length]; setSound(m); muteLook(); say(MODE[m]); hush(); if (m === 'voice') speak('I’ll talk you through it.'); }; muteLook();
+$('#jsound').onclick = async () => { if (sound(guest) === 'off') setSound('ticks'); muteLook(); await wake(); $('#jsound').hidden = true; };
 $('#talk').onclick = e => { if (e.target.closest('#lask')) return guest ? talk('finger') : open(); talk(e.target.dataset.t); };
 { let d = null; const c = $('#c'); c.onpointerdown = e => { d = [e.clientX, e.clientY, S.goY, S.goP]; c.setPointerCapture(e.pointerId); }; c.onpointermove = e => { if (d) { S.goY = d[2] - (e.clientX - d[0]) * .5; S.goP = Math.max(-10, Math.min(55, d[3] + (e.clientY - d[1]) * .3)); } }; c.onpointerup = e => { if (d && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 6) poke(); d = null; }; c.onpointercancel = () => d = null; }
 // the light on a panel's edge follows the pointer
@@ -308,7 +310,7 @@ brief(); setTurn(false); const start = () => { S.move = moves[0]; show(guest ? '
 // the monkey opens the show, unless a workout is waiting or it was open a moment ago
 const act = calm || share.live ? null : nextAct(); let hold = false;
 if (act) { const h = $('#screen').clientHeight; opening = perform(S, act, [Math.max(20, h * .06), 4, h * .30, 4], manners !== 'rude'); } else start();
-const heard_ = () => { if (at === 'live' && run) { const s = run.steps[run.i]; if (S.paused || run.salute > 0 || $('#screen').classList.contains('rude')) return; if (run.lead > 0) hear('lead', 0, run.lead); else if (run.rest > 0) hear('rest', run.i, run.rest); else hear('work', run.i, s.timed || s.warm ? s.len - run.t : 99); } else hear(at === 'done' ? 'done' : 'off', 0, 0); };
+let toldAt = ''; const heard_ = () => { if (at === 'live' && run) { const s = run.steps[run.i]; if (S.paused || run.salute > 0 || $('#screen').classList.contains('rude')) return hush(); if (sound(guest) === 'voice') speak(line(run, run.said ||= new Set(), s => !guest && LB(s.m) && weightOf(s.m.id) ? `${weightOf(s.m.id)} pounds${/each/.test(each(s.m)) ? ' each' : ''}` : '')); if (run.lead > 0) hear('lead', 0, run.lead); else if (run.rest > 0) hear('rest', run.i, run.rest); else hear('work', run.i, s.timed || s.warm ? s.len - run.t : 99); } else { if (toldAt !== at) { hush(); if (at === 'done' && sound(guest) === 'voice') setTimeout(() => { if (at === 'done') speak(`Done. ${real_(finished.st).length} sets.`); }, 1300); } hear(at === 'done' ? 'done' : 'off', 0, 0); } toldAt = at; };
 await prepare();
 // the workout goes by the real clock, however slowly the phone draws. A rest goes on in his pocket, up to its last five seconds
 let lastT = 0, hidT = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidT = Date.now(); else if (hidT && run && !share.on && !S.paused && run.rest > 5) run.rest = Math.max(5, run.rest - (Date.now() - hidT) / 1000); });

@@ -5,7 +5,7 @@ import { GymGeo, gymMats } from "./gymKit.ts";
 import { disposeHomeMats, HOME_MODELS, homeMats, homeModel } from "./homeKit.ts";
 import { nearestOn } from "./house.ts";
 import { backing } from "./placed.ts";
-import { KIND_STYLE, RISE } from "./style.ts";
+import { KIND_STYLE, ON_TOP, RISE } from "./style.ts";
 import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel } from "./seatKit.ts";
 
 /** The house's plan units to its world unit; the models are drawn in those. */
@@ -38,9 +38,10 @@ export function maquette(plan: HavenPlan, at: (x: number, y: number) => [number,
     const to: readonly string[] | undefined = it.k === "accent" ? ["ctable"] : FACES_TABLE[it.k];
     const face = to ? nearestOn(plan.items.filter((t) => to.includes(t.k)), cx, cy, it.k === "accent") : null;
     m.rotation.y = face ? Math.atan2(cx - face[0], cy - face[1]) : rot;
+    // What stands on another piece keeps its height: pressed down, the TV sank into its stand.
     // An inch of the plan is RISE of its units long, and the models are drawn a unit to the inch upward.
     const high = new THREE.Box3().setFromObject(m).max.y * k * RISE, [px, pz] = at(cx, cy);
-    m.scale.set(k, k * RISE * Math.min(1, tall / Math.max(0.01, high)), k);
+    m.scale.set(k, k * RISE * (ON_TOP.has(it.k) ? 1 : Math.min(1, tall / Math.max(0.01, high))), k);
     m.position.set(px, 0, pz);
     // Glows, glass and pictures say nothing in a casting.
     m.traverse((o) => {

@@ -3,7 +3,7 @@
  * house's site: white, two voices (Bodoni for names, light Jost for the rest), hairlines, and room around each piece.
  * The clothes are the only colour and nothing sits behind them. Motion is slow: a fade, a breath of scale.
  */
-[data-room="haven"] .sh {
+[data-room="haven"] .sh-root {
   --ink: 17, 17, 17;
   --paper: 255, 255, 255;
   --edge: clamp(28px, 3.4vw, 64px);
@@ -17,23 +17,23 @@
   font: 380 15px/1.5 "Jost Variable", "Jost", sans-serif;
   color-scheme: light;
 }
-[data-room="haven"] .sh :where(button, input, select) {
+[data-room="haven"] .sh-root :where(button, input, select) {
   color: inherit;
   font: inherit;
   letter-spacing: 0;
 }
-[data-room="haven"] .sh :where(button, summary, select) {
+[data-room="haven"] .sh-root :where(button, summary, select) {
   cursor: pointer;
 }
-[data-room="haven"] .sh :where(button, input, select, summary):focus-visible {
+[data-room="haven"] .sh-root :where(button, input, select, summary):focus-visible {
   outline: 1px solid #111;
   outline-offset: 4px;
 }
-[data-room="haven"] .sh :where(h3, h4, p, ul, dl, dd) {
+[data-room="haven"] .sh-root :where(h3, h4, p, ul, dl, dd) {
   margin: 0;
   padding: 0;
 }
-[data-room="haven"] .sh :where(h3, h4) {
+[data-room="haven"] .sh-root :where(h3, h4) {
   color: inherit;
   font-family: var(--serif);
   font-size: clamp(34px, 3.3vw, 56px);
@@ -43,19 +43,19 @@
   text-transform: none;
   text-wrap: balance;
 }
-[data-room="haven"] .sh h4 {
+[data-room="haven"] .sh-root h4 {
   font-size: 30px;
 }
-[data-room="haven"] .sh ul {
+[data-room="haven"] .sh-root ul {
   list-style: none;
 }
-[data-room="haven"] .sh img {
+[data-room="haven"] .sh-root img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-[data-room="haven"] .sh ::placeholder {
+[data-room="haven"] .sh-root ::placeholder {
   color: #6f6f6f;
 }
 [data-room="haven"] .sh-n {
@@ -66,7 +66,7 @@
 }
 
 /* ── the list down the side: the Desk's own menu is the only bar at the top ── */
-[data-room="haven"] .sh {
+[data-room="haven"] .sh-root {
   display: grid;
   grid-template-columns: clamp(176px, 15vw, 236px) minmax(0, 1fr);
 }
@@ -142,12 +142,12 @@
   white-space: nowrap;
   transition: background-color 0.4s, color 0.4s;
 }
-[data-room="haven"] .sh .sh-btn:is(.is-pri, [aria-pressed="true"]),
+[data-room="haven"] .sh-root .sh-btn:is(.is-pri, [aria-pressed="true"]),
 [data-room="haven"] .sh-btn:hover:not(:disabled) {
   background: #111;
   color: #fff;
 }
-[data-room="haven"] .sh .sh-btn.is-pri:hover:not(:disabled) {
+[data-room="haven"] .sh-root .sh-btn.is-pri:hover:not(:disabled) {
   background: #fff;
   color: #111;
 }
@@ -486,15 +486,15 @@
   margin: 14px 0 10px;
   min-height: 54px;
 }
-[data-room="haven"] .sh dl {
+[data-room="haven"] .sh-root dl {
   display: grid;
   grid-template-columns: 96px 1fr;
 }
-[data-room="haven"] .sh :where(dt, dd) {
+[data-room="haven"] .sh-root :where(dt, dd) {
   padding: 11px 0;
   border-top: 1px solid #e6e6e6;
 }
-[data-room="haven"] .sh dt {
+[data-room="haven"] .sh-root dt {
   color: #6b6b6b;
 }
 [data-room="haven"] .sh-dots {
@@ -509,24 +509,24 @@
   border-radius: 50%;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
 }
-[data-room="haven"] .sh details {
+[data-room="haven"] .sh-root details {
   margin-top: -16px;
   border-top: 1px solid #e6e6e6;
   border-bottom: 1px solid #e6e6e6;
 }
-[data-room="haven"] .sh summary {
+[data-room="haven"] .sh-root summary {
   display: flex;
   justify-content: space-between;
   padding: 11px 0;
   list-style: none;
 }
-[data-room="haven"] .sh summary::after {
+[data-room="haven"] .sh-root summary::after {
   content: "+";
   font-size: 21px;
   font-weight: 300;
   line-height: 1;
 }
-[data-room="haven"] .sh details[open] summary::after {
+[data-room="haven"] .sh-root details[open] summary::after {
   content: "\2212";
 }
 [data-room="haven"] .sh-edit {
@@ -706,7 +706,7 @@
   background: #111;
   color: #fff;
 }
-[data-room="haven"] .sh[data-over]::after {
+[data-room="haven"] .sh-root[data-over]::after {
   position: fixed;
   z-index: 9;
   inset: 0;
@@ -717,7 +717,7 @@
   font: 400 52px/1 var(--serif);
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-room="haven"] .sh * {
+  [data-room="haven"] .sh-root * {
     animation: none !important;
     transition: none !important;
   }
@@ -730,7 +730,7 @@
   z-index: 2;
 }
 /* The Desk's pointer light is made for dark rooms; on a white page it reads as a smear. */
-body:has([data-room="haven"] :is(.sh, .cl)) .ink-glow {
+body:has([data-room="haven"] :is(.sh-root, .cl)) .ink-glow {
   display: none;
 }
 

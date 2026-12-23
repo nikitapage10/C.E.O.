@@ -435,7 +435,7 @@ export function ClosetShop(p: ShopProps) {
   );
 
   return (
-    <div className="sh" data-over={over ? "" : undefined}>
+    <div className="sh-root" data-over={over ? "" : undefined}>
       <header className="sh-top">
         <button type="button" className="sh-name" onClick={() => turn("rail")}>
           The Closet

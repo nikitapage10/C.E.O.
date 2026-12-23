@@ -28,11 +28,21 @@ function Row({ color, on, maybe, name, line, end, onClick }: { color: string; on
   );
   return onClick ? <button type="button" className="fr-row" style={tint(color)} onClick={onClick}>{inner}</button> : <div className="fr-row" style={tint(color)}>{inner}</div>;
 }
+/** Something found for him: open it to look, or answer right here. */
+function Offer({ color, name, line, end, onOpen, onKeep, onDrop }: { color: string; name: string; line: string; end?: string; onOpen: () => void; onKeep: () => void; onDrop: () => void }) {
+  return (
+    <div className="fr-offer" style={tint(color)}>
+      <Row color={color} maybe name={name} line={line} {...(end && { end })} onClick={onOpen} />
+      <button type="button" title="Keep" aria-label={`Keep ${name}`} onClick={onKeep}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8.2 15 16 5.5" /></svg></button>
+      <button type="button" title="Not mine" aria-label={`Not mine: ${name}`} onClick={onDrop}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg></button>
+    </div>
+  );
+}
 const Back = ({ onClick }: { onClick: () => void }) => <button type="button" className="fr-back" onClick={onClick}>Back</button>;
 
 /* ── The four lists ── */
 
-export function PlacesPanel({ places, ready, today, me, onOpen }: { places: Place[]; ready: boolean; today: string; me: { lat: number; lng: number } | null; onOpen: (id: string) => void }) {
+export function PlacesPanel({ places, ready, today, me, onOpen, onKeep, onDrop }: { onKeep: (p: Place) => void; onDrop: (p: Place) => void; places: Place[]; ready: boolean; today: string; me: { lat: number; lng: number } | null; onOpen: (id: string) => void }) {
   const [only, setOnly] = useState<Cat | "">("");
   if (!ready) return <p className="fr-quiet">Lighting the map…</p>;
   const real = places.filter((p) => !p.from && !p.trip), offered = offeredOf(places, today).filter((p) => !p.offer);
@@ -42,8 +52,8 @@ export function PlacesPanel({ places, ready, today, me, onOpen }: { places: Plac
   const charted = real.filter((p) => p.been.length && p.id !== HOME_ID).length;
   const row = (p: Place) => (
     <Row
-      key={p.id} color={colorOf(p)} on={p.id === HOME_ID || p.been.length > 0} maybe={!!p.from} name={p.n} onClick={() => onOpen(p.id)}
-      line={p.id === HOME_ID ? "Home" : p.from ? (p.when ? `${p.when.n}, ${dayWord(p.when.d, today)}` : `Found in your ${p.from === "skippy" ? "chat with Skippy" : p.from}`) : p.been.length ? `${plural(p.been.length, "visit")}, last ${ago(p.been.at(-1)!, today)}` : "Not visited yet"}
+      key={p.id} color={colorOf(p)} on={p.id === HOME_ID || p.been.length > 0} name={p.n} onClick={() => onOpen(p.id)}
+      line={p.id === HOME_ID ? "Home" : p.been.length ? `${plural(p.been.length, "visit")}, last ${ago(p.been.at(-1)!, today)}` : "Not visited yet"}
       {...(me && p.id !== HOME_ID && { end: miles(kmBetween(me, p)) })}
     />
   );
@@ -56,7 +66,12 @@ export function PlacesPanel({ places, ready, today, me, onOpen }: { places: Plac
         </div>
       )}
       {list.map(row)}
-      {!only && offered.length > 0 && <><h3>Are these yours?</h3>{offered.map(row)}</>}
+      {!only && offered.length > 0 && <><h3>Are these yours?</h3>{offered.map((p) => (
+        <Offer
+          key={p.id} color={colorOf(p)} name={p.n} onOpen={() => onOpen(p.id)} onKeep={() => onKeep(p)} onDrop={() => onDrop(p)}
+          line={p.when ? `${p.when.n}, ${dayWord(p.when.d, today)}` : `Found in your ${p.from === "skippy" ? "chat with Skippy" : p.from}`}
+        />
+      ))}</>}
     </>
   );
 }
@@ -115,7 +130,7 @@ const tripWhen = (p: TripPin, today: string) => {
 };
 const span = (o: { from: string; to: string }) => (o.from === o.to ? shortDate(o.from) : `${shortDate(o.from)} to ${shortDate(o.to)}`);
 
-export function TripsPanel({ pins, offers, today, onOpen, onOffer, onFind, onHome }: { pins: TripPin[]; offers: Place[]; today: string; onOpen: (id: string) => void; onOffer: (id: string) => void; onFind: (t: TripPin["trip"]) => void; onHome: () => void }) {
+export function TripsPanel({ pins, offers, today, onOpen, onOffer, onKeep, onDrop, onFind, onHome }: { onKeep: (p: Place) => void; onDrop: (p: Place) => void; pins: TripPin[]; offers: Place[]; today: string; onOpen: (id: string) => void; onOffer: (id: string) => void; onFind: (t: TripPin["trip"]) => void; onHome: () => void }) {
   if (!pins.length && !offers.length) return <div className="fr-words"><h2>No trips yet</h2><p>Plan one on Home and it draws a line from your door to wherever it goes.</p><button type="button" className="fr-b" onClick={onHome}>Plan a trip</button></div>;
   return (
     <>
@@ -140,7 +155,7 @@ export function TripsPanel({ pins, offers, today, onOpen, onOffer, onFind, onHom
       {offers.length > 0 && (
         <section>
           <h3>Are these trips yours?</h3>
-          {offeredOf(offers, today).map((p) => <Row key={p.id} color="#9fb4e8" maybe name={p.offer!.n} line={span(p.offer!)} onClick={() => onOffer(p.id)} />)}
+          {offeredOf(offers, today).map((p) => <Offer key={p.id} color="#9fb4e8" name={p.offer!.n} line={span(p.offer!)} onOpen={() => onOffer(p.id)} onKeep={() => onKeep(p)} onDrop={() => onDrop(p)} />)}
         </section>
       )}
       <button type="button" className="fr-more" onClick={onHome}>Plan trips on Home</button>

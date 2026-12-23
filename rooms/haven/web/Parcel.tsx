@@ -18,7 +18,7 @@ function Place({ of, wide }: { of: "lobby" | "locker" | "shelf"; wide?: boolean 
   return (
     <picture>
       {wide && <source media="(min-width: 900px)" srcSet="/desk/packages-lobby-wide.webp" />}
-      <img className="pl-place" data-of={of} src={`/desk/packages-${of}.webp`} alt="" draggable={false} decoding="async" ref={(i) => void (i?.complete && i.setAttribute("data-in", ""))} onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />
+      <img className="pcl-place" data-of={of} src={`/desk/packages-${of}.webp`} alt="" draggable={false} decoding="async" ref={(i) => void (i?.complete && i.setAttribute("data-in", ""))} onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />
     </picture>
   );
 }
@@ -36,7 +36,7 @@ export function Parcel({ p, going }: { p: ShelfPackage | null; going?: boolean }
   useEffect(() => turn(REST.x, REST.y), [p?.id]);
   if (!p)
     return (
-      <div className="pl pl-shut" aria-hidden="true">
+      <div className="pcl pcl-shut" aria-hidden="true">
         <Place of="lobby" wide />
       </div>
     );
@@ -57,22 +57,22 @@ export function Parcel({ p, going }: { p: ShelfPackage | null; going?: boolean }
   };
   const code = p.code && barsOf(p.code).width > 0 ? p.code : null;
   return (
-    <div className="pl" data-spot={p.spot?.kind ?? "box"} data-going={going || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div className="pcl" data-spot={p.spot?.kind ?? "box"} data-going={going || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <Place of={p.spot?.kind === "room" ? "shelf" : "locker"} />
-      <div className="pl-bay" key={p.id}>
-        <div className="pl-out">
-          <div className="pl-box" ref={box}>
-            <span className="pl-side is-top" aria-hidden="true" />
-            <span className="pl-side is-left" aria-hidden="true" />
-            <span className="pl-side is-right" aria-hidden="true" />
-            <div className="pl-front">
-              <div className="pl-label">
+      <div className="pcl-bay" key={p.id}>
+        <div className="pcl-out">
+          <div className="pcl-box" ref={box}>
+            <span className="pcl-side is-top" aria-hidden="true" />
+            <span className="pcl-side is-left" aria-hidden="true" />
+            <span className="pcl-side is-right" aria-hidden="true" />
+            <div className="pcl-front">
+              <div className="pcl-label">
                 <p>
                   <Private>{spotOf(p)}</Private>
                   <span>{p.kiosk && `Kiosk ${p.kiosk}`}</span>
                 </p>
                 {code && (
-                  <Private as="div" block className="pl-code">
+                  <Private as="div" block className="pcl-code">
                     <Barcode code={code} />
                     <strong>{spaced(code)}</strong>
                   </Private>
@@ -81,7 +81,7 @@ export function Parcel({ p, going }: { p: ShelfPackage | null; going?: boolean }
             </div>
           </div>
         </div>
-        <span className="pl-door" aria-hidden="true" />
+        <span className="pcl-door" aria-hidden="true" />
       </div>
     </div>
   );

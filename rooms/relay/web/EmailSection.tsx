@@ -151,7 +151,7 @@ export function EmailSection({ now }: { now: number }) {
   const connected = status?.gmail === "connected";
 
   return (
-    <section className="em" aria-label="Email: what came in" data-room="relay">
+    <section className="em-root" aria-label="Email: what came in" data-room="relay">
       <header className="em-top">
         <div>
           <p className="em-eyb">Received · channel 1, email</p>

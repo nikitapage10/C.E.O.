@@ -51,7 +51,7 @@
   cursor: default;
 }
 
-.pl {
+.pcl {
   --u: min(26vw, 110px);
   position: absolute;
   inset: 0;
@@ -63,10 +63,10 @@
   -webkit-user-select: none;
 }
 /* The locker clear of the button under it. */
-.pl[data-spot] {
+.pcl[data-spot] {
   inset: 16px 0 88px;
 }
-.pl-place {
+.pcl-place {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -77,33 +77,33 @@
   transition: opacity 0.35s ease;
   pointer-events: none;
 }
-.pl-place[data-in] {
+.pcl-place[data-in] {
   opacity: 1;
 }
-.pl-place[data-of="shelf"] {
+.pcl-place[data-of="shelf"] {
   width: calc(var(--u) * 5.4);
   min-width: 100%;
 }
 /* The 3D frames the lobby by the free width, so the picture lies on it at that same width. */
-.pl-place[data-of="lobby"] {
+.pcl-place[data-of="lobby"] {
   width: 100%;
 }
-.pl-bay {
+.pcl-bay {
   position: relative;
   width: calc(var(--u) * 2.5);
   aspect-ratio: 1.376;
   transform-style: preserve-3d;
 }
-.pl-door {
+.pcl-door {
   position: absolute;
   inset: 0;
   transform-origin: 100% 50%;
   transform: rotateY(112deg);
   transform-style: preserve-3d;
-  animation: pl-swing 1.25s 0.15s linear backwards;
+  animation: pcl-swing 1.25s 0.15s linear backwards;
 }
-.pl-door::before,
-.pl-door::after {
+.pcl-door::before,
+.pcl-door::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -111,22 +111,22 @@
   backface-visibility: hidden;
 }
 /* Its back: the same board, no lock. */
-.pl-door::after {
+.pcl-door::after {
   background-position: 100% 0;
   background-size: 124% 100%;
   filter: brightness(0.74);
   transform: rotateY(180deg);
 }
-.pl-out {
+.pcl-out {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   transform-style: preserve-3d;
   transform: translate3d(0, 7%, 90px);
-  animation: pl-come 0.8s 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  animation: pcl-come 0.8s 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
-.pl-box {
+.pcl-box {
   --w: calc(var(--u) * 1.75);
   --h: calc(var(--u) * 1.18);
   --d: calc(var(--u) * 0.8);
@@ -137,15 +137,15 @@
   transform: rotateX(var(--rx, -9deg)) rotateY(var(--ry, 20deg));
   transition: transform 0.6s cubic-bezier(0.2, 1.3, 0.4, 1);
 }
-.pl-box[data-held] {
+.pcl-box[data-held] {
   transition: none;
 }
-.pl-front,
-.pl-side {
+.pcl-front,
+.pcl-side {
   position: absolute;
   background: #b98d5c;
 }
-.pl-front {
+.pcl-front {
   inset: 0;
   display: grid;
   place-items: center;
@@ -153,7 +153,7 @@
   background: linear-gradient(160deg, rgb(255 244 225 / 0.2), rgb(70 38 10 / 0.18)), url("/desk/haven-pk-kraft.webp") 0 0 / 300px;
   transform: translateZ(calc(var(--d) / 2));
 }
-.pl-side.is-top {
+.pcl-side.is-top {
   left: 0;
   top: calc(50% - var(--d) / 2);
   width: var(--w);
@@ -162,21 +162,21 @@
   background: linear-gradient(90deg, transparent 43%, rgb(236 214 180 / 0.55) 43% 57%, transparent 57%), linear-gradient(rgb(255 246 230 / 0.3), rgb(255 246 230 / 0.12)), url("/desk/haven-pk-kraft.webp") 0 0 / 300px;
   transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
 }
-.pl-side.is-left,
-.pl-side.is-right {
+.pcl-side.is-left,
+.pcl-side.is-right {
   top: 0;
   left: calc(50% - var(--d) / 2);
   width: var(--d);
   height: var(--h);
   background: linear-gradient(180deg, rgb(60 32 8 / 0.3), rgb(40 20 4 / 0.5)), url("/desk/haven-pk-kraft.webp") 0 0 / 300px;
 }
-.pl-side.is-left {
+.pcl-side.is-left {
   transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
 }
-.pl-side.is-right {
+.pcl-side.is-right {
   transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
 }
-.pl-label {
+.pcl-label {
   width: 100%;
   padding: 6% 7%;
   border-radius: 2px;
@@ -184,7 +184,7 @@
   color: #15181b;
   box-shadow: 0 1px 2px rgb(60 35 10 / 0.4);
 }
-.pl-label p {
+.pcl-label p {
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -192,42 +192,42 @@
   font-weight: 650;
   line-height: 1.2;
 }
-.pl-label p > span:last-child {
+.pcl-label p > span:last-child {
   color: #50575e;
   font-weight: 450;
 }
-.pl-code .pk-bars {
+.pcl-code .pk-bars {
   height: calc(var(--u) * 0.32);
   margin-top: 5px;
 }
-.pl-code strong {
+.pcl-code strong {
   display: block;
   margin-top: 3px;
   font: 600 calc(var(--u) * 0.2) / 1.1 "Geist Mono Variable", ui-monospace, monospace;
   text-align: center;
 }
-.pl-label p > span {
+.pcl-label p > span {
   white-space: nowrap;
 }
 /* The package room has no locker: the box stands on its shelf. */
-.pl[data-spot="room"] .pl-door {
+.pcl[data-spot="room"] .pcl-door {
   display: none;
 }
-.pl[data-spot="room"] .pl-label p {
+.pcl[data-spot="room"] .pcl-label p {
   font-size: 12.5px;
 }
-.pl[data-spot="room"] .pl-out {
+.pcl[data-spot="room"] .pcl-out {
   animation-delay: 0.1s;
 }
 /* Taken: up and past him, and the door shuts. */
-.pl[data-going] .pl-out {
-  animation: pl-take 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+.pcl[data-going] .pcl-out {
+  animation: pcl-take 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
 }
-.pl[data-going] .pl-door {
-  animation: pl-shut 0.42s 0.18s cubic-bezier(0.5, 0, 0.6, 1) forwards;
+.pcl[data-going] .pcl-door {
+  animation: pcl-shut 0.42s 0.18s cubic-bezier(0.5, 0, 0.6, 1) forwards;
 }
 
-@keyframes pl-swing {
+@keyframes pcl-swing {
   0% {
     transform: rotateY(0deg);
     animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -248,18 +248,18 @@
     animation-timing-function: ease-in-out;
   }
 }
-@keyframes pl-shut {
+@keyframes pcl-shut {
   to {
     transform: rotateY(0deg);
   }
 }
-@keyframes pl-come {
+@keyframes pcl-come {
   from {
     opacity: 0;
     transform: translate3d(0, 5%, -60px) scale(0.86);
   }
 }
-@keyframes pl-take {
+@keyframes pcl-take {
   to {
     opacity: 0;
     transform: translate3d(0, 46%, 420px) rotateZ(5deg);
@@ -277,32 +277,32 @@
     inset: 0 360px 0 0;
     margin: 0;
   }
-  .pl {
+  .pcl {
     --u: 170px;
   }
-  .pl[data-spot] {
+  .pcl[data-spot] {
     right: 60px;
   }
   .pk-3d {
     right: 84px;
     bottom: 24px;
   }
-  .pl-place[data-of="lobby"] {
+  .pcl-place[data-of="lobby"] {
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: 0 50%;
   }
-  .pl-place[data-of="shelf"] {
+  .pcl-place[data-of="shelf"] {
     min-width: 130%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pl-door,
-  .pl-out {
+  .pcl-door,
+  .pcl-out {
     animation: none;
   }
-  .pl-box {
+  .pcl-box {
     transition: none;
   }
 }

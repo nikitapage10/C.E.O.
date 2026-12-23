@@ -53,6 +53,14 @@ describe("what comes from outside", () => {
     expect(readWeather({ utc_offset_seconds: -25200, current: { temperature_2m: 31.6, weather_code: 73, cloud_cover: 100, precipitation: 0.4 } })).toMatchObject({ temp: 32, words: "Snow", offset: -25200, cloud: 1, rain: 0 });
     expect(readWeather({})).toBeNull();
   });
+  it("lands in a town, and takes the town before the county of the same name", () => {
+    const got = readFound([
+      { lat: "38.1", lon: "-107.7", name: "Ouray County", display_name: "Ouray County, Colorado, United States", place_rank: 12, type: "administrative", addresstype: "county" },
+      { lat: "38.02", lon: "-107.67", name: "Ouray", display_name: "Ouray, Ouray County, Colorado, United States", place_rank: 16, type: "administrative", addresstype: "town" },
+    ]);
+    expect(got.map((f) => [f.name, f.zoom])).toEqual([["Ouray", 14.4], ["Ouray County", 10]]);
+    expect(readFound([{ lat: "35.68", lon: "139.76", name: "Tokyo", display_name: "Tokyo, Japan", place_rank: 8, type: "administrative", addresstype: "province" }])[0]!.zoom).toBe(14.4);
+  });
   it("measures the world", () => {
     expect(kmBetween({ lat: 39.74, lng: -104.99 }, { lat: 40.71, lng: -74.01 })).toBeCloseTo(2614, -2);
     expect([0.03, 5, 2620].map(miles)).toEqual(["100 ft", "3.1 mi", "1,628 mi"]);

@@ -4,7 +4,7 @@
  * noted below, in the receiver's type (relay.css). Private text is wrapped in <Private> for Hide mode (#251).
  */
 
-.em {
+.em-root {
   position: relative;
   margin: 28px 0 8px;
   padding: 26px 30px 24px 30px;
@@ -272,14 +272,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .em,
+  .em-root,
   .em-item {
     animation: none;
     transition: none;
   }
 }
 @media (max-width: 760px) {
-  .em {
+  .em-root {
     padding: 20px 16px 18px;
   }
   .em-top,

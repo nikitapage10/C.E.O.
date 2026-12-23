@@ -123,6 +123,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the 3D printer's wood-topped bench under the office windows. Keep them that way: no plan, address or photo of the home in the code. The windows follow the real hour. Myshka
   walks in, looks, paws a leaf now and then and naps (`catRounds`). Under the pointer a plant gets the light to itself, softly, never to full dark.
 - Every tale has a showpiece (`plantShows.ts`, effects in `plantSpectacle.ts`): Nikita found the first acts "a little too safe and simple" and likes them funny, so go big: a
+- His walls are white (Nikita, 2026-12-23): every 3D model of his rooms uses the one white, `WALL_WHITE`, 0xf4f2ee. Check the lights by day and night so it doesn't blow out, and keep names on a dark backing so they read.
   living sky, real light, things that land with weight, and one joke. Effects are shaders driven by the tale's time, so they stay cheap and hold on a pause.
 - A told tale is acted out around the pedestal (`plantActs.ts`, toys in `plantProps.ts`; Nikita, 2026-12-23): the room dims, the plant stays put, and there are
   no cuts or moving scenes. Everything is a function of the recording's own time, so pausing holds the scene. The cues that start each scene, the retimed pauses and

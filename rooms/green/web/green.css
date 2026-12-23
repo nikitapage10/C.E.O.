@@ -1138,8 +1138,11 @@
   }
   /* A phone says how many are left; their helmets on the field say who. */
   .desk .gd-still {
-    margin-top: 12px;
+    margin-top: auto;
     gap: 2px;
+  }
+  .desk .gd-hud > .gd-still + .gd-todo {
+    margin-top: 10px !important;
   }
   .desk .gd-still-n {
     display: inline;

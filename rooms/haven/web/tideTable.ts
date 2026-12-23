@@ -89,8 +89,10 @@ export function chart(renderer: THREE.WebGLRenderer, aspect: number, tall: numbe
 
 /** Pieces the picture can answer to at once: his spec asks for two to five. */
 export const PIECES = 5;
+/** The ring of light a piece stands in, in table depths. */
+export const RING = 0.058;
 
-const TABLE = `varying vec2 vUv; uniform sampler2D map, waves; uniform vec2 cell; uniform float aspect, t, fog, dim; uniform vec3 pieces[${PIECES}];
+const TABLE = `varying vec2 vUv; uniform sampler2D map, waves; uniform vec2 cell; uniform float aspect, t, fog, dim, open, trail; uniform vec4 path; uniform vec3 pieces[${PIECES}];
 ${NOISE}
 void main(){
   vec4 c = texture2D(waves, vUv);
@@ -109,17 +111,31 @@ void main(){
   v += (max(0., face) * 1.5 + abs(c.r) * .16) * (.35 + .65 * sea);
   v *= 1. - .35 * clamp(-face * 2., 0., 1.);
   // Every piece stands in a ring of its own light.
-  float near = 0.;
+  float near = 0., ragged = fog > 0. ? .05 * fbm(p * 9. + t * .1) : 0.;
   for (int i = 0; i < ${PIECES}; i++) {
     if (pieces[i].z <= 0.) continue;
     float d = distance(p, vec2(pieces[i].x * aspect, pieces[i].y)), r = pieces[i].z;
     v += .62 * smoothstep(.0055, .0, abs(d - r)) + .3 * smoothstep(.004, .0, abs(d - r * 1.32)) * step(.5, fract(atan(p.y - pieces[i].y, p.x - pieces[i].x * aspect) * 3.8197 + t * .12)) + .17 * exp(-d * d / (r * r * 5.));
-    near = max(near, 1. - smoothstep(.17, .34, d + .05 * fbm(p * 9. + t * .1)));
+    near = max(near, 1. - smoothstep(.17, .34, d + ragged));
   }
   // The fog of war: it lifts round the pieces, and where they have been it stays thin.
-  float bank = .55 + .9 * fbm(p * 3.2 + vec2(t * .035, -t * .02)) + .5 * fbm(p * 8. - t * .03);
-  float thick = fog * (1. - near) * mix(1., .42, c.g);
-  v = mix(v, .012 + .085 * clamp(bank, 0., 1.), clamp(thick, 0., 1.) * .985);
+  if (fog > 0.) {
+    float bank = .55 + .9 * fbm(p * 3.2 + vec2(t * .035, -t * .02)) + .5 * fbm(p * 8. - t * .03);
+    float thick = fog * (1. - near) * mix(1., .42, c.g);
+    v = mix(v, .012 + .085 * clamp(bank, 0., 1.), clamp(thick, 0., 1.) * .985);
+  }
+  // The way a piece has come since it was picked up: where it stood, and dashes to where it is.
+  if (trail > 0.) {
+    vec2 a = vec2(path.x * aspect, path.y), b = vec2(path.z * aspect, path.w) - a, o = p - a;
+    float len = max(length(b), 1e-4), s = clamp(dot(o, b) / len, 0., len), off = length(o - b / len * s);
+    float line = smoothstep(.0065, .003, off) * step(.4, fract(s * 26. - t * .9)) * step(${RING}, s) * step(s, len - ${RING});
+    v += trail * (.85 * line + .55 * smoothstep(.005, .0, abs(length(o) - .024)) + .12 * exp(-off * 34.));
+  }
+  // The projector coming on: the light opens from the middle, a bright edge ahead of it.
+  if (open < 1.) {
+    float front = open * (aspect * .5 + .75) - length((p - vec2(aspect * .5, .5)) * vec2(1., 1.25)) + .06 * (vn(p * 6.) - .5);
+    v = v * smoothstep(0., .3, front) + .7 * exp(-front * front * 700.) * (1. - open);
+  }
   vec2 rim = min(vUv, 1. - vUv) * vec2(aspect, 1.);
   float edge = smoothstep(0., .012, min(rim.x, rim.y));
   vec3 col = v * mix(vec3(.72, .82, 1.), vec3(1., .985, .955), clamp(v * 1.25, 0., 1.));
@@ -135,6 +151,11 @@ export interface TableUniforms {
   /** The projector's brightness, 0 to 1 (daylight washes it out). */
   dim: { value: number };
   pieces: { value: THREE.Vector3[] };
+  /** How far the picture has opened since the projector came on, 0 to 1. */
+  open: { value: number };
+  /** A move being made, (u, v) from and to, and how bright its line is. */
+  path: { value: THREE.Vector4 };
+  trail: { value: number };
 }
 
 /** The lit surface: the chart with the water, the pieces' light and the fog over it. `pieces` are (u, v, ring). */
@@ -152,6 +173,9 @@ export function tableMaterial(map: THREE.Texture, aspect: number, waves: Waves):
       t: { value: 0 },
       fog: { value: 0 },
       dim: { value: 1 },
+      open: { value: 1 },
+      path: { value: new THREE.Vector4() },
+      trail: { value: 0 },
       pieces: { value: Array.from({ length: PIECES }, () => new THREE.Vector3(0, 0, 0)) },
     },
   }) as THREE.ShaderMaterial & { uniforms: TableUniforms };

@@ -3,6 +3,7 @@ import { applyEdit, needsOf, readEdit, readMeals, type MealEdit, type MealsFile 
 import { fakeMeals } from "../../../../api/_haven/meals.fixture.ts";
 import { looseOf, portionsEdit, recipeOf, servedOf, shopName, subEdits } from "./book.ts";
 import { BY, groupsOf, lines, picsOf, RECIPES, standIns, type Plan } from "./cooking.js";
+import { orderOf } from "./order.ts";
 import { hear } from "./hear.ts";
 import { fillOf, mondayOf, plateOf, repeatOf, todayIn, usedUp } from "./week.ts";
 
@@ -157,5 +158,25 @@ describe("what he says at the counter", () => {
     expect(hear("set a timer for 8 minutes", L, 1).n).toBeUndefined();
     expect(hear("next", L, 1).go).toBe(1);
     expect(hear("what wine goes with this", L, 1)).toMatchObject({ did: [], subs: [] });
+  });
+});
+
+describe("hands-free", () => {
+  it("takes a few short commands on their own, and nothing else that's said in a kitchen", () => {
+    for (const said of ["Next", "next step", "OK, next.", "done"]) expect(orderOf(said)).toEqual({ do: "next" });
+    expect(orderOf("go back")).toEqual({ do: "back" });
+    expect(orderOf("read it to me")).toEqual({ do: "read" });
+    expect(orderOf("start the timer")).toEqual({ do: "timer" });
+    expect(orderOf("set a timer for ten minutes")).toEqual({ do: "timer", minutes: 10 });
+    expect(orderOf("8 minute timer")).toEqual({ do: "timer", minutes: 8 });
+    expect(orderOf("stop")).toEqual({ do: "hush" });
+    expect(orderOf("how long left")).toEqual({ do: "left" });
+    for (const said of ["what are you doing next weekend", "I'll be back in a minute", "no garlic", "that's done well", "stop it with that", ""]) expect(orderOf(said)).toBeNull();
+  });
+  it("takes anything after his name", () => {
+    expect(orderOf("Hey Skippy, no garlic")).toEqual({ do: "tell", text: "no garlic" });
+    expect(orderOf("Skippy, next")).toEqual({ do: "next" });
+    expect(orderOf("skippy how do I know the steak is done")).toEqual({ do: "tell", text: "how do i know the steak is done" });
+    expect(orderOf("Skippy")).toBeNull();
   });
 });

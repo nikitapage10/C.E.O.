@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useIsPhone } from "@ceo/engine/web/phone.ts";
 
 /**
  * A two-column thread graph in the Map's language (#1341): each link is a loose bundle of hairlines, colour meaning
@@ -22,7 +23,69 @@ export interface RLink {
 const COL: Record<RLink["st"], string> = { ok: "232,196,128", late: "246,162,60", leak: "255,90,70", off: "120,116,108" };
 const STRANDS = 5, SEG = 28;
 
-export function ResonateGraph({ left, right, links, row = 34, rowR = row, labelW = 210, leftTitle, rightTitle }: { left: RNode[]; right: RNode[]; links: RLink[]; row?: number; rowR?: number; labelW?: number; leftTitle: string; rightTitle: string }) {
+interface GraphProps {
+  left: RNode[];
+  right: RNode[];
+  links: RLink[];
+  row?: number;
+  rowR?: number;
+  labelW?: number;
+  leftTitle: string;
+  rightTitle: string;
+}
+
+const WORD: Record<RLink["st"], string> = { ok: "flowing", late: "late", leak: "broken", off: "off" };
+const worst = (ls: RLink[]): RLink["st"] => (ls.some((l) => l.st === "leak") ? "leak" : ls.some((l) => l.st === "late") ? "late" : ls.every((l) => l.st === "off") ? "off" : "ok");
+
+/** The graph, or on a phone the same threads as a list: two columns of names don't fit there (#1380). */
+export function ResonateGraph(p: GraphProps) {
+  return useIsPhone() ? <ThreadList {...p} /> : <ThreadGraph {...p} />;
+}
+
+/** One row per left-hand node. Tap it and its threads hang below it, the ones that need a look first. */
+function ThreadList({ left, right, links, rightTitle }: GraphProps) {
+  const rows = left.map((n) => ({ n, ls: links.filter((l) => l.a === n.id && right.some((r) => r.id === l.b)) }));
+  const needy = rows.find((r) => r.ls.some((l) => l.st === "leak" || l.st === "late")) ?? rows.find((r) => r.ls.length && r.ls.length <= 6); // a short one shows what a tap does
+  const [pick, setPick] = useState<string | null | undefined>(undefined);
+  const open = pick === undefined ? needy?.n.id : pick;
+  const rank = { leak: 0, late: 1, ok: 2, off: 3 };
+  return (
+    <ul className="rsl">
+      {rows.map(({ n, ls }) => {
+        const on = open === n.id && ls.length > 0;
+        const st = worst(ls);
+        return (
+          <li key={n.id} style={{ "--c": `rgb(${COL[st]})` } as CSSProperties}>
+            <button type="button" aria-expanded={on} disabled={!ls.length} onClick={() => setPick(on ? null : n.id)}>
+              <i />
+              <span>
+                <b>{n.label}</b>
+                {n.sub ? <small>{n.sub}</small> : null}
+              </span>
+              <em aria-label={`${ls.length} ${rightTitle.toLowerCase()}`}>{ls.length}</em>
+            </button>
+            {on ? (
+              <ul aria-label={`${n.label}: ${rightTitle}`}>
+                {[...ls].sort((a, b) => rank[a.st] - rank[b.st]).map((l) => {
+                  const r = right.find((x) => x.id === l.b);
+                  return (
+                    <li key={l.b} style={{ "--c": `rgb(${COL[l.st]})` } as CSSProperties}>
+                      <b>{r?.label ?? l.b}</b>
+                      {r?.sub ? <small>{r.sub}</small> : null}
+                      {l.st === "ok" ? null : <em>{WORD[l.st]}</em>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ThreadGraph({ left, right, links, row = 34, rowR = row, labelW = 210, leftTitle, rightTitle }: GraphProps) {
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [W, setW] = useState(900);
@@ -205,7 +268,6 @@ export function ResonateGraph({ left, right, links, row = 34, rowR = row, labelW
   const litL = g?.l.a, litR = g?.l.b;
   const name = (list: RNode[], id: string) => list.find((n) => n.id === id)?.label ?? id;
   const counts = (id: string, side: "a" | "b") => live.filter((l) => l[side] === id);
-  const worst = (ls: RLink[]) => (ls.some((l) => l.st === "leak") ? "leak" : ls.some((l) => l.st === "late") ? "late" : ls.every((l) => l.st === "off") ? "off" : "ok");
 
   return (
     <div className="rsg" ref={host}>
@@ -265,7 +327,7 @@ export function ResonateGraph({ left, right, links, row = 34, rowR = row, labelW
               </text>
               {n.sub && !narrow && rowR >= 30 ? (
                 <text x={x1 + 12} y={y + 16} className="rsg-s">
-                  {n.sub}
+                  {n.sub.length > 34 ? `${n.sub.slice(0, 34).trimEnd()}…` : n.sub}
                 </text>
               ) : null}
             </g>
@@ -276,7 +338,7 @@ export function ResonateGraph({ left, right, links, row = 34, rowR = row, labelW
         {g ? (
           <>
             <b>{name(left, g.l.a)}</b> → <b>{name(right, g.l.b)}</b>
-            <span className={`rsg-st is-${g.l.st}`}>{{ ok: "flowing", late: "late", leak: "broken", off: "off" }[g.l.st]}</span>
+            <span className={`rsg-st is-${g.l.st}`}>{WORD[g.l.st]}</span>
             {g.l.note ? <small>{g.l.note}</small> : null}
           </>
         ) : (

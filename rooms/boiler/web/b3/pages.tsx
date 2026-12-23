@@ -146,7 +146,7 @@ export function SecurityDash({ sec, failing, reported, agents, legacy }: { sec: 
                 {b.planned ? <small>planned</small> : null}
               </>,
               `${ZONES[b.from].name} → ${ZONES[b.to].name}`,
-              <span className="rs">{b.crosses.length > 110 ? `${b.crosses.slice(0, 110)}…` : b.crosses}</span>,
+              <span className="rs">{cut(b.crosses, 110)}</span>,
               <span className="rs">{b.controls.split(";").length} controls</span>,
             ],
           }))}
@@ -181,7 +181,8 @@ export function SecurityDash({ sec, failing, reported, agents, legacy }: { sec: 
   );
 }
 
-const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
+/** Shortened at a whole word. */
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n + 1).replace(/[\s,;:.(]+\S*$/, "")}…` : s);
 
 /* ================================ COMPLIANCE ================================ */
 export function ComplianceDash({ legacy }: { legacy: ReactNode }) {
@@ -220,7 +221,7 @@ export function ComplianceDash({ legacy }: { legacy: ReactNode }) {
               ["Injection evals", EVALS.total ? EVALS.passing / EVALS.total : 0, PAL.mint, `${EVALS.passing} of ${EVALS.total} passing`],
             ]}
             center={`${SAIF.length + NIST_AI_RMF.length}`}
-            sub="practices mapped"
+            sub="practices"
           />
         </Pnl>
       </HeroRow>
@@ -280,7 +281,7 @@ export function GovernanceDash({ agents, legacy }: { agents: Agent[]; legacy: Re
           <HBars items={runtime.map((a) => [a.name, a.evals.reduce((s, id) => s + (EVALS.areas.find((x) => x.id === id)?.cases ?? 0), 0), a.evals.length ? PAL.mint : RED, a.evals.length ? `${a.evals.length} eval area${a.evals.length === 1 ? "" : "s"}` : "no evals yet"])} fmt={(n) => `${n} cases`} />
         </Pnl>
       </HeroRow>
-      <Pnl title="Agent map" sub="every agent, and the trust boundaries its calls cross · touch a thread" a={PAL.violet}>
+      <Pnl title="Agent map" sub="every agent, and the trust boundaries its calls cross" a={PAL.violet}>
         <ResonateGraph
           leftTitle="Agents"
           rightTitle="Trust boundaries"
@@ -371,7 +372,7 @@ export function ControlsDash({ sections, links, now }: { sections: RoomSection[]
           {!seen.length ? <p className="rs">No connection has reported a time yet.</p> : null}
         </Pnl>
       </Row3>
-      <Pnl title="Room by room" sub="each tick a pipe, coloured by its state · hover for when it last answered" a={PAL.sand}>
+      <Pnl title="Room by room" sub="each tick a pipe, coloured by its state" a={PAL.sand}>
         {sections.map((s) => (
           <div key={s.id} className="tkr">
             <span>{s.name}</span>
@@ -381,12 +382,12 @@ export function ControlsDash({ sections, links, now }: { sections: RoomSection[]
         ))}
         <Legend items={[[PAL.teal, "Flowing"], [PAL.amber, "Late or shut"], [RED, "Broken"], ["#3a3833", "Off or not connected"]]} />
       </Pnl>
-      <Pnl title="Connector graph" sub="every room and the outside services it leans on · touch a thread" a={PAL.sand}>
+      <Pnl title="Connector graph" sub="every room and the outside services it leans on" a={PAL.sand}>
         <ResonateGraph
           leftTitle="Rooms"
           rightTitle="Connections"
           left={sections.map((s) => ({ id: s.id, label: s.name, sub: `${s.pipes.length} pipes` }))}
-          right={[...new Map(pipes.map((p) => [p.name, { id: p.name, label: p.name, sub: p.what.length > 34 ? `${p.what.slice(0, 34)}…` : p.what }])).values()]}
+          right={[...new Map(pipes.map((p) => [p.name, { id: p.name, label: p.name, sub: p.what }])).values()]}
           links={sections.flatMap((s) => [...new Map(s.pipes.map((p) => [p.name, p])).values()].map((p): RLink => ({ a: s.id, b: p.name, st: STATION[p.state] ?? "off", note: p.lastOk ? `${p.why} · last ok ${ago(p.lastOk, now)}` : p.why })))}
           row={44}
           rowR={22}

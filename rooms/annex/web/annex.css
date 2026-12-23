@@ -84,6 +84,12 @@
   color: var(--an-ink);
   font: 400 15px/1.4 var(--sans);
 }
+.an-out {
+  color: rgb(255 248 232 / 0.72);
+}
+.an-out::first-letter {
+  text-transform: uppercase;
+}
 
 /* ---- the names riding what grows ---- */
 .an-names {

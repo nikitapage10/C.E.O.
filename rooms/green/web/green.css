@@ -153,6 +153,15 @@
   pointer-events: auto;
   cursor: pointer;
 }
+.desk .gd-pin::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: var(--gl, 0);
+  background: linear-gradient(180deg, rgba(232, 199, 122, 0.7), rgba(232, 199, 122, 0.15));
+}
 .desk .gd-pin b {
   font-size: 17px;
   font-weight: 400;
@@ -374,7 +383,7 @@
   z-index: 2;
   top: 20px;
   right: 20px;
-  bottom: var(--rv-bar);
+  max-height: calc(100% - 20px - var(--rv-bar));
   width: min(600px, 47vw);
   padding: 30px 32px 32px;
   overflow: auto;
@@ -383,7 +392,7 @@
   scrollbar-color: rgba(232, 199, 122, 0.3) transparent;
   border: 1px solid rgba(255, 236, 205, 0.09);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(15, 15, 18, 0.95), rgba(8, 9, 12, 0.95));
+  background: linear-gradient(180deg, rgba(15, 15, 18, 0.985), rgba(8, 9, 12, 0.985));
   box-shadow: 0 40px 90px -40px #000;
   animation: gd-sheet 0.6s var(--fl-ease) backwards;
 }
@@ -754,6 +763,15 @@
   line-height: 1.4;
   color: var(--gd-soft);
 }
+.desk .gd-bid-drop {
+  margin-top: 4px !important;
+  font-size: 14px;
+  color: var(--gd-mute);
+}
+.desk .gd-bid-drop b {
+  font-weight: 400;
+  color: var(--gd-ink);
+}
 .desk .gd-bid-bar {
   position: relative;
   display: block;
@@ -778,6 +796,7 @@
   background: var(--gd-gold);
 }
 .desk .gd-bid-n {
+  white-space: nowrap;
   display: grid;
   justify-items: end;
   text-align: right;
@@ -876,17 +895,21 @@
   font-size: 15px;
 }
 .desk .gd-table th {
-  padding: 0 0 8px;
+  padding: 0 0 8px 12px;
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 400;
   text-align: right;
   color: var(--gd-mute);
 }
+.desk .gd-table :is(th, td):nth-child(-n + 2) {
+  padding-left: 0;
+}
 .desk .gd-table th:nth-child(2) {
   text-align: left;
 }
 .desk .gd-table td {
-  padding: 8px 0;
+  padding: 8px 0 8px 12px;
   border-top: 1px solid var(--gd-line);
   text-align: right;
 }
@@ -985,6 +1008,39 @@
   font-size: 15px;
   line-height: 1.5;
 }
+.desk .gd-from {
+  margin-top: 28px;
+  border-top: 1px solid var(--gd-line);
+}
+.desk .gd-from summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 52px;
+  font-size: 15px;
+  color: var(--gd-soft);
+  cursor: pointer;
+  list-style: none;
+}
+.desk .gd-from summary::-webkit-details-marker {
+  display: none;
+}
+.desk .gd-from summary i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ccf8a;
+}
+.desk .gd-from summary[data-state="failed"] i {
+  background: var(--gd-warn);
+}
+.desk .gd-from summary span {
+  margin-left: auto;
+  color: var(--gd-gold);
+}
+.desk .gd-from[open] summary span {
+  visibility: hidden;
+}
 .desk .gd-src {
   display: grid;
   gap: 7px;
@@ -1063,8 +1119,12 @@
   .desk .gd-win {
     margin: 8px 0;
   }
+  .desk .gd-table .gd-badge {
+    display: none;
+  }
   .desk .gd-sheet {
     position: relative;
+    max-height: none;
     inset: auto;
     width: auto;
     margin-top: 0;
@@ -1072,7 +1132,8 @@
     overflow: visible;
     border: 0;
     border-radius: 0;
-    background: none;
+    /* The backing scrolls with the rows, so the stadium never shows through them. */
+    background: linear-gradient(180deg, transparent, rgba(7, 8, 11, 0.9) 130px, #07080b 210px);
     box-shadow: none;
     animation-name: gd-in;
   }
@@ -1095,7 +1156,7 @@
     padding-left: 0;
   }
   .desk .gd-bid {
-    grid-template-columns: auto minmax(0, 1fr) 70px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 12px;
   }
   .desk .gd-pf {

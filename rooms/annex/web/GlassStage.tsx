@@ -3,7 +3,7 @@ import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
 import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
 import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
-import type { GlassFocus, GlassHit, GlassView, Glasshouse as Scene } from "./glasshouse.ts";
+import type { GlassFocus, GlassHit, GlassView, Glasshouse as Scene, Weather } from "./glasshouse.ts";
 
 /**
  * The Annex's stage (#1375): the inside of the Glasshouse in 3D (glasshouse.ts, lazy loaded with three.js), a name
@@ -33,6 +33,8 @@ export interface StageProps {
   /** A pane lies over the house: it holds still under it. */
   paused: boolean;
   names: StageName[];
+  /** The weather outside, or null for none known. */
+  weather: Weather | null;
   /** The words for what the pointer is over; null for nothing to say. */
   tip: (hit: GlassHit) => Tip | null;
   onPick: (hit: GlassHit) => void;
@@ -44,7 +46,33 @@ const hourNow = () => {
   return d.getHours() + d.getMinutes() / 60;
 };
 
-export function GlassStage({ view, focus, paused, names, tip, onPick, children }: StageProps) {
+/** How far the clock may run on, hours, before the light in the house is wrong. */
+const DRIFT = 1;
+
+/** The stage at the hour it is: left open for a while, it is made again in the new light the next time it is looked at,
+ *  but never under a card or a pane somebody is using. */
+export function GlassStage(props: StageProps) {
+  const [made, setMade] = useState(0);
+  const at = useRef(Date.now());
+  const busy = useRef(false);
+  busy.current = props.paused || !!props.focus;
+  useEffect(() => {
+    const look = () => {
+      if (busy.current || document.visibilityState !== "visible" || Date.now() - at.current < DRIFT * 3_600_000) return;
+      at.current = Date.now();
+      setMade((n) => n + 1);
+    };
+    const timer = window.setInterval(look, 5 * 60_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, []);
+  return <Stage key={made} {...props} />;
+}
+
+function Stage({ view, focus, paused, names, weather, tip, onPick, children }: StageProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Scene | null>(null);
@@ -140,6 +168,8 @@ export function GlassStage({ view, focus, paused, names, tip, onPick, children }
     if (gl === "on") scene.current?.focus(live.current.focus);
     setOver(null);
   }, [where, gl]);
+  const sky = JSON.stringify(weather);
+  useEffect(() => scene.current?.weather(sky === "null" ? null : (JSON.parse(sky) as Weather)), [sky, gl]);
   useEffect(() => scene.current?.pause(paused), [paused, gl]);
 
   return (

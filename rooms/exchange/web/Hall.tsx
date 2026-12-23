@@ -18,7 +18,7 @@ const PHONE_Q = "(max-width: 760px)";
 export const isPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE_Q).matches;
 /** Room over the columns for their tags, and under them for the bar and their reflections. */
 const TAGS = 112;
-const PHONE_TAGS = 100;
+const PHONE_TAGS = 114;
 /** On a phone's open view only the figures ride the columns: the open market is named right under them. */
 const PHONE_FIGURES = 46;
 

@@ -1,0 +1,43 @@
+// Turns the poses into motion. Each pose is worked out a little before and after the moment on screen and joined with
+// a smooth curve, so nothing starts, stops or changes direction with a snap. The trunk leads, the head and free hands follow.
+import { pose, mv, dot, sub, add, mul, mix, clamp, len, nor, cross } from './rig.js';
+import { idle, live, beat, blend, turnTo } from './life.js';
+export const STAND = { id: 'stand', hide: true };
+const ease = x => x * x * x * (x * (6 * x - 15) + 10), span = m => m.beat.reduce((a, b) => a + b, 0);
+export function phase(m, t) { if (m.cycle) return { p: t / m.cycle % 1, s: 'L', n: Math.floor(t / m.cycle), br: Math.sin(t * 2) }; if (m.hold) return { p: ease(clamp(t / 1.6)), s: 'L', n: 0, br: Math.sin(t * 1.5) }; const { p, n } = beat(m, t); return { p, s: m.alt && n % 2 ? 'R' : 'L', n, br: 0 }; }
+// weighted sum of whole poses: numbers and vectors are mixed, names are kept
+const KS = ['L', 'R'];
+const sum = (L, w) => { let k0 = -1; for (let i = 0; i < L.length; i++) if (L[i] != null && (k0 < 0 || w[i] > w[k0])) k0 = i; const a = L[k0]; if (typeof a === 'number') { let s = 0, t = 0; for (let i = 0; i < L.length; i++) if (typeof L[i] === 'number') { s += L[i] * w[i]; t += w[i]; } return s / t; }
+  if (Array.isArray(a)) { const M = L.map(x => Array.isArray(x) && x.length === a.length ? x : null); return a.map((_, j) => sum(M.map(x => x && x[j]), w)); }
+  if (a && typeof a === 'object') { const o = {}; for (const k in a) if (typeof a[k] !== 'function') o[k] = sum(L.map(x => x && x[k]), w); return o; } return a; };
+const square = M => { const x = nor([M[0], M[3], M[6]]), y0 = [M[1], M[4], M[7]], y = nor(add(y0, x, -(x[0] * y0[0] + x[1] * y0[1] + x[2] * y0[2]))), z = cross(x, y); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
+const STEP = m => m === STAND ? .045 : m.snap || .05;
+// does he end one side where the other side starts? Then he runs straight on. If not, he steps across
+const joins = (bd, m, e) => { if (!m.alt) return false; const c = bd.joins ||= new Map(); if (!c.has(m)) { const T = span(m), P = [0, 1].map(n => { const q = make(bd, m, n ? T : T - .0005, 0, n, false, true); return pose(bd, q).P; }); c.set(m, Object.keys(P[0]).every(k => len(sub(P[0][k], P[1][k])) < .07)); } return c.get(m); };
+const make = (bd, m, t, e, n, flip, free) => { if (m === STAND) return idle(bd, t + 1, false); const T = m.cycle || m.hold ? 0 : span(m); if (!m.cycle && !m.hold) t = clamp(t, m.alt && !free ? n * T : 0, m.alt && !free ? (n + 1) * T - .0005 : 1e9); t = Math.max(0, t); const ph = phase(m, t), s = flip ? (ph.s === 'L' ? 'R' : 'L') : ph.s, q = m.pose(bd, ph.p, e, s, ph.br); if (q.after) for (let i = 0; i < 2; i++) q.after(pose(bd, q)); return q; };
+function curve(f, m, t, e, n, flip) { const h = STEP(m), u = t / h, i = Math.floor(u), x = u - i, w = [(1 - x) ** 3 / 6, (3 * x * x * x - 6 * x * x + 4) / 6, (-3 * x * x * x + 3 * x * x + 3 * x + 1) / 6, x * x * x / 6]; const on = joins(f.bd, m, e); if (!m.alt || on) n = 0; let c = f.bank; if (!c || c.m !== m || c.e !== e || c.flip !== flip) c = f.bank = { m, e, flip, q: new Map() }; else if (c.q.size > 60) c.q.clear();
+  const L = w.map((_, k) => { const at = i - 1 + k, key = at * 4096 + n % 4096; let q = c.q.get(key); if (!q) c.q.set(key, q = make(f.bd, m, at * h, e, n, flip, on)); return q; }), form = k => new Set(L.map(q => { const a = q[k]; return !a ? 0 : (a.hand || a.ankle ? 1 : a.toeAt ? 2 : 3) + (a.palm ? 4 : 0) + (a.fing ? 8 : 0) + (a.curls ? 16 : 0) + (a.toeFlat ? 32 : 0); })).size > 1;
+  let M = L; for (const k of ['armL', 'armR', 'legL', 'legR']) if (form(k)) M = M.map((q, i) => ({ ...q, [k]: (L[i].ik ||= placed(f.bd, L[i], pose(f.bd, L[i])))[k] })); // reaching one way in one instant and another way in the next: compare where the hand ends up
+  const q = sum(M, w); delete q.ik; if (q.B) q.B = square(q.B); return q; }
+// the same pose written as where the hips, hands and feet are, so a planted hand or foot stays put while he changes to the next one
+const sm = x => { x = clamp(x); return x * x * (3 - 2 * x); }, bow = (S, M, E) => { const ax = nor(sub(E, S)), d = sub(M, S), o = sub(d, mul(ax, dot(d, ax))); return len(o) > .004 ? nor(o) : null; };
+function placed(bd, q, o) { const r = { B: q.B, pel: o.P.root, spine: q.spine || [0, 0, 0], spineW: q.spineW, neck: q.neck || 0, head: q.head || 0, turn: q.turn || 0 }; for (const s of KS) { const m = bd.limb[s], a = q['arm' + s] || {}, l = q['leg' + s] || {}, P = n => o.P[n + '.' + s], cu = a.curl ?? 14, H = o.R['wrist.' + s], F = o.R['foot.' + s];
+    r['arm' + s] = { hand: P('wrist'), pole: bow(P('upperarm01'), P('lowerarm01'), P('wrist')) || nor(a.pole), fing: mv(H, m.hd), palm: mv(H, m.pn), curls: a.curls || [cu, cu, cu, cu, cu], scap: a.scap ?? 1, shrug: a.shrug || 0, reach: a.reach || 0, free: a.free || 0 };
+    r['leg' + s] = { ankle: P('foot'), pole: bow(P('upperleg01'), P('lowerleg01'), P('foot')) || nor(l.pole), foot: [mv(F, m.fd), mv(F, [0, 0, 1])], toe: l.toeFlat ? 0 : l.toe || 0 }; } return r; }
+// changing over: weight goes across first, one foot steps and then the other, the hands arrive last
+function change(bd, a, b, u) { const k = sm(u), q = { B: turnTo(a.B, b.B, k), pel: mix(a.pel, b.pel, k), spine: mix(a.spine, b.spine, sm(u * 1.1 - .05)), spineW: b.spineW, neck: mix(a.neck, b.neck, sm(u * 1.2 - .1)), head: mix(a.head, b.head, sm(u * 1.2 - .1)), turn: mix(a.turn, b.turn, sm(u * 1.25)) };
+  KS.forEach((s, i) => { const x = a['arm' + s], y = b['arm' + s], h = sm(u * 1.15 - .1), v = {}; for (const n in y) v[n] = mix(x[n], y[n], h); for (const n of ['pole', 'fing', 'palm']) v[n] = nor(v[n]); q['arm' + s] = v;
+    const f = a['leg' + s], g = b['leg' + s], far = len(sub(f.ankle, g.ankle)), low = f.ankle[2] < bd.ah + .05 && g.ankle[2] < bd.ah + .05, z = far > .03 && low ? sm((u - i * .36) / .62) : k; q['leg' + s] = { ankle: mix(f.ankle, g.ankle, z), pole: nor(mix(f.pole, g.pole, k)), foot: [nor(mix(f.foot[0], g.foot[0], z)), nor(mix(f.foot[1], g.foot[1], z))], toe: mix(f.toe, g.toe, z) }; if (low) q['leg' + s].ankle[2] += Math.sin(Math.PI * z) * Math.min(.07, far * .5); }); return q; }
+// hands that hang free have weight: they swing on after the body stops and catch up when it goes
+function swing(f, q, dt) { const st = f.hang ||= {}; for (const k of ['L', 'R']) { const a = q['arm' + k], w = a?.free ?? 0; if (!a?.hand) { st[k] = null; continue; } const s = st[k] ||= { p: [...a.hand], v: [0, 0, 0], w: 0 }; { const o = sub(s.p, a.hand), l = len(o); if (l > .24) s.p = add(a.hand, o, .24 / l); } let left = dt; while (left > 1e-5) { const d = Math.min(left, .008); for (let i = 0; i < 3; i++) { s.v[i] += ((a.hand[i] - s.p[i]) * 95 - s.v[i] * 9.5) * d; s.p[i] += s.v[i] * d; } left -= d; } a.hand = mix(a.hand, s.p, w); } }
+export function solve(f, m, ph, e, dt, o1 = {}) {
+  f.life ||= {}; if (o1.clock != null) f.clock = o1.clock; const T = f.clock = (f.clock || 0) + dt, still = o1.still; let q, t = o1.t ?? 0;
+  if (still) { q = m === STAND ? idle(f.bd, T + 1, true) : m.pose(f.bd, ph.p, e, ph.s, ph.br); let o = pose(f.bd, q); if (q.after) for (let i = 0; i < 2; i++) { q.after(o); o = pose(f.bd, q); } f.from = f.bank = f.hang = null; f.was = m; f.now = o; f.q = q; return o; }
+  q = curve(f, m, m === STAND ? T : t, e, ph.n || 0, o1.flip); if (m === STAND) { if (!q.armL.hand) { const w = placed(f.bd, q, pose(f.bd, q)); for (const k of KS) q['arm' + k] = { ...w['arm' + k], free: .7 }; } if (dt) swing(f, q, dt); } else { f.hang = null; q = live(q, f.bd, m, ph, T, e, f.life, dt); }
+  let o = pose(f.bd, q); if (m === STAND && dt) { // an elbow swings round to its new side. It never flips there
+    const el = f.elbow ||= {}, g = 1 - Math.exp(-dt * 13); for (const k of KS) { const w = bow(o.P['upperarm01.' + k], o.P['lowerarm01.' + k], o.P['wrist.' + k]) || el[k]; if (!w) continue; el[k] = el[k] ? nor(add(mix(el[k], w, g), [0, .01, 0])) : w; q['arm' + k] = { ...q['arm' + k], pole: el[k] }; } o = pose(f.bd, q); } else f.elbow = null;
+  if (!dt) { f.from = null; f.was = m; f.n = ph.n; f.now = o; f.q = q; f.qn = q; return o; }
+  if ((f.was !== m || m.alt && f.n !== ph.n && !joins(f.bd, m)) && f.now) { const same = f.was === m; f.from = f.now; f.qa = placed(f.bd, f.qn || f.q, f.now); f.mixT = 0; f.span = same ? .42 : .8; f.up = same || mv(f.qa.B, [0, 0, 1])[2] > .3 && mv(q.B, [0, 0, 1])[2] > .3 && !m.lie; } f.was = m; f.n = ph.n; f.qn = q;
+  if (f.from) { f.mixT += dt / f.span; if (f.mixT >= 1) f.from = null; else if (f.up) { f.qn = change(f.bd, f.qa, placed(f.bd, q, o), f.mixT); o = pose(f.bd, f.qn); } else o = blend(f.bd, f.from, o, f.mixT); }
+  f.now = o; f.q = q; return o;
+}

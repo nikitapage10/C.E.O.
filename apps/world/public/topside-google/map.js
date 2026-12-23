@@ -167,8 +167,20 @@ const GROUND = 1590;
     async ride(id) {
       const r = known[id];
       if (!r) return M.fly(place(id), { near: 1 });
-      const q = r.path,
-        L = [0];
+      // Google's path has hard corners; two rounds of cutting them make the camera turn, not snap
+      let q = r.path;
+      for (let n = 0; n < 2; n++)
+        q = [
+          q[0],
+          ...q.slice(1).flatMap((b, i) => {
+            const a = q[i],
+              d = Math.min(0.25, 45 / (Math.hypot((b.lng - a.lng) * 85600, (b.lat - a.lat) * 110950) || 1)),
+              on = (k) => ({ lat: a.lat + (b.lat - a.lat) * k, lng: a.lng + (b.lng - a.lng) * k });
+            return [on(d), on(1 - d)];
+          }),
+          q[q.length - 1],
+        ];
+      const L = [0];
       for (let i = 1; i < q.length; i++) L.push(L[i - 1] + Math.hypot((q[i].lng - q[i - 1].lng) * 85600, (q[i].lat - q[i - 1].lat) * 110950));
       const tot = L[L.length - 1],
         at = (d) => {
@@ -179,21 +191,24 @@ const GROUND = 1590;
         },
         way = (a, b) => (Math.atan2((b.lng - a.lng) * 85600, (b.lat - a.lat) * 110950) * 180) / Math.PI;
       let bear = way(at(0), at(Math.min(200, tot)));
-      const cam = (d) => ({ center: shift({ ...at(d), altitude: GROUND + 12 }, 520, bear), range: 520, tilt: 56, heading: (bear + 360) % 360 });
+      const cam = (d) => ({ center: shift({ ...at(d), altitude: GROUND + 12 }, 760, bear), range: 760, tilt: 56, heading: (bear + 360) % 360 });
       await go(cam(0), 1700);
       const mine = going,
-        secs = Math.min(28, Math.max(10, tot / 120));
+        secs = Math.min(32, Math.max(12, tot / 105));
       let t = 0,
         last = 0;
       const step = (n) => {
         if (going !== mine) return;
-        const dt = last ? Math.min(0.05, (n - last) / 1000) : 0;
+        const dt = last ? Math.min(0.12, (n - last) / 1000) : 0;
         last = n;
         t += dt / secs;
-        const e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2,
-          d = Math.min(1, e) * tot,
-          want = way(at(Math.max(0, d - 50)), at(Math.min(tot, d + 160)));
-        bear += (((want - bear + 540) % 360) - 180) * Math.min(1, dt * 1.6);
+        // ease in and out over the first and last sixth, one steady speed between
+        const w = 1 / 6,
+          x = Math.min(1, t),
+          e = (x < w ? (x * x) / (2 * w) : x > 1 - w ? 1 - w - (1 - x) ** 2 / (2 * w) : x - w / 2) / (1 - w),
+          d = e * tot,
+          want = way(at(Math.max(0, d - 90)), at(Math.min(tot, d + 230)));
+        bear += (((want - bear + 540) % 360) - 180) * Math.min(1, dt * 1.3);
         // the pitch and distance were set by the flight here; Google stops loading its city when told the same thing every frame
         const c = cam(d);
         map.center = c.center;
@@ -288,9 +303,11 @@ const GROUND = 1590;
     if (b.id === "tin" || b.id === "tout")
       go({ center: map.center, range: map.range * (b.id === "tin" ? 0.6 : 1.6), tilt: map.tilt, heading: map.heading }, 500);
   };
+  // the quests can be read while the city is still loading behind them
   startUI(M);
   window.TOPSIDE = { map, M };
   $("#wait").textContent = "Google is drawing the city";
+  $("#wait").classList.add("under");
   if (!calm) setTimeout(() => !going && M.all(), 1500);
   await drawn;
   $("#wait").classList.add("go");

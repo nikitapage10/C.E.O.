@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -198,7 +199,7 @@ describe("his side", () => {
     expect(await w.get()).toMatchObject({ keep: { prog: "strength" }, guests: [], live: null });
     expect(JSON.parse(w.blob.files.get(KEEP_PATH) as string)).toEqual({ prog: "strength" });
     expect((await w.post({ action: "save", patch: { "../x": 1 } })).status).toBe(400);
-    expect((await w.post({ action: "save", patch: { asks: "x".repeat(60_000) } })).status).toBe(413);
+    expect((await w.post({ action: "save", patch: { asks: "x".repeat(80_000) } })).status).toBe(413);
     expect((await w.post({ action: "guest-add", name: "<b>" })).status).toBe(400);
   });
 
@@ -224,5 +225,12 @@ describe("his side", () => {
     expect(await (await put({ seed: { trainer: { name: "Kim", days: { 1: "8:00" } } } })).json()).toEqual({ ok: true, set: 0 });
     expect(await w.get()).toMatchObject({ keep: { trainer }, guests: [{ name: "Sam" }] });
     expect(readTrainer({ name: "Robin", days: { 9: "9:00" } })).toBeNull();
+  });
+});
+
+describe("the page's own programs (#1382)", () => {
+  const src = (f: string) => readFileSync(new URL(`../../apps/world/public/train/${f}`, import.meta.url), "utf8");
+  it("never puts him on a bike", () => {
+    for (const f of ["programs.js", "gym.js", "cardio.js", "skippy.js", "more.js", "added.js"]) expect(src(f).replace(/^\s*\/\/.*$/gm, "")).not.toMatch(/['"`]bike|: *\[?'bike|spin bike/i);
   });
 });

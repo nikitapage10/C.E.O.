@@ -12,7 +12,7 @@ export const SECTIONS: RoomSection[] = [
   { id: "kitchen", label: "Kitchen", path: "/haven/kitchen", hint: "Meal prep, the shopping list and DoorDash" },
   { id: "hall", label: "Hall", path: "/haven/hall", hint: "The vacuum and the hall" },
   { id: "pets", label: "Pets", path: "/haven/pets", hint: "The feeder and the litter box" },
-  { id: "gym", label: "Gym", path: "/haven/gym", hint: "This week's sessions" },
+  { id: "gym", label: "Gym", path: "/haven/gym", hint: "Monkey Bars: programs, workouts and Bongo" },
   { id: "closet", label: "Closet", path: "/haven/closet", hint: "Your clothes, outfits for the weather, packing and gaps" },
   { id: "plants", label: "Plants", path: "/haven/plants", hint: "The plant cabinet and the office plants, and when they want water" },
   { id: "packages", label: "Packages", path: "/haven/packages", hint: "What waits in the building's package lockers, and its pickup codes" },

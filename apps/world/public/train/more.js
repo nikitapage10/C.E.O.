@@ -3,6 +3,7 @@ import { D, add, sub, mul, mix, clamp, cols, mm, rot, mv, angle, len, nor, dot }
 import { X, Y, Z, n, I, S, J, mid, knee, elbow, deg, lineOf, hipAng, SUPINE, PRONE, KS, sg, dirXZ, hipZ, setHip, shRel, GH, GP, RAD, lift, feet, stand, hang, squat, plank, flatHand, onBell, after, both } from './lib.js';
 import { moves as first } from './moves.js';
 import { machines } from './machines.js';
+import { added } from './added.js';
 const LIB = 'https://www.acefitness.org/resources/everyone/exercise-library/', STAND = [-28, 5, 4.5, [0, .02, .92]], FLOOR = [-14, 9, 3, [-.62, 0, .36]], by = id => first.find(m => m.id === id);
 // sideways arm: a degrees up from hanging. Palm turns to face the floor as it rises.
 const side = (sd, a, fwd, bend, ex = {}) => { const s = Math.sin(a * D), c = Math.cos(a * D); return { dir: nor([sd * s, -fwd, -c]), pole: [0, 1, .12], bend, palm: nor([-sd * c, 0, -s]), curl: 66, scap: .35, ...ex }; };
@@ -159,6 +160,6 @@ export const moves = [...first,
   cues: ['Hands shoulder width, body in one line.', 'Lower until your chest is just off the floor.', 'Push the floor away. Hips move with your shoulders.'], wrong: 'Hips sag', fix: 'Squeeze your glutes, or drop to your knees.', work: { pec: 1, triceps: .85, delt: .7, serratus: .5, rectus: .55, quad: .3 }, stress: ['erector'],
   pose(b, p, e) { const m = b.limb.L, y = b.r('upperarm01.L')[0], hz = b.v(.07, .12, .055), hi = hz + (m.au + m.al) * .985, lo = b.v(.185, .33, .20), sh = mix(hi, lo, p), ha = m.fl * .93 + b.v(.03, .03, .08), L = len(sub(mul(add(b.r('upperarm01.L'), b.r('upperarm01.R')), .5), mul(add(b.r('foot.L'), b.r('foot.R')), .5))), q = plank(b, sh, { drop: 15 * e * (.4 + .6 * p) }), x0 = Math.sqrt(L * L - (hi - ha) ** 2), x1 = Math.sqrt(L * L - (sh - ha) ** 2); q.pin.at[0] = x1 - x0; for (const k of KS) { q['leg' + k].ankle[0] += x1 - x0; q['arm' + k] = { ...flatHand(b, 0, y * b.v(1.14, 1.06, 1.14), sg(k)), pole: nor([-1, sg(k) * .85, .2]) }; } return q; },
   tags: (o, s, e) => [['Body line', deg(lineOf(o)), add(mid(o, 'upperleg01'), Z, .1), 0, 1], ['Elbow', deg(elbow(o, 'R')), J(o, 'lowerarm01.R'), 1, 1]] },
-...machines,
+...machines, ...added,
 ];
 function p90(o, s) { const a = angle(add(J(o, 'upperarm01.' + s), Z, -1), J(o, 'upperarm01.' + s), J(o, 'wrist.' + s)); return a > 80 ? 'shoulder height' : deg(a); }

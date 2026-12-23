@@ -5,10 +5,10 @@ import { X, Y, Z, n, I, S, J, mid, knee, elbow, deg, SUPINE, PRONE, KS, sg, hipZ
 import { moves as first } from './moves.js';
 const LIB = 'https://www.acefitness.org/resources/everyone/exercise-library/', UWO = 'https://www.uwo.ca/campusrec/orientation/equipment_guides/', by = id => first.find(m => m.id === id);
 const FR = 'frame', PD = 'pad', ST = 'steel', IR = 'iron', BR = 'brass', arms = b => b.limb.L.au + b.limb.L.al;
-const grip = (b, o, k) => { const l = b.limb[k], R = o.R['wrist.' + k]; return add(o.P['wrist.' + k], mv(R, add(mul(l.hd, GH(b)), l.pn, GP(b)))); };
-const wristFor = (b, at, fing, palm) => add(add(at, nor(fing), -GH(b)), nor(palm), -GP(b));
+export const grip = (b, o, k) => { const l = b.limb[k], R = o.R['wrist.' + k]; return add(o.P['wrist.' + k], mv(R, add(mul(l.hd, GH(b)), l.pn, GP(b)))); };
+export const wristFor = (b, at, fing, palm) => add(add(at, nor(fing), -GH(b)), nor(palm), -GP(b));
 // a stack of plates in its own frame. Part of it rises with the pull
-const stack = (x, y, h, up, turn = 0) => [['s', [x, y, 0], turn, h, up]];
+export const stack = (x, y, h, up, turn = 0) => [['s', [x, y, 0], turn, h, up]];
 // a seat of the right height, with or without a back rest. Hips sit at y = 0
 const chair = (b, lean, { back = true, rise = 0, w = b.v(.20, .30, .18), chest = 0 } = {}) => { const m = b.limb.L, z = b.ah + m.ll * b.v(.98, .98, 1.0) + rise, q = { B: rot(X, lean), spine: [0, 0, 0] }, hx = b.r('upperleg01.L')[0], dy = -Math.sqrt(m.lu ** 2 - (w - hx) ** 2); for (const k of KS) q['leg' + k] = { ankle: [sg(k) * w, dy, b.ah], pole: [sg(k) * .25, -1, .6], foot: [[sg(k) * .16, -1, 0], Z] }; setHip(b, q, 0, z); q.z = z; q.top = z - lift(b, 'seated-press', 0); q.prop = { bench: q.top, x: 0, y: -.10, seat: true, ...(back ? { back: lift(b, 'seat-back', 0) || .16 } : { short: true }) }; return q; };
 const SEAT = [-34, 6, 4.5, [0, -.15, .86]], BACKV = [146, 7, 4.5, [0, -.1, 1.0]];
@@ -24,7 +24,7 @@ const sweep = (sd, t, e) => { const a = mix(-4 - 16 * e, 80, t) * D, d = [sd * M
 const deck = (b, q, o, rear) => { const y = rear ? -.62 : .34, h = b.v(1.75, 2.0, 1.55); q.draw = [...stack(0, y + (rear ? -.22 : .22), h, 0), ['t', [0, y, .02], [0, y, h], .036, FR], ['t', [-.17, y, h], [.17, y, h], .03, FR]]; for (const k of KS) { const g = grip(b, o, k), A = o.P['upperarm01.' + k], pv = [A[0], A[1], h - .02]; q.draw.push(['t', [sg(k) * .17, y, h], pv, .026, FR], ['t', pv, [g[0], g[1], h - .02], .022, FR], ['t', [g[0], g[1], h - .02], add(g, Z, -.11), .015, ST], ['d', pv, Z, .04, .07, BR]); } };
 const near = (b, A, h) => { const v = sub(h, A), l = len(v), L = arms(b) * .96; return l > L ? add(A, v, L / l) : h; }; // a handle within reach
 // a bar at the end of a cable that runs up to a pulley
-const cableTo = (bar, top, r = .045) => [['t', bar, top, .0045, ST], ['d', add(top, Z, r * .4), X, r, .022, BR]];
+export const cableTo = (bar, top, r = .045) => [['t', bar, top, .0045, ST], ['d', add(top, Z, r * .4), X, r, .022, BR]];
 
 export const machines = [
 { id: 'lat-pulldown', name: 'Lat pulldown', kit: 'Lat pulldown machine', need: ['pulldown'], kind: 'Strength', reps: 10, unit: 'reps', beat: [1.3, .4, 1.8, .3], view: [142, 4, 4.5, [0, -.25, 1.05]], fit: [1.9, 2.5], src: 'ACE', url: LIB + '158/seated-lat-pulldown/',

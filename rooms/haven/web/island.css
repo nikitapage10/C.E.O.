@@ -40,6 +40,32 @@
 .isl[data-gl="on"] .isl-gl {
   opacity: 1;
 }
+/* How far a piece has been moved, riding over it. */
+.isl-far {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgb(9 11 16 / 0.86);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.isl-far.is-roll {
+  padding: 2px 12px;
+  background: #eef2f9;
+  color: #0a0c11;
+  font-size: 24px;
+}
+.isl-far[data-on="1"] {
+  opacity: 1;
+}
 .isl-head {
   position: absolute;
   inset: 0 0 auto;
@@ -94,18 +120,18 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
-/* Clear of the microphone in the corner. */
 @media (max-width: 640px) {
   .isl-does {
-    justify-content: flex-start;
-    padding: 0 76px 0 14px;
+    gap: 6px;
+    padding: 0 10px;
   }
   .isl-does button {
-    padding: 0 13px;
+    padding: 0 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .isl-gl {
+  .isl-gl,
+  .isl-far {
     transition: none;
   }
 }

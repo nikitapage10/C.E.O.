@@ -4,7 +4,7 @@ import { readPlan } from "../../../api/_haven/planShape.ts";
 import type { HavenPlan, PlanItem } from "./data.ts";
 import { BALCONY_DOOR, biggerGuestBath, flushWall, furnish, LITTER_WALL, mainRect, oneDoorByLitter, openSeams, PUSH_BACK, WALKWAY, withOpenings } from "./furnish.ts";
 import { frontDoor, wallsOf } from "./house.ts";
-import { KIND_STYLE, RISE } from "./style.ts";
+import { HOMEPOD, KIND_STYLE, ON_TOP, RISE, TV } from "./style.ts";
 
 /** The main rooms dressed by rule (#747), on the made-up plan: nothing here is anyone's real home. */
 const base = readPlan(FAKE_PLAN)!;
@@ -16,7 +16,7 @@ const inRoom = (id: string) => (i: PlanItem) => {
   const [x, y] = mid(i);
   return room(id).parts.some(([px, py, w, h]) => x >= px && x <= px + w && y >= py && y <= py + h);
 };
-const solid = (i: PlanItem) => KIND_STYLE[i.k].height > 2 && KIND_STYLE[i.k].lift < 20;
+const solid = (i: PlanItem) => KIND_STYLE[i.k].height > 2 && KIND_STYLE[i.k].lift < 20 && !ON_TOP.has(i.k);
 const overlap = (a: PlanItem, b: PlanItem) => {
   const p = boxOf(a), q = boxOf(b);
   return p[0] < q[2] - 1 && p[2] > q[0] + 1 && p[1] < q[3] - 1 && p[3] > q[1] + 1;
@@ -52,10 +52,23 @@ describe("dressing the rooms (#747, #764)", () => {
     expect([named.x, named.y, named.w, named.h]).toEqual([fresh.x, fresh.y, fresh.w, fresh.h]);
   });
 
+  it("stands a 65 in TV at its real size on the media console, a HomePod each side of it (2026-12-23)", () => {
+    const list = furnish(base).items.filter(inRoom("living"));
+    const tv = list.find((i) => i.k === "tv")!, con = boxOf(list.find((i) => i.k === "console")!), pods = list.filter((i) => i.k === "homepod");
+    expect(Math.max(tv.w, tv.h) / RISE).toBeCloseTo(TV.wide, 0);
+    expect(pods.map((p) => Math.round((p.w / RISE) * 10) / 10)).toEqual([HOMEPOD.wide, HOMEPOD.wide].map((v) => Math.round((Math.round(v * RISE) / RISE) * 10) / 10));
+    for (const i of [tv, ...pods]) {
+      const b = boxOf(i);
+      expect(b[0] >= con[0] - 1 && b[1] >= con[1] - 1 && b[2] <= con[2] + 1 && b[3] <= con[3] + 1, i.k).toBe(true);
+    }
+    for (const p of pods) expect(overlap(p, tv)).toBe(false);
+    expect(KIND_STYLE.tv.lift).toBe(KIND_STYLE.console.height);
+  });
+
   it("without a Gym, hangs the living room's TV on the wall the plan names, over its console, the sectional facing it", () => {
     const list = furnish({ ...base, rooms: base.rooms.filter((r) => r.id !== "gym") }).items.filter(inRoom("living"));
     const tv = list.find((i) => i.k === "tv")!;
-    expect(tv.x).toBe(600);
+    expect(tv.x).toBe(608);
     expect(list.find((i) => i.k === "console")!.x).toBeLessThan(650);
     expect(list.filter((i) => i.k === "sofa")).toHaveLength(2);
     for (const k of ["lrug", "ctable", "lamp", "minifridge"] as const) expect(list.some((i) => i.k === k)).toBe(true);

@@ -9,9 +9,11 @@ import { capture, havenGet, havenPost, type HavenDeps } from "./route.ts";
 import {
   DEFAULT_GYM_PLAN,
   GYM_PATH,
+  KEEP_PATH,
   doseOf,
   editGymPlan,
   gymCounts,
+  gymForBars,
   gymView,
   logGymSession,
   pickSession,
@@ -124,6 +126,28 @@ describe("the gym's week and log (#660)", () => {
     expect(await unlogGymSession(blob, "nope!", NOW)).toBe(false);
     expect(await gymCounts(blob, NOW)).toEqual({ perWeek: 2, doneThisWeek: 0 });
     expect(await logGymSession(blob, "f", "desk", NOW)).toEqual({ ok: false, error: "not-found" });
+  });
+});
+
+describe("Monkey Bars is the Gym (#1382)", () => {
+  const keep = { brief: { n: "Muscle", w: 3, min: 40, days: ["2026-11-06", "soon"] }, days: { "2026-11-02": { n: "Muscle", min: 41 }, "2026-10-28": { n: "Core", min: 15 }, junk: {} } };
+
+  it("counts its workouts with the ones told to Skippy, and only the counts are public", async () => {
+    const blob = memoryBlob();
+    await blob.put(KEEP_PATH, JSON.stringify(keep), { contentType: "application/json" });
+    await logGymSession(blob, "a", "phone", NOW - DAY);
+    const view = await gymView(blob, NOW);
+    expect(view.bars).toEqual({ brief: { n: "Muscle", w: 3, min: 40, days: ["2026-11-06"] }, done: ["2026-11-02"] });
+    expect(view.weeks.slice(-2)).toEqual([1, 2]);
+    expect(await gymCounts(blob, NOW)).toEqual({ perWeek: 3, doneThisWeek: 2 });
+  });
+
+  it("hands the old plan and log over to the app", async () => {
+    const blob = memoryBlob();
+    await logGymSession(blob, "a", "desk", NOW - DAY);
+    const old = await gymForBars(blob);
+    expect(old.plan).toEqual(DEFAULT_GYM_PLAN);
+    expect(old.log).toEqual([{ d: "2026-11-03", n: "Core day A" }]);
   });
 });
 

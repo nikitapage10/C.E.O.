@@ -95,8 +95,13 @@ export function navigate(route: Route, search = "") {
   navigateTo(PATHS[route] + search);
 }
 
+/** The Gym is its own page, Monkey Bars (/train, public/train/), so its address in the Haven opens that instead (#1382). */
+const GYM = /^\/haven\/gym\/?$/;
+if (typeof window !== "undefined" && GYM.test(window.location.pathname)) window.location.replace("/train");
+
 /** Go to any path inside the app (a subpage) without reloading the page; `replace` swaps the current entry instead of adding one. */
 export function navigateTo(path: string, replace = false) {
+  if (GYM.test(path.split("?")[0]!)) return window.location.assign("/train");
   if (window.location.pathname + window.location.search === path) return;
   if (replace) window.history.replaceState(window.history.state, "", path);
   else window.history.pushState(null, "", path);

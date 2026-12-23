@@ -142,7 +142,7 @@ export function HomePage() {
       case "trip": return h.trips.some((t) => t.st !== "Past");
       case "pap": return h.papers.length > 0;
       case "meal": return signedIn;
-      case "gym": return !!gym && !trained && gym.week.done.length < gym.plan.sessions.length;
+      case "gym": return !!gym && !trained && !gym.bars.done.includes(new Date(h.now).toLocaleDateString("en-CA")) && gym.bars.done.length < (gym.bars.brief?.w ?? 1);
       case "pla": return !!plants;
       case "home": return !phone && !!lights?.length; // a phone has them in its quick row
       default: break;

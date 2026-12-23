@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { KitchenItem } from "@ceo/desk/haven.ts";
 import { ShopWeek } from "../shopWeek.ts";
 import { needsOf, shopLine, statusOf, type MealsFile, type Need, type StockLevel } from "../meals.ts";
 import { amount, low } from "./cooking.js";
+import { useHandheld } from "./handheld.ts";
 import { isStill, Plate, useStone } from "./Plate.tsx";
+import { Sheet } from "./Sheet.tsx";
 import type { Meals } from "./useMeals.ts";
 import { AISLE_ORDER, aisleOf, houseOf, missingOf, roomFor } from "./week.ts";
 
@@ -75,7 +77,7 @@ export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { 
               </button>
             ) : null}
           </div>
-          <p className="hint">Everything the rest of the week needs, less what's in the house. Tap a thing once you have it.</p>
+          <p className="hint">{total ? "Everything the rest of the week needs, less what's in the house. Tap a thing once you have it." : "Plan a dinner and what it needs shows up here."}</p>
           {AISLE_ORDER.map((a) => {
             const rows = needs.filter((x) => aisleOf(x.item) === a);
             return rows.length ? (
@@ -164,10 +166,13 @@ export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { 
   );
 }
 
-/** A panel from the right, over the page. */
+/** A panel from the right, over the page. On a phone, a sheet. */
 export function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const stone = useStone();
-  useEffect(() => {
+  const phone = useHandheld();
+  // Before the first paint: an Escape right after it opens must close this, not the kitchen behind it.
+  useLayoutEffect(() => {
+    if (phone) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
@@ -175,7 +180,13 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [onClose]);
+  }, [onClose, phone]);
+  if (phone)
+    return (
+      <Sheet title={title} tall onClose={onClose}>
+        <div className="ddp is-in">{children}</div>
+      </Sheet>
+    );
   return createPortal(
     <div data-room="haven" className="kt kt-over kt-drawer" style={{ ["--stone" as string]: stone }} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ddp" role="dialog" aria-modal="true" aria-label={title}>

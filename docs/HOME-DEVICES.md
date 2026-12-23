@@ -710,6 +710,8 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     amounts, the steps and the pictures on the spot, and are saved to the plan as ordinary edits (`book.ts`). "Tell
     Skippy" reads plain changes on the device (`hear.ts`) and sends the rest to him. A dish that isn't in `recipes.js`
     shows its own written steps with no pictures. Playing it costs nothing: no image or model call.
+  - *After eating*, "Make it again" puts the dish on his likes and "Not for me" passes on it (`pass` with `eaten`, so the
+    day it was eaten keeps it). Tonight also says when to start, what's still to buy and what to thaw (`evening.ts`).
   - *Shopping* (`Shop.tsx`). What the rest of the week still needs, less what's in the house (`needsOf`, `stock`: plenty,
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.
@@ -769,12 +771,8 @@ its own (#687, [`api/_haven/photos.ts`](../api/_haven/photos.ts), shapes in
 
 The Gym's exercise art (#718) was made here too, in the style `workout`. Since #729 the Gym no longer asks for it
 (Nikita: the generated pictures were a waste): the style stays in the library and the pictures already made stay in
-the private store, untouched, but nothing requests or shows them. The Gym's cards show the exercise reference instead:
-entries of [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (by yuhonas, released under the Unlicense,
-public domain), trimmed to the ones the Gym can use and vendored with their two photographed frames under
-`apps/world/public/gym/exercises/` (index.json, `<id>/0.jpg`, `<id>/1.jpg`, resized to 440 px), matched to the plan's
-names in [`gymRef.ts`](../rooms/haven/web/gymRef.ts). One entry's steps (side bridge) are the Desk's own,
-marked `stepsBy: "desk"`; "Watch a demo" opens a YouTube search, never an embed.
+the private store, untouched, but nothing requests or shows them. The Gym is Monkey Bars now (#1382), which draws its
+coach in 3D, so the photographed exercise reference is gone too.
 
 - **Where.** The private container `haven-meals` in the storage account (`stceobesgu7fnckib2`; infra/resources.bicep,
   no public access, no account keys), reached only with the Function App's identity: `catalog.json` (every photo's
@@ -889,7 +887,15 @@ reports its tank, so every level is counted from the last fill.
 - **Reminders.** `syncPlants` (`api/_haven/plants.ts`) keeps one to-do a group on Today, hidden until its morning, when the
   hourly ping has it. Ticking it off logs the fill two minutes later at the soonest, so Today's Undo still works; the
   five-minute `haven_tasks` timer, the page and every change run the sync.
-- **Skippy.** `plants_read` and `plants_fill`.
+- **Dates that move by themselves** (`plantPace.ts`, `plantLight.ts`). A day counts for more or less than one by Denver's
+  sun: Open-Meteo's measured total for each day gone (once a day, `haven/plant-light.json`), the season's average
+  otherwise. A pot that was still damp on its day gets what it really lasted, a mean of its last three. The office pair
+  waits up to 10 days for the cabinet's day and the humidifier one, so near days are one trip. `why` says what moved it.
+- **The camera** (`plantCam.ts`, `PlantFilm.tsx`), off until `ECOWITT_CAMERA` is set. An Ecowitt WittCam HP10 sends stills to
+  its maker's cloud; the Desk takes one after 1 PM, cuts it to the plants (`PUT /api/haven { plantCut }`), and `gpt-4.1-mini`
+  compares it with one a week older. The same trouble two days running makes one to-do on Today, then that plant is
+  quiet for two weeks. The page plays the days as a film once there is one.
+- **Skippy.** `plants_read`, and `plants_fill` for what he says he did: one plant, a group, all, or the ones due, filled or still damp.
 
 ## The machines in 3D (#1369)
 
@@ -910,8 +916,8 @@ the light version), `PetsPage.tsx` has the controls. The fountain runs only whil
 it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
 niche says "waiting" and nothing else is put up.
 
-Myshka is the Lattice's own model on the Lattice's own rig (`myshkaHouse.ts`, `apps/world/src/pets/myshkaPose.ts`: his walk, trot and run
-are worked out paw by paw, one fix for every page that has him), 13.4 times his size in the house, which is his true size
+Myshka is the Lattice's own model on the Lattice's own rig (`myshkaHouse.ts`, `apps/world/src/pets/myshkaPose.ts`: his walk, run
+and washing are real cat clips baked onto him by `scripts/retarget-cat.mjs`, one fix for every page that has him), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
 stand, slower in the bends. The rig is always given the speed he is really doing, which is what keeps his paws on the floor.
 `catRounds.ts` (pure, tested) is what he does with himself: sits, washes, naps and stretches, now and then a dash. What really happens comes

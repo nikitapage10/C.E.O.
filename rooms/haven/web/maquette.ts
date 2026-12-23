@@ -11,7 +11,7 @@ import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel } from "./seatKit
 /** The house's plan units to its world unit; the models are drawn in those. */
 const HU = 100;
 /** Low things on the floor or things over it: nothing here to stand in the picture. */
-const FLAT = new Set(["rug", "mat", "art", "tv", "island-light"]);
+const FLAT = new Set(["rug", "mat", "art", "island-light"]);
 
 /** Whether a piece of furniture is stood in the casting at all. */
 export const cast = (kind: HavenPlan["items"][number]["k"]) => (SEAT_MODELS.has(kind) || HOME_MODELS.has(kind)) && !FLAT.has(kind);
@@ -32,7 +32,7 @@ export function maquette(plan: HavenPlan, at: (x: number, y: number) => [number,
     let { rot, along, into } = backing(plan, x0, y0, x1, y1);
     const head = it.k === "bed" ? headOf(it, plan.items) : null;
     if (head !== null) [rot, along, into] = Math.abs(Math.sin(head)) > 0.5 ? [head, it.h, it.w] : [head, it.w, it.h];
-    const m = seat ? seatModel(G, M, S, it.k, along / HU, into / HU, st.height / HU) : homeModel(G, M, it.k, along / HU, into / HU, st.height / HU, st.lift / HU);
+    const m = seat ? seatModel(G, M, S, it.k, along / HU, into / HU, st.height / HU, st.lift / HU) : homeModel(G, M, it.k, along / HU, into / HU, st.height / HU, st.lift / HU);
     if (!m) continue;
     if (m.userData.dispose) drop.push(m.userData.dispose as () => void);
     const to: readonly string[] | undefined = it.k === "accent" ? ["ctable"] : FACES_TABLE[it.k];

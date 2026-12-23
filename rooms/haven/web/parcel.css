@@ -1,6 +1,6 @@
 /*
- * The light package room (Parcel.tsx): one of the building's gray lockers in CSS 3D. The door swings, the parcel comes
- * out, then nothing moves until it is touched.
+ * The light package room (Parcel.tsx): pictures of the 3D lobby, with one locker's door and one parcel in CSS 3D. The door
+ * springs and swings, the parcel comes out, then nothing moves until it is touched.
  */
 .pk[data-light] {
   display: flex;
@@ -8,42 +8,53 @@
 }
 .pk[data-light] .pk-head {
   position: relative;
+  z-index: 1;
   flex: none;
-  padding-bottom: 8px;
-  background: none;
 }
 .pk[data-light] .pk-panel {
   position: relative;
+  z-index: 1;
   flex: 0 1 auto;
   min-height: 0;
   max-height: 60%;
-  padding-top: 14px;
-  background: none;
+}
+/* The 3D has drawn: the picture goes and leaves it standing in the same place. */
+.pk[data-light] .pk-gl {
+  transition: none;
+}
+.pk[data-leaving] .pk-stage {
+  opacity: 0;
+  transition: opacity 0.6s ease;
 }
 .pk-stage {
   position: relative;
   flex: 1 1 0;
-  min-height: 236px;
+  min-height: 210px;
+  /* The picture runs on under the words above and below. */
+  margin: -40px 0 -44px;
 }
 .pk-3d {
   position: absolute;
-  right: 12px;
-  bottom: 0;
+  right: 16px;
+  bottom: 46px;
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid rgb(244 245 246 / 0.24);
-  border-radius: 22px;
-  background: rgb(32 35 39 / 0.72);
-  color: var(--soft);
+  padding: 0 16px;
+  border: 1px solid rgb(244 245 246 / 0.34);
+  border-radius: 6px;
+  background: rgb(32 35 39 / 0.82);
+  color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   cursor: pointer;
+}
+.pk-3d:disabled {
+  cursor: default;
 }
 
 .pl {
-  --u: min(27vw, 118px);
+  --u: min(26vw, 110px);
   position: absolute;
-  inset: 0 0 50px;
+  inset: 0;
   display: grid;
   place-items: center;
   perspective: 900px;
@@ -51,34 +62,60 @@
   user-select: none;
   -webkit-user-select: none;
 }
+/* The locker clear of the button under it. */
+.pl[data-spot] {
+  inset: 16px 0 88px;
+}
+.pl-place {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--u) * 7.5);
+  max-width: none;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.pl-place[data-in] {
+  opacity: 1;
+}
+.pl-place[data-of="shelf"] {
+  width: calc(var(--u) * 5.4);
+  min-width: 100%;
+}
+/* The 3D frames the lobby by the free width, so the picture lies on it at that same width. */
+.pl-place[data-of="lobby"] {
+  width: 100%;
+}
 .pl-bay {
   position: relative;
   width: calc(var(--u) * 2.5);
-  height: min(100%, calc(var(--u) * 1.8));
+  aspect-ratio: 1.376;
   transform-style: preserve-3d;
-}
-/* The locker's inside, its light on. */
-.pl-in {
-  position: absolute;
-  inset: 0;
-  border: 5px solid #6c7176;
-  border-radius: 3px;
-  background: radial-gradient(90% 80% at 50% 0%, #6b655a, #2e2d2b 58%, #1b1c1d);
-  box-shadow: inset 0 0 30px rgb(0 0 0 / 0.6), 0 18px 40px -18px rgb(0 0 0 / 0.8);
 }
 .pl-door {
   position: absolute;
   inset: 0;
-  border-radius: 3px;
-  background:
-    radial-gradient(circle at 92% 50%, #0d0e0f 0 7px, #33373a 7.5px 9px, transparent 9.5px),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 5px),
-    linear-gradient(100deg, #8b9095, #777c81 55%, #82878c);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
-  transform-origin: 0 50%;
-  transform: rotateY(-108deg);
-  backface-visibility: visible;
-  animation: pl-swing 0.85s cubic-bezier(0.3, 0.75, 0.25, 1) backwards;
+  transform-origin: 100% 50%;
+  transform: rotateY(112deg);
+  transform-style: preserve-3d;
+  animation: pl-swing 1.25s 0.15s linear backwards;
+}
+.pl-door::before,
+.pl-door::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/desk/packages-door.webp") 0 0 / 100% 100%;
+  backface-visibility: hidden;
+}
+/* Its back: the same board, no lock. */
+.pl-door::after {
+  background-position: 100% 0;
+  background-size: 124% 100%;
+  filter: brightness(0.74);
+  transform: rotateY(180deg);
 }
 .pl-out {
   position: absolute;
@@ -86,8 +123,8 @@
   display: grid;
   place-items: center;
   transform-style: preserve-3d;
-  transform: translate3d(0, 5%, 90px);
-  animation: pl-come 0.75s 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  transform: translate3d(0, 7%, 90px);
+  animation: pl-come 0.8s 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
 .pl-box {
   --w: calc(var(--u) * 1.75);
@@ -113,7 +150,7 @@
   display: grid;
   place-items: center;
   padding: 7%;
-  background: linear-gradient(160deg, #cda271, #b98a58);
+  background: linear-gradient(160deg, rgb(255 244 225 / 0.2), rgb(70 38 10 / 0.18)), url("/desk/haven-pk-kraft.webp") 0 0 / 300px;
   transform: translateZ(calc(var(--d) / 2));
 }
 .pl-side.is-top {
@@ -122,7 +159,7 @@
   width: var(--w);
   height: var(--d);
   /* The tape down the lid. */
-  background: linear-gradient(90deg, transparent 43%, rgb(236 214 180 / 0.55) 43% 57%, transparent 57%), #d6ae7f;
+  background: linear-gradient(90deg, transparent 43%, rgb(236 214 180 / 0.55) 43% 57%, transparent 57%), linear-gradient(rgb(255 246 230 / 0.3), rgb(255 246 230 / 0.12)), url("/desk/haven-pk-kraft.webp") 0 0 / 300px;
   transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
 }
 .pl-side.is-left,
@@ -131,7 +168,7 @@
   left: calc(50% - var(--d) / 2);
   width: var(--d);
   height: var(--h);
-  background: linear-gradient(180deg, #9d7446, #87623a);
+  background: linear-gradient(180deg, rgb(60 32 8 / 0.3), rgb(40 20 4 / 0.5)), url("/desk/haven-pk-kraft.webp") 0 0 / 300px;
 }
 .pl-side.is-left {
   transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
@@ -169,37 +206,50 @@
   font: 600 calc(var(--u) * 0.2) / 1.1 "Geist Mono Variable", ui-monospace, monospace;
   text-align: center;
 }
+.pl-label p > span {
+  white-space: nowrap;
+}
 /* The package room has no locker: the box stands on its shelf. */
 .pl[data-spot="room"] .pl-door {
   display: none;
 }
-.pl[data-spot="room"] .pl-in {
-  inset: auto -8% 0;
-  height: 10px;
-  border: 0;
-  background: linear-gradient(#8b9095, #5d6267);
+.pl[data-spot="room"] .pl-label p {
+  font-size: 12.5px;
 }
-
-/* Nothing waiting: the doors are shut. */
-.pl-shut {
-  align-content: center;
-  justify-content: center;
-  grid-template-columns: repeat(3, calc(var(--u) * 0.92));
-  gap: 4px;
+.pl[data-spot="room"] .pl-out {
+  animation-delay: 0.1s;
 }
-.pl-shut i {
-  width: 100%;
-  height: calc(var(--u) * 0.62);
-  border-radius: 2px;
-  background:
-    radial-gradient(circle at 88% 50%, #0d0e0f 0 4px, #33373a 4.5px 5.5px, transparent 6px),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 5px),
-    linear-gradient(100deg, #858a8f, #73787d);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+/* Taken: up and past him, and the door shuts. */
+.pl[data-going] .pl-out {
+  animation: pl-take 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+.pl[data-going] .pl-door {
+  animation: pl-shut 0.42s 0.18s cubic-bezier(0.5, 0, 0.6, 1) forwards;
 }
 
 @keyframes pl-swing {
-  from {
+  0% {
+    transform: rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  9% {
+    transform: rotateY(8deg);
+  }
+  20% {
+    transform: rotateY(7deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+  }
+  68% {
+    transform: rotateY(119deg);
+    animation-timing-function: ease-in-out;
+  }
+  85% {
+    transform: rotateY(110deg);
+    animation-timing-function: ease-in-out;
+  }
+}
+@keyframes pl-shut {
+  to {
     transform: rotateY(0deg);
   }
 }
@@ -207,6 +257,44 @@
   from {
     opacity: 0;
     transform: translate3d(0, 5%, -60px) scale(0.86);
+  }
+}
+@keyframes pl-take {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 46%, 420px) rotateZ(5deg);
+  }
+}
+@media (min-width: 900px) {
+  .pk[data-light] {
+    display: grid;
+  }
+  .pk[data-light] .pk-panel {
+    max-height: none;
+  }
+  .pk-stage {
+    position: absolute;
+    inset: 0 360px 0 0;
+    margin: 0;
+  }
+  .pl {
+    --u: 170px;
+  }
+  .pl[data-spot] {
+    right: 60px;
+  }
+  .pk-3d {
+    right: 84px;
+    bottom: 24px;
+  }
+  .pl-place[data-of="lobby"] {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 0 50%;
+  }
+  .pl-place[data-of="shelf"] {
+    min-width: 130%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

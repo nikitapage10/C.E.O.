@@ -91,6 +91,7 @@ export const SECRET_SETTINGS = [
   "TOMTOM_API_KEY",
   "GOOGLE_ROUTES_KEY",
   "FLIGHTAWARE_KEY",
+  "ECOWITT_CAMERA",
   // The Tokenomics tab's providers' own numbers (#1142, api/_usage/admin.ts): Anthropic's and OpenAI's admin keys, read
   // only by the nightly usage pull. Typed into the vault in Cloud Shell; never settable from the Desk. Optional.
   "ANTHROPIC_ADMIN_KEY",

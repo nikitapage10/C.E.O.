@@ -13,7 +13,7 @@ import { RISE } from "./style.ts";
  */
 
 export const HOME_MODELS = new Set<Kind>([
-  "counter", "range", "fridge", "island", "tv", "sofa", "cattree", "lamp", "shower", "tub", "wc", "vanity",
+  "counter", "range", "fridge", "island", "sofa", "cattree", "lamp", "shower", "tub", "wc", "vanity",
   "towelbar", "litterbox", "coatrack", "tunnel", "greenhouse", "bowls", "sideboard", "upper", "dj", "art", "espresso",
   // #1022: no more plain boxes for these.
   "minifridge", "projector", "rail", "coffeebar", "cupshelf", "bin", "accent",
@@ -378,19 +378,6 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       halo.position.y = 0.004;
       halo.renderOrder = 2;
       g.add(halo);
-      return g;
-    }
-    case "tv": {
-      // A big flat TV on the wall, 16:9 (Nikita 2026-11-05: it read as a plain bar). Its height follows its width; it
-      // hangs clear above the console, a thin black bezel round a dark glass screen with a faint glow, a slim chin with
-      // a small light at the bottom, and a wall plate behind it so it stands off the wall.
-      const h = L * (9 / 16), dep = 0.035, y0 = Math.max(lift, 0.62), cy = y0 + h / 2;
-      b(M.dark, L * 0.3, h * 0.3, 0.02, 0, cy, D / 2 - 0.01);
-      b(M.black, L, h, dep, 0, cy, D / 2 - 0.02 - dep / 2);
-      const front = D / 2 - 0.02 - dep - 0.002;
-      b(M.screen, L - 0.03, h - 0.045, 0.004, 0, cy + 0.008, front);
-      b(M.dark, L, 0.022, dep + 0.006, 0, y0 + 0.011, D / 2 - 0.02 - dep / 2 - 0.003);
-      b(M.warm, 0.012, 0.004, 0.004, 0, y0 + 0.011, front - 0.002);
       return g;
     }
     case "espresso": {

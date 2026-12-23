@@ -680,6 +680,29 @@
     top: 19px;
     right: 13px;
   }
+  /* Rooms and lamps are the same switch to a thumb: one shape, and lit, the glow of its own light. */
+  [data-room="haven"] .hv-lights .hv-lt:not(.is-tile) {
+    position: relative;
+    height: 48px;
+    padding: 0 30px 0 12px;
+    border-radius: 12px;
+    text-align: left;
+  }
+  [data-room="haven"] .hv-lights .hv-lt:not(.is-tile) > i {
+    position: absolute;
+    top: 19px;
+    right: 13px;
+  }
+  [data-room="haven"] .hv-lights .hv-lt {
+    transition: background 0.35s ease, border-color 0.35s ease, transform 0.15s ease;
+  }
+  [data-room="haven"] .hv-lights .hv-lt:active {
+    transform: scale(0.97);
+  }
+  [data-room="haven"] .hv-lights .hv-lt[data-on="on"] {
+    border-color: color-mix(in srgb, var(--hv-lt-c, rgb(var(--hv-gold))) 70%, transparent);
+    background: radial-gradient(120% 130% at 100% 0%, color-mix(in srgb, var(--hv-lt-c, rgb(var(--hv-gold))) 34%, transparent), transparent 72%), rgba(12, 12, 17, 0.7);
+  }
   [data-room="haven"] .hv-lights .hv-lt-mini {
     padding: 0 14px;
   }

@@ -46,13 +46,32 @@ export const TOOLS: readonly RoomTool[] = [
     input: { type: "object", properties: { action: { type: "string", enum: ["add", "remove"] }, item: { type: "string", maxLength: 600 } }, required: ["action", "item"], additionalProperties: false },
     effect: "write",
   },
+  // What to wear, and what was worn or is in the wash (2026-12-23).
+  {
+    name: "closet_outfit",
+    room: "haven",
+    title: "Pick an outfit",
+    description:
+      "An outfit from Nikita's own closet for the weather at home, today or tomorrow, with a second choice. One he already laid out for the day comes first. Any \"what should I wear\", \"pick me an outfit for tomorrow\", \"do I need a coat\": call this. occasion: lounge, casual (the default), smart, or dressy.",
+    input: { type: "object", properties: { day: { type: "string", enum: ["today", "tomorrow"] }, occasion: { type: "string", enum: ["lounge", "casual", "smart", "dressy"] } }, required: ["day"], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "closet_log",
+    room: "haven",
+    title: "Log clothes worn or washed",
+    description:
+      "Keep the closet up to date when Nikita says he did it. action wore: he wore these pieces today. washing: they're in the laundry, so they stay off outfits. clean: they're back; pieces \"everything\" when the laundry is done. pieces: the clothes in his words, several separated by semicolons.",
+    input: { type: "object", properties: { action: { type: "string", enum: ["wore", "washing", "clean"] }, pieces: { type: "string", maxLength: 400 } }, required: ["action", "pieces"], additionalProperties: false },
+    effect: "write",
+  },
   // The plant cabinet and the office pair (#1352): their water routine, by the calendar.
   {
     name: "plants_read",
     room: "haven",
     title: "Read the plants",
     description:
-      "Nikita's plants, by the court names he gave them (Lady Pothos, Sir Phil O'Dendron, Archduke Figginton, Smaug, Lady ZZ Magree): when each was last filled, when it's next due and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
+      "Nikita's plants, by the court names he gave them (Lady Pothos, Sir Phil O'Dendron, Archduke Figginton, Smaug, Lady ZZ Magree): when each was last filled, when it's next due, why that date moved, and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
     input: { type: "object", properties: {}, required: [], additionalProperties: false },
     effect: "read",
   },
@@ -61,8 +80,8 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Log watering the plants",
     description:
-      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\"). which: cabinet (its three plants), office (its two), humidifier, or one plant: pothos (Lady Pothos), philodendron (Sir Phil O'Dendron), fig (Archduke Figginton), snake (Smaug), zz (Lady ZZ Magree). Never for a plan to do it later.",
-    input: { type: "object", properties: { which: { type: "string", enum: ["cabinet", "office", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] } }, required: ["which"], additionalProperties: false },
+      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\", \"plants are done\"). which: due when he doesn't say which plants, cabinet (its three plants), office (its two), all, humidifier, or one plant: pothos (Lady Pothos), philodendron (Sir Phil O'Dendron), fig (Archduke Figginton), snake (Smaug), zz (Lady ZZ Magree). still_damp: true when he says the soil was still wet and he did not fill it; that pot then waits longer. Never for a plan to do it later.",
+    input: { type: "object", properties: { which: { type: "string", enum: ["due", "cabinet", "office", "all", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] }, still_damp: { type: "boolean" } }, required: ["which"], additionalProperties: false },
     effect: "write",
   },
   // The package room (#1353): what waits in the building's lockers, never a code.

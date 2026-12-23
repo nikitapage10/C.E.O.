@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MealsFile } from "../meals.ts";
-import { portionsOf } from "../meals.ts";
-import { servedOf } from "./book.ts";
-import { lines, low } from "./cooking.js";
+import { low } from "./cooking.js";
+import { eveningOf } from "./evening.ts";
 import { Plate, useStone } from "./Plate.tsx";
 import type { Look } from "./Table.tsx";
 import { clockWords, useTimers } from "./timers.ts";
 import { useWakeLock } from "./useWakeLock.ts";
-import { AWAY, eaters, houseOf, plateOf, roomFor, startAt } from "./week.ts";
+import { AWAY, plateOf, startAt } from "./week.ts";
 
 /** The tablet on the counter, at rest: the time, tonight's dish, and what to do about tomorrow. A tap starts cooking. */
 export function Screen({ f, today, onOpen, onLeave }: { f: MealsFile; today: number; onOpen: (l: Look, from?: DOMRect) => void; onLeave: () => void }) {
@@ -25,14 +24,7 @@ export function Screen({ f, today, onOpen, onLeave }: { f: MealsFile; today: num
   const p = s ? plateOf(f, s, "dinner") : null;
   const next = slots[today + 1];
   const q = next ? plateOf(f, next, "dinner") : null;
-  const house = useMemo(() => houseOf(f), [f]);
-  const needs = (slot: typeof s) => {
-    const v = slot ? servedOf(f, slot, "dinner") : null;
-    return v ? lines(v.recipe, v.plan).filter((l) => !l.out) : [];
-  };
-  const buy = p?.kind === "dish" ? needs(s).filter((l) => house.level(l.now) === 0) : [];
-  const thaw = q?.kind === "dish" ? needs(next).find((l) => roomFor(l.now) === "Freezer" && house.level(l.now) > 0) : undefined;
-  const extra = s && (portionsOf(f.week!)[today] ?? 1) > eaters(s);
+  const { buy, thaw, extra } = useMemo(() => eveningOf(f, today), [f, today]);
   const open = (e: { currentTarget: HTMLElement }) => onOpen({ i: today, course: "dinner", ...(e.currentTarget.closest(".go") && { cook: true as const }) }, e.currentTarget.closest(".idle")?.querySelector(".pl")?.getBoundingClientRect());
   return createPortal(
     <div data-room="haven" className="kt kt-over kt-screen" style={{ ["--stone" as string]: stone }}>

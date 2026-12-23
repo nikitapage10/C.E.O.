@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { dayNumber, daysLeft, levelOf, PLANTS, type PlantId } from "../../../../api/_haven/plantShape.ts";
-import { logGym, nextSession, unlogGym } from "../../../../rooms/haven/web/gym.ts";
+import { gymToday } from "../../../../rooms/haven/web/gym.ts";
 import { dayProtein } from "../../../../rooms/haven/web/meals.ts";
 import { postLights } from "../../../../rooms/haven/web/lights.ts";
 import { sendPlant } from "../../../../rooms/haven/web/plants.ts";
@@ -11,7 +11,6 @@ import { useAround } from "./around.ts";
 import { useHome } from "../../../../rooms/home/web/data.ts";
 import { Icon } from "../../../../rooms/home/web/icons.tsx";
 import { Card, css, Go, Head } from "../../../../rooms/home/web/parts.tsx";
-import { DAYS_LONG } from "../../../../rooms/home/web/time.ts";
 import { say } from "../../../../rooms/home/web/ui.ts";
 
 /** The Haven's panels on Home (rooms/home): quick here, and the full thing a tap away. The Desk holds them, since a room never imports another. */
@@ -104,38 +103,15 @@ function Gym({ cls }: { cls: string }) {
   const h = useHome();
   const view = useAround((s) => s.gym);
   if (!view) return null;
-  const wd = new Date(h.now).getDay();
-  const s = nextSession(view.plan, view.week.done, wd), today = s.day === wd;
-  const log = async () => {
-    const r = await logGym(s.id);
-    if (!r.ok) return say("That didn’t go through. Try again.");
-    useAround.setState({ gym: r.view });
-    say(
-      "Logged",
-      r.entry
-        ? () =>
-            void unlogGym(r.entry!.id).then((u) => {
-              if (u.ok) useAround.setState({ gym: u.view });
-            })
-        : undefined,
-    );
-  };
+  const g = gymToday(view.bars, new Date(h.now).toLocaleDateString("en-CA"));
   return (
     <Card k="gym" cls={`${cls} gy`} a="#ec7a55">
-      <Head t="Gym">
-        <Go to="/haven/gym">Full gym</Go>
-      </Head>
-      <h2 className="big1">{s.name}</h2>
-      <p className="mu">{`${today ? "Today" : DAYS_LONG[(s.day + 6) % 7]}, about ${s.minutes} minutes. ${view.week.done.length} of ${view.plan.sessions.length} done this week.`}</p>
-      {s.exercises.slice(0, 4).map((e) => (
-        <p key={e.name} className="rw">
-          <span>{e.name}</span>
-          <b>{`${e.sets} sets`}</b>
-        </p>
-      ))}
-      <button type="button" className="bt low" onClick={() => void log()}>
-        Log it as done
-      </button>
+      <Head t="Gym" />
+      <h2 className="big1">{g.title}</h2>
+      <p className="mu">{g.line}</p>
+      <Go to="/haven/gym" cls="bt low" icon={null}>
+        {g.button}
+      </Go>
     </Card>
   );
 }

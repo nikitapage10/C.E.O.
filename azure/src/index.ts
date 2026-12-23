@@ -34,6 +34,7 @@ import * as haven from "../../api/_haven/route.js";
 import * as havenphotos from "../../api/_haven/photos.js";
 import * as havencloset from "../../api/_haven/closet.js";
 import * as haventrain from "../../api/_haven/train.js";
+import * as plantcam from "../../api/_haven/plantCam.js";
 import * as havenpackages from "../../api/_haven/packages.js";
 import * as spireideas from "../../api/_spire/ideas.js";
 import * as workshop from "../../api/_workshop/workshop.js";
@@ -369,6 +370,9 @@ timer("haven_tasks", {
     // The plants' reminders (#1352): one ticked off on Today becomes the fill, and the next one is set.
     const plants = await haven.runPlantsTick().catch(() => "failed" as const);
     if (plants === "failed") context.warn("haven plants: failed");
+    // Their camera's one still a day, once it has a key (api/_haven/plantCam.ts).
+    const look = await plantcam.runCamTick().catch(() => "failed" as const);
+    if (look === "failed" || look === "none") context.warn(`haven plants' camera: ${look}`);
     const result = await havengoogle.runTasksTick().catch(() => "failed" as const);
     if (result === "failed" || result === "refused") context.warn(`haven tasks: ${result}`);
     // The package shelf (#1353): the parcel account while anything waits, then the one question due.

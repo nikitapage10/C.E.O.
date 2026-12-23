@@ -1,11 +1,12 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** A sheet from the bottom of the phone. Close, a tap above it, a pull down on its top, or Escape puts it away. */
 export function Sheet({ title, tall, onClose, children }: { title: string; tall?: boolean; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const pull = useRef<number | null>(null);
-  useEffect(() => {
+  // Before the first paint: an Escape right after it opens must close this, not the kitchen behind it.
+  useLayoutEffect(() => {
     const was = document.activeElement as HTMLElement | null;
     box.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {

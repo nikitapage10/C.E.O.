@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
+import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { spaced } from "./barcode.ts";
-import { accountLine, atKiosk, clearedText, Kiosk, spotOf, whenText } from "./packageParts.tsx";
+import { accountLine, atKiosk, carriersText, clearedText, Kiosk, spotOf, weeksOf, whenText } from "./packageParts.tsx";
 import { byFee, feeClock, loadPackages, sendPackages, spotText, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
 import { Parcel } from "./Parcel.tsx";
 import type { PackageScene, SceneInsets } from "./packageScene.ts";
@@ -16,8 +17,9 @@ import "./packages.css";
  * the kiosk's code on its label. "Show at the kiosk" fills the screen with the barcode. What was collected clears by
  * itself from the parcel account, or from a reminder that never came, which is worded as the guess it is.
  *
- * On a phone it opens as one light locker and parcel, drawn in CSS (Parcel.tsx), and "See the lobby" brings the 3D
- * (Nikita, 2026-12-23: quick access first, a simple animation, the detailed version a tap away). The phone's quick view
+ * On a phone, and in the light version, it opens on a picture of the place with a parcel in CSS before it (Parcel.tsx),
+ * and "See the lobby" brings the 3D, which fades in over the picture from the same view (Nikita, 2026-12-23: quick access
+ * first, a simple animation, the detailed version a tap away). The phone's quick view
  * (@ceo/desk/quick) shows this same component in a sheet.
  *
  * Passkey only. Codes are never kept in the browser, and Hide blanks the label too.
@@ -133,11 +135,14 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
   const hide = useHide((s) => s.on);
   const shown = useRoomShown();
   const open = useMemo(() => view.packages.filter((p) => !p.cleared).sort((a, b) => byFee(a as unknown as Package, b as unknown as Package)), [view]);
-  const had = useMemo(() => view.packages.filter((p) => p.cleared).sort((a, b) => b.cleared!.at - a.cleared!.at), [view]);
+  const had = useMemo(() => view.packages.filter((p) => p.cleared).sort((a, b) => b.deliveredAt - a.deliveredAt), [view]);
   const [pick, setPick] = useState<string | null>(null);
-  const [kiosk, setKiosk] = useState(false);
+  /** The kiosk whose codes are up, filling the screen. */
+  const [kiosk, setKiosk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [undo, setUndo] = useState<string | null>(null);
+  const [undo, setUndo] = useState<string[]>([]);
+  /** The one just taken, while its box leaves the picture. */
+  const [gone, setGone] = useState<ShelfPackage | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const chosen = open.find((p) => p.id === pick) ?? open[0] ?? null;
   const pickId = chosen?.id ?? null;
@@ -149,8 +154,10 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<PackageScene | null>(null);
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
-  // On a phone the 3D waits to be asked for.
-  const [light, setLight] = useState(isPhone);
+  // On a phone, and in the light version, the 3D waits to be asked for; the picture stays up until it has drawn.
+  const [light, setLight] = useState(() => isPhone() || isLite());
+  const fromPicture = useRef(light).current;
+  const [picture, setPicture] = useState(light);
   const insets = useCallback((): SceneInsets => {
     const r = root.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect(), h = head.current?.getBoundingClientRect();
     if (!r || !p || !h) return { top: 0, right: 0, bottom: 0, left: 0 };
@@ -159,27 +166,32 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
   }, []);
   useEffect(() => {
     if (light) return;
-    let gone = false;
+    let left = false;
     let ro: ResizeObserver | null = null;
     void import("./packageScene.ts")
-      .then((m) => {
-        if (gone || !canvas.current) return;
-        const s = new m.PackageScene(canvas.current, { onPick: setPick }, reduce());
+      .then((m) => (canvas.current ? m.PackageScene.open(canvas.current, { onPick: setPick, onDrawn: () => setGl("on") }, reduce(), fromPicture, () => !left) : null))
+      .then((s) => {
+        if (!s) return;
         scene.current = s;
         s.setInsets(insets());
         ro = new ResizeObserver(() => s.setInsets(insets()));
         for (const el of [root.current, panel.current, head.current]) if (el) ro.observe(el);
-        setGl("on");
       })
-      .catch(() => !gone && setGl("none"));
+      .catch(() => !left && setGl("none"));
     return () => {
-      gone = true;
+      left = true;
       ro?.disconnect();
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [insets, light]);
-  useEffect(() => scene.current?.setShown(shown && !kiosk), [shown, kiosk, gl]);
+  }, [insets, light, fromPicture]);
+  useEffect(() => {
+    if (gl !== "on") return;
+    scene.current?.setInsets(insets());
+    const t = window.setTimeout(() => setPicture(false), 650);
+    return () => window.clearTimeout(t);
+  }, [gl, insets]);
+  useEffect(() => scene.current?.setShown(shown && kiosk === null), [shown, kiosk, gl]);
   useEffect(() => {
     scene.current?.set(
       open.map((p) => ({ id: p.id, kiosk: p.kiosk, box: p.spot?.kind === "box" ? p.spot.box : null, size: p.spot?.kind === "box" ? p.spot.size : "", code: p.code, place: p.spot ? [p.kiosk && `Kiosk ${p.kiosk}`, spotText(p.spot)].filter(Boolean).join(" · ") : "A package", carrier: p.carrier, when: whenText(p.deliveredAt, Date.now()) })),
@@ -189,32 +201,48 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
   }, [open, pickId, hide, gl]);
 
   /* ── the hands ── */
+  // Every code for the kiosk he stands at, so several come out without leaving the pass.
+  const codes = kiosk === null ? [] : open.filter((p) => p.code && p.kiosk === kiosk);
+  const up = codes.find((p) => p.id === pickId) ?? codes[0] ?? null;
+  const show = (p: ShelfPackage) => {
+    setPick(p.id);
+    setKiosk(p.kiosk);
+    void send({ action: "opened", ids: [p.id] });
+  };
   const got = async (p: ShelfPackage) => {
     setBusy(true);
     setNote(null);
     const r = await send({ action: "picked", ids: [p.id] });
     setBusy(false);
     if (!r.ok) return setNote("That didn't save. Try again.");
-    setKiosk(false);
-    setUndo(p.id);
+    if (kiosk === null) {
+      setUndo([p.id]);
+      setGone(p);
+      return;
+    }
+    setUndo((was) => [...was, p.id]);
+    const next = codes[(codes.indexOf(p) + 1) % codes.length];
+    if (next && next !== p) show(next);
+    else setKiosk(null);
   };
-  const back = async (id: string) => {
+  useEffect(() => {
+    if (!gone) return;
+    const t = window.setTimeout(() => setGone(null), reduce() ? 0 : 620);
+    return () => window.clearTimeout(t);
+  }, [gone]);
+  const back = async (ids: string[]) => {
     setBusy(true);
-    const r = await send({ action: "undo", ids: [id] });
+    const r = await send({ action: "undo", ids });
     setBusy(false);
-    setUndo(null);
-    if (r.ok) setPick(id);
+    setUndo([]);
+    if (r.ok) setPick(ids[0]!);
     else setNote("That didn't save. Try again.");
   };
-  const close = useCallback(() => setKiosk(false), []);
-  const show = (p: ShelfPackage) => {
-    setKiosk(true);
-    void send({ action: "opened", ids: [p.id] });
-  };
+  const close = useCallback(() => setKiosk(null), []);
   const fee = chosen ? feeClock(chosen, now) : null;
 
   return (
-    <div className="pk" ref={root} data-gl={gl} data-light={light || undefined} data-empty={!open.length || undefined}>
+    <div className="pk" ref={root} data-gl={gl} data-light={picture || undefined} data-leaving={(picture && gl === "on") || undefined} data-empty={!open.length || undefined}>
       {!light && <canvas ref={canvas} className="pk-gl" aria-hidden="true" />}
       <header className="pk-head" ref={head}>
         <h2>{open.length === 0 ? "Nothing waiting" : open.length === 1 ? "One package waiting" : `${open.length} packages waiting`}</h2>
@@ -232,11 +260,11 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
           </div>
         )}
       </header>
-      {light && (
+      {picture && (
         <div className="pk-stage">
-          <Parcel p={chosen} />
-          <button type="button" className="pk-3d" onClick={() => setLight(false)}>
-            See the lobby
+          <Parcel p={gone ?? chosen} going={gone !== null} />
+          <button type="button" className="pk-3d" disabled={!light} onPointerDown={() => void import("./packageScene.ts").catch(() => undefined)} onClick={() => setLight(false)}>
+            {light ? "See the lobby" : gl === "none" ? "The 3D didn't load" : "Opening the lobby…"}
           </button>
         </div>
       )}
@@ -261,7 +289,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             )}
             <div className="pk-acts">
               {chosen.code && (
-                <button type="button" className="pk-btn" onClick={() => show(chosen)}>
+                <button type="button" className="pk-btn" onClick={() => (setUndo([]), show(chosen))}>
                   Show at the kiosk
                 </button>
               )}
@@ -273,10 +301,10 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
         ) : (
           <p className="pk-where">{view.ready ? "The lockers are shut. The next delivery opens one here and pings your phone." : "Reading the past month of parcel emails. It takes a minute."}</p>
         )}
-        {(undo || note) && (
+        {(undo.length > 0 || note) && (
           <p className="pk-note" role="status">
-            {note ?? "Off the shelf. "}
-            {undo && !note && (
+            {note ?? (undo.length > 1 ? `${undo.length} off the shelf. ` : "Off the shelf. ")}
+            {undo.length > 0 && !note && (
               <button type="button" className="pk-link" disabled={busy} onClick={() => void back(undo)}>
                 Undo
               </button>
@@ -288,27 +316,35 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             <summary>
               Last 30 days <small>{had.length === 1 ? "1 package" : `${had.length} packages`}</small>
             </summary>
-            <ul>
-              {had.map((p) => (
-                <li key={p.id}>
-                  <span>
-                    <Private>{[spotOf(p), p.kiosk && `Kiosk ${p.kiosk}`, p.carrier].filter(Boolean).join(" · ")}</Private>
-                    <small>{clearedText(p, now)}</small>
-                    <small>Arrived {whenText(p.deliveredAt, now)}</small>
-                  </span>
-                  {p.undo && (
-                    <button type="button" className="pk-link" disabled={busy} onClick={() => void back(p.id)}>
-                      Still there
-                    </button>
-                  )}
-                </li>
+            <div className="pk-weeks">
+              <p>{carriersText(had)}</p>
+              {weeksOf(had, now).map((w) => (
+                <section key={w.name}>
+                  <h4>{w.name}</h4>
+                  <ul>
+                    {w.packages.map((p) => (
+                      <li key={p.id}>
+                        <span>
+                          <Private>{[spotOf(p), p.kiosk && `Kiosk ${p.kiosk}`, p.carrier].filter(Boolean).join(" · ")}</Private>
+                          <small>{clearedText(p, now)}</small>
+                          <small>Arrived {whenText(p.deliveredAt, now)}</small>
+                        </span>
+                        {p.undo && (
+                          <button type="button" className="pk-link" disabled={busy} onClick={() => void back([p.id])}>
+                            Still there
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           </details>
         )}
         {foot ?? <Account view={view} now={now} send={send} />}
       </div>
-      {kiosk && chosen?.code && <Kiosk p={chosen} busy={busy} onGot={() => void got(chosen)} onClose={close} />}
+      {up && <Kiosk p={up} all={codes} busy={busy} note={note} onShow={show} onGot={() => void got(up)} onClose={close} />}
     </div>
   );
 }

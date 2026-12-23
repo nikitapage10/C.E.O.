@@ -84,7 +84,7 @@ void main() {
 }`;
 
 const CLOTH_FRAG = /* glsl */ `
-uniform sampler2D uMap; uniform float uShow, uDim, uGhost, uSheen, uFold;
+uniform sampler2D uMap; uniform float uShow, uDim, uGhost, uSheen, uFold; uniform vec2 uTexel;
 varying vec2 vUv, vMap; varying vec3 vWorld, vNorm; varying float vSide, vDeep;
 void main() {
   // It comes in softly from the hook down.
@@ -94,6 +94,15 @@ void main() {
   vec4 tex = texture2D(uMap, vMap);
   vec3 col = pow(tex.rgb / max(tex.a, 0.02), vec3(2.2));
   vec3 n = normalize(vNorm);
+  // The folds and the weave in the picture catch the light as the piece turns: its brightness read as height.
+  const vec3 grey3 = vec3(0.3, 0.59, 0.11);
+  vec2 e = uTexel * 1.5;
+  vec4 a1 = texture2D(uMap, vMap + vec2(e.x, 0.0)), a2 = texture2D(uMap, vMap - vec2(e.x, 0.0));
+  vec4 b1 = texture2D(uMap, vMap + vec2(0.0, e.y)), b2 = texture2D(uMap, vMap - vec2(0.0, e.y));
+  vec2 slope = vec2(dot(a1.rgb - a2.rgb, grey3), dot(b1.rgb - b2.rgb, grey3));
+  float deep = smoothstep(0.0, 0.35, vDeep) * (1.0 - uGhost);
+  vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4, 0.0, 0.0));
+  n = normalize(n - (side * slope.x + cross(n, side) * slope.y) * 1.5 * deep / (0.35 + dot(col, grey3)));
   vec3 L = normalize(vec3(-0.45, 0.75, 0.85));
   vec3 V = normalize(cameraPosition - vWorld);
   float lit = max(dot(n, L), 0.0);
@@ -112,16 +121,17 @@ void main() {
 
   vec3 c = col * round;
   c += vec3(0.95) * pow(1.0 - max(dot(n, V), 0.0), 3.0) * 0.035;
-  c += vec3(1.0) * pow(max(dot(reflect(-L, n), V), 0.0), 18.0) * 0.05 * uSheen;
+  c += (0.4 + 0.6 * col) * pow(max(dot(reflect(-L, n), V), 0.0), 14.0) * 0.09 * uSheen;
   c *= mix(0.88, 1.04, smoothstep(-0.7, 0.6, vWorld.y));
   c *= mix(1.0, 0.62, smoothstep(0.0, -0.6, vSide) * (1.0 - uFold));
   gl_FragColor = vec4(c * uDim, cover);
   #include <colorspace_fragment>
 }`;
 
+/** Gone before the bottom of the stage, so no shadow ends in a line. */
 const SHADOW_FRAG = /* glsl */ `
-uniform sampler2D uSoft; uniform float uK; varying vec2 vUv;
-void main() { gl_FragColor = vec4(0.07, 0.07, 0.09, texture2D(uSoft, vUv).r * uK); }`;
+uniform sampler2D uSoft; uniform float uK; varying vec2 vUv; varying float vLow;
+void main() { gl_FragColor = vec4(0.07, 0.07, 0.09, texture2D(uSoft, vUv).r * uK * smoothstep(-1.0, -0.62, vLow)); }`;
 
 /** One piece on the stage. */
 class Hang {
@@ -162,6 +172,7 @@ class Hang {
     const shared = {
       uMap: { value: blank },
       uSize: { value: new THREE.Vector2(0.7, 0.75) },
+      uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) },
       uBox: { value: new THREE.Vector4(0, 0, 1, 1) },
       uTime: { value: 0 },
       uFold: { value: 0 },
@@ -182,7 +193,7 @@ class Hang {
     this.root.add(this.swing);
     this.shadow = new THREE.Mesh(
       flat,
-      new THREE.ShaderMaterial({ uniforms: { uSoft: { value: blank as THREE.Texture }, uK: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}", fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false }),
+      new THREE.ShaderMaterial({ uniforms: { uSoft: { value: blank as THREE.Texture }, uK: { value: 0 } }, vertexShader: "varying vec2 vUv; varying float vLow; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);vLow=gl_Position.y/gl_Position.w;}", fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false }),
     );
     this.shadow.renderOrder = -1;
     this.shadow.frustumCulled = false;
@@ -194,7 +205,7 @@ class Hang {
     return this.drop + this.size.h / 2;
   }
 
-  physics(dt: number, time: number, still: boolean) {
+  physics(dt: number, time: number, still: boolean, life: number) {
     const s = this.s;
     if (this.wait > 0) this.wait -= dt;
     else for (const k in s) spring(s[k as keyof typeof s], dt, still);
@@ -206,8 +217,10 @@ class Hang {
     const push = (v: number) => THREE.MathUtils.clamp(v, -14, 14);
     const heavy = this.piece.category === "outer" || this.piece.category === "shoes" ? 0.75 : 1;
     // A pendulum hung from the rail, pushed by the hook's own acceleration.
-    this.va += (-34 * this.a - 2.1 * this.va + push(ax * cos - az * sin) * 0.85 * heavy) * dt;
-    this.vb += (-40 * this.b - 2.6 * this.vb - push(ax * sin + az * cos) * 0.7 * heavy) * dt;
+    // Laid out with no hanger it only leans into the move and settles, so an outfit never sways as one card.
+    const free = 0.3 + 0.7 * THREE.MathUtils.clamp(s.gear.v, 0, 1);
+    this.va += (-34 * this.a - (2.1 / free) * this.va + push(ax * cos - az * sin) * 0.85 * heavy * free) * dt;
+    this.vb += (-40 * this.b - (2.6 / free) * this.vb - push(ax * sin + az * cos) * 0.7 * heavy * free) * dt;
     this.a = THREE.MathUtils.clamp(this.a + this.va * dt, -0.5, 0.5);
     this.b = THREE.MathUtils.clamp(this.b + this.vb * dt, -0.4, 0.4);
     if (still) this.a = this.b = this.va = this.vb = 0;
@@ -231,7 +244,7 @@ class Hang {
     this.u.uFold.value = s.fold.v;
     this.u.uShow.value = s.show.v;
     this.u.uDim.value = s.dim.v;
-    this.u.uLife.value = still ? 0 : 1;
+    this.u.uLife.value = still ? 0 : life;
     this.root.visible = s.show.v > 0.004;
   }
 
@@ -313,7 +326,7 @@ export class ClosetScene {
   private readonly lid = new THREE.Group();
   /** The rail, the hangers and the hooks: thin black lines on a white room. */
   private readonly black = new THREE.MeshStandardMaterial({ color: "#161616", metalness: 0.35, roughness: 0.42 });
-  private readonly steel = new THREE.MeshStandardMaterial({ color: "#8c8c8e", metalness: 1, roughness: 0.28 });
+  private readonly steel = new THREE.MeshStandardMaterial({ color: "#98989d", metalness: 1, roughness: 0.22 });
   private readonly env: THREE.Texture;
   private readonly dust: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly fall: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -334,6 +347,10 @@ export class ClosetScene {
   private time = 0;
   private shown = true;
   private dead = false;
+  /** When nothing has moved for a while the cloth comes to rest and drawing stops; any touch starts it again. */
+  private till = 0;
+  private asleep = false;
+  private life = 1;
   private readyAt = 0;
   private slow = 0;
   /** Pieces are given their bodies one after another. */
@@ -353,6 +370,8 @@ export class ClosetScene {
   private keys = new Set<string>();
   private view = { d: 5, y: 0, ox: 0, oy: 0, started: false };
   private caseIn: Spring = { v: 0, d: 0, to: 0, k: 38, c: 11 };
+  /** The case stands right of the middle where there is room for its open lid beside it. */
+  private caseX = 0;
   private lidOpen: Spring = { v: 0, d: 0, to: 0, k: 30, c: 9 };
   private drag: { id: number; x: number; y: number; t: number; x0: number; y0: number; moved: boolean } | null = null;
   /** The outfit piece under the finger, and how far it has been pushed. */
@@ -382,7 +401,7 @@ export class ClosetScene {
     key.position.set(-1.6, 3, 3);
     this.scene.add(key);
 
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 40, 16), this.black);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 40, 24), this.steel);
     rod.rotation.z = Math.PI / 2;
     this.rail.add(rod);
     this.rail.position.y = RAIL_Y;
@@ -397,9 +416,19 @@ export class ClosetScene {
     this.raf = requestAnimationFrame(this.tick);
   }
 
+  /** Something changed or he touched it: draw for a while. */
+  private wake() {
+    this.till = performance.now() + 9000;
+    if (!this.asleep || this.dead) return;
+    this.asleep = false;
+    this.last = 0;
+    if (this.shown) this.raf = requestAnimationFrame(this.tick);
+  }
+
   /* ── what the page tells it ── */
 
   setPieces(list: ScenePiece[]) {
+    this.wake();
     const want = new Set(list.map((p) => p.id));
     for (const [id, h] of this.hangs)
       if (!want.has(id)) {
@@ -425,6 +454,7 @@ export class ClosetScene {
 
   /** The pieces on the rail, in order. They come in from the side they're nearest, one after another. */
   setOrder(ids: string[], keep?: string) {
+    this.wake();
     const same = ids.length === this.order.length && ids.every((id, i) => id === this.order[i]);
     if (same) return;
     const before = new Set(this.order);
@@ -457,6 +487,7 @@ export class ClosetScene {
   }
 
   setMode(mode: Mode, open: string | null = null) {
+    this.wake();
     if (mode === this.mode && open === this.open) return;
     const from = this.mode;
     this.mode = mode;
@@ -470,6 +501,7 @@ export class ClosetScene {
 
   /** The outfit's pieces. A changed one leaves to the left as the new one arrives from the right. */
   setLook(ids: string[], dir = 1) {
+    this.wake();
     const before = new Set(this.look);
     for (const id of before) if (!ids.includes(id) && this.hangs.has(id)) this.hangs.get(id)!.out = -dir;
     this.look = ids;
@@ -489,9 +521,11 @@ export class ClosetScene {
         h.s.gear.v = 0;
         h.wait = 0;
       }
+    if (!this.still && ids.every((id) => !before.has(id))) this.dress();
   }
 
   setPack(ids: string[], packed: Set<string>) {
+    this.wake();
     const fresh = ids.filter((id) => !this.packing.includes(id));
     this.packing = ids;
     this.packed = packed;
@@ -499,14 +533,17 @@ export class ClosetScene {
   }
 
   setSky(sky: Sky) {
+    this.wake();
     this.sky = sky;
   }
 
   setInsets(i: Insets) {
+    this.wake();
     this.inset = i;
   }
 
   focus(i: number) {
+    this.wake();
     this.aim = THREE.MathUtils.clamp(i, 0, Math.max(0, this.order.length - 1));
   }
 
@@ -524,6 +561,7 @@ export class ClosetScene {
 
   /** Gold thread off the pieces being worn. */
   burst(ids: string[]) {
+    this.wake();
     if (this.still) return;
     const pos = this.dust.geometry.getAttribute("position") as THREE.BufferAttribute;
     const vel = this.dust.geometry.getAttribute("aVel") as THREE.BufferAttribute;
@@ -544,12 +582,15 @@ export class ClosetScene {
   setShown(shown: boolean) {
     if (shown === this.shown) return;
     this.shown = shown;
+    this.asleep = false;
+    this.wake();
     cancelAnimationFrame(this.raf);
     this.last = 0;
     if (shown && !this.dead) this.raf = requestAnimationFrame(this.tick);
   }
 
   resize() {
+    this.wake();
     const r = this.canvas.getBoundingClientRect();
     this.W = Math.max(1, Math.round(r.width));
     this.H = Math.max(1, Math.round(r.height));
@@ -588,7 +629,7 @@ export class ClosetScene {
         pts.push(new THREE.Vector3(Math.cos(a) * 0.021, Math.sin(a) * 0.021 + 0.004, 0));
       }
       pts.push(new THREE.Vector3(0.004, -0.036, 0), new THREE.Vector3(0, -0.055, 0), new THREE.Vector3(0, -len, 0));
-      return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 48, 0.0036, 8), this.black);
+      return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 64, 0.0038, 12), this.steel);
     };
     const bar = (len: number, y: number, r: number, m: THREE.Material) => {
       const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), m);
@@ -614,9 +655,9 @@ export class ClosetScene {
       for (const s of [-1, 1]) {
         const a = new THREE.Vector3(0, -0.01, 0);
         const b = new THREE.Vector3(s * w * 0.53, y, 0);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.0022, 6), this.black));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.0018, 8), this.steel));
       }
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0032, 8, 24), this.black);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0205, 0.0034, 12, 32), this.steel);
       g.add(ring);
     } else {
       h.drop = 0.125;
@@ -652,12 +693,20 @@ export class ClosetScene {
     }
     const top = shell();
     top.rotation.y = Math.PI;
-    for (const r of [0.62, -0.62]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.02, h * 1.02, 0.006), hide);
-      band.position.z = d * 0.55;
-      band.rotation.z = r;
-      top.add(band);
-    }
+    // The lid's lining: a panel zipped in, and a pocket across the foot of it.
+    const panel = (pw: number, ph: number, y: number, z: number, color: string) => {
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(pw, ph, 0.045), 12), new THREE.MeshStandardMaterial({ color, roughness: 0.95, envMapIntensity: 0.5 }));
+      m.position.set(0, y, z);
+      const zip = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(roundedRect(pw, ph, 0.045).getPoints(12)), new THREE.LineBasicMaterial({ color: "#4a4845" }));
+      zip.position.set(0, y, z + 0.002);
+      top.add(m, zip);
+    };
+    panel(w - 0.17, h - 0.17, 0, d * 0.45, "#b3b0aa");
+    panel(w - 0.25, (h - 0.25) * 0.42, -(h - 0.25) * 0.27, d * 0.5, "#a5a29c");
+    const pull = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.05, 4, 8), this.steel);
+    pull.rotation.z = Math.PI / 2;
+    pull.position.set(0.3, -(h - 0.25) * 0.06, d * 0.5 + 0.008);
+    top.add(pull);
     top.position.set(w / 2, 0, d * 0.8);
     this.lid.position.set(-w / 2, 0, d);
     this.lid.add(top);
@@ -709,8 +758,10 @@ export class ClosetScene {
     return p;
   }
 
+  private coming = 0;
   private async load(h: Hang) {
     h.loading = true;
+    this.coming++;
     try {
       const img = new Image();
       img.decoding = "async";
@@ -730,6 +781,7 @@ export class ClosetScene {
       h.tex = t;
       h.u.uMap.value = t;
       h.u.uSize.value.set(h.size.w, h.size.h);
+      h.u.uTexel.value.set(1 / img.naturalWidth, 1 / img.naturalHeight);
       h.u.uBox.value.set(m.box[0], m.box[1], m.box[2], m.box[3]);
       h.u.uLoaded.value = 1;
       this.gearFor(h);
@@ -737,10 +789,24 @@ export class ClosetScene {
       h.s.show.v = 0;
     } catch {
       h.u.uLoaded.value = 0;
+    } finally {
+      this.coming--;
+      this.wake();
     }
   }
 
   /* ── where each piece belongs ── */
+
+  /** A whole outfit arrives in the order he'd dress: trousers, top, layer, shoes, then the extras. */
+  private dress() {
+    const order: Category[] = ["bottom", "dress", "top", "outer", "shoes", "accessory"];
+    const pieces = this.look.map((id) => this.hangs.get(id)).filter((h): h is Hang => !!h);
+    pieces.sort((a, b) => order.indexOf(a.piece.category) - order.indexOf(b.piece.category));
+    pieces.forEach((h, i) => {
+      h.wait = 0.06 + i * 0.13;
+      h.s.show.v = 0;
+    });
+  }
 
   private stagger() {
     const order = this.order;
@@ -748,7 +814,7 @@ export class ClosetScene {
       const h = this.hangs.get(id);
       if (h) h.wait = Math.min(0.4, Math.abs(i - this.at) * 0.03);
     });
-    [...this.look].forEach((id, i) => this.mode === "look" && this.hangs.get(id) && (this.hangs.get(id)!.wait = 0.12 + i * 0.09));
+    if (this.mode === "look") this.dress();
     if (this.mode === "pack") this.packing.forEach((id, i) => this.hangs.get(id) && (this.hangs.get(id)!.wait = 0.45 + i * 0.09));
   }
 
@@ -774,6 +840,7 @@ export class ClosetScene {
     const rows = Math.max(1, Math.ceil(n / cols));
     const cw = (CASE.w - 0.14) / cols;
     const ch = Math.min((CASE.h - 0.14) / rows, 0.44);
+    const want: Array<{ h: Hang; d: number }> = [];
     for (const [id, h] of this.hangs) {
       const s = h.s;
       const i = this.order.indexOf(id);
@@ -798,7 +865,7 @@ export class ClosetScene {
         const sc = flat ? fitOf(h.size, cw * 0.88, ch * 0.88) : Math.min((cw * 0.86) / h.size.w, (ch * 0.8) / h.size.h, 1);
         const done = this.packed.has(id);
         s.scale.to = sc;
-        s.x.to = ((k % cols) - (inRow - 1) / 2) * cw;
+        s.x.to = ((k % cols) - (inRow - 1) / 2) * cw + this.caseX;
         s.y.to = ((rows - 1) / 2 - row) * ch + (h.drop + h.size.h / (flat ? 4 : 2)) * sc;
         s.z.to = WALL_Z + (done ? 0.13 : 0.34);
         s.turn.to = 0;
@@ -846,7 +913,7 @@ export class ClosetScene {
       } else {
         s.show.to = 0;
       }
-      if (near && !h.loading) void this.load(h);
+      if (near && !h.loading) want.push({ h, d: i >= 0 && !inLook.has(id) && !inCase.includes(id) ? Math.abs(i - this.at) : 0 });
       if (!h.u.uLoaded.value) s.show.to = 0;
       // A long rail keeps only the pieces about it in memory.
       if (!near && h.loading && h.tex && i >= 0 && Math.abs(i - this.at) > 20) {
@@ -857,12 +924,21 @@ export class ClosetScene {
         h.loading = false;
       }
     }
+    // What faces him comes first, a few at a time, then the rest of the rail outwards from there.
+    want.sort((a, b) => a.d - b.d);
+    for (const { h } of want.slice(0, Math.max(0, 3 - this.coming))) void this.load(h);
   }
 
   /* ── the frame ── */
 
   private readonly tick = (now: number) => {
     if (this.dead || !this.shown) return;
+    const idle = now > this.till && !this.drag && !this.keys.size && !this.coming;
+    this.life += ((idle ? 0 : 1) - this.life) * (1 - Math.exp((this.last - now) / 400));
+    if (idle && this.life < 0.01 && !this.fall.visible) {
+      this.asleep = true;
+      return;
+    }
     this.raf = requestAnimationFrame(this.tick);
     const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
     this.last = now;
@@ -908,7 +984,7 @@ export class ClosetScene {
       this.spun += this.spinV * dt;
     }
     this.targets();
-    for (const h of this.hangs.values()) h.physics(dt, this.time, this.still);
+    for (const h of this.hangs.values()) h.physics(dt, this.time, this.still, this.life);
     spring(this.caseIn, dt, this.still);
     spring(this.lidOpen, dt, this.still);
   }
@@ -925,9 +1001,10 @@ export class ClosetScene {
     this.on.onRun(this.speed, this.order.length > 1 ? this.at / (this.order.length - 1) : 0);
 
     // The camera: far enough to hold what the view shows in the free part of the screen, never cut by a panel.
-    const need = mode === "look" ? { w: 1.5, h: 1.98, y: -0.03 } : mode === "pack" ? { w: 1.4, h: 1.56, y: 0 } : mode === "piece" ? { w: 0.95, h: Math.max(0.95, (this.open ? (this.hangs.get(this.open)?.size.h ?? 0.8) : 0.8) + 0.36), y: 0.06 } : { w: 0.92, h: 1.42, y: 0.04 };
     const fw = Math.max(80, this.W - this.inset.left - this.inset.right);
     const fh = Math.max(80, this.H - this.inset.top - this.inset.bottom);
+    this.caseX = fw / fh > 1.35 ? CASE.w / 2 : 0;
+    const need = mode === "look" ? { w: 1.5, h: 1.98, y: -0.03 } : mode === "pack" ? { w: this.caseX ? 2.44 : 1.4, h: 1.56, y: 0 } : mode === "piece" ? { w: 0.95, h: Math.max(0.95, (this.open ? (this.hangs.get(this.open)?.size.h ?? 0.8) : 0.8) + 0.36), y: 0.06 } : { w: 0.92, h: 1.42, y: 0.04 };
     const half = Math.tan((FOV * Math.PI) / 360);
     const front0 = mode === "piece" ? 0.55 : mode === "rail" ? 0.3 : 0;
     const d = Math.max((need.h * this.H) / fh, (need.w * this.H) / fw) / (2 * half) + front0;
@@ -954,7 +1031,7 @@ export class ClosetScene {
     const up = mode === "look" || mode === "pack" ? 1.1 : 0;
     this.rail.position.y += (RAIL_Y + up - this.rail.position.y) * ease(5);
     this.suitcase.visible = this.caseIn.v > 0.01;
-    this.suitcase.position.set(0, -2.4 * (1 - this.caseIn.v), WALL_Z + 0.03);
+    this.suitcase.position.set(this.caseX, -2.4 * (1 - this.caseIn.v), WALL_Z + 0.03);
     this.suitcase.rotation.z = (1 - this.caseIn.v) * 0.25;
     this.lid.rotation.y = -this.lidOpen.v * 3.02;
 
@@ -1002,7 +1079,7 @@ export class ClosetScene {
         if (!nearest || dx < nearest.d) nearest = { id, d: dx };
       }
     }
-    return hit?.id ?? (this.mode === "rail" ? (nearest?.id ?? null) : null);
+    return hit?.id ?? (this.mode === "rail" ? (nearest?.id ?? (Math.abs(ndc.x) < 0.3 ? this.focusId : null)) || null : null);
   }
 
   private listen() {
@@ -1012,11 +1089,13 @@ export class ClosetScene {
       this.off.push(() => t.removeEventListener(k, f as EventListener, o));
     };
     add(c, "pointerdown", (e) => {
+      this.wake();
       if (this.drag || (e.pointerType === "mouse" && e.button !== 0)) return;
       this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false };
       c.setPointerCapture(e.pointerId);
     });
     add(c, "pointermove", (e) => {
+      this.wake();
       if (e.pointerType === "mouse") {
         const r = c.getBoundingClientRect();
         const x = ((e.clientX - r.left) / r.width) * 2 - 1;
@@ -1050,6 +1129,7 @@ export class ClosetScene {
       g.t = t;
     });
     const up = (e: PointerEvent) => {
+      this.wake();
       const g = this.drag;
       if (!g || g.id !== e.pointerId) return;
       this.drag = null;
@@ -1097,6 +1177,7 @@ export class ClosetScene {
     const typing = (e: KeyboardEvent) => e.metaKey || e.ctrlKey || e.altKey || !!(e.target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable]");
     add(window, "keydown", (e) => {
       if (!this.shown || typing(e)) return;
+      this.wake();
       const k = e.key.toLowerCase();
       if (this.mode === "rail" && (k === "arrowright" || k === "arrowleft")) this.nudge(k === "arrowright" ? 1 : -1);
       else if ("wasd".includes(k) && k.length === 1) this.keys.add(k);

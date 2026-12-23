@@ -130,7 +130,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
             await syncPlants(blob, Date.now()).catch(() => undefined);
             return plantWords(await plantView(blob), Date.now());
           },
-          fill: async (which) => (await import("../../_haven/plants.js")).fillByWord(blob, which, Date.now()),
+          fill: async (which, damp) => (await import("../../_haven/plants.js")).fillByWord(blob, which, Date.now(), damp),
         }
       : null,
     // The closet's wish list (api/_haven/wishlist.ts): what he wants to buy for his wardrobe, never the grocery list.
@@ -142,6 +142,12 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           },
           add: async (items) => (await import("../../_haven/wishlist.js")).addWishes(closet, items, Date.now()).then((r) => ({ added: r.added.map((w) => w.text), had: r.had, full: r.full })),
           remove: async (which) => (await (await import("../../_haven/wishlist.js")).removeWish(closet, which))?.text ?? null,
+        }
+      : null,
+    closet: closet
+      ? {
+          outfit: async (day, occasion) => (await import("../../_haven/closetTalk.js")).outfitWords(env, day === "tomorrow", occasion, Date.now()),
+          log: async (action, pieces) => (await import("../../_haven/closetTalk.js")).logPieces(closet, action, pieces, Date.now()),
         }
       : null,
     // The package room (#1353): the shelf is sealed, so it needs its key as well as the store.

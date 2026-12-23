@@ -7,7 +7,9 @@ import { dueReminders } from "../_today/todos.ts";
 import { decide, type GateContext } from "../_site/gate.ts";
 import { siteKeys, stateOf } from "../_site/state.ts";
 import { havenGet, havenPost, havenPut, type HavenDeps } from "./route.ts";
-import { PLANTS_PATH, SETTLE_MS, dayKey, daysLeft, fillByWord, fillPlants, levelOf, morningAfter, noonOf, plantView, plantWords, repotOf, repotPlant, roundOf, seedPlants, setPlantEvery, syncPlants, undoPlants, waitPlants, type PlantId } from "./plants.ts";
+import { LIGHT_PATH, refreshSun } from "./plantLight.ts";
+import { SUN_MEAN, keyOfDay, type SunDays } from "./plantPace.ts";
+import { PLANTS_PATH, SETTLE_MS, dayKey, dayNumber, daysLeft, fillByWord, fillPlants, levelOf, morningAfter, noonOf, plantView, plantWords, repotOf, repotPlant, roundOf, seedPlants, setPlantEvery, syncPlants, undoPlants, waitPlants, type PlantId } from "./plants.ts";
 
 /** The plants' water routine (#1352): dates and estimates, the reminders on Today, the routes. Every date is made up. */
 
@@ -18,9 +20,12 @@ const FEED = "feed-key-for-tests-only-0123456789abcdef";
 const NOW = Date.parse("2027-03-02T19:00:00Z");
 const DAY = 86_400_000;
 
-function memoryBlob(): BlobBackend & { files: Map<string, string> } {
-  const files = new Map<string, string>();
-  const tags = new Map<string, number>();
+/** Every day with the year's average sun, so a date is the plain count of days; a test about the light sets its own. */
+const steady = Object.fromEntries(Array.from({ length: 2_000 }, (_, i) => [keyOfDay(dayNumber(NOW) - 1_000 + i), SUN_MEAN]));
+
+function memoryBlob(days: SunDays = steady): BlobBackend & { files: Map<string, string> } {
+  const files = new Map<string, string>([[LIGHT_PATH, JSON.stringify({ days })]]);
+  const tags = new Map<string, number>([[LIGHT_PATH, 0]]);
   return {
     files,
     async get(path: string) {
@@ -71,7 +76,8 @@ describe("the dates and the estimates", () => {
     expect(daysLeft(await one(blob, "zz"), NOW)).toBe(0);
     await waitPlants(blob, ["zz"], NOW);
     await fillPlants(blob, ["zz"], "desk", NOW + DAY);
-    expect(daysLeft(await one(blob, "zz"), NOW + DAY)).toBe(60);
+    // It lasted 61 days, so that is what it gets now.
+    expect(daysLeft(await one(blob, "zz"), NOW + DAY)).toBe(61);
   });
 
   it("dates a fill on the day named, and refuses the future, a day that isn't one and a plant it doesn't know", async () => {
@@ -217,9 +223,89 @@ describe("the first dates and Skippy", () => {
 
   it("logs a fill by word, and says when the next is", async () => {
     const blob = memoryBlob();
-    expect(await fillByWord(blob, "office", NOW)).toBe("Logged a fill for Smaug the Impenetrable and Lady ZZ Magree. Next is Saturday, May 1.");
+    expect(await fillByWord(blob, "office", NOW)).toEqual({ ok: true, text: "Logged a fill for Smaug the Impenetrable and Lady ZZ Magree. Next is Saturday, May 1." });
     expect(await fillByWord(blob, "garden", NOW)).toBeNull();
     expect(plantWords(await plantView(blob), NOW)).toContain("an estimate, nothing measures it");
+  });
+});
+
+describe("dates that adjust themselves", () => {
+  const WINTER = Date.parse("2026-12-10T19:00:00Z");
+
+  it("stretches a winter pot, the window pair more than the lit cabinet, and says why", async () => {
+    const blob = memoryBlob({});
+    await fillPlants(blob, ["fig", "snake"], "desk", WINTER);
+    const fig = await one(blob, "fig"), snake = await one(blob, "snake");
+    expect([daysLeft(fig, WINTER), daysLeft(snake, WINTER)]).toEqual([33, 71]);
+    expect(fig.why).toBe("Short winter days mean it drinks less.");
+    expect(levelOf(fig, WINTER + 16 * DAY)).toBeCloseTo(17 / 33);
+    expect(plantWords(await plantView(blob), WINTER)).toContain("(in 33 days; Short winter days mean it drinks less)");
+  });
+
+  it("shortens one in high summer, and hears a cloudy spell", async () => {
+    const june = Date.parse("2027-06-01T18:00:00Z");
+    const blob = memoryBlob({});
+    await fillPlants(blob, ["snake"], "desk", june);
+    expect(daysLeft(await one(blob, "snake"), june)).toBe(52);
+    expect((await one(blob, "snake")).why).toBe("Long summer days mean it drinks more.");
+    const grey = memoryBlob(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [keyOfDay(dayNumber(WINTER) + i), 4])));
+    await fillPlants(grey, ["snake"], "desk", WINTER);
+    expect(daysLeft(await one(grey, "snake"), WINTER)).toBe(74);
+    expect((await one(grey, "snake")).why).toContain("cloudier than usual");
+  });
+
+  it("learns from a pot that was still damp on its day", async () => {
+    const blob = memoryBlob();
+    await fillPlants(blob, ["fig"], "desk", NOW - 36 * DAY);
+    await waitPlants(blob, ["fig"], NOW - 6 * DAY);
+    expect((await one(blob, "fig")).why).toBe("You said it was still damp.");
+    await fillPlants(blob, ["fig"], "desk", NOW);
+    expect(daysLeft(await one(blob, "fig"), NOW)).toBe(36);
+    expect((await one(blob, "fig")).why).toBe("It was still damp when its day came before, so it gets longer now.");
+  });
+
+  it("puts near days on one: the office waits for the cabinet, the humidifier a day at most", async () => {
+    const blob = memoryBlob();
+    await fillPlants(blob, ["snake", "zz"], "desk", NOW - 40 * DAY);
+    await fillPlants(blob, ["pothos", "philodendron", "fig"], "desk", NOW - 5 * DAY);
+    await fillPlants(blob, ["humidifier"], "desk", NOW + 21 * DAY);
+    const all = (await plantView(blob)).plants;
+    expect(all.map((p) => daysLeft(p, NOW))).toEqual([25, 25, 25, 25, 25, 25]);
+    expect(all.find((p) => p.id === "snake")!.why).toContain("one trip");
+    // Too far apart: each keeps its own day.
+    await fillPlants(blob, ["fig", "pothos", "philodendron"], "desk", NOW + 6 * DAY);
+    expect(daysLeft(await one(blob, "snake"), NOW)).toBe(20);
+  });
+
+  it("asks for the sun once a day, keeps what it has, and does without it", async () => {
+    const blob = memoryBlob({ "2027-02-27": 11 });
+    const asked: string[] = [];
+    const d = (now: number, ok = true) => ({ now, zip: async () => "", fetch: (async (u: string) => {
+      asked.push(u);
+      if (!u.includes("shortwave")) return Response.json({ results: [] });
+      return ok ? Response.json({ daily: { time: ["2027-02-27", "2027-03-01", "2027-03-02"], shortwave_radiation_sum: [99, 15.5, 3] } }) : new Response("", { status: 429 });
+    }) as unknown as typeof fetch });
+    expect(await refreshSun(blob, d(NOW, false))).toBe("failed");
+    expect(await refreshSun(blob, d(NOW + 60_000))).toBe("kept");
+    expect(await refreshSun(blob, d(NOW + 7 * 3_600_000))).toBe("added");
+    // Today isn't over, and a day already kept stays as it was.
+    expect(JSON.parse(blob.files.get(LIGHT_PATH)!).days).toEqual({ "2027-02-27": 11, "2027-03-01": 15.5 });
+    const n = asked.length;
+    expect(await refreshSun(blob, d(NOW + 8 * 3_600_000))).toBe("kept");
+    expect(asked).toHaveLength(n);
+  });
+
+  it("takes Nikita's word: the ones due, all of them, or still damp", async () => {
+    const blob = memoryBlob();
+    await fillPlants(blob, ["pothos", "philodendron"], "desk", NOW - 30 * DAY);
+    await fillPlants(blob, ["fig"], "desk", NOW - 5 * DAY);
+    expect((await fillByWord(blob, "pothos", NOW, true))!.text).toContain("still damp");
+    expect((await fillByWord(blob, "due", NOW))!.text).toContain("Logged a fill for Sir Phil O'Dendron.");
+    expect((await one(blob, "fig")).last).toBe(NOW - 5 * DAY);
+    expect((await fillByWord(blob, "due", NOW))!.ok).toBe(false);
+    expect((await fillByWord(blob, "humidifier", NOW, true))!.ok).toBe(false);
+    expect((await fillByWord(blob, "all", NOW))!.ok).toBe(true);
+    expect((await one(blob, "zz")).last).toBe(NOW);
   });
 });
 
@@ -232,7 +318,7 @@ describe("the routes", () => {
     const blob = memoryBlob(), d = deps(blob);
     expect((await havenGet(req("GET", undefined, {}, "/api/haven?view=plants"), d)).status).toBe(401);
     expect((await havenPost(req("POST", { action: "plant-fill", plants: ["fig"] }), d)).status).toBe(401);
-    expect(blob.files.size).toBe(0);
+    expect(blob.files.has(PLANTS_PATH)).toBe(false);
   });
 
   it("fills, undoes and answers with the plants", async () => {

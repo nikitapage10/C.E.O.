@@ -8,7 +8,6 @@ import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import { climateOf, litRooms, loadPlan, PLAN_NOTE, savePlan, summaryOf, tabOf, type PlanLoad, type SheetTab, type Spot } from "./data.ts";
 import { DoorDashTab, KitchenTab, RoomTab, TAB_NAME } from "./panels.tsx";
 import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
-import { GymTab } from "./GymTab.tsx";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, type Look } from "./LightsPanel.tsx";
 import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type Light, type LightsLoad } from "./lights.ts";
@@ -26,6 +25,8 @@ import { Pictures, type AddPicture } from "./HousePicture.tsx";
 import { ViewBar } from "./ViewBar.tsx";
 import { moodOf, useClimateQueue } from "./climateQueue.ts";
 import type { House } from "./house.ts";
+// The page is built on the flow kit's classes (fl-page, fl-stage, fl-eyb), so it loads them itself.
+import "@ceo/engine/sigils/flow.css";
 import "@fontsource/cormorant-garamond/500.css";
 import "@fontsource/cormorant-garamond/500-italic.css";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
@@ -735,8 +736,6 @@ export function Haven() {
               <Suspense fallback={null}>
                 <PetsPage devices={devices} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
               </Suspense>
-            ) : openTab === "gym" ? (
-              <GymTab onCounts={(gym) => setCounts((c) => (c ? { ...c, gym } : c))} />
             ) : openTab === "closet" ? (
               <Suspense fallback={<p className="hv-note">Opening the closet…</p>}>
                 <ClosetTab />

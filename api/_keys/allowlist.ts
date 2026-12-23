@@ -83,6 +83,8 @@ export const NEVER_SETTABLE: readonly (string | RegExp)[] = [
   "tomtom-key",
   "google-routes-key",
   "flightaware-key",
+  // The plants' camera (#1352): set in Cloud Shell if he gets one; the Function's identity has no write role on it.
+  "ecowitt-camera",
   // The Tokenomics tab's admin keys (#1142): each can do more than read usage, so they stay with the Cloud Shell paste.
   "anthropic-admin-key",
   "openai-admin-key",

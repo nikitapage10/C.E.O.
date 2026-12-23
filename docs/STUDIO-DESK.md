@@ -33,7 +33,7 @@ Moved out of the Builder's rule set (docs/subminds/builder.md) by the weekly rul
   resolve it).
 - **Lesson (#1306, the stations' visual pass):** check a dollied-in monitor only once the camera has settled (about
   10 s under the container's software GL; a 3.5 s shot catches it mid-move, skewed and cropped, and looks like a bug).
-  The monitors' nav sits over the top of the view and Talk / Ask Skippy over the bottom right, so the focus fit in
+  The monitors' nav sits at the bottom centre (moved there by #1376: never two menus stacked at the top) and Talk / Ask Skippy over the bottom right, so the focus fit in
   `soundstage.ts` keeps a band clear (`FOCUS_TOP`, `FOCUS_FOOT`); any new overlay over the 3D needs the same. Nav
   buttons never wrap. The docked Viewer belongs to the edit screen only (it closes when another monitor is focused) and
   is only as wide as a 9:16 cut needs. Stage labels hide when they'd run off the edge or over the page's head. Local
@@ -45,3 +45,12 @@ Moved out of the Builder's rule set (docs/subminds/builder.md) by the weekly rul
   Studio monitor page is a CSS3D layer at twice its CSS size, so the soundstage builds none on a phone (`!PH`) and the
   page stays flat when `api.screens` is empty. A new 3D station adds its page only off the phone; check the phone
   build with `document.querySelectorAll(".st-screen-holder").length === 0`. Phone tabs must fit 320px.
+- **The schedule, the glances and the one menu (#1376):** the session GET of `/api/studio-desk` also answers `schedule`,
+  the posting slots (`api/_studio/slots.ts`, `outgoing`), read only. `withSchedule` in `rooms/studio/data/desk.ts` lays it
+  over the kept episodes, so every chapter and ad with a slot shows with its cut and cover even when no thread saved it
+  (`bare`: nothing to retitle or approve). A chapter's number comes from the slot, never its id: slot `ep27` is Chapter
+  26. A `held` slot is still scheduled; the page says "Scheduled", never "held". The Desk opens on the next chapter out.
+- **A monitor is a glance until he steps up to it (#1376):** from the stage each one shows a few large words and a cover
+  (`Glance.tsx`); its real page mounts on the first visit and is hidden, not painted, when he leaves. A new station needs a
+  glance as well as a screen. The stage's frame shows the cut's cover until it plays (`api.setPoster`), and the reference
+  player runs only while its monitor is the one he's at, so its sound never covers the program's.

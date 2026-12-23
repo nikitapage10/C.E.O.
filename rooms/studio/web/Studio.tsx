@@ -3,11 +3,13 @@ import { createPortal } from "react-dom";
 import { Keeper } from "@ceo/desk/rooms/parts.tsx";
 import "@ceo/desk/rooms/rooms.css";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
-import { act, isAd, isExperiment, isPosted, loadDesk, onNoteKept, openOn, setFocus, short, STAGE_LINE, STATUS_TEXT, stageOn, stepsOf, versionsOf, type DeskAction, type DeskView, type Episode } from "../data/desk.ts";
+import { act, chapterNo, dayText, epLabel, isEpisode, isExperiment, isPosted, loadDesk, onNoteKept, openOn, setFocus, short, STAGE_LINE, STATUS_TEXT, stageOn, stepsOf, versionsOf, whenText, type DeskAction, type DeskView, type Episode } from "../data/desk.ts";
+import { aheadOf, folderOf, Glance } from "./Glance.tsx";
+import { Schedule } from "./Schedule.tsx";
 import { PhoneEdit } from "./PhoneEdit.tsx";
 import { usePlayUrl } from "./playUrl.ts";
 import { EditScreen, FeedScreen, PitchScreen, type Player } from "./screens.tsx";
-import { Carousels, YoutubeQueue } from "./Carousels.tsx";
+import { Carousels, openCarousels, YoutubeQueue } from "./Carousels.tsx";
 import { PublishScreen, QueueScreen, RefScreen } from "./Monitors.tsx";
 import { StudioStage, type StageApi } from "./StudioStage.tsx";
 import type { Mark, ScreenId, StudioView } from "./soundstage.ts";
@@ -28,12 +30,12 @@ const MixBoard = lazy(() => import("./MixBoard.tsx").then((m) => ({ default: m.M
  * notes, Approve), Reference at its left (a second player on the same playhead: an earlier version, an experiment or
  * the script, A/B) and Publish at its right (readiness, platforms, the slot, Publish, YouTube). The Writer's Desk
  * (#1297), the mix board (#1298) and the analytics corner (#1299: the feed's numbers, what's going out next) each
- * stand in their own corner. A click on a
- * monitor dollies in to it; Esc or Back steps out. The cut under review plays on the stage's tall frame; a click on the
+ * stand in their own corner. From the stage each monitor is a glance (Glance.tsx); a click dollies in to its page, and
+ * Esc or Back steps out. The posting schedule lies over the episodes, so the desk opens on the next one out (#1376). The cut under review plays on the stage's tall frame; a click on the
  * frame plays it, and Viewer docks it big beside the edit screen. On a phone, or without WebGL, the screens lay flat
  * under the stage; on a phone (PhoneEdit.tsx) the desk is its own app: the episodes as cards, Edit, Writer's desk and Feed
  * behind a tab row, the cut playing at the top of Edit, and a dock with the note box, a hold-to-say mic and the actions. A held L keeps what's said as a note at the moment on screen (../voice.ts). Everything is real
- * (GET /api/studio-desk); nothing posts without Nikita's tap, and he can't change a cut here, only note it.
+ * (GET /api/studio-desk); scheduled posts go out by themselves, and he can't change a cut here, only note it.
  */
 
 /** The Studio's areas, each with its own monitors (Nikita, 2026-12-01): the writer's desk (the script and the pitches,
@@ -173,7 +175,6 @@ export function Studio() {
   }, [signedIn, read]);
 
   const episodes = useMemo(() => desk?.episodes ?? [], [desk]);
-  const inProduction = useMemo(() => episodes.filter((e) => !isPosted(e) && !isExperiment(e)), [episodes]);
   const ep: Episode | undefined = episodes.find((e) => e.id === epId);
   const stage = STAGE_LINE[sel]!;
   const st = ep?.stages[stage.id];
@@ -183,7 +184,7 @@ export function Studio() {
   const play = usePlayUrl(media);
   const steps = useMemo(() => stepsOf(ep), [ep]);
   const rolling = episodes.some((e) => Object.values(e.stages).some((s) => s?.status === "working"));
-  const view = useMemo<StudioView>(() => ({ steps, sel, episodes: episodes.filter((e) => !isExperiment(e)).slice(-6).map((e) => `${e.n}. ${e.title}`), rolling }), [steps, sel, episodes, rolling]);
+  const view = useMemo<StudioView>(() => ({ steps, sel, episodes: episodes.filter(isEpisode).slice(-6).map((e) => `${chapterNo(e)}. ${e.title}`), rolling }), [steps, sel, episodes, rolling]);
   // A stage built for a phone has no pages on its monitors (#1313), so it stays flat even if the window grows.
   const flat = phone || api === null || !api.screens.edit;
 
@@ -242,6 +243,16 @@ export function Studio() {
   useEffect(() => {
     if (focused && focused !== "edit") setRefOn(false);
   }, [focused]);
+
+  // A monitor's page is made the first time he steps up to it, and stays; until then, and from across the room, the
+  // monitor shows its glance (Glance.tsx). Eight live pages at once was the room's biggest cost.
+  const [opened, setOpened] = useState<ReadonlySet<ScreenId>>(new Set());
+  useEffect(() => {
+    if (focused) setOpened((o) => (o.has(focused) ? o : new Set(o).add(focused)));
+  }, [focused]);
+  // The stage's frame shows the cut's cover until it plays (#1376).
+  const cover = ep?.stages.post?.cover;
+  useEffect(() => api?.setPoster(cover ?? null), [api, cover]);
 
   useEffect(() => {
     if (!focused) return;
@@ -365,7 +376,8 @@ export function Studio() {
 
   const social = desk?.social ?? null;
   const followers = social?.profiles.reduce((n, p) => n + p.followers, 0) ?? 0;
-  const posted = episodes.filter(isPosted).length;
+  const posted = episodes.filter((e) => isEpisode(e) && isPosted(e)).length;
+  const ahead = useMemo(() => (desk ? aheadOf(desk) : []), [desk]);
 
   const screenOf = (id: ScreenId) => {
     if (!signedIn) return <p className="sx-gate">{auth === "checking" ? "Opening the desk…" : "Sign in with your passkey to open the desk."}</p>;
@@ -383,14 +395,15 @@ export function Studio() {
           <MixBoard phone={phone} active={flat ? flatTab === "mix" : focused === "mix"} />
         </Suspense>
       );
-    if (id === "ref") return <RefScreen desk={desk} ep={ep} stage={stage.id} version={cur?.v ?? 0} program={media} player={player} muteProgram={muteProgram} live={flat ? flatTab === "ref" : true} />;
+    if (id === "ref") return <RefScreen desk={desk} ep={ep} stage={stage.id} version={cur?.v ?? 0} program={media} player={player} muteProgram={muteProgram} live={(flat ? flatTab : focused) === "ref"} />;
     if (id === "publish") return <PublishScreen desk={desk} ep={ep} run={run} busy={busy} />;
-    if (id === "queue") return <QueueScreen desk={desk} run={run} busy={busy} />;
+    if (id === "queue") return <QueueScreen desk={desk} run={run} busy={busy} openEp={openEp} />;
     if (id === "stats")
       return flat ? (
         <>
           <YoutubeQueue list={desk.youtube ?? []} episodes={episodes} />
-          <Carousels list={desk.carousels ?? []} run={run} busy={busy} />
+          <Schedule desk={desk} openEp={openEp} />
+          <Carousels list={openCarousels(desk)} run={run} busy={busy} />
           <FeedScreen social={social} />
         </>
       ) : (
@@ -401,7 +414,6 @@ export function Studio() {
   const editProps = (d: DeskView) => ({
     desk: d,
     ep,
-    inProduction,
     openEp,
     sel,
     setSel,
@@ -421,7 +433,7 @@ export function Studio() {
 
   return (
     <div className="wv-page rm rm-studio st-page" data-room="studio" data-phone={phone || undefined} data-focus={focused ?? undefined} data-ref={refOn && !flat ? "on" : undefined}>
-      <StudioStage view={view} onReady={setApi} onFrame={onFrame} onAway={onAway}>
+      <StudioStage view={view} onStage={ep ? `${epLabel(ep)} on stage${media && isVideo(media) ? " · click to play" : ""}` : "The stage · 9:16"} onReady={setApi} onFrame={onFrame} onAway={onAway}>
         <header className="st-head">
           <p className="st-eyb">
             The Studio <i /> edit suite and sound stage
@@ -432,7 +444,7 @@ export function Studio() {
           <p className="st-sub">
             {phone
               ? "Adulting at the end of the world, for TikTok and Reels. Watch a cut, pin notes to a moment, send them when you're done."
-              : "Adulting at the end of the world, for TikTok and Reels. Click a monitor to work on it, or the stage to watch the cut beside your notes. Hold L to leave a note at that moment. Space plays and pauses."}
+              : "Click the stage to play the cut, or a monitor to work on it. Hold L to leave a note at that moment. Space plays and pauses."}
           </p>
           <p className={`st-tally${rolling ? " is-on" : ""}`} aria-label={rolling ? "Rolling" : "Not rolling"}>
             <i aria-hidden="true" />
@@ -442,22 +454,29 @@ export function Studio() {
         </header>
         <dl className="st-stats">
           <div>
-            <dt>In production</dt>
-            <dd>{inProduction.length}</dd>
+            <dt>Next out</dt>
+            <dd>
+              {ahead[0] ? dayText(ahead[0].at) : "—"}
+              {ahead[0] && <small>{new Date(ahead[0].at).toLocaleString("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" })}</small>}
+            </dd>
+          </div>
+          <div className="st-lined">
+            <dt>Lined up</dt>
+            <dd>{ahead.length}</dd>
           </div>
           <div>
             <dt>Followers</dt>
             <dd>{social ? short(followers) : "—"}</dd>
           </div>
           <div>
-            <dt>Posted</dt>
+            <dt>Chapters out</dt>
             <dd>{posted}</dd>
           </div>
         </dl>
 
         {!flat && (
           <nav className="st-jump" aria-label="The monitors">
-            {focused ? (
+            {focused && (
               <button
                 type="button"
                 className="st-back"
@@ -466,30 +485,24 @@ export function Studio() {
                   setRefOn(false);
                 }}
               >
-                ← Back to the stage <kbd>Esc</kbd>
+                ← The stage <kbd>Esc</kbd>
               </button>
-            ) : (
-              AREAS.map((a) => (
-                <button key={a.id} type="button" className="st-area" onClick={() => setFocused(a.screens[0]!.id)}>
-                  {a.t}
-                </button>
-              ))
             )}
-            {focused && (
-              <>
-                {areaOf(focused)
-                  .screens.filter((s) => s.id !== focused)
-                  .map((s) => (
-                    <button key={s.id} type="button" onClick={() => setFocused(s.id)}>
+            {AREAS.map((a) =>
+              // The area he's in shows its own monitors; the others stay one button each, always in the same order.
+              focused && areaOf(focused) === a && a.screens.length > 1 ? (
+                <span key={a.id} className="st-here" role="group" aria-label={a.t}>
+                  {a.screens.map((s) => (
+                    <button key={s.id} type="button" aria-current={s.id === focused || undefined} onClick={() => setFocused(s.id)}>
                       {s.t}
                     </button>
                   ))}
-                {AREAS.filter((a) => a !== areaOf(focused)).map((a) => (
-                  <button key={a.id} type="button" className="st-area" onClick={() => setFocused(a.screens[0]!.id)}>
-                    {a.t}
-                  </button>
-                ))}
-              </>
+                </span>
+              ) : (
+                <button key={a.id} type="button" className="st-area" aria-current={(focused && areaOf(focused) === a) || undefined} onClick={() => setFocused(a.screens[0]!.id)}>
+                  {a.t}
+                </button>
+              ),
             )}
           </nav>
         )}
@@ -516,12 +529,12 @@ export function Studio() {
           return into
             ? createPortal(
             <>
-              {screenOf(id)}
-              {focused !== id && (
-                <button type="button" className="sx-cover" onClick={() => setFocused(id)} aria-label={`Open the ${t} screen`}>
-                  <span>{t}</span>
-                </button>
+              {(opened.has(id) || focused === id) && (
+                <div className="st-live" data-on={focused === id || undefined}>
+                  {screenOf(id)}
+                </div>
               )}
+              {focused !== id && <Glance id={id} name={t} desk={signedIn ? desk : null} ep={ep} onOpen={() => setFocused(id)} />}
             </>,
                 into,
                 id,
@@ -560,11 +573,11 @@ export function Studio() {
                 </button>
               ) : (
                 <>
-                  {episodes.some((e) => isAd(e) && !isExperiment(e)) && (
+                  {episodes.some((e) => folderOf(e) === "ads") && (
                     <button type="button" className="px-folder" aria-pressed="false" onClick={() => setPhoneFolder("ads")}>
                       <small>▤</small>
                       <b>Ads</b>
-                      <em>{`${episodes.filter((e) => isAd(e) && !isExperiment(e)).length} cuts`}</em>
+                      <em>{`${episodes.filter((e) => folderOf(e) === "ads").length} cuts`}</em>
                     </button>
                   )}
                   {episodes.some(isExperiment) && (
@@ -577,16 +590,16 @@ export function Studio() {
                 </>
               )}
               {[...episodes]
-                .filter((e) => (phoneFolder === "x" ? isExperiment(e) : !isExperiment(e) && (phoneFolder === "ads") === isAd(e)))
-                .sort((a, b) => (phoneFolder === "x" ? (a.group ?? "").localeCompare(b.group ?? "") || a.id.localeCompare(b.id) : Number(isPosted(a)) - Number(isPosted(b)) || a.n - b.n))
+                .filter((e) => folderOf(e) === (phoneFolder === "x" ? "experiments" : phoneFolder === "ads" ? "ads" : "chapters"))
+                .sort((a, b) => (phoneFolder === "x" ? (a.group ?? "").localeCompare(b.group ?? "") || a.id.localeCompare(b.id) : Number(isPosted(a)) - Number(isPosted(b)) || (isPosted(a) ? chapterNo(b) - chapterNo(a) : (a.out?.at ?? "9").localeCompare(b.out?.at ?? "9") || chapterNo(a) - chapterNo(b))))
                 .map((e) => {
                   const on = STAGE_LINE[stageOn(e)]!;
                   const status = e.stages[on.id]?.status ?? "waiting";
                   return (
                     <button key={e.id} type="button" aria-pressed={e.id === ep?.id} data-status={isPosted(e) ? "posted" : status} onClick={() => openEp(e.id)}>
-                      <small>{isExperiment(e) ? (e.group ?? "Test") : e.n}</small>
+                      <small>{isExperiment(e) ? (e.group ?? "Test") : isEpisode(e) ? chapterNo(e) : epLabel(e)}</small>
                       <b>{e.title}</b>
-                      <em>{isPosted(e) ? "Posted" : `${on.t} · ${STATUS_TEXT[status]}`}</em>
+                      <em>{isPosted(e) ? "Posted" : e.out ? whenText(e.out.at) : `${on.t} · ${STATUS_TEXT[status]}`}</em>
                     </button>
                   );
                 })}

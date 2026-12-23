@@ -23,8 +23,10 @@ interface Ui {
   tripTab: "over" | "plan" | "book" | "pack" | "bud";
   edit: boolean;
   adding: boolean;
+  /** The quick add box is open. */
+  quick: boolean;
 }
-export const useUi = create<Ui>(() => ({ todo: null, habit: null, goal: null, trip: null, folder: null, list: null, event: null, area: null, calView: "week", calDay: null, todoView: "list", todoSort: "smart", todoFilter: "", tripFilter: "", tripTab: "over", edit: false, adding: false }));
+export const useUi = create<Ui>(() => ({ todo: null, habit: null, goal: null, trip: null, folder: null, list: null, event: null, area: null, calView: "week", calDay: null, todoView: "list", todoSort: "smart", todoFilter: "", tripFilter: "", tripTab: "over", edit: false, adding: false, quick: false }));
 export const pick = (p: Partial<Ui>) => useUi.setState(p);
 
 export type PageId = "home" | "calendar" | "todos" | "lists" | "habits" | "goals" | "trips" | "papers";

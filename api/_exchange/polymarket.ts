@@ -4,7 +4,8 @@
  *   Gamma  https://gamma-api.polymarket.com/markets    the busiest open markets (order=volume24hr), or markets by id
  *                                                      or slug; /events?slug= for an event link
  *          /markets?tag_id=…&include_tag=true          world-moving markets by topic, with their tags (#345)
- *   CLOB   https://clob.polymarket.com/prices-history  one day of an outcome token's prices, for the sparkline
+ *   Data   https://data-api.polymarket.com/v2/prices-history  one day of an outcome token's prices, for the day's chart
+ *          (the CLOB's own prices-history stopped answering in December 2026)
  *
  * Everything that comes back is untrusted: each market is rebuilt from scratch with only the fields the board shows,
  * numbers range-checked, text stripped of control and direction characters and cut short, links rebuilt from a checked
@@ -16,7 +17,7 @@
 import { PM_SPARK_MAX, PM_TEXT_MAX, PM_TOP_MAX, PM_WATCH_MAX, PM_WORLD_MAX, type PmMarket, type PmWorld, type PmWorldKind } from "./types.js";
 
 export const GAMMA = "https://gamma-api.polymarket.com";
-export const CLOB = "https://clob.polymarket.com";
+export const DATA = "https://data-api.polymarket.com";
 
 /** How many markets to ask for before filtering down to PM_TOP_MAX (about half the busiest are sports, left out). */
 const TOP_ASK = 60;
@@ -133,8 +134,8 @@ export function pickTop(raws: unknown, now: number): ReturnType<typeof shapeMark
 
 /** A day of prices, thinned to PM_SPARK_MAX points in 0..1. */
 export function sparkOf(body: unknown): number[] {
-  const hist = body && typeof body === "object" && Array.isArray((body as { history?: unknown }).history) ? ((body as { history: unknown[] }).history) : [];
-  const ps = hist.map((h) => num(h && typeof h === "object" ? (h as { p?: unknown }).p : null)).filter((p): p is number => p !== null && p >= 0 && p <= 1);
+  const hist = body && typeof body === "object" && Array.isArray((body as { data?: unknown }).data) ? ((body as { data: unknown[] }).data) : [];
+  const ps = hist.map((h) => num(h && typeof h === "object" ? (h as { price?: unknown }).price : null)).filter((p): p is number => p !== null && p >= 0 && p <= 1);
   if (ps.length <= PM_SPARK_MAX) return ps.map((p) => round(p, 4));
   const step = (ps.length - 1) / (PM_SPARK_MAX - 1);
   return Array.from({ length: PM_SPARK_MAX }, (_, i) => round(ps[Math.round(i * step)]!, 4));
@@ -153,7 +154,7 @@ export async function getJson(fetcher: Fetcher, url: string): Promise<unknown> {
 
 export const topUrl = () => `${GAMMA}/markets?limit=${TOP_ASK}&active=true&closed=false&order=volume24hr&ascending=false&include_tag=true`;
 export const byIdsUrl = (ids: string[]) => `${GAMMA}/markets?${ids.map((id) => `id=${id}`).join("&")}`;
-export const historyUrl = (token: string) => `${CLOB}/prices-history?market=${token}&interval=1d&fidelity=30`;
+export const historyUrl = (token: string) => `${DATA}/v2/prices-history?token_id=${token}&interval=1d&bucket_seconds=1800`;
 
 /** The sparkline for a market; empty on any failure (the board just draws no line). */
 export async function sparkFor(fetcher: Fetcher, token: string | null): Promise<number[]> {

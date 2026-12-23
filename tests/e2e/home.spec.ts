@@ -98,3 +98,20 @@ test("signed out, Home asks for the passkey and shows nothing personal", async (
   await expect(page.locator(".hm")).not.toContainText("Call the vet");
   await expect(page.locator(".hm")).not.toContainText("Lisbon");
 });
+
+test("a phone gets the week in one row, short panels, and food's words clear of its plate", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubHome(page, { empty: true });
+  await page.goto(BASE + "/");
+  await expect(page.locator(".wks button")).toHaveCount(7);
+  await expect(page.locator(".hm .cb")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Start with" }).getByRole("button")).toHaveCount(3);
+  const words = page.locator(".fo3 h3");
+  await expect(words).toBeVisible();
+  const a = (await words.boundingBox())!, b = (await page.locator(".fo3 .pw").boundingBox())!;
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+  // The whole first day in about two looks.
+  expect(await page.locator(".pg").evaluate((el) => el.scrollHeight)).toBeLessThan(1500);
+  await page.getByRole("button", { name: "Quick add" }).click();
+  await expect(page.getByRole("dialog", { name: "Quick add" })).toBeVisible();
+});

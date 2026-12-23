@@ -26,7 +26,7 @@ test("an Intel Mac gets the light version by itself, and Full puts it all back",
   await expect.poll(() => state(page)).toEqual({ lite: true, still: true, moving: 0 });
   await page.goto("/boiler/controls?lite=off");
   await expect(page.locator(".b3-haze").first()).toBeVisible();
-  expect(await state(page)).toMatchObject({ lite: false, still: false });
+  await expect.poll(() => state(page).catch(() => null)).toMatchObject({ lite: false, still: false });
   // Kept on this device.
   await page.goto("/boiler/controls");
   await expect(page.locator(".b3-haze").first()).toBeVisible();
@@ -41,7 +41,7 @@ test("Windows keeps the whole show, on the same weak graphics", async ({ page })
 });
 
 test("the light version's Senate and Boiler Room are pictures with every button working, and no 3D", async ({ page }) => {
-  await page.goto("/?lite=on");
+  await page.goto("/senate?lite=on");
   const stage = page.locator(".rt-stage");
   await expect(stage).toHaveAttribute("data-gl", "off");
   await expect.poll(() => page.locator(".rt-still").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(2000);

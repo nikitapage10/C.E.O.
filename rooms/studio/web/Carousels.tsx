@@ -1,8 +1,14 @@
-import { slotText, youtubeLine, type Carousel, type DeskAction, type Episode, type YoutubePost } from "../data/desk.ts";
+import { epLabel, slotText, youtubeLine, type Carousel, type DeskAction, type DeskView, type Episode, type YoutubePost } from "../data/desk.ts";
 
 type Run = (body: DeskAction, done: string, after?: () => void) => Promise<void>;
 
 const PLATFORM: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok" };
+
+/** The carousels still to publish by hand: not the ones whose slot passed more than two days ago, or that the schedule sends. */
+export function openCarousels(desk: Pick<DeskView, "carousels" | "schedule">, now = Date.now()): Carousel[] {
+  const slots = new Set((desk.schedule ?? []).map((o) => o.id));
+  return (desk.carousels ?? []).filter((c) => c.status === "ready" && !slots.has(c.id) && !(c.slot && Date.parse(c.slot) < now - 2 * 86_400_000));
+}
 
 /**
  * The carousels between chapters (#1265), at the top of the Feed: each one's slides to swipe through, its caption,
@@ -61,7 +67,7 @@ export function YoutubeQueue({ list, episodes, now = Date.now() }: { list: Youtu
           return (
             <li key={y.episode + y.at}>
               <b>{slotText(y.publishAt)}</b>
-              <span>{e ? `Ep ${e.n} · ${e.title}` : y.episode}</span>
+              <span>{e ? `${epLabel(e)} · ${e.title}` : y.episode}</span>
               <em>{y.state === "uploading" ? "Uploading" : youtubeLine(y, now).startsWith("On YouTube, private") ? "Uploaded" : ""}</em>
             </li>
           );

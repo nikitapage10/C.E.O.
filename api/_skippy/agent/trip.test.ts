@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BlobPreconditionError, type BlobBackend } from "../../_blob.ts";
-import { aeroFlight, flightIn, nextLook, readWatches, ROOM_MIN, routesMinutes, startWatch, tickWatches, type Drive, type Flight, type TripDeps } from "./trip.ts";
+import { addTrip, aeroFlight, flightIn, nextLook, readWatches, ROOM_MIN, routesMinutes, startWatch, tickWatches, type Drive, type Flight, type TripDeps } from "./trip.ts";
 
 // Made-up places, flights and times throughout.
 function memoryBlob(): BlobBackend {
@@ -27,6 +27,7 @@ const zone = { abs: (l: string) => Date.parse(`${l}:00Z`), local };
 function world(over: { drive?: Drive | null; flight?: Flight | null; now?: number } = {}) {
   const moves: { title: string; was: string; start: string; travel: number }[] = [];
   const pings: string[] = [];
+  const adds: { title: string; start: string; travel?: number; where?: string }[] = [];
   const state = { drive: over.drive === undefined ? ({ minutes: 50, live: true } as Drive | null) : over.drive, flight: over.flight ?? null, now: over.now ?? NOW };
   const blob = memoryBlob();
   const deps = (): TripDeps => ({
@@ -37,8 +38,9 @@ function world(over: { drive?: Drive | null; flight?: Flight | null; now?: numbe
     zone: async () => zone,
     move: async (title, was, start, travel) => (moves.push({ title, was, start, travel }), true),
     ping: async (body) => void pings.push(body),
+    add: async (ev) => (adds.push(ev), { ok: true, text: `Added "${ev.title}".` }),
   });
-  return { deps, state, moves, pings, blob };
+  return { deps, state, moves, pings, blob, adds };
 }
 
 const ASK = { title: "Pick up Sam at the airport", start: local(NOW + 8 * HOUR), from: "Sampleton, NJ", to: "Example City Airport", flight: "ZZ123", travel: 60 };
@@ -79,6 +81,25 @@ describe("a watched trip", () => {
     expect(got.text).toMatch(/leaves at 6:40 PM/);
     expect(w.moves).toEqual([{ title: ASK.title, was: ASK.start, start: ASK.start, travel: 70 + ROOM_MIN }]);
     expect((await readWatches(w.blob))[0]).toMatchObject({ flight: "ZZ123", gapMin: 15, travel: 80 });
+  });
+
+  it("does a whole trip in one step: the live arrival sets the start, the drive is blocked, the watch is set", async () => {
+    const w = world({ drive: { minutes: 48, live: false }, flight: { state: "delayed", arrives: NOW + 8 * HOUR + 30 * 60_000, live: true } });
+    const got = await addTrip(w.deps(), { title: ASK.title, start: ASK.start, from: ASK.from, to: ASK.to, flight: "zz 123" });
+    expect(got.ok).toBe(true);
+    expect(w.adds).toEqual([{ title: ASK.title, start: local(NOW + 8 * HOUR + 30 * 60_000), where: ASK.to, travel: 58 }]);
+    expect(got.text).toMatch(/live arrival is 8:30 PM, not 8:00 PM/);
+    expect(got.text).toMatch(/48 minutes in usual traffic \(no live traffic source/);
+    expect(got.text).toMatch(/leaves at 7:32 PM/);
+    expect(w.moves).toEqual([]);
+    expect((await readWatches(w.blob))[0]).toMatchObject({ flight: "ZZ123", travel: 58, gapMin: 0 });
+    // A cancelled flight is said, not booked; an unknown drive is added with no block and said so.
+    const c = world({ flight: { state: "cancelled", arrives: NOW + 8 * HOUR, live: true } });
+    expect((await addTrip(c.deps(), { ...ASK })).text).toMatch(/CANCELLED/);
+    expect(c.adds).toEqual([]);
+    const n = world({ drive: null });
+    expect((await addTrip(n.deps(), { title: ASK.title, start: ASK.start, from: ASK.from, to: ASK.to })).text).toMatch(/could NOT be looked up/);
+    expect(n.adds[0]).not.toHaveProperty("travel");
   });
 
   it("says so when the drive can't be looked up, and refuses a street address", async () => {

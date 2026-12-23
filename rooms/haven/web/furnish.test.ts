@@ -859,3 +859,41 @@ describe("true sizes (2026-12-23)", () => {
     for (const [k, s] of Object.entries(KIND_STYLE)) expect(s.lift + s.height, k).toBeLessThanOrEqual(144);
   });
 });
+
+describe("a plan measured off a real floor plan (2026-12-23), made up here", () => {
+  const drawn = readPlan({
+    v: 1, w: 1000, h: 900, measured: true, openings: true,
+    rooms: [
+      { id: "hall", name: "Hall", parts: [[100, 0, 100, 200], [150, 200, 50, 400]] },
+      { id: "kitchen", name: "Kitchen", parts: [[200, 200, 300, 300]] },
+      { id: "living", name: "Living room", parts: [[500, 200, 300, 320]] },
+      { id: "bed", name: "Bedroom", parts: [[100, 600, 260, 260]] },
+    ],
+    doors: [[170, 600, 195, 600]],
+    windows: [[150, 220, 150, 300], [100, 640, 100, 800]],
+    balconies: [[150, 520, 150, 580]],
+    decks: [[150, 210, 150, 590]],
+    items: [{ k: "counter", x: 280, y: 204, w: 300, h: 44 }, { k: "range", x: 330, y: 204, w: 52, h: 44 }, { k: "fridge", x: 206, y: 204, w: 54, h: 56 }, { k: "sink", x: 440, y: 206, w: 40, h: 30 }],
+    devices: [],
+  })!;
+  const got = furnish(drawn);
+
+  it("keeps every room, door, window and balcony where the plan has them, its decks too", () => {
+    expect(drawn.decks).toEqual([[150, 210, 150, 590]]);
+    expect(got.rooms).toEqual(drawn.rooms);
+    expect([got.windows, got.balconies, got.decks]).toEqual([drawn.windows, drawn.balconies, drawn.decks]);
+    expect(got.doors).toEqual(expect.arrayContaining(drawn.doors));
+    expect(got.tall).toEqual([[100, 640, 100, 800]]);
+  });
+
+  it("keeps the fridge, the range and the sink where they stand, on a run that goes on into the next room", () => {
+    for (const k of ["fridge", "range", "sink"] as const) expect(got.items.find((i) => i.k === k)).toMatchObject({ x: drawn.items.find((i) => i.k === k)!.x });
+    // Nothing stands in the cabinets that run on into the living room.
+    const run = got.items.find((i) => i.k === "counter")!;
+    expect(got.items.filter((i) => i.k === "coffeebar" || i.k === "console").some((i) => overlap(i, run))).toBe(false);
+  });
+
+  it("takes the word measured only from the plan itself", () => {
+    expect(readPlan({ ...FAKE_PLAN, decks: [[0, 0, 10, 0]] })!.decks).toBeUndefined();
+  });
+});

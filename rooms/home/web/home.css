@@ -46,7 +46,7 @@
   overflow: auto;
   scrollbar-width: none;
 }
-.hm .gl {
+.hm .hm-gl {
   position: relative;
 }
 .hm .hm-rail button {
@@ -242,7 +242,7 @@
 .hm .rg svg.i {
   width: 17px !important;
 }
-.hm .td h6 {
+.hm .hm-td h6 {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -251,13 +251,13 @@
   color: var(--mu);
   margin: 12px 0 2px;
 }
-.hm .td h6::after {
+.hm .hm-td h6::after {
   content: "";
   flex: 1;
   height: 1px;
   background: var(--ln);
 }
-.hm .td h6 b {
+.hm .hm-td h6 b {
   border-radius: 10px;
 }
 .hm .tk {
@@ -558,7 +558,7 @@
   color: var(--mu);
   transition: .2s;
 }
-.hm .pt {
+.hm .hm-pt {
   grid-column: span 12;
   display: flex;
   justify-content: space-between;
@@ -567,12 +567,12 @@
   padding: 10px 6px 6px;
   animation: hm-in .4s var(--e);
 }
-.hm .pt h1 {
+.hm .hm-pt h1 {
   font-weight: 200;
   font-size: 46px;
   line-height: 1;
 }
-.hm .pt p {
+.hm .hm-pt p {
   color: var(--mu);
   font-size: 17px;
   margin-top: 5px;
@@ -843,14 +843,14 @@
   .hm .hm-hero.c {
     padding: 0;
   }
-  .hm .pt {
+  .hm .hm-pt {
     display: block;
     padding: 12px 5px 2px;
   }
-  .hm .pt h1 {
+  .hm .hm-pt h1 {
     font-size: 37px;
   }
-  .hm .pt .bt {
+  .hm .hm-pt .bt {
     margin-top: 13px;
   }
   .hm .wk,
@@ -1061,10 +1061,10 @@
 .hm :where(input) {
   font-weight: 300;
 }
-.hm .gl {
+.hm .hm-gl {
   --a: #e8c480;
 }
-.hm .gl::after {
+.hm .hm-gl::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1173,7 +1173,7 @@
 .hm .on .rg {
   color: var(--c);
 }
-.hm .td h6 b {
+.hm .hm-td h6 b {
   background: none;
   color: #d8b877;
   padding: 0;
@@ -1261,10 +1261,10 @@
 .hm .nd .num {
   font-weight: 200;
 }
-.hm .pl.none {
+.hm .hm-pl.none {
   opacity: .18;
 }
-.hm .pl {
+.hm .hm-pl {
   display: block;
   position: relative;
   aspect-ratio: 1;
@@ -1272,7 +1272,7 @@
   background: radial-gradient(circle at 36% 24%, #fffaf0, #e3dacb 46%, #b9ae9c 100%);
   box-shadow: 0 .5px 0 rgba(255, 255, 255, .6) inset, 0 6px 10px -3px rgba(0, 0, 0, .75), 0 18px 30px -6px rgba(0, 0, 0, .8);
 }
-.hm .pl img {
+.hm .hm-pl img {
   position: absolute;
   inset: 4.4%;
   width: 91.2% !important;
@@ -1280,7 +1280,7 @@
   border-radius: 50%;
   object-fit: cover;
 }
-.hm .pl::after {
+.hm .hm-pl::after {
   content: "";
   position: absolute;
   inset: 4.4%;
@@ -1500,7 +1500,7 @@
 .hm .s7.fo1 {
   --p: 190px;
 }
-.hm .pl.em::after {
+.hm .hm-pl.em::after {
   display: none;
 }
 @media (max-width:1300px) and (min-width:701px) {
@@ -1555,7 +1555,7 @@
   width: 16px;
   height: 16px;
 }
-.hm .pl.em {
+.hm .hm-pl.em {
   background: none !important;
   box-shadow: inset 0 0 0 1px rgba(255, 236, 205, .22) !important;
   display: grid;
@@ -1579,7 +1579,7 @@
 .hm .hm-hero.open .tx {
   text-shadow: 0 0 22px #05070d, 0 0 6px #05070d;
 }
-.hm .gl {
+.hm .hm-gl {
   background: radial-gradient(95% 80% at 0 0, color-mix(in srgb, var(--a) 11%, transparent), transparent 62%), linear-gradient(158deg, rgba(33, 38, 56, .8), rgba(13, 16, 26, .86) 52%, rgba(9, 11, 19, .9));
   box-shadow: 0 34px 60px -34px #000, inset 0 1px 0 rgba(255, 244, 224, .09);
 }
@@ -1587,7 +1587,7 @@
   --a: #7fa8e8;
   background: radial-gradient(90% 70% at 50% 45%, rgba(70, 120, 210, .2), transparent 70%), linear-gradient(158deg, rgba(33, 38, 56, .8), rgba(11, 15, 28, .88));
 }
-.hm .gl::after {
+.hm .hm-gl::after {
   background: linear-gradient(142deg, rgba(255, 243, 220, .42), rgba(255, 236, 205, .1) 30%, rgba(255, 236, 205, .05) 66%, color-mix(in srgb, var(--a) 34%, transparent));
   padding: 1.2px;
 }
@@ -1756,10 +1756,10 @@
 .hm .tk .hm-bx {
   border-radius: 50%;
 }
-.hm .td h6 {
+.hm .hm-td h6 {
   margin-top: 16px;
 }
-.hm .td h6::after {
+.hm .hm-td h6::after {
   display: none;
 }
 .hm .cg {
@@ -2053,7 +2053,7 @@
   color: var(--mu);
   margin: 7px 0 6px;
 }
-.hm .mo .ar1 {
+.hm .hm-mo .ar1 {
   margin-right: 10px;
 }
 .hm .en .tr {
@@ -2156,7 +2156,7 @@
   inset: 0;
   filter: drop-shadow(0 0 5px rgba(95, 184, 160, .5));
 }
-.hm .pw .pl {
+.hm .pw .hm-pl {
   position: absolute;
   inset: 9%;
   aspect-ratio: auto;
@@ -2259,11 +2259,11 @@
 .hm .cl:not(.t) .ev2.sm em {
   font-size: 13px;
 }
-.hm .td .tk {
+.hm .hm-td .tk {
   flex: 1 1 50px;
   max-height: 68px;
 }
-.hm .td .tk.lead {
+.hm .hm-td .tk.lead {
   flex: none;
   max-height: none;
 }
@@ -2329,18 +2329,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hm .pt.cp {
+.hm .hm-pt.cp {
   align-items: center;
   padding: 8px 6px 4px;
   flex-wrap: wrap;
 }
-.hm .pt.cp h1 {
+.hm .hm-pt.cp h1 {
   font-size: 40px;
 }
-.hm .pt.cp.hm-sub {
+.hm .hm-pt.cp.hm-sub {
   margin-top: 8px;
 }
-.hm .pt.cp.hm-sub h1 {
+.hm .hm-pt.cp.hm-sub h1 {
   font-size: 30px;
 }
 .hm .acts {
@@ -3814,7 +3814,7 @@
   top: 0;
   z-index: 8;
 }
-.hm .edb.gl {
+.hm .edb.hm-gl {
   position: sticky;
   background: #141826f5;
 }
@@ -3913,16 +3913,16 @@
   }
 }
 @media (max-width:700px) {
-  .hm .pt.cp {
+  .hm .hm-pt.cp {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
   }
-  .hm .pt.cp h1 {
+  .hm .hm-pt.cp h1 {
     font-size: 33px;
   }
-  .hm .pt.cp .bt {
+  .hm .hm-pt.cp .bt {
     margin: 0;
   }
   .hm .hm-stat {
@@ -3936,7 +3936,7 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .hm .pt.cp .acts {
+  .hm .hm-pt.cp .acts {
     max-width: 100%;
   }
   .hm .seg button {
@@ -4195,11 +4195,11 @@
 .hm .yr1 {
   align-items: start;
 }
-.hm .pt .fnd {
+.hm .hm-pt .fnd {
   width: 150px;
   height: 44px;
 }
-.hm .pt .fnd.lg2 {
+.hm .hm-pt .fnd.lg2 {
   width: 300px;
 }
 .hm .tdt {
@@ -4234,8 +4234,8 @@
   .hm .two {
     grid-template-columns: 1fr;
   }
-  .hm .pt .fnd,
-  .hm .pt .fnd.lg2 {
+  .hm .hm-pt .fnd,
+  .hm .hm-pt .fnd.lg2 {
     width: 100%;
   }
   .hm .tdt {
@@ -4510,7 +4510,7 @@
 .hm .hd {
   flex: none;
 }
-.hm .gl::after {
+.hm .hm-gl::after {
   opacity: 0.9;
 }
 
@@ -5036,7 +5036,7 @@
 
 /* ── The light version (docs/ROOMS.md) ── */
 
-html[data-lite] .hm .gl {
+html[data-lite] .hm .hm-gl {
   box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.09);
 }
 html[data-lite] .hm :is(.md .on svg, .rn svg, .ar1 svg, .dl2 .sg.on, .pw .prg) {

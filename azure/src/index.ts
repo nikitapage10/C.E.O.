@@ -62,6 +62,7 @@ import * as skippyroom from "../../api/_skippy/roomroute.js";
 import * as skippytools from "../../api/_skippy/toolroute.js";
 import * as kernelroute from "../../api/_skippy/kernelroute.js";
 import * as skippyagent from "../../api/_skippy/agent/routes.js";
+import * as skippycortex from "../../api/_skippy/agent/cortex.js";
 import * as visualqafeed from "../../api/visual-qa-feed.js";
 import * as worldstep from "../../api/world-step.js";
 import * as boilerusage from "../../api/_usage/route.js";
@@ -251,6 +252,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   ["skippy-journal", skippyagent.chatRoute],
   // Call history in Skippy's chat (#1160, api/_skippy/chatlog.ts historyGet): the passkey session only, never a key.
   ["skippy-history", skippyagent.historyRoute],
+  // The Boiler Room's Cortex (2026-12-23): how answers came together, his rules and requests; the passkey session only.
+  ["skippy-cortex", skippycortex.cortexRoute],
   // The always-on Kernel responder (#501, docs/AZURE.md, "The Kernel responder"): the private brief it reads, and the
   // run itself, called by the Function App on its own address when a hand-off is kept. SUBMIND_FEED_TOKEN only.
   ["kernel-brief", kernelroute.brief],

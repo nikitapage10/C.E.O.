@@ -96,6 +96,8 @@ import { geminiKey, geminiWorld, type WorldAsk } from "./_skippy/gemini.js";
 import { liveHost, livePending } from "./_skippy/agent/host.js";
 import type { TurnWho } from "./_haven/doordash/voice.js";
 import { BlobMemory, coreBlock, type MemoryStore } from "./_skippy/agent/memory.js";
+import { rulesBlock, SkippyNotes } from "./_skippy/agent/notes.js";
+import { BlobTraces, type Trace, type TraceLog, type TraceStep } from "./_skippy/trace.js";
 import { BlobChatLog, type ChatLog } from "./_skippy/chatlog.js";
 import type { PendingStore } from "./_skippy/agent/pending.js";
 import { callTool, type CallResult, type TextAction, type ToolHost } from "./_skippy/agent/tools.js";
@@ -125,7 +127,7 @@ export type Ask = (
   system: string,
   input: string,
   ctx?: AgentCtx,
-) => Promise<{ answer: unknown; usage: Usage | null; usd?: number; model?: string; parts?: Record<string, number>; looked?: string[]; did?: string[]; sources?: { title: string; path: string }[]; wrote?: string[]; confirm?: PendingConfirm[]; textAction?: TextAction; tier?: string; deeper?: Depth | "floor"; needScreen?: boolean }>;
+) => Promise<{ answer: unknown; usage: Usage | null; usd?: number; model?: string; parts?: Record<string, number>; looked?: string[]; did?: string[]; sources?: { title: string; path: string }[]; wrote?: string[]; confirm?: PendingConfirm[]; steps?: TraceStep[]; textAction?: TextAction; tier?: string; deeper?: Depth | "floor"; needScreen?: boolean }>;
 
 /** The live answer (#646): the agent loop when the turn brings its tools, else the one-shot chat. */
 export function agentChat(key: string): Ask {
@@ -244,6 +246,10 @@ export interface ChatDeps {
   ask: Ask | null;
   /** Skippy's private memory of Nikita (#646): its core card rides in every turn; the journal keeps the turns. */
   memory?: MemoryStore | null;
+  /** The rules Nikita gave Skippy (api/_skippy/agent/notes.ts), in every turn beside the core card. */
+  notes?: Pick<SkippyNotes, "list"> | null;
+  /** How each answer came together (api/_skippy/trace.ts), for the Boiler Room's Cortex. */
+  traces?: Pick<TraceLog, "add"> | null;
   /** The world's lane (#1124): Gemini with Google Search, when the Function App has its key. */
   worldAsk?: WorldAsk | null;
   /** Desk chats kept whole (#1097, api/_skippy/chatlog.ts): every typed, phone and room turn. A call's come from its transcript. */
@@ -290,6 +296,8 @@ function defaultDeps(): ChatDeps {
     log: blob ? new BlobRoomLog(blob) : null,
     ask: key ? agentChat(key) : null,
     memory: blob ? new BlobMemory(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
+    notes: blob ? new SkippyNotes(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
+    traces: blob ? new BlobTraces(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     worldAsk: geminiWorld(geminiKey(env)),
     chats: blob ? new BlobChatLog(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     thread: blob ? new BlobThread(blob) : null,
@@ -561,6 +569,12 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   const thread = async (answer: string) => {
     if (threadOn && answer) await threadOn.add(said.message, answer, surface as ThreadVia, deps.now).catch(() => undefined);
   };
+  /** How the answer came together, for the Cortex; a probe leaves none, and a failed write never costs him the answer. */
+  const began = Date.now();
+  const trace = async (t: Pick<Trace, "tier" | "steps"> & { q?: string; usd?: number; room?: string }) => {
+    if (!deps.traces || paceId === "probe") return;
+    await deps.traces.add({ at: new Date(deps.now).toISOString(), via: surface, q: t.q ?? "", tier: t.tier, ms: Date.now() - began, usd: t.usd ?? 0, ...(t.room && t.room !== "none" && { room: t.room }), steps: t.steps }).catch(() => undefined);
+  };
   // The privacy check (#127), on everything that would reach Claude: text that looks private is held back whole.
   const held = [...new Set([said.message, ...said.history.map((t) => t.text)].flatMap((t) => privateParts(t)))];
   if (held.length) return json({ error: "private", held: held.map((k) => PRIVATE_LABEL[k]) }, 422);
@@ -585,9 +599,11 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   // they answer in the time the device takes, on every surface, even with the month's budget spent.
   const direct = deps.host ? directAsk(said.message) : null;
   if (direct && deps.host) {
+    const from = Date.now();
     const got = await callTool(direct.tool, direct.input, deps.host(), { pending: deps.pending ?? null, surface: surface === "desk" ? "desk" : "spoken", said: said.message, via: surface === "phone" ? "phone" : "desk" });
     const direct1 = directReply(got, surface);
-    if (typeof direct1.reply === "string") await thread(direct1.reply);
+    const step: TraceStep = { kind: "tool", name: got.tool?.title ?? "A device", ms: Date.now() - from, ok: got.ok };
+    await Promise.all([trace({ q: said.message, tier: "rules", steps: [step] }), typeof direct1.reply === "string" ? thread(direct1.reply) : null]);
     return json(direct1);
   }
   if (!deps.ask || !deps.ledger) return json({ error: "not-set-up" }, 503);
@@ -614,7 +630,8 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
     ? await Promise.all([deps.desk(world).catch(() => EMPTY_CONTEXT), deps.rooms ? deps.rooms(world).catch(() => "") : Promise.resolve(""), deps.bill ? deps.bill().catch(() => "") : Promise.resolve(""), deps.stack ? deps.stack(wantsStack([said.message, ...said.history.slice(-2).map((t) => t.text)].join(" "))).catch(() => "") : Promise.resolve("")])
     : [EMPTY_CONTEXT, "", "", ""];
   // The agent's turn (#646): the core card of Nikita's memory, the rooms' tools and the taps' store.
-  const core = deps.memory ? coreBlock(await deps.memory.load().catch(() => ({ core: "", pages: [], facts: [] }))) : "";
+  const [memory, notes] = await Promise.all([deps.memory ? deps.memory.load().catch(() => ({ core: "", pages: [], facts: [] })) : null, deps.notes ? deps.notes.list().catch(() => []) : []]);
+  const core = memory ? coreBlock(memory, rulesBlock(notes)) : rulesBlock(notes);
   // What Nikita is looking at (#1027): the metadata always; the screenshot only once Skippy asked to look (look_at_screen)
   // and the browser sent it back. An issue the turn files carries the shot's id and the metadata scrubbed of its private fields.
   const shot = said.shot && deps.shots ? await deps.shots.read(said.shot).catch(() => null) : null;
@@ -624,12 +641,17 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   const ctx: AgentCtx | undefined = deps.host
     ? { surface, message: said.message, core, host: { ...deps.host(), ...(attach && { attach }), ...(who && { who }) }, pending: deps.pending ?? null, ...look, ...(deps.worldAsk && { world: deps.worldAsk, now: deps.now }), ...(surface === "phone" && { via: "phone" as const }), ...opts?.agent }
     : undefined;
+  const ready: TraceStep = { kind: "prep", name: "Got ready: conversation, notes and rules", ms: Date.now() - began, ok: true };
   let got: Awaited<ReturnType<Ask>>;
   try {
     got = await deps.ask(surface === "phone" ? `${SKIPPY_PROMPT}\n${PHONE_RULES}` : room ? `${SKIPPY_PROMPT}\n${room.rules}` : surface === "call" ? `${SKIPPY_PROMPT}\n${CALL_RULES}` : SKIPPY_PROMPT, chatInput(typed ? [contextLines(desk, deps.now), rooms, bill].filter(Boolean).join("\n") : `Now: ${clockLine(deps.now)}.`, said.history, said.message, stack, said.page, screenLine(said.screen)), ctx);
   } catch {
+    await trace({ q: said.message, tier: "failed", steps: [ready, { kind: "model", name: "The model didn't answer", ms: Date.now() - began - ready.ms, ok: false }] });
     return json({ error: "model" }, 502);
   }
+  /** This answer's steps, for the Cortex. */
+  const steps = [ready, ...(got.steps ?? [])];
+  const traced = (q: string, room1?: string) => trace({ q, tier: got.tier ?? "fast", usd: got.usd, room: room1, steps });
   // Skippy asked to look at the screen (#1027): the browser captures the page (no prompt to Nikita), keeps it privately
   // and sends the same words again with the shot's id. Nothing of this pass is kept; what it cost counts.
   if (got.needScreen) {
@@ -678,7 +700,7 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
     // An add's turn is kept like any other (#1210), in words with no money or store (`added`); a read-back's or a
     // confirm's still isn't.
     if (!who.prepared && who.added && opts?.keep !== false) await keepTurn(who.added, room?.log && room.log !== "kernel" ? room.log : "haven");
-    await thread(forced);
+    await Promise.all([thread(forced), traced("", "haven")]);
     return json({ reply: forced, actions: [], room: "haven", ...extra });
   }
   const read0 = readReply(answered, desk);
@@ -700,12 +722,13 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   const ruled = asked?.kind === "text" && askRuled(asked.who, asked.text, skipTermsFrom(deps.env.EMAIL_SKIP_TERMS)) !== null;
   const reply = ruled ? { ...read, actions: read.actions.filter((a) => a.kind !== "text"), reply: `${read.reply.slice(0, 700 - TEXT_RULED.length - 1)} ${TEXT_RULED}` } : read;
   // A texting ask isn't kept in the room log: who and what to say stay out of every log (docs/RELAY-PRIVACY.md).
+  if (asked) await traced("", "relay");
   if (asked) return json({ reply: reply.reply, actions: reply.actions, room: "relay", ...extra });
   // Kept under its room for the room's Desk page (#273): the question (already through the privacy check), the answer,
   // the room, the time and the model. A failed write never costs Nikita the answer.
   // A call's deeper run answers a turn already kept (#926): nothing new is kept for it.
   // Which brain answered goes back with it (#1140), so the call's kept answer can say so.
-  await thread(reply.reply);
+  await Promise.all([thread(reply.reply), traced(said.message, reply.room)]);
   if (opts?.keep === false) return json({ ...reply, ...extra, ...(got.model && { model: got.model }) });
   const { kept, id } = await keepTurn(reply.reply, reply.room, reply.needs);
   // A hand-off that was kept carries its turn's id (#341), so the Desk's chat can wait for the answer in place.

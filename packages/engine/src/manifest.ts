@@ -190,6 +190,8 @@ export const ENGINE_ENDPOINTS: readonly string[] = [
   "skippy-journal",
   // Call history in Skippy's chat (#1160): the same chats as conversations, the passkey session only.
   "skippy-history",
+  // The Boiler Room's Cortex: Skippy's last answers step by step, his rules and requests; the passkey session only.
+  "skippy-cortex",
   "kernel-brief",
   "kernel-agent",
   "capture",

@@ -352,7 +352,15 @@ caps. At the cap Skippy stops calling Claude and says so; the gauge under his na
 - `GET /api/skippy-memory` → `{ core, facts: [{ id, text, topic, source, at }], pages: [{ id, title, topic, summary,
   source, at }], journal }` (the journal's count only). `POST` with `action`: `core { text }`, `facts { facts[],
   topic?, source? }` (at most 200, answered `{ kept, refused: { reason: count } }`), `page { title, topic, summary,
-  body }`, `forget { id }`.
+  body }`, `forget { id }`, `settle { id, text? }` (a fact confirmed, or corrected in Nikita's words). A fact carries
+  `sure`: false for one Skippy worked out from their talks and Nikita hasn't confirmed, which Skippy reads as
+  unconfirmed. `?page=<id>` answers one page whole.
+- `GET /api/skippy-cortex` → `{ traces, notes, tools }`: how the last 60 answers came together (each step's name, time
+  and whether it worked, `api/_skippy/trace.ts`), Nikita's rules and requests (`api/_skippy/agent/notes.ts`), and every
+  tool Skippy has. `POST` with `action`: `add { kind: "rule" | "request", text }`, `edit { id, text }`,
+  `state { id, state }`, `remove { id }`. A rule rides in every turn beside the core card, from the next thing Nikita
+  says; a request waits there to be built. Skippy sets one himself with the `skippy_note` tool, a rule only when Nikita's
+  own words make one.
 - `GET /api/skippy-spend` → `{ month, capUsd, warnUsd, spentUsd, leftUsd, state: "ok" | "warn" | "capped", parts:
   { triage, talk, research, web, kernel, agents, senate }, calls, others: { emailCapUsd, textsCapUsd } }`. The Boiler Room's
   Controls (#647) read this shape.

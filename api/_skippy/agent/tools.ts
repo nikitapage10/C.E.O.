@@ -34,6 +34,7 @@ import { climateOf, deviceOf } from "../../_haven/devices/homeread.js";
 import type { Lights } from "../../_haven/lights/lights.js";
 import { LIGHT_WHERE, type LightWhere } from "../../_haven/planShape.js";
 import { REFUSAL_SAY, isMemoryId, memoryRefusal, readOne, search, type MemoryStore } from "./memory.js";
+import { noteWords, saidRule, type NoteKind, type SkippyNotes } from "./notes.js";
 import type { PendingStore } from "./pending.js";
 import { allLightsName, spokenAdd, spokenAsked, spokenLights } from "./words.js";
 import { SHOT_ID } from "../shots.js";
@@ -61,6 +62,8 @@ export interface ToolHost {
   plants?: { read: () => Promise<string>; fill: (which: string) => Promise<string | null> } | null;
   /** The closet's wish list (api/_haven/wishlist.ts): read in words, add, and take one off; absent or null with no store. */
   wishes?: { read: () => Promise<string>; add: (items: string[]) => Promise<{ added: string[]; had: string[]; full: boolean }>; remove: (which: string) => Promise<string | null> } | null;
+  /** His rules for Skippy and what waits to be built (./notes.ts); absent or null with no store. */
+  notes?: Pick<SkippyNotes, "list" | "add" | "remove"> | null;
   /** The package room (#1353, api/_haven/packages.ts): what waits, in words with no code, and all of it cleared; absent or null with no store. */
   packages?: { read: () => Promise<string>; picked: () => Promise<number> } | null;
   /** The Things to buy list (#735, api/_haven/list.ts); absent or null where there's no private store. */
@@ -624,6 +627,24 @@ const EXECUTORS: Record<string, Executor> = {
       const got = await host.wishes.add(item.split(/\s*;\s*/).filter(Boolean).slice(0, 10));
       if (got.added.length) return { ok: true, text: `On the closet's wish list now: ${got.added.join("; ")}.${got.had.length ? ` Already there: ${got.had.join("; ")}.` : ""}`, did: "Added to the closet's wish list" };
       return got.had.length ? { ok: true, text: `Already on the closet's wish list: ${got.had.join("; ")}.` } : { ok: false, text: got.full ? "The closet's wish list is full; take something off first." : "Nothing was added." };
+    },
+  },
+  skippy_notes: { run: async (_i, host) => (host.notes ? { ok: true, text: noteWords(await host.notes.list()) } : { ok: false, text: "My rules aren't set up on this copy." }) },
+  skippy_note: {
+    run: async (i, host) => {
+      if (!host.notes) return { ok: false, text: "My rules aren't set up on this copy." };
+      const kind = str(i.kind) as NoteKind;
+      const words = kind === "rule" ? "rule" : "request";
+      // A rule outlives the turn, so it takes Nikita's own words for one, never something Skippy only read.
+      if (kind === "rule" && !saidRule(host.who?.said)) return { ok: false, text: "Nothing changed: a rule is set only when Nikita says it as one. Answer what he asked." };
+      if (i.action === "remove") {
+        const gone = await host.notes.remove(str(i.text), kind);
+        return gone.ok ? { ok: true, text: `Dropped the ${words}: ${gone.note.text}`, did: `Dropped a ${words}` } : { ok: false, text: `No single ${words} matches that. ${noteWords(await host.notes.list())}` };
+      }
+      const saved = await host.notes.add(kind, str(i.text), host.now);
+      if (!saved.ok) return { ok: false, text: saved.why === "full" ? `The ${words}s are full; drop one first.` : saved.why === "empty" || saved.why === "missing" ? "Nothing to write down." : REFUSAL_SAY[saved.why] };
+      if (saved.had) return { ok: true, text: `Already written down: ${saved.note.text}` };
+      return kind === "rule" ? { ok: true, text: `New rule, on from now: ${saved.note.text}`, did: "New rule" } : { ok: true, text: `Written down to be built (not built yet): ${saved.note.text}`, did: "Wrote down a request" };
     },
   },
   plants_read: { run: async (_i, host) => (host.plants ? { ok: true, text: await host.plants.read() } : { ok: false, text: "The plants aren't set up on this copy." }) },

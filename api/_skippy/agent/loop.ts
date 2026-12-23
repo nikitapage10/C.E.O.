@@ -30,13 +30,14 @@ import { costOf, plainLine, type Usage } from "../../foundry.js";
 import { AGENT_INPUT, AGENT_MAX_TOKENS, AGENT_ROUNDS, HAIKU_PRICE, OPUS_PRICE, SEARCH_MAX, SEARCH_USD, SONNET_PRICE } from "../budget.js";
 import { LOG_ROOMS } from "../log.js";
 import { ACTION_KINDS, HANDOFFS, PAGES, ROOMS, SKIPPY_PROMPT, unfenceChat } from "../prompt.js";
-import { apiTools, callTool, toolsFor, type CallSurface, type TextAction, type ToolHost } from "./tools.js";
+import { apiTools, callTool, toolNamed, toolsFor, type CallSurface, type TextAction, type ToolHost } from "./tools.js";
 import type { WorldAsk } from "../gemini.js";
 import { claimsDoorDash, pendsDoorDash } from "../../_haven/doordash/voice.js";
 import { withoutMeta } from "../voicelookups.js";
 import type { PendingStore } from "./pending.js";
 import { meteredFetch, skippyTier } from "../../_usage/meter.js";
 import type { DeskSource } from "../desk.js";
+import { modelName, type TraceStep } from "../trace.js";
 
 export const TRIAGE_MODEL = "claude-haiku-5-5";
 export const TALK_MODEL = "claude-sonnet-5-6";
@@ -180,6 +181,8 @@ export interface AgentResult {
   deeper?: Depth | "floor";
   /** The turn asked to look at the screen (#1027): the browser captures the page and the words come again with it. */
   needScreen?: boolean;
+  /** Every model call and tool run, in order, with its time (../trace.ts), for the Cortex. */
+  steps: TraceStep[];
 }
 
 /** One Messages API call: the live client, or a scripted one in tests. */
@@ -224,7 +227,22 @@ function readAnswer(content: Anthropic.Beta.Messages.BetaContentBlock[]): unknow
  * answering call of the deeper tier fails (the chat answers 502); a failed fast tier hands up, and a later failure keeps
  * what it has.
  */
-export async function runAgent(call: CallModel, system: string, input: string, ctx: AgentCtx): Promise<AgentResult> {
+export async function runAgent(ask: CallModel, system: string, input: string, ctx: AgentCtx): Promise<AgentResult> {
+  const steps: TraceStep[] = [];
+  /** Runs one step and notes how long it took; a failure is noted and thrown on. */
+  const timed = async <T>(kind: TraceStep["kind"], name: string, run: () => Promise<T>, ok: (got: T) => boolean = () => true): Promise<T> => {
+    const from = Date.now();
+    const done = (fine: boolean) => steps.push({ kind, name, ms: Date.now() - from, ok: fine });
+    try {
+      const got = await run();
+      done(ok(got));
+      return got;
+    } catch (e) {
+      done(false);
+      throw e;
+    }
+  };
+  const call: CallModel = (params) => timed("model", modelName(String(params.model)), () => ask(params));
   const surface: CallSurface = ctx.surface === "desk" ? "desk" : "spoken";
   const tools = toolsFor(surface);
   const parts: Record<string, number> = {};
@@ -278,7 +296,7 @@ export async function runAgent(call: CallModel, system: string, input: string, c
         results.push({ type: "tool_result", tool_use_id: b.id, content: ctx.image ? "The picture at the start of this turn is his screen: look at it." : "Capturing the screen." });
         continue;
       }
-      const got = await callTool(b.name, b.input, ctx.host, { pending: ctx.pending, surface, tainted, said: ctx.message, ...(ctx.via && { via: ctx.via }) });
+      const got = await timed("tool", toolNamed(b.name)?.title ?? "A tool", () => callTool(b.name, b.input, ctx.host, { pending: ctx.pending, surface, tainted, said: ctx.message, ...(ctx.via && { via: ctx.via }) }), (g) => g.ok);
       if (!got.ok) {
         results.push({ type: "tool_result", tool_use_id: b.id, content: got.text, is_error: true });
         continue;
@@ -309,6 +327,7 @@ export async function runAgent(call: CallModel, system: string, input: string, c
     confirm: confirm.slice(0, 3),
     ...((reads.length || lookups.length) && { sources: (reads.length ? reads : lookups.slice(0, 1)).slice(0, 2) }),
     ...(textAction && { textAction }),
+    steps,
     tier,
     ...(deeper && { deeper }),
     ...(needScreen && { needScreen }),
@@ -368,7 +387,8 @@ export async function runAgent(call: CallModel, system: string, input: string, c
 
   /* ── The world (#1124): Gemini with Google Search, Flash for a fact, Argon for depth; Claude if it can't ── */
   if (start === "world" || start === "world_deep") {
-    const w = ctx.world ? await ctx.world(ctx.message, start === "world_deep" ? "deep" : "quick", ctx.now ?? Date.now(), ctx.core.startsWith("(No core card") ? "" : ctx.core.split("\nThings you'd like to learn")[0]).catch(() => null) : null;
+    const world = ctx.world;
+    const w = world ? await timed("web", "Gemini with Google Search", () => world(ctx.message, start === "world_deep" ? "deep" : "quick", ctx.now ?? Date.now(), ctx.core.startsWith("(No core card") ? "" : ctx.core.split("\nThings you'd like to learn")[0]), Boolean).catch(() => null) : null;
     if (w) {
       called = true;
       usage = add(usage, w.usage);

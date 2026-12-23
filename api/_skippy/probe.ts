@@ -97,6 +97,20 @@ export function dryHost(live: ToolHost, rec: DryRecord): ToolHost {
           },
         }
       : null,
+    // His rules read as they are; none is added or dropped.
+    notes: live.notes
+      ? {
+          list: () => live.notes!.list(),
+          add: async () => {
+            note("notes.add");
+            return { ok: false as const, why: "missing" as const };
+          },
+          remove: async () => {
+            note("notes.remove");
+            return { ok: false as const, why: "missing" as const };
+          },
+        }
+      : null,
     // DoorDash never runs from the probe: no cart, no read-back, no order (#1195).
     doordash: null,
     homeAct: live.homeAct
@@ -152,6 +166,10 @@ export function dryMemory(live: MemoryStore, note: (name: string) => void): Memo
     forget: async () => {
       note("memory.forget");
       return false;
+    },
+    settleFact: async () => {
+      note("memory.settle");
+      return { ok: false, why: "missing" };
     },
     setCore: async () => {
       note("memory.core");

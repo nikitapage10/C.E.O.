@@ -884,6 +884,8 @@ describe("a plan measured off a real floor plan (2026-12-23), made up here", () 
     expect([got.windows, got.balconies, got.decks]).toEqual([drawn.windows, drawn.balconies, drawn.decks]);
     expect(got.doors).toEqual(expect.arrayContaining(drawn.doors));
     expect(got.tall).toEqual([[100, 640, 100, 800]]);
+    // The hall's two parts are one room: no wall across it.
+    expect(wallsOf(got).some(([x0, y0, x1, y1]) => y0 === 200 && y1 === 200 && x0 < 200 && x1 > 150)).toBe(false);
   });
 
   it("keeps the fridge, the range and the sink where they stand, on a run that goes on into the next room", () => {

@@ -34,6 +34,24 @@ describe("which station a job stands at", () => {
     expect(at(hallJobs(data([crate(3)]), [], [], [], read(thread("bbbbbbbb2", { issue: 3, steps })), NOW).jobs, "i3")!.stage).toBe(3);
   });
 
+  it("moves a thread with no issue along by its own steps", () => {
+    const go = (...s: string[]) => at(hallJobs(data([]), [], [], [], read(thread("aaaaaaaa1", { steps: s.map((x) => ({ s: x[0] === "x" ? "done" : x[0] === ">" ? "now" : "todo", t: x.slice(2) })) })), NOW).jobs, "taaaaaaaa1")!.stage;
+    expect(go("> Sketch it", "- Build it", "- Send it live")).toBe(1);
+    expect(go("x Sketch it", "x Build it", "> Paint it", "- Send it live")).toBe(2);
+    expect(go("x Sketch it", "x Build it", "> Send it live")).toBe(3);
+  });
+
+  it("keeps a thread on the belt when it shipped one thing and is on to the next", () => {
+    const r = read(thread("aaaaaaaa1", { title: "Paint the shed" })), was = { ...ship(4, NOW - HOUR), thread: "Paint the shed" };
+    const { jobs } = hallJobs(data([]), [was], [], [], r, NOW);
+    expect(at(jobs, "i4")).toMatchObject({ stage: 4, steps: [], usd: 3 });
+    expect(at(jobs, "taaaaaaaa1")).toMatchObject({ stage: 1, name: "Paint the shed" });
+    // Nothing said since it shipped: the thread's list is this job's.
+    const done = hallJobs(data([]), [{ ...was, at: NOW }], [], [], r, NOW).jobs;
+    expect(done).toHaveLength(1);
+    expect(done[0]!.steps).toHaveLength(4);
+  });
+
   it("goes quiet when nobody has said anything for a while, and leaves the belt after a week", () => {
     const quiet = hallJobs(data([crate(3, { updatedAt: NOW - QUIET_MS - 1 })]), [], [], [], null, NOW);
     expect(at(quiet.jobs, "i3")!.on).toBe(false);

@@ -873,11 +873,12 @@ export function furnish(stored: HavenPlan): HavenPlan {
   return { ...plan, items, devices: docked(plan, items), doors: [...plan.doors, ...edges] };
 }
 
-/** A measured plan's openings: its own, the kitchen open to the hall, and the bedroom's and the Studio's windows tall. */
+/** A measured plan's openings: its own, the kitchen open to the hall, no wall inside a room of several parts, and the bedroom's and the Studio's windows tall. */
 function measuredOpenings(plan: HavenPlan): HavenPlan {
   const home = plan.rooms.filter((r) => !r.detached);
   const doors = [...plan.doors];
   for (const k of home.filter((r) => KITCHEN.test(r.name))) for (const h of home.filter((r) => HALL.test(r.name) && !KITCHEN.test(r.name))) doors.push(...sharedEdges(k, h));
+  for (const r of home) doors.push(...sharedEdges(r, r));
   const tallIn = [masterBed(home), home.find((r) => STUDIO.test(r.name))].filter((r): r is PlanRoom => !!r);
   const tall = plan.windows.filter((w) => tallIn.some((r) => r.parts.some((p) => SIDES.some((s) => onWall(p, s, w)))));
   return { ...plan, doors, ...(tall.length ? { tall } : {}) };

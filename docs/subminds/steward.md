@@ -113,6 +113,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Recipe steps** (Nikita, 2026-12-23): no semicolons, one short action to a line, small prep grouped into one step (at
   most 6 steps), and the pictures show the step being done. At most three pictures at once, big and overlapping a
   little, and every line's number is on one of them. A test in `rooms/haven/web/kitchen/kitchen.test.ts` holds it.
+- **The kitchen is used on a phone, while cooking** (Nikita, 2026-12-23: "that's really a priority"). Change anything in the
+  kitchen and look at it at 390 by 664 first. A step fits the screen without scrolling, buttons are thumb sized, and the
+  only menu is the Desk's bottom bar. Class names need the room's own prefix (`kph-`, not `ph-`, which is the phone bar's).
 - **Groceries:** DoorDash first, King Soopers second.
 - **Mobile first:** design every Haven change for the phone too.
 

@@ -39,7 +39,9 @@ describe("what a thread may send", () => {
 
   it("is kept through the feed key only", async () => {
     const blob = memoryBlob();
-    const post = (key: string) => usageFeed(new Request("https://ceo.test/api/usage-feed", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({ line: [sent()] }) }), { blob, env: { SUBMIND_FEED_TOKEN: FEED }, now: NOW, fetcher: async () => new Response("{}") });
+    const post = (key: string | null) => usageFeed(new Request("https://ceo.test/api/usage-feed", { method: "POST", headers: key === null ? {} : { Authorization: `Bearer ${key}` }, body: JSON.stringify({ line: [sent()] }) }), { blob, env: { SUBMIND_FEED_TOKEN: FEED }, now: NOW, fetcher: async () => new Response("{}") });
+    // The script is public, the key is not: with none, or a wrong one, nothing is read and nothing is kept.
+    expect((await post(null)).status).toBe(401);
     expect((await post("wrong-key-0123456789abcdef0123456789abcdef")).status).toBeGreaterThanOrEqual(401);
     expect(blob.files.size).toBe(0);
     expect((await post(FEED)).status).toBe(200);

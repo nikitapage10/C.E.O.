@@ -13,7 +13,7 @@ import { AWAY, plateOf, startAt } from "./week.ts";
 export function Screen({ f, today, onOpen, onLeave }: { f: MealsFile; today: number; onOpen: (l: Look, from?: DOMRect) => void; onLeave: () => void }) {
   const stone = useStone();
   const [now, setNow] = useState(() => new Date());
-  const timers = useTimers();
+  const timers = useTimers().filter((t) => !t.off);
   useWakeLock();
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 5000);

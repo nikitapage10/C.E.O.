@@ -717,6 +717,9 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     day it was eaten keeps it). Tonight also says when to start, what's still to buy and what to thaw (`evening.ts`).
   - *No blank picture*: tonight's first step is prepared on the graphics card while he looks at the week, and each next
     step while he does this one (`warm` in `dish3d.js`, `stage.ts`). The photo stays until the first scene is drawn.
+  - *Wet hands*: a second tap on Next within a third of a second does nothing, a step's timer button is its countdown, a
+    stopped timer can be brought back for 7 seconds, and a ringing one stops with a tap anywhere on its bar. After Done,
+    Tonight says "Cooked and eaten." (`EATEN` in `places.ts`, kept on that phone for half a day).
   - *Shopping* (`Shop.tsx`). What the rest of the week still needs, less what's in the house (`needsOf`, `stock`: plenty,
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.

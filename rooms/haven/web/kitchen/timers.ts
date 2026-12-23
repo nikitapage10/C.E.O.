@@ -9,13 +9,17 @@ export interface Timer {
   end: number;
   len: number;
   rung: boolean;
+  /** The minutes it was started with, which is how a step knows its own timer is running. */
+  min?: number;
+  /** Stopped a moment ago: it can still be brought back. */
+  off?: boolean;
 }
 
 const KEY = "haven-kitchen-timers";
 const read = (): Timer[] => {
   try {
     const got: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(got) ? got.filter((t): t is Timer => typeof t?.id === "number" && typeof t.what === "string" && typeof t.end === "number" && typeof t.len === "number" && Date.now() - t.end < 3_600_000).slice(0, 8) : [];
+    return Array.isArray(got) ? got.filter((t): t is Timer => typeof t?.id === "number" && typeof t.what === "string" && typeof t.end === "number" && typeof t.len === "number" && !t.off && Date.now() - t.end < 3_600_000).slice(0, 8) : [];
   } catch {
     return [];
   }
@@ -50,13 +54,13 @@ let lastRing = 0;
 
 function tick(): void {
   const at = Date.now();
-  for (const t of now()) if (t.end <= at && !upSince.has(t.id)) upSince.set(t.id, at);
-  if (at - lastRing >= RING_EVERY && now().some((t) => t.end <= at && at - (upSince.get(t.id) ?? at) < RING_FOR)) {
+  for (const t of running()) if (t.end <= at && !upSince.has(t.id)) upSince.set(t.id, at);
+  if (at - lastRing >= RING_EVERY && running().some((t) => t.end <= at && at - (upSince.get(t.id) ?? at) < RING_FOR)) {
     lastRing = at;
     ring();
   }
   // A new list each half second is what redraws the countdown.
-  set(now().map((t) => (!t.rung && t.end <= Date.now() ? { ...t, rung: true } : t)));
+  set(now().map((t) => (!t.rung && !t.off && t.end <= Date.now() ? { ...t, rung: true } : t)));
 }
 
 /** The browser only gives sound to a touch. After a reload the next touch anywhere gives it back to a running timer. */
@@ -101,20 +105,29 @@ function ring(): void {
 export function startTimer(what: string, minutes: number): void {
   sound();
   const len = minutes * 60_000;
-  set([...now(), { id: Math.max(0, ...now().map((t) => t.id)) + 1, what, len, end: Date.now() + len, rung: false }]);
+  set([...now(), { id: Math.max(0, ...now().map((t) => t.id)) + 1, what, len, min: minutes, end: Date.now() + len, rung: false }]);
 }
-export const stopTimer = (id: number): void => {
+const drop = (id: number): void => {
   upSince.delete(id);
   set(now().filter((t) => t.id !== id));
 };
+/** One that rang is done with. One still running waits a few seconds in case the tap was a wet thumb's. */
+const BACK_FOR = 7_000;
+export const stopTimer = (id: number): void => {
+  if (now().find((t) => t.id === id)?.rung) return drop(id);
+  set(now().map((t) => (t.id === id ? { ...t, off: true } : t)));
+  window.setTimeout(() => now().some((t) => t.id === id && t.off) && drop(id), BACK_FOR);
+};
+/** Its end never moved, so it comes back with the right time left. */
+export const bringBack = (id: number): void => set(now().map((t) => (t.id === id ? { ...t, off: false } : t)));
 /** The one a spoken "stop" means: whatever is ringing, or the only one there is. */
 export function hush(): boolean {
-  const up = now().filter((t) => t.rung);
-  const which = up.length ? up : now().length === 1 ? now() : [];
+  const up = running().filter((t) => t.rung);
+  const which = up.length ? up : running().length === 1 ? running() : [];
   which.forEach((t) => stopTimer(t.id));
   return which.length > 0;
 }
-export const running = (): Timer[] => now();
+export const running = (): Timer[] => now().filter((t) => !t.off);
 export const addMinute = (id: number): void => {
   upSince.delete(id);
   set(

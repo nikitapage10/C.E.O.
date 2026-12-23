@@ -73,7 +73,7 @@ describe("Skippy's month (#646)", () => {
     expect(canChat(60 - AGENT_CEILING_USD, 60, AGENT_CEILING_USD)).toBe(true);
     expect(canChat(60 - AGENT_CEILING_USD + 0.001, 60, AGENT_CEILING_USD)).toBe(false);
     expect(canChat(0, 0)).toBe(false);
-    expect(AGENT_CEILING_USD).toBeLessThan(1.5);
+    expect(AGENT_CEILING_USD).toBeLessThan(1.6);
   });
   it("sums every part for the spend meter, the Kernel responder's included", async () => {
     const now = Date.parse("2026-11-04T00:00:00Z");

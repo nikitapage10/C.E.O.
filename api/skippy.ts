@@ -100,6 +100,7 @@ import { BlobChatLog, type ChatLog } from "./_skippy/chatlog.js";
 import type { PendingStore } from "./_skippy/agent/pending.js";
 import { callTool, type CallResult, type TextAction, type ToolHost } from "./_skippy/agent/tools.js";
 import { directAsk, doordashAddAsk } from "./_skippy/agent/words.js";
+import { BlobThread, sharedHistory, THREAD_LINES, type SharedThread, type ThreadVia } from "./_skippy/thread.js";
 import { spokenOf } from "./_haven/classify.js";
 import { dryHost, dryMemory, dryPending, gradeAnswer, isProbe, probeToken, readProbe, type DryRecord, type ProbeTurn } from "./_skippy/probe.js";
 import { meteredFetch, skippyTier, usageAs } from "./_usage/meter.js";
@@ -247,6 +248,8 @@ export interface ChatDeps {
   worldAsk?: WorldAsk | null;
   /** Desk chats kept whole (#1097, api/_skippy/chatlog.ts): every typed, phone and room turn. A call's come from its transcript. */
   chats?: ChatLog | null;
+  /** The one conversation across his devices (api/_skippy/thread.ts): every surface reads it as its prior turns and adds to it. */
+  thread?: SharedThread | null;
   /** The rooms' tools' reach (#646); left out, the turn runs without tools (the one-shot chat). */
   host?: () => ToolHost;
   /** Where calls that wait for Nikita's tap are kept (#646). */
@@ -289,6 +292,7 @@ function defaultDeps(): ChatDeps {
     memory: blob ? new BlobMemory(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     worldAsk: geminiWorld(geminiKey(env)),
     chats: blob ? new BlobChatLog(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
+    thread: blob ? new BlobThread(blob) : null,
     host: () => liveHost(env),
     pending: livePending(env),
     shots: blob ? new BlobShots(blob) : null,
@@ -545,9 +549,18 @@ export interface RoomTurn {
  * so the phone gets the same prompt, router, caps and hand-offs as the Desk. `paceId` names who is paced (a passkey's
  * id, or "phone:<id>").
  */
-async function skippyTurn(said: NonNullable<ReturnType<typeof readChat>>, deps: ChatDeps, store: AuthStore, paceId: string, surface: Surface, room?: RoomTurn, opts?: { agent?: Partial<AgentCtx>; keep?: boolean }): Promise<Response> {
+async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps: ChatDeps, store: AuthStore, paceId: string, surface: Surface, room?: RoomTurn, opts?: { agent?: Partial<AgentCtx>; keep?: boolean }): Promise<Response> {
   const passkey = paceId;
   if (!deps.host && (!deps.ask || !deps.ledger)) return json({ error: "not-set-up" }, 503);
+  // One conversation across his devices (api/_skippy/thread.ts): when it is fresh, its lines are this turn's prior
+  // turns on every surface, in place of the surface's own short history. A probe's dry run keeps to its own.
+  const threadOn = deps.thread && paceId !== "probe" ? deps.thread : null;
+  const shared = threadOn ? await threadOn.read(deps.now).catch(() => []) : [];
+  const said = shared.length ? { ...asked0, history: sharedHistory(shared, asked0.history, THREAD_LINES - 4) } : asked0;
+  /** The exchange added to the shared conversation; a failed write never costs Nikita the answer. */
+  const thread = async (answer: string) => {
+    if (threadOn && answer) await threadOn.add(said.message, answer, surface as ThreadVia, deps.now).catch(() => undefined);
+  };
   // The privacy check (#127), on everything that would reach Claude: text that looks private is held back whole.
   const held = [...new Set([said.message, ...said.history.map((t) => t.text)].flatMap((t) => privateParts(t)))];
   if (held.length) return json({ error: "private", held: held.map((k) => PRIVATE_LABEL[k]) }, 422);
@@ -573,7 +586,9 @@ async function skippyTurn(said: NonNullable<ReturnType<typeof readChat>>, deps: 
   const direct = deps.host ? directAsk(said.message) : null;
   if (direct && deps.host) {
     const got = await callTool(direct.tool, direct.input, deps.host(), { pending: deps.pending ?? null, surface: surface === "desk" ? "desk" : "spoken", said: said.message, via: surface === "phone" ? "phone" : "desk" });
-    return json(directReply(got, surface));
+    const direct1 = directReply(got, surface);
+    if (typeof direct1.reply === "string") await thread(direct1.reply);
+    return json(direct1);
   }
   if (!deps.ask || !deps.ledger) return json({ error: "not-set-up" }, 503);
 
@@ -663,6 +678,7 @@ async function skippyTurn(said: NonNullable<ReturnType<typeof readChat>>, deps: 
     // An add's turn is kept like any other (#1210), in words with no money or store (`added`); a read-back's or a
     // confirm's still isn't.
     if (!who.prepared && who.added && opts?.keep !== false) await keepTurn(who.added, room?.log && room.log !== "kernel" ? room.log : "haven");
+    await thread(forced);
     return json({ reply: forced, actions: [], room: "haven", ...extra });
   }
   const read0 = readReply(answered, desk);
@@ -689,6 +705,7 @@ async function skippyTurn(said: NonNullable<ReturnType<typeof readChat>>, deps: 
   // the room, the time and the model. A failed write never costs Nikita the answer.
   // A call's deeper run answers a turn already kept (#926): nothing new is kept for it.
   // Which brain answered goes back with it (#1140), so the call's kept answer can say so.
+  await thread(reply.reply);
   if (opts?.keep === false) return json({ ...reply, ...extra, ...(got.model && { model: got.model }) });
   const { kept, id } = await keepTurn(reply.reply, reply.room, reply.needs);
   // A hand-off that was kept carries its turn's id (#341), so the Desk's chat can wait for the answer in place.

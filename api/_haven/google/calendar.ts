@@ -57,7 +57,7 @@ export interface CalEvent {
   where?: string;
 }
 
-export type CalendarFail = "not-connected" | "refused" | "failed";
+export type CalendarFail = "not-connected" | "refused" | "api-off" | "failed";
 export type Read = { ok: true; zone: string; events: CalEvent[] } | { ok: false; why: CalendarFail };
 
 /** A local time as the tools pass it: "2026-12-31T13:00". */
@@ -121,6 +121,12 @@ async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+/** Why Google said no: the Calendar API not switched on for the project is its own answer, not a lost connection. */
+const refusal = (got: { status: number; body: Record<string, unknown> } | null): CalendarFail => {
+  if (!got || (got.status !== 401 && got.status !== 403)) return "failed";
+  const said = JSON.stringify(got.body.error ?? "").toLowerCase();
+  return got.status === 403 && /accessnotconfigured|service_disabled|has not been used|is disabled/.test(said) ? "api-off" : "refused";
+};
 const isZone = (z: string) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: z });
@@ -154,7 +160,7 @@ export async function readEvents(deps: CalendarDeps, from: number, to: number): 
   const until = Math.min(to, from + RANGE_DAYS_MAX * 86_400_000);
   const q = new URLSearchParams({ timeMin: new Date(from).toISOString(), timeMax: new Date(Math.max(until, from + 60_000)).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(EVENTS_MAX) });
   const got = await call(deps, t.token, `${CALENDAR_API}?${q.toString()}`).catch(() => null);
-  if (!got || got.status !== 200) return { ok: false, why: got?.status === 401 || got?.status === 403 ? "refused" : "failed" };
+  if (!got || got.status !== 200) return { ok: false, why: refusal(got) };
   const zone = isZone(str(got.body.timeZone)) ? str(got.body.timeZone) : "America/Denver";
   const items = Array.isArray(got.body.items) ? got.body.items : [];
   return { ok: true, zone, events: items.flatMap((i) => eventOf(i, zone, deps.skipTerms ?? []) ?? []) };
@@ -203,7 +209,7 @@ export async function addEvent(deps: CalendarDeps, ev: NewEvent): Promise<Added>
   const post = (summary: string, s: string, e: string, extra: Record<string, unknown> = {}) =>
     call(deps, t.token, CALENDAR_API, { summary, start: { dateTime: `${s}:00`, timeZone: zone }, end: { dateTime: `${e}:00`, timeZone: zone }, ...extra }).catch(() => null);
   const made = await post(title, ev.start, end, { ...(where && { location: where }), ...((who || notes) && { description: [who && `With ${who}.`, notes].filter(Boolean).join(" ") }) });
-  if (!made || made.status !== 200) return { ok: false, why: made?.status === 401 || made?.status === 403 ? "refused" : "failed" };
+  if (!made || made.status !== 200) return { ok: false, why: refusal(made) };
   const blocks: { start: string; end: string }[] = [];
   if (travel > 0) {
     for (const [name, s, e] of [[`Drive to ${title}`, whole.start, ev.start], [`Drive back from ${title}`, end, whole.end]] as const) {
@@ -217,6 +223,7 @@ export async function addEvent(deps: CalendarDeps, ev: NewEvent): Promise<Added>
 const FAIL_SAY: Record<CalendarFail, string> = {
   "not-connected": "His Google Calendar isn't connected yet. He connects it once on the Boiler Room's Controls page, under the house setup: Connect Google Calendar.",
   refused: "Google no longer accepts the calendar's connection. He reconnects it on the Boiler Room's Controls page: Reconnect Google Calendar.",
+  "api-off": "The Google Calendar API isn't switched on for C.E.O.'s Google Cloud project yet. He enables it once in the Google Cloud console (APIs and services, Google Calendar API, Enable).",
   failed: "Google Calendar didn't answer just now. Nothing was read or changed.",
 };
 

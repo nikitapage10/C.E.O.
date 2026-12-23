@@ -70,6 +70,10 @@ describe("Skippy reads the calendar", () => {
     const w = world();
     w.deps.fetch = async () => Response.json({ error: "invalid_grant" }, { status: 400 });
     expect((await readText(w.deps)).text).toMatch(/Reconnect Google Calendar/);
+    const off = world();
+    const real = off.deps.fetch;
+    off.deps.fetch = async (url, init) => (String(url).includes("/calendar/") ? Response.json({ error: { code: 403, status: "PERMISSION_DENIED", message: "Google Calendar API has not been used in project 1 before or it is disabled." } }, { status: 403 }) : real(url, init));
+    expect((await readText(off.deps)).text).toMatch(/isn't switched on/);
   });
 });
 

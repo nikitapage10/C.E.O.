@@ -404,6 +404,8 @@ test("the Island: the table draws, answers a touch, and holds still under reduce
   await page.getByRole("button", { name: /^The staff/ }).focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
   await expect(page.locator(".isl-far:not(.is-roll)")).toHaveText("20 ft");
+  // Where it was left is where it is next time.
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem("ceo:island-pieces") ?? "[]") as { v: number }[])[2]?.v)).toBeCloseTo(0.6, 2);
   await page.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(page.locator(".isl-far.is-roll[data-on='1']")).toHaveText(/^([1-9]|1\d|20)$/);
 });

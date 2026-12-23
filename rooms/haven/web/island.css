@@ -69,7 +69,9 @@
 .isl-head {
   position: absolute;
   inset: 0 0 auto;
-  padding: 16px 20px;
+  padding: 16px 20px 44px;
+  /* So the words still read with the lit table close up behind them. */
+  background: linear-gradient(rgb(5 6 9 / 0.9), rgb(5 6 9 / 0.74) 62%, transparent);
   pointer-events: none;
 }
 .isl-head h2 {

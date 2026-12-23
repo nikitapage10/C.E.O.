@@ -335,6 +335,14 @@ and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in an
   no animation list: the Ask Skippy orb kept every page repainting 60 times a second. Give it a still under
   `prefers-reduced-motion`. `tests/e2e/lite.spec.ts` counts the frames a page at rest draws; it should be almost none.
 
+### The first open after an update
+
+Chrome on Windows builds shader programs one after another, about 0.7 s each, and a scene drawn with one that isn't
+built holds the whole page (a house of 38 stood still for about 19 s). `compileAsync` alone doesn't help once a time limit
+draws anyway. A Haven scene goes through `rooms/haven/web/readyFirst.ts`: it builds them off to the side and leaves out
+what isn't ready. Wait for `first(cam)` before the first frame, and draw again when `more` is called. Software
+graphics has no `KHR_parallel_shader_compile`, so the tests here never show the wait: imitate it to see it.
+
 ### Safari speckles canvas textures
 
 Safari protects against fingerprinting by adding coloured noise to what a page reads back from a canvas, and a WebGL

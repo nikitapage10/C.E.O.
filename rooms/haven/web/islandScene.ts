@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { readyFirst } from "./readyFirst.ts";
 import { liteStep } from "@ceo/engine/web/lite.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
@@ -91,6 +92,8 @@ export class IslandScene {
   private keys: WasdPan;
   private guard: { frame: (now: number) => void };
   private off: (() => void)[] = [];
+  /** The first look is ready to be drawn (readyFirst.ts). */
+  private begun = false;
   private o = new THREE.Object3D();
 
   constructor(private el: HTMLCanvasElement, private opts: IslandOpts) {
@@ -134,7 +137,14 @@ export class IslandScene {
     ro.observe(el);
     this.off.push(() => ro.disconnect(), registerShotRender(el, () => this.draw()));
     this.size();
-    this.run();
+    const looks = readyFirst(this.renderer, this.scene, () => {
+      this.dirty = true;
+      this.run();
+    });
+    void looks.first(this.camera).then(() => {
+      this.begun = true;
+      this.run();
+    });
   }
 
   /** The room in the dark: the real island and its stools (islandRoom.ts), and the picture lying on it. */
@@ -536,7 +546,7 @@ export class IslandScene {
   }
 
   private run() {
-    if (this.raf || this.gone || !this.shown) return;
+    if (this.raf || this.gone || !this.shown || !this.begun) return;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }

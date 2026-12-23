@@ -2,6 +2,7 @@ import { liteStep } from "@ceo/engine/web/lite.ts";
 import { canvasDpr, dprGuard } from "@ceo/engine/web/phone.ts";
 import { BENCH, OFFICE_SKIN, finishes, greenLamp, snakeLeaves, zzLeaves } from "@ceo/engine/web/home/office.ts";
 import * as THREE from "three";
+import { readyFirst } from "./readyFirst.ts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { PlantId } from "../../../api/_haven/plantShape.ts";
@@ -588,7 +589,6 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
       act = createAct(id, { env: scene.environment, leaf }, stages.get(id)!.ring, cues, secs);
       acts.set(key, act);
       scene.add(act.group);
-      void gl.compileAsync(act.group, cam, scene).catch(() => undefined);
     }
     show = { id, act, clock, t: clock().t };
   }
@@ -797,12 +797,15 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
   const guard = dprGuard((d) => { gl.setPixelRatio(d); resize(); }, 2, undefined, true);
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
+    if (!begun) return;
     guard.frame(now);
     if (now - last < liteStep(!!pouring)) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     if (!document.hidden) frame(dt);
   };
+  let begun = false;
+  void readyFirst(gl, scene, () => undefined).first(cam).then(() => (begun = true));
   return {
     /** Draws while the page is on screen, and stops while it isn't. */
     run(on: boolean) {

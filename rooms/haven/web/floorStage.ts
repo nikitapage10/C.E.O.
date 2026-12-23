@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { readyFirst } from "./readyFirst.ts";
 import { isPhone, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { isLite, liteStep, mayAuto } from "@ceo/engine/web/lite.ts";
 import { centreOf, type HavenPlan, type PlanRoom } from "./data.ts";
@@ -132,6 +133,8 @@ export class FloorStage {
   private shown = false;
   private dirty = true;
   private dead = false;
+  /** The first look is ready to be drawn (readyFirst.ts). */
+  private begun = false;
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
 
@@ -368,6 +371,11 @@ export class FloorStage {
   setLabels(m: Map<string, HTMLElement>) {
     this.labels = m;
     this.measure();
+    const looks = readyFirst(this.gl, this.scene, () => this.wake());
+    void looks.first(this.cam).then(() => {
+      this.begun = true;
+      this.wake();
+    });
     void document.fonts?.ready.then(() => !this.dead && (this.measure(), this.wake()));
     this.wake();
   }
@@ -551,7 +559,7 @@ export class FloorStage {
 
   private readonly tick = (now: number) => {
     this.raf = 0;
-    if (this.dead || !this.shown) return;
+    if (this.dead || !this.shown || !this.begun) return;
     const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
     this.last = now;
     // A machine that can't keep up gets fewer pixels, not fewer frames.

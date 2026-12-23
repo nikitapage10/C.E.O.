@@ -89,12 +89,15 @@ export function makeFlow(map, city, { small, on }) {
     }
     map.addSource("flow", { type: "vector", tiles: [`${location.origin}${AT}?z={z}&x={x}&y={y}`], minzoom: 8, maxzoom: 12, attribution: "" });
     const level = ["coalesce", ["get", "traffic_level"], 1],
-      base = { type: "line", source: "flow", "source-layer": "Traffic flow", minzoom: 8, maxzoom: SHOW + 0.2, filter: ["any", ["<", level, SLOW], ["==", ["get", "road_closure"], true]], layout: { "line-cap": "round", "line-join": "round" } },
-      color = ["case", ["<", level, HEAVY], "#ff3a1c", "#ff7a2a"],
+      // from higher up only the worst of the big roads: every slow side street at once is an orange net over the city
+      worst = ["step", ["zoom"], 0.4, 11, 0.45, 12, 0.6],
+      big = ["any", [">=", ["zoom"], 12], ["in", ["get", "road_type"], ["literal", ["Motorway", "International road", "Major road"]]]],
+      base = { type: "line", source: "flow", "source-layer": "Traffic flow", minzoom: 8, maxzoom: SHOW + 0.2, filter: ["all", big, ["<", level, worst], ["!=", ["get", "road_closure"], true]], layout: { "line-cap": "round", "line-join": "round" } },
+      color = ["case", ["<", level, 0.25], "#ff3a1c", "#ff7a2a"],
       w = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 8, a, 13, b],
       under = map.getLayer("arcglow") ? "arcglow" : undefined;
-    map.addLayer({ ...base, id: "flowglow", paint: { "line-color": color, "line-width": w(4, 11), "line-blur": w(4, 9), "line-opacity": 0.4 } }, under);
-    map.addLayer({ ...base, id: "flow", paint: { "line-color": color, "line-width": w(0.9, 2.6), "line-opacity": 0.95 } }, under);
+    map.addLayer({ ...base, id: "flowglow", paint: { "line-color": color, "line-width": w(4, 11), "line-blur": w(4, 9), "line-opacity": 0.28 } }, under);
+    map.addLayer({ ...base, id: "flow", paint: { "line-color": color, "line-width": w(0.9, 2.6), "line-opacity": 0.8 } }, under);
   }
   async function get(x, y) {
     const id = `${x}/${y}`;

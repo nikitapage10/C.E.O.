@@ -540,10 +540,12 @@
   position: absolute;
   z-index: 3;
   right: 20px;
-  top: 76px;
+  top: 72px;
+  box-sizing: border-box;
   width: 322px;
+  padding: 6px 12px;
   text-align: right;
-  background: radial-gradient(closest-side at 78% 50%, rgb(7 8 13 / 0.8), transparent);
+  background: linear-gradient(270deg, rgb(8 9 14 / 0.88) 55%, transparent);
   text-shadow: 0 1px 4px #000, 0 0 12px #000, 0 0 24px #000;
 }
 .desk .fr-hall .fr-sky > button {
@@ -817,6 +819,7 @@
     right: 70px;
     top: 66px;
     width: auto;
+    padding: 0;
     background: none;
     text-align: left;
     pointer-events: none;

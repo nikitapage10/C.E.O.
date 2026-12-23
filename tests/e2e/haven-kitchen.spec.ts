@@ -232,6 +232,32 @@ test("a week ahead is its own empty table, and the counter's tablet opens on ton
   await expect(page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" })).toBeVisible();
 });
 
+test("nothing on the week is cut off on a laptop, however short the window", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Fill my week" }).click();
+  for (const [width, height] of [[1713, 871], [1440, 700], [1280, 600]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    const cut = await page.evaluate(() => {
+      const bad: string[] = [];
+      const inside = (what: string, box: string) => {
+        const b = document.querySelector(box)!.getBoundingClientRect();
+        for (const e of document.querySelectorAll<HTMLElement>(what)) {
+          const r = e.getBoundingClientRect();
+          if (r.height && (r.top < b.top - 6 || r.bottom > b.bottom + 1)) bad.push(`${what} ${Math.round(r.top - b.top)} ${Math.round(r.bottom - b.bottom)}`);
+        }
+      };
+      inside(".table .slot, .table .gold, .table .nm", ".table");
+      inside(".rack .pl", ".rack");
+      inside(".held", ".kt-page");
+      // Safari drew the plates several times too tall from `aspect-ratio`, so their height is always written out.
+      for (const e of document.querySelectorAll<HTMLElement>(".rack .pl")) if (e.offsetWidth !== e.offsetHeight) bad.push("a plate isn't round");
+      return bad;
+    });
+    expect(cut, `${width} by ${height}`).toEqual([]);
+  }
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("the week scrolls, the rack stays, and nothing runs off the side", async ({ page }) => {

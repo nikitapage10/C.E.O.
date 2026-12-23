@@ -553,7 +553,7 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
   const size = at3 ? Math.min(at3[2] * 0.76, at3[3] * 0.82) : 0;
   return (
     <div className="kstage" ref={box}>
-      <div className="photo" ref={photo} style={{ opacity: shown ? 1 : 0, ...(s3 && !bowl && at3 && { left: at3[0] + at3[2] / 2, top: at3[1] + at3[3] / 2, width: size }) }}>
+      <div className="photo" ref={photo} style={{ opacity: shown ? 1 : 0, ...(s3 && !bowl && at3 && { left: at3[0] + at3[2] / 2, top: at3[1] + at3[3] / 2, width: size, height: size }) }}>
         <Plate meal={meal} big />
       </div>
       {g && g.lines.length > 1 ? (

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { THERMO_MAX_F, THERMO_MIN_F, useHome, type DeviceReading } from "@ceo/desk/homeDevices.ts";
 import { angleOf, cardOf, dialOf, DIAL_A0, DIAL_SWEEP, turnTo, type Gauge, type GaugeId, type PopId } from "./plinth.ts";
 import { HousePicture } from "./HousePicture.tsx";
@@ -300,6 +300,36 @@ function Machine({ g, devices, open, onPop, point }: { g: Gauge; devices: Device
   );
 }
 
+/**
+ * What a card opens stands beside that card, not in the middle of the page: as near level with it as the page's top and
+ * the room bar allow, and again when its own height changes. On a phone it is a sheet and stays where the sheet goes.
+ */
+function Beside({ pop, children }: { pop: PopId | null; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const at = box.current, open = at?.firstElementChild as HTMLElement | null | undefined;
+    if (!at || !open) return;
+    const place = () => {
+      const card = at.parentElement?.querySelector(`[data-gauge="${pop}"]`) ?? at.parentElement?.querySelector(".hv-lists-h");
+      if (!card) return;
+      const frame = at.getBoundingClientRect(), c = card.getBoundingClientRect();
+      const top = Math.max(0, Math.min(frame.height - open.offsetHeight, c.top + c.height / 2 - frame.top - open.offsetHeight / 2));
+      at.style.setProperty("--hv-at", `${Math.round(top)}px`);
+      at.style.setProperty("--hv-from", `${Math.round(c.top + c.height / 2 - frame.top - top)}px`);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(at);
+    ro.observe(open);
+    return () => ro.disconnect();
+  }, [pop]);
+  return (
+    <div className="hv-popAt" data-pop={pop ?? undefined} ref={box}>
+      {children}
+    </div>
+  );
+}
+
 /** A room as a small view of itself in his own house, with its one number under it. */
 function View({ id, of, title, says, onOpen, point }: { id: string; of: string | null; title: string; says: string; onOpen?: () => void; point?: PointProps }) {
   return (
@@ -335,9 +365,9 @@ export function Plinth({ gauges, devices, thermo, pop, onPop, canPop, onGym, par
       </div>
       <ClimateHeld thermo={thermo} />
       {children && (
-        <div className="hv-popAt" data-pop={pop ?? undefined}>
+        <Beside key={pop} pop={pop}>
           {children}
-        </div>
+        </Beside>
       )}
     </aside>
   );

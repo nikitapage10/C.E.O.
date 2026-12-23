@@ -306,7 +306,7 @@
   text-underline-offset: 3px;
 }
 
-/* What a card opens stands beside the console, centred on the house. */
+/* What a card opens stands beside the console, level with its card (Plinth.tsx, Beside), and comes out of it. */
 [data-room="haven"] .hv-popAt {
   position: absolute;
   right: calc(100% + 14px);
@@ -335,6 +335,63 @@
   [data-room="haven"] .hv-popAt .hv-rmap svg {
     max-height: 178px;
   }
+}
+@media (min-width: 761px) {
+  [data-room="haven"] .hv-popAt {
+    align-content: start;
+  }
+  [data-room="haven"] .hv-popAt > * {
+    margin-top: var(--hv-at, 0px);
+  }
+  [data-room="haven"] :is(.hv-popAt > *, .hv-lists-body) {
+    transform-origin: 100% var(--hv-from, 100%);
+    animation: hv-out-of 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes hv-out-of {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.965);
+  }
+}
+/* How full: a bar with its number. */
+[data-room="haven"] .hv-dp-levels {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+[data-room="haven"] .hv-dp-level {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--hv-soft);
+}
+[data-room="haven"] .hv-dp-level i {
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.09);
+}
+[data-room="haven"] .hv-dp-level b {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: rgb(var(--hv-gold));
+  transform-origin: 0 50%;
+}
+[data-room="haven"] .hv-dp-level em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--hv-ink);
+}
+[data-room="haven"] .hv-dp-level[data-needs] b {
+  background: var(--hv-warn);
+}
+[data-room="haven"] .hv-dp-level[data-needs] em {
+  color: var(--hv-warn);
 }
 /* Solid, so the rooms' names never read through what is open. */
 [data-room="haven"] .hv-popAt > :is(.hv-dp, .hv-th) {
@@ -579,6 +636,53 @@
     display: none;
   }
 }
+/* A big screen: the panels and what is on them grow with it. */
+@media (min-width: 1700px) and (min-height: 900px) {
+  [data-room="haven"] .hv-plinth {
+    --hv-side: 356px;
+  }
+  [data-room="haven"] .hv-head > .hv-lights {
+    width: 356px;
+  }
+  [data-room="haven"] .hv-gauge:is(.is-dial, .is-machine) {
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 16px;
+  }
+  [data-room="haven"] .hv-gauge.is-machine {
+    min-height: 104px;
+  }
+  [data-room="haven"] .hv-mArt,
+  [data-room="haven"] .hv-mRing {
+    height: 94px;
+  }
+  [data-room="haven"] .hv-mRing {
+    width: 94px;
+  }
+  [data-room="haven"] .hv-mArt img {
+    width: 104px;
+    height: 104px;
+  }
+  [data-room="haven"] .hv-gauge.is-btn .hv-dialFace {
+    width: 114px;
+    height: 114px;
+  }
+  [data-room="haven"] .hv-gauge:not(.is-view) .hv-gV {
+    font-size: 27px;
+  }
+  [data-room="haven"] :is(.hv-gName, .hv-gState) {
+    font-size: 14px;
+  }
+  [data-room="haven"] .hv-gauge.is-view {
+    height: 104px;
+  }
+  [data-room="haven"] .hv-lights .hv-lt.is-tile {
+    height: 80px;
+  }
+  [data-room="haven"] .hv-lights :is(.hv-lt:not(.is-tile), .hv-lt-scene, .hv-lt-pow) {
+    min-height: 40px;
+    font-size: 14px;
+  }
+}
 /* The room bar moves to the left here (roomBar.css): the view's buttons stand over it. */
 @media (max-width: 1040px) {
   [data-room="haven"] .hv-view {
@@ -727,7 +831,7 @@
   [data-room="haven"] :is(.hv-pic, .hv-lt, .hv-lt-fill, .hv-mRing .is-level) {
     transition: none;
   }
-  [data-room="haven"] :is(.hv-mRing, .hv-lt[data-sending] > i) {
+  [data-room="haven"] :is(.hv-mRing, .hv-lt[data-sending] > i, .hv-popAt > *, .hv-lists-body) {
     animation: none !important;
   }
 }

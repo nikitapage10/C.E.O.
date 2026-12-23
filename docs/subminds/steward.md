@@ -138,7 +138,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   (`HousePicture.tsx`, `House.retake`; never saved to a file, since the layout is private). Glass never scrolls: put the scroller inside
   it, or Safari paints the glass short of its corners. The fit keeps the rooms between the panels and above the room bar.
   A light waits only for its own switch, never for another's, and a lamp dims by a drag along it, sent once when the finger lifts
-  (`Lamp.tsx`). A machine's ring is its level: charge, water, litter. **On a phone the house comes first, in full light**, with the
+  (`Lamp.tsx`). A machine's ring is its level: charge, water, litter. What a card opens carries
+  the card's own name (never the vendor's), stands level with it and comes out of it (`Plinth.tsx`, `Beside`). **On a phone the house comes first, in full light**, with the
   lights and the console under it, and no room names on it until Explore.
 - **The room bar** (`RoomBar.tsx`) runs along the bottom, in the same spot in every Haven room: a new room adds a line in `sections.ts` and
   an icon there (on a phone, where only four rooms and More fit, it goes under More), and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second

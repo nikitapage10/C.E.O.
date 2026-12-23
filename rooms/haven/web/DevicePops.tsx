@@ -144,7 +144,7 @@ export function VacuumPop({ devices, plan, state, onClose }: { devices: DeviceRe
   const [water, setWater] = useState<Water>("");
   if (!v)
     return (
-      <Pop title="Roborock" onClose={onClose}>
+      <Pop title="Vacuum" onClose={onClose}>
         <Waiting vendor="Roborock" state={state} />
       </Pop>
     );
@@ -163,7 +163,7 @@ export function VacuumPop({ devices, plan, state, onClose }: { devices: DeviceRe
       ? { name: "Pause", run: () => void act("vacuum.pause", v.id) }
       : { name: "Clean everywhere", run: () => void act("vacuum.start", v.id, undefined, mode) };
   return (
-    <Pop title="Roborock" tag={v.online ? v.model : "offline"} onClose={onClose} className="is-sheet">
+    <Pop title="Vacuum" tag={v.online ? v.model : "offline"} onClose={onClose} className="is-sheet">
       <div className="hv-vs-head" data-tone={where.tone}>
         <span className="hv-vs-art">
           <VacuumStage d={v} />
@@ -348,7 +348,6 @@ export function FountainPanel({ d }: { d: DeviceReading }) {
           {typeof d.filterDays === "number" ? (d.filterDays < 0 ? `Filter ${-d.filterDays} d overdue` : `Filter in ${d.filterDays} d`) : typeof d.filter === "number" ? `Filter ${d.filter}%` : "Filter –"}
           {typeof d.cleanDays === "number" ? ` · clean ${d.cleanDays < 0 ? `${-d.cleanDays} d overdue` : `in ${d.cleanDays} d`}` : ""}
         </p>
-        <p className="hv-dp-note">The fountain runs on its own; it has nothing to send.</p>
       </DevHead>
     </section>
   );
@@ -357,7 +356,7 @@ export function FountainPanel({ d }: { d: DeviceReading }) {
 export function PetlibroPop({ devices, state, onClose }: { devices: DeviceReading[] | null; state: VendorState; onClose: () => void }) {
   const dry = find(devices, "dry-feeder"), wet = find(devices, "wet-feeder"), water = find(devices, "fountain");
   return (
-    <Pop title="Petlibro" onClose={onClose}>
+    <Pop title="Food & water" onClose={onClose}>
       {!dry && !wet && !water ? <Waiting vendor="Petlibro" state={state} /> : null}
       {dry && <DryFeederControls d={dry} />}
       {wet && <WetFeederControls d={wet} />}
@@ -381,7 +380,7 @@ export function LitterControls({ d }: { d: DeviceReading }) {
           Litter-Robot <span>{d.online ? d.state : "offline"}</span>
         </p>
         <p className="hv-dp-note">
-          Drawer {typeof d.drawer === "number" ? `${d.drawer}%` : "–"} · litter {typeof d.litter === "number" ? `${d.litter}%` : "–"} · last visit {ago(d.lastUse)}
+          Last visit {ago(d.lastUse)}
         </p>
         {d.alerts.length > 0 && <p className="hv-dp-note is-warn">{d.alerts.join(", ")}</p>}
       </DevHead>
@@ -392,11 +391,30 @@ export function LitterControls({ d }: { d: DeviceReading }) {
   );
 }
 
+/** How full something is, as a bar: gold, or ember once it needs him. */
+function Level({ name, pct, needs }: { name: string; pct: number; needs: boolean }) {
+  return (
+    <div className="hv-dp-level" data-needs={needs ? "" : undefined}>
+      <span>{name}</span>
+      <i aria-hidden="true">
+        <b style={{ transform: `scaleX(${Math.max(0, Math.min(100, pct)) / 100})` }} />
+      </i>
+      <em>{pct}%</em>
+    </div>
+  );
+}
+
 export function WhiskerPop({ devices, state, onClose }: { devices: DeviceReading[] | null; state: VendorState; onClose: () => void }) {
   const litter = find(devices, "litter");
   return (
-    <Pop title="Whisker" onClose={onClose}>
+    <Pop title="Litter box" onClose={onClose}>
       {litter ? <LitterControls d={litter} /> : <Waiting vendor="Whisker" state={state} />}
+      {litter?.online && (
+        <div className="hv-dp-levels">
+          {typeof litter.drawer === "number" && <Level name="Waste drawer" pct={litter.drawer} needs={litter.drawer >= 85} />}
+          {typeof litter.litter === "number" && <Level name="Litter left" pct={litter.litter} needs={litter.litter < 25} />}
+        </div>
+      )}
     </Pop>
   );
 }

@@ -607,7 +607,7 @@ test("signed in: each device gauge opens its controls, and they send the existin
   const strip = page.getByRole("complementary", { name: "House-wide" });
   // Roborock: rooms picked on the floor plan, with a mode word.
   await strip.locator('[data-gauge="roborock"]').click();
-  const vac = page.getByRole("dialog", { name: "Roborock" });
+  const vac = page.getByRole("dialog", { name: "Vacuum" });
   await expect(vac).toBeVisible();
   await vac.getByRole("checkbox", { name: "Clean Kitchen" }).click();
   await vac.getByRole("checkbox", { name: "Clean Bedroom" }).click();
@@ -626,7 +626,7 @@ test("signed in: each device gauge opens its controls, and they send the existin
   await expect(vac).toHaveCount(0);
   // Petlibro: two portions of dry food, then the wet tray's next bowl.
   await strip.locator('[data-gauge="petlibro"]').click();
-  const pet = page.getByRole("dialog", { name: "Petlibro" });
+  const pet = page.getByRole("dialog", { name: "Food & water" });
   await pet.getByRole("button", { name: "One portion more" }).click();
   await pet.getByRole("button", { name: "Feed 2 portions" }).click();
   await expect.poll(() => sent.length).toBe(3);
@@ -634,10 +634,10 @@ test("signed in: each device gauge opens its controls, and they send the existin
   await pet.getByRole("button", { name: "Next bowl" }).click();
   await expect.poll(() => sent.length).toBe(4);
   expect(sent[3]).toMatchObject({ action: "wet.rotate", device: "a00000000005" });
-  await pet.getByRole("button", { name: "Close Petlibro" }).click();
+  await pet.getByRole("button", { name: "Close Food & water" }).click();
   // Whisker: a clean cycle.
   await strip.locator('[data-gauge="whisker"]').click();
-  await page.getByRole("dialog", { name: "Whisker" }).getByRole("button", { name: "Run a clean cycle" }).click();
+  await page.getByRole("dialog", { name: "Litter box" }).getByRole("button", { name: "Run a clean cycle" }).click();
   await expect.poll(() => sent.length).toBe(5);
   expect(sent[4]).toMatchObject({ action: "litter.clean", device: "a00000000004" });
   await page.keyboard.press("Escape");

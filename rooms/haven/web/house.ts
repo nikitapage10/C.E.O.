@@ -461,7 +461,7 @@ export class House {
   private poolMat: THREE.MeshBasicMaterial[] = [];
   private lit: Record<string, Lit> = {};
   private litNow = new Map<string, number>();
-  private labels: { el: HTMLElement; p: THREE.Vector3; room?: string; spot?: Spot }[] = [];
+  private labels: { el: HTMLElement; p: THREE.Vector3; room?: string; spot?: Spot; street?: boolean }[] = [];
   private atlasCanvas = document.createElement("canvas");
   private atlas: THREE.CanvasTexture;
   private pts!: THREE.Points;
@@ -486,6 +486,8 @@ export class House {
   /** The control cards' pictures waiting to be taken, one a frame. */
   private shots: string[] = [];
   private shotAt = 0;
+  /** The panels' columns either side (px), for the names outside. */
+  private columns: [number, number][] = [];
   private shotTimer = 0;
   private shotDay = -1;
   private dot: HTMLCanvasElement | null = null;
@@ -1529,7 +1531,7 @@ export class House {
       el.append(b);
       this.labelHost.appendChild(el);
       const a = this.around.anchors[k];
-      this.labels.push({ el, p: new THREE.Vector3(a.x, a.y * RISE, a.z) });
+      this.labels.push({ el, p: new THREE.Vector3(a.x, a.y * RISE, a.z), street: true });
     }
   }
 
@@ -1547,8 +1549,11 @@ export class House {
   private placeLabels() {
     for (const l of this.labels) {
       this.v.copy(l.p).project(this.camera);
-      const vis = this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.1;
-      l.el.style.transform = `translate(${(((this.v.x + 1) / 2) * this.W).toFixed(1)}px,${(((1 - this.v.y) / 2) * this.H).toFixed(1)}px) translate(-50%,-50%)`;
+      const x = ((this.v.x + 1) / 2) * this.W;
+      let vis = this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.1;
+      // A street's or the river's name never runs behind the page's title and panels.
+      if (vis && l.street) vis = !this.columns.some(([a, b]) => x > a && x < b) && Math.abs(this.v.x) < 0.94;
+      l.el.style.transform = `translate(${x.toFixed(1)}px,${(((1 - this.v.y) / 2) * this.H).toFixed(1)}px) translate(-50%,-50%)`;
       l.el.style.visibility = vis ? "" : "hidden";
       if (l.room) l.el.classList.toggle("is-hover", this.hover === l.room || this.focusId === l.room);
     }
@@ -1589,6 +1594,7 @@ export class House {
     // moves in from both sides, no further than it takes. The home is a diamond on screen, so it may reach past a
     // panel's edge above or below it.
     const keep = (this.opts.keepClear?.() ?? []).filter((b) => b.w > 0 && b.h > 0);
+    this.columns = keep.map((b) => [b.x - 70, b.x + b.w + 70]);
     if (keep.length) {
       const l = Math.max(0, ...keep.filter((b) => b.x + b.w / 2 < this.W / 2).map((b) => b.x + b.w + 10));
       const r = Math.max(0, ...keep.filter((b) => b.x + b.w / 2 >= this.W / 2).map((b) => this.W - b.x + 10));

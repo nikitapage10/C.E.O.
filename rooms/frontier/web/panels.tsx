@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { clockAp, dayWord, daysTo, shortDate } from "@ceo/desk/frontier/feed.ts";
 import type { Found, Weather } from "./outside.ts";
-import { CAT_IDS, CATS, colorOf, HOME_ID, kmBetween, miles, minutes, QUESTS, type Cat, type Memory, type Place, type Quest, type QuestKind, type TripPin } from "./places.ts";
+import { CAT_IDS, CATS, colorOf, HOME_ID, kmBetween, miles, minutes, offeredOf, QUESTS, type Cat, type Memory, type Place, type Quest, type QuestKind, type TripPin } from "./places.ts";
 import type { Way } from "./Frontier.tsx";
 
 /** The words beside Frontier's map (#1381): its four lists, and the card of whatever is open. */
@@ -35,8 +35,8 @@ const Back = ({ onClick }: { onClick: () => void }) => <button type="button" cla
 export function PlacesPanel({ places, ready, today, me, onOpen }: { places: Place[]; ready: boolean; today: string; me: { lat: number; lng: number } | null; onOpen: (id: string) => void }) {
   const [only, setOnly] = useState<Cat | "">("");
   if (!ready) return <p className="fr-quiet">Lighting the map…</p>;
-  const real = places.filter((p) => !p.from && !p.trip), offered = places.filter((p) => p.from);
-  if (!places.length) return <div className="fr-words"><h2>Nothing charted yet</h2><p>Search for a place or tap a building, then save it. The first one to save is your home.</p></div>;
+  const real = places.filter((p) => !p.from && !p.trip), offered = offeredOf(places, today).filter((p) => !p.offer);
+  if (!real.length && !offered.length) return <div className="fr-words"><h2>Nothing charted yet</h2><p>Search for a place or tap a building, then save it. The first one to save is your home.</p></div>;
   const cats = CAT_IDS.filter((c) => real.some((p) => p.c === c && p.id !== HOME_ID));
   const list = only ? real.filter((p) => p.c === only && p.id !== HOME_ID) : real;
   const charted = real.filter((p) => p.been.length && p.id !== HOME_ID).length;
@@ -113,8 +113,10 @@ const tripWhen = (p: TripPin, today: string) => {
   const n = daysTo(today, from), span = to && to !== from ? `${shortDate(from)} to ${shortDate(to)}` : shortDate(from);
   return n > 1 ? `${span}, in ${n} days` : n === 1 ? `${span}, tomorrow` : n === 0 ? `${span}, today` : (to ?? from) >= today ? `${span}, you're on it` : span;
 };
-export function TripsPanel({ pins, today, onOpen, onFind, onHome }: { pins: TripPin[]; today: string; onOpen: (id: string) => void; onFind: (t: TripPin["trip"]) => void; onHome: () => void }) {
-  if (!pins.length) return <div className="fr-words"><h2>No trips yet</h2><p>Plan one on Home and it draws a line from your door to wherever it goes.</p><button type="button" className="fr-b" onClick={onHome}>Plan a trip</button></div>;
+const span = (o: { from: string; to: string }) => (o.from === o.to ? shortDate(o.from) : `${shortDate(o.from)} to ${shortDate(o.to)}`);
+
+export function TripsPanel({ pins, offers, today, onOpen, onOffer, onFind, onHome }: { pins: TripPin[]; offers: Place[]; today: string; onOpen: (id: string) => void; onOffer: (id: string) => void; onFind: (t: TripPin["trip"]) => void; onHome: () => void }) {
+  if (!pins.length && !offers.length) return <div className="fr-words"><h2>No trips yet</h2><p>Plan one on Home and it draws a line from your door to wherever it goes.</p><button type="button" className="fr-b" onClick={onHome}>Plan a trip</button></div>;
   return (
     <>
       {(["Booked", "Idea", "Past"] as const).map((st) => {
@@ -135,6 +137,12 @@ export function TripsPanel({ pins, today, onOpen, onFind, onHome }: { pins: Trip
           </section>
         ) : null;
       })}
+      {offers.length > 0 && (
+        <section>
+          <h3>Are these trips yours?</h3>
+          {offeredOf(offers, today).map((p) => <Row key={p.id} color="#9fb4e8" maybe name={p.offer!.n} line={span(p.offer!)} onClick={() => onOffer(p.id)} />)}
+        </section>
+      )}
       <button type="button" className="fr-more" onClick={onHome}>Plan trips on Home</button>
     </>
   );
@@ -211,12 +219,12 @@ export function PlaceCard({ place: p, today, quests, memories, onBack, onSave, o
   return (
     <div className="fr-card" style={tint(colorOf(p))}>
       <Back onClick={onBack} />
-      <p className="fr-kind">{isHome ? "Home" : p.from ? "A suggestion" : CATS[p.c].n}</p>
-      <h2>{p.n}</h2>
+      <p className="fr-kind">{isHome ? "Home" : p.offer ? "A suggested trip" : p.from ? "A suggestion" : CATS[p.c].n}</p>
+      <h2>{p.offer?.n ?? p.n}</h2>
       {!isHome && !p.from && <p>{p.been.length ? `${plural(p.been.length, "visit")}, last ${ago(p.been.at(-1)!, today)}.` : "You haven't been here yet, so it stands in the fog."}</p>}
       {p.from && (
         <>
-          <p>{p.when ? `${p.when.n}, ${whenOf(p.when, today)}. ` : ""}Found in your {p.from === "skippy" ? "chat with Skippy" : p.from}. Is it one of your places?</p>
+          <p>{p.when ? `${p.when.n}, ${whenOf(p.when, today)}. ` : p.offer ? `${span(p.offer)}. ` : ""}Found in your {p.from === "skippy" ? "chat with Skippy" : p.from}. {p.offer ? "Keep it and it joins your trips here and on Home." : "Is it one of your places?"}</p>
           <div className="fr-acts"><button type="button" className="fr-b fr-main" onClick={onKeep}>Keep it</button><button type="button" className="fr-b" onClick={onRemove}>Not mine</button></div>
         </>
       )}

@@ -53,6 +53,8 @@ export interface Place {
   from?: "email" | "calendar" | "skippy";
   /** A suggestion's own appointment: day, hour, and a plain title. */
   when?: { d: string; a?: number; n: string };
+  /** A suggested trip that ends here: Keep makes it one of his trips. */
+  offer?: { n: string; from: string; to: string };
   own?: Own;
 }
 export interface Memory {
@@ -85,6 +87,7 @@ export function readPlace(id: string, v: Loose): Place | null {
   const n = text(v.n, 80), at = spotOf(v);
   if (!n || !at) return null;
   const w = v.w && typeof v.w === "object" ? (v.w as Loose) : null;
+  const o = v.tp && typeof v.tp === "object" ? (v.tp as Loose) : null;
   const own = id === HOME_ID ? readOwn(v.b) : undefined;
   return {
     id, n, ...at, c: isCat(v.c) ? v.c : "other", t: text(v.t, 1200),
@@ -92,6 +95,7 @@ export function readPlace(id: string, v: Loose): Place | null {
     ...(text(v.tr, 48) && { trip: text(v.tr, 48) }),
     ...((v.s === "email" || v.s === "calendar" || v.s === "skippy") && { from: v.s }),
     ...(w && isDay(w.d) && text(w.n, 80) && { when: { d: w.d, n: text(w.n, 80), ...(typeof w.a === "number" && w.a >= 0 && w.a < 24 && { a: w.a }) } }),
+    ...(o && text(o.n, 80) && isDay(o.from) && isDay(o.to) && o.to >= o.from && { offer: { n: text(o.n, 80), from: o.from, to: o.to } }),
     ...(own && { own }),
   };
 }
@@ -99,7 +103,7 @@ const near6 = (x: number) => Math.round(x * 1e6) / 1e6;
 export const placeValue = (p: Place): Loose => ({
   n: p.n, la: near6(p.lat), ln: near6(p.lng), c: p.c,
   ...(p.t && { t: p.t }), ...(p.been.length && { been: p.been.slice(-400) }), ...(p.a.length && { a: p.a.slice(0, 20) }), ...(p.q.length && { q: p.q.slice(-60) }),
-  ...(p.trip && { tr: p.trip }), ...(p.from && { s: p.from }), ...(p.when && { w: p.when }), ...(p.own && { b: p.own }),
+  ...(p.trip && { tr: p.trip }), ...(p.from && { s: p.from }), ...(p.when && { w: p.when }), ...(p.offer && { tp: p.offer }), ...(p.own && { b: p.own }),
 });
 const each = <T,>(items: Items, kind: string, read: (id: string, v: Loose) => T | null): T[] =>
   Object.entries(items).flatMap(([k, { v }]) => {
@@ -108,6 +112,11 @@ const each = <T,>(items: Items, kind: string, read: (id: string, v: Loose) => T 
   });
 /** His places, the ones he goes to most first; suggestions last. */
 export const placesOf = (items: Items): Place[] => each(items, "place", readPlace).sort((a, b) => +(b.id === HOME_ID) - +(a.id === HOME_ID) || +!!a.from - +!!b.from || b.been.length - a.been.length || a.n.localeCompare(b.n));
+/** What he has been offered: what is still ahead first and soonest, then the latest of what has passed. */
+export const offeredOf = (places: readonly Place[], today: string): Place[] => {
+  const d = (p: Place) => p.when?.d ?? p.offer?.from ?? "", ahead = (p: Place) => (p.when?.d ?? p.offer?.to ?? "") >= today;
+  return places.filter((p) => p.from).sort((a, b) => +ahead(b) - +ahead(a) || (ahead(a) ? d(a).localeCompare(d(b)) : d(b).localeCompare(d(a))) || a.n.localeCompare(b.n));
+};
 export const memoriesOf = (items: Items): Memory[] =>
   each(items, "memory", (id, v) => {
     const n = text(v.n, 90), at = spotOf(v);
@@ -223,6 +232,14 @@ export interface TripPin {
 export const tripPins = (trips: readonly Trip[], places: readonly Place[]): TripPin[] => trips.map((trip) => ({ trip, place: places.find((p) => p.trip === trip.id) ?? null }));
 
 /* ── Small sums ── */
+
+/** The way to look at his own building so his windows face the camera, in degrees. */
+export function facing(own: Own): number | undefined {
+  if (!own.unit) return undefined;
+  const mid = (r: readonly Point[]): Point => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
+  const a = mid(own.unit), b = mid(own.r[0]!);
+  return (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * RAD), b[1] - a[1]) / RAD + 360) % 360;
+}
 
 const RAD = Math.PI / 180;
 /** Kilometres between two points, round the world. */

@@ -129,7 +129,7 @@ function style(tiles) {
     over: [
       text("overnames", "transportation_name", cls("motorway", "trunk", "primary", "secondary"), { ...along, "symbol-spacing": 520, "text-size": Z(13, 12.5, 17, 18), "text-letter-spacing": 0.06, "text-font": ["Jost Regular"] }, { "text-color": "#f3dcae" }, { minzoom: 13.4 }),
       text("lanesover", "transportation_name", cls("tertiary", "minor"), { ...along, "symbol-spacing": 460, "text-size": Z(15.6, 12.5, 18, 17), "text-letter-spacing": 0.05, "text-font": ["Jost Regular"] }, { "text-color": "#d6cbb6" }, { minzoom: 15.6 }),
-      text("spots", "poi", ["all", ["<=", ["get", "rank"], 14], ["!", cls("bus", "parking", "entrance", "atm", "bicycle_parking", "office")]], { "text-size": Z(15.5, 12.5, 18, 15), "text-padding": 18, "symbol-sort-key": ["get", "rank"], "text-max-width": 8, "text-font": ["Jost Regular"] }, { "text-color": "#c4baa8" }, { minzoom: 16 }),
+      text("spots", "poi", ["all", ["<=", ["get", "rank"], 8], ["!", cls("bus", "parking", "entrance", "atm", "bicycle_parking", "office")]], { "text-size": Z(15.5, 12.5, 18, 15), "text-padding": 36, "symbol-sort-key": ["get", "rank"], "text-max-width": 8, "text-font": ["Jost Regular"] }, { "text-color": "#c4baa8" }, { minzoom: 16 }),
       text("hoods", "place", cls("suburb", "neighbourhood", "quarter"), { "text-size": Z(12, 13, 15, 16.5), "text-font": ["Jost Regular"], "text-letter-spacing": 0.14, "text-transform": "uppercase", "text-max-width": 9, "text-padding": 60 }, { "text-color": "#fff6e4" }, { minzoom: 11.8, maxzoom: 15.45 }),
     ],
   };
@@ -144,7 +144,7 @@ function start() {
   ml.addProtocol("jost", async ({ url }) => {
     const [, font, range] = decodeURIComponent(url).match(/jost:\/\/(.+)\/(.+)/);
     if (range === "0-255") {
-      glyphs ||= fetch("/frontier/jost.json").then((r) => r.json());
+      glyphs ||= fetch("/frontier/jost.json?2").then((r) => r.json());
       const f = (await glyphs)[font];
       if (f) return { data: Uint8Array.from(atob(f), (c) => c.charCodeAt(0)).buffer };
     }
@@ -176,7 +176,7 @@ export async function createWorld(el, opts) {
     center: [begin.lng, begin.lat],
     zoom: begin.zoom,
     pitch: tilt(begin.zoom),
-    bearing: begin.zoom > 12.5 ? -32 : 0,
+    bearing: begin.zoom > 12.5 ? (begin.bearing ?? -32) : 0,
     maxPitch: 78,
     minZoom: small ? 0.6 : 1.4,
     maxZoom: 19.5,

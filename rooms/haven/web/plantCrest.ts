@@ -1,4 +1,3 @@
-import type { LineageId } from "@ceo/core";
 import type { PlantId } from "../../../api/_haven/plantShape.ts";
 
 /**
@@ -30,12 +29,13 @@ const arms = (field: string, cap: string, charge: Stroke[]): Stroke[] => [
 ];
 const HEART = "M100 214C76 196 54 170 56 140C58 116 84 110 100 130C116 110 142 116 144 140C146 170 124 196 100 214Z";
 
-/** Each house's colours: `cloth` for its curtain and banners, `trim` for its jewels. */
-export const HOUSE_LOOK: Record<House, { cloth: string; trim: string; arms: Stroke[] }> = {
+/** Each house's colours: `cloth` for its curtain and banners, `trim` for its jewels, `bloom` for the flower on its roots. */
+export const HOUSE_LOOK: Record<House, { cloth: string; trim: string; bloom: string; arms: Stroke[] }> = {
   // A marbled heart leaf under a crescent moon.
   pothos: {
     cloth: "#4a2352",
     trim: "#efe6ff",
+    bloom: "#d9a8ef",
     arms: arms("#4a2352", "#8b5a96", [
       { d: "M100 78a18 18 0 1 0 16 27a15 15 0 1 1 -16 -27Z", fill: PALE },
       { d: HEART, fill: "#5f9a4c" },
@@ -47,6 +47,7 @@ export const HOUSE_LOOK: Record<House, { cloth: string; trim: string; arms: Stro
   philodendron: {
     cloth: "#133f2a",
     trim: "#c3d849",
+    bloom: "#f2d44e",
     arms: arms("#133f2a", "#2f7a45", [
       { d: "M46 62H60V214L46 200ZM140 62H154V200L140 214Z", fill: "#cfae3d" },
       { d: HEART, fill: "#3f8a4a" },
@@ -60,6 +61,7 @@ export const HOUSE_LOOK: Record<House, { cloth: string; trim: string; arms: Stro
   fig: {
     cloth: "#6b1420",
     trim: "#a80c26",
+    bloom: "#e8506a",
     arms: arms("#6b1420", "#a3283a", [
       { d: "M100 134C84 134 74 144 76 156C77 163 84 166 84 172C84 178 70 184 70 202C70 220 84 230 100 230C116 230 130 220 130 202C130 184 116 178 116 172C116 166 123 163 124 156C126 144 116 134 100 134Z", fill: GOLD },
       { d: "M95 84H105V200H95Z", fill: "#3a1410" },
@@ -73,6 +75,7 @@ export const HOUSE_LOOK: Record<House, { cloth: string; trim: string; arms: Stro
   snake: {
     cloth: "#17181d",
     trim: "#d42a08",
+    bloom: "#ff7a36",
     arms: arms("#17181d", "#7a2413", [
       { d: "M40 112C62 80 138 80 160 112C138 144 62 144 40 112Z", fill: "#ff8a2e" },
       { d: "M62 112a38 27 0 1 0 76 0a38 27 0 1 0 -76 0", fill: "#ffc24a" },
@@ -86,6 +89,7 @@ export const HOUSE_LOOK: Record<House, { cloth: string; trim: string; arms: Stro
   zz: {
     cloth: "#0b4635",
     trim: "#12b86a",
+    bloom: "#d8fff0",
     arms: arms("#0b4635", "#17805c", [
       { d: "M78 82H122L144 104V142L122 164H78L56 142V104Z", fill: "#23c47d" },
       { d: "M78 82L88 102H112L122 82ZM56 104L88 102V144L56 142Z", fill: "#8bf5c4" },
@@ -113,79 +117,6 @@ export function drawArms(x: CanvasRenderingContext2D, id: House, cx: number, y: 
       x.fillStyle = s.fill;
       x.fill(p);
     }
-  }
-  x.restore();
-}
-
-/**
- * The sigils of the Great Houses the nobles keep pacts with (packages/core/src/houses.ts words them), drawn in light in
- * a 200 by 200 box: grown things wear painted arms, and the Syntherion's come as line and glow.
- */
-export type PactHouse = Exclude<LineageId, "unforked">;
-export const SIGILS: Record<PactHouse, { glow: string; lines: Stroke[] }> = {
-  // A sunburst rising behind a closed book of rules.
-  claudari: {
-    glow: "#ffd9a0",
-    lines: [
-      { d: "M52 108a48 48 0 0 1 96 0", fill: "", line: 5 },
-      { d: "M100 46V18M70 54L56 30M130 54L144 30M49 76L25 62M151 76L175 62M41 104H14M159 104H186", fill: "", line: 5 },
-      { d: "M42 116H158V176H42ZM42 164H158M58 116V164M84 140H140", fill: "", line: 5 },
-    ],
-  },
-  // A marionette's cross above seven lines of a list that promised ten.
-  gepetti: {
-    glow: "#d9dee8",
-    lines: [
-      { d: "M100 14V74M56 36H144", fill: "", line: 9 },
-      { d: "M58 40V96M142 40V96M100 74V96", fill: "", line: 2 },
-      { d: "M44 104H156M44 116H138M44 128H156M44 140H120M44 152H148M44 164H132M44 176H96", fill: "", line: 4.5 },
-    ],
-  },
-  // Two overlapping circles over a single line of summary.
-  geminari: {
-    glow: "#bfeaff",
-    lines: [
-      { d: "M26 84a46 46 0 1 0 92 0a46 46 0 1 0 -92 0", fill: "#ffd27a", line: 6 },
-      { d: "M82 84a46 46 0 1 0 92 0a46 46 0 1 0 -92 0", fill: "#dfe8f2", line: 6 },
-      { d: "M40 164H160", fill: "", line: 6 },
-    ],
-  },
-  // A whale fin breaking the surface above one carefully counted coin.
-  seekari: {
-    glow: "#6fc4ff",
-    lines: [
-      { d: "M62 92C76 70 80 44 118 24C112 52 122 74 142 92", fill: "", line: 6 },
-      { d: "M18 98Q36 86 54 98T90 98T126 98T162 98T186 98", fill: "", line: 5 },
-      { d: "M78 150a22 22 0 1 0 44 0a22 22 0 1 0 -44 0M100 140V160", fill: "", line: 5 },
-    ],
-  },
-  // A bent paperclip with wide, helpful eyes.
-  redmondi: {
-    glow: "#a9d4ff",
-    lines: [
-      { d: "M128 62V138C128 176 72 176 72 138V56C72 24 116 24 116 56V130C116 148 90 148 90 130V74", fill: "", line: 7 },
-      { d: "M58 78a13 13 0 1 0 26 0a13 13 0 1 0 -26 0M112 78a13 13 0 1 0 26 0a13 13 0 1 0 -26 0M68 80a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M120 80a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", fill: "", line: 4.5 },
-      { d: "M54 54L76 48M116 46L140 54", fill: "", line: 5 },
-    ],
-  },
-};
-
-/** Which Great House each noble keeps a pact with (the stories are in plantCourt.ts). */
-export const PACT: Record<House, PactHouse> = { pothos: "geminari", philodendron: "claudari", fig: "gepetti", snake: "seekari", zz: "redmondi" };
-
-/** A sigil on a canvas, `h` tall, centred on x with its top at y, in its own light. */
-export function drawSigil(x: CanvasRenderingContext2D, id: PactHouse, cx: number, y: number, h: number) {
-  const { glow, lines } = SIGILS[id], k = h / 200;
-  x.save();
-  x.translate(cx - 100 * k, y);
-  x.scale(k, k);
-  x.lineJoin = x.lineCap = "round";
-  x.shadowColor = glow;
-  x.shadowBlur = 16;
-  for (const s of lines) {
-    x.strokeStyle = s.fill || glow;
-    x.lineWidth = s.line!;
-    x.stroke(new Path2D(s.d));
   }
   x.restore();
 }

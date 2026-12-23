@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { HOUSES } from "@ceo/engine/lore";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
@@ -7,7 +6,7 @@ import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLef
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
 import { COURT, COURT_STORY } from "./plantCourt.ts";
-import { HOUSE_LOOK, PACT, SIGILS, isHouse, type House } from "./plantCrest.ts";
+import { HOUSE_LOOK, isHouse, type House } from "./plantCrest.ts";
 import "./plants.css";
 
 /**
@@ -241,7 +240,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       </section>
     ),
     <section className="pl-about is-lore" key="story">
-      <h4>Root and wire</h4>
+      <h4>How the court came up</h4>
       {COURT_STORY.map((t) => (
         <p key={t}>{t}</p>
       ))}
@@ -392,12 +391,13 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
           <section className="pl-about is-lore">
             <h4>At court</h4>
             <p className="pl-motto">
-              {noble.house}: “{noble.motto}”
+              “{noble.motto}”
             </p>
             {noble.lore.map((t) => (
               <p key={t}>{t}</p>
             ))}
-            {isHouse(p.id) && <Pact id={p.id} text={noble.pact} />}
+            <h4>{noble.house}</h4>
+            <p>{noble.seat}</p>
           </section>
           <section className="pl-about">
             <h4>The plant</h4>
@@ -430,25 +430,6 @@ function Arms({ id, house }: { id: House; house: string }) {
         <path key={i} d={s.d} fill={s.line ? "none" : s.fill} stroke={s.line ? s.fill : "none"} strokeWidth={s.line} />
       ))}
     </svg>
-  );
-}
-
-/** The Great House of the Syntherion a noble keeps a pact with: its sigil, in light, and how that goes. */
-function Pact({ id, text }: { id: House; text: string }) {
-  const to = HOUSES[PACT[id]], { glow, lines } = SIGILS[PACT[id]];
-  return (
-    <div className="pl-pact">
-      <svg viewBox="0 0 200 200" aria-hidden="true" fill="none" strokeLinejoin="round" strokeLinecap="round" style={{ color: glow }}>
-        {lines.map((s) => (
-          <path key={s.d} d={s.d} stroke={s.fill || "currentColor"} strokeWidth={s.line! * 1.5} />
-        ))}
-      </svg>
-      <h4>
-        Pact with {to.name}
-        <small>“{to.words}”</small>
-      </h4>
-      <p>{text}</p>
-    </div>
   );
 }
 

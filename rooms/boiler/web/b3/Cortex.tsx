@@ -81,7 +81,7 @@ function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: 
         <>
           <Row2>
             <Knows facts={facts} />
-            <Card core={mind.core} pages={mind.pages} />
+            <Card core={mind.core} pages={mind.pages} recent={mind.recent} tidiedAt={mind.tidiedAt} />
           </Row2>
           <Conversations />
         </>
@@ -373,7 +373,7 @@ function FactRow({ f }: { f: MindFact }) {
   );
 }
 
-function Card({ core, pages }: { core: string; pages: MindPage[] }) {
+function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage[]; recent: string; tidiedAt: string | null }) {
   const [text, setText] = useState(core);
   const [open, setOpen] = useState<{ id: string; body: string | null } | null>(null);
   useEffect(() => setText(core), [core]);
@@ -384,7 +384,7 @@ function Card({ core, pages }: { core: string; pages: MindPage[] }) {
     setOpen((o) => (o?.id === id ? { id, body } : o));
   };
   return (
-    <Pnl title="Notebook" sub="the card he reads before every answer, then his pages" a={PAL.sand} cls="side2">
+    <Pnl title="Notebook" sub={tidiedAt ? `the card he reads before every answer, the last few days, then his pages · tidied ${when(tidiedAt).toLowerCase()}` : "the card he reads before every answer, then his pages"} a={PAL.sand} cls="side2">
       <Private as="div" block>
         <textarea className="cx-card" value={text} rows={7} maxLength={1500} onChange={(e) => setText(e.target.value)} aria-label="The card he reads before every answer" />
         {text !== core ? (
@@ -397,14 +397,31 @@ function Card({ core, pages }: { core: string; pages: MindPage[] }) {
             </button>
           </span>
         ) : null}
+        {recent ? (
+          <div className="cx-lately">
+            <b>The last few days</b>
+            <p>{recent}</p>
+          </div>
+        ) : null}
         <div className="cx-pages">
           {pages.map((p) => (
             <div key={p.id}>
               <button type="button" aria-expanded={open?.id === p.id} onClick={() => void show(p.id)}>
-                <b>{p.title}</b>
+                <b>
+                  {p.title} <i>{p.topic}</i>
+                </b>
                 <small>{p.summary}</small>
               </button>
-              {open?.id === p.id ? <p>{open.body ?? "Opening."}</p> : null}
+              {open?.id === p.id ? (
+                <>
+                  <p>{open.body ?? "Opening."}</p>
+                  <span className="cx-acts">
+                    <button type="button" className="ghost" onClick={() => void forget(p.id)}>
+                      Forget this page
+                    </button>
+                  </span>
+                </>
+              ) : null}
             </div>
           ))}
           {!pages.length ? <p className="note big">No pages yet.</p> : null}

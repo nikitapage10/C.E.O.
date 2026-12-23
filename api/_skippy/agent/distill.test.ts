@@ -34,6 +34,8 @@ describe("Skippy learns from conversations (#1126)", () => {
             { text: "Nikita earns $200,000 a year.", topic: "money" },
           ],
           core: "Nikita lives near Denver and is eyeing product management.",
+          pages: [],
+          recent: "",
           curious: ["What draws you to product over audit?"],
         });
       },
@@ -54,12 +56,61 @@ describe("Skippy learns from conversations (#1126)", () => {
     let calls = 0;
     const call = async () => {
       calls++;
-      return reply({ facts: [], core: "", curious: [] });
+      return reply({ facts: [], core: "", pages: [], recent: "", curious: [] });
     };
     const base = { memory, ledger: new MemoryChatLedger(), env: {}, now: NOW, call };
     expect(await distill({ ...base, spent: async () => 1_000 })).toEqual({ state: "capped" });
     expect(await distill({ ...base, spent: async () => 0 })).toMatchObject({ state: "learned", facts: 0, core: false });
     expect(await distill({ ...base, spent: async () => 0 })).toEqual({ state: "nothing-new" });
     expect(calls).toBe(1);
+  });
+
+  it("writes notebook pages and the last few days, never over a page that isn't its own", async () => {
+    const memory = await withTurns();
+    await memory.putPage({ title: "Career", topic: "work", summary: "From the project.", body: "Audit background.", source: "project" }, NOW - 86_400_000);
+    await memory.putPage({ title: "Gym routine", topic: "fitness", summary: "Trains with a coach.", body: "Lifts twice a week.", source: "distiller" }, NOW - 86_400_000);
+    const seen: Anthropic.MessageCreateParamsNonStreaming[] = [];
+    const got = await distill({
+      memory,
+      ledger: new MemoryChatLedger(),
+      spent: async () => 0,
+      env: {},
+      now: NOW,
+      call: async (p) => {
+        seen.push(p);
+        return reply({
+          facts: [],
+          core: "",
+          pages: [
+            { title: "Gym routine", topic: "fitness", summary: "Trains with a coach, close to his goal.", body: "Lifts twice a week.\nHis trainer says he is close to his goal." },
+            { title: "Career", topic: "work", summary: "Rewritten.", body: "Something else entirely." },
+            { title: "Moving into product", topic: "goals", summary: "Wants to move into product management.", body: "Thinking about product management (seems early)." },
+            { title: "Pay", topic: "work", summary: "What he earns.", body: "His salary is $200,000." },
+          ],
+          recent: "He talked about moving into product management and his progress at the gym.",
+          curious: [],
+        });
+      },
+    });
+    expect(got).toMatchObject({ state: "learned", pages: 2, refused: 1, recent: true });
+    const sent = JSON.stringify(seen[0]!.messages);
+    expect(sent).toContain("Lifts twice a week.");
+    expect(sent).not.toContain("Audit background.");
+    const m = await memory.load();
+    expect(m.pages.find((p) => p.title === "Career")).toMatchObject({ source: "project", body: "Audit background." });
+    expect(m.pages.find((p) => p.title === "Gym routine")?.body).toMatch(/close to his goal/);
+    expect(m.pages.some((p) => p.title === "Pay")).toBe(false);
+    const block = coreBlock(m);
+    expect(block).toMatch(/His goals[^]*Moving into product: Thinking about product management/);
+    expect(block).toMatch(/The last few days[^]*progress at the gym/);
+    expect(block).toMatch(/fitness: Gym routine \[p[0-9a-f]{12}\]/);
+  });
+
+  it("waits for the conversation to go quiet before the upkeep reads it", async () => {
+    const memory = await withTurns();
+    const deps = { memory, ledger: new MemoryChatLedger(), spent: async () => 0, env: {}, call: async () => reply({ facts: [], core: "", pages: [], recent: "", curious: [] }) };
+    expect(await distill({ ...deps, now: NOW - 1_500_000, quietMs: 20 * 60_000 })).toEqual({ state: "talking" });
+    expect(await distill({ ...deps, now: NOW, quietMs: 20 * 60_000 })).toMatchObject({ state: "learned" });
+    expect(await distill({ ...deps, now: NOW + 60_000, quietMs: 20 * 60_000 })).toEqual({ state: "nothing-new" });
   });
 });

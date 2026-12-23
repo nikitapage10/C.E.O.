@@ -4,13 +4,14 @@ import "./roomBar.css";
 
 /**
  * The way from room to room (Nikita, 2026-12-23: "always have the navigation in the same place from room to room"): one
- * bar right under the Desk's own, in the same spot over the house and over every room's page, the closet, the plants
- * and the package room included. An icon and the name on a computer, the icon alone on a phone. It takes the place of
+ * bar along the bottom, in the same spot over the house and over every room's page, the closet, the plants and the
+ * package room included. Never under the Desk's own bar at the top: he won't have two menus stacked there. It keeps
+ * clear of Skippy in the corner; on a phone it sits just over the Desk's tabs, and the room mic moves up over it. An icon and the name on a computer, the icon alone on a phone. It takes the place of
  * the tabs under the house's name and the ones on each sheet.
  */
 
-/** Its height, which every page below it keeps clear (`--hv-bar`, HavenPage.tsx). */
-export const BAR_H = 56;
+/** Its height, which every page keeps clear at its foot (`--hv-bar`, HavenPage.tsx). */
+export const BAR_H = { desk: 88, phone: 68 } as const;
 
 /** Drawn on a 24-unit square in one stroke weight, so they read as a set. */
 const ICON: Record<string, ReactNode> = {

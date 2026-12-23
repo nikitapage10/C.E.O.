@@ -3,6 +3,8 @@
  * blue for what is left and ember for what is due. PlantsTab.tsx measures its own box for the phone layout (data-phone).
  */
 [data-room="haven"] .hv-sheet.is-plants {
+  /* Ends where the room bar begins: nothing on this page passes behind it. */
+  bottom: calc(var(--ph-bot, 0px) + var(--hv-bar, 0px));
   overflow: hidden;
   background: #07080b;
   border-top: 0;
@@ -16,7 +18,7 @@
 [data-room="haven"] .hv-sheet.is-plants .hv-sheetIn {
   position: relative;
   max-width: none;
-  height: calc(100% - var(--ph-bot, 0px));
+  height: 100%;
   padding: 0;
 }
 [data-room="haven"] .pl {

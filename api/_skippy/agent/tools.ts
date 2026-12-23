@@ -55,6 +55,8 @@ export interface ToolHost {
   /** The scoreboard (#1130); ESPN's own when left out (tests pass a stand-in). */
   scores?: (league: unknown, team: unknown, now: number) => Promise<string>;
   memory: MemoryStore | null;
+  /** Every past conversation, searched (./recall.ts): the matching turns in words; absent or null with no store. */
+  recall?: ((query: string, month?: string) => Promise<string>) | null;
   kitchenAdd: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
   /** Every list's open items (#1131, api/_haven/list.ts allLists); absent or null where there's no private store. */
   lists?: (() => Promise<{ name: string; items: string[] }[]>) | null;
@@ -348,6 +350,12 @@ const EXECUTORS: Record<string, Executor> = {
       if (!host.memory) return { ok: false, text: "My memory isn't set up on this copy." };
       const hits = search(await host.memory.load(), str(i.query));
       return { ok: true, text: hits.length ? hits.map((h) => `[${h.id}] ${h.line}`).join("\n") : "Nothing in memory on that." };
+    },
+  },
+  conversation_search: {
+    run: async (i, host) => {
+      if (!host.recall) return { ok: false, text: "Our past conversations aren't kept on this copy." };
+      return { ok: true, text: await host.recall(str(i.query), typeof i.month === "string" ? i.month : undefined) };
     },
   },
   memory_read: {

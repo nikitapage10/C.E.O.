@@ -1,6 +1,6 @@
 /** The Overview's three.js network (net.js): one region per section, in this order. */
 export interface NetRegion {
-  id: "controls" | "map" | "security" | "governance" | "compliance" | "tokenomics";
+  id: "controls" | "map" | "security" | "governance" | "compliance" | "tokenomics" | "cortex";
   name: string;
   /** The region's colour: gold when healthy, amber or red by its worst fault. */
   col: string;

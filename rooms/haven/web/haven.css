@@ -32,8 +32,8 @@
 }
 /* Named twice to win over the engine's own stage padding (flow.css), which loads later. */
 [data-room="haven"] .hv-stage.fl-stage {
-  padding-top: calc(18px + var(--hv-bar, 0px));
-  padding-bottom: 18px;
+  padding-top: 18px;
+  padding-bottom: calc(18px + var(--hv-bar, 0px));
 }
 [data-room="haven"] .hv-houseWrap {
   position: relative;
@@ -43,7 +43,7 @@
    reaches past the stage's padding to the stage's own edges. */
 [data-room="haven"] .hv-house {
   position: absolute;
-  inset: calc(-18px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) -18px;
+  inset: -18px calc(-1 * var(--fl-pad, 16px)) calc(-18px - var(--hv-bar, 0px));
   z-index: 1;
 }
 /* The surroundings fall away toward the edges (#1076): a soft dark vignette over the scene, under the threads and the
@@ -65,7 +65,7 @@
 }
 [data-room="haven"] .hv-labs {
   position: absolute;
-  inset: calc(-18px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) -18px;
+  inset: -18px calc(-1 * var(--fl-pad, 16px)) calc(-18px - var(--hv-bar, 0px));
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
@@ -270,7 +270,7 @@
 }
 [data-room="haven"] .hv-sheet {
   position: fixed;
-  /* Below the Desk's nav and the room bar, which both stay reachable (--hv-top, measured when a room opens). */
+  /* Below the Desk's nav, which stays reachable (--hv-top, measured when a room opens). */
   inset: var(--hv-top, 60px) 0 0;
   z-index: 41;
   overflow-y: auto;
@@ -288,7 +288,8 @@
 [data-room="haven"] .hv-sheetIn {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 20px 24px 64px;
+  /* Its end clear of the room bar along the bottom. */
+  padding: 20px 24px calc(64px + var(--hv-bar, 0px));
 }
 [data-room="haven"] .hv-back {
   display: inline-flex;
@@ -3162,9 +3163,9 @@
     min-height: calc(100svh - var(--ph-top) - var(--ph-bot));
   }
   [data-room="haven"] .hv-stage.fl-stage {
-    padding-top: calc(14px + var(--hv-bar, 0px));
-    /* Clear of the room mic over the bottom bar. */
-    padding-bottom: 80px;
+    padding-top: 14px;
+    /* Clear of the room bar and the room mic over it. */
+    padding-bottom: calc(80px + var(--hv-bar, 0px));
   }
   [data-room="haven"] .hv-houseWrap {
     display: flex;
@@ -3174,7 +3175,7 @@
   }
   [data-room="haven"] .hv-house,
   [data-room="haven"] .hv-labs {
-    inset: calc(-14px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) auto;
+    inset: -14px calc(-1 * var(--fl-pad, 16px)) auto;
     height: calc(100svh - var(--ph-top) - var(--ph-bot));
     opacity: 0.62;
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
@@ -3254,8 +3255,8 @@
     justify-content: center;
   }
   [data-room="haven"] .hv-popAt {
-    bottom: calc(var(--ph-bot) + 12px);
-    max-height: calc(100svh - var(--ph-top) - var(--ph-bot) - 24px);
+    bottom: calc(var(--ph-bot) + var(--hv-bar, 0px) + 12px);
+    max-height: calc(100svh - var(--ph-top) - var(--ph-bot) - var(--hv-bar, 0px) - 24px);
     overscroll-behavior: contain;
   }
   /* No hint while the house is only the backdrop. */
@@ -3267,7 +3268,7 @@
   [data-room="haven"][data-explore] .hv-stage {
     height: calc(100svh - var(--ph-top) - var(--ph-bot));
     min-height: 0;
-    padding-bottom: 14px;
+    padding-bottom: calc(14px + var(--hv-bar, 0px));
   }
   [data-room="haven"][data-explore] .hv-houseWrap {
     position: relative;
@@ -3276,7 +3277,7 @@
   }
   [data-room="haven"][data-explore] .hv-house,
   [data-room="haven"][data-explore] .hv-labs {
-    inset: calc(-14px - var(--hv-bar, 0px)) calc(-1 * var(--fl-pad, 16px)) -14px;
+    inset: -14px calc(-1 * var(--fl-pad, 16px)) calc(-14px - var(--hv-bar, 0px));
     height: auto;
     opacity: 1;
     -webkit-mask-image: none;
@@ -3304,7 +3305,7 @@
 
   /* A room open: its sheet clears the bottom bar. */
   [data-room="haven"] .hv-sheetIn {
-    padding-bottom: calc(var(--ph-bot) + 80px);
+    padding-bottom: calc(var(--ph-bot) + var(--hv-bar, 0px) + 80px);
   }
 }
 /* The Kitchen's DoorDash card (#1195): the sign-in's state and its paste box. */

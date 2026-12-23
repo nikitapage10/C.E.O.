@@ -449,8 +449,8 @@ export function Haven() {
   }, [roomId, open, gl]);
   // The sheet opens below the Desk's nav, whatever height the nav wraps to.
   const [top, setTop] = useState(60);
-  // The room bar (RoomBar.tsx) sits right under the Desk's nav, whatever height the nav wraps to.
-  const bar = signedIn ? BAR_H : 0;
+  // The room bar (RoomBar.tsx) runs along the bottom; every page leaves it this much.
+  const bar = signedIn ? (phone ? BAR_H.phone : BAR_H.desk) : 0;
   const [navH, setNavH] = useState(60);
   useEffect(() => {
     const m = () => setNavH(Math.round(document.querySelector(".wv-nav")?.getBoundingClientRect().height ?? 60));
@@ -625,7 +625,7 @@ export function Haven() {
 
 
       {open && signedIn && (
-        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${covers ? ` is-${openTab}` : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top + bar}px` }}>
+        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${covers ? ` is-${openTab}` : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
           <SheetSigils />
           <div className="hv-sheetIn">
             <p className="hv-eyb">Haven · {sheetTitle}</p>

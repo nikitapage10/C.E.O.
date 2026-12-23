@@ -3,6 +3,8 @@
  * page; everything else sits on it. Phone first: the parcel in the hand above, what to do with it under the thumb.
  */
 [data-room="haven"] .hv-sheet.is-packages {
+  /* Ends where the room bar begins: nothing on this page passes behind it. */
+  bottom: calc(var(--ph-bot, 0px) + var(--hv-bar, 0px));
   overflow: hidden;
   background: #24272b;
   border-top: 0;
@@ -16,7 +18,7 @@
 [data-room="haven"] .hv-sheet.is-packages .hv-sheetIn {
   position: relative;
   max-width: none;
-  height: calc(100% - var(--ph-bot, 0px));
+  height: 100%;
   padding: 0;
 }
 

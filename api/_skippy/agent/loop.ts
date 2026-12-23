@@ -43,6 +43,10 @@ import { MOMENT_SCHEMA, SHOW_RULES, SHOW_SCHEMA, STRESS_SCHEMA } from "../show.j
 export const TRIAGE_MODEL = "claude-haiku-5-5";
 export const TALK_MODEL = "claude-sonnet-5-6";
 export const HARD_MODEL = "claude-opus-5-6";
+/** An ask this many words long is a ramble with its own corrections in it: it gets more thought than a quick one. */
+export const LONG_ASK_WORDS = 30;
+/** How hard the first pass thinks. Nikita, 2026-12-23: "I do expect a good answer pretty much every time." */
+export const effortFor = (message: string): "low" | "medium" => (message.trim().split(/\s+/).length >= LONG_ASK_WORDS ? "medium" : "low");
 export type AgentModel = typeof TRIAGE_MODEL | typeof TALK_MODEL | typeof HARD_MODEL;
 const PRICE: Record<AgentModel, Parameters<typeof costOf>[1]> = { [TRIAGE_MODEL]: HAIKU_PRICE, [TALK_MODEL]: SONNET_PRICE, [HARD_MODEL]: OPUS_PRICE };
 const PART: Record<AgentModel, string> = { [TRIAGE_MODEL]: "triage", [TALK_MODEL]: "talk", [HARD_MODEL]: "research" };
@@ -360,7 +364,7 @@ export async function runAgent(ask: CallModel, system: string, input: string, ct
           system: [...sys, { type: "text", text: FAST_RULES }],
           tools: roomTools,
           ...(last && { tool_choice: { type: "none" } }),
-          output_config: { effort: "low", format: { type: "json_schema", schema: FAST_SCHEMA } },
+          output_config: { effort: effortFor(ctx.message), format: { type: "json_schema", schema: FAST_SCHEMA } },
           messages,
         });
       } catch (e) {

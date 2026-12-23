@@ -1161,6 +1161,12 @@ class Rig {
     const k = still ? 1 : 1 - Math.exp(-dt * 3.4);
     this.t.lerp(this.g.t, k);
     for (const a of ["yaw", "pitch", "dist"]) this[a] += (this.g[a] - this[a]) * k;
+    if (
+      this.t.distanceTo(this.g.t) < 0.3 &&
+      Math.abs(this.dist - this.g.dist) < 0.5 &&
+      Math.abs(this.yaw - this.g.yaw) + Math.abs(this.pitch - this.g.pitch) < 0.0004
+    )
+      this.snap();
   }
 }
 class Tags {
@@ -1263,13 +1269,25 @@ const Goog = {
     rig.pmin = 0.12;
     rig.pmax = 1.45;
   },
+  // only what changed: Google stops loading its city if it is told the same thing every frame
+  put(o) {
+    this.was ??= {};
+    for (const k in o) {
+      const s = JSON.stringify(o[k]);
+      if (this.was[k] !== s) {
+        this.was[k] = s;
+        this.map[k] = o[k];
+      }
+    }
+  },
   // one camera, given to Google's map and to ours in the same frame, so our light stays on Google's buildings
   sync(cam, w, h, dt) {
     const f = STYLES[S].fov;
     this.fov += (f - this.fov) * (still ? 1 : 1 - Math.exp(-dt * 3.4));
+    if (Math.abs(f - this.fov) < 0.02) this.fov = f;
     const v = rig,
       q = Math.cos(v.pitch);
-    Object.assign(this.map, this.google(v));
+    this.put(this.google(v));
     cam.position.set(v.t.x + Math.sin(v.yaw) * q * v.dist, v.t.y + Math.sin(v.pitch) * v.dist, v.t.z + Math.cos(v.yaw) * q * v.dist);
     cam.lookAt(v.t);
     cam.fov = this.fov;

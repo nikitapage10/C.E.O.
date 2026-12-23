@@ -360,6 +360,7 @@ describe("the minute", () => {
         kept.push(p.id);
       },
       needsBackfill: async () => false,
+      backfill: async () => undefined,
       gap: async () => undefined,
       checked: async (at) => void checked.push(at),
     };

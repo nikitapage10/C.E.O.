@@ -113,8 +113,9 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   ["haven-photos", havenphotos.photosRoute, { settleMs: 2_500 }],
   // The Haven's closet (#1348, api/_haven/closet.ts): phone photos of each piece in the private `haven-meals` container
   // under closet/, tagged and redrawn as a clean flat-lay on OpenAI (the same $10 a month images cap), a passkey
-  // session only. An upload waits for its flat-lay (about 5-10 s) so the work never outlives the instance.
-  ["haven-closet", havencloset.closetRoute, { settleMs: 90_000 }],
+  // session only. An upload waits for its flat-lay (about 30 s) up to the usual limit, so a batch goes up at a steady
+  // pace and the answer beats the proxy's cut; a slower one finishes on the warm instance.
+  ["haven-closet", havencloset.closetRoute],
   // Nikita's home devices (#632, docs/HOME-DEVICES.md): the Roborock vacuum, the Petlibro feeders and fountain and the
   // Litter-Robot, read and run from here with their logins in this Key Vault (or sealed in the private store). A
   // passkey session or a phone key; ?view=status is the public counts and states; connect is Connect Roborock, Desk only.

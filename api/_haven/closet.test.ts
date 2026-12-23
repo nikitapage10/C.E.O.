@@ -246,6 +246,17 @@ describe("/api/haven-closet", () => {
     expect(blob.files.has(CLOSET_PATH)).toBe(true);
   });
 
+  it("adds a piece once when its upload is tried again", async () => {
+    const { deps, runs, cookie } = setup();
+    const c = await cookie();
+    const up = async () => ((await (await closetPost(post({ action: "upload", image: photo(), id: "abcdef0123456789" }, c), deps)).json()) as { item: ClosetItem }).item;
+    expect((await up()).id).toBe("abcdef0123456789");
+    await up();
+    expect(runs).toHaveLength(1);
+    const view = (await (await closetGet(get("view=closet", c), deps)).json()) as { items: ClosetItem[] };
+    expect(view.items).toHaveLength(1);
+  });
+
   it("edits, logs a wear and removes", async () => {
     const { deps, blob, runs, cookie } = setup();
     const c = await cookie();

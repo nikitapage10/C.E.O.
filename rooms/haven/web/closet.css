@@ -20,6 +20,7 @@
   --run: 0;
   --slow: cubic-bezier(0.22, 0.7, 0.2, 1);
   --serif: "Bodoni Moda Variable", "Bodoni Moda", Didot, serif;
+  position: relative;
   max-width: none;
   height: calc(100% - var(--ph-bot, 0px));
   padding: 0;
@@ -502,6 +503,119 @@
   text-decoration: underline;
 }
 
+/* ── clothes from a video: what it picked, to look over ── */
+[data-room="haven"] .cf {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  overflow-y: auto;
+  background: #fff;
+  color: #111;
+  font: 380 15px/1.45 "Jost Variable", "Jost", sans-serif;
+  color-scheme: light;
+  animation: cl-rise 0.7s var(--slow) both;
+}
+[data-room="haven"] .cf :where(button) {
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+[data-room="haven"] .cf :focus-visible {
+  outline: 1px solid #111;
+  outline-offset: 3px;
+}
+[data-room="haven"] .cf-head {
+  padding: 10px clamp(20px, 3.4vw, 64px) 20px;
+}
+[data-room="haven"] .cf h3 {
+  margin: 10px 0 8px;
+  color: inherit;
+  font-family: var(--serif);
+  font-size: clamp(32px, 3.3vw, 52px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  text-transform: none;
+}
+[data-room="haven"] .cf p {
+  max-width: 60ch;
+  margin: 0;
+  color: #6b6b6b;
+}
+[data-room="haven"] .cf-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 24%) 1fr;
+  align-items: start;
+  gap: clamp(24px, 4vw, 72px);
+  padding: 0 clamp(20px, 3.4vw, 64px) 110px;
+}
+[data-room="haven"] .cf-film {
+  position: sticky;
+  top: 20px;
+  display: grid;
+  gap: 12px;
+}
+[data-room="haven"] .cf-film video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  background: #f4f4f4;
+}
+[data-room="haven"] .cf-bar {
+  height: 1px;
+  background: #111;
+  transform-origin: 0 50%;
+}
+[data-room="haven"] .cf-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-room="haven"] .cf-shots li {
+  animation: cl-rise 0.7s var(--slow) both;
+}
+[data-room="haven"] .cf-shots button {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  background: #f4f4f4;
+}
+[data-room="haven"] .cf-shots img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.4s;
+}
+[data-room="haven"] .cf-shots button[aria-pressed="false"] img {
+  opacity: 0.22;
+}
+[data-room="haven"] .cf-shots span {
+  color: #6b6b6b;
+  font-size: 14px;
+}
+[data-room="haven"] .cf-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  /* Skippy's button floats over the right-hand corner. */
+  padding: 14px 230px 14px clamp(20px, 3.4vw, 64px);
+  border-top: 1px solid #e2e2e2;
+  background: #fff;
+}
+[data-room="haven"] .cf-foot .cl-btn {
+  flex: none;
+}
+
 /* ── no 3D here: the pieces laid out ── */
 [data-room="haven"] .cl-flat {
   position: absolute;
@@ -552,6 +666,32 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+  [data-room="haven"] .cf-body {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  [data-room="haven"] .cf-film {
+    position: static;
+  }
+  [data-room="haven"] .cf[data-state="ready"] .cf-film {
+    order: 2;
+  }
+  [data-room="haven"] .cf-foot {
+    padding-right: 84px;
+  }
+  /* Clear of Skippy's button in the corner. */
+  [data-room="haven"] .cl-toast {
+    left: 20px;
+    max-width: calc(100% - 110px);
+    transform: none;
+  }
+  [data-room="haven"] .cf-film video {
+    max-height: 34vh;
+  }
+  [data-room="haven"] .cf-shots {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 10px;
+  }
   [data-room="haven"] .cl-index {
     width: calc(100% - 116px);
   }
@@ -560,7 +700,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-room="haven"] :is(.cl, .cl-rail) *,
+  [data-room="haven"] :is(.cl, .cl-rail, .cf) *,
   [data-room="haven"] :is(.cl, .cl-rail) *::before {
     animation: none !important;
     transition: none !important;

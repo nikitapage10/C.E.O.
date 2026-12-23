@@ -314,11 +314,11 @@ export function ClosetShop(p: ShopProps) {
   useEffect(() => {
     const el = page.current;
     if (!el) return;
-    // Only photos dropped here are taken; the browser would otherwise leave the page for one.
+    // Only photos and videos dropped here are taken; the browser would otherwise leave the page for one.
     const drop = (e: DragEvent) => {
       e.preventDefault();
       setOver(false);
-      const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+      const files = [...(e.dataTransfer?.files ?? [])].filter((f) => /^(image|video)\//.test(f.type));
       if (files.length) void p.addFiles(files);
     };
     const hover = (e: DragEvent) => {
@@ -409,7 +409,7 @@ export function ClosetShop(p: ShopProps) {
         <input
           ref={file}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           multiple
           hidden
           onChange={(e) => {
@@ -506,7 +506,7 @@ export function ClosetShop(p: ShopProps) {
               </button>
             </p>
           )}
-          {p.demo && <p className="sh-foot">These are sample clothes. Add photos of yours, or drop them anywhere on this page, and they take over.</p>}
+          {p.demo && <p className="sh-foot">These are sample clothes. Add photos or a video of yours, or drop them anywhere on this page, and they take over.</p>}
         </>
       ) : view === "today" ? (
         <section className="sh-look" aria-label="Today's outfit">

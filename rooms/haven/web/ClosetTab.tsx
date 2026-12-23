@@ -39,6 +39,7 @@ import {
   type Occasion,
   type TripWeather,
 } from "./closet.ts";
+import { ClosetFilm } from "./ClosetFilm.tsx";
 import { ClosetShop } from "./ClosetShop.tsx";
 import {
   Chips,
@@ -299,6 +300,7 @@ export function ClosetTab() {
     total: number;
     failed: number;
   } | null>(null);
+  const [film, setFilm] = useState<File | null>(null);
   const [gl, setGl] = useState<"wait" | "on" | "off">("wait");
   const [note, setNote] = useState<string | null>(null);
 
@@ -563,13 +565,16 @@ export function ClosetTab() {
     setView("rail");
     setCat("all");
     setOpen(null);
-    // Two at a time: each upload waits for its cutout (about 5-10 s).
+    // Two at a time: each upload waits for its cutout (about 30 s).
     const queue = [...files];
     const work = async () => {
       for (let f = queue.shift(); f; f = queue.shift()) {
-        const got = await shrinkPhoto(f)
-          .then(uploadPhoto)
-          .catch(() => ({ ok: false as const, error: "failed" }));
+        const id = crypto.randomUUID().replaceAll("-", "").slice(0, 16);
+        const up = async () => uploadPhoto(await shrinkPhoto(f), id);
+        const no = () => ({ ok: false as const, error: "failed" });
+        // One more try each: a long batch over a phone's connection drops the odd one.
+        let got = await up().catch(no);
+        if (!got.ok) got = await up().catch(no);
         if (got.ok && got.item) put(got.item);
         else st.failed++;
         st.done++;
@@ -584,6 +589,13 @@ export function ClosetTab() {
         ? `${st.failed} of ${st.total} photos didn't go up. Try ${st.failed === 1 ? "it" : "those"} again.`
         : null,
     );
+  };
+
+  /** What was picked or dropped: photos go straight up, a video is looked through first. */
+  const take = async (files: File[]) => {
+    const seen = files.find((f) => f.type.startsWith("video/"));
+    if (seen) setFilm(seen);
+    await addFiles(files.filter((f) => !f.type.startsWith("video/")));
   };
 
   /* ── the stage ── */
@@ -662,7 +674,7 @@ export function ClosetTab() {
       ),
     [sky, ready, wide],
   );
-  useEffect(() => scene.current?.setShown(shown), [shown, ready, wide]);
+  useEffect(() => scene.current?.setShown(shown && !film), [shown, film, ready, wide]);
 
   // The stage keeps clear of whatever covers it: the words, the tag, a view's own controls.
   useEffect(() => {
@@ -704,6 +716,7 @@ export function ClosetTab() {
     return () => window.removeEventListener("keydown", f, true);
   }, [open]);
 
+  const shut = useCallback(() => setFilm(null), []);
   const go = (v: View) => {
     stopDeal();
     setOpen(null);
@@ -750,18 +763,31 @@ export function ClosetTab() {
     }
     return got.ok;
   };
+  const budget = load.state === "ready" ? load.view.budget : null;
+  const filming = film && (
+    <ClosetFilm
+      film={film}
+      left={budget && budget.capUsd - budget.usd}
+      onClose={shut}
+      onAdd={(files) => (shut(), void addFiles(files))}
+    />
+  );
   if (wide)
     return (
+      <>
       <ClosetShop
-        {...{ view, go, items, today, demo, gaps, openItem, setOpen, srcOf, adding, addFiles, note, setNote, patch, wear, clean, remove }}
+        {...{ view, go, items, today, demo, gaps, openItem, setOpen, srcOf, adding, addFiles: take, note, setNote, patch, wear, clean, remove }}
         {...{ weather, sky, occasion, look, wearing, swap, trip, setTrip, forecast, checkTrip, list, inCase, packed, tick, days }}
         onOccasion={(o) => (setSkip([]), setOccasion(o))}
         onAnother={() => deal(look.n + 1, false)}
         more={outfits.length > 1}
       />
+      {filming}
+      </>
     );
 
   return (
+    <>
     <div
       className="cl"
       ref={root}
@@ -823,13 +849,13 @@ export function ClosetTab() {
         <input
           ref={file}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           multiple
           hidden
           onChange={(e) => {
             const files = [...(e.target.files ?? [])];
             e.target.value = "";
-            void addFiles(files);
+            void take(files);
           }}
         />
         {view === "rail" && !open && (
@@ -1117,5 +1143,7 @@ export function ClosetTab() {
         </p>
       )}
     </div>
+    {filming}
+    </>
   );
 }

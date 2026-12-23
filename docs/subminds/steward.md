@@ -32,7 +32,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **The closet** (`/haven/closet`, #1348): one rail, and every garment a real thing hanging from it. Pieces are always
   transparent cutouts on plain white, and the clothes are the only colour. Clothing photos and tags stay in private
   storage, never in the repo; the 22 samples in `apps/world/public/closet` are generic and leave once Nikita adds his
-  own. Cutouts share the $10 a month image budget. Garments must look like photographs, never drawn or rendered.
+  own. A video is read on the device (`closetFilm.ts`), never uploaded, and its picks are looked over before anything
+  is redrawn. Cutouts share the $10 a month image budget. Garments must look like photographs, never drawn or rendered.
   One look at every size, a fashion house's: white, Bodoni names, light Jost, hairlines, no tiles or rounded buttons,
   slow motion. The phone is a closet (the 3D rail; a new view moves the same garments). From 900 px up it is a shop,
   with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.

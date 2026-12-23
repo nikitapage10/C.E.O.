@@ -50,7 +50,8 @@ export const editItem = (id: string, patch: Partial<Pick<ClosetItem, "name" | "c
 export const recleanItem = (id: string) => send({ action: "clean", id });
 export const woreItem = (id: string, day: string, undo = false) => send({ action: "wore", id, day, undo });
 export const removeItem = (id: string) => send({ action: "remove", id });
-export const uploadPhoto = (image: string) => send({ action: "upload", image });
+/** `id` names the piece before it goes up, so trying again can't add it twice. */
+export const uploadPhoto = (image: string, id: string) => send({ action: "upload", image, id });
 
 /** A piece's picture: the flat-lay (or its photo until there is one), or the photo itself. */
 export const imageUrl = (item: Pick<ClosetItem, "id" | "updated">, v: "clean" | "photo" = "clean") => `${PATH}?img=${item.id}${v === "photo" ? "&v=photo" : ""}&t=${encodeURIComponent(item.updated)}`;

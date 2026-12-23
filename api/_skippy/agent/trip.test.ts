@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BlobPreconditionError, type BlobBackend } from "../../_blob.ts";
-import { addTrip, aeroFlight, watchText, flightIn, nextLook, readWatches, ROOM_MIN, routesMinutes, startWatch, tickWatches, type Drive, type Flight, type TripDeps } from "./trip.ts";
+import { addTrip, aeroFlight, watchText, flightIn, nextLook, readWatches, ROOM_MIN, routesMinutes, startWatch, tomtomMinutes, tickWatches, type Drive, type Flight, type TripDeps } from "./trip.ts";
 
 // Made-up places, flights and times throughout.
 function memoryBlob(): BlobBackend {
@@ -54,6 +54,21 @@ describe("the drive with traffic", () => {
     expect(await routesMinutes("k", fetcher, "12 Sample Street, Sampleton, NJ", "Example City Airport")).toBeNull();
     expect(await routesMinutes("", fetcher, "Sampleton, NJ", "Example City Airport")).toBeNull();
     expect(await routesMinutes("k", async () => new Response("no", { status: 403 }), "Sampleton, NJ", "Otherton, NJ")).toBeNull();
+  });
+});
+
+describe("the drive from TomTom", () => {
+  it("finds each town as a point, then reads the route's time with traffic", async () => {
+    const asked: string[] = [];
+    const fetcher = async (u: string) => {
+      asked.push(u.replace(/key=[^&]+/, "key=K"));
+      return new Response(JSON.stringify(u.includes("/geocode/") ? { results: [{ position: { lat: 40.1, lon: -74.2 } }] } : { routes: [{ summary: { travelTimeInSeconds: 4020 } }] }));
+    };
+    expect(await tomtomMinutes("secret", fetcher, "Sampleton, NJ", "Example City Airport", NOW + HOUR, NOW)).toBe(67);
+    expect(asked[2]).toContain("/routing/1/calculateRoute/40.1,-74.2:40.1,-74.2/json?traffic=true&travelMode=car&departAt=2030-03-04T13%3A00%3A00Z");
+    expect(asked.join(" ")).not.toContain("secret");
+    expect(await tomtomMinutes("k", fetcher, "12 Sample Street, Sampleton, NJ", "Otherton, NJ")).toBeNull();
+    expect(await tomtomMinutes("k", async () => new Response("{}"), "Sampleton, NJ", "Otherton, NJ")).toBeNull();
   });
 });
 

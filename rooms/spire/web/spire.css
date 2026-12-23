@@ -410,13 +410,6 @@
     transition: none;
   }
 }
-/* On a phone the talk button stands over the tower, clear of the words and the strip. */
-@media (max-width: 760px) {
-  .desk[data-phone]:has(.sp-hall) .vdock {
-    top: calc(var(--ph-top) + 10px);
-    bottom: auto;
-  }
-}
 
 /* ---------- the floors ---------- */
 .desk .sp-row > :first-child:not(.sp-thumb) {

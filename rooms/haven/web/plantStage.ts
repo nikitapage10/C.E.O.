@@ -21,7 +21,7 @@ export interface Stage {
   /** All its regalia, to turn and grow with the noble when a tale is acted out. */
   noble: THREE.Group;
   /** Where the ring for a tale's players goes (plantActs.ts). */
-  ring: { y: number; r0: number; r1: number; rim: number; eye: number; tall: number };
+  ring: { y: number; floor: number; r0: number; r1: number; rim: number; eye: number; tall: number };
   /** While a tale is told: the curtain and the banners go dark and what stands on the floor steps aside, 0 to 1. */
   dim: (k: number) => void;
   /** `t` seconds since the light came up; `droop` 0 to 1, how thirsty the plant looks. */
@@ -561,7 +561,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     group,
     lift: set.lift ?? 0,
     noble,
-    ring: { y: Math.max(-T + 0.014, set.y - set.h * 0.55 + 0.12), r0, r1: r0 + 0.22, rim: R, eye: set.y, tall: set.h },
+    ring: { y: Math.max(-T + 0.014, set.y - set.h * 0.55 + 0.12), floor: -T, r0, r1: r0 + 0.22, rim: R, eye: set.y, tall: set.h },
     dim(k) {
       for (const { m, color, own } of shades) { m.color.copy(color).multiplyScalar(1 - 0.72 * k); m.emissiveIntensity = own * (1 - 0.8 * k); }
       // The banners are drawn up, so the sky behind has the whole width.

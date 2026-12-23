@@ -427,8 +427,6 @@
   .desk .px-ask em{flex:1 0 100%;font-size:12px;color:var(--wv-soft)}
   .desk .px-ask button{flex:1;min-height:40px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:#101116;color:inherit}
   .desk .px-ask button:last-child{flex:0 0 40px}
-  /* The room mic would sit on the dock: on the phone Studio the dock's own mic does its job. */
-  .desk:has([data-room="studio"][data-phone] .px-dock) .vdock__mic{display:none}
   .desk [data-room="studio"][data-phone] .st-said{bottom:calc(var(--ph-bot) + 132px)}
 }
 
@@ -842,9 +840,9 @@
   .desk .px-body .st-sch h4{margin:0 0 8px;font-size:16px;color:var(--st-gold)}
   .desk .st-pr-back{display:block;width:100%;min-height:52px;padding:0 16px;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:none;color:var(--st-gold);font-size:16px;text-align:left}
   .desk .st-pr-shade{--tally:#e8706f;--st-gold:#e3c98d}
+  /* The comment box has its own mic, so the top bar's stays away here. */
+  .desk:has(.st-pr) .ph-mic{display:none}
   /* What just happened is said over the top of the picture, clear of the scrub bar and the comment box. */
   .desk [data-room="studio"]:has(.st-pr) .st-said{top:calc(var(--ph-top) + 70px);bottom:auto;width:calc(100% - 24px);max-width:none;justify-content:space-between;font-size:15px}
   .desk [data-room="studio"]:has(.st-pr) .st-said button{min-width:44px;min-height:44px}
-  /* The comment box has its own mic, so the room's stays away here too. */
-  .desk:has(.st-pr) .vdock__mic{display:none}
 }

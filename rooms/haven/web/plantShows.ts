@@ -29,7 +29,8 @@ export interface Tools {
 export type SkyKey = [cue: string, sky: Partial<Sky>, after?: number, long?: number];
 /** A coloured light on the set: where, how bright, and how much it flickers. */
 export type LampKey = [cue: string, color: number, power: number, x: number, y: number, z: number, after?: number, flicker?: number];
-export interface Show { sky: SkyKey[]; lamp: LampKey[]; push: Key[]; flash: ((t: number) => number)[] }
+/** `land` is the country every sky of the tale has along its foot, unless one says otherwise. */
+export interface Show { land: Partial<Sky>; sky: SkyKey[]; lamp: LampKey[]; push: Key[]; flash: ((t: number) => number)[] }
 
 /** Up at `a`, down at `b`. */
 const win = (s: number, a: number, b: number, up = 0.3, out = 0.5) => smooth((s - a) / up) * (1 - smooth((s - b) / out));
@@ -38,7 +39,7 @@ const COIN = new THREE.CylinderGeometry(0.0135, 0.0135, 0.0032, 18);
 
 export function createShow(id: StageId, t: Tools): Show {
   const { P, C, on, air, once, hit, D, mid, r1, rim, gold } = t;
-  const show: Show = { sky: [["start", DARK]], lamp: [], push: [], flash: [] };
+  const show: Show = { land: {}, sky: [["start", DARK]], lamp: [], push: [], flash: [] };
   const spot = (a: number, r = mid, y = D) => V(Math.sin(a) * r, y, Math.cos(a) * r);
   const burst = (cue: string, after: number, o: Partial<SparkOptions>) => once(cue, after, (o.over ?? 0.1) + (o.life ?? 1.5) * 1.4, sparkle({ n: 160, speed: 0.9, gravity: 0.9, drag: 1.2, life: 1.6, size: 0.03, colors: GOLDS, floor: D, ...o }));
   const wave = (cue: string, after: number, color: number, k = 1) => { once(cue, after, 1.6, shock(color, D + 0.004)); if (k) hit(cue, after, k); };
@@ -53,15 +54,35 @@ export function createShow(id: StageId, t: Tools): Show {
   };
   const royal = (cue: string) => { wave(cue, 0.2, 0xffd87a, 0.35); air(cue, "end", sparkle({ n: 70, at: V(0, D + 0.4, 0), box: [1, 0.8, 0.8], dir: [0, 1, 0], spread: 0.6, speed: 0.05, life: 3, loop: true, size: 0.024, colors: GOLDS, shape: "star" }, (s) => win(s, 0, 8, 1, 2))); };
 
+  /** Something heavy out of a clear sky: it lands beside the noble, and is dragged off `long` seconds later. */
+  const drop = (cue: string, after: number, long: number, a: number, k: number, tilt: number, toy: Toy) => {
+    const at = spot(a), g = new THREE.Group();
+    g.add(toy.g); g.position.copy(at); toy.g.scale.setScalar(k);
+    once(cue, after, long, { g, step: (s) => {
+      const u = clamp(s / 0.45, 0, 1), b = s - 0.45, out = smooth((s - long + 0.9) / 0.9);
+      toy.g.position.set(0, 1.35 * (1 - u * u) + (b > 0 ? 0.05 * Math.abs(Math.sin(b * 11)) * Math.exp(-b * 6) : 0) - 0.3 * out, 0);
+      toy.g.rotation.set(0, -0.3 * a + (1 - u) * 0.8, tilt * u + (b > 0 ? 0.16 * Math.sin(b * 13) * Math.exp(-b * 5) : 0)); toy.g.scale.setScalar(k * (1 - out) + 0.001);
+    } }, D);
+    wave(cue, after + 0.45, 0xffe0b0, 0.9);
+    once(cue, after + 0.45, 3, sparkle({ n: 34, at, box: [0.12, 0, 0.1], dir: [0, 0.5, 0], spread: 1, speed: 0.34, drag: 2, life: 1.5, over: 0.03, size: 0.12, swell: 1.5, colors: [0xb8a890, 0x756a5c, 0x2c2926], opacity: 0.5, shape: "smoke" }));
+    burst(cue, after + 0.45, { n: 46, at, dir: [0, 1, 0], spread: 0.8, speed: 0.9, gravity: 2, life: 0.9, size: 0.014, colors: [0xfff0d0, 0xc8a070, 0x6a5038] });
+  };
+  /** People of the court along the ring's front edge; `act(o, s, i)` is what they do. */
+  const folk = (from: string, till: string, places: number[], k: number, act: (o: THREE.Group, s: number, i: number) => void, hats: ("hood" | "coronet" | "helm")[] = ["hood", "coronet"]) =>
+    places.forEach((a, i) => on(from, till, { a, r: r1 - 0.035 - 0.02 * (i % 2), k, turn: a * 0.5 + Math.PI * (Math.abs(a) < 1.6 ? 0.82 : 1) * (a < 0 ? -1 : 1) }, { g: P.figure([0x7a3b6e, 0x3b5f7a, 0x8a6a2c, 0x4a7a4a, 0x8a3a3a, 0x5a4a8a][i % 6]!, hats[i % hats.length]!) }, (o, s) => act(o, s, i)));
+
   if (id === "pothos") {
     // Loved to death: more cans, a flood, a boat, a storm. Then the gale at the gate, and hair to the floor.
+    show.land = { land: 0.42, town: 0.9 };
     show.sky.push(
-      ["start", { top: 0x070a24, low: 0x1c2c5a, stars: 0.9, cloud: 0.35, tone: 0x56689a }, 0, 1.5], ["pour", { top: 0x0a1c40, low: 0x0c4478, cloud: 0.4, tone: 0x5a8ab0, water: 0.45 }], ["love", { top: 0x0a3c6a, low: 0x06507c, water: 1.15 }],
-      ["cart", { top: 0x1e1648, low: 0x9a4a34, cloud: 0.5, tone: 0xffb890, disc: 0.9, rays: 0.5, x: -0.62, y: -0.12, r: 0.13, sun: 0xffb070 }], ["gate", { top: 0x4a78a8, low: 0xb08a68, cloud: 0.55, tone: 0xffe6d0, disc: 0.7, rays: 0.4, x: 0.5, y: 0.42, r: 0.09 }],
-      ["sunny", { top: 0xa84a10, low: 0xff9030, disc: 1.6, rays: 1.6, x: 0.52, y: 0.4, r: 0.2, sun: 0xffc860, heat: 0.35 }], ["wind", { top: 0x2c3850, low: 0x5a687e, cloud: 1.2, tone: 0xb4c0d0, gale: 0.3 }, 0, 1.2],
+      ["start", { top: 0x070a24, low: 0x1c2c5a, stars: 0.9, cloud: 0.35, tone: 0x56689a, land: 0.5, wood: 1, town: 0 }, 0, 1.5], ["pour", { top: 0x0a1c40, low: 0x0c4478, cloud: 0.4, tone: 0x5a8ab0, water: 0.45, land: 0.5, wood: 1, town: 0 }], ["love", { top: 0x0a3c6a, low: 0x06507c, water: 1.15, land: 0.5, wood: 1, town: 0 }],
+      ["cart", { top: 0x1e1648, low: 0x9a4a34, cloud: 0.5, tone: 0xffb890, disc: 0.9, rays: 0.5, x: -0.62, y: -0.12, r: 0.13, sun: 0xffb070, land: 0.3, town: 0, wood: 0.25 }], ["gate", { top: 0x4a78a8, low: 0xb08a68, cloud: 0.55, tone: 0xffe6d0, disc: 0.7, rays: 0.4, x: 0.5, y: 0.42, r: 0.09, land: 0.4, town: 0.3, wood: 0.5 }],
+      ["sunny", { top: 0xa84a10, low: 0xff9030, disc: 1.6, rays: 1.6, x: 0.52, y: 0.4, r: 0.2, sun: 0xffc860, heat: 0.35, land: 0.3, town: 0 }], ["wind", { top: 0x2c3850, low: 0x5a687e, cloud: 1.2, tone: 0xb4c0d0, gale: 0.3, land: 0.4, town: 0, wood: 0.8 }, 0, 1.2],
       ["palace", { top: 0x0a0a34, low: 0x2c1a58, stars: 1, aurora: 0.7, glow: 0x8a6fff }], ["moon", { top: 0x0a0a34, low: 0x35206a, stars: 1, aurora: 0.35, glow: 0x8a6fff, disc: 1.1, rays: 0.35, x: 0.52, y: 0.42, r: 0.2, sun: 0xdcd0ff }], ["dukes", { top: 0x100a3a, low: 0x4a2470, stars: 1, aurora: 1.1, glow: 0xb06aff, disc: 1.1, rays: 0.5, x: 0.52, y: 0.42, r: 0.2, sun: 0xdcd0ff }],
     );
     show.lamp.push(["pour", 0x4fb4ff, 1.2, 0, 0.5, 0.6], ["love", 0x3fa8ff, 2.6, 0, 0.2, 0.7], ["cart", 0xffa868, 0.8, -0.6, 0.3, 0.6], ["sunny", 0xffa030, 3.2, 0.6, 0.6, 0.5], ["wind", 0xa8c0e0, 0.8, 0.4, 0.5, 0.6], ["moon", 0xb8a4ff, 2, 0.6, 0.6, 0.5]);
+    // Those who love her: they come in through the snow and can't do enough.
+    folk("start", "more", [-1.0, -0.62, 0.5, 0.9], 1.55, (o, s, i) => { const u = smooth((s - 2 - i * 0.4) / 1.2); o.position.set(0, 0.022 * Math.abs(Math.sin(s * 4.6 + i)) * u, -0.03 * u); o.rotation.x = 0.16 * u * Math.sin(s * 2.3 + i); });
     show.push.push(["love", 0.5], ["cart", 0], ["hair", 0.4], ["dukes", 0]);
     const love = C("love") - C("more"), sunk = C("cart") - C("more");
     air("more", "step", flood(rim, D, (s) => smooth((s - 1) / (love + 5)) * (1 - smooth((s - sunk - 0.6) / 3))));
@@ -89,6 +110,7 @@ export function createShow(id: StageId, t: Tools): Show {
     air("dukes", "end", fireworks(4, [0xff6ab0, 0xb48aff, 0xffd26a]), 0, 2.5);
   } else if (id === "philodendron") {
     // Lightning takes the kings one by one while he finishes his tea; the books take wing; and a love-lit sky to climb.
+    show.land = { land: 0.46, town: 1 };
     const DUSK: Partial<Sky> = { top: 0x2a1248, low: 0xb04a70, cloud: 0.55, tone: 0xffb0c8, disc: 1, rays: 0.8, x: 0.45, y: 0.3, r: 0.2, sun: 0xffa8c0 };
     show.sky.push(
       ["start", { top: 0x1a2c5c, low: 0xb07048, cloud: 0.5, tone: 0xffdcb0, disc: 0.7, rays: 0.5, x: -0.4, y: 0.0, r: 0.1 }, 0, 1.5], ["kings", { top: 0x080a18, low: 0x2a2c40, cloud: 1.25, tone: 0x6a7090, gale: 0.16 }, -1, 1.4], ["breakfast", { top: 0x3a64a0, low: 0xe0a060, cloud: 0.4, tone: 0xfff0d8, disc: 1, rays: 1, x: 0, y: 0.75, r: 0.09 }, 0, 0.8],
@@ -97,6 +119,9 @@ export function createShow(id: StageId, t: Tools): Show {
     );
     show.lamp.push(["kings", 0x7a90ff, 0.6, 0, 0.8, 0.5], ["breakfast", 0xffd8a0, 1.8, 0, 0.7, 0.6], ["squire", 0x5a6ab0, 0.4, -0.5, 0.4, 0.5], ["read", 0xffb860, 1.6, 0.5, 0, 0.6], ["called", 0xc8ffe8, 1.5, 0, 0.8, 0.5], ["lady", 0xff9ac0, 2.4, 0.5, 0.6, 0.6]);
     show.push.push(["withered", 0.35], ["squire", 0], ["lady", 0.4], ["climb", 0]);
+    // Things happen all round him, and never to him.
+    const clear = C("kings") - C("start") + 0.4;
+    drop("start", 2.7, clear - 2.7, -0.8, 1.5, 0.12, P.boulder()); drop("start", 4.9, clear - 4.9, 0.62, 1.35, -0.1, P.anvil()); drop("start", 7.0, clear - 7.0, -0.15, 0.95, 0.2, P.sofa());
     const w = C("withered") - C("kings"), q = C("queens") - C("kings"), top = D + 0.24;
     storm("kings", [{ t: w, to: spot(1, mid, top) }, { t: q, to: spot(-1, mid, top) }, { t: w + 0.8, to: spot(1.75, mid, top) }], 9);
     on("read", "called", { a: 0 }, P.flock(11, rim + 0.2), (o) => { o.position.set(0, -D - 0.12, -mid); });
@@ -117,9 +142,10 @@ export function createShow(id: StageId, t: Tools): Show {
     air("knows", "end", sparkle({ n: 90, at: her, dir: [0, 1, 0], spread: 0.5, speed: 0.4, drag: 0.8, life: 2.2, loop: true, size: 0.028, colors: [0xffffff, 0xff8ab8, 0xff3a7a] }));
   } else if (id === "fig") {
     // The guard goes down like dominoes; the Long Dark has eyes; and the leaf gets the sunrise it thinks it deserves.
+    show.land = { land: 0.4, town: 0.8 };
     show.sky.push(
-      ["start", { top: 0x34200e, low: 0x9a5a24, rays: 0.9, disc: 0.3, x: -0.5, y: 0.95, r: 0.05, sun: 0xffd9a0 }, 0, 1.5], ["prince", { top: 0x3c1650, low: 0xb07030, rays: 1.2, disc: 0.4, x: 0, y: 1, r: 0.05, sun: 0xffd070, stars: 0.4 }], ["sent", { top: 0x0a1030, low: 0x5a2c40, cloud: 0.8, tone: 0x5a5a80, disc: 0.7, x: 0.4, y: -0.3, r: 0.12, sun: 0xff7a50, gale: 0.05 }],
-      ["dark", { top: 0x02020a, low: 0x0a0c26, cloud: 1.1, tone: 0x20244a, gale: 0.12 }], ["surgeons", { top: 0x0a0208, low: 0x3c0c14, cloud: 0.9, tone: 0x5a1c28, gale: 0.05 }], ["home", { top: 0x24386e, low: 0xc06a44, cloud: 0.5, tone: 0xffd0b0, disc: 0.9, rays: 0.6, x: 0, y: -0.12, r: 0.17, sun: 0xffb070 }], ["sprout", { top: 0x4a8a50, low: 0xe0b040, cloud: 0.35, tone: 0xffffe0, disc: 0.8, rays: 1.5, x: 0, y: 0.72, r: 0.13, sun: 0xf0e080 }],
+      ["start", { top: 0x34200e, low: 0x9a5a24, rays: 0.9, disc: 0.3, x: -0.5, y: 0.95, r: 0.05, sun: 0xffd9a0, land: 0.2, town: 1 }, 0, 1.5], ["prince", { top: 0x3c1650, low: 0xb07030, rays: 1.2, disc: 0.4, x: 0, y: 1, r: 0.05, sun: 0xffd070, stars: 0.4, land: 0.2, town: 1 }], ["sent", { top: 0x0a1030, low: 0x5a2c40, cloud: 0.8, tone: 0x5a5a80, disc: 0.7, x: 0.4, y: -0.3, r: 0.12, sun: 0xff7a50, gale: 0.05, land: 0.45, peak: 0.9, town: 0 }],
+      ["dark", { top: 0x02020a, low: 0x0a0c26, cloud: 1.1, tone: 0x20244a, gale: 0.12, land: 0.75, wood: 1, town: 0, peak: 0.4 }], ["surgeons", { top: 0x0a0208, low: 0x3c0c14, cloud: 0.9, tone: 0x5a1c28, gale: 0.05, land: 0.75, wood: 1, town: 0, peak: 0.4 }], ["home", { top: 0x24386e, low: 0xc06a44, cloud: 0.5, tone: 0xffd0b0, disc: 0.9, rays: 0.6, x: 0, y: -0.12, r: 0.17, sun: 0xffb070 }], ["sprout", { top: 0x4a8a50, low: 0xe0b040, cloud: 0.35, tone: 0xffffe0, disc: 0.8, rays: 1.5, x: 0, y: 0.72, r: 0.13, sun: 0xf0e080 }],
     );
     show.lamp.push(["start", 0xffc070, 1, -0.5, 0.9, 0.5], ["sent", 0x6a70b0, 0.4, 0.4, 0.4, 0.5], ["lamp", 0xffc060, 2.4, -0.35, -0.05, 0.5, 0, 0.6], ["surgeons", 0xff5a50, 1.4, 0.3, 0.5, 0.6], ["home", 0xffb070, 1.6, 0, 0.2, 0.7], ["sprout", 0xe8ff80, 4, 0, 1.1, 0.4]);
     show.push.push(["leaves", 0.4], ["home", 0], ["sprout", 0.35, 1], ["chair", 0]);
@@ -130,6 +156,8 @@ export function createShow(id: StageId, t: Tools): Show {
       o.rotation.set(0, 0, -1.5 * f + 0.12 * Math.sin(u * Math.PI)); o.position.y = 0.012 * f + (u ? 0 : 0.004 * Math.abs(Math.sin(s * 1.7 + i)));
     }));
     for (const x of [0.9, 1.8, 2.9, 3.4]) hit("prince", x, 0.22);
+    // "Nothing," and every spear comes down; "shall pass," and down they come again.
+    for (const x of [-5.1, -1.7]) wave("prince", x, 0xffc070, 0.55);
     const night = C("home") - C("dark");
     air("dark", "home", eyes(10, 0.66, (s) => Math.max(0, Math.sin(s * 0.62 - 0.8)) ** 3 * (s < night - 2 ? 1 : 0)));
     air("dark", "home", sparkle({ n: 46, at: V(0, D + 0.4, 0), box: [1.1, 1, 0.9], dir: [0, 1, 0], spread: 1, speed: 0.05, swirl: 0.75, life: 4, loop: true, size: 0.34, swell: 0.5, colors: [0x0c0c22, 0x080816, 0x030308], opacity: 0.4, shape: "smoke" }, (s) => win(s, 0.5, night - 1, 3, 1)));
@@ -145,10 +173,11 @@ export function createShow(id: StageId, t: Tools): Show {
     [-0.35, -0.62, 0.32].forEach((a, i) => on("chair", "end", { a, r: r1 - 0.04, k: 1.6, turn: a + Math.PI }, { g: P.figure([0x7a3b6e, 0x3b5f7a, 0x4a7a4a][i]!, "hood") }, (o, s) => { const n = smooth((s - 2 - i * 0.8) / 1.6); o.rotation.set(0.3 * n, 0, (i === 2 ? 1.45 : 0.12) * smooth((s - 3) / 0.8) * (i === 2 ? 1 : Math.sin(s * 1.3 + i))); }));
   } else if (id === "snake") {
     // Dragon fire, a green plague, a sneeze that clears the court, and a geyser of gold.
+    show.land = { land: 0.62, peak: 1 };
     const EMBER: Partial<Sky> = { top: 0x100404, low: 0x3a0e04, heat: 0.75, cloud: 0.5, tone: 0x5a2412 };
     show.sky.push(
       ["start", EMBER, 0, 1.5], ["sofa", { ...EMBER, heat: 1.05 }], ["mirror", { ...EMBER, low: 0x2a1408, heat: 0.6 }], ["curse", { top: 0x060e08, low: 0x24441c, cloud: 1.2, tone: 0x7a9a58, aurora: 0.55, glow: 0x9adf5a, gale: 0.04 }], ["brave", { top: 0x1a2034, low: 0x7a5428, cloud: 0.6, tone: 0xe0c090, disc: 0.5, rays: 0.6, x: -0.5, y: 0.7, r: 0.06 }],
-      ["prince", { top: 0x34145a, low: 0xb06a30, rays: 1.5, disc: 0.6, x: 0.1, y: 1.0, r: 0.06, sun: 0xffd070, stars: 0.5 }], ["shelf", { top: 0x060a26, low: 0x1c2450, stars: 1.1, disc: 0.8, x: -0.55, y: 0.6, r: 0.09, sun: 0xd8e4ff }], ["cave", { top: 0x140c04, low: 0x6a4408, heat: 0.45, rays: 1, x: 0.45, y: -0.25, sun: 0xffc040 }], ["push", { ...EMBER, heat: 0.9 }], ["bigger", { top: 0x2a0c04, low: 0x9a3c08, heat: 1.2, rays: 1.5, disc: 0.4, x: -0.5, y: 0.2, r: 0.05, sun: 0xffc060 }],
+      ["prince", { top: 0x34145a, low: 0xb06a30, rays: 1.5, disc: 0.6, x: 0.1, y: 1.0, r: 0.06, sun: 0xffd070, stars: 0.5, land: 0.5, peak: 0.3, town: 0.9 }], ["shelf", { top: 0x060a26, low: 0x1c2450, stars: 1.1, disc: 0.8, x: -0.55, y: 0.6, r: 0.09, sun: 0xd8e4ff, land: 0.45, peak: 0, town: 1 }], ["cave", { top: 0x140c04, low: 0x6a4408, heat: 0.45, rays: 1, x: 0.45, y: -0.25, sun: 0xffc040 }], ["push", { ...EMBER, heat: 0.9 }], ["bigger", { top: 0x2a0c04, low: 0x9a3c08, heat: 1.2, rays: 1.5, disc: 0.4, x: -0.5, y: 0.2, r: 0.05, sun: 0xffc060 }],
     );
     show.lamp.push(["start", 0xff6a20, 1.4, 0, -0.1, 0.7, 0, 0.35], ["sofa", 0xff7a20, 3.6, -0.3, 0.3, 0.5, 1.6, 0.6], ["mirror", 0xff8a40, 1, 0.5, 0.2, 0.6, 0, 0.5], ["curse", 0x8aff50, 1.7, 0, 0, 0.7, 0, 0.2], ["brave", 0xffd090, 1, -0.5, 0.5, 0.5], ["prince", 0xff9a40, 1.6, 0.3, 0.5, 0.6], ["shelf", 0x8aa0ff, 0.9, -0.5, 0.5, 0.5], ["cave", 0xffc040, 2.8, 0.4, 0.1, 0.6, 0, 0.25], ["bigger", 0xff8a30, 4, -0.2, 0.5, 0.6, 0, 0.5]);
     show.push.push(["sofa", 0.35], ["mirror", 0], ["prince", 0.45, 3], ["shelf", 0], ["push", 0.5], ["bigger", 0]);
@@ -176,10 +205,11 @@ export function createShow(id: StageId, t: Tools): Show {
     air("bigger", "end", sparkle({ n: 140, at: spot(-0.9, 0.46, D + 0.2), box: [0.2, 0, 0.2], dir: [0, 1, 0], spread: 0.15, speed: 0.6, life: 1.6, loop: true, size: 0.022, colors: GOLDS, shape: "star" }));
   } else if (id === "zz") {
     // A geyser from the well, a flame she does not notice, a dazzling polish, and crowns coming down like rain.
+    show.land = { land: 0.42, town: 0.7 };
     const JEWEL: Partial<Sky> = { top: 0x03302c, low: 0x0c8468, water: 0.8 };
     show.sky.push(
-      ["start", JEWEL, 0, 1.5], ["beside", { top: 0x0a0612, low: 0x3a1408, heat: 0.45, cloud: 0.5, tone: 0x4a2430 }], ["teeth", { top: 0x140406, low: 0x5a1c08, heat: 1, cloud: 0.5, tone: 0x6a3018 }, 0, 1], ["polish", { top: 0x0a5a44, low: 0x4ac896, rays: 1.8, disc: 0.9, x: 0.42, y: 0.1, r: 0.07, sun: 0xe0fff0 }, 1, 1], ["prince", { top: 0x34145a, low: 0xb06a30, rays: 1.4, disc: 0.5, x: 0, y: 0.85, r: 0.05, sun: 0xffd070, stars: 0.5 }],
-      ["study", { top: 0x050c2c, low: 0x1c4c9a, stars: 1, aurora: 0.6, glow: 0x5aa0ff }], ["now", { top: 0x18241c, low: 0x8a6424, cloud: 0.4, tone: 0xe8d8a0, rays: 0.8, disc: 0.4, x: 0.3, y: 0.7, r: 0.05 }], ["fell", { top: 0x0a0a16, low: 0x3a2430, cloud: 1.25, tone: 0x7a6a86, gale: 0.18 }, 0, 1], ["stem", { top: 0x04281e, low: 0x149a62, stars: 1, aurora: 1.3, glow: 0x4fffa0, rays: 1.1, x: 0, y: 0.35, sun: 0xc8ffd8 }],
+      ["start", { ...JEWEL, land: 0.7, peak: 1, town: 0 }, 0, 1.5], ["beside", { top: 0x0a0612, low: 0x3a1408, heat: 0.45, cloud: 0.5, tone: 0x4a2430 }], ["teeth", { top: 0x140406, low: 0x5a1c08, heat: 1, cloud: 0.5, tone: 0x6a3018 }, 0, 1], ["polish", { top: 0x0a5a44, low: 0x4ac896, rays: 1.8, disc: 0.9, x: 0.42, y: 0.1, r: 0.07, sun: 0xe0fff0 }, 1, 1], ["prince", { top: 0x34145a, low: 0xb06a30, rays: 1.4, disc: 0.5, x: 0, y: 0.85, r: 0.05, sun: 0xffd070, stars: 0.5, town: 1 }],
+      ["study", { top: 0x050c2c, low: 0x1c4c9a, stars: 1, aurora: 0.6, glow: 0x5aa0ff, land: 0.35, town: 1 }], ["now", { top: 0x18241c, low: 0x8a6424, cloud: 0.4, tone: 0xe8d8a0, rays: 0.8, disc: 0.4, x: 0.3, y: 0.7, r: 0.05 }], ["fell", { top: 0x0a0a16, low: 0x3a2430, cloud: 1.25, tone: 0x7a6a86, gale: 0.18 }, 0, 1], ["stem", { top: 0x04281e, low: 0x149a62, stars: 1, aurora: 1.3, glow: 0x4fffa0, rays: 1.1, x: 0, y: 0.35, sun: 0xc8ffd8, land: 0.45, wood: 1, town: 0 }],
     );
     show.lamp.push(["start", 0x30ffc0, 2, -0.4, 0, 0.6], ["beside", 0xff7a40, 0.8, 0.5, 0, 0.6, 0, 0.3], ["teeth", 0xff7a20, 3.2, 0.3, 0.3, 0.6, 0.4, 0.6], ["polish", 0xd8ffe8, 4.2, 0.4, 0.1, 0.7, 1.6], ["prince", 0xffc070, 1.6, 0, 0.6, 0.6], ["study", 0x60a0ff, 1.8, -0.5, 0, 0.6], ["now", 0xffd090, 1.2, 0.4, 0.4, 0.6], ["fell", 0x9a90c0, 0.7, 0, 0.7, 0.5], ["stem", 0x50ffa0, 3.6, 0, 0.6, 0.6]);
     show.push.push(["teeth", 0.4], ["prince", 0], ["stem", 0.45], ["end", 0]);
@@ -203,13 +233,17 @@ export function createShow(id: StageId, t: Tools): Show {
     air("stem", "end", fireworks(4, [0x6affa0, 0xffe08a, 0x9affff], 0.7), 0, 2);
   } else if (id === "strelitzia") {
     // He holds up the sunset; the Empire arrives with cannon and carpet; and a balloon takes him over the hills.
+    show.land = { land: 0.75, peak: 1 };
     const ALPS: Partial<Sky> = { top: 0x24508e, low: 0xa8b8cc, cloud: 0.6, tone: 0xffffff, disc: 0.7, rays: 0.5, x: 0.35, y: 0.85, r: 0.08 };
     show.sky.push(
       ["start", ALPS, 0, 1.5], ["sunset", { top: 0x4a1c66, low: 0xff6a1c, cloud: 0.85, tone: 0xffa070, disc: 1.7, rays: 1.2, x: 0.05, y: 0.32, r: 0.27, sun: 0xffa040 }, 0, 5], ["queen", { top: 0x2c1658, low: 0xd0405a, cloud: 0.8, tone: 0xff90a0, disc: 1.4, rays: 0.7, x: 0.05, y: -0.34, r: 0.27, sun: 0xff7a50, stars: 0.4 }, 0, 9], ["trumpets", { top: 0x4a0c34, low: 0xd08a28, rays: 2, disc: 0.6, x: 0, y: 1.05, r: 0.06, sun: 0xffd070 }, 0, 1.4],
-      ["books", { top: 0x140c34, low: 0x4a2c40, stars: 0.7, cloud: 0.6, tone: 0x5a4a70 }], ["bow", { top: 0x2c1048, low: 0xa06428, rays: 1.1, disc: 0.4, x: 0, y: 1.0, r: 0.05, sun: 0xffd070, stars: 0.6 }], ["glass", { top: 0x0a1424, low: 0x2a4454, cloud: 0.6, tone: 0x8098a8 }], ["fade", { top: 0x04060f, low: 0x2a1c10, cloud: 1.1, tone: 0x3a3440, gale: 0.1 }, 0, 4], ["lifted", { top: 0x2c6ab4, low: 0xf0b078, cloud: 1, tone: 0xffffff, disc: 0.9, rays: 0.6, x: -0.4, y: 0.6, r: 0.1, gale: 0.16 }], ["chamber", { top: 0x1c0c24, low: 0x8a401c, rays: 0.4, x: -0.4, y: -0.1, sun: 0xffc080 }], ["newleaf", { top: 0x1c4a30, low: 0xc8a040, rays: 1.8, disc: 0.6, x: 0, y: 0.75, r: 0.06, sun: 0xe8ffa0 }, 0, 1.4],
+      ["books", { top: 0x140c34, low: 0x4a2c40, stars: 0.7, cloud: 0.6, tone: 0x5a4a70 }], ["bow", { top: 0x2c1048, low: 0xa06428, rays: 1.1, disc: 0.4, x: 0, y: 1.0, r: 0.05, sun: 0xffd070, stars: 0.6 }], ["glass", { top: 0x0a1424, low: 0x2a4454, cloud: 0.6, tone: 0x8098a8, town: 0.6, peak: 0.3, land: 0.4 }], ["fade", { top: 0x04060f, low: 0x2a1c10, cloud: 1.1, tone: 0x3a3440, gale: 0.1, town: 0.6, peak: 0.3, land: 0.4 }, 0, 4], ["lifted", { top: 0x2c6ab4, low: 0xf0b078, cloud: 1, tone: 0xffffff, disc: 0.9, rays: 0.6, x: -0.4, y: 0.6, r: 0.1, gale: 0.16 }], ["chamber", { top: 0x1c0c24, low: 0x8a401c, rays: 0.4, x: -0.4, y: -0.1, sun: 0xffc080, town: 0.8, peak: 0, land: 0.35 }], ["newleaf", { top: 0x1c4a30, low: 0xc8a040, rays: 1.8, disc: 0.6, x: 0, y: 0.75, r: 0.06, sun: 0xe8ffa0, town: 0.4, peak: 0.2, wood: 0.6, land: 0.4 }, 0, 1.4],
     );
     show.lamp.push(["start", 0xe8f0ff, 0.8, 0.5, 1.2, 0.6], ["sunset", 0xff8a30, 4, 0.1, 0.7, 0.6, 2], ["queen", 0xff6a60, 2, 0.2, 0.3, 0.7], ["trumpets", 0xffc860, 3, 0, 1.2, 0.7], ["books", 0x8a80c0, 0.6, -0.4, 0.4, 0.6], ["bow", 0xffc870, 1.8, 0, 0.9, 0.7], ["glass", 0x90b8d0, 0.6, 0, 0.8, 0.6], ["lifted", 0xffd8a8, 2.2, 0.4, 0.9, 0.7], ["chamber", 0xffa850, 2.4, -0.4, 0.2, 0.7, 0, 0.3], ["newleaf", 0xe0ff80, 4, 0, 1.1, 0.5]);
     show.push.push(["sunset", 0.35], ["trumpets", 0], ["bow", 0.3], ["glass", 0], ["newleaf", 0.35]);
+    // His court: all the way down at his bow, and up on their toes for the sunset.
+    const dusk = C("sunset") - C("start");
+    folk("start", "trumpets", [-1.25, -0.85, -0.45, 0.35, 0.72, 1.2], 1.9, (o, s, i) => { const b = smooth((s - 11 - i * 0.14) / 0.7) * (1 - smooth((s - 14.5 - i * 0.1) / 0.8)), up = smooth((s - dusk - 2 - i * 0.2) / 1.5); o.rotation.x = 1.05 * b - 0.3 * up; o.position.y = 0.016 * up * Math.abs(Math.sin(s * 3.1 + i * 1.7)); });
     on("sunset", "trumpets", { a: 0 }, P.flock(13, 0, "birds"), (o) => { o.position.set(0, -D + 0.25, -mid); });
     air("start", "trumpets", sparkle({ n: 24, at: V(0, D + 0.25, -0.5), box: [2.2, 0.2, 0.2], dir: [1, 0, 0], spread: 0.1, speed: 0.06, life: 7, loop: true, size: 0.4, colors: [0xffffff, 0xf0e0e8, 0xd0b0c0], opacity: 0.12, shape: "smoke" }));
     for (const s of [-1, 1]) { paper("trumpets", 0.3, s * 0.62, [-s * 0.32, 1, 0.1], D + 0.1, 240); paper("trumpets", 1.9, s * 0.62, [-s * 0.25, 1, 0.2], D + 0.1, 200); }
@@ -226,13 +260,17 @@ export function createShow(id: StageId, t: Tools): Show {
     burst("newleaf", 0.4, { n: 260, at: V(0, 0.95, 0), speed: 1.1, gravity: 0.2, life: 2.2, colors: [0xffffff, 0xe8ff90, 0x9adf3a], shape: "star" });
   } else if (id === "monstera") {
     // Giants that shake the floor, an arrow that is a swarm, and one small cloud with nobody else to rain on.
+    show.land = { land: 0.55, wood: 1 };
     const WOOD: Partial<Sky> = { top: 0x0a3a28, low: 0x4a8a3c, cloud: 0.5, tone: 0xc8f0b0, rays: 1.2, disc: 0.4, x: 0.3, y: 0.95, r: 0.06, sun: 0xe8ffb0 };
     show.sky.push(
-      ["start", { top: 0x0a1c30, low: 0x3c5a4a, cloud: 0.5, tone: 0xa0c0b0, stars: 0.4 }, 0, 1.5], ["giants", WOOD], ["post", { top: 0x050c30, low: 0x1c4c9a, stars: 0.8, rays: 0.6, x: -0.5, y: -0.1, sun: 0x90c0ff }], ["arrow", { top: 0x080c40, low: 0x2a58b0, stars: 1, aurora: 1, glow: 0x5aa8ff }], ["prince", { top: 0x34145a, low: 0xb06a30, rays: 1.4, disc: 0.5, x: 0, y: 1, r: 0.05, sun: 0xffd070, stars: 0.5 }],
-      ["palace", { top: 0x1a3a50, low: 0x5a7a78, cloud: 0.6, tone: 0xd0e8e8 }], ["faded", { top: 0x0a1018, low: 0x3a3428, cloud: 0.9, tone: 0x6a6660 }], ["carried", { top: 0x080c18, low: 0x1c2638, cloud: 1.3, tone: 0x5a6a80, gale: 0.1 }], ["scarf", { top: 0x20101c, low: 0xa05424, rays: 0.6, x: -0.4, y: 0, sun: 0xffc080 }, 0, 1.4], ["giant", { ...WOOD, rays: 2, disc: 0.8, x: 0, y: 0.95 }], ["home", { ...WOOD, top: 0x0a3040, low: 0x7a9a3c, rays: 1.6, stars: 0.6, aurora: 0.5, glow: 0xa8ff7a }],
+      ["start", { top: 0x0a1c30, low: 0x3c5a4a, cloud: 0.5, tone: 0xa0c0b0, stars: 0.4 }, 0, 1.5], ["giants", WOOD], ["post", { top: 0x050c30, low: 0x1c4c9a, stars: 0.8, rays: 0.6, x: -0.5, y: -0.1, sun: 0x90c0ff, land: 0.42, town: 1, wood: 0 }], ["arrow", { top: 0x080c40, low: 0x2a58b0, stars: 1, aurora: 1, glow: 0x5aa8ff, land: 0.42, town: 1, wood: 0 }], ["prince", { top: 0x34145a, low: 0xb06a30, rays: 1.4, disc: 0.5, x: 0, y: 1, r: 0.05, sun: 0xffd070, stars: 0.5, land: 0.45, town: 0.9, wood: 0 }],
+      ["palace", { top: 0x1a3a50, low: 0x5a7a78, cloud: 0.6, tone: 0xd0e8e8 }], ["faded", { top: 0x0a1018, low: 0x3a3428, cloud: 0.9, tone: 0x6a6660 }], ["carried", { top: 0x080c18, low: 0x1c2638, cloud: 1.3, tone: 0x5a6a80, gale: 0.1 }], ["scarf", { top: 0x20101c, low: 0xa05424, rays: 0.6, x: -0.4, y: 0, sun: 0xffc080, land: 0.35, town: 0.8, wood: 0.2 }, 0, 1.4], ["giant", { ...WOOD, rays: 2, disc: 0.8, x: 0, y: 0.95 }], ["home", { ...WOOD, top: 0x0a3040, low: 0x7a9a3c, rays: 1.6, stars: 0.6, aurora: 0.5, glow: 0xa8ff7a }],
     );
     show.lamp.push(["giants", 0xc8ff90, 1.8, 0.3, 0.8, 0.6], ["post", 0x70a8ff, 2, -0.5, 0, 0.6], ["arrow", 0x80b8ff, 2.6, 0, 0.4, 0.7], ["prince", 0xffc070, 1.6, 0, 0.7, 0.6], ["faded", 0x90a0b0, 0.6, 0.4, 0.5, 0.6], ["scarf", 0xffa850, 2.6, -0.4, 0.1, 0.7, 0, 0.3], ["giant", 0xd8ff90, 3.2, 0, 1, 0.5]);
     show.push.push(["arrow", 0.3], ["prince", 0], ["yellow", 0.45], ["giant", 0]);
+    // Measured, and found wanting. He tries it again on tiptoe.
+    on("start", "giants", { a: 0.78, r: mid - 0.02, k: 1, turn: 0 }, P.rule(0.6));
+    folk("start", "giants", [0.42, 1.12, -0.7], 1.6, (o, s, i) => { const u = smooth((s - 8.6 - i * 0.2) / 0.5) * (1 - smooth((s - 11.5) / 0.6)); o.rotation.z = 0.22 * u * Math.sin(s * 7 + i); o.position.y = 0; }, ["helm", "hood"]);
     for (const x of [0.5, 1.2, 1.9]) wave("giants", x, 0xa8e070, 0.8);
     air("giants", "post", sparkle({ n: 60, at: V(0, D + 0.4, 0), box: [1.4, 1, 0.8], dir: [0, 1, 0], spread: 1, speed: 0.05, wander: 0.1, life: 3, loop: true, size: 0.022, colors: [0xf0ffb0, 0xc8ff70, 0x5aa030] }));
     air("arrow", "prince", P.arrows(26, rim + 0.17), 0, 3.6);
@@ -248,9 +286,10 @@ export function createShow(id: StageId, t: Tools): Show {
     paper("home", 0.6, -0.5, [0.4, 1, 0.1]); paper("home", 0.6, 0.5, [-0.4, 1, 0.1]);
   } else if (id === "palm") {
     // Written in the stars over a river; a ball; a crash; and at the end the doors, the snow, and a sky of lanterns.
+    show.land = { land: 0.55, peak: 0.85, wood: 0.35 };
     const RIVER: Partial<Sky> = { top: 0x050c36, low: 0x0c4a68, stars: 1.2, aurora: 0.55, glow: 0x5ad8c8, disc: 0.9, rays: 0.3, x: -0.5, y: 0.75, r: 0.1, sun: 0xdce8ff };
     show.sky.push(
-      ["start", RIVER, 0, 1.5], ["came", { top: 0x4a78b0, low: 0xe8b0a0, cloud: 0.6, tone: 0xffffff, disc: 0.7, rays: 0.6, x: 0.45, y: 0.2, r: 0.1, sun: 0xffe0b0 }], ["light", { top: 0x6a3a6a, low: 0xffa850, cloud: 0.4, tone: 0xffe0c0, disc: 1.4, rays: 2, x: 0.45, y: 0.72, r: 0.15, sun: 0xffd890 }], ["sent", { top: 0x2a3450, low: 0x8a6a60, cloud: 0.9, tone: 0xa8a0b0, gale: 0.05 }], ["alone", { top: 0x34145a, low: 0xb06a30, rays: 1.3, disc: 0.5, x: 0, y: 1, r: 0.05, sun: 0xffd070, stars: 0.5 }],
+      ["start", { ...RIVER, land: 0.3, peak: 0.1, wood: 0.9 }, 0, 1.5], ["came", { top: 0x4a78b0, low: 0xe8b0a0, cloud: 0.6, tone: 0xffffff, disc: 0.7, rays: 0.6, x: 0.45, y: 0.2, r: 0.1, sun: 0xffe0b0 }], ["light", { top: 0x6a3a6a, low: 0xffa850, cloud: 0.4, tone: 0xffe0c0, disc: 1.4, rays: 2, x: 0.45, y: 0.72, r: 0.15, sun: 0xffd890 }], ["sent", { top: 0x2a3450, low: 0x8a6a60, cloud: 0.9, tone: 0xa8a0b0, gale: 0.05 }], ["alone", { top: 0x34145a, low: 0xb06a30, rays: 1.3, disc: 0.5, x: 0, y: 1, r: 0.05, sun: 0xffd070, stars: 0.5 }],
       ["bound", { top: 0x20140e, low: 0x7a5228, cloud: 0.7, tone: 0xb09060, heat: 0.15 }, 0, 4], ["doors", { top: 0x5a90d0, low: 0xb8cce4, cloud: 0.5, tone: 0xffffff, disc: 0.9, rays: 1.5, x: 0, y: 0.35, r: 0.2, sun: 0xffffff }, 1.6, 2.4], ["cold", { top: 0x18386a, low: 0x90b4d0, cloud: 0.9, tone: 0xe0f0ff, disc: 1, rays: 0.9, x: 0.3, y: 0.7, r: 0.12, sun: 0xf0f6ff, gale: 0.2 }], ["candle", { top: 0x050826, low: 0x2a2050, stars: 1.3, aurora: 0.9, glow: 0x7a9aff }],
     );
     show.lamp.push(["start", 0x5ac8ff, 1.6, 0, -0.1, 0.8], ["came", 0xffd8c0, 1.4, 0.5, 0.6, 0.6], ["light", 0xffc060, 4, 0.5, 0.9, 0.6], ["sent", 0xa0a8c0, 0.6, 0, 0.6, 0.6], ["alone", 0xffc070, 1.8, 0.2, 0.7, 0.7], ["bound", 0xd09050, 0.9, 0, 0.5, 0.7], ["doors", 0xffffff, 4.4, 0, 0.7, 0.4, 1.6], ["cold", 0xc0d8ff, 2, 0.3, 0.8, 0.6], ["candle", 0xffa040, 2.4, 0, 0.1, 0.8, 0, 0.3]);

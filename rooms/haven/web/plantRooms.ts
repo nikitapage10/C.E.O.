@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { BACK, BENCH, PRINTER, buildOffice, glazing, shell, spool, type RoomKit } from "@ceo/engine/web/home/office.ts";
+import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
+import { fuse } from "@ceo/engine/web/kit3d.ts";
 import type { PetMode } from "../../../apps/world/src/pets/types.ts";
 import { V, clamp, lerp, picture } from "@ceo/engine/web/home/leaves.ts";
 
@@ -27,7 +29,7 @@ export interface Rooms {
   dim(k: number): void;
 }
 
-export function buildRooms(kit: RoomKit, { plaster, boards, now = new Date() }: { plaster: THREE.Texture; boards: THREE.Texture; now?: Date }): Rooms {
+export function buildRooms(kit: RoomKit, { plaster, boards, now = new Date(), windows }: { plaster: THREE.Texture; boards: THREE.Texture; now?: Date; windows?: OfficeWall | null }): Rooms {
   const { add, rod, black } = kit;
   const sh = shell(kit, { plaster, boards, now }), { day, sky, white, wall, floor, flank } = sh, chrome = std({ color: 0xb9bcc2, roughness: 0.25, metalness: 0.9 });
 
@@ -92,8 +94,11 @@ export function buildRooms(kit: RoomKit, { plaster, boards, now = new Date() }: 
   /* ── the office ── */
   const office = new THREE.Group();
   office.position.x = OFFICE_X;
-  buildOffice(kit, sh, office);
+  buildOffice(kit, sh, office, windows ?? {});
   buildPrinter(kit, office);
+  // Nothing in either room moves by itself, so each is drawn in as few pieces as it has materials.
+  fuse(cabinet);
+  fuse(office);
 
   let own: [THREE.MeshBasicMaterial, THREE.Color][] | null = null;
   const lit = () => {

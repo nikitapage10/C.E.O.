@@ -9,6 +9,7 @@ import { useGraphCtx } from "../b2/useGraphCtx.ts";
 import { agentsOf } from "../../data/graph.ts";
 import { roomFaults } from "../../data/rooms.ts";
 import { BOUNDARIES, OWASP_LLM } from "../../data/model.ts";
+import type { UsageSpan } from "../../../../api/_usage/aggregate.ts";
 import { monthVerdict, useTokenomics, usd } from "../../data/tokenomics.ts";
 import { buildTopology, type Topology } from "../../data/topology.ts";
 import { mountNet, type NetRegion } from "./net.js";
@@ -41,7 +42,8 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
   const base = useGraphCtx();
   const agents = useMemo(() => agentsOf({ ...base, sections }), [base, sections]);
   const signedIn = useDeskAuth((s) => s.auth.status === "in");
-  const usage = useTokenomics(30, signedIn);
+  const [span, setSpan] = useState<UsageSpan>("month");
+  const usage = useTokenomics(span, signedIn);
   const showcase = useShowcase((s) => s.on);
   const setShowcase = useShowcase((s) => s.set);
 
@@ -180,7 +182,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
           ) : page === "controls" ? (
             <ControlsDash sections={sections} links={links} now={now} legacy={inner(page)} />
           ) : page === "tokenomics" ? (
-            <TokenomicsDash usage={usage} showcase={showcase} legacy={inner(page)} />
+            <TokenomicsDash usage={usage} span={span} onSpan={setSpan} showcase={showcase} legacy={inner(page)} />
           ) : (
             inner(page)
           )}

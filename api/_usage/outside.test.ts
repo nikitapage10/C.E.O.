@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { roomKeyPass } from "../_site/roomkeys.ts";
 // @ts-expect-error a plain node script, with no types of its own
 import { studioRows, threadRows } from "../../scripts/usage-sync.mjs";
-import { buildReport } from "./aggregate.ts";
+import { buildReport, windowDays } from "./aggregate.ts";
 import { runElevenPull, readEleven, readStats } from "./eleven.ts";
 import { usageFeed } from "./feed.ts";
 import { claudeReport, mergeStudio, mergeThreads, readOutside, readStudioRows, readThreads, studioLines, type ClaudeThread, type StudioDay } from "./outside.ts";
@@ -51,8 +51,13 @@ describe("the Claude threads", () => {
     expect(first.growth).toEqual({});
     const next = mergeThreads(first, [thread({ tokensOut: 50, usd: 7 }), thread({ id: "threadBBBB2", created: "2026-12-20T20:00:00.000Z", usd: 1 }), thread({ id: "threadCCCC3", created: "2026-11-01T00:00:00.000Z", usd: 100 })], NOW + 86_400_000);
     // The old thread only just found adds to the total, not to the day.
-    expect(next.growth).toEqual({ "2026-12-21": { usd: 3, tokens: 130 } });
-    expect(claudeReport(next, ["2026-12-21"])).toMatchObject({ count: 3, usd: 108, from: "2026-11-01T00:00:00.000Z", growth: [{ day: "2026-12-21", usd: 3, tokens: 130 }] });
+    expect(next.growth["2026-12-21"]).toMatchObject({ usd: 3, tokens: 130 });
+    const all = windowDays(NOW + 86_400_000, 60);
+    expect(claudeReport(next, all)).toMatchObject({ count: 3, usd: 108, undated: 0, from: "2026-11-01T00:00:00.000Z", growth: [{ day: "2026-12-21", usd: 3, tokens: 130 }] });
+    // One day: only what that day's reading added, thread by thread.
+    expect(claudeReport(next, ["2026-12-21"])).toMatchObject({ count: 2, usd: 3, written: 50, read: 80, top: [{ id: "threadAAAA1", usd: 2 }, { id: "threadBBBB2", usd: 1 }] });
+    // From Dec 10 the shed thread counts only its dated part, and is said to be short; the one begun since counts whole.
+    expect(claudeReport(next, windowDays(NOW + 86_400_000, 12))).toMatchObject({ count: 2, usd: 3, undated: 2 });
   });
 
   it("never lets a total go back down, and reads only the shape it knows", () => {
@@ -65,7 +70,7 @@ describe("the Claude threads", () => {
 
   it("stays out of the dollars spent", () => {
     const outside = { studioLines: [], studio: null, claude: mergeThreads(null, [thread({ usd: 900 })], NOW), eleven: null };
-    const r = buildReport([], {}, { now: NOW, days: 7, env: {}, outside });
+    const r = buildReport([], {}, { now: NOW, days: 30, env: {}, outside });
     expect(r.month.usd).toBe(0);
     expect(r.claude!.usd).toBe(900);
   });

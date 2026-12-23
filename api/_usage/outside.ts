@@ -53,9 +53,16 @@ export interface ClaudeThread {
   usd: number;
 }
 
+/** What the threads added on one day. `by`: thread by thread (days kept before #1360 have only the sum). */
+export interface GrowthDay {
+  usd: number;
+  tokens: number;
+  by?: Record<string, { usd: number; tokens: number; out: number }>;
+}
+
 export interface OutsideKept {
   studio: { at: number; rows: StudioDay[] } | null;
-  claude: { at: number; since: number; threads: Record<string, ClaudeThread>; growth: Record<string, { usd: number; tokens: number }> } | null;
+  claude: { at: number; since: number; threads: Record<string, ClaudeThread>; growth: Record<string, GrowthDay> } | null;
 }
 
 export interface OutsideRead {
@@ -127,22 +134,24 @@ export function mergeStudio(cur: OutsideKept["studio"], rows: StudioDay[], now: 
  */
 export function mergeThreads(cur: OutsideKept["claude"], sent: ClaudeThread[], now: number): NonNullable<OutsideKept["claude"]> {
   const threads = { ...cur?.threads };
+  const day = new Date(now).toISOString().slice(0, 10);
   let usd = 0;
   let tokens = 0;
+  const by = { ...cur?.growth[day]?.by };
   for (const t of sent) {
     const had = threads[t.id];
     if (had && allTokens(t) < allTokens(had)) continue;
     if (had || (cur && Date.parse(t.created) >= cur.at)) {
-      usd += Math.max(0, t.usd - (had?.usd ?? 0));
-      tokens += allTokens(t) - (had ? allTokens(had) : 0);
+      const more = { usd: Math.max(0, t.usd - (had?.usd ?? 0)), tokens: allTokens(t) - (had ? allTokens(had) : 0), out: Math.max(0, t.tokensOut - (had?.tokensOut ?? 0)) };
+      usd += more.usd;
+      tokens += more.tokens;
+      const was = by[t.id] ?? { usd: 0, tokens: 0, out: 0 };
+      if (more.tokens > 0) by[t.id] = { usd: r6(was.usd + more.usd), tokens: was.tokens + more.tokens, out: was.out + more.out };
     }
     threads[t.id] = t;
   }
   const growth = { ...cur?.growth };
-  if (cur) {
-    const day = new Date(now).toISOString().slice(0, 10);
-    growth[day] = { usd: r6((growth[day]?.usd ?? 0) + usd), tokens: (growth[day]?.tokens ?? 0) + tokens };
-  }
+  if (cur) growth[day] = { usd: r6((growth[day]?.usd ?? 0) + usd), tokens: (growth[day]?.tokens ?? 0) + tokens, by };
   return { at: now, since: cur?.since ?? now, threads, growth };
 }
 
@@ -186,33 +195,53 @@ export interface ClaudeReport {
   since: number;
   /** The first thread's start. */
   from: string;
+  /** The threads that can be put in the window, and what they used in it: written, and everything else (read). */
   count: number;
   usd: number;
-  tokensIn: number;
-  tokensOut: number;
-  cacheRead: number;
-  cacheWrite: number;
+  written: number;
+  read: number;
   top: Pick<ClaudeThread, "id" | "title" | "model" | "created" | "last" | "usd" | "tokensOut">[];
+  /** Threads that ran in the window but began before it, before days could be told apart: their share isn't known. */
+  undated: number;
   /** The window's days with a reading, and what changed since the reading before. */
   growth: { day: string; usd: number; tokens: number }[];
 }
 
+/**
+ * The threads over the window. A thread begun inside it counts whole; an older one counts what its readings added on the
+ * window's days. What an older thread used before the first reading has no day, so it is only said to be missing.
+ */
 export function claudeReport(kept: OutsideKept["claude"], days: readonly string[]): ClaudeReport | null {
   const threads = Object.values(kept?.threads ?? {});
   if (!kept || !threads.length) return null;
-  const sum = (f: (t: ClaudeThread) => number) => threads.reduce((s, t) => s + f(t), 0);
+  const start = days[0] ?? "";
+  const since = new Date(kept.since).toISOString().slice(0, 10);
+  const used = threads.flatMap((t) => {
+    if (t.created.slice(0, 10) >= start) return [{ t, usd: t.usd, out: t.tokensOut, tokens: allTokens(t) }];
+    const u = { t, usd: 0, out: 0, tokens: 0 };
+    for (const day of days) {
+      const g = kept.growth[day]?.by?.[t.id];
+      if (g) {
+        u.usd += g.usd;
+        u.out += g.out;
+        u.tokens += g.tokens;
+      }
+    }
+    return u.tokens > 0 ? [u] : [];
+  });
+  const sum = (f: (u: (typeof used)[number]) => number) => used.reduce((s, u) => s + f(u), 0);
+  const written = sum((u) => u.out);
   return {
     at: kept.at,
     since: kept.since,
     from: threads.reduce((a, t) => (t.created < a ? t.created : a), threads[0]!.created),
-    count: threads.length,
-    usd: r6(sum((t) => t.usd)),
-    tokensIn: sum((t) => t.tokensIn),
-    tokensOut: sum((t) => t.tokensOut),
-    cacheRead: sum((t) => t.cacheRead),
-    cacheWrite: sum((t) => t.cacheWrite),
-    top: [...threads].sort((a, b) => b.usd - a.usd).slice(0, TOP_THREADS).map(({ id, title, model, created, last, usd, tokensOut }) => ({ id, title, model, created, last, usd, tokensOut })),
-    growth: days.flatMap((day) => (kept.growth[day] ? [{ day, ...kept.growth[day] }] : [])),
+    count: used.length,
+    usd: r6(sum((u) => u.usd)),
+    written,
+    read: sum((u) => u.tokens) - written,
+    top: [...used].sort((a, b) => b.usd - a.usd).slice(0, TOP_THREADS).map(({ t, usd, out }) => ({ id: t.id, title: t.title, model: t.model, created: t.created, last: t.last, usd: r6(usd), tokensOut: out })),
+    undated: start <= since ? threads.filter((t) => t.created.slice(0, 10) < start && t.last.slice(0, 10) >= start && t.last.slice(0, 10) <= since).length : 0,
+    growth: days.flatMap((day) => (kept.growth[day] ? [{ day, usd: kept.growth[day].usd, tokens: kept.growth[day].tokens }] : [])),
   };
 }
 

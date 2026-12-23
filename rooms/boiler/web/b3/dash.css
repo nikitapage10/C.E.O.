@@ -398,3 +398,9 @@
 .desk .b3d .rsg-l[data-lit="1"] .rsg-n { fill: #fff4dc; }
 .desk .b3d .rsg-cap { min-height: 22px; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font: 300 13px var(--b3-f); color: #cfc6b6; } .desk .b3d .rsg-cap b { font-weight: 400; color: #f3ede2; } .desk .b3d .rsg-cap small { font: 400 11px var(--b3-mono); color: #8d867a; }
 .desk .b3d .rsg-st { font: 400 11px var(--b3-mono); color: #e8c480; } .desk .b3d .rsg-st.is-late { color: #f6a23c; } .desk .b3d .rsg-st.is-leak { color: #ff5a46; } .desk .b3d .rsg-st.is-off { color: #8d867a; }
+/* Tokenomics' Day, Week, Month and All time switch, at the end of the title row. */
+.desk .b3d .spsw { display: flex; flex: none; align-self: flex-start; margin-top: 24px; gap: 2px; padding: 3px; border: 1px solid rgba(227, 201, 141, 0.22); border-radius: 999px; background: rgba(8, 9, 12, 0.6); }
+.desk .b3d .spsw button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: #a89f8f; font: 400 13px var(--b3-f); letter-spacing: 0.04em; white-space: nowrap; cursor: pointer; }
+.desk .b3d .spsw button:hover { color: #f3ede2; }
+.desk .b3d .spsw button[aria-pressed="true"] { background: #e3c98d; color: #17120a; }
+@media (max-width: 800px) { .desk .b3d .spsw { align-self: stretch; margin-top: 0; } .desk .b3d .spsw button { flex: 1 1 0; min-height: 44px; padding: 0 6px; } }

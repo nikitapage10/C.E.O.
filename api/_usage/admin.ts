@@ -38,8 +38,8 @@ export const ANTHROPIC_VERSION = "2026-10-21";
 export const PULL_DAYS = 31;
 /** How far back a provider's first pull reaches, page by page, so the months before its key was added are there too. */
 export const FIRST_PULL_DAYS = 90;
-/** How many days are kept. */
-export const KEEP_DAYS = 120;
+/** How many days are kept: three years, so "all time" stays all of it. */
+export const KEEP_DAYS = 1_100;
 /** Once a night at 06:30 UTC, after both providers have closed the day. */
 export const PULL_SCHEDULE = "0 30 6 * * *";
 

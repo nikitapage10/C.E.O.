@@ -8,6 +8,7 @@ import { useHide } from "@ceo/engine/web/hide.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { SkippyComposer } from "./SkippyChat.tsx";
 import { SKIPPY_CALL_PORTRAIT } from "./SkippyAvatar.tsx";
+import { ShowCard } from "./ShowCard.tsx";
 import { SkippyLine, TalkUsage } from "./SkippyLine.tsx";
 import { texting } from "./rooms.ts";
 import { useTalk } from "./talk.ts";
@@ -404,6 +405,7 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
                 </p>
               )}
               {t.text && <p>{t.note || (t.pending && !t.from) ? t.text : <Private>{spoken(t)}</Private>}</p>}
+              {t.show && <ShowCard show={t.show} />}
               {t.compose && <TextCard id={t.compose} />}
               {t.card && (
                 <Private block as="div">

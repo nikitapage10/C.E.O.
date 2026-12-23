@@ -269,6 +269,57 @@
   background: #ffe2a8;
 }
 
+/* ── An answer's card: what he shows beside the short line he says (ShowCard.tsx) ── */
+.desk .skp-show {
+  margin-top: 10px;
+  padding: 12px 14px 8px;
+  border: 1px solid color-mix(in srgb, var(--turn, #e7c98d) 26%, transparent);
+  border-radius: 14px;
+  background: rgba(255, 240, 214, 0.045);
+}
+.desk .skp-show__title {
+  margin: 0 0 4px;
+  color: var(--turn, #f2cf8a);
+  font: 500 14px/1.35 "Jost Variable", "Jost", sans-serif;
+}
+.desk .skp-show__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .skp-show__rows li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font: 400 15px/1.35 "Jost Variable", "Jost", sans-serif;
+  overflow-wrap: anywhere;
+}
+.desk .skp-show__rows li + li {
+  border-top: 1px solid rgba(255, 236, 205, 0.07);
+}
+.desk .skp-show__label {
+  min-width: 0;
+  color: var(--skp-ink);
+}
+.desk .skp-show__value {
+  flex: 0 1 auto;
+  max-width: 58%;
+  color: var(--skp-soft);
+  text-align: right;
+}
+/* Options and facts carry a sentence each, so it goes under its name. */
+.desk :is(.skp-show--compare, .skp-show--note) .skp-show__rows li {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+}
+.desk :is(.skp-show--compare, .skp-show--note) .skp-show__value {
+  max-width: none;
+  text-align: left;
+}
+
 /* ── The composer, one rounded field with its buttons beside it ── */
 .desk .skp-chat .skp-compose {
   order: 3;

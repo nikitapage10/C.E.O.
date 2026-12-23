@@ -345,6 +345,7 @@
   /* The chair's name on a soft dark patch: the back row stands right behind it. */
   .desk .rt-pres b{padding:3px 12px;font-size:14px;font-weight:400;background:radial-gradient(closest-side,rgba(4,6,11,.92) 55%,transparent)}
   .desk .rt-pres span{display:none}
+  .desk .rt-pres::after{inset:-10px -2px}
   .desk .rt-docket .td-ni-t b{font-size:19px}
   .desk .rt-act{min-height:44px;padding:0 18px;font-size:15px;letter-spacing:.01em}
   .desk .rt-acts{gap:8px}

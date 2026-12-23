@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { facing, guessPlace, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf } from "./places.ts";
-import { readFound, readWeather } from "./outside.ts";
+import { facing, guessPlace, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
+import { joined, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
 const ITEMS: Items = {
@@ -43,6 +43,19 @@ describe("Frontier's quests", () => {
     expect(q.find((x) => x.kind === "errand")).toMatchObject({ todo: "1", guess: { place: { id: "m" }, sure: false } });
     // Saved and never seen, but the dinner already leads there.
     expect(q.some((x) => x.kind === "rumour")).toBe(false);
+  });
+});
+
+describe("a round through today", () => {
+  const at = (id: string, lng: number, lat = 39.75) => ({ id, n: id, lat, lng, c: "shop", been: [], a: [], q: [], t: "" }) as never;
+  const q = (kind: "charter" | "errand", id: string, lng: number, more = {}) => ({ key: id, kind, n: id, guess: { place: at(id, lng), sure: true }, ...more });
+  it("keeps the hours in order and puts errands on the way, leaving out other days, guesses and far places", () => {
+    const quests = [q("charter", "lunch", -104.95, { d: "2026-12-23", a: 12 }), q("charter", "vet", -104.85, { d: "2026-12-23", a: 15 }), q("charter", "later", -104.9, { d: "2026-12-24" }), q("errand", "between", -104.9), q("errand", "first", -104.98), q("errand", "tokyo", 139), { ...q("errand", "maybe", -104.9), guess: { place: at("maybe", -104.9), sure: false } }];
+    expect(roundOf(quests, { lat: 39.75, lng: -105 }, "2026-12-23").map((s) => s.place.id)).toEqual(["first", "lunch", "between", "vet"]);
+  });
+  it("adds the drives up, and says nothing when one has no road", () => {
+    expect(joined([{ km: 1, min: 3, path: [[0, 0], [1, 0]] }, { km: 2, min: 4, path: [[1, 0], [2, 0]] }])).toEqual({ km: 3, min: 7, path: [[0, 0], [1, 0], [2, 0]] });
+    expect(joined([{ km: 1, min: 3, path: [[0, 0], [1, 0]] }, null])).toBeNull();
   });
 });
 

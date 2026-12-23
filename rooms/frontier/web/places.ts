@@ -223,6 +223,33 @@ export function questsOf(x: { places: readonly Place[]; events: readonly Ev[]; t
   return out;
 }
 
+export interface Stop {
+  place: Place;
+  quests: Quest[];
+}
+const ROUND_KM = 60, ROUND_MOST = 8;
+/** One way through today: what has an hour keeps its order, and each errand goes where it adds the least road. Only places he has said yes to. */
+export function roundOf(quests: readonly Quest[], from: { lat: number; lng: number }, today: string): Stop[] {
+  const stops = new Map<string, Stop>();
+  for (const q of quests) {
+    const p = q.guess?.sure ? q.guess.place : null;
+    if (!p || p.id === HOME_ID || q.kind === "rumour" || (q.kind === "charter" && q.d !== today) || kmBetween(from, p) > ROUND_KM) continue;
+    const had = stops.get(p.id);
+    if (had) had.quests.push(q);
+    else if (stops.size < ROUND_MOST) stops.set(p.id, { place: p, quests: [q] });
+  }
+  // Quests come charters first and by the hour, so the ones with an hour are already in order.
+  const all = [...stops.values()], timed = (s: Stop) => s.quests[0]!.kind === "charter", way = all.filter(timed);
+  for (const s of all.filter((x) => !timed(x))) {
+    const at = (i: number) => way[i]?.place ?? from;
+    const adds = (i: number) => kmBetween(at(i - 1), s.place) + kmBetween(s.place, at(i)) - kmBetween(at(i - 1), at(i));
+    let best = 0;
+    for (let i = 1; i <= way.length; i++) if (adds(i) < adds(best)) best = i;
+    way.splice(best, 0, s);
+  }
+  return way;
+}
+
 /* ── Trips ── */
 
 export interface TripPin {

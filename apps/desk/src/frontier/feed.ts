@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { calendarOf, useCalendarSync, useGoogleCalendar, type Ev } from "../../../../rooms/home/web/calendar.ts";
 import { newId, put, useHomeItems, useHomeSync } from "../../../../rooms/home/web/homeStore.ts";
 import { tripsOf, type Trip } from "../../../../rooms/home/web/model.ts";
 import { addDays, dayKey } from "../../../../rooms/home/web/time.ts";
 import type { Todo } from "../../../../api/_today/todos.ts";
 import type { Items } from "../../../../api/_home/shape.ts";
+import { useTodoSync } from "../todos/TodoBits.tsx";
 import { openTodos, useTodos } from "../todos/todos.ts";
 
 /**
@@ -33,9 +34,7 @@ export interface Feed {
 export function useFrontierFeed(now: number): Feed {
   useHomeSync();
   useCalendarSync();
-  useEffect(() => {
-    void useTodos.getState().refresh();
-  }, []);
+  useTodoSync();
   const { status, items, unsaved } = useHomeItems();
   const evs = useGoogleCalendar((s) => s.evs), bars = useGoogleCalendar((s) => s.bars);
   const state = useTodos((s) => s.state);

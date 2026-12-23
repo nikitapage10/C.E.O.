@@ -9,9 +9,9 @@ import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
 import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
-import { drive, endDrives, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
+import { drive, endDrives, joined, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
 import { MemoriesPanel, MemoryCard, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
-import { colorOf, facing, HOME_COLOR, HOME_ID, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
+import { colorOf, facing, HOME_COLOR, HOME_ID, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
 
@@ -41,6 +41,8 @@ export interface Way {
   from: string;
   color: string;
   got: Drive | null | "wait";
+  /** The places it goes through and back again, when it is a round. */
+  round?: Stop[];
 }
 const UI = "ui:frontier";
 /** Close enough to a place to offer a check-in, in kilometres. */
@@ -67,6 +69,8 @@ export function Frontier() {
   const [searched, setSearched] = useState<Searched | null>(null);
   const [typed, setTyped] = useState("");
   const [way, setWay] = useState<Way | null>(null);
+  const wayNow = useRef<Way | null>(null);
+  wayNow.current = way;
   const [ride, setRide] = useState<number | null>(null);
   const [flat, setFlat] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -94,13 +98,19 @@ export function Frontier() {
   const pins = useMemo(() => tripPins(trips, places), [trips, places]);
   const offers = useMemo(() => places.filter((p) => p.offer), [places]);
   const home = places.find((p) => p.id === HOME_ID) ?? null;
+  const round = useMemo(() => {
+    const a = me ?? home;
+    return a && !hide ? roundOf(quests, a, today) : [];
+  }, [quests, me, home, hide, today]);
 
+  const stops = way?.round;
   const spots = useMemo(() => {
     const spot = (p: Place): Spot => {
       const q = quests.find((x) => x.kind !== "rumour" && x.guess?.sure && x.guess.place.id === p.id);
+      const stop = (stops?.findIndex((x) => x.place.id === p.id) ?? -1) + 1;
       return {
         id: p.id, name: p.n, lng: p.lng, lat: p.lat, up: p.own?.h ?? (p.trip ? 0 : 26), color: colorOf(p), on: p.id === HOME_ID || p.been.length > 0, n: Math.max(p.id === HOME_ID ? 6 : 0, p.been.length),
-        ...((p.trip || p.offer) && { flat: true }), ...(q && p.id !== HOME_ID && { tag: q.n.length > 34 ? `${q.n.slice(0, 32).trimEnd()}…` : q.n }), ...(p.from && { maybe: true }), ...(p.own && { own: p.own }),
+        ...((p.trip || p.offer) && { flat: true }), ...(q && p.id !== HOME_ID && { tag: (stop ? `${stop}. ` : "") + (q.n.length > 34 ? `${q.n.slice(0, 32).trimEnd()}…` : q.n) }), ...(p.from && { maybe: true }), ...(p.own && { own: p.own }),
       };
     };
     // Hide means someone else is looking: none of his places are drawn.
@@ -109,7 +119,7 @@ export function Frontier() {
     if (view === "memories" || open?.type === "memory") for (const m of memories) list.push({ id: `m:${m.id}`, name: m.n, lng: m.lng, lat: m.lat, up: 0, color: "#e9d3f4", on: true, n: 1, flat: true });
     if (open?.type === "spot") list.push({ id: "tap", name: open.name, lng: open.lng, lat: open.lat, up: 20, color: "#ffffff", on: false, n: 0, flat: true, maybe: true });
     return { home: home ? spot(home) : null, list };
-  }, [places, quests, memories, home, hide, view, open]);
+  }, [places, quests, memories, home, hide, view, open, stops]);
 
   /* ── the map ── */
   const hall = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null), top = useRef<HTMLDivElement>(null), tools = useRef<HTMLDivElement>(null);
@@ -333,10 +343,23 @@ export function Frontier() {
   const routeTo = async (to: { lat: number; lng: number; name: string; color?: string }) => {
     const a = me ?? home;
     if (!a) return setToast({ text: "Set your home first, or turn on Where am I, so there's somewhere to start from." });
-    const next: Way = { to, from: me ? "where you are" : "home", color: to.color ?? HOME_COLOR, got: "wait" };
+    await lay({ to, from: me ? "where you are" : "home", color: to.color ?? HOME_COLOR, got: "wait" }, [a, to]);
+  };
+  /** Through today's stops and back to where he started. */
+  const goRound = async () => {
+    const a = me ?? home;
+    if (a && round.length > 1) await lay({ to: { ...a, name: "Today's round" }, from: me ? "where you are" : "home", color: HOME_COLOR, got: "wait", round }, [a, ...round.map((s) => s.place), a]);
+  };
+  const lay = async (next: Way, through: Array<{ lat: number; lng: number }>) => {
+    const a = through[0]!, to = through.at(-1)!;
+    clearWay();
     setWay(next);
-    const got = await drive(point(a), point(to)).catch(() => null);
-    setWay((cur) => (cur === next ? { ...next, got } : cur));
+    wayNow.current = next;
+    const legs = await Promise.all(through.slice(1).map((p, i) => drive(point(through[i]!), point(p)).catch(() => null)));
+    const got = legs.length === 1 ? legs[0]! : joined(legs);
+    // Something else was opened while it was being worked out.
+    if (wayNow.current !== next) return;
+    setWay({ ...next, got });
     if (!world.current) return;
     if (got?.path) {
       world.current.route(got.path, next.color);
@@ -455,7 +478,7 @@ export function Frontier() {
   ) : hide ? (
     <div className="fr-words"><p>Your places are hidden while Hide is on.</p></div>
   ) : view === "quests" ? (
-    <QuestsPanel quests={quests} today={today} onOpen={(q) => q.guess && show({ type: "place", id: q.guess.place.id })} onKeep={keepGuess} onDrop={dropGuess} onTick={tick} onFind={(q) => void look(q.where ?? q.n, { quest: q })} />
+    <QuestsPanel round={round} onRound={() => void goRound()} {...wayProps} quests={quests} today={today} onOpen={(q) => q.guess && show({ type: "place", id: q.guess.place.id })} onKeep={keepGuess} onDrop={dropGuess} onTick={tick} onFind={(q) => void look(q.where ?? q.n, { quest: q })} />
   ) : view === "trips" ? (
     <TripsPanel pins={pins} offers={offers} today={today} onOffer={(id) => show({ type: "place", id })} onKeep={keep} onDrop={drop} onOpen={(id) => show({ type: "trip", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} />
   ) : view === "memories" ? (

@@ -178,8 +178,9 @@ export function studioLines(rows: readonly StudioDay[]): UsageLine[] {
   });
 }
 
-export async function readOutside(blob: BlobBackend): Promise<OutsideRead> {
-  const [kept, eleven, week] = await Promise.all([readJson<OutsideKept>(blob, OUTSIDE_PATH, NONE), readEleven(blob).catch(() => null), readWeek(blob).catch(() => null)]);
+export async function readOutside(blob: BlobBackend, now = Date.now()): Promise<OutsideRead> {
+  const [kept, eleven] = await Promise.all([readJson<OutsideKept>(blob, OUTSIDE_PATH, NONE), readEleven(blob).catch(() => null)]);
+  const week = await readWeek(blob, kept.claude ?? null, now).catch(() => null);
   const rows = kept.studio?.rows ?? [];
   return {
     studioLines: studioLines(rows),

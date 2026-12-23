@@ -55,6 +55,11 @@ const PlantsTab = lazy(() => import("./PlantsTab.tsx").then((m) => ({ default: m
 /** The package room (#1353), the same. */
 const PackagesTab = lazy(() => import("./PackagesTab.tsx").then((m) => ({ default: m.PackagesTab })));
 
+/** The Island (#1367), the same. */
+const IslandTab = lazy(() => import("./IslandTab.tsx").then((m) => ({ default: m.IslandTab })));
+/** Whether the picture is drawn on the house's island: this browser's own choice, on until it is turned off. */
+const ON_HOUSE = "haven.island.house";
+
 const ACCENT = "240,201,135";
 
 const reduce = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -342,6 +347,27 @@ export function Haven() {
     setPlantsAt(at);
     setOpen({ tab: "plants" });
   }, [setOpen]);
+  // The kitchen island (#1367): a tap opens its page, whose switch puts its picture on the house or takes it off.
+  const onIsland = useCallback(() => setOpen({ tab: "island" }), [setOpen]);
+  const [onHouse, setOnHouse] = useState(() => {
+    try {
+      return localStorage.getItem(ON_HOUSE) !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const showOnHouse = useCallback((on: boolean) => {
+    setOnHouse(on);
+    try {
+      localStorage.setItem(ON_HOUSE, on ? "on" : "off");
+    } catch {
+      /* private window: it holds for this page view */
+    }
+  }, []);
+  const islandLong = useMemo(() => {
+    const i = thePlan?.items.find((x) => x.k === "island");
+    return i ? Math.max(1.5, Math.min(3.2, Math.max(i.w, i.h) / Math.min(i.w, i.h))) : 2;
+  }, [thePlan]);
   useEffect(() => {
     if (!thePlan || !wanted || !houseHost.current || !labelHost.current) return;
     let gone = false;
@@ -369,7 +395,7 @@ export function Haven() {
           return [x - h.left, y - h.top];
         };
         const rail = () => strip.current?.dataset.rail === "side";
-        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onPlants, onAway: setAway, clearTop, keepClear, lampAt, rail, onOrder: setOrder, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current, onReady: () => setDrawn(true) });
+        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onPlants, onIsland, onAway: setAway, clearTop, keepClear, lampAt, rail, onOrder: setOrder, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current, onReady: () => setDrawn(true) });
         flown.current = true;
         setGl("on");
       } catch {
@@ -387,7 +413,7 @@ export function Haven() {
       house.current = null;
       setAway(false);
     };
-  }, [thePlan, wanted, onPick, onPlants]);
+  }, [thePlan, wanted, onPick, onPlants, onIsland]);
 
   // What each room's label and each device's tag say, from the readings.
   useEffect(() => {
@@ -408,6 +434,8 @@ export function Haven() {
     h.setLit(parcels ? { ...lit, [PACKAGE_ROOM]: { level: 0.7, needs: false, why: [] } } : lit, facts, tags);
     h.setPackages(parcels ?? 0);
   }, [lit, devices, thePlan, gl, climate, parcels]);
+
+  useEffect(() => house.current?.setTable(onHouse), [gl, onHouse, thePlan]);
 
   // The weather outside and the vacuum's place (#1358), read only while the house itself is on screen: the Hall has its
   // own map of a run, and a page over the house has the machine to itself.
@@ -561,7 +589,7 @@ export function Haven() {
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
   sheetOpen.current = Boolean(open && signedIn);
   // These draw their own full scene, over the whole of the house.
-  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages" || (openTab === "kitchen" && kitchenMode === "prep");
+  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "island" || (openTab === "kitchen" && kitchenMode === "prep");
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
@@ -683,6 +711,10 @@ export function Haven() {
             ) : openTab === "packages" ? (
               <Suspense fallback={<p className="hv-note">Opening the package room…</p>}>
                 <PackagesTab onCount={setParcels} />
+              </Suspense>
+            ) : openTab === "island" ? (
+              <Suspense fallback={<p className="hv-note">Lighting the island…</p>}>
+                <IslandTab long={islandLong} onHouse={onHouse} setOnHouse={showOnHouse} />
               </Suspense>
             ) : openRoom && thePlan ? (
               <RoomTab room={openRoom} lit={lit[openRoom.id]} plan={thePlan} devices={devices} />

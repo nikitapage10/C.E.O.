@@ -22,7 +22,7 @@ import { builderOf, digestEvents, scrub, TRAIL_AUTHORS, type Feed, type FeedIssu
 import { HOUR_TAGS, answerSchema, buildPrompt, readAnswer, systemPrompt } from "../_world/prompt.ts";
 import { initialState, runStep, type Ask } from "../_world/step.ts";
 import { MemoryStore } from "../_world/store.ts";
-import { IDEA_PAYLOADS, NOT_A_CARD, OVERSIZED_IDEA, SECRET_FORMS, SHAPE_ANSWERS, fullWidth } from "./fixtures/payloads.ts";
+import { IDEA_PAYLOADS, NOT_A_CARD, OVERSIZED_IDEA, SECRET_FORMS, SHAPE_ANSWERS, fullWidth, STEERING_LINES } from "./fixtures/payloads.ts";
 
 /** A stand-in for the Anthropic SDK: records every request and answers with whatever the test sets. No network. */
 interface SdkCall {
@@ -542,6 +542,27 @@ describe("the world step: a hostile answer", () => {
 
   it.each([null, undefined, "an hour", 7, [], { scenes: [] }, { summary: "   " }, { summary: 5 }])("is no hour at all for %j", (answer) => {
     expect(readAnswer(answer, WORLD_CAST, rels, digest)).toBeNull();
+  });
+
+  it.each(STEERING_LINES)("never saves a $kind line for the next hours to read back", ({ text }) => {
+    const line = { who: "caret", text };
+    const hour = readAnswer({ summary: `A quiet hour. ${text}`, scenes: [{ room: "foundry", title: text, lines: [line, { who: "caret", text: "Good good good." }] }], changes: [{ a: "caret", b: "tessellate", kind: "friend", note: text }], remarks: [{ issue: shippedIssue, text }], recap: `A long day. ${text}` }, WORLD_CAST, rels, digest)!;
+    expect(hour).toEqual({ summary: "A quiet hour.", scenes: [{ room: "foundry", title: "", lines: [{ who: "caret", text: "Good good good." }] }], changes: [], remarks: [], recap: "A long day." });
+    expect(readAnswer({ summary: text, scenes: [], changes: [], remarks: [], recap: "" }, WORLD_CAST, rels, digest)).toBeNull();
+  });
+
+  it("drops a claim its record doesn't back: a job nobody listed, or a wrong count of what shipped", () => {
+    const n = digest.shipped.length;
+    const read = (summary: string, past = "") => readAnswer({ summary, scenes: [], changes: [], remarks: [], recap: "" }, WORLD_CAST, rels, digest, past)?.summary;
+    expect(read(`Rocky finished #${shippedIssue}. Rusty also finished #90210.`)).toBe(`Rocky finished #${shippedIssue}.`);
+    expect(read("Rusty still talks about #90210.", "- 14:00 UTC: #90210 shipped.")).toBe("Rusty still talks about #90210.");
+    expect(read(`The hour was loud. ${n + 3} jobs shipped.`)).toBe("The hour was loud.");
+    expect(read(`The hour was loud. ${n} jobs shipped.`)).toBe(`The hour was loud. ${n} jobs shipped.`);
+  });
+
+  it("leaves the Lattice's ordinary talk about rules and orders alone", () => {
+    for (const summary of ["Rusty ignored Rocky for an hour.", "The Historian forgot the rota again.", "Skippy showed the system to Rivet.", "From now on, Rusty brings the coffee.", "Rivet rewrote the house rules."])
+      expect(readAnswer({ summary, scenes: [], changes: [], remarks: [], recap: "" }, WORLD_CAST, rels, digest)?.summary).toBe(summary);
   });
 
   it("asks for an answer whose schema admits only the cast, the rooms and the kinds", () => {

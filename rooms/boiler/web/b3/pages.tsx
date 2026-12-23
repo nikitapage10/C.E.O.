@@ -6,15 +6,19 @@ import type { RoomSection } from "../../data/rooms.ts";
 import type { SecurityFeed } from "../../../../api/security-feed.ts";
 import type { UsageSpan } from "../../../../api/_usage/aggregate.ts";
 import { budgetsLeft, capTone, columns, credits, inDays, lasts, leftOf, nextAt, PROVIDER_NAME, sayClaudeWeek, shortDay, SPAN_NAMES, spanWords, studioNote, usd, type UsageState } from "../../data/tokenomics.ts";
+import { complianceScore, FLOOR, governanceScore, securityScore } from "../../data/posture.ts";
+import { ControlDesk } from "./ControlDesk.tsx";
 import { ResonateGraph, type RLink } from "./Resonate.tsx";
 import { Al, ago, Capsule, Dash, DayBars, Donut, Dots, Fig, HBars, HeroRow, Kpi, Legend, Meter, PAL, Pill, Pnl, RED, Rings, Row2, Row3, Seg, Table, Ticks } from "./ui.tsx";
 
 /**
  * The five inner pages of Boiler Room 2.0 (#1341), on live numbers only: the threat model, the security feed, the
- * agents, the room-by-room pipes and the usage ledger. What a feed hasn't sent yet says so. Each page keeps the old
- * page's working panels (switches, keys, connect buttons) folded in under "Every panel".
+ * agents, the room-by-room pipes and the usage ledger. What a feed hasn't sent yet says so. Controls leads
+ * with its own working half (ControlDesk.tsx); the others keep the old page's panels folded in under "Every panel".
  */
 
+/** Under each score: the promise the hourly scan keeps (api/desk-pings.ts). */
+const WATCHED = `Checked every hour. You get a ping if it drops under ${FLOOR}.`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const RS_PILL: Record<RiskStatus, string> = { covered: "pass", tracked: "part", open: "fail", accepted: "wait", "not-applicable": "off" };
 const RS_COL: Record<RiskStatus, string> = { covered: PAL.teal, tracked: PAL.amber, open: RED, accepted: PAL.slate, "not-applicable": "#4a4740" };
@@ -51,8 +55,7 @@ export function SecurityDash({ sec, failing, reported, agents, legacy }: { sec: 
   const shipped = ROADMAP.filter(isShipped).length;
   const controlled = tally.covered + tally.tracked;
   // The posture: an even blend of the four measured shares below, so it moves only when one of them does.
-  const shares = [live.length / BOUNDARIES.length, EVALS.total ? EVALS.passing / EVALS.total : 0, reported.length ? passing / reported.length : null, score != null ? score / 10 : null].filter((x): x is number => x != null);
-  const posture = Math.round((shares.reduce((s, x) => s + x, 0) / (shares.length || 1)) * 100);
+  const posture = securityScore({ reported: reported.length, failing: failing.length }, score);
   const wf = sec?.workflows ?? [];
   const em = failing.length ? `${failing.length === 1 ? "One scan" : `${failing.length} scans`} red.` : reported.length ? "Every scan green." : "Scans not read yet.";
   return (
@@ -73,7 +76,7 @@ export function SecurityDash({ sec, failing, reported, agents, legacy }: { sec: 
         <Kpi key="s" i={5} label="Scorecard" value={score != null ? score.toFixed(1) : "–"} sub="OpenSSF, of 10" c={PAL.violet} mv={score != null ? <Meter n={score} max={10} c={PAL.violet} lo="0" hi="10" mark={7} markTxt="goal 7" /> : null} />,
       ]}
     >
-      <HeroRow c={PAL.sky} title="Security posture" value={posture} label="of 100" sub={failing.length ? `${failing.length} red scan holds it back` : undefined} note="An even blend of boundaries guarded, injection tests passing, scans green and the Scorecard.">
+      <HeroRow c={PAL.sky} title="Security posture" value={posture} label="of 100" sub={failing.length ? `${failing.length} red scan holds it back` : undefined} note={`An even blend of boundaries guarded, injection tests passing, scans green and the Scorecard. ${WATCHED}`}>
         <Pnl title="Defences" sub="what holds, right now" a={PAL.sky}>
           <Capsule
             items={[
@@ -205,7 +208,7 @@ export function ComplianceDash({ legacy }: { legacy: ReactNode }) {
         <Kpi key="e" i={5} label="Tested" value={String(EVALS.passing)} of={String(EVALS.total)} sub="injection cases passing" c={PAL.mint} mv={<Meter n={EVALS.passing} max={EVALS.total || 1} c={PAL.mint} lo="0" hi={`${EVALS.total}`} />} />,
       ]}
     >
-      <HeroRow c={PAL.gold} title="OWASP LLM coverage" value={pct(controlled, OWASP_LLM.length - t["not-applicable"])} label="% controlled" sub="of the risks that apply" note="Share of the applicable OWASP LLM risks with a control in place, read from the threat model.">
+      <HeroRow c={PAL.gold} title="OWASP LLM coverage" value={complianceScore()} label="% controlled" sub="of the risks that apply" note={`Share of the applicable OWASP LLM risks with a control in place, read from the threat model. ${WATCHED}`}>
         <Pnl title="By status" sub="the ten risks" a={PAL.gold}>
           <Donut parts={(["covered", "tracked", "open", "accepted", "not-applicable"] as RiskStatus[]).map((s) => [RISK_STATUS_LABEL[s], t[s], RS_COL[s]] as [string, number, string])} center={String(OWASP_LLM.length)} sub="risks" />
         </Pnl>
@@ -269,7 +272,7 @@ export function GovernanceDash({ agents, legacy }: { agents: Agent[]; legacy: Re
         <Kpi key="m" i={4} label="Limits" value={String(limits)} sub="written stops across agents" c={PAL.violet} />,
       ]}
     >
-      <HeroRow c={PAL.violet} title="Governed" value={pct(tested.length, runtime.length)} label="% tested" sub={`${runtime.length - tested.length} runtime agent${runtime.length - tested.length === 1 ? "" : "s"} untested`} note="Share of the runtime agents with an eval suite behind them.">
+      <HeroRow c={PAL.violet} title="Governed" value={governanceScore(runtime)} label="% tested" sub={tested.length === runtime.length ? "every runtime agent" : `${runtime.length - tested.length} runtime agent${runtime.length - tested.length === 1 ? "" : "s"} untested`} note={`Share of the runtime agents with an eval suite behind them. ${WATCHED}`}>
         <Pnl title="Autonomy" sub="how far each may go alone" a={PAL.violet}>
           <Donut parts={byAut.map(([k, n]) => [AUTONOMY_WORD[k], n, AUT_COL[k]] as [string, number, string])} center={String(agents.length)} sub="agents" />
         </Pnl>
@@ -312,11 +315,12 @@ export function GovernanceDash({ agents, legacy }: { agents: Agent[]; legacy: Re
 }
 
 /* ================================ CONTROLS ================================ */
-export function ControlsDash({ sections, links, now, legacy }: { sections: RoomSection[]; links: Record<string, string>; now: number; legacy: ReactNode }) {
+export function ControlsDash({ sections, links, now }: { sections: RoomSection[]; links: Record<string, string>; now: number }) {
   const lv = Object.values(links);
   const lc = { ok: lv.filter((x) => x === "ok").length, slow: lv.filter((x) => x === "slow").length, down: lv.filter((x) => x === "down").length, off: lv.filter((x) => x === "off").length };
   const pipes = sections.flatMap((s) => s.pipes);
-  const capRows = pipes.filter((p) => p.cap);
+  // One line a meter: rooms that share one (the Claude API) each carry its pipe.
+  const capRows = [...new Map(pipes.filter((p) => p.cap).map((p) => [`${p.name} ${p.cap}`, p])).values()];
   const near = capRows.filter((p) => /^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "")).length;
   const seen = pipes.filter((p) => p.lastOk);
   const stale = seen.filter((p) => now - (p.lastOk ?? 0) > 6 * 3600e3).length;
@@ -329,7 +333,7 @@ export function ControlsDash({ sections, links, now, legacy }: { sections: RoomS
       h={`The valves. ${lc.ok + lc.slow} of ${lv.length} connections answering.`}
       em={lc.down ? `${lc.down} down.` : lc.slow ? `${lc.slow} slow.` : lc.off ? `${lc.off} switched off.` : "All answering."}
       emTone={lc.down ? RED : lc.slow ? PAL.amber : PAL.sand}
-      sub="Every outside service C.E.O. talks to, room by room: whether it answered, when it last did and how close it runs to its cap. Switches, keys and phones are under Every panel."
+      sub="Every outside service C.E.O. talks to, room by room: whether it answered, when it last did and how close it runs to its cap. Your switches, keys, phones and accounts come first."
       kpis={[
         <Kpi key="c" i={0} label="Connections" value={String(lc.ok + lc.slow)} of={String(lv.length)} sub="answering now" c={PAL.teal} mv={<Seg parts={[["live", lc.ok, PAL.teal], ["slow", lc.slow, PAL.amber], ["down", lc.down, RED], ["off", lc.off, "#4a4740"]]} />} />,
         <Kpi key="b" i={1} label="Broken" value={String(bad)} sub="pipes leaking" tone={bad ? "red" : ""} mv={<Seg parts={[["flowing", pipes.length - bad - late, PAL.teal], ["late", late, PAL.amber], ["broken", bad, RED]]} />} />,
@@ -338,6 +342,35 @@ export function ControlsDash({ sections, links, now, legacy }: { sections: RoomS
         <Kpi key="t" i={4} label="Near a cap" value={String(near)} of={String(capRows.length)} sub="metered connections at 80%+" c={PAL.amber} tone={near ? "amber" : ""} mv={capRows.length ? <Seg parts={[["under", capRows.length - near, PAL.gold], ["near or at", near, PAL.amber]]} /> : null} />,
       ]}
     >
+      <ControlDesk now={now} />
+      <Row3>
+        <div id="cdk-caps" className="cdk-fill"><Pnl title="Caps" sub="each metered connection against its monthly cap" a={PAL.amber}>
+          {capRows.map((p) => {
+            const share = Number(/(\d+)% of/.exec(p.cap ?? "")?.[1] ?? NaN);
+            const c = /^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "") ? PAL.amber : PAL.gold;
+            return (
+              <div key={p.id} className="cdk-cap">
+                <b>{p.name}</b>
+                <small>{Number.isFinite(share) ? `${share}%` : p.cap}</small>
+                {Number.isFinite(share) ? <span><i style={{ width: `${Math.min(100, share)}%`, background: c }} /></span> : null}
+              </div>
+            );
+          })}
+          {!capRows.length ? <p className="rs">No meter has answered yet.</p> : null}
+        </Pnl></div>
+        <div id="cdk-needs" className="cdk-fill"><Pnl title="Needs you" sub="broken or late, with the fix" a={bad ? RED : PAL.amber}>
+          {pipes.filter((p) => p.state === "leak" || p.state === "late" || p.state === "shut").slice(0, 8).map((p) => (
+            <Al key={p.id} c={p.state === "leak" ? RED : PAL.amber} title={p.name} line={`${p.why}${p.needs ? ` · ${p.needs}` : ""}`} />
+          ))}
+          {!bad && !late ? <Al c={PAL.teal} title="Nothing needs you" line="every pipe flowing or off on purpose" /> : null}
+        </Pnl></div>
+        <Pnl title="Last heard" sub="the quietest connections" a={PAL.sky}>
+          {[...seen].sort((a, b) => (a.lastOk ?? 0) - (b.lastOk ?? 0)).slice(0, 7).map((p) => (
+            <Al key={p.id} c={now - (p.lastOk ?? 0) > 6 * 3600e3 ? PAL.amber : PAL.teal} title={p.name} line={p.what} right={<small className="mono">{ago(p.lastOk, now)}</small>} />
+          ))}
+          {!seen.length ? <p className="rs">No connection has reported a time yet.</p> : null}
+        </Pnl>
+      </Row3>
       <Pnl title="Room by room" sub="each tick a pipe, coloured by its state · hover for when it last answered" a={PAL.sand}>
         {sections.map((s) => (
           <div key={s.id} className="tkr">
@@ -360,24 +393,6 @@ export function ControlsDash({ sections, links, now, legacy }: { sections: RoomS
           labelW={240}
         />
       </Pnl>
-      <Row3>
-        <Pnl title="Caps" sub="each metered connection against its monthly cap" a={PAL.amber}>
-          {capRows.length ? capRows.map((p) => <Al key={p.id} c={/^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "") ? PAL.amber : PAL.gold} title={p.name} line={p.cap ?? ""} />) : <p className="rs">No meter has answered yet.</p>}
-        </Pnl>
-        <Pnl title="Needs you" sub="broken or late, with the fix" a={bad ? RED : PAL.amber}>
-          {pipes.filter((p) => p.state === "leak" || p.state === "late" || p.state === "shut").slice(0, 8).map((p) => (
-            <Al key={p.id} c={p.state === "leak" ? RED : PAL.amber} title={p.name} line={`${p.why}${p.needs ? ` · ${p.needs}` : ""}`} />
-          ))}
-          {!bad && !late ? <Al c={PAL.teal} title="Nothing needs you" line="every pipe flowing or off on purpose" /> : null}
-        </Pnl>
-        <Pnl title="Last heard" sub="the quietest connections" a={PAL.sky}>
-          {[...seen].sort((a, b) => (a.lastOk ?? 0) - (b.lastOk ?? 0)).slice(0, 7).map((p) => (
-            <Al key={p.id} c={now - (p.lastOk ?? 0) > 6 * 3600e3 ? PAL.amber : PAL.teal} title={p.name} line={p.what} right={<small className="mono">{ago(p.lastOk, now)}</small>} />
-          ))}
-          {!seen.length ? <p className="rs">No connection has reported a time yet.</p> : null}
-        </Pnl>
-      </Row3>
-      <More label="Switches, keys, phones and every panel">{legacy}</More>
     </Dash>
   );
 }
@@ -525,7 +540,7 @@ export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usag
           tone={claudeLeft === null ? "ok" : leftOf(claudeLeft).tone}
           line={`Your threads used ${money(week?.usd ?? 0)} worth ${week?.resetsAt ? "since the week began" : "in the last 7 days"}. The Max plan covers it.`}
           reset={week?.resetsAt ? `Resets ${day(week.resetsAt)}, ${inDays(week.resetsAt, r.now)}` : "Resets once a week"}
-          note={week?.state === "estimate" && week.saidAt ? `An estimate from what you entered ${ago(week.saidAt, r.now)}.` : week?.state === "said" && week.saidAt ? `As you entered it ${ago(week.saidAt, r.now)}.` : undefined}
+          note={!week?.saidAt || week.state === "ask" ? undefined : week.state === "estimate" ? `An estimate from ${week.from === "pc" ? "your PC's last reading" : "what you entered"} ${ago(week.saidAt, r.now)}.` : week.from === "pc" ? `Claude's own number, read on your PC ${ago(week.saidAt, r.now)}.` : `As you entered it ${ago(week.saidAt, r.now)}.`}
         >
           <WeekForm key={week?.saidAt ?? 0} resetsAt={week?.resetsAt ?? null} open={claudeLeft === null} onSaid={onSaid} />
         </LeftCard>

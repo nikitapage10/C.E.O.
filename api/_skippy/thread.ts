@@ -16,7 +16,7 @@
 
 import type { BlobBackend } from "../_blob.js";
 import { readJson } from "../_haven/json.js";
-import { privateParts } from "../_privacy.js";
+import { chatHeld } from "../_privacy.js";
 
 export const THREAD_PATH = "desk/skippy/memory/current.json";
 /** The most lines kept (a line is one side of an exchange). */
@@ -70,7 +70,7 @@ export class BlobThread implements SharedThread {
     const fresh: ThreadLine[] = [
       { who: "nikita" as const, text: tidy(said), via, at: now },
       { who: "skippy" as const, text: tidy(answer), via, at: now },
-    ].filter((l) => l.text && privateParts(l.text).length === 0);
+    ].filter((l) => l.text && chatHeld(l.text).length === 0);
     if (!fresh.length) return;
     const lines = [...(await this.read(now).catch(() => [])), ...fresh].slice(-THREAD_LINES);
     await this.blob.put(THREAD_PATH, JSON.stringify({ at: now, lines }), { contentType: "application/json", addRandomSuffix: false, allowOverwrite: true });

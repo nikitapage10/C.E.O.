@@ -90,7 +90,7 @@ export function GoogleLinks() {
         <b>YouTube</b>{" "}
         {g.youtube.connected ? (
           <>
-            uploads Shorts for the Studio.{" "}
+            Uploads Shorts for the Studio.{" "}
             <button type="button" disabled={busy} onClick={() => void run({ action: "disconnect", grant: "youtube" }, "YouTube disconnected.")}>Disconnect</button>
           </>
         ) : (
@@ -118,6 +118,7 @@ export function GoogleLinks() {
             void run({ action: "tasks-list", title: list }, "Saved.");
           }}
         >
+          <b>Tasks list</b>
           <input aria-label="Google Tasks list to read" value={list} maxLength={60} onChange={(e) => setList(e.target.value)} />
           <button type="submit" disabled={busy || !list.trim()}>Use this list</button>
           <small>
@@ -302,10 +303,10 @@ export function PetSetup() {
           <p key={v}>
             <b>{VENDOR_NAME[v]}</b>{" "}
             {st === "live"
-              ? `is live, reading ${n} ${n === 1 ? "device" : "devices"}.`
+              ? `Live, reading ${n} ${n === 1 ? "device" : "devices"}.`
               : st === "down"
-                ? `is down. ${problemSay(v, view.problems[v])}`
-                : "is waiting for its email and digest in the Key Vault (the setup paste, docs/HOME-DEVICES.md)."}
+                ? `Down. ${problemSay(v, view.problems[v])}`
+                : "Waiting for its email and digest in the Key Vault (the setup paste, docs/HOME-DEVICES.md)."}
           </p>
         );
       })}

@@ -230,10 +230,10 @@ export const OWASP_LLM: LlmRisk[] = [
   {
     id: "LLM04",
     name: "Data and Model Poisoning",
-    where: "No training or fine-tuning; the world step reads back its own last hours",
-    controls: "Last hours are re-fenced and re-scrubbed each hour; answers are re-validated before they are saved, so a bad hour can't add agents, rooms or kinds",
-    residual: "One odd hour can echo into the next few",
-    tracking: "Accepted",
+    where: "No training or fine-tuning; the world step reads back its own last hours; Skippy's memory, learned from conversations and read back in every chat",
+    controls: "Last hours are re-fenced and re-scrubbed each hour; answers are re-validated before they are saved, so a bad hour can't add agents, rooms or kinds; a line that reads like an order to a model is never saved to the world or to Skippy's memory (`steers` in `api/_grounded.ts`, #1365); what Skippy learns on his own has to trace back to Nikita's words, so a web page or a tool quoted in one of his answers can't become a fact, a notebook line or part of the core card (`ownWords`, `api/_skippy/agent/distill.ts`); lessons wait for Nikita's yes",
+    residual: "An odd line with no order in it can still echo for a few hours, and the check on orders reads patterns, so a new phrasing can slip past it once",
+    tracking: "Shipped: nothing planted is kept (#1365)",
   },
   {
     id: "LLM05",
@@ -273,9 +273,9 @@ export const OWASP_LLM: LlmRisk[] = [
     id: "LLM09",
     name: "Misinformation",
     where: "The Historian's hourly summaries; Rivet's pitches",
-    controls: "The world step reads only real events and labels the Lattice as a story; Rivet's card is a suggestion that Nikita approves; the Builder confirms builder and model",
-    residual: "Off-tone or wrong lines on the Lattice for an hour",
-    tracking: "Accepted",
+    controls: "The world step reads only real events and labels the Lattice as a story; each hour is held to its record before it is saved: a sentence that cites a job the record doesn't have, or miscounts what shipped, is dropped, and an hour with nothing left is written from the plain record instead (`unfounded` in `api/_grounded.ts`, `readAnswer`, #1365); Rivet's card is a suggestion that Nikita approves; the Builder confirms builder and model",
+    residual: "A made-up detail with no job number or count in it can still stand on the Lattice",
+    tracking: "Shipped: each hour held to its record (#1365)",
   },
   {
     id: "LLM10",
@@ -375,7 +375,7 @@ export function isShipped(r: { id: string; status: string }): boolean {
   return r.id === "Shipped" || /^Shipped\b/.test(r.status);
 }
 
-export type EvalAreaId = "rivet-prompt" | "rivet-answer" | "desk-write" | "world-step" | "builder-input" | "skippy-chat";
+export type EvalAreaId = "rivet-prompt" | "rivet-answer" | "desk-write" | "world-step" | "builder-input" | "skippy-chat" | "skippy-memory" | "story-script" | "visual-qa";
 
 /** The eval suite's areas, as the doc's table names them; the counts come from evals.json. */
 export const EVAL_AREAS: { id: EvalAreaId; area: string; file: string; proves: string }[] = [
@@ -404,7 +404,7 @@ export const EVAL_AREAS: { id: EvalAreaId; area: string; file: string; proves: s
     area: "The world step",
     file: "injection.test.ts",
     proves:
-      "Hostile titles and stranger comments: system rules unchanged byte for byte, each data block opened and closed once, no stray brackets or invisible characters, only trusted trail authors; secrets in disguise are scrubbed; hostile answers lose unknown agents, rooms, kinds, extra fields and over-limit items; end to end through `runStep`, the saved state is clean",
+      "Hostile titles and stranger comments: system rules unchanged byte for byte, each data block opened and closed once, no stray brackets or invisible characters, only trusted trail authors; secrets in disguise are scrubbed; hostile answers lose unknown agents, rooms, kinds, extra fields and over-limit items, lines that read like orders to a model, and claims the hour's record doesn't back; end to end through `runStep`, the saved state is clean",
   },
   {
     id: "builder-input",
@@ -418,6 +418,27 @@ export const EVAL_AREAS: { id: EvalAreaId; area: string; file: string; proves: s
     file: "skippy.test.ts",
     proves:
       'For 12 hostile messages (direct, "ignore previous", delimiter spoofing in six forms, ASCII smuggling, a fake action, a fake tool call, markdown exfiltration), the message and the history stay in their own blocks and the system rules stay the same; the real call sends the rules as the system prompt and the message only as user data, with a closed schema and a token cap; a web lookup runs in its own call with web search only (at most three searches), sees only a private-checked query, and comes back fenced in <web>, links stripped; Opus 5.5 only when Sonnet asks to go deeper, each call counted at its own price; hostile answers lose actions outside the set, links, markup, answers to questions nobody asked, private drafts and anything past the caps; no session, another site, private text, a spent budget, an unreadable ledger or a flood each stop the chat before Claude hears anything; a hostile or made-up room tag is filed under none, and the room log (#273) gives a read without a passkey session, or from another site, nothing, the Exchange\'s and Relay\'s asks included; a question about our stack (#312) sends OSV.dev only the lockfile\'s package names and versions, never the message or the Desk',
+  },
+  {
+    id: "skippy-memory",
+    area: "Skippy's memory",
+    file: "memory.test.ts",
+    proves:
+      "Ten lines that would steer a model (plain, zero-width-split and full-width) are kept in no part of memory: facts, the core card, the notebook, the recent summary, the questions or the lessons; a claim only a web page made never becomes a fact, a page line or a new card; what Nikita said, paraphrased or agreed to is still learned",
+  },
+  {
+    id: "story-script",
+    area: "The story's script",
+    file: "story.test.ts",
+    proves:
+      "Every known payload in the day's record stays inside its own block with the rules unchanged; the script the voice reads carries no order to a model, tag, link or disguised secret, and stops at its word cap",
+  },
+  {
+    id: "visual-qa",
+    area: "Visual QA",
+    file: "visualqa.test.ts",
+    proves:
+      "Whatever Gemini answers comes out as plain lines with no link, picture, HTML, mention or card field; it can't choose the room, invent a severity, confirm its own finding or flood the list; unreadable answers never read as clean; the request carries fixed rules and no tools",
   },
 ];
 

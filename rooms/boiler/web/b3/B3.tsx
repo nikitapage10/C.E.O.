@@ -183,7 +183,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
           ) : page === "governance" ? (
             <GovernanceDash agents={agents} legacy={inner(page)} />
           ) : page === "controls" ? (
-            <ControlsDash sections={sections} links={links} now={now} legacy={inner(page)} />
+            <ControlsDash sections={sections} links={links} now={now} />
           ) : page === "tokenomics" ? (
             <TokenomicsDash usage={usage} span={span} onSpan={setSpan} onSaid={() => setSaidWeek((n) => n + 1)} showcase={showcase} />
           ) : (

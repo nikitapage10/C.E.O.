@@ -32,6 +32,8 @@ import "./controls.css";
 import { BoilerFrame, CapBar, Donut, Panel, Spark, SyncStrip, useOpen } from "./frame.tsx";
 import { controlsNeeds, dailySeries, linkTally, monthSince, syncMark, type LinkRow, type MeterRead, type NeedGo } from "../data/pages.ts";
 
+export { startEmail, useEmail };
+
 /**
  * Boiler Room > Controls (#647): every meter, switch, link and key in one panel board. The circuits run down one bus,
  * A to F: the meters (the Claude Code plan, the Claude API against its $10, Skippy as an agent against $60, voice,
@@ -310,7 +312,7 @@ function Meters({ shown, now, signedIn }: { shown: MeterSpec[]; now: number; sig
 
 /* ── the breakers ── */
 
-interface BreakerSpec {
+export interface BreakerSpec {
   id: string;
   name: string;
   line: string;
@@ -328,7 +330,8 @@ async function sitePassword(method: "GET" | "POST", body?: unknown): Promise<{ s
   return { status: res.status, data: ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown> };
 }
 
-function Breakers({ now, signedIn, compact = false }: { now: number; signedIn: boolean; compact?: boolean }) {
+/** Every switch and what it's doing now, with its flip when it can be flipped from here. Shared by this page and the control desk (b3/ControlDesk.tsx). */
+export function useBreakers(now: number, signedIn: boolean): BreakerSpec[] {
   const pings = usePings();
   const checkPings = usePings((p) => p.check);
   const [site, setSite] = useState<SiteStatus | null>(null);
@@ -376,7 +379,7 @@ function Breakers({ now, signedIn, compact = false }: { now: number; signedIn: b
   const siteFixed = site?.source === "off" || site?.source === "none";
   const pingCan = signedIn && pings.support === "ok" && pings.state !== "blocked" && pings.state !== "not-set-up" && pings.state !== "checking";
 
-  const breakers: BreakerSpec[] = [
+  return [
     {
       id: "pings",
       name: "Pings",
@@ -431,7 +434,10 @@ function Breakers({ now, signedIn, compact = false }: { now: number; signedIn: b
       changed: `${party.on ? "On" : "Off"} since ${new Date(party.changed).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`,
     },
   ];
+}
 
+function Breakers({ now, signedIn, compact = false }: { now: number; signedIn: boolean; compact?: boolean }) {
+  const breakers = useBreakers(now, signedIn);
   if (compact)
     return (
       <ul className="bx-lamps" aria-label="Breakers">

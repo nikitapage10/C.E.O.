@@ -24,7 +24,7 @@ import { randomBytes } from "node:crypto";
 import type { BlobBackend } from "../../_blob.js";
 import { preFilter } from "../../_email/filter.js";
 import { readJson, updateJson } from "../../_haven/json.js";
-import { privateParts } from "../../_privacy.js";
+import { keepHeld } from "../../_privacy.js";
 import { plainLine } from "../../foundry.js";
 
 export const MEMORY_PATH = "desk/skippy/memory/memory.json";
@@ -110,7 +110,7 @@ const LISTS = /\b(?:skip[- ]?list|priority list|email[_ ]?skip|email[_ ]?priorit
 
 /** Why a piece of text can't be kept, or null when it can. `skipTerms` are the skip list's (EMAIL_SKIP_TERMS). */
 export function memoryRefusal(text: string, skipTerms: readonly string[] = []): Refusal | null {
-  if (privateParts(text).length) return "private";
+  if (keepHeld(text).length) return "private";
   if (LISTS.test(text)) return "lists";
   if (AMOUNT.test(text) || preFilter({ fromAddress: "", fromDomain: "", subject: text.slice(0, 500) }).kind !== "pass") return LEGAL.test(text) ? "legal" : "money";
   if (LEGAL.test(text)) return "legal";
@@ -132,7 +132,7 @@ const MONEY_TALK =
 const LEGAL_TALK = /\b(?:contract|lawsuit|legal notice|subpoena|summons|court|attorney|lawyer|settlement|sued?|suing|jury|lease agreement)\b/i;
 
 export function chatRefusal(text: string, skipTerms: readonly string[] = []): Refusal | null {
-  if (privateParts(text).length) return "private";
+  if (keepHeld(text).length) return "private";
   if (LISTS.test(text)) return "lists";
   if (LEGAL.test(text) || LEGAL_TALK.test(text)) return "legal";
   if (MONEY_TALK.test(text)) return "money";

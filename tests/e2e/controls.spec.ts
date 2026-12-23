@@ -51,22 +51,50 @@ async function stub(page: Page, signedIn: boolean) {
   return posts;
 }
 
-test("signed out, the meters say states only: no money anywhere", async ({ page }) => {
+const door = (page: Page, id: string) => page.locator(`.cdk-door[data-door="${id}"]`);
+
+test("signed out, Controls says states only: no money, no accounts, no keys", async ({ page }) => {
   await stub(page, false);
   await page.goto(`${BASE}/boiler/controls`);
-  const meters = page.locator("#ct-meters");
-  await expect(meters.getByText("Near its cap").first()).toBeVisible();
-  await expect(meters).not.toContainText("$");
+  await expect(page.getByText("Near its cap").or(page.getByText(/% of its cap|^\d+%$/)).first()).toBeVisible();
+  await expect(page.locator(".b3-page")).not.toContainText("$");
+  await expect(door(page, "keys")).toContainText("Sign in to see it.");
+  await door(page, "accounts").click();
+  const drawer = page.getByRole("dialog", { name: "Connected accounts" });
+  await expect(drawer).toContainText("Sign in with your passkey");
   await expect(page.getByRole("button", { name: "Connect Nest" })).toHaveCount(0);
+});
+
+test("a door opens one drawer; Escape closes it and gives the focus back (#1365)", async ({ page }) => {
+  await stub(page, true);
+  await page.goto(`${BASE}/boiler/controls`);
+  await expect(page.locator(".ct-page")).toHaveCount(0);
+  await door(page, "tools").click();
+  await expect(page.getByRole("dialog", { name: "Skippy's tools" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(door(page, "tools")).toBeFocused();
+  const hide = page.getByRole("switch", { name: "Hide personal details" });
+  await hide.click();
+  await expect(hide).toHaveAttribute("aria-checked", "true");
+  await hide.click();
+});
+
+test("an address into Controls opens the drawer it names, once", async ({ page }) => {
+  await stub(page, true);
+  await page.goto(`${BASE}/boiler/controls#ct-keys`);
+  await expect(page.getByRole("dialog", { name: "Keys" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(`${BASE}/boiler/controls`);
+  await page.goto(`${BASE}/boiler/controls?haven=nest-connected`);
+  await expect(page.getByRole("dialog", { name: "Connected accounts" })).toContainText("Google Nest is connected.");
 });
 
 test("signed in, Connect Nest and Connect Google Tasks are on Controls without any home device", async ({ page }) => {
   const posts = await stub(page, true);
   await page.goto(`${BASE}/boiler/controls`);
-  await expect(page.locator("#ct-meters")).toContainText("$5.00");
-  // The circuits are charts first (#746): Connections opens to the house's setup.
-  await page.locator("#ct-links .bx-fold").click();
-  const house = page.locator("#ct-house");
+  await door(page, "accounts").click();
+  const house = page.getByRole("dialog", { name: "Connected accounts" });
   await expect(house.getByRole("button", { name: "Connect Nest" })).toBeVisible();
   await expect(house.getByRole("button", { name: "Connect Google Tasks" })).toBeVisible();
   await house.getByRole("button", { name: "Connect Nest" }).click();
@@ -91,9 +119,8 @@ test("signed in, King Soopers is set up on Controls: ZIP, store picker, Connect 
   });
   await page.route("https://api.kroger.com/**", (r) => r.fulfill({ body: "kroger sign-in (stubbed)" }));
   await page.goto(`${BASE}/boiler/controls`);
-  // The circuits are charts first (#746): Connections opens to the house's setup.
-  await page.locator("#ct-links .bx-fold").click();
-  const house = page.locator("#ct-house");
+  await door(page, "accounts").click();
+  const house = page.getByRole("dialog", { name: "Connected accounts" });
   await house.getByRole("textbox", { name: "ZIP to find King Soopers stores near" }).fill("12345");
   await house.getByRole("button", { name: "Find stores" }).click();
   await house.getByRole("button", { name: "Use this" }).click();

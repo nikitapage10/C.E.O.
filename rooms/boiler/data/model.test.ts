@@ -75,12 +75,12 @@ describe("statuses come from the doc's own words", () => {
       LLM01: "tracked",
       LLM02: "covered",
       LLM03: "covered",
-      LLM04: "accepted",
+      LLM04: "covered",
       LLM05: "covered",
       LLM06: "tracked",
       LLM07: "accepted",
       LLM08: "not-applicable",
-      LLM09: "accepted",
+      LLM09: "covered",
       LLM10: "covered",
     });
     const tally = owaspTally();

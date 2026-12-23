@@ -25,6 +25,7 @@
 import { BlobPreconditionError, pickBlob, vercelBlob, type BlobBackend } from "../_blob.js";
 import { monthOf } from "./budget.js";
 import { WORLD_CAST } from "./cast.js";
+import { steers, without } from "../_grounded.js";
 import { scrub } from "./digest.js";
 import { DAY, type WorldStore } from "./store.js";
 import type { DayPage, StepCost, WorldCast } from "./types.js";
@@ -437,15 +438,16 @@ export const SCRIPT_WORDS = { min: 70, max: 120, hard: 140 };
 /** Fewer words than this from Claude, and the Chronicle's own lines are used instead. */
 const SCRIPT_MIN_USABLE = 40;
 
-/** A script for the ear: scrubbed, no markup, no bracketed cues (the speech model would act them out), capped. */
+/** A script for the ear: scrubbed, no markup, no bracketed cues (the speech model would act them out), no line that is an order to a model rather than news (#1365), capped. */
 export function cleanScript(text: string, words = SCRIPT_WORDS): string {
-  const plain = scrub(
-    text
+  // Checked before the markup goes, since chat markup is one of the signs, and again after, since markup can split words.
+  const plain = without(scrub(
+    without(text, steers)
       .replace(/[<＜][^>＞]{0,80}[>＞]/g, " ")
       .replace(/[<>＜＞]/g, " ")
       .replace(/^#+\s*/gm, "")
       .replace(/[*_`~|]/g, ""),
-  );
+  ), steers);
   const spoken = plain.split(" ").filter(Boolean);
   if (spoken.length <= words.hard) return plain;
   const cut = spoken.slice(0, words.hard).join(" ");

@@ -37,11 +37,13 @@ Private story details (character names, the arc's secrets) stay in those files a
 - **Posting is fully automatic** (2026-11-29) to Instagram, TikTok and YouTube Shorts; nothing blocks a post, and
   Nikita can delete a bad one. He only drops in notes for the next chapter. Hold the slot with `send_later`, never a
   background process in the container (`POSTING.md`, "Slot timing").
-- **Backup poster** (Nikita 2026-12-23, for when all Claude usage is used up): every finished post is also kept as a
-  slot in Azure, and a timer there sends it 20 minutes after its time if no thread has, with no Claude and no checks
+- **Backup poster** (Nikita 2026-12-23, for when all Claude usage is used up): every scheduled post is also kept as a
+  slot in Azure, and a timer there sends it 20 minutes after its time if no thread has, with no Claude and no checks,
+  but only a cut Nikita has confirmed as finished: a post starts held, and a new cut is held again
   (`api/_studio/slots.ts`). So the moment a post is scheduled, moved, re-cut, re-captioned or pulled, run
-  `pipeline/backup_post.py` (`sync`, `hold <id>`, `release <id>`, `list`), and pass `'slot': '<id>'` in every publish
-  call. A publish answered 409 `already-posted` means the backup sent it: don't post it again.
+  `pipeline/backup_post.py` (`sync`, `hold <id>`, `list`). Run `confirm <id> "<his words, date>"` only when he has said
+  that very cut is good. Pass `'slot': '<id>'` in every publish call. A publish answered 409 `already-posted` means the
+  backup sent it: don't post it again.
 - **Models:** Opus 5.5 writes scripts; Fable does the main build (art, animation, engine) only; Opus does review 1 and
   every fix round (back to Fable only if a review asks for a whole new sequence). Checks run as free scripts.
 - **Review cap is HARD** (Nikita 2026-12-02): at most 4 in-depth model reviews per chapter, one of them a fresh-eyes

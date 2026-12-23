@@ -3,6 +3,9 @@ import { isHalloweenNight } from "../../../apps/world/src/veil/veil.ts";
 import type { Link, Vendor, VendorProblem, VendorState } from "@ceo/desk/homeDevices.ts";
 import { isQuiet, nextMountain } from "../../today/data/todaySchedule.ts";
 
+// For the control desk (web/b3/ControlDesk.tsx), so the room reads Today's schedule in one place.
+export { mtTime, quietBands, until, type Run } from "../../today/data/todaySchedule.ts";
+
 /**
  * Boiler Room > Controls (#647): the panel board's arithmetic, kept apart from the page so it can be tested. Meters
  * read a month's spend against a cap (amber at 80%, red at 100%), with the days left and where the month ends at this

@@ -26,7 +26,7 @@ export interface RoomKit {
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 const BACK = -0.42, TALL = 2.75;
 
-/** What is outside: a sky by the hour over a made-up skyline, its windows lit after dark. */
+/** What is outside: a sky by the hour over a made-up low town, its windows lit after dark. */
 function outside(day: number, dusk: number): THREE.MeshBasicMaterial {
   const mix = (n: number[], d: number[], g: number[]) => `rgb(${n.map((v, i) => Math.round(lerp(lerp(v, d[i]!, day), g[i]!, dusk * 0.6))).join(",")})`;
   const map = picture(2048, 1024, (x, w, h) => {
@@ -36,13 +36,34 @@ function outside(day: number, dusk: number): THREE.MeshBasicMaterial {
     s.addColorStop(1, mix([44, 44, 68], [214, 226, 234], [250, 186, 120]));
     x.fillStyle = s; x.fillRect(0, 0, w, h);
     if (day < 0.3) for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(230,236,255,${rnd(0.1, 0.7) * (1 - day * 3)})`; x.fillRect(rnd(0, w), rnd(0, h * 0.5), 1.6, 1.6); }
-    for (const [far, base] of [[1, 0.62], [0, 0.72]] as const) for (let px = -20; px < w; ) {
-      const bw = rnd(26, 78), top = h * (base - rnd(0.02, far ? 0.24 : 0.17));
-      x.fillStyle = mix(far ? [25, 28, 46] : [14, 16, 27], far ? [140, 158, 176] : [104, 116, 130], far ? [92, 72, 92] : [52, 42, 60]);
-      x.fillRect(px, top, bw, h);
-      for (let yy = top + 8; yy < h; yy += 7) for (let xx = px + 5; xx < px + bw - 5; xx += 6) if (rnd() < lerp(0.2, 0.05, day)) { x.fillStyle = `rgba(255,${200 + rnd(0, 36)},${130 + rnd(0, 60)},${lerp(0.75, 0.2, day)})`; x.fillRect(xx, yy, 2, 3); }
-      px += bw + rnd(-6, 30);
-    }
+    // Seen from a few floors up, over a low town: hills far off, trees, flat roofs below the eye, and only a couple of blocks that come up level with it.
+    const eye = h * 0.7;
+    x.fillStyle = mix([26, 30, 50], [150, 170, 194], [112, 92, 122]); x.beginPath(); x.moveTo(0, h);
+    for (let px = 0; px <= w; px += 8) x.lineTo(px, eye - 26 - 20 * Math.sin(px * 0.0047 + 1) - 12 * Math.sin(px * 0.013) - 5 * Math.sin(px * 0.041));
+    x.lineTo(w, h); x.fill();
+    const trees = (y: number, r: number, n: number) => { for (let i = 0; i < n; i++) { const px = rnd(-10, w + 10); x.fillStyle = mix([13, 17, 22], [92 + rnd(-10, 12), 104 + rnd(-10, 12), 82], [52, 44, 50]); x.beginPath(); x.ellipse(px, y + rnd(0, r * 0.7), r * rnd(0.7, 1.4), r * rnd(0.6, 1), 0, 0, 7); x.fill(); } };
+    const lights = (px: number, y: number, bw: number, bh: number, on: number) => {
+      for (let yy = y + 9; yy < y + bh - 8; yy += 15) for (let xx = px + 8; xx < px + bw - 10; xx += 14) {
+        x.fillStyle = rnd() < on ? `rgba(255,${204 + rnd(0, 30)},${140 + rnd(0, 50)},${lerp(0.7, 0.18, day)})` : `rgba(${day > 0.4 ? "44,56,70,.32" : "0,0,0,.25"})`;
+        x.fillRect(xx, yy, 6, 8);
+      }
+    };
+    const block = (px: number, y: number, bw: number, tone: number, on: number) => {
+      const c = (n: number, d: number, g: number) => mix([n, n + 1, n + 9], [d + tone, d - 8 + tone * 0.8, d - 20 + tone * 0.6], [g, g * 0.8, g * 0.86]);
+      x.fillStyle = c(17, 148, 74); x.fillRect(px, y, bw, h - y);
+      x.fillStyle = c(24, 172, 96); x.fillRect(px - 2, y - 4, bw + 4, 6);
+      if (bw > 90) { x.fillStyle = c(20, 138, 66); x.fillRect(px + bw * 0.3, y - 14, 26, 11); x.fillRect(px + bw * 0.62, y - 10, 15, 7); }
+      lights(px, y, bw, h - y, on);
+    };
+    trees(eye - 4, 9, 260);
+    for (let px = -20; px < w; ) { const bw = rnd(60, 150); block(px, eye + rnd(4, 26), bw, rnd(-22, 18), lerp(0.2, 0.04, day)); px += bw + rnd(4, 60); }
+    // The two that stand a little higher.
+    block(w * 0.27, eye - 40, 118, 6, lerp(0.26, 0.05, day)); block(w * 0.71, eye - 26, 150, -14, lerp(0.26, 0.05, day));
+    trees(eye + 46, 17, 150);
+    for (let px = -40; px < w; ) { const bw = rnd(150, 300); block(px, eye + rnd(66, 110), bw, rnd(-26, 14), lerp(0.16, 0.03, day)); px += bw + rnd(20, 110); }
+    trees(eye + 150, 30, 110);
+    // Street lamps, once it is dark.
+    if (day < 0.4) for (let i = 0; i < 44; i++) { const px = rnd(0, w), y = eye + rnd(40, 200), g = x.createRadialGradient(px, y, 0, px, y, 15); g.addColorStop(0, "rgba(255,206,130,.75)"); g.addColorStop(1, "rgba(255,190,110,0)"); x.fillStyle = g; x.fillRect(px - 15, y - 15, 30, 30); }
   });
   return new THREE.MeshBasicMaterial({ map, fog: false, color: new THREE.Color().setScalar(lerp(0.9, 0.62, day)) });
 }

@@ -7,7 +7,7 @@ import "./roomBar.css";
  * bar along the bottom, in the same spot over the house and over every room's page, the closet, the plants and the
  * package room included. Never under the Desk's own bar at the top: he won't have two menus stacked there. It keeps
  * clear of Skippy in the corner; on a phone it sits just over the Desk's tabs, and the room mic moves up over it. An
- * icon and the name on a computer. On a phone all eight didn't fit (Nikita, the same day), so it holds four rooms and
+ * icon and the name on a computer. On a phone they didn't fit (Nikita, the same day), so it holds four rooms and
  * More, which opens the rest just above it. It takes the place of the tabs under the house's name and on each sheet.
  */
 
@@ -41,6 +41,7 @@ const ICON: Record<string, ReactNode> = {
   closet: <path d="M12 9.4V8.3a2 2 0 1 0-2-2M12 9.4l8.2 5.7c1 .7.5 2.3-.7 2.3h-15c-1.2 0-1.7-1.6-.7-2.3z" />,
   plants: <path d="M7.5 14.5h9l-1 5h-7zM12 14.5V9M12 10.5C12 7 9.5 5 5.8 5c0 3.5 2.5 5.5 6.2 5.5zM12 8.8c0-2.9 2.1-4.6 5.4-4.6 0 3.1-2.1 4.7-5.4 4.7" />,
   packages: <path d="M4.5 8 12 4.2 19.5 8v8L12 19.8 4.5 16zM4.5 8 12 11.8 19.5 8M12 11.8v8M8.2 6.1l7.5 3.8" />,
+  island: <path d="M4.5 13.5 8 9.5h12l-3.5 4zM4.5 13.5v5h12v-5M16.5 18.5l3.5-4v-5M12 7.2V4.5M8.6 7.2 7.4 5M15.4 7.2 16.6 5" />,
 };
 
 const Icon = ({ children }: { children: ReactNode }) => (

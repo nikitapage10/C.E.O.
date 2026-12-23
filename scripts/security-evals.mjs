@@ -23,6 +23,9 @@ const AREAS = [
   },
   { id: "builder-input", file: "builder-input.test.ts", blocks: null },
   { id: "skippy-chat", file: "skippy.test.ts", blocks: null },
+  { id: "skippy-memory", file: "memory.test.ts", blocks: null },
+  { id: "story-script", file: "story.test.ts", blocks: null },
+  { id: "visual-qa", file: "visualqa.test.ts", blocks: null },
 ];
 
 function areaOf(file, block) {

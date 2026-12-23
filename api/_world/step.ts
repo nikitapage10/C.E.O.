@@ -86,7 +86,7 @@ export async function runStep(deps: StepDeps): Promise<StepResult> {
     const prompt = buildPrompt({ cast, state, digest, clock: clockOf(now), recap: recapDay ? { day: recapDay, summaries: recapSummaries } : null });
     const asked = await deps.ask(prompt, answerSchema(cast)).catch((): Asked => ({ answer: null, usage: null }));
     if (asked.usage) cost = stepCost(asked.usage);
-    hour = readAnswer(asked.answer, cast, state.relationships, digest);
+    hour = readAnswer(asked.answer, cast, state.relationships, digest, [prompt.user, ...recapSummaries].join("\n"));
   }
   const source = hour ? "claude" : "scripted";
   const fallback = () => scriptedHour(cast, state.relationships, digest, state.step + 1, recapDay, recapSummaries);

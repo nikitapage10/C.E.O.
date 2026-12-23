@@ -24,6 +24,8 @@ import { SURROUND_LABELS, type PlanLight } from "../../../api/_haven/planShape.t
 import { deviceModel, disposeHomeMats, DOCKED_AT, HOME_MODELS, homeMats, homeModel, robotModel, STUDIO_GREEN, type HomeMats } from "./homeKit.ts";
 import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel, type SeatMats } from "./seatKit.ts";
 import type { HouseCat } from "./myshkaHouse.ts";
+import { islandRig, type IslandRig } from "./islandKit.ts";
+import { clearOfRig, rigSpot } from "./islandPlan.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { isLite } from "@ceo/engine/web/lite.ts";
@@ -63,6 +65,8 @@ export interface HouseOpts {
   onSpot?: (spot: Spot) => void;
   /** The plant cabinet or the plants on the Studio's desk were tapped (#1352). */
   onPlants?: (at: "cabinet" | "office") => void;
+  /** The kitchen island was tapped (#1367). */
+  onIsland?: () => void;
   /** Play the opening fly-up (#1076): once per open of the Haven, the page decides; never under reduced motion. */
   intro?: boolean;
   /** Pixels at the top of the house's box to keep clear on a narrow screen (the page's heading sits there). */
@@ -466,7 +470,7 @@ export class House {
     // The Gym drawn filled out (#718): whatever of the kit the plan doesn't place, placed in its free floor.
     // Drawn beyond the home (#729), at the top of the default view, not in front of it.
     // The main rooms dressed from their own walls (#747, furnish.ts), before the Gym is moved out back.
-    this.plan = withPackageRoom(withGym(gymBeyond(furnish(plan))));
+    this.plan = withPackageRoom(withGym(gymBeyond(clearOfRig(furnish(plan), wallsOf))));
     const main = plan.rooms.find((r) => !r.detached), drawn = main && this.plan.rooms.find((r) => r.id === main.id);
     if (main && drawn) this.shift = [main.parts[0]![0] - drawn.parts[0]![0], main.parts[0]![1] - drawn.parts[0]![1]];
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -951,6 +955,7 @@ export class House {
     this.gymKit(G);
     this.packageRoom(G);
     this.homeKit(G, M, S);
+    this.overIsland(G, M);
     // Whatever has no model of its own: a plain shape of its size, in its kind's colour.
     const plain = new Map<string, THREE.MeshStandardMaterial>();
     for (const it of this.plan.items) {
@@ -1010,6 +1015,23 @@ export class House {
     ];
     const [, rot, along, into] = gaps.reduce((a, b) => (b[0] < a[0] ? b : a));
     return { rot, along, into };
+  }
+
+  /** The projector, the mirror and the Kinect over the kitchen island, and the picture on it (#1367, islandKit.ts). */
+  private table: IslandRig | null = null;
+  private overIsland(G: GymGeo, M: HomeMats) {
+    const spot = rigSpot(this.plan, this.walls);
+    if (!spot) return;
+    const rig = (this.table = islandRig(this.renderer, G, M, spot, (x, y) => [this.wx(x), this.wz(y)], U, KIND_STYLE.island.height / U, this.rich));
+    this.disposers.push(() => rig.dispose());
+    this.still.add(rig.group);
+  }
+
+  /** Whether the picture lies on the island: the Island page's own switch. */
+  setTable(on: boolean) {
+    this.table?.show(on);
+    this.host.dataset.island = this.table ? (on ? "on" : "off") : "none";
+    this.dirty = true;
   }
 
   private mats: HomeMats | null = null;
@@ -1738,6 +1760,13 @@ export class House {
       ray.setFromCamera(ndc, this.camera);
       return this.plantBoxes.find((p) => ray.ray.intersectsBox(p.box))?.at ?? null;
     };
+    /** The island under a point (its top stands well off the floor, so the floor behind it won't do). */
+    const islandAt = (cx: number, cy: number) => {
+      const rc = cv.getBoundingClientRect();
+      ndc.set(((cx - rc.left) / rc.width) * 2 - 1, -((cy - rc.top) / rc.height) * 2 + 1);
+      ray.setFromCamera(ndc, this.camera);
+      return !!this.table && ray.ray.intersectsBox(this.table.box);
+    };
     const pick = (cx: number, cy: number) => {
       const at = floorAt(cx, cy);
       return at ? (roomAt(this.plan, at[0], at[1])?.id ?? null) : null;
@@ -1807,6 +1836,7 @@ export class House {
         } else {
           const plants = this.opts.onPlants ? plantsAt(e.clientX, e.clientY) : null;
           if (plants) this.opts.onPlants?.(plants);
+          else if (this.opts.onIsland && islandAt(e.clientX, e.clientY)) this.opts.onIsland();
           else this.opts.onPick(pick(e.clientX, e.clientY));
         }
       }
@@ -2017,6 +2047,7 @@ export class House {
     if (this.opts.reduce && !this.dirty && !moving) return;
     const t = this.opts.reduce ? 2.5 : (now - this.t0) / 1000;
     this.updateLights(t, dt, now);
+    this.table?.step(t, Math.max(0, this.dayNow));
     // On a phone the nanites drift at half the frames: they move too slowly for it to show.
     if (this.desk || this.dirty || (this.odd = !this.odd)) this.step(t);
     if (!this.opts.reduce) this.poseCat(t, dt);

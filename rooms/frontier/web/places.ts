@@ -190,6 +190,8 @@ export interface Quest {
   /** Its day and hour, when it has one. */
   d?: string;
   a?: number;
+  /** The hour is on the clocks at the place, which this device's are not. */
+  there?: boolean;
   where?: string;
   /** The to-do to tick when it's done. */
   todo?: string;
@@ -209,7 +211,17 @@ const alike = (a: string, b: string): boolean => {
 const OUT = /\b(drop(ping)? off|pick(ing)? up|return|exchange|buy|shop|store|mail|post office|ship|bank|dmv|appointment|dentist|doctor|vet|pharmacy|laundr\w+|dry clean\w*|grocer\w*|car wash|gas|hair ?cut|visit|go to|take .+ to)\b/i;
 const ONLINE = /\b(zoom|meet\.google|teams|webex|https?:|phone call|online|virtual)\b/i;
 
-export function questsOf(x: { places: readonly Place[]; events: readonly Ev[]; todos: readonly Todo[]; today: string; hour: number; no: ReadonlySet<string> }): Quest[] {
+/** A moment on this device's clock, as the clocks at another place say it. */
+export function hourThere(d: string, h: number, zone: string): { d: string; a: number; there: boolean } {
+  const when = new Date(`${d}T00:00:00`);
+  when.setMinutes(Math.round(h * 60));
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(when).map((x) => [x.type, x.value]));
+  const day = `${p.year}-${p.month}-${p.day}`, a = Number(p.hour) + Number(p.minute) / 60;
+  return day === d && Math.abs(a - h) < 0.02 ? { d, a: h, there: false } : { d: day, a, there: true };
+}
+type ZoneOf = (lat: number, lng: number) => string;
+
+export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; events: readonly Ev[]; todos: readonly Todo[]; today: string; hour: number; no: ReadonlySet<string> }): Quest[] {
   const out: Quest[] = [], seen = new Set<string>();
   for (const e of x.events) {
     const title = e.n.trim();
@@ -223,7 +235,9 @@ export function questsOf(x: { places: readonly Place[]; events: readonly Ev[]; t
     const guess = guessPlace(told ? [told, ...x.places.filter((p) => p.q.includes(key))] : x.places, { key, title, ...(e.where && { where: e.where }), no: x.no }) ?? (told ? { place: told, sure: !told.from } : null);
     if (!guess && !e.where) continue;
     seen.add(key);
-    out.push({ key, kind: "charter", n: title, d: e.d, a: told?.when?.a ?? e.a, ...(e.where && { where: e.where }), guess });
+    // An entry lasting the whole day has no hour to move.
+    const at = guess && x.zone && e.b - e.a < 23 ? hourThere(e.d, e.a, x.zone(guess.place.lat, guess.place.lng)) : { d: e.d, a: e.a, there: false };
+    out.push({ key, kind: "charter", n: title, d: at.d, a: at.there ? at.a : (told?.when?.a ?? at.a), ...(at.there && { there: true }), ...(e.where && { where: e.where }), guess });
   }
   for (const q of out.filter((o) => ROAD.test(o.n))) if (out.some((o) => o.d === q.d && !ROAD.test(o.n) && o.guess?.place.id === q.guess?.place.id)) out.splice(out.indexOf(q), 1);
   // An appointment found in his email, until it has passed or his calendar has it at that place.

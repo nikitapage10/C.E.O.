@@ -252,11 +252,12 @@ export async function createWorld(el, opts) {
   function shade() {
     const c = map.getCenter(),
       z = map.getZoom(),
-      up = opts.sun(opts.when?.() || new Date(), c.lat, c.lng).alt / RAD,
+      { alt, az } = opts.sun(opts.when?.() || new Date(), c.lat, c.lng),
+      up = alt / RAD,
       day = Math.max(0, Math.min(1, (up + 3) / 16)) * (1 - 0.35 * sky.cloud),
       dusk = Math.exp(-(((up - 1.5) / 6) ** 2)) * (1 - 0.6 * sky.cloud),
       murk = Math.min(1, Math.max(sky.fog, sky.snow * 0.5, sky.rain * 0.3)),
-      key = [day, dusk, murk, sky.lies].map((x) => x.toFixed(2)).join() + (z > SHOW - 0.5);
+      key = [day, dusk, murk, sky.lies, az].map((x) => x.toFixed(2)).join() + (z > SHOW - 0.5);
     // how many are out, by the hour the sun gives that place
     const h = (((opts.when?.() || new Date()).getTime() / 3600000 + c.lng / 15) % 24 + 24) % 24,
       bump = (m, w) => Math.exp(-(((h - m) / w) ** 2)),
@@ -266,8 +267,10 @@ export async function createWorld(el, opts) {
     shown = key;
     // close in, the city draws its own sky; from further out there is only the dark and a thin gold air round the globe
     map.setSky(z > SHOW - 0.5 ? undefined : { "sky-color": "#07080d", "horizon-color": css(mix([0.1, 0.08, 0.06], [0.3, 0.14, 0.06], z > 8 ? dusk : 0)), "fog-color": "#0a0b11", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.75, "atmosphere-blend": L(0, 0.2, 5, 0.12, 7.5, 0) });
-    // it stays the night network at every hour (Nikita, 2026-12-23): day and dusk only breathe on it
-    city.light({ day: day * 0.3, dusk: dusk * 0.7, murk, white: sky.lies });
+    // it stays the night network at every hour (Nikita, 2026-12-23): the sky only breathes, and the sun falls on the walls that face it
+    const rise = Math.max(0.06, Math.sin(alt)),
+      flat = Math.sqrt(1 - rise * rise);
+    city.light({ day: day * 0.3, dusk: dusk * 0.7, murk, white: sky.lies, sun: [Math.sin(az) * flat, rise, -Math.cos(az) * flat], noon: day, low: up > -5 ? dusk : dusk * 0.4 });
   }
   const hourly = setInterval(shade, 60000);
   shade();

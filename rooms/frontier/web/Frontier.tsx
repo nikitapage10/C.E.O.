@@ -10,7 +10,7 @@ import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
 import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
 import { drive, endDrives, joined, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
-import { MemoriesPanel, MemoryCard, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
+import { MemoriesPanel, MemoryCard, NextUp, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
 import { colorOf, facing, HOME_COLOR, HOME_ID, kmBetween, memoriesOf, memoryValue, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
@@ -94,7 +94,12 @@ export function Frontier() {
   const fog = ui?.fog !== 0;
   const no = useMemo(() => new Set(Array.isArray(ui?.no) ? ui.no.filter((x): x is string => typeof x === "string") : []), [ui]);
   const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60;
-  const quests = useMemo(() => questsOf({ places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [places, feed.events, feed.todos, today, hourNow, no]);
+  const [zone, setZone] = useState<((lat: number, lng: number) => string) | null>(null);
+  useEffect(() => {
+    // Which clocks a place goes by, worked out here: his places are not sent anywhere for it.
+    void import("@photostructure/tz-lookup").then((m) => setZone(() => m.default)).catch(() => {});
+  }, []);
+  const quests = useMemo(() => questsOf({ zone, places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [zone, places, feed.events, feed.todos, today, hourNow, no]);
   const pins = useMemo(() => tripPins(trips, places), [trips, places]);
   const offers = useMemo(() => places.filter((p) => p.offer), [places]);
   const home = places.find((p) => p.id === HOME_ID) ?? null;
@@ -224,9 +229,12 @@ export function Frontier() {
         const p = { lat: coords.latitude, lng: coords.longitude };
         setMe(p);
         if (first) void world.current?.goTo({ ...p, zoom: 15.6 });
+        if (first) setToast({ text: "The blue dot is you. Where you go isn't saved." });
         first = false;
       },
       (e) => {
+        // Between buildings a reading is often late: the last one stands until the next.
+        if (!first && e.code !== 1) return;
         setTracking(false);
         setToast({ text: e.code === 1 ? "Your browser isn't allowed to share your location with the Desk. You can change that in its settings for this site." : "Your location didn't come through. Try again in a moment." });
       },
@@ -541,10 +549,11 @@ export function Frontier() {
           <button type="button" title="Home" aria-label="Home" disabled={!home || hide} onClick={() => home && goTo(home, true)}>{ICONS.home}</button>
           <button type="button" title={tracking ? "Stop showing where I am" : "Where am I"} aria-label="Where am I" aria-pressed={tracking} onClick={() => setTracking(!tracking)}>{ICONS.me}</button>
           <button type="button" title={flat ? "Tilt the city" : "Look straight down"} aria-label={flat ? "Tilt the city" : "Look straight down"} aria-pressed={flat} onClick={() => setFlat(world.current?.tilt() ?? false)}>{ICONS.flat}</button>
-          <button type="button" title={fog ? "Lift the fog from places you haven't been" : "Bring the fog of war back"} aria-label="Fog of war" aria-pressed={fog} onClick={() => setting("fog", fog ? 0 : 1)}>{ICONS.fog}</button>
+          <button type="button" title={fog ? "Lift the fog from places you haven't been" : "Bring the fog of war back"} aria-label="Fog of war" aria-pressed={fog} onClick={() => (setting("fog", fog ? 0 : 1), setToast({ text: fog ? "The fog is lifted from everywhere" : "The fog is back. It clears around places you check in at" }))}>{ICONS.fog}</button>
           <button type="button" className="fr-zoom" title="Closer" aria-label="Closer" onClick={() => world.current?.zoom(1)}>+</button>
           <button type="button" className="fr-zoom" title="Further" aria-label="Further" onClick={() => world.current?.zoom(-1)}>−</button>
         </div>
+        {bare && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onTrip={(id) => (setView("trips"), show({ type: "trip", id }))} />}
         {ride !== null && (
           <div className="fr-ride" role="status">
             <span>To {way?.to.name}</span>

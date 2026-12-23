@@ -612,6 +612,34 @@
   color: var(--fr-gold);
   white-space: nowrap;
 }
+.desk .fr-hall .fr-next {
+  position: absolute;
+  z-index: 3;
+  left: 10px;
+  bottom: 42px;
+  max-width: calc(100% - 84px);
+  min-height: 48px;
+  padding: 8px 16px 9px;
+  border-left: 1px solid var(--fr-gold);
+  background: rgb(8 9 14 / 0.88);
+  text-align: left;
+}
+.desk .fr-next small,
+.desk .fr-next b {
+  display: block;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .fr-next small {
+  color: var(--fr-gold);
+  font-size: 13.5px;
+}
+.desk .fr-next b {
+  color: var(--fr-ink);
+  font-size: 16px;
+}
 .desk .fr-hall .fr-credit {
   position: absolute;
   z-index: 2;
@@ -749,11 +777,19 @@
   .desk .fr-sky {
     left: 12px;
     right: 70px;
-    top: 60px;
+    top: 66px;
     width: auto;
+    background: none;
     text-align: left;
+    pointer-events: none;
+  }
+  .desk .fr-sky > * {
+    pointer-events: auto;
   }
   .desk .fr-hall .fr-sky > button {
+    margin-left: -2px;
+    padding: 5px 12px;
+    background: rgb(8 9 14 / 0.88);
     text-align: left;
   }
   .desk .fr-panel {
@@ -819,7 +855,7 @@
   }
   .desk .fr-toast,
   .desk .fr-ride {
-    bottom: 30px;
+    bottom: 42px;
   }
   .desk .fr-ride > i {
     width: 70px;

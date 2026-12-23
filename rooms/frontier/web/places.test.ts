@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { facing, guessPlace, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
+import { facing, guessPlace, hourThere, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
 import { joined, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
@@ -55,6 +55,16 @@ describe("quests said twice", () => {
     const q = questsOf({ places, events, todos: [], ...ask });
     expect(q.map((x) => [x.n, x.guess?.place.id, x.a])).toEqual([["Pick up Alex at Sample Airport", "air", 14], ["The Sample Show", "hall", 19]]);
     expect(questsOf({ places, events: [ev("Drive to Sample Airport", "2026-12-24")], todos: [], ...ask })[0]!.n).toBe("Drive to Sample Airport");
+  });
+});
+
+describe("clocks", () => {
+  it("says an hour as the place's own clocks do, over midnight too", () => {
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(hourThere("2026-12-24", 14.5, here)).toEqual({ d: "2026-12-24", a: 14.5, there: false });
+    const utc = hourThere("2026-12-24", 23, "Asia/Tokyo"), back = new Date("2026-12-24T23:00:00");
+    expect(utc.d).toBe(new Date(back.getTime() + 9 * 3_600_000).toISOString().slice(0, 10));
+    expect(utc.a).toBe(new Date(back.getTime() + 9 * 3_600_000).getUTCHours());
   });
 });
 

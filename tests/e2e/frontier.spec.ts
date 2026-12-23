@@ -83,6 +83,9 @@ test("phone: the map is the page, and the Desk's bar is the only bar", async ({ 
   await open(page, true);
   await expect(page.locator(".fr-panel")).toHaveCount(0);
   await expect(page.locator(".fr-tabs")).toHaveCount(0);
+  // What comes next is one line on the map, and the way into the quests.
+  await page.locator(".fr-next").click();
+  await expect(page.locator(".fr-panel")).toBeVisible();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(over).toBeLessThanOrEqual(0);
 });

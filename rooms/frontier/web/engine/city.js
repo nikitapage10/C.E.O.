@@ -94,10 +94,13 @@ export function makeCity(ctx) {
         dusk: { value: 0 },
         murk: { value: 0 },
         white: { value: 0 },
+        sun: { value: new THREE.Vector3(0, 1, 0) }, // where it stands over that place
+        noon: { value: 0 }, // how much of its light reaches the city, 0 to 1
+        low: { value: 0 }, // how much of that is the low light of dusk and dawn
         inv: { value: new THREE.Matrix4() },
         G: { value: runes() },
       };
-      const head = `precision highp float;uniform float t,far,deep,foc,px,day,dusk,murk,white;uniform vec2 mid;uniform vec3 eye,hot,ping,sel,sc,ride;uniform int rings;uniform vec4 ring[${MAXP}];uniform vec3 tint[${MAXP}];
+      const head = `precision highp float;uniform float t,far,deep,foc,px,day,dusk,murk,white,noon,low;uniform vec3 sun;uniform vec2 mid;uniform vec3 eye,hot,ping,sel,sc,ride;uniform int rings;uniform vec4 ring[${MAXP}];uniform vec3 tint[${MAXP}];
      const vec3 gold=vec3(1.,.76,.40);
      float hs(vec3 p){p=fract(p*vec3(.1031,.1130,.1377));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
      float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(vec3(i,1.)),hs(vec3(i+vec2(1,0),1.)),f.x),mix(hs(vec3(i+vec2(0,1),1.)),hs(vec3(i+1.,1.)),f.x),f.y);}
@@ -106,7 +109,7 @@ export function makeCity(ctx) {
      // the colour of the ground: gold, and each place's own colour round it
      vec3 region(vec2 p){vec3 c=gold*.12;float w=.12;for(int i=0;i<rings-1;i++){if(ring[i].z<1.)continue;vec2 d=(p-ring[i].xy)/620.;float a=exp(-dot(d,d));c+=tint[i]*a;w+=a;}return c/w;}
      vec3 bg(vec3 d){float h=d.y;vec3 c=mix(vec3(.034,.034,.050),vec3(.010,.011,.019),smoothstep(-.05,.35,h))+vec3(.018,.014,.011)*pow(max(0.,1.-abs(h)*7.),3.);
-      c+=day*mix(vec3(.050,.062,.088),vec3(.020,.032,.062),smoothstep(-.05,.4,h));c+=dusk*vec3(.17,.070,.028)*pow(max(0.,1.-abs(h)*3.2),2.);return mix(c,vec3(.075,.078,.090),murk*.5*(1.-smoothstep(.0,.4,h)));}
+      c+=day*mix(vec3(.050,.062,.088),vec3(.020,.032,.062),smoothstep(-.05,.4,h));c+=dusk*vec3(.17,.070,.028)*pow(max(0.,1.-abs(h)*3.2),2.);c+=noon*vec3(.050,.047,.045)*pow(max(0.,1.-abs(h)*1.5),2.);float az=max(0.,dot(normalize(vec3(d.x,.001,d.z)),normalize(vec3(sun.x,.001,sun.z))));c+=low*vec3(.21,.085,.026)*pow(max(0.,1.-abs(h)*2.6),3.)*(.25+.75*az*az);return mix(c,vec3(.075,.078,.090),murk*.5*(1.-smoothstep(.0,.4,h)));}
      float haze(vec3 p){float d=distance(p,eye)/(deep*(1.-.55*murk));return exp(-d*d)*(1.-smoothstep(far*.72,far,distance(p.xz,mid)));}
      // on a ride, whatever stands between him and the road sinks out of the way
      float sink(vec2 c){if(ride.z<=0.)return 1.;vec2 o=c-mid;float back=-dot(o,ride.xy),side=abs(o.x*ride.y-o.y*ride.x);return 1.-.88*ride.z*smoothstep(-40.,30.,back)*(1.-smoothstep(520.,620.,back))*(1.-smoothstep(48.+back*.14,95.+back*.14,side));}
@@ -144,11 +147,13 @@ export function makeCity(ctx) {
           `varying vec3 p,A,kk,rg;varying float h,kn,s;
           void main(){bool roof=A.y<0.;float mine=step(.01,dot(kk,vec3(1.))),H=haze(p),Y=clamp(p.y/(h*${TALL.toFixed(1)}),0.,1.);vec3 N=roof?vec3(0.,1.,0.):vec3(cos(A.z),0.,-sin(A.z)),V=normalize(p-eye);float fr=pow(max(0.,1.-abs(dot(V,N))),3.);
            vec3 c=vec3(.007,.008,.013)+rg*(kn*(roof?.050+.030*s:.012+.085*Y*Y)+fr*.06*kn)+day*vec3(.020,.026,.040)*(roof?1.:.4+.5*Y)*(.4+.6*kn);
+           // the sun on it: warm silver at noon, ember when it is low, and only on the sides that face it
+           {vec3 O=roof?N:N*sign(-dot(V,N)+1e-4);float sl=max(0.,dot(O,sun)),on=.35+.65*kn;c+=noon*vec3(.104,.094,.078)*(.12+sl)*on*(roof?.55:.45+.55*Y)+low*vec3(.25,.098,.028)*sl*on*(roof?.4:.25+.75*Y);}
            if(!roof){
             // floors, every few storeys, and up close the lit windows
             float n=min(6.,floor(h/24.)),y=Y*max(n,1.),fy=fwidth(y),q=abs(fract(y-.5)-.5);if(n>1.&&Y<.97&&Y>.03)c+=rg*(1.-smoothstep(0.,1.3,q/max(fy,1e-4)))*(.02+.10*kn)*(1.-smoothstep(.1,.4,fy));
             vec2 w=vec2(A.x/4.2,h*Y/3.7),f=fract(w),fw=fwidth(w);float nr=1.-smoothstep(.12,.42,max(fw.x,fw.y));float pane=step(.24,f.x)*step(f.x,.76)*step(.3,f.y)*step(f.y,.76),r=hs(vec3(floor(w),floor(s*900.)));
-            c+=mix(rg,vec3(1.,.90,.72),.35)*kn*pane*nr*step(mix(.78,.94,day),r)*(.25+.5*fract(r*31.))*step(6.,h);}
+            c+=mix(rg,vec3(1.,.90,.72),.35)*kn*pane*nr*step(mix(.70,.95,noon),r)*(.25+.5*fract(r*31.))*step(6.,h);}
            if(roof)c+=white*vec3(.150,.172,.215)*(.35+.65*smoothstep(.25,.7,nz(p.xz*.05+s*40.)))*(.55+.45*kn);
            c+=kk*mine*(roof?.16:.04+.16*Y);
            float isSel=sel.z>0.?1.-step(sel.z,distance(p.xz,sel.xy)):0.;c+=sc*isSel*(.08+.30*Y);c+=gold*wave(p.xz)*.35;
@@ -167,7 +172,7 @@ export function makeCity(ctx) {
           `varying vec3 p,rg;varying vec2 q;varying float kn;void main(){float e=max(0.,1.-abs(q.y)),big=q.x<1.5?1.:q.x<2.5?.72:q.x<3.5?.46:.32;
           vec3 c=rg*(.06+.52*kn)*big*e*e+mix(rg,vec3(1.,.92,.78),.5)*(.02+.22*kn)*big*smoothstep(.62,1.,e);
           // live traffic: ember where it is slow, red where it stands
-          if(q.x>4.5)c=(q.x>5.5?vec3(1.,.40,.10):vec3(1.,.12,.06))*(.55+.45*kn)*(.30*e*e+.55*smoothstep(.55,1.,e));c+=gold*wave(p.xz)*e;gl_FragColor=vec4(c*haze(p)*(1.-.25*day),1.);}`,
+          if(q.x>4.5)c=(q.x>5.5?vec3(1.,.40,.10):vec3(1.,.12,.06))*(.55+.45*kn)*(.30*e*e+.55*smoothstep(.55,1.,e));c+=gold*wave(p.xz)*e;gl_FragColor=vec4(c*haze(p)*(1.-.30*noon),1.);}`,
           glow,
         ),
         // the lights in the streets: warm white coming toward him, ember going away, a cold signal now and then
@@ -229,7 +234,7 @@ export function makeCity(ctx) {
           flat,
           mat(
             `varying vec3 p,lit;void main(){p=vec3(position.x*far*1.3+mid.x,0.,position.z*far*1.3+mid.y);lit=region(p.xz)*known(p.xz);gl_Position=projectionMatrix*vec4(p,1.);}`,
-            `varying vec3 p,lit;void main(){vec3 V=normalize(p-eye);gl_FragColor=vec4(mix(bg(V),vec3(.010,.011,.017)+day*vec3(.012,.016,.026)+lit*.05+white*vec3(.026,.031,.041)*(.4+.6*nz(p.xz*.018))+gold*wave(p.xz)*.1,haze(p)),1.);}`,
+            `varying vec3 p,lit;void main(){vec3 V=normalize(p-eye);gl_FragColor=vec4(mix(bg(V),vec3(.010,.011,.017)+day*vec3(.012,.016,.026)+noon*vec3(.017,.016,.014)+low*vec3(.018,.007,.002)+lit*.05+white*vec3(.026,.031,.041)*(.4+.6*nz(p.xz*.018))+gold*wave(p.xz)*.1,haze(p)),1.);}`,
             { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 },
           ),
         ),
@@ -719,12 +724,15 @@ export function makeCity(ctx) {
       }
     },
     // the hour and the sky over it. day and dusk run 0 to 1; murk is fog and falling snow, white is snow lying on the roofs
-    light({ day, dusk, murk, white = 0 }) {
+    light({ day, dusk, murk, white = 0, sun, noon = 0, low = 0 }) {
       const U = this.u;
       U.day.value = day;
       U.dusk.value = dusk;
       U.murk.value = murk;
       U.white.value = white;
+      if (sun) U.sun.value.set(...sun);
+      U.noon.value = noon;
+      U.low.value = low;
       this.map?.triggerRepaint();
     },
     // how busy the streets are: the share of cars out on each kind of street, and how fast they go

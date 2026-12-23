@@ -53,7 +53,7 @@ export function PlacesPanel({ places, ready, today, me, onOpen, onKeep, onDrop }
   const row = (p: Place) => (
     <Row
       key={p.id} color={colorOf(p)} on={p.id === HOME_ID || p.been.length > 0} name={p.n} onClick={() => onOpen(p.id)}
-      line={p.id === HOME_ID ? "Home" : p.been.length ? `${plural(p.been.length, "visit")}, last ${ago(p.been.at(-1)!, today)}` : "Not visited yet"}
+      line={p.id === HOME_ID ? "Your Haven" : p.been.length ? `${plural(p.been.length, "visit")}, last ${ago(p.been.at(-1)!, today)}` : "Not visited yet"}
       {...(me && p.id !== HOME_ID && { end: miles(kmBetween(me, p)) })}
     />
   );
@@ -391,6 +391,19 @@ export function Results({ s, onBack, onPick, onAgain }: { s: { list: Found[] | n
 }
 
 /* ── The hour and the weather there ── */
+
+/** On a phone the map stands alone, so what comes next is one line on it: the soonest entry or trip, and the way to the rest. */
+export function NextUp({ quests, pins, today, onQuests, onTrip }: { quests: Quest[]; pins: TripPin[]; today: string; onQuests: () => void; onTrip: (id: string) => void }) {
+  const q = quests.find((x) => x.kind === "charter" && x.d), t = pins.filter((p) => p.trip.from && p.trip.st === "Booked" && (p.trip.to ?? p.trip.from) >= today).sort((a, b) => a.trip.from!.localeCompare(b.trip.from!))[0];
+  if (!q && !t) return null;
+  const trip = t && (!q || t.trip.from! < q.d!) ? t : null;
+  return (
+    <button type="button" className="fr-next" onClick={() => (trip ? onTrip(trip.trip.id) : onQuests())}>
+      <small>{trip ? tripWhen(trip, today) : whenOf(q!, today)}</small>
+      <b>{trip ? trip.trip.n : q!.n}</b>
+    </button>
+  );
+}
 
 export function SkyChip({ weather, hour, real, close, onHour }: { weather: Weather | null; hour: number; real: boolean; close: boolean; onHour: (h: number | null) => void }) {
   const [open, setOpen] = useState(false);

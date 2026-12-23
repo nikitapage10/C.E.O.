@@ -69,10 +69,11 @@ function prefetchLattice(): Plugin {
       order: "post",
       handler(_html, ctx) {
         const bundle = ctx.bundle;
-        if (!bundle) return;
+        // The Listen page (listen.html) is its own small page: it never prefetches the Lattice.
+        if (!bundle || ctx.path.endsWith("listen.html")) return;
         const chunks = Object.values(bundle).filter((c): c is OutputChunk => c.type === "chunk");
         const byName = new Map(chunks.map((c) => [c.fileName, c]));
-        const entry = chunks.find((c) => c.isEntry);
+        const entry = chunks.find((c) => c.isEntry && c.name !== "listen");
         // The Lattice's App.tsx by its full path: the Desk is its own package now (@ceo/desk in apps/desk, #617), so a
         // bare "/src/App.tsx" could one day match a file of the Desk's. Finding neither fails the build rather than
         // quietly shipping a Desk that no longer prefetches the Lattice.
@@ -129,6 +130,8 @@ export default defineConfig({
     // smallest subsets fall under Vite's 4 kB inline limit.
     assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
     rolldownOptions: {
+      // Two pages: the app, and the Listen page the iPhone's Action Button opens (src/listen), which loads none of the Desk.
+      input: { index: fileURLToPath(new URL("./index.html", import.meta.url)), listen: fileURLToPath(new URL("./listen.html", import.meta.url)) },
       output: {
         // Two library chunks that change rarely, so returning visitors keep them cached between deploys:
         // `vendor` is what the Desk needs (React, zustand), `three` is three.js and everything the Lattice adds.

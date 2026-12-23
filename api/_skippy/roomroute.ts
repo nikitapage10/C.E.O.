@@ -33,6 +33,8 @@
  *                          page: what he can act on or answer ("can you dispense one portion of dry food?") comes back as
  *                          the chair's line → 200 { lines: [{ by: "kernel", text }], skippy: true, audio?, wrote? }; his
  *                          fast tier judges a remark on the debate itself and gives it back to the members' live talk.
+ *   POST /api/skippy-room  { room: "listen", text }   the Listen page (/listen, 2026-12-23): Skippy himself, at most 600
+ *                          characters, with `voice` in the answer when a submind chimes in → 200 { say, kind, voice?, audio? }.
  *     → 401 signed-out, 403 cross-site, 400 { say } nothing heard or too long, 413 too big, 415 not JSON or audio,
  *       422 { say, audio? } held by the privacy check, 429 { say, audio? } the chat's pace, 502 { say, audio? }, 503
  *       not-set-up.
@@ -69,6 +71,8 @@ import {
 
 /** The longest words taken (the phone's own cap). */
 export const ROOM_TEXT_MAX = 300;
+/** The Listen page's own (the chat's cap, api/_skippy/prompt.ts MESSAGE_MAX): he talks there at length, with no key held. */
+export const LISTEN_TEXT_MAX = 600;
 /** The most a JSON body may be (bytes): the words, the history, the page's lines and the screen's metadata. */
 const BODY_MAX = 12 * 1024;
 /** The header a clip's screen metadata rides in (#1027): its JSON, URI-encoded. */
@@ -260,7 +264,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     last = readLast(body.last);
   }
   if (!text) return json({ say: "I didn't catch anything. Try again." }, 400);
-  if (text.length > ROOM_TEXT_MAX) return json({ say: "That's too long for me. Keep it to a sentence or two." }, 400);
+  if (text.length > (voice.room === "listen" ? LISTEN_TEXT_MAX : ROOM_TEXT_MAX)) return json({ say: "That's too long for me. Keep it to a sentence or two." }, 400);
 
   // The Haven's list and to-do rules first, with no model call (Hey Skippy's own, api/_haven/classify.ts). Only in the
   // Haven: in the Green "add Tre Tucker" is a waiver claim, not shopping. A device ask is the brain's, on every page.
@@ -271,6 +275,8 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
   // The tools that changed something on the submind's turn (#698): the page reads itself again.
   let wrote: { wrote: string[]; did: string[] } | null = null;
   let deviceTurn = false;
+  // On the Listen page, the submind whose subject it is (2026-12-23): its name on the page and its bend on the voice.
+  let chime: RoomVoice | null = null;
   if (sorted.kind === "shopping" && deps.blob) {
     // Things to buy (#735) when the words said so; the Kitchen list otherwise.
     const { added, already } = await listOf(deps.blob, sorted.list ?? "kitchen").add(sorted.items, now);
@@ -297,6 +303,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     if (turn.needScreen) return json({ needScreen: true, text, kind: "skippy" });
     say = turn.error ? ROOM_SAYS[turn.error] : spokenRoom(turn.reply, turn.handedOff);
     status = turn.error ? STATUS[turn.error] : 200;
+    if (voice.room === "listen" && !turn.error && turn.room) chime = roomVoiceOf(turn.room);
     if (!turn.error && turn.wrote?.length) wrote = { wrote: turn.wrote, did: turn.did ?? [] };
     // The rules tier ran a device (#926): said as a device ask, as before.
     if (!turn.error && turn.tier === "rules" && turn.wrote?.includes("home_device")) deviceTurn = true;
@@ -305,12 +312,13 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
   // Which room and which way, never what was said.
   deps.log(`room voice: ${voice.room} ${kind}${audio ? " (clip)" : ""}`);
   // Every answer in his voice when the sound is on (#926): a refusal or a failure too, with its status.
-  const spoken = await speakRoom(say, voice.sound, deps.eleven, deps.ledger, now, deps.fetcher);
+  const spoken = await speakRoom(say, (chime ?? voice).sound, deps.eleven, deps.ledger, now, deps.fetcher);
   const voiced = spoken ? { audio: Buffer.from(spoken).toString("base64") } : {};
   if (status !== 200) return json({ say, kind, ...voiced }, status);
   return json({
     say,
     kind,
+    ...(chime && { voice: chime.room }),
     ...wrote,
     ...voiced,
   });

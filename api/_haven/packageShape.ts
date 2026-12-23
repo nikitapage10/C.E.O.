@@ -19,8 +19,8 @@ export const SAME_TIME_MS = 10 * MINUTE;
 export const REMINDER_GRACE_MS = 45 * MINUTE;
 /** The account's delivery time and the mail's are this close for the same package. */
 export const ACCOUNT_MATCH_MS = 15 * MINUTE;
-/** While the account said "still there" this recently, a missing reminder clears nothing. */
-export const ACCOUNT_FRESH_MS = 30 * MINUTE;
+/** A reminder this late is worth asking the account about, before it counts as missing (REMINDER_GRACE_MS). */
+export const REMINDER_LATE_MS = 20 * MINUTE;
 /** A cleared package keeps its code this long, for Undo; the package itself is kept KEEP_MS. */
 export const CODE_KEEP_MS = DAY;
 export const KEEP_MS = 14 * DAY;
@@ -165,12 +165,12 @@ export function nextReminder(p: Pick<Package, "deliveredAt" | "lastMailAt">): nu
 
 /**
  * Clears what a missing reminder says is gone. Called only once every mail up to `now` has been read, so an outage
- * never clears anything. A package the account just listed as waiting stays whatever the mail did.
+ * never clears anything. A package the account listed as waiting after its reminder was due stays whatever the mail did.
  */
 export function clearQuiet(packages: readonly Package[], now: number): Package[] {
   return packages.map((p) => {
     if (p.cleared || now < nextReminder(p) + REMINDER_GRACE_MS) return p;
-    if (p.seenAt !== null && now - p.seenAt < ACCOUNT_FRESH_MS) return p;
+    if (p.seenAt !== null && p.seenAt >= nextReminder(p)) return p;
     return { ...p, cleared: { how: "quiet", at: now } };
   });
 }

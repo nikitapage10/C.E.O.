@@ -885,8 +885,8 @@ reports its tank, so every level is counted from the last fill.
   collected (matched by delivery time, `api/_haven/parcelAccount.ts`); or, 45 minutes after a reminder should have come and
   didn't, worded as "Looks picked up". Undo brings it back.
 - **The parcel account.** Its web API is unofficial. Nikita types the login once on the page; it is tried first, then sealed as
-  `parcel-account` in the home vault. Only the sign-in and the parcel list are ever called, about every 10 minutes and only
-  while something waits. One refused sign-in forgets the login, so it never locks him out.
+  `parcel-account` in the home vault. Only the sign-in and the parcel list are ever called, and only while something waits:
+  twice a day, 20 minutes after a code was up at the kiosk, just before a fee question, and when a reminder is late. One refused sign-in forgets the login, so it never locks him out.
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
 - **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.

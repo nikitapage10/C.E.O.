@@ -13,6 +13,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 - **Texts are turned off for now** (2026-11-26, #1246): `TEXTS_TURNED_OFF` in `packages/core/src/relay.ts`. A quiet hub
   is not an outage; don't ask Nikita to do anything on the Mac. Turning texts back on is that one flag.
+  While it is set the site shows no texts and sends no "replies owed" push, even if the hub on the Mac still reports
+  (2026-12-23; the push had been missed in #1246). The "An email needs you" push is separate and stays.
 - **No money or legal mail** (2026-10-23, tightened 10-24): bills, payments, debts, statements, invoices, receipts,
   collections, brokerage, crypto, insurance, tax, transfers, legal and contracts are not summarized, drafted or stored;
   only a bare count of urgent alerts. Any money-looking item on Relay is a bug. A private skip list lives only in a

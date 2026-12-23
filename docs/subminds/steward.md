@@ -50,7 +50,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   with black locks, standing in the building's lobby (`packageLobby.ts`: charcoal panels, patterned paper, oak parquet, pressed tin,
   wire globes, plants; plain white walls were "lame and boring"). Kiosk A is the big bank, Kiosk B a shorter one round the corner, the package room a little
   room of its own full of parcels. Nikita found a flat card list "boring and lame" and a green and brass mailroom "a little too
-  fancy" (2026-12-23): when a real place exists, ask for or find a photo first and draw that. Each waiting parcel comes out of
+  fancy" (2026-12-23): when a real place exists, ask for or find a photo first and draw that. With nothing waiting the camera
+  stands back so the package room, both kiosks and the lounge are in one view (his ask); WASD or a drag swings it a little. The
+  parcel account is read twice a day at most, plus once when it settles a question (Nikita: a "low pull").
+  Each waiting parcel comes out of
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
   the drawing, never in the stored plan. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.

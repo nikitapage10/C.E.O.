@@ -10,7 +10,7 @@
  *          { action: "signout" }              forgets it
  *
  * The mail comes from the Gmail minute (api/_email/tick.ts), which hands each parcel notice to `mailShelf().add` and,
- * once it has read everything up to now, calls `checked`. The account is read every ten minutes while something waits,
+ * once it has read everything up to now, calls `checked`. The account is read twice a day while something waits (Nikita, 2026-12-23), and once more when it would settle a question,
  * and right before any fee question (`runShelf`, on the Haven's five-minute timer in azure/src/index.ts).
  *
  * Codes are private: the shelf is sealed in the private store (haven/packages.json) under GMAIL_TOKEN_KEY, sent only to
@@ -40,6 +40,8 @@ import {
   OPENED_ASK_MS,
   prune,
   foundOf,
+  nextReminder,
+  REMINDER_LATE_MS,
   settleAccount,
   spotText,
   waiting,
@@ -50,8 +52,8 @@ import {
 import { AccountRefused, readAccount, signIn, type Fetch, type StoredAccount } from "./parcelAccount.js";
 
 export const SHELF_PATH = "haven/packages.json";
-/** The account is read this often while something waits (a little under two beats of the timer). */
-export const ACCOUNT_EVERY_MS = 9 * MINUTE;
+/** The account is read this often while something waits: twice a day, a beat early so it never drifts. */
+export const ACCOUNT_EVERY_MS = 12 * HOUR - 5 * MINUTE;
 const BODY_MAX = 4 * 1024;
 export const PACKAGE_ID = /^[0-9a-f]{12}$/;
 const newId = () => randomBytes(6).toString("hex");
@@ -199,8 +201,11 @@ export async function runShelf(deps: ShelfDeps): Promise<ShelfRun> {
   const charged = (p: Package) => !p.cleared && !p.feePinged && p.fee !== null;
   const quiet = isQuiet(now);
   const due = !quiet && shelf.packages.some((p) => ending(p) || opened(p) || charged(p));
+  // A reminder that is late: collected, or just slow. The account knows, so it is asked once.
+  const read = shelf.account.checkedAt ?? 0;
+  const late = shelf.packages.some((p) => !p.cleared && now >= nextReminder(p) + REMINDER_LATE_MS && read < nextReminder(p) + REMINDER_LATE_MS);
   let run: ShelfRun = "idle";
-  if (shelf.account.state !== "none" && shelf.account.state !== "refused" && (due || now - (shelf.account.checkedAt ?? 0) >= ACCOUNT_EVERY_MS)) {
+  if (shelf.account.state !== "none" && shelf.account.state !== "refused" && (due || late || (shelf.account.state === "ok" && !shelf.account.found) || now - read >= ACCOUNT_EVERY_MS)) {
     shelf = await checkAccount(deps);
     run = shelf.account.state === "ok" ? "checked" : shelf.account.state === "none" ? "idle" : shelf.account.state;
   }

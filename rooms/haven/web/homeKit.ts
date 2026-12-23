@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ramp, softSheet } from "./finish.ts";
 import type { Kind, Spot } from "./data.ts";
 import type { GymGeo } from "./gymKit.ts";
 import { RISE } from "./style.ts";
@@ -137,27 +138,12 @@ export function drawArt(c: HTMLCanvasElement) {
  * The island's floor glow (#1085): a canvas the size of the island plus `pad` on every side, white where the island
  * stands and fading smoothly to clear at the pad's edge, so the additive green reads as diffused light on the floor.
  */
-export function islandGlow(L: number, D: number, pad: number, px = 128): HTMLCanvasElement {
+export function islandGlow(L: number, D: number, pad: number, px = 128): THREE.DataTexture {
   const W = L + pad * 2, H = D + pad * 2;
-  const cw = px, ch = Math.max(16, Math.round((px * H) / W));
-  const c = document.createElement("canvas");
-  c.width = cw;
-  c.height = ch;
-  const x = c.getContext("2d");
-  if (!x) return c;
-  const img = x.createImageData(cw, ch);
-  for (let j = 0; j < ch; j++)
-    for (let i = 0; i < cw; i++) {
-      const u = ((i + 0.5) / cw) * W - W / 2, v = ((j + 0.5) / ch) * H - H / 2;
-      const dx = Math.max(0, Math.abs(u) - L / 2), dy = Math.max(0, Math.abs(v) - D / 2);
-      const t = Math.min(1, Math.hypot(dx, dy) / pad);
-      const a = Math.pow(1 - t, 2.2);
-      const k = (j * cw + i) * 4;
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
-      img.data[k + 3] = Math.round(a * 255);
-    }
-  x.putImageData(img, 0, 0);
-  return c;
+  return softSheet(px, Math.max(16, Math.round((px * H) / W)), (u, v) => {
+    const dx = Math.max(0, Math.abs(u - 0.5) * W - L / 2), dy = Math.max(0, Math.abs(v - 0.5) * H - D / 2);
+    return Math.pow(1 - Math.min(1, Math.hypot(dx, dy) / pad), 2.2);
+  });
 }
 
 /**
@@ -167,21 +153,7 @@ export function islandGlow(L: number, D: number, pad: number, px = 128): HTMLCan
 export const STUDIO_GREEN = 0x00ff3c;
 
 /** A side's wash (#1122): bright at the top, under the lip, fading to nothing towards the floor. */
-export function islandWash(px = 64): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = 4;
-  c.height = px;
-  const x = c.getContext("2d");
-  if (!x) return c;
-  const g = x.createLinearGradient(0, 0, 0, px);
-  g.addColorStop(0, "rgba(255,255,255,0.95)");
-  g.addColorStop(0.18, "rgba(255,255,255,0.55)");
-  g.addColorStop(0.55, "rgba(255,255,255,0.14)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  x.fillStyle = g;
-  x.fillRect(0, 0, 4, px);
-  return c;
-}
+export const islandWash = (px = 64): THREE.DataTexture => softSheet(4, px, (_, v) => ramp([[0, 0.95], [0.18, 0.55], [0.55, 0.14], [1, 0]], v));
 
 export function homeMats(): HomeMats {
   const m = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
@@ -290,7 +262,7 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       }
       if (typeof document !== "undefined") {
         M.underwash.map?.dispose();
-        M.underwash.map = new THREE.CanvasTexture(islandWash());
+        M.underwash.map = islandWash();
         M.underwash.needsUpdate = true;
       }
       // The wash down each side, from under the lip to the kick.
@@ -308,7 +280,7 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       const pad = 0.4;
       if (typeof document !== "undefined") {
         M.underhalo.map?.dispose();
-        M.underhalo.map = new THREE.CanvasTexture(islandGlow(L, D, pad));
+        M.underhalo.map = islandGlow(L, D, pad);
         M.underhalo.needsUpdate = true;
       }
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(L + pad * 2, D + pad * 2), M.underhalo);

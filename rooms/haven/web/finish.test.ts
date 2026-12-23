@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { existsSync } from "node:fs";
-import { live, mergeStill, SHEETS, skipDarkLights } from "./finish.ts";
+import { live, mergeStill, ramp, SHEETS, skipDarkLights, softDisc } from "./finish.ts";
 import { GymGeo, gymMats } from "./gymKit.ts";
 import { nearestOn } from "./house.ts";
 import { headOf } from "./seatKit.ts";
@@ -89,5 +89,18 @@ describe("the sheets Safari gets as files", () => {
   // Safari speckles what is read back from a canvas (2026-12-23): node scripts/haven-surfaces.mjs draws them.
   it("has a file for every one", () => {
     for (const name of Object.keys(SHEETS)) expect(existsSync(`apps/world/public/desk/haven-${name}.webp`), name).toBe(true);
+  });
+});
+
+describe("soft sheets are numbers, not canvases", () => {
+  it("a disc is one clean colour, full in the middle and gone at the rim", () => {
+    const { data, width } = softDisc(64, [[0, 1], [0.4, 0.4], [1, 0]]).image as { data: Uint8Array; width: number };
+    const alpha = (x: number, y: number) => data[(y * width + x) * 4 + 3]!;
+    expect(alpha(32, 32)).toBeGreaterThan(240);
+    expect(alpha(0, 0)).toBe(0);
+    for (let i = 0; i < data.length; i += 4) expect([data[i], data[i + 1], data[i + 2]]).toEqual([255, 255, 255]);
+  });
+  it("ramp runs straight between its stops and holds at the ends", () => {
+    expect([-1, 0, 0.25, 0.5, 2].map((t) => ramp([[0, 1], [0.5, 0], [1, 0]], t))).toEqual([1, 1, 0.5, 0, 0]);
   });
 });

@@ -266,7 +266,7 @@ export async function startWatch(
     `Watching "${watch.title}".`,
     drive
       ? `The drive is ${drive.minutes} minutes ${drive.live ? "with the traffic expected then" : "in usual traffic (no live traffic source is set up yet, so say that)"}; with ${ROOM_MIN} minutes of room he leaves at ${clock(leave)}.${moved ? " The calendar shows that." : " The calendar's drive block could not be changed."}`
-      : "The drive time could NOT be looked up: tell him you don't know it yet, and that the block on the calendar is a placeholder, not a known time.",
+      : "The drive time isn't known yet (the lookup found nothing): tell him plainly that you don't have it, that no drive is blocked as known, and that it is looked up again on each check.",
     ident ? (flight ? `Flight ${ident} is ${flight.state}, due ${clock(z.local(flight.arrives))}${flight.live ? "" : " (from a web lookup)"}.` : `Flight ${ident} could not be found yet; it is looked for again on each check.`) : "",
     "It is checked again by itself, more often as the time nears: the calendar moves and his phone is pinged if the leave time changes.",
   ];
@@ -347,7 +347,7 @@ export async function addTrip(deps: TripDeps, ask: { title: string; start: strin
   const travel = drive ? drive.minutes + ROOM_MIN : 0;
   const added = await deps.add({ title: ask.title, start, ...(ask.minutes && { minutes: ask.minutes }), where: ask.to, ...(ask.who && { who: ask.who }), ...(travel && { travel }) });
   if (!added.ok) return added;
-  const watched = await startWatch(deps, { title: ask.title, start, from: ask.from, to: ask.to, ...(ident && { flight: ident }), travel: travel || 60 }, { flight, drive });
+  const watched = await startWatch(deps, { title: ask.title, start, from: ask.from, to: ask.to, ...(ident && { flight: ident }), travel }, { flight, drive });
   const moved = flight && Math.abs(startAt - asked) >= MOVE_MIN * 60_000 ? ` The flight's live arrival is ${clock(start)}, not ${clock(ask.start)} as he said: tell him.` : "";
   return { ok: true, text: `${added.text}${moved} ${watched.text}` };
 }

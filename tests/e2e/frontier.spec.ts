@@ -1,0 +1,55 @@
+import { expect, test, type Page } from "@playwright/test";
+import { stubHome } from "./home.fixture.ts";
+
+/** Frontier (#1381) with made-up places. The open map itself is left out: its squares are refused, and the page's own part must work anyway. */
+async function open(page: Page, phone = false) {
+  const stub = await stubHome(page);
+  const put = (k: string, v: Record<string, unknown>) => (stub.items[k] = { v, at: stub.now.getTime() - 60_000 });
+  put("place:home", { n: "Home", la: 39.7527, ln: -105.0002 });
+  put("place:market", { n: "Corner Market", la: 39.7551, ln: -104.9915, c: "shop", been: ["2026-10-01", "2026-10-08"], q: ["t:todo-shoes1"] });
+  put("place:dentist", { n: "Sample Dentist", la: 39.7401, ln: -104.9822, c: "health" });
+  put("place:clinic", { n: "Sample Clinic", la: 39.7301, ln: -104.9722, c: "pet", s: "email", w: { d: "2026-10-20", a: 9, n: "Check-up" } });
+  put("memory:rain", { n: "Caught in the rain", d: "2026-08-02", la: 39.75, ln: -105, t: "Worth it." });
+  await page.route(/openfreemap\.org|open-meteo\.com/, (r) => r.abort());
+  await page.route(/nominatim\.openstreetmap\.org/, (r) => r.fulfill({ json: [{ lat: "38.7223", lon: "-9.1393", name: "Lisbon", display_name: "Lisbon, Portugal", place_rank: 14, type: "city" }] }));
+  if (phone) await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/frontier");
+  await expect(page.locator(".fr-hall")).toHaveAttribute("data-gl", /on|none/, { timeout: 20_000 });
+  return stub;
+}
+
+test("places: check in with an Undo, and keep or refuse a suggestion", async ({ page }) => {
+  const stub = await open(page);
+  await expect(page.getByRole("button", { name: /Corner Market/ })).toContainText("2 visits");
+  await page.getByRole("button", { name: /Sample Dentist/ }).click();
+  await page.getByRole("button", { name: "I'm here" }).click();
+  await expect(page.getByRole("button", { name: "You were here today" })).toBeDisabled();
+  await expect.poll(() => (stub.saved["place:dentist"] as { been?: string[] } | undefined)?.been).toEqual(["2026-10-14"]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "I'm here" })).toBeEnabled();
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: /Sample Clinic/ }).click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await expect(page.getByRole("button", { name: "I'm here" })).toBeVisible();
+});
+
+test("quests: a guess is offered, a tie is kept, and trips are put on the map by search", async ({ page }) => {
+  const stub = await open(page);
+  await page.getByRole("button", { name: "Quests" }).click();
+  const dentist = page.locator(".fr-quest", { hasText: "Maybe at Sample Dentist?" });
+  await dentist.getByRole("button", { name: "Keep" }).click();
+  await expect(page.locator(".fr-quest", { hasText: "Dentist" }).first()).not.toContainText("Maybe");
+  await expect(page.locator(".fr-quest", { hasText: "Return the shoes" })).toContainText("Corner Market");
+  await page.getByRole("button", { name: "Trips" }).click();
+  await page.locator(".fr-quest", { hasText: "Lisbon" }).getByRole("button", { name: "Put it on the map" }).click();
+  await page.getByRole("button", { name: /Lisbon Portugal/ }).click();
+  await expect.poll(() => Object.values(stub.saved).some((v) => (v as { tr?: string } | null)?.tr === "trip0001")).toBe(true);
+});
+
+test("phone: the map is the page, and the Desk's bar is the only bar", async ({ page }) => {
+  await open(page, true);
+  await expect(page.locator(".fr-panel")).toHaveCount(0);
+  await expect(page.locator(".fr-tabs")).toHaveCount(0);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(over).toBeLessThanOrEqual(0);
+});

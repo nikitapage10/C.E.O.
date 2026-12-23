@@ -77,8 +77,6 @@ export const NEVER_SETTABLE: readonly (string | RegExp)[] = [
   "serpapi-key",
   // Skippy's world questions (#1124): set in Cloud Shell, like SerpApi's; the Function's identity has no write role on it.
   "gemini-api-key",
-  // The Topside test page's Google demo key: set in Cloud Shell; the Function's identity has no write role on it.
-  "google-maps-demo-key",
   // Skippy's trips (live traffic, flight status): set in Cloud Shell; the Function's identity has no write role on them.
   "tomtom-key",
   "google-routes-key",

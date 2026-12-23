@@ -15,8 +15,10 @@
 .desk{--ink-sans:"Jost Variable",Jost,Futura,"Century Gothic",system-ui,sans-serif;--ink-ease:cubic-bezier(.16,1,.3,1)}
 .desk [data-room="annex"]{--rc:var(--room-annex)}
 .desk [data-room="haven"]{--rc:var(--room-haven)}
+.desk [data-room="frontier"]{--rc:var(--room-frontier)}
 .desk .wv-tab[data-room="annex"]{--rc:var(--room-annex)}
 .desk .wv-tab[data-room="haven"]{--rc:var(--room-haven)}
+.desk .wv-tab[data-room="frontier"]{--rc:var(--room-frontier)}
 
 /* ---------- 1. tabs ---------- */
 /* The nav and its drop-downs are the Senate's round 7 quiet band, in wv.css. */

@@ -5,15 +5,13 @@ import globals from "globals";
 import rooms from "./scripts/eslint-rooms.mjs";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "playwright-report/**", "test-results/**", "apps/world/public/topside-google/{three.min,skippy}.js", "apps/world/public/train/three.js", ".claude/*", "!.claude/hooks/"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "playwright-report/**", "test-results/**", "apps/world/public/train/three.js", ".claude/*", "!.claude/hooks/"] },
   // The builder guard's hooks (#119): Node.
   { files: [".claude/hooks/*.mjs"], languageOptions: { globals: { ...globals.node } } },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // The Desk's service worker (#135): a plain script with the service worker's globals.
   { files: ["apps/world/public/sw.js"], languageOptions: { sourceType: "script", globals: { ...globals.serviceworker } } },
-  // The Topside test page on Google's map: a plain browser script.
-  { files: ["apps/world/public/topside-google/*.js"], languageOptions: { sourceType: "script", globals: { ...globals.browser, google: "readonly" } } },
   // Monkey Bars (#1379), ported from the approved mockup: plain browser modules, written short.
   {
     files: ["apps/world/public/train/*.js"],
@@ -43,6 +41,12 @@ export default tseslint.config(
     files: ["rooms/haven/web/kitchen/*.js"],
     languageOptions: { globals: { ...globals.browser } },
     // Every action takes the same arguments whether it uses them all or not, and the drawing code is written short.
+    rules: { "@typescript-eslint/no-unused-vars": "off", "@typescript-eslint/no-unused-expressions": "off" },
+  },
+  // Frontier's map engine (#1381): plain browser modules, two of them workers, typed through world.d.ts.
+  {
+    files: ["rooms/frontier/web/engine/*.js"],
+    languageOptions: { globals: { ...globals.browser, ...globals.worker } },
     rules: { "@typescript-eslint/no-unused-vars": "off", "@typescript-eslint/no-unused-expressions": "off" },
   },
   // ESLint 10's new no-useless-assignment flags the guard's `let reason = null` default. The guard is Nikita's to

@@ -1,16 +1,15 @@
 {
   "$schema": "https://json.schemastore.org/staticwebapp.config.json",
   "globalHeaders": {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' blob: https://api.github.com https://api.elevenlabs.io wss://api.elevenlabs.io https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io; media-src 'self' blob: https://media.zernio.com https://*.blob.core.windows.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://www.tiktok.com https://www.instagram.com; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' blob: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.github.com https://api.elevenlabs.io wss://api.elevenlabs.io https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io; media-src 'self' blob: https://media.zernio.com https://*.blob.core.windows.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://www.tiktok.com https://www.instagram.com; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Frame-Options": "DENY",
-    "Permissions-Policy": "microphone=(self), camera=(), geolocation=(), payment=(), usb=(), serial=(), magnetometer=(), gyroscope=(), accelerometer=()"
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=(self), payment=(), usb=(), serial=(), magnetometer=(), gyroscope=(), accelerometer=()"
   },
   "routes": [
     { "route": "/sw.js", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
-    { "route": "/topside-google/*", "headers": { "Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'unsafe-eval' https://maps.googleapis.com https://*.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' blob: data: https://*.googleapis.com https://*.google.com https://*.gstatic.com; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" } },
     { "route": "/haven/gym", "redirect": "/train", "statusCode": 302 },
     { "route": "/train", "rewrite": "/train/index.html", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
     { "route": "/train/*", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
@@ -22,7 +21,7 @@
   ],
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/api/*", "/relay/*.{sh,mjs,sha256}", "/assets/*", "/models/*", "/desk/*", "/closet/*", "/kitchen/*", "/tide/*", "/*.{js,css,json,map,png,webp,jpg,svg,ico,glb,wasm,webmanifest,woff,woff2,txt}"]
+    "exclude": ["/api/*", "/relay/*.{sh,mjs,sha256}", "/assets/*", "/models/*", "/desk/*", "/closet/*", "/kitchen/*", "/tide/*", "/frontier/*.json", "/*.{js,css,json,map,png,webp,jpg,svg,ico,glb,wasm,webmanifest,woff,woff2,txt}"]
   },
   "mimeTypes": {
     ".glb": "model/gltf-binary",

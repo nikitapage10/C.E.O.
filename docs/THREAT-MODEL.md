@@ -214,6 +214,15 @@ session (TB1); the write-only feed key may add items that aren't there yet and h
 against its kind's closed shape, with plain capped text and https links only. Papers keeps a name and an address, never a
 document. Nothing about any of it is in a public view.
 
+Frontier (#1381) is Home's items again: his places, visits, notes, home building and pinned memories are `place:` and
+`memory:` items in the same private file, behind the same passkey session. What goes outside is asked by the browser with
+no cookie: OpenFreeMap gets the numbers of the map squares on screen, OpenStreetMap's Nominatim the words he searched for
+(only on Enter or a Find button, never a saved place by itself), and Open-Meteo the middle of the map to a tenth of a
+degree. Drives are worked out on the device. All three answers are untrusted: read into closed shapes, drawn as text or
+geometry, never as markup. His position is asked for only while he turns "Where am I" on, stays in the page, and is
+never sent or kept. With Hide on, none of his places are drawn. Skippy's `frontier_add` looks a place up from the server
+with the words he said alone.
+
 The plants' water routine (#1352: fill dates, the days between, when each was potted, and the stories of the plants, here or gone, which can name people) is one JSON file in the private store
 (`haven/plants.json`), read and changed only through `/api/haven` in a passkey session (TB1) or by Skippy's own tools; the
 write-only feed key may add a first fill or potting date where a plant has none, or replace those stories, and hears back counts. Bodies are checked against a closed

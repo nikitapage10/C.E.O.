@@ -163,8 +163,6 @@ export const ENGINE_KEYS: readonly string[] = [
   "ELEVENLABS_API_KEY",
   // Skippy's world questions (#1124, api/_skippy/gemini.ts).
   "GEMINI_API_KEY",
-  // The Topside test page (api/_topside/google.ts), until Topside has a room.
-  "GOOGLE_MAPS_DEMO_KEY",
   // Skippy's trips (api/_skippy/agent/trip.ts).
   "TOMTOM_API_KEY",
   "GOOGLE_ROUTES_KEY",
@@ -190,8 +188,6 @@ export const ENGINE_ENDPOINTS: readonly string[] = [
   "skippy-voice",
   "skippy-room",
   "skippy-tools",
-  // The Topside test page's Google map, until Topside has a room.
-  "topside-google",
   // Desk Skippy's agent (#646): a room tool's run or a Yes tap, his private memory, and the month's spend meter.
   "skippy-act",
   "skippy-memory",

@@ -155,9 +155,6 @@ var secrets = [
   // under Skippy's month. Typed by Nikita into the vault in Cloud Shell, like SerpApi's; not on the Keys form until the
   // role paste covers it. Without it, world questions go to Claude's own web search as before.
   { setting: 'GEMINI_API_KEY', secret: 'gemini-api-key' }
-  // The Topside test page's Google map (api/_topside/google.ts): Google's free Maps demo key (no billing account, 100
-  // requests a day), typed by Nikita into the vault in Cloud Shell. Handed only to a signed-in browser, and counted.
-  { setting: 'GOOGLE_MAPS_DEMO_KEY', secret: 'google-maps-demo-key' }
   // Skippy's trips (api/_skippy/agent/trip.ts): Google's Routes API for a drive with live traffic, and FlightAware's
   // AeroAPI for a flight he is meeting. Both typed by Nikita into the vault in Cloud Shell. Optional: without them the
   // drive and the flight are read off the web, with no live traffic.

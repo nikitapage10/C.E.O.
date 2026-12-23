@@ -69,7 +69,9 @@ function fakeEleven(words = "how is the furnace") {
 
 describe("the rooms' voices (#638)", () => {
   it("covers every Desk page with a lead, with the same one as the mic and hands-free: Skippy himself on Today", () => {
-    const rooms = [...ROOM_ROUTES, "foundry", "relay", "haven"];
+    // Frontier, like Home, has no submind of its own: it is Skippy, in his Senate voice.
+    expect(voiceTargetOf("frontier")).toBe(voiceTargetOf("today"));
+    const rooms = [...ROOM_ROUTES.filter((r) => r !== "frontier"), "foundry", "relay", "haven"];
     for (const room of rooms) expect(ROOM_VOICES[room]?.submind, room).toBe(roomMicOf(room)?.submind);
     for (const room of [...rooms, "today"]) expect(ROOM_VOICES[room]?.submind, room).toBe(voiceTargetOf(room)?.submind);
     expect(Object.keys(ROOM_VOICES).sort()).toEqual([...new Set([...rooms, "today"])].sort());

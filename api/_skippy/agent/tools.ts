@@ -131,6 +131,8 @@ export interface HomeAsk {
   plate?: number;
   suction?: "quiet" | "max";
   water?: "off" | "on";
+  /** thermostat.set: the set point in °F (the rails keep it between 60 and 80). */
+  tempF?: number;
   via?: "desk" | "phone";
   said?: string;
 }
@@ -173,12 +175,19 @@ const HOME_WORDS: Record<string, string> = {
   "wet.rotate": "Turn the wet feeder to the next bowl",
   "wet.close": "Close the wet feeder",
   "litter.clean": "Run the Litter-Robot",
+  "thermostat.set": "Set the thermostat",
+};
+/** The thermostat's one set point in a climate line (api/_haven/devices/homeread.ts climateLine), or null. */
+export const setPointOf = (climate: string): number | null => {
+  const m = /\b(?:heat|AC) is set to (\d{2})°F/.exec(climate);
+  return m ? Number(m[1]) : null;
 };
 const homeLine = (i: Record<string, unknown>) => {
   const rooms = Array.isArray(i.rooms) ? (i.rooms as string[]) : [];
   const base = HOME_WORDS[str(i.action)] ?? str(i.action);
   if (i.action === "vacuum.rooms" && rooms.length) return `${base} ${rooms.join(", ")}`;
   if (i.action === "feeder.feed" && typeof i.portions === "number") return `${base}: ${i.portions} portion${i.portions === 1 ? "" : "s"}`;
+  if (i.action === "thermostat.set") return typeof i.tempF === "number" ? `${base} to ${i.tempF}°F` : typeof i.changeF === "number" ? `${base} ${Math.abs(i.changeF)}°F ${i.changeF < 0 ? "cooler" : "warmer"}` : base;
   return base;
 };
 
@@ -622,8 +631,22 @@ const EXECUTORS: Record<string, Executor> = {
     prepare: async (i) => ({ ok: true, label: "Do it", summary: `${homeLine(i)} (the Haven's rails still apply)` }),
     run: async (i, host) => {
       if (!host.homeAct) return { ok: false, text: "The home devices aren't set up on this copy." };
+      // The thermostat (one mind, 2026-12-23: "raise the temperature a degree or two" was answered "let me check" and
+      // nothing followed): a number he said, or a change from the set point the home's own read gives.
+      let tempF: number | undefined;
+      let was: number | null = null;
+      if (i.action === "thermostat.set") {
+        const climate = climateOf((await host.read("haven").catch(() => "")) || "");
+        was = setPointOf(climate);
+        if (typeof i.tempF === "number") tempF = Math.round(i.tempF);
+        else if (typeof i.changeF === "number" && i.changeF !== 0) {
+          if (was === null) return { ok: false, text: climate ? `Nothing changed: ${climate} There's no single set point to move from; ask him for a number.` : "Nothing changed: the thermostat didn't answer just now." };
+          tempF = Math.round(was + i.changeF);
+        } else return { ok: false, text: "Nothing changed: thermostat.set needs tempF or changeF." };
+      }
       const r = await host.homeAct({
         action: str(i.action),
+        ...(tempF !== undefined && { tempF }),
         ...(Array.isArray(i.rooms) && { rooms: i.rooms as string[] }),
         ...(typeof i.portions === "number" && { portions: i.portions }),
         ...(typeof i.plate === "number" && { plate: i.plate }),
@@ -632,6 +655,7 @@ const EXECUTORS: Record<string, Executor> = {
         ...((i.via === "desk" || i.via === "phone") && { via: i.via }),
         ...(typeof i.said === "string" && { said: i.said }),
       });
+      if (r.ok && tempF !== undefined) return { ok: true, text: `${was !== null && was !== tempF ? `It was set to ${was}°F. ` : ""}${r.say}`, did: `Set the thermostat to ${tempF}°F` };
       return r.ok ? { ok: true, text: r.say, did: plainLine(homeLine(i), 40), ...(r.warned && { warned: true }) } : { ok: false, text: r.say };
     },
   },

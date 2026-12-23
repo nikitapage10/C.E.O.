@@ -238,11 +238,13 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Run a home device",
     description:
-      "Ask a home device to do something: vacuum.start, vacuum.rooms (with rooms by name), vacuum.pause, vacuum.dock, feeder.feed (portions, under the daily cap), wet.open ('open the wet food tray': opens the bowl in front for two hours, then it closes itself; asked again while open, the two hours start over; a scheduled meal inside the window takes over the closing), wet.rotate, wet.close (closes it now and cancels the auto-close), litter.clean. Typed in the Desk's chat or spoken (a room's mic, hold Space, the phone, a call), it runs when his own words asked for that device. Either way the device's own rails apply (the feed cap, the litter gate). Tell Nikita the time it closes from the reply.",
+      "Ask a home device to do something: vacuum.start, vacuum.rooms (with rooms by name), vacuum.pause, vacuum.dock, feeder.feed (portions, under the daily cap), wet.open ('open the wet food tray': opens the bowl in front for two hours, then it closes itself; asked again while open, the two hours start over; a scheduled meal inside the window takes over the closing), wet.rotate, wet.close (closes it now and cancels the auto-close), litter.clean. Typed or spoken, it runs when his own words asked for that device; the device's own rails apply (the feed cap, the litter gate). Tell Nikita the time it closes from the reply. thermostat.set: tempF for a number he said, or changeF for 'warmer' or 'cooler' (it reads the set point itself; 60 to 80°F).",
     input: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["vacuum.start", "vacuum.rooms", "vacuum.pause", "vacuum.dock", "feeder.feed", "wet.open", "wet.rotate", "wet.close", "litter.clean"] },
+        action: { type: "string", enum: ["vacuum.start", "vacuum.rooms", "vacuum.pause", "vacuum.dock", "feeder.feed", "wet.open", "wet.rotate", "wet.close", "litter.clean", "thermostat.set"] },
+        tempF: { type: "integer", minimum: 60, maximum: 80, description: "For thermostat.set: the new set point in °F ('set it to 70')." },
+        changeF: { type: "integer", minimum: -6, maximum: 6, description: "For thermostat.set when he gives no number: how many degrees warmer (+) or cooler (-) than the current set point ('a couple of degrees warmer' is 2, 'a bit cooler' is -1). The tool reads the set point itself." },
         rooms: { type: "array", items: { type: "string", maxLength: 40 }, maxItems: 8, description: "For vacuum.rooms: the rooms by name." },
         portions: { type: "integer", minimum: 1, maximum: 4, description: "For feeder.feed: dry portions." },
         plate: { type: "integer", minimum: 1, maximum: 3, description: "For wet.rotate: the bowl to bring to the front." },

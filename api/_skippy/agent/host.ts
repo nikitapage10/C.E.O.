@@ -106,6 +106,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
         ...(req.plate !== undefined && { plate: req.plate }),
         ...(req.suction && { suction: req.suction }),
         ...(req.water && { water: req.water }),
+        ...(req.tempF !== undefined && { tempF: req.tempF }),
       });
     },
     lights: {

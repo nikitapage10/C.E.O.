@@ -71,7 +71,7 @@ export const CHAT_CEILING_USD =
  * One agent turn at its most (#646, #926): the fast tier's two Haiku calls (the tools and the rules in, 600 out each),
  * every deeper round on Opus at its most, and the searches. About $1.20; the month's cap is unchanged.
  */
-export const AGENT_CEILING_USD = 2 * call(HAIKU_PRICE, 30_000, 600) + AGENT_ROUNDS * call(OPUS_PRICE, AGENT_INPUT, AGENT_MAX_TOKENS) + SEARCH_MAX * SEARCH_USD;
+export const AGENT_CEILING_USD = 4 * call(SONNET_PRICE, 30_000, 2_000) + AGENT_ROUNDS * call(OPUS_PRICE, AGENT_INPUT, AGENT_MAX_TOKENS) + SEARCH_MAX * SEARCH_USD;
 
 export interface ChatMonth {
   usd: number;

@@ -16,7 +16,7 @@ import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";
 import type { Light } from "./lights.ts";
 import { drawList, RealLights } from "./realLights.ts";
-import { dayLevel, glowLevel, moonAt, sunAt, toward } from "./daylight.ts";
+import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
 import { Falling, flashAt, outdoors, throughPanes } from "./skyFx.ts";
 import { CLEAR, type SkyLook } from "./skyNow.ts";
 import { LiveVacuum } from "./vacuumLive.ts";

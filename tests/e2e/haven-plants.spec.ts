@@ -58,8 +58,8 @@ async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
       return r.fulfill({ json: { ok: true, id: "fill-1", plants: statesOf({}, log) } });
     }
     const view = new URL(r.request().url()).searchParams.get("view");
-    if (view === "tale") return r.fulfill({ contentType: "audio/wav", body: hush(8) });
-    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }, { name: "Lord Swiss", title: "", species: "Monstera deliciosa", fate: "away", lore: ["He is on the mend."] }, { name: "Lady Palm", title: "", species: "Majesty palm", fate: "gone", lore: ["She is not."] }], journeys: { fig: ["He came through it."] }, tales: { fig: { at: 1, secs: 8, starts: [0, 0.2, 0.4, 0.6] } } } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
+    if (view === "tale") return r.fulfill({ contentType: "audio/wav", body: hush(60) });
+    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }, { name: "Lord Swiss", title: "", species: "Monstera deliciosa", fate: "away", lore: ["He is on the mend."] }, { name: "Lady Palm", title: "", species: "Majesty palm", fate: "gone", lore: ["She is not."] }], journeys: { fig: ["He came through it."] }, tales: { fig: { at: 1, secs: 60, starts: [0, 0.2, 0.4, 0.6] } } } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
   });
   return posts;
 }

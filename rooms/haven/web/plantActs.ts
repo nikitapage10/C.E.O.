@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { PetMode } from "../../../apps/world/src/pets/types.ts";
-import { V, clamp, lerp } from "./plantLeaves.ts";
+import { V, clamp, lerp } from "@ceo/engine/web/home/leaves.ts";
 import { props, smooth, wither, type PropKit, type Toy } from "./plantProps.ts";
 import type { StageId } from "./plantStage.ts";
 

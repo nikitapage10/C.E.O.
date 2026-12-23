@@ -18,10 +18,9 @@
  *                                                       `week` (a Monday) aims confirm or send at a week ahead (#721).
  *                                                       Finalizing again after the plan changed (#761) also takes
  *                                                       off the open list lines the planner put there that no week
- *                                                       sent to the list wants any more. It also queues every
- *                                                       recipe's cook-step pictures in the photo library (#1016,
- *                                                       api/_haven/stepShots.ts; `stepPhotos`, how many), made after
- *                                                       the answer, never when cook mode opens.
+ *                                                       sent to the list wants any more. Cook-step
+ *                                                       pictures (#1016) are only queued when `stepPhotos` is wired,
+ *                                                       which it isn't since #1357.
  *   POST /api/haven-meals { action: "reopen" }          passkey session (#761, the Shopping card's Clear list): the
  *                                                       week back to a draft, not sent, so Finalize is open again
  *                                                       → { meals }.
@@ -42,9 +41,7 @@
  *                                                       catalog recipes' written steps replaced (`readStepRewrite`:
  *                                                       1–16 plain steps of at most 240 characters each, or nothing),
  *                                                       never the weeks, finalized state, the nights' own edits,
- *                                                       likes or photos, and never the Kitchen list or the cart. A
- *                                                       finalized week's new steps get their pictures from the hourly
- *                                                       backfill, under its cap. Counts back: updated, unchanged,
+ *                                                       likes or photos, and never the Kitchen list or the cart. Counts back: updated, unchanged,
  *                                                       missing.
  *
  * Every body is untrusted data: closed sets, clamped numbers, plain capped strings.
@@ -59,9 +56,7 @@ import { pickAuthStore } from "../_desk/store.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
 import { readJson, updateJson } from "./json.js";
 import { KitchenList, sameKey } from "./list.js";
-import { drainPhotos, livePhotoDeps, queueStepPhotos, type PhotoDeps } from "./photos.js";
-import { weekStepShots } from "./stepShots.js";
-import { addLunches, allComponents, allWeeks, applyEdit, viewOf, mealCounts, photoJobs, readEdit, readMeals, readStepRewrite, recipesCompleted, shopLine, shoppingList, weekStage, type EditResult, type MealCounts, type MealEdit, type MealsFile } from "./mealShape.js";
+import { addLunches, allComponents, allWeeks, applyEdit, dayIn, viewOf, mealCounts, needsOf, photoJobs, readEdit, readMeals, readStepRewrite, recipesCompleted, shopLine, shoppingList, weekStage, type EditResult, type MealCounts, type MealEdit, type MealsFile } from "./mealShape.js";
 
 export * from "./mealShape.js";
 
@@ -156,19 +151,34 @@ export class MealsStore {
   }
 }
 
+/** The date in Denver, YYYY-MM-DD. */
+const today = (now: number) => new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Denver" });
+
+/** Something the week's shopping put on the Kitchen list was ticked off, so it's in the house now (or, unticked, it isn't). */
+export async function boughtForWeek(blob: BlobBackend, line: string, got: boolean): Promise<void> {
+  const said = line.toLowerCase();
+  await updateJson<unknown, null>(blob, MEALS_PATH, null, (raw) => {
+    const file = readMeals(raw);
+    if (!file?.week) return { next: null, result: null };
+    const items = [...new Set(allWeeks(file).flatMap((w) => needsOf({ ...viewOf(file, w.start === file.week!.start ? null : w.start), stock: undefined }).map((n) => n.item.toLowerCase())))];
+    const hit = items.filter((i) => said.startsWith(i)).sort((x, y) => y.length - x.length)[0];
+    return { next: hit ? { ...file, stock: { ...file.stock, [hit]: got ? 2 : 0 } } : null, result: null };
+  });
+}
+
 /**
  * What the planner wants on the Kitchen list (#761): every week whose shopping went to the list, with its lines as the
  * plan stands now. `keep` is their lines' keys; `changed` how many of those weeks changed since they were finalized (a
  * draft again), and `fresh` those weeks' lines, to tell which matches no longer fit and what isn't on the list yet.
  */
-export function plannedLines(meals: MealsFile | null): { keep: Set<string>; changed: number; fresh: string[] } {
+export function plannedLines(meals: MealsFile | null, now = Date.now()): { keep: Set<string>; changed: number; fresh: string[] } {
   const keep = new Set<string>();
   const fresh: string[] = [];
   let changed = 0;
   if (!meals?.week) return { keep, changed, fresh };
   for (const w of allWeeks(meals)) {
     if (!w.sentAt) continue;
-    const lines = shoppingList(viewOf(meals, w.start === meals.week.start ? null : w.start)).map(shopLine);
+    const lines = shoppingList(viewOf(meals, w.start === meals.week.start ? null : w.start), dayIn(w.start, today(now))).map(shopLine);
     for (const l of lines) keep.add(sameKey(l));
     if (!w.confirmedAt) {
       changed++;
@@ -185,12 +195,14 @@ export function plannedLines(meals: MealsFile | null): { keep: Set<string>; chan
 export async function sendWeek(blob: BlobBackend, now: number, start?: string, sync = false): Promise<{ added: number; already: number; dropped: number; meals: MealsFile | null } | null> {
   const store = new MealsStore(blob);
   const meals = await store.read();
-  const lines = meals?.week ? shoppingList(viewOf(meals, start)).map(shopLine) : [];
+  const view = meals?.week ? viewOf(meals, start) : null;
+  // The days gone by aren't shopped for: a week sent on Thursday buys Thursday on.
+  const lines = view?.week ? shoppingList(view, dayIn(view.week.start, today(now))).map(shopLine) : [];
   if (!lines.length) return null;
   const list = new KitchenList(blob);
   const { added, already } = await list.add(lines, now, "meals");
   const sent = await store.sent(now, start);
-  const dropped = sync && sent ? await list.dropMissing("meals", plannedLines(sent).keep, now) : 0;
+  const dropped = sync && sent ? await list.dropMissing("meals", plannedLines(sent, now).keep, now) : 0;
   return { added: added.length, already: already.length, dropped, meals: sent };
 }
 
@@ -199,51 +211,14 @@ export async function mealCountsOf(blob: BlobBackend): Promise<MealCounts | null
   return mealCounts(await new MealsStore(blob).read());
 }
 
-/**
- * The step-picture backfill (#1026): a week finalized before #1016 never had its cook steps' pictures queued. The
- * hourly timer (azure/src/index.ts, `haven_step_backfill`) queues the ones a finalized week (the current one, then any
- * finalized week ahead) has no library entry for at all, then the photo library makes them under the steps' own $3 cap.
- * It never re-runs finalize (the Kitchen list and the cart are left alone), never re-queues a step that failed or hit
- * the cap (the next finalize does that, as before), and does nothing for a draft week; so running it again is a no-op.
- * Cook mode's reads never reach it. → how many were queued, or why nothing could be. Counts only in the log.
- */
-export async function backfillStepPhotos(blob: BlobBackend | null, photos: PhotoDeps): Promise<number | "not-set-up" | "no-week"> {
-  if (!blob || !photos.library || !photos.ledger) return "not-set-up";
-  const meals = await new MealsStore(blob).read();
-  const weeks = meals ? allWeeks(meals).filter((w) => w.confirmedAt !== null) : [];
-  if (!meals || !weeks.length) return "no-week";
-  const shots: ReturnType<typeof weekStepShots> = [];
-  const seen = new Set<string>();
-  for (const w of weeks) {
-    for (const shot of weekStepShots(meals, w === meals.week ? undefined : w.start)) {
-      const sig = JSON.stringify([shot.meal, shot.description, shot.components]);
-      if (seen.has(sig)) continue;
-      seen.add(sig);
-      shots.push(shot);
-    }
-  }
-  const found = await photos.library.find(shots);
-  const missing = shots.filter((_, i) => !found[i]);
-  if (!missing.length) return 0;
-  return (await queueStepPhotos(missing, photos)) ?? "not-set-up";
-}
-
-/** The hourly timer's job (#1026): the backfill, then a run right away when it queued anything. */
-export async function runStepBackfill(env: Record<string, string | undefined> = process.env): Promise<number | "not-set-up" | "no-week"> {
-  // The timer makes them itself (awaited below), so nothing is handed off.
-  const photos: PhotoDeps = { ...livePhotoDeps(env), kick: () => undefined };
-  const queued = await backfillStepPhotos(pickBlob(env), photos);
-  if (typeof queued === "number" && queued > 0) await drainPhotos(photos);
-  return queued;
-}
-
 export interface MealsDeps {
   desk: DeskDeps;
   blob: BlobBackend | null;
   env: Record<string, string | undefined>;
   log: (line: string) => void;
   /**
-   * Finalize's hook for the cook steps' pictures (#1016): queues the week's step pictures in the photo library and
+   * Finalize's hook for the cook steps' pictures (#1016). Off on the live site since the kitchen acts its steps out in 3D
+   * (#1357), so nothing is spent on them. When set, it queues the week's step pictures in the photo library and
    * starts making them after the answer. How many were queued now, or null when the library isn't set up.
    */
   stepPhotos?: (meals: MealsFile, week?: string) => Promise<number | null>;
@@ -255,7 +230,6 @@ export function liveMealsDeps(env: Record<string, string | undefined> = process.
     blob: pickBlob(env),
     env,
     log: (line) => console.log(line),
-    stepPhotos: (meals, week) => queueStepPhotos(weekStepShots(meals, week), livePhotoDeps(env)),
   };
 }
 

@@ -222,6 +222,8 @@ export async function chatLogGet(request: Request, deps: ChatReadDeps): Promise<
  * 403 cross-site, 503 not set up); never the subminds' read key or the feed key, and the gate doesn't list it.
  *
  *   GET /api/skippy-history          → { conversations: [{ id, kind, via, at, end, turns, first }] }, newest first.
+ *   GET /api/skippy-history?month=2026-11[&id=<id>]  → the same, read from that month of the forever archive; the plain
+ *                                      list also carries `months`, newest first.
  *   GET /api/skippy-history?id=<id>  → { conversation: { …the same, lines: ChatTurn[] } }, oldest turn first; 404 gone.
  *
  * A Talk call is one conversation (its `call` id). Typed, phone and room-mic turns run together while each comes within
@@ -301,16 +303,22 @@ export async function historyGet(request: Request, deps: { desk: DeskDeps; log: 
   const url = new URL(request.url);
   const keys = [...url.searchParams.keys()];
   const id = url.searchParams.get("id");
-  if (keys.some((k) => k !== "id") || keys.length > 1 || (id !== null && !ID_RE.test(id))) return reply({ error: "bad-request" }, 400);
+  // `month` ("2026-11") reads that month of the forever archive instead of the recent days.
+  const month = url.searchParams.get("month");
+  if (keys.some((k) => k !== "id" && k !== "month") || new Set(keys).size !== keys.length || (id !== null && !ID_RE.test(id)) || (month !== null && !MONTH_RE.test(month))) return reply({ error: "bad-request" }, 400);
   if (!deps.log) return reply({ error: "not-set-up" }, 503);
   let all: ChatTurn[];
   try {
-    all = await deps.log.read(0, deps.desk.now);
+    all = month !== null ? ((await deps.log.month?.(month)) ?? []) : await deps.log.read(0, deps.desk.now);
   } catch {
     return reply({ error: "unreadable" }, 502);
   }
   const convs = conversations(all);
-  if (id === null) return reply({ conversations: convs.slice(0, HISTORY_MAX).map(({ lines: _lines, ...s }) => s) });
+  if (id === null) {
+    // The months the archive holds, newest first, so the page can offer the older ones.
+    const months = month === null ? ((await deps.log.months?.().catch(() => [])) ?? []).slice().reverse() : undefined;
+    return reply({ conversations: convs.slice(0, HISTORY_MAX).map(({ lines: _lines, ...s }) => s), ...(months && { months }) });
+  }
   const found = convs.find((c) => c.id === id);
   if (!found) return reply({ error: "gone" }, 404);
   return reply({ conversation: found });

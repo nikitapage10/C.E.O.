@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { listen, type Listener } from "@ceo/desk/roomvoice/roomVoice.ts";
-import { dayLabel, loadConversation, loadHistory, timeLabel, viaLabel, type ChatConversation, type ChatSummary } from "@ceo/desk/skippy/callHistory.ts";
+import { dayLabel, historyMonths, loadConversation, loadHistory, timeLabel, viaLabel, type ChatConversation, type ChatSummary } from "@ceo/desk/skippy/callHistory.ts";
 import { DESK_SUBMINDS, SUBMINDS } from "@ceo/engine/lore";
-import { addNote, forget, kindOf, loadCortex, readPage, removeNote, saveCore, secs, setNoteState, settleFact, timeline, typicalMs, useCortex, type Mind, type MindFact, type MindNote, type MindPage, type MindStep, type MindTrace } from "../../data/cortex.ts";
+import { addNote, forget, kindOf, loadCortex, readPage, removeNote, saveCore, secs, setNoteState, settleFact, sparRound, timeline, typicalMs, useCortex, type Mind, type MindFact, type MindNote, type MindPage, type MindStep, type MindTrace, type SparRound } from "../../data/cortex.ts";
 import { usd } from "../../data/tokenomics.ts";
 import { scrub, useShowcase } from "../b2/showcase.ts";
 import { Al, Dash, HBars, Kpi, Legend, Meter, PAL, Pnl, RED, Row2, Seg } from "./ui.tsx";
@@ -72,6 +72,7 @@ function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: 
       ]}
     >
       {showcase ? null : <Tell rules={rules} requests={notes.filter((n) => n.kind === "request")} said={said} />}
+      {showcase ? null : <Spar />}
       <Answers traces={traces} hidden={showcase} />
       {showcase ? (
         <Pnl title="Personal" a={ACCENT}>
@@ -373,6 +374,80 @@ function FactRow({ f }: { f: MindFact }) {
   );
 }
 
+/** Sparring: one ask, two ways he could answer it, and the one Nikita taps becomes a rule. */
+function Spar() {
+  const [ask, setAsk] = useState("");
+  const [round, setRound] = useState<SparRound | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [score, setScore] = useState({ rounds: 0, kept: 0 });
+  const go = async () => {
+    setBusy(true);
+    setNote("");
+    const got = await sparRound(ask);
+    setBusy(false);
+    if (typeof got === "string") return setNote(got);
+    setRound(got);
+    setAsk("");
+    setScore((s) => ({ ...s, rounds: s.rounds + 1 }));
+  };
+  const pick = async (side: SparRound["a"]) => {
+    setBusy(true);
+    const ok = await addNote("rule", side.rule);
+    setBusy(false);
+    if (!ok) return setNote("That one didn't save.");
+    setScore((s) => ({ ...s, kept: s.kept + 1 }));
+    setNote(`Lesson learned: ${side.rule}`);
+    setRound(null);
+  };
+  return (
+    <Pnl title="Sparring" sub="throw him a line, he answers it two ways, and the one you tap becomes how he talks" a={PAL.sand}>
+      <form
+        className="cx-tell"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void go();
+        }}
+      >
+        <input value={ask} maxLength={200} onChange={(e) => setAsk(e.target.value)} placeholder="Throw your own line, or leave it empty for a surprise" aria-label="A line to throw at Skippy" />
+        <button type="submit" className="fx" disabled={busy}>
+          {busy && !round ? "Winding up" : round ? "Next round" : "Spar"}
+        </button>
+      </form>
+      {score.rounds ? (
+        <p className="cx-score">
+          Round {score.rounds} · {score.kept} {score.kept === 1 ? "lesson" : "lessons"} learned
+        </p>
+      ) : null}
+      {round ? (
+        <div className="cx-spar">
+          <p className="cx-ask">
+            <small>You · this round is about {round.about}</small>
+            {round.ask}
+          </p>
+          <div className="cx-ring">
+            {[round.a, round.b].map((side, i) => (
+              <button key={i} type="button" disabled={busy} onClick={() => void pick(side)}>
+                <small>{i ? "B" : "A"}</small>
+                <span>{side.text}</span>
+                <em>{side.rule}</em>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="ghost" disabled={busy} onClick={() => void go()}>
+            Neither, go again
+          </button>
+        </div>
+      ) : null}
+      {note ? (
+        <p className="cx-said" role="status">
+          {note}
+        </p>
+      ) : null}
+    </Pnl>
+  );
+}
+
 function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage[]; recent: string; tidiedAt: string | null }) {
   const [text, setText] = useState(core);
   const [open, setOpen] = useState<{ id: string; body: string | null } | null>(null);
@@ -433,30 +508,51 @@ function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage
 
 /* ── Conversations ── */
 
+const monthLabel = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
 function Conversations() {
   const [list, setList] = useState<ChatSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<ChatConversation | null>(null);
   const [more, setMore] = useState(false);
+  // "" is the recent days; a month ("2026-11") reads that month of the archive that is never trimmed.
+  const [month, setMonth] = useState("");
+  const [months, setMonths] = useState<string[]>([]);
   useEffect(() => {
     let on = true;
-    void loadHistory().then((got) => {
+    setList(null);
+    setOpen(null);
+    setFailed(false);
+    void loadHistory(fetch, month || undefined).then((got) => {
       if (!on) return;
       if (got.ok) setList(got.value);
       else setFailed(true);
+      if (!month) setMonths(historyMonths());
     });
     return () => {
       on = false;
     };
-  }, []);
+  }, [month]);
   const show = async (c: ChatSummary) => {
     if (open?.id === c.id) return setOpen(null);
-    const got = await loadConversation(c.id);
+    const got = await loadConversation(c.id, fetch, month || undefined);
     if (got.ok) setOpen(got.value);
   };
   const shown = more ? list : list?.slice(0, 9);
   return (
     <Pnl title="Conversations" sub="every way you've talked to him, newest first" a={PAL.sky}>
+      {months.length > 0 ? (
+        <div className="cx-months" role="group" aria-label="Which conversations">
+          <button type="button" className="op" aria-pressed={!month} onClick={() => setMonth("")}>
+            Recent
+          </button>
+          {months.map((m) => (
+            <button key={m} type="button" className="op" aria-pressed={month === m} onClick={() => setMonth(m)}>
+              {monthLabel(m)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {failed ? <p className="note big">The conversations didn't load.</p> : !list ? <p className="note big">Reading.</p> : !list.length ? <p className="note big">None yet.</p> : null}
       <Private as="div" block className="cx-convs">
         {shown?.map((c) => (

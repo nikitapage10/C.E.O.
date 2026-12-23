@@ -354,44 +354,55 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     add(cab, new THREE.CylinderGeometry(0.115, 0.115, 0.012, 40), M.black, 0.27, 1.193, 0);
     rod(cab, V(0.36, 1.19, -0.07), V(0.36, H - 0.03, -0.07), 0.011, M.black);
     trailing(g, p, mat, { crown: 30, size: 0.1, stem: M.vine, sheaths: true, vines: [
-      [[0.06, 0.13, 0.06], [0.12, 0.13, 0.1], [0.135, 0.0, 0.12], [0.115, -0.14, 0.12], [0.14, -0.3, 0.11], [0.12, -0.42, 0.11]],
+      [[0.06, 0.13, 0.06], [0.1, 0.13, 0.1], [0.115, 0.03, 0.12], [0.095, -0.09, 0.12], [0.11, -0.2, 0.11], [0.1, -0.27, 0.11]],
       [[-0.06, 0.13, 0.07], [-0.1, 0.12, 0.12], [-0.105, 0.02, 0.13], [-0.085, -0.1, 0.13]],
       [[0.0, 0.15, 0.02], [-0.03, 0.29, 0.02], [-0.1, 0.37, 0.05], [-0.17, 0.33, 0.07]],
     ] });
-    // Up the bracket and all along the top by the light, there and back: a group of its own, as it holds on to the cabinet.
-    const high = holder(0.27, 1.2, 0.0), bar = H - 1.2;
-    trailing(high, p, mat, { crown: 0, size: 0.09, stem: M.vine, sheaths: true, vines: [
-      [[0.04, 0.15, -0.02], [0.1, 0.3, -0.05], [0.08, 0.45, -0.04], [0.02, bar - 0.045, 0.06], [-0.14, bar - 0.02, 0.09], [-0.32, bar - 0.035, 0.07], [-0.5, bar - 0.02, 0.09], [-0.66, bar - 0.045, 0.1], [-0.7, bar - 0.15, 0.13]],
-      [[0.03, 0.15, 0.03], [0.13, 0.32, 0.05], [0.16, bar - 0.06, 0.1], [0.1, bar + 0.012, 0.15], [-0.08, bar + 0.015, 0.17], [-0.24, bar + 0.005, 0.2], [-0.29, bar - 0.09, 0.21]],
-      [[0.06, 0.14, 0.0], [0.16, 0.24, 0.05], [0.19, 0.38, 0.1], [0.18, 0.3, 0.16], [0.17, 0.1, 0.17], [0.185, -0.06, 0.16], [0.17, -0.2, 0.17]],
-    ] });
+    // One vine up the bracket and along the top in swags, like a ribbon hung for a party. It holds on to the cabinet, so it
+    // is a group of its own, and it stays inside: under the top wires, behind the clear front, no lower than Lady Pothos.
+    const high = holder(0.27, 1.2, 0.0), pin = H - 1.2 - 0.065, swag = Array.from({ length: 19 }, (_, i): Point => {
+      const u = i / 18;
+      return [0.08 - 0.66 * u, pin - 0.105 * Math.abs(Math.sin(u * Math.PI * 3)), 0.1 + 0.015 * Math.sin(u * 11)];
+    });
+    trailing(high, p, mat, { crown: 0, size: 0.066, stem: M.vine, sheaths: true, vines: [[[0.04, 0.15, -0.01], [0.085, 0.27, -0.02], [0.095, 0.41, 0.03], ...swag]] });
     keep("philodendron", g, p, mat, V(0.28, 1.28, 0.03), 0.21);
   }
+  let figs: { plain: THREE.Object3D; war: THREE.Object3D };
   { // Fiddle leaf fig: centred at the bottom.
     const g = holder(-0.02, SHELF + 0.007, 0.03), p = pot(g, { r: 0.142, h: 0.235, color: 0x2f3136, taper: 0.86, rough: 0.5 }), mat = leafMat(SKIN.fig(), { roughness: 0.36, emissiveIntensity: 0.07 });
     const trunk = new THREE.CatmullRomCurve3([V(0, 0.2, -0.01), V(0.008, 0.36, -0.015), V(-0.008, 0.52, -0.01), V(0.004, 0.68, 0)]);
     add(g, new THREE.TubeGeometry(trunk, 40, 0.0075, 9), M.bark);
-    // He lost a lot of leaves in the war: five cut to a stub, three still wearing the claw marks, and new growth on top.
-    const L = new Leaves(), torn = new Leaves(), n = 16, face = new THREE.MeshStandardMaterial({ color: 0xd9bd8a, roughness: 0.9 }), gauze = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.95 });
-    for (let i = 0; i < n; i++) {
-      const t = 0.2 + (0.8 * i) / (n - 1), hurt = [2, 6, 9].indexOf(i), a = [0.2, 2.75, 0.75][hurt] ?? i * 2.39996 + 0.7, up = lerp(-0.12, 1.55, Math.pow(t, 2.2)), out = V(Math.cos(a), 0, Math.sin(a) * 0.86);
-      const at = trunk.getPointAt(t), cut = [0, 1, 3, 4, 7].includes(i), tip = at.clone().addScaledVector(out, 0.03).add(V(0, 0.012, 0));
-      if (cut) {
-        tip.addScaledVector(out, 0.012);
-        rod(g, at, tip, 0.0052, M.bark);
-        const end = add(g, new THREE.CylinderGeometry(0.0062, 0.0062, 0.0024, 12), face, tip.x, tip.y, tip.z);
-        end.quaternion.setFromUnitVectors(V(0, 1, 0), tip.clone().sub(at).normalize());
-        continue;
+    // In the cabinet he is a healthy fig. On his own stage he is dressed for it: five leaves cut to a stub, three still
+    // wearing the claw marks, a bandage, and new growth on top.
+    const n = 16, blade = leafGeo(SHAPE.fig, 14, 24), scars = leafMat(SKIN.figTorn(), { roughness: 0.4, emissiveIntensity: 0.07, alphaTest: 0.5 });
+    const face = new THREE.MeshStandardMaterial({ color: 0xd9bd8a, roughness: 0.9 }), gauze = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.95 });
+    const dress = (war: boolean) => {
+      const o = new THREE.Group(), L = new Leaves(), torn = new Leaves();
+      g.add(o);
+      for (let i = 0; i < n; i++) {
+        const t = 0.2 + (0.8 * i) / (n - 1), hurt = war ? [2, 6, 9].indexOf(i) : -1, a = [0.2, 2.75, 0.75][hurt] ?? i * 2.39996 + 0.7, up = lerp(-0.12, 1.55, Math.pow(t, 2.2)), out = V(Math.cos(a), 0, Math.sin(a) * 0.86);
+        const at = trunk.getPointAt(t), tip = at.clone().addScaledVector(out, 0.03).add(V(0, 0.012, 0));
+        if (war && [0, 1, 3, 4, 7].includes(i)) {
+          tip.addScaledVector(out, 0.012);
+          rod(o, at, tip, 0.0052, M.bark);
+          const end = add(o, new THREE.CylinderGeometry(0.0062, 0.0062, 0.0024, 12), face, tip.x, tip.y, tip.z);
+          end.quaternion.setFromUnitVectors(V(0, 1, 0), tip.clone().sub(at).normalize());
+          continue;
+        }
+        rod(o, at, tip, 0.0028, M.stem);
+        // A torn one is turned to the front, scars and all: he is proud of them.
+        (hurt < 0 ? L : torn).put(tip, out.clone().add(V(0, hurt < 0 ? up : -0.3, 0)), V(0, 1, 0).addScaledVector(out, -0.55 * up).add(V(0, 0, hurt < 0 ? 0.45 : 1.7)), lerp(0.23, 0.17, Math.pow(t, 3)) * rnd(0.92, 1.1), i >= n - (war ? 3 : 2) ? "#dcf59a" : rnd(0.85, 1.15));
       }
-      rod(g, at, tip, 0.0028, M.stem);
-      // A torn one is turned to the front, scars and all: he is proud of them.
-      (hurt < 0 ? L : torn).put(tip, out.clone().add(V(0, hurt < 0 ? up : -0.3, 0)), V(0, 1, 0).addScaledVector(out, -0.55 * up).add(V(0, 0, hurt < 0 ? 0.45 : 1.7)), lerp(0.23, 0.17, Math.pow(t, 3)) * rnd(0.92, 1.1), i >= n - 3 ? "#dcf59a" : rnd(0.85, 1.15));
-    }
-    const blade = leafGeo(SHAPE.fig, 14, 24), scars = leafMat(SKIN.figTorn(), { roughness: 0.4, emissiveIntensity: 0.07, alphaTest: 0.5 });
-    L.build(g, blade, mat);
-    torn.build(g, blade, scars);
+      L.build(o, blade, mat);
+      if (war) {
+        torn.build(o, blade, scars);
+        for (let k = 0; k < 8; k++) { const b = add(o, new THREE.TorusGeometry(0.0095, 0.0036, 6, 18), gauze); b.position.copy(trunk.getPointAt(0.4 + k * 0.012)); b.rotation.set(Math.PI / 2 + (k % 2 ? 0.2 : -0.2), 0, 0); }
+      }
+      return o;
+    };
+    figs = { plain: dress(false), war: dress(true) };
+    figs.war.visible = false;
     Object.assign(mat.userData.droop as object, { twin: scars.userData.droop as object });
-    for (let k = 0; k < 8; k++) { const t = 0.4 + k * 0.012, b = add(g, new THREE.TorusGeometry(0.0095, 0.0036, 6, 18), gauze); b.position.copy(trunk.getPointAt(t)); b.rotation.set(Math.PI / 2 + (k % 2 ? 0.2 : -0.2), 0, 0); }
     keep("fig", g, p, mat, V(-0.02, 0.86, 0.05), 0.27);
   }
 
@@ -504,6 +515,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     for (const o of roomParts) o.visible = id === null;
     for (const p of Object.values(P)) if (p.pot) p.g.visible = id === null || p.id === id;
     cords.visible = id === null;
+    figs.plain.visible = !(figs.war.visible = id === "fig");
     if (id !== null && !stages.has(id)) {
       const st = createStage(id, scene.environment, (hasHouse(id) && P[id].pot) || { r: 0.1, h: 0.15 });
       stages.set(id, st);

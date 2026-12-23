@@ -57,6 +57,8 @@
     { "source": "/haven", "destination": "/index.html" },
     { "source": "/haven/kitchen", "destination": "/index.html" },
     { "source": "/haven/kitchen/doordash", "destination": "/index.html" },
+    { "source": "/haven/kitchen/shopping", "destination": "/index.html" },
+    { "source": "/haven/kitchen/screen", "destination": "/index.html" },
     { "source": "/haven/doordash", "destination": "/index.html" },
     { "source": "/haven/hall", "destination": "/index.html" },
     { "source": "/haven/pets", "destination": "/index.html" },

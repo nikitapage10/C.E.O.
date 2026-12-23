@@ -6,8 +6,8 @@ import { startHome, useHome, type Vendor, type VendorState } from "@ceo/desk/hom
 import { loadCounts, loadKitchen, tickItem, type KitchenItem } from "@ceo/desk/haven.ts";
 import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import { climateOf, litRooms, loadPlan, PLAN_NOTE, savePlan, summaryOf, tabOf, type PlanLoad, type SheetTab, type Spot } from "./data.ts";
-import { DoorDashTab, HallTab, KitchenSwitch, KitchenTab, PetsTab, RoomTab, TAB_NAME } from "./panels.tsx";
-import { doordashMoved, KITCHEN_DOORDASH, kitchenModeOf } from "./orderIn.ts";
+import { DoorDashTab, HallTab, KitchenTab, PetsTab, RoomTab, TAB_NAME } from "./panels.tsx";
+import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
 import { GymTab } from "./GymTab.tsx";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, type Look } from "./LightsPanel.tsx";
@@ -134,8 +134,7 @@ export function Haven() {
   }, []);
   // The Kitchen's side (#1206): DoorDash at /haven/kitchen/doordash, meal prep at /haven/kitchen.
   const kitchenMode = kitchenModeOf(pathname);
-  const pickKitchen = useCallback((m: "prep" | "doordash") => {
-    if (m === "doordash") return navigateTo(KITCHEN_DOORDASH);
+  const backToKitchen = useCallback(() => {
     const q = new URLSearchParams(window.location.search);
     for (const k of ["store", "slot", "week"]) q.delete(k);
     navigateTo(`/haven/kitchen${q.size ? `?${q}` : ""}`);
@@ -540,7 +539,7 @@ export function Haven() {
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
   sheetOpen.current = Boolean(open && signedIn);
   // These draw their own full scene, over the whole of the house.
-  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages";
+  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages" || (openTab === "kitchen" && kitchenMode === "prep");
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
@@ -631,10 +630,14 @@ export function Haven() {
           <SheetSigils />
           <div className="hv-sheetIn">
             <p className="hv-eyb">Haven · {sheetTitle}</p>
-            {/* On a phone (#1210) the title and the Kitchen's switch share one slim line; the room bar picks the tab. */}
+            {/* On a phone (#1210) the title and DoorDash's way back share one slim line; the room bar picks the tab. */}
             <div className={`hv-sheetHead${openTab === "kitchen" ? " is-kitchen" : ""}`}>
               <h2 className="hv-h2">{sheetTitle}</h2>
-              {openTab === "kitchen" ? <KitchenSwitch mode={kitchenMode} onPick={pickKitchen} /> : null}
+              {openTab === "kitchen" ? (
+                <button type="button" className="hv-back" onClick={backToKitchen}>
+                  Back to the week
+                </button>
+              ) : null}
             </div>
             {openTab === "kitchen" && kitchenMode === "doordash" ? (
               <DoorDashTab />

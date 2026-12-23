@@ -4,7 +4,7 @@ import { AUTONOMY_WORD, type Autonomy } from "../../data/agents.ts";
 import type { Agent } from "../../data/agents.ts";
 import type { RoomSection } from "../../data/rooms.ts";
 import type { SecurityFeed } from "../../../../api/security-feed.ts";
-import { capTone, monthVerdict, PROVIDER_NAME, shortDay, usd, type UsageState } from "../../data/tokenomics.ts";
+import { capTone, credits, monthVerdict, PROVIDER_NAME, shortDay, studioNote, usd, type UsageState } from "../../data/tokenomics.ts";
 import { ResonateGraph, type RLink } from "./Resonate.tsx";
 import { Al, ago, Capsule, Dash, DayBars, Donut, Dots, Fig, HBars, HeroRow, Kpi, Legend, Meter, PAL, Pill, Pnl, RED, Rings, Row2, Row3, Seg, Table, Ticks } from "./ui.tsx";
 
@@ -407,13 +407,13 @@ export function TokenomicsDash({ usage, showcase, legacy }: { usage: UsageState;
       h={`AI spend. ${money(r.month.usd)} in ${r.month.label}.`}
       em={verdict.word.charAt(0).toUpperCase() + verdict.word.slice(1) + "."}
       emTone={verdict.tone === "over" ? RED : verdict.tone === "warn" ? PAL.amber : PAL.gold}
-      sub={`Every model call C.E.O. makes, from the usage ledger: ${r.month.calls.toLocaleString()} calls this month, what they cost and how close each budget runs to its cap.`}
+      sub={`What the API calls cost: ${r.month.calls.toLocaleString()} this month, by the Desk and the Studio. Claude's threads and ElevenLabs run on plans, so they're counted apart.`}
       kpis={[
         <Kpi key="s" i={0} label="Spent this month" value={money(r.month.usd)} sub={`${r.month.calls.toLocaleString()} calls`} mv={<Seg parts={provs.map(([n, x, c]) => [n, Math.round(x * 100) / 100, c, showcase ? "" : usd(x)] as [string, number, string, string])} />} />,
         <Kpi key="p" i={1} label="Month at this pace" value={money(r.month.projected)} sub="projected to month end" c={PAL.amber} />,
         <Kpi key="t" i={2} label="Tokens" value={fmtTok(tok + r.totals.tokensOut)} sub={`last ${r.days} days`} c={PAL.violet} mv={<Seg parts={[["in", r.totals.tokensIn, PAL.violet, fmtTok(r.totals.tokensIn)], ["cached", r.totals.cacheRead, PAL.mint, fmtTok(r.totals.cacheRead)], ["out", r.totals.tokensOut, PAL.gold, fmtTok(r.totals.tokensOut)]]} />} />,
-        <Kpi key="c" i={3} label="Cache hits" value={`${Math.round(cacheShare * 100)}%`} sub="input read from cache" c={PAL.mint} mv={<Meter n={cacheShare * 100} max={100} c={PAL.mint} lo="0%" hi="100%" mark={50} markTxt="goal 50%" />} />,
-        <Kpi key="f" i={4} label="Failed calls" value={`${(errShare * 100).toFixed(1)}%`} sub={`${r.totals.errors} of ${r.totals.calls.toLocaleString()}`} c={PAL.rose} tone={errShare > 0.05 ? "amber" : ""} />,
+        <Kpi key="c" i={3} label="Claude, on your plan" value={r.claude ? money(r.claude.usd) : "–"} sub={r.claude ? `since ${shortDay(r.claude.from.slice(0, 10))}, not billed` : "no reading yet"} c={PAL.coral} />,
+        <Kpi key="e" i={4} label="ElevenLabs" value={r.eleven?.plan ? credits(r.eleven.plan.used) : "–"} sub={r.eleven?.plan ? "credits this cycle" : "no reading yet"} c={PAL.violet} mv={r.eleven?.plan ? <Meter n={r.eleven.plan.used} max={r.eleven.plan.limit} c={PAL.violet} lo="0" hi={credits(r.eleven.plan.limit)} /> : undefined} />,
         <Kpi key="k" i={5} label="Tightest cap" value={`${Math.round(tightShare * 100)}%`} sub={tight ? tight.label : "no caps"} c={PAL.amber} tone={tightShare >= 1 ? "red" : tightShare >= 0.8 ? "amber" : ""} mv={<Meter n={tightShare * 100} max={100} c={PAL.amber} lo="0%" hi="100%" mark={80} markTxt="warn 80%" />} />,
       ]}
     >
@@ -425,6 +425,44 @@ export function TokenomicsDash({ usage, showcase, legacy }: { usage: UsageState;
           <Donut parts={provs} center={money(r.month.usd)} sub="this month" fmt={money} />
         </Pnl>
       </HeroRow>
+      <Row2>
+        <Pnl title="Claude threads" sub={r.claude ? `running totals since ${shortDay(r.claude.from.slice(0, 10))}, at list price; your Max plan covers them` : "on your Max plan"} a={PAL.coral} cls="grow">
+          {r.claude ? <HBars items={r.claude.top.map((t, k) => [showcase ? `Thread ${k + 1}` : t.title, t.usd, PAL.coral, `${shortDay(t.created.slice(0, 10))} to ${shortDay(t.last.slice(0, 10))} · ${fmtTok(t.tokensOut)} written`])} fmt={money} /> : <p className="rs">No reading has come in yet.</p>}
+        </Pnl>
+        <Pnl title="All the threads" sub={r.claude ? `read ${ago(r.claude.at, r.now)}` : undefined} a={PAL.coral} cls="side2">
+          {r.claude ? (
+            <>
+              <div className="figs">
+                <Fig n={money(r.claude.usd)} label="at list price" c={PAL.coral} />
+                <Fig n={r.claude.count.toLocaleString()} label="threads" />
+                <Fig n={fmtTok(r.claude.tokensOut)} label="written" />
+                <Fig n={fmtTok(r.claude.tokensIn + r.claude.cacheRead + r.claude.cacheWrite)} label="read" />
+              </div>
+              {r.claude.growth.slice(-5).reverse().map((g) => <Al key={g.day} c={PAL.coral} title={shortDay(g.day)} line={`${fmtTok(g.tokens)} tokens more than the reading before`} right={<small className="mono">{money(g.usd)}</small>} />)}
+              <p className="rs">The least it can be: work on another Claude account or straight on your computers isn&apos;t in here. Threads only report a running total, so single days start on {shortDay(new Date(r.claude.since).toISOString().slice(0, 10))}.</p>
+            </>
+          ) : null}
+        </Pnl>
+      </Row2>
+      <Row2>
+        <Pnl title="ElevenLabs" sub={`credits each day, last ${r.days} days`} a={PAL.violet} cls="grow">
+          {r.eleven && r.eleven.total > 0 ? <DayBars days={r.eleven.byDay.map((d) => ({ label: shortDay(d.day), parts: [d.credits] }))} bands={[[PAL.violet, "Credits"]]} fmt={credits} /> : <p className="rs">{r.eleven?.permission ? "The ElevenLabs key isn't allowed to read usage. Turn on its usage permission at ElevenLabs and the days fill in." : r.eleven?.state === "refused" ? "ElevenLabs didn't share its daily usage last time." : r.eleven ? "No credits spent in this window." : "No reading has come in yet."}</p>}
+        </Pnl>
+        <Pnl title="The bills" sub="what each company says, beside what was counted here" a={PAL.gold} cls="side2">
+          {r.truth.filter((t) => t.provider !== "google").map((t) => (
+            <Al
+              key={t.provider}
+              c={t.state === "ok" ? PROV_COL[t.provider] ?? PAL.gold : PAL.slate}
+              title={t.provider === "anthropic" ? "Claude API" : PROVIDER_NAME[t.provider]}
+              line={t.billed != null ? `${money(t.ledger)} of it counted here, last ${r.days} days` : t.state === "failed" ? "its last answer was a refusal" : `needs an admin key; ${money(t.ledger)} counted here`}
+              right={<small className="mono">{t.billed != null ? money(t.billed) : "–"}</small>}
+            />
+          ))}
+          {r.eleven?.plan ? <Al c={PAL.violet} title="ElevenLabs plan" line={`${credits(r.eleven.plan.used)} of ${credits(r.eleven.plan.limit)} credits${r.eleven.plan.resetAt ? `, resets ${shortDay(r.eleven.plan.resetAt)}` : ""}`} right={<small className="mono">{r.eleven.plan.tier ?? ""}</small>} /> : null}
+          {r.eleven?.byProduct.slice(0, 4).map((p) => <Al key={p.product} c={PAL.violet} title={p.product.replace(/_/g, " ")} line={`last ${r.days} days`} right={<small className="mono">{credits(p.credits)}</small>} />)}
+          {r.studio ? <p className="rs">{studioNote(r.studio, r.now)}</p> : null}
+        </Pnl>
+      </Row2>
       <Pnl title="Each day" sub={`dollars by provider, last ${r.days} days`} a={PAL.gold}>
         <DayBars days={r.byDay.map((d) => ({ label: shortDay(d.day), parts: (["anthropic", "google", "openai"] as const).map((p) => d.usd[p]) }))} bands={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} fmt={(n) => (showcase ? "" : usd(n))} />
         <Legend items={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} />
@@ -445,7 +483,8 @@ export function TokenomicsDash({ usage, showcase, legacy }: { usage: UsageState;
           <div className="figs">
             <Fig n={r.totals.calls.toLocaleString()} label="calls" />
             <Fig n={String(r.totals.searches)} label="web searches" />
-            <Fig n={String(r.totals.errors)} label="failed" c={r.totals.errors ? PAL.rose : undefined} />
+            <Fig n={`${r.totals.errors} (${(errShare * 100).toFixed(1)}%)`} label="failed" c={r.totals.errors ? PAL.rose : undefined} />
+            <Fig n={`${Math.round(cacheShare * 100)}%`} label="read from cache" />
           </div>
         </Pnl>
       </Row2>
@@ -454,4 +493,4 @@ export function TokenomicsDash({ usage, showcase, legacy }: { usage: UsageState;
   );
 }
 
-const fmtTok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+const fmtTok = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));

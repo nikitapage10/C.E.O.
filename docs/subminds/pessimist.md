@@ -40,6 +40,15 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Live numbers only, old controls kept reachable, canvas/WebGL tested at deviceScaleFactor 2 and phone width
   (OVERVIEW.md lessons). A disposed WebGL renderer needs a fresh canvas before it can mount again.
 
+## Tokenomics (since #1359)
+
+- Three kinds of number, never added together: API dollars (the Desk's ledger plus the Studio's images), Claude threads
+  on the Max plan (list-price value, always worded as not billed), and ElevenLabs (plan credits).
+- Usage outside the Function App comes in by `POST /api/usage-feed` (`scripts/usage-sync.mjs`; the inputs live in the
+  project folder, never the repo). A thread's totals come from its session's usage, which is cumulative, so past days
+  can't be split. Don't add the Studio ledger's agent rows on top.
+- What can't be measured is said on the page. Never fill a gap with a guess.
+
 ## What runs as a unit thread
 
 Any Boiler Room build or a real incident investigation. Status reads and short answers stay here.

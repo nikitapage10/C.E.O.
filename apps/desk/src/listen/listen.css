@@ -292,3 +292,94 @@
     transition: none !important;
   }
 }
+
+/* The plain connect page (/connect): no figure, no motion. */
+.ls--plain {
+  justify-content: center;
+  gap: 28px;
+}
+.ls__plainhead h1 {
+  margin: 0 0 10px;
+  font: 500 30px/1.1 "Jost Variable", system-ui, sans-serif;
+  color: var(--ls);
+}
+.ls__plainhead p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: #cbc3b5;
+}
+.ls__plainbody {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ls--plain .ls__note {
+  text-align: left;
+}
+.ls__plainlink {
+  align-self: center;
+  color: #cbc3b5;
+  font-size: 16px;
+}
+
+/* An answer's card: the list, the options, the states, under the line he says. */
+.ls__card {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--ls) 28%, transparent);
+  border-radius: 16px;
+  background: rgba(255, 236, 205, 0.05);
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 400;
+  color: #e9e2d4;
+}
+.ls__cardtitle {
+  margin-bottom: 6px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ls);
+}
+.ls__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255, 236, 205, 0.08);
+}
+.ls__cardtitle + .ls__row,
+.ls__row:first-child {
+  border-top: 0;
+}
+.ls__rowvalue {
+  flex: none;
+  max-width: 55%;
+  text-align: right;
+  color: #b8b0a2;
+}
+.ls__card--compare .ls__row,
+.ls__card--note .ls__row {
+  flex-direction: column;
+  gap: 2px;
+}
+.ls__card--compare .ls__rowvalue,
+.ls__card--note .ls__rowvalue {
+  max-width: none;
+  text-align: left;
+}
+.ls__card--compare .ls__rowlabel {
+  color: var(--ls);
+}
+
+/* A card needs the room: he steps back and the conversation takes most of the page. */
+.ls[data-card] .ls__fig {
+  transform: scale(0.42);
+}
+.ls[data-card] .ls__talk {
+  margin-top: 19dvh;
+  transition: margin-top 0.5s;
+}

@@ -594,20 +594,8 @@ only (`api/_haven/lights/`).
 
 ## The meal planner
 
-The Kitchen page is the meal planner (#678, [`MealPlanner.tsx`](../rooms/haven/web/MealPlanner.tsx)) in four
-steps (#721): **Plan** (the week as a list on the left, each day's dinner and lunch with its protein ring against the
-goal, at least 200 g; nothing open at first, then the meal picked opens on the right with its swaps: backups, Not for
-me, "Try something new?", the night's switches for HelloFresh, for two and in the cart; Finalize the week), **Customize**
-(the picked dinner's parts, portion and spice, and its recipe), **Shop** (the week's shopping, the Kitchen list and
-King Soopers with its product swaps and Send) and **Cook** (the week's recipes, each with cook mode, day by day: a
-header per day with its weekday and date, Today and Tomorrow marked, today's card lit and brought into view, the days
-gone by folded under "Earlier this week", HelloFresh and skipped nights said, #1055). The Kitchen opens on the step the
-week is at (`openingStep` in [`kitchenDay.ts`](../rooms/haven/web/kitchenDay.ts), #1055): Plan while it's a draft;
-finalized, Shop while anything it put on the Kitchen list is still open, else Cook (the list's week items ticked off
-or gone, nothing sent to the list, or the King Soopers cart sent after it was finalized; things added by hand don't
-count). A step tapped stays. A week picker
-above holds this week and up to three planned ahead ("Plan ahead": a month in all). The catalog and taste profile open
-as drawers. Every week plans as cook-yourself; HelloFresh is a switch per night (it counts a fixed protein and buys
+The Kitchen page is the meal planner (#678, redone in #1357): the week as a table of plates, cooking, and shopping, all
+described under "The kitchen page" below. Every week plans as cook-yourself; a night can be ordered in or skipped (it buys
 nothing). Server side: [`api/_haven/meals.ts`](../api/_haven/meals.ts); the shapes and every edit, pure and shared by
 the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_haven/mealShape.ts).
 
@@ -664,8 +652,7 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
   (they aren't read). Each recipe's steps are checked like a recipe edit's (`readStepRewrite`: 1 to 16 plain steps of
   at most 240 characters; one bad step refuses the whole body), and no other field may come with it (`meals` or
   `replace` is a 400). A recipe it doesn't have is counted, not added. It answers and logs counts only (`updated`,
-  `unchanged`, `missing`); running it again changes nothing. A finalized week's new steps get their pictures from the
-  hourly backfill (#1026), under the steps' own cap. It is how the Builder rewrites saved recipes to the bar without
+  `unchanged`, `missing`); running it again changes nothing. It is how the Builder rewrites saved recipes to the bar without
   `replace` on the whole planner.
 - **Writing a recipe (#1036).** The recipes are written by whoever writes the planner file (the Builder's seed; no
   model in the planner writes one) and by Skippy's `meals_recipe` for a night. The bar (`RECIPE_RULES` in
@@ -689,9 +676,7 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
   that first uses them, a raw side last. It is a repair, not a second model call: nothing in the planner asks a model
   to write recipes, so there's nothing to ask again. The stored recipe is never rewritten, so a week already planned
   reads complete on its next read, whatever its stage: steps are never part of the shopping, so a finalized or
-  cooking week's Kitchen list, cart and Finalize stay exactly as they were. A step it adds is a new step picture,
-  queued for a finalized week by the hourly backfill (#1026) under the steps' own monthly cap; the steps that were
-  there keep their pictures (a step's key is its words). A night's own edited steps are completed the same way,
+  cooking week's Kitchen list, cart and Finalize stay exactly as they were. A night's own edited steps are completed the same way,
   except for a part the night's edits took out whole. The seed's answer counts the recipes it had to complete or
   reorder (`completed`), so the writer knows to write those out in full.
 - **Cooking order (#1041).** A pasta part `completeSteps` adds comes as two steps: the pot of water put on as the first
@@ -702,35 +687,31 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
   step (a second one of the same is dropped), and the rest of that step stays where it was; a later step that is a
   long-lead start on its own (it only cooks the rice, quinoa or potatoes and says 15 min or more, or it marinates)
   moves up whole. Nothing else moves, it never goes past 16 steps, and a recipe already in order comes back as it was,
-  so running it twice changes nothing. With tonight's pasta left out, cook mode skips the water step with the pasta's.
-- **Cook mode (#705; phone-first since #1010).** "Cook mode" in a night's drawer or on the Cook step's recipes (not on
-  a HelloFresh night) opens the dinner full screen ([`CookMode.tsx`](../rooms/haven/web/CookMode.tsx), built by
-  `cookOf` in [`cook.ts`](../rooms/haven/web/cook.ts) from `slotDish`, so it is the night as customized). Every step
-  is on one scrolling list: the one you're on opened up in big type, the ones ahead readable below it ("Coming up"
-  on the next), the ones done dimmed above; tapping any step goes to it. A step that names a swapped part names the
-  new one, marked in gold; a step for a part left out (No carb, No side) says to skip it. Each step shows the
-  ingredients it uses with tonight's amounts ("8 oz Rigatoni"): the recipes carry no per-step amounts, so `usesOf`
-  finds them by name in the step's words (an ingredient's whole name or its part's, plural or not, then a telling
-  word only one ingredient has, so "sear the chicken" finds the chicken breast and "pepper" with two peppers finds
-  neither). Beside the steps (a sheet from the bottom behind "Ingredients" on a phone): the parts tonight, how many
-  portions go in the pan (`portionsOf`: for two, a lunch left over), the heat, and the amounts for all of them, each
-  one tickable as it comes out (kept while the page is open, never stored). Back, Ingredients and Next are wide
-  buttons at the bottom, clear of the phone's home bar; the arrow and Page keys, Home and End and a sideways swipe
-  on the step move too, and Escape or Close leaves (the Kitchen stays open). The screen is kept awake with the
-  browser's Wake Lock while it's open ("Screen stays on"), taken again when the tab comes back; where the browser
-  lacks it or refuses, the note just isn't there.
-- **Step pictures (#1010; made at plan time since #1016).** One picture per step (`stepShotsOf` in
-  [`cook.ts`](../rooms/haven/web/cook.ts), style `step`: the step's words as cooked and the ingredients it uses). They
-  are made when the week is **finalized**, never when a recipe is opened: Finalize (`POST /api/haven-meals { action:
-  "confirm" }`) queues every step of every recipe cooked that week (each dinner, and each quick lunch that isn't
-  leftovers; `weekStepShots` in [`api/_haven/stepShots.ts`](../api/_haven/stepShots.ts)) in the photo library (one
-  catalog write before the answer, which says how many as `stepPhotos`) and the library's run makes them after the
-  answer, one at a time, recipes' photos first. A run cut short leaves the rest queued for the ten-minute timer; a
-  step already in the library is never made again, and one that failed or hit the cap is tried once more on the next
-  finalize. Cook mode only reads them, once, as it opens (`POST /api/haven-photos { action: "find" }`, no polling):
-  a step shows its picture when it's ready, a quiet numbered stand-in ("Picture on its way") while it's still being
-  made, and nothing at all when there's none, it failed, the cap was reached or the library isn't there. A step for a
-  part left out gets none.
+  so running it twice changes nothing. 
+- **The kitchen page (#1357).** [`rooms/haven/web/kitchen/`](../rooms/haven/web/kitchen/) is the whole Kitchen, styled
+  only by its own `kitchen.css` (everything inside `.kt`), and it has no menu of its own: the week is the page, "N to
+  buy" opens the shopping (`/haven/kitchen/shopping`), and `/haven/kitchen/screen` is for a tablet on the counter.
+  - *The table* (`Table.tsx`, `useDrag.ts`, `week.ts`). Seven days of plates over a rack of every dish. A dish drags up
+    to a day, or tap the dish and then the day. A plate dropped on a taken place trades with it (`move`), a dish from the
+    rack replaces what's there (`table`), and a plate dragged off the table comes off, with Undo. Fill my week and Repeat
+    last week only touch places still open from today on. A day that's over takes nothing. An extra portion becomes the
+    next day's lunch.
+  - *Cooking* (`Cook.tsx`, `cooking.js`, `method.js`, `acts3d.js`, `dish3d.js`). One view from the ingredients to "Eat."
+    Each recipe in `recipes.js` is 1 to 6 steps of short lines (`groupsOf`), and each line is acted out in 3D by one of
+    about 40 actions written in code, at most three pictures to a step (`picsOf`). Every line's number is on a picture;
+    lines that share a pan share a picture and take turns. Portions, heat, a swap or something left out rewrite the
+    amounts, the steps and the pictures on the spot, and are saved to the plan as ordinary edits (`book.ts`). "Tell
+    Skippy" reads plain changes on the device (`hear.ts`) and sends the rest to him. A dish that isn't in `recipes.js`
+    shows its own written steps with no pictures. Playing it costs nothing: no image or model call.
+  - *Shopping* (`Shop.tsx`). What the rest of the week still needs, less what's in the house (`needsOf`, `stock`: plenty,
+    low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
+    Kitchen list and opens the DoorDash shop; King Soopers is the second choice.
+  - *A recipe of his own* for a dish is kept with `keep` (`Meal.mine`), and the rack opens the dish that way.
+  - To add a recipe to the book: `recipes.js` (ingredients), `method.js` (steps), and a round plate picture in
+    `apps/world/public/kitchen/`. `kitchen.test.ts` checks the numbering and the lengths.
+- **Step pictures (#1010, #1016): off since #1357.** The kitchen acts its steps out in 3D, so no step picture is made any
+  more: finalizing doesn't queue them and the hourly backfill (#1026) is gone. The code in
+  [`api/_haven/stepShots.ts`](../api/_haven/stepShots.ts) and the pictures already made stay, unused.
 - **Talking to it (#698).** Nikita edits the week by talking to Skippy: his chat on the Desk, a room's mic (the Haven's
   Steward, or Skippy on Today) or Hands-free. The Haven's tools (rooms/haven/tools.ts, run in
   `api/_skippy/agent/tools.ts`) make the same edits, each through `readEdit` first, so a tool can only make an edit the
@@ -785,7 +766,7 @@ marked `stepsBy: "desk"`; "Watch a demo" opens a YouTube search, never an embed.
   Gym's art (`workout`) is the same model at medium, then low. The prompt is the demo's two
   styles (plated on off-white ceramic in daylight; meal-prep containers on grey stone) with the dish's name,
   description and components after Customize ([`api/_haven/photoGen.ts`](../api/_haven/photoGen.ts)).
-- **Step pictures (#1010).** Style `step`, for cook mode: `gpt-image-2.6-flare` (the fast, cheap model, #1016),
+- **Step pictures (#1010; none made since #1357).** Style `step`, for the old cook mode: `gpt-image-2.6-flare` (the fast, cheap model, #1016),
   1024 × 1024 (the smallest it takes: 512 × 512 is refused as below its minimum pixel budget) at low quality, no
   partial image, one try (no medium), counted at $0.03 each, in the same food-blog daylight as the plates (off-white ceramic, light stone or wood, no people or
   hands). Its key adds the step's words to the meal, components and style, so each step is its own picture and a

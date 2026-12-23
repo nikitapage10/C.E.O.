@@ -13,7 +13,7 @@ export default tseslint.config(
   // The Desk's service worker (#135): a plain script with the service worker's globals.
   { files: ["apps/world/public/sw.js"], languageOptions: { sourceType: "script", globals: { ...globals.serviceworker } } },
   // Node scripts (the others declare their globals inline); the browser-side code inside page.evaluate reaches the page through globalThis.
-  { files: ["scripts/desk-icons.mjs", "scripts/desk-images.mjs", "scripts/portraits.mjs", "scripts/change-card.mjs", "scripts/room-tour.mjs", "scripts/boot-check.mjs", "scripts/visual-qa.mjs", "scripts/seed-azure-pull.mjs", "scripts/seed-azure-public.mjs", "scripts/stack-facts.mjs", "scripts/stack-facts-lib.mjs", "scripts/desk-library.mjs", "scripts/desk-library-lib.mjs", "scripts/security-alerts.mjs", "scripts/skippy-probe.mjs"], languageOptions: { globals: { ...globals.node } } },
+  { files: ["scripts/desk-icons.mjs", "scripts/desk-images.mjs", "scripts/portraits.mjs", "scripts/change-card.mjs", "scripts/room-tour.mjs", "scripts/boot-check.mjs", "scripts/visual-qa.mjs", "scripts/seed-azure-pull.mjs", "scripts/seed-azure-public.mjs", "scripts/stack-facts.mjs", "scripts/stack-facts-lib.mjs", "scripts/desk-library.mjs", "scripts/desk-library-lib.mjs", "scripts/security-alerts.mjs", "scripts/skippy-probe.mjs", "scripts/usage-sync.mjs"], languageOptions: { globals: { ...globals.node } } },
   // The Lattice perf probe: Node, plus functions that run inside the page.
   { files: ["scripts/perf-lattice.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
@@ -30,6 +30,13 @@ export default tseslint.config(
   // Boiler Room 2.0's two canvas engines (#1341, rooms/boiler/web/b3): plain browser modules ported from the approved
   // concepts, typed through their .d.ts files.
   { files: ["rooms/boiler/web/b3/*.js"], languageOptions: { globals: { ...globals.browser } } },
+  // The kitchen's recipes and its 3D dish (#1357), ported the same way from the approved mockup.
+  {
+    files: ["rooms/haven/web/kitchen/*.js"],
+    languageOptions: { globals: { ...globals.browser } },
+    // Every action takes the same arguments whether it uses them all or not, and the drawing code is written short.
+    rules: { "@typescript-eslint/no-unused-vars": "off", "@typescript-eslint/no-unused-expressions": "off" },
+  },
   // ESLint 10's new no-useless-assignment flags the guard's `let reason = null` default. The guard is Nikita's to
   // change (never-list, docs/FOUNDRY.md), so the rule stays off for that one file rather than editing it.
   { files: [".claude/hooks/guard-hook.mjs"], rules: { "no-useless-assignment": "off" } },

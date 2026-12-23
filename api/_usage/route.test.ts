@@ -14,7 +14,7 @@ const LINE: UsageLine = { at: NOW - 3_600_000, provider: "anthropic", model: "cl
 
 function reader(): UsageReader & { asked: string[] } {
   const asked: string[] = [];
-  return { asked, day: async (d) => (asked.push(d), d === "2026-11-13" ? [LINE] : []), truth: async () => ({}) };
+  return { asked, day: async (d) => (asked.push(d), d === "2026-11-13" ? [LINE] : []), truth: async () => ({}), outside: async () => ({ studioLines: [], studio: null, claude: null, eleven: null }) };
 }
 
 describe("GET /api/boiler-usage (#1142)", () => {

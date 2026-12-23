@@ -38,6 +38,8 @@ export interface Tokens {
   cacheRead: number;
   /** Server-side web searches. */
   searches: number;
+  /** The part of `tokensIn` that was pictures (OpenAI's image models bill it at its own rate). */
+  imageIn?: number;
 }
 
 interface ClaudePrice {
@@ -56,9 +58,9 @@ export function claudePrice(model: string): ClaudePrice {
 }
 
 /** OpenAI's prices we know, in dollars per million tokens (in, cached in, out). */
-const OPENAI_PRICE: { match: RegExp; in: number; cached: number; out: number }[] = [
-  // The 2.6 image models (api/_haven/photoGen.ts): $5 per million text in, $30 per million image tokens out.
-  { match: /^gpt-image/, in: 5, cached: 1.25, out: 30 },
+const OPENAI_PRICE: { match: RegExp; in: number; cached: number; out: number; imageIn?: number }[] = [
+  // The 2.6 image models (api/_haven/photoGen.ts): $5 per million text in, $8 image in, $30 per million image tokens out.
+  { match: /^gpt-image/, in: 5, cached: 1.25, out: 30, imageIn: 8 },
   { match: /^gpt-4\.1-mini/, in: 0.4, cached: 0.1, out: 1.6 },
   { match: /^gpt-4\.1-nano/, in: 0.1, cached: 0.025, out: 0.4 },
   { match: /^gpt-4\.1/, in: 2, cached: 0.5, out: 8 },
@@ -85,6 +87,7 @@ export function priceCall(provider: Provider, model: string, t: Tokens, batch = 
   }
   const p = OPENAI_PRICE.find((x) => x.match.test(model));
   if (!p) return 0;
-  const total = per(t.tokensIn, p.in) + per(t.cacheRead, p.cached) + per(t.tokensOut, p.out);
+  const pictures = Math.min(t.tokensIn, t.imageIn ?? 0);
+  const total = per(t.tokensIn - pictures, p.in) + per(pictures, p.imageIn ?? p.in) + per(t.cacheRead, p.cached) + per(t.tokensOut, p.out);
   return batch ? total / 2 : total;
 }

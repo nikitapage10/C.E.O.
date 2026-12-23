@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIRST_EMPTY_MS, QUIET_MS, SPEAK_MAX_MS, THINKING_MS, hear, isGoodbye, press, reset, setVoice, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
+import { cutsIn, FIRST_EMPTY_MS, QUIET_MS, SPEAK_MAX_MS, THINKING_MS, hear, isGoodbye, press, reset, setVoice, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
 import type { Heard } from "../roomvoice/roomVoice.ts";
 
 /** A fake browser: words come from the test, answers from `answers`. Everything said is made up. */
@@ -170,5 +170,31 @@ describe("the Listen page", () => {
     }
     expect(w.sent.map((x) => x.text)).toEqual(["how many eggs", "and the milk situation", "what about bread"]);
     expect(w.hushed).toBeGreaterThanOrEqual(3);
+  });
+
+  it("lets him talk over the answer: his words stop it and become the next ask, Skippy's own echo doesn't", async () => {
+    const w = world();
+    let end: (() => void) | null = null;
+    w.deps.play = (a) => new Promise<void>((r) => (w.played.push(a), (end = r)));
+    w.deps.hush = () => (w.hushed++, end?.());
+    w.deps.overhear = w.deps.listen;
+    start();
+    w.listens[0]!.say("how many eggs are left");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(useListen.getState().phase).toBe("speaking");
+    const ear = w.listens.at(-1)!;
+    // The speaker's own words coming back are not him.
+    ear.say("two eggs left");
+    expect(useListen.getState().phase).toBe("speaking");
+    const hushed = w.hushed;
+    ear.say("two eggs left no wait add a dozen");
+    expect(w.hushed).toBe(hushed + 1);
+    expect(useListen.getState()).toMatchObject({ phase: "listening", heard: "two eggs left no wait add a dozen" });
+    ear.say("no wait add a dozen more");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(w.sent.at(-1)).toMatchObject({ text: "no wait add a dozen more" });
+    expect(cutsIn("stop", "Two eggs left.")).toBe(true);
+    expect(cutsIn("eggs left", "Two eggs left.")).toBe(false);
+    expect(cutsIn("to eggs left", "Two eggs left.")).toBe(false);
   });
 });

@@ -17,6 +17,7 @@ import { createRoot } from "react-dom/client";
 import { Desk, RoomGuard } from "@ceo/desk";
 import { askedForLattice, keepLattice, startLetGo } from "./latticeWarm.ts";
 import { lastMove, loadLattice, useRoute } from "./route.ts";
+import { installLite } from "@ceo/engine/web/lite.ts";
 import { installSiteGate } from "./siteGate.ts";
 
 /** The 3D Lattice is its own download: nothing from it (three.js, models, the simulator) loads on the Desk. */
@@ -72,6 +73,9 @@ function Root() {
 
 // The site lock (#236, #238): an API call that finds this browser signed out of the site goes to the login page.
 installSiteGate();
+
+// The light version, where a machine needs it: decided before the first page draws.
+installLite();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

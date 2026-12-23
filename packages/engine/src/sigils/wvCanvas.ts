@@ -1,3 +1,4 @@
+import { canvasDpr } from "../web/phone.ts";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -421,7 +422,7 @@ function resize(V: Viz & { dirty: boolean; still: number }) {
     V.ok = false;
     return;
   }
-  const screen = Math.min(2, window.devicePixelRatio || 1);
+  const screen = canvasDpr();
   const dpr = V.spec.scale ? Math.max(0.25, Math.min(screen, V.spec.scale(W, H, screen))) : screen;
   if (W !== V.W || H !== V.H || dpr !== V.dpr) {
     V.W = W;

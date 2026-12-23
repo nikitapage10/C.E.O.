@@ -1,3 +1,4 @@
+import { canvasDpr } from "../web/phone.ts";
 import { useEffect, type RefObject } from "react";
 import { reducedMotion } from "./wvCanvas.ts";
 
@@ -47,7 +48,7 @@ export function useDeckCanvas(ref: RefObject<HTMLCanvasElement | null>, draw: (f
       const r = cv.getBoundingClientRect();
       w = Math.max(1, r.width);
       h = Math.max(1, r.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = canvasDpr(1.5);
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       sized = true;

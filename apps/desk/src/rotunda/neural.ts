@@ -1,3 +1,4 @@
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -328,7 +329,7 @@ export function createNeural(o: NeuralOpts): Neural {
   void inv;
   return {
     step(dt, T, speaker, chair) {
-      T0 = T; uni.time.value = reduce ? 0 : T; uni.pr.value = Math.min(devicePixelRatio, 2);
+      T0 = T; uni.time.value = reduce ? 0 : T; uni.pr.value = canvasDpr();
       const id = speaker?.id ?? null;
       if (id && id !== lastSpeaker) {
         spkT = T; const li = seats.findIndex((s) => s.id === id);
@@ -404,7 +405,7 @@ export function naniteBody(sk: SkinnedMesh, mat: import("three").MeshStandardMat
   const g = new BufferGeometry(); const pa = new BufferAttribute(P, 3); g.setAttribute("position", pa); g.setAttribute("g", new BufferAttribute(G, 1)); g.setAttribute("rnd", new BufferAttribute(Rr, 1)); g.setAttribute("kind", new BufferAttribute(K, 1));
   const lit = (c: string | null) => new Color(c ?? "#f2cf8a").lerp(new Color("#f2cf8a"), 0.45);
   const tint = lit(colour);
-  const uni = { time: { value: 0 }, atlas: { value: atlas }, tint: { value: tint }, pr: { value: Math.min(devicePixelRatio, 2) } };
+  const uni = { time: { value: 0 }, atlas: { value: atlas }, tint: { value: tint }, pr: { value: canvasDpr() } };
   const pts = new Points(g, new ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: `attribute float g, rnd, kind; uniform float time, pr; varying float vA, vG, vK;
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vK = kind; vG = mod(g + floor(time * (0.15 + rnd * 0.4)), 32.0);

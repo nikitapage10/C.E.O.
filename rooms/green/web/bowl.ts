@@ -1,3 +1,4 @@
+import { liteStep } from "@ceo/engine/web/lite.ts";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -1415,7 +1416,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
       last = now;
       return;
     }
-    if (now - last < minStep) return;
+    if (now - last < Math.max(minStep, liteStep())) return;
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     draw(dt);

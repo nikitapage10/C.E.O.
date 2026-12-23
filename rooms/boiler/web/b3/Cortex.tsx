@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { listen, type Listener } from "@ceo/desk/roomvoice/roomVoice.ts";
-import { dayLabel, loadConversation, loadHistory, timeLabel, viaLabel, type ChatConversation, type ChatSummary } from "@ceo/desk/skippy/callHistory.ts";
+import { dayLabel, historyMonths, loadConversation, loadHistory, timeLabel, viaLabel, type ChatConversation, type ChatSummary } from "@ceo/desk/skippy/callHistory.ts";
 import { DESK_SUBMINDS, SUBMINDS } from "@ceo/engine/lore";
 import { addNote, forget, kindOf, loadCortex, readPage, removeNote, saveCore, secs, setNoteState, settleFact, sparRound, timeline, typicalMs, useCortex, type Mind, type MindFact, type MindNote, type MindPage, type MindStep, type MindTrace, type SparRound } from "../../data/cortex.ts";
 import { usd } from "../../data/tokenomics.ts";
@@ -508,30 +508,51 @@ function Card({ core, pages, recent, tidiedAt }: { core: string; pages: MindPage
 
 /* ── Conversations ── */
 
+const monthLabel = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
 function Conversations() {
   const [list, setList] = useState<ChatSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<ChatConversation | null>(null);
   const [more, setMore] = useState(false);
+  // "" is the recent days; a month ("2026-11") reads that month of the archive that is never trimmed.
+  const [month, setMonth] = useState("");
+  const [months, setMonths] = useState<string[]>([]);
   useEffect(() => {
     let on = true;
-    void loadHistory().then((got) => {
+    setList(null);
+    setOpen(null);
+    setFailed(false);
+    void loadHistory(fetch, month || undefined).then((got) => {
       if (!on) return;
       if (got.ok) setList(got.value);
       else setFailed(true);
+      if (!month) setMonths(historyMonths());
     });
     return () => {
       on = false;
     };
-  }, []);
+  }, [month]);
   const show = async (c: ChatSummary) => {
     if (open?.id === c.id) return setOpen(null);
-    const got = await loadConversation(c.id);
+    const got = await loadConversation(c.id, fetch, month || undefined);
     if (got.ok) setOpen(got.value);
   };
   const shown = more ? list : list?.slice(0, 9);
   return (
     <Pnl title="Conversations" sub="every way you've talked to him, newest first" a={PAL.sky}>
+      {months.length > 0 ? (
+        <div className="cx-months" role="group" aria-label="Which conversations">
+          <button type="button" className="op" aria-pressed={!month} onClick={() => setMonth("")}>
+            Recent
+          </button>
+          {months.map((m) => (
+            <button key={m} type="button" className="op" aria-pressed={month === m} onClick={() => setMonth(m)}>
+              {monthLabel(m)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {failed ? <p className="note big">The conversations didn't load.</p> : !list ? <p className="note big">Reading.</p> : !list.length ? <p className="note big">None yet.</p> : null}
       <Private as="div" block className="cx-convs">
         {shown?.map((c) => (

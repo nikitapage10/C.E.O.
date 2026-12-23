@@ -1,3 +1,4 @@
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Category } from "./closet.ts";
@@ -284,7 +285,7 @@ class Hang {
 /** As sharp as the screen, short of more pixels than a phone or laptop can fill at a full frame rate. */
 const sharpness = (c: HTMLCanvasElement) => {
   const { width, height } = c.getBoundingClientRect();
-  return Math.max(1, Math.min(3, window.devicePixelRatio || 1, Math.sqrt(4.5e6 / Math.max(1, width * height))));
+  return Math.max(1, Math.min(canvasDpr(3), Math.sqrt(4.5e6 / Math.max(1, width * height))));
 };
 
 const roundedRect = (w: number, h: number, r: number) => {

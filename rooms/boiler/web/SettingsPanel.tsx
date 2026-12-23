@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { setLiteChoice, useLite, useLiteChoice, type LiteChoice } from "@ceo/engine/web/lite.ts";
 import { HideButton } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { handsFreeSupported } from "@ceo/desk/roomvoice/roomVoice.ts";
@@ -31,6 +32,13 @@ export function SettingsPanel() {
         </li>
         <li>
           <div>
+            <b>Light version</b>
+            <p>For a machine that struggles: the scenes hold still and the blurs go, and everything still works. On Auto it comes on by itself where it's needed, never on Windows. This device only.</p>
+          </div>
+          <LightChoice />
+        </li>
+        <li>
+          <div>
             <b>Hands-free</b>
             <p>Keeps listening page to page, each thing said going to the page's lead. While it listens, the bar says who for, with a tap to stop.</p>
           </div>
@@ -57,5 +65,22 @@ export function SettingsPanel() {
         </div>
       </div>
     </div>
+  );
+}
+
+const LIGHT: [LiteChoice, string][] = [["auto", "Auto"], ["on", "Light"], ["off", "Full"]];
+
+function LightChoice() {
+  const choice = useLiteChoice(), lite = useLite();
+  return (
+    <label className="ct-light">
+      <select aria-label="Light version" value={choice} onChange={(e) => (setLiteChoice(e.target.value as LiteChoice), window.location.reload())}>
+        {LIGHT.map(([id, name]) => (
+          <option key={id} value={id}>
+            {id === "auto" ? `${name} (${lite ? "light" : "full"} now)` : name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

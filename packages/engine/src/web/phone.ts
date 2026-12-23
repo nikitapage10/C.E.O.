@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isLite } from "./lite.ts";
 import "./phone.css";
 
 /**
@@ -49,8 +50,13 @@ let rung: number = PHONE_DPR_STEPS[0];
  * elsewhere at most `desktop` (1.75).
  */
 export function sceneDpr(desktop = 1.75, phone = 2): number {
+  return canvasDpr(isPhone() ? Math.min(phone, rung) : desktop);
+}
+
+/** The pixel ratio for any other canvas: at most `most`, and the window's own size in the light version (lite.ts). */
+export function canvasDpr(most = 2): number {
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-  return Math.min(dpr, isPhone() ? Math.min(phone, rung) : desktop);
+  return Math.min(dpr, most, isLite() ? (isPhone() ? 1.25 : 1) : Infinity);
 }
 
 /**

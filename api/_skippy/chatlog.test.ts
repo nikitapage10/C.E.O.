@@ -148,6 +148,16 @@ describe("Desk chats kept whole (#1097)", () => {
     const one = await get(`?id=${convs[1]?.id}`, { Cookie: cookie });
     expect((one.body.conversation as { lines: { q: string }[] }).lines.map((t) => t.q)).toEqual(["sample first"]);
     expect((await get("?id=tconv_none", { Cookie: cookie })).status).toBe(404);
+    // The forever archive by month: the plain list names the months, and a month reads from the archive.
+    expect(Array.isArray(list.body.months)).toBe(true);
+    expect((await get("?month=nope", { Cookie: cookie })).status).toBe(400);
+    const month = (list.body.months as string[])[0];
+    if (month) {
+      const old = await get(`?month=${month}`, { Cookie: cookie });
+      expect(old.status).toBe(200);
+      expect(old.body.months).toBeUndefined();
+      expect(Array.isArray(old.body.conversations)).toBe(true);
+    }
     expect((await get("?id=../x", { Cookie: cookie })).status).toBe(400);
     expect((await get("?since=2026-11-01T00:00:00Z", { Cookie: cookie })).status).toBe(400);
     expect((await get("", { Cookie: cookie }, "POST")).status).toBe(405);

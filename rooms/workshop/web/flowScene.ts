@@ -1,3 +1,4 @@
+import { liteStep } from "@ceo/engine/web/lite.ts";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -907,6 +908,7 @@ export async function createFlow(host: HTMLElement, canvas: HTMLCanvasElement, o
       last = now;
       return;
     }
+    if (now - last < liteStep()) return;
     const dtRaw = Math.min(0.1, (now - last) / 1000);
     acc += dtRaw;
     last = now;

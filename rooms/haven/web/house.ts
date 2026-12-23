@@ -15,7 +15,7 @@ export { finishReady } from "./finish.ts";
 import { holdPageZoom } from "./pageZoom.ts";
 import { disposeMats, GYM_MODELS, GymGeo, gymMats, gymModel } from "./gymKit.ts";
 import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
-import { BALCONY_DOOR, furnish } from "./furnish.ts";
+import { furnish } from "./furnish.ts";
 import type { Light } from "./lights.ts";
 import { drawList, RealLights } from "./realLights.ts";
 import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
@@ -134,7 +134,8 @@ export const WALL_TOP = WH * RISE;
 /** The neighbours' roofs stop short of the home's walls, so they never hide the rooms along that side. */
 const ROOFS = WH * 0.55;
 const SILL = WH * 0.25, WIN_TOP = WH * 0.92; // windows run from a 3 ft sill to a foot below the wall top, never past it
-const DOOR_H = WH * 0.71; // a balcony door: floor to ~8.5 ft of a 12 ft wall
+/** Where a window's top light starts, over the bar across it. A balcony door ends at the same height. */
+const TOP_LIGHT = (sill: number) => WIN_TOP - (WIN_TOP - sill) * 0.28;
 const T = 0.06; // wall thickness
 const FLY_MS = 300;
 /** How high a lit room's lamp hangs: under the ceiling, but low enough to still pool on the floor. */
@@ -293,12 +294,12 @@ export function wallsOf(plan: HavenPlan): Seg[] {
   const out: Seg[] = [];
   for (const [y, l0] of H) {
     let l = merge(l0);
-    for (const d of [...plan.doors, ...(plan.balconies ?? [])]) if (d[1] === y && d[3] === y) l = cut(l, [Math.min(d[0], d[2]), Math.max(d[0], d[2])]);
+    for (const d of plan.doors) if (d[1] === y && d[3] === y) l = cut(l, [Math.min(d[0], d[2]), Math.max(d[0], d[2])]);
     for (const s of l) if (s[1] - s[0] > 1) out.push([s[0], y, s[1], y]);
   }
   for (const [x, l0] of V) {
     let l = merge(l0);
-    for (const d of [...plan.doors, ...(plan.balconies ?? [])]) if (d[0] === x && d[2] === x) l = cut(l, [Math.min(d[1], d[3]), Math.max(d[1], d[3])]);
+    for (const d of plan.doors) if (d[0] === x && d[2] === x) l = cut(l, [Math.min(d[1], d[3]), Math.max(d[1], d[3])]);
     for (const s of l) if (s[1] - s[0] > 1) out.push([x, s[0], x, s[1]]);
   }
   return out;
@@ -658,7 +659,7 @@ export class House {
     // White on the room side of the outside walls (plaster.ts).
     const paint = new THREE.MeshLambertMaterial({ color: WALL_WHITE });
     const tall = this.plan.tall ?? [];
-    const faces = plaster(this.plan, this.walls, { wall: WH, top: WIN_TOP, sill: (w) => (tall.some((t) => t.every((v, i) => v === w[i])) ? WH * 0.04 : SILL) });
+    const faces = plaster(this.plan, this.walls, { wall: WH, top: WIN_TOP, sill: (w) => ((this.plan.balconies ?? []).includes(w) ? 0 : tall.some((t) => t.every((v, i) => v === w[i])) ? WH * 0.04 : SILL) });
     const white = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), paint, Math.max(1, faces.length));
     const o = new THREE.Object3D();
     faces.forEach(({ seg: s, into, y0, y1 }, i) => {
@@ -976,28 +977,43 @@ export class House {
     const lights = (this.glintMat = new THREE.MeshBasicMaterial({ map: city, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     const frame = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.42 });
     frame.userData.sharp = true;
+    const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.7 });
     const list: { x: number; y: number; z: number; sx: number; sy: number; sz: number }[] = [];
     const tall = this.plan.tall ?? [];
-    for (const w of this.plan.windows) {
-      const hz = w[1] === w[3];
+    // A balcony door (Nikita, 2026-12-23) is a window that comes down to the floor: as wide as the windows beside it, in
+    // their frame, and over the door its own window, level with their top lights.
+    const doors = new Set(this.plan.balconies ?? []);
+    for (const w of [...this.plan.windows, ...doors]) {
+      const hz = w[1] === w[3], door = doors.has(w);
       const L = (hz ? Math.abs(w[2] - w[0]) : Math.abs(w[3] - w[1])) / U;
       // A tall window (#1022) is one pane from just over the floor.
       const high = tall.some((t) => t.every((v, i) => v === w[i]));
-      const sill = high ? WH * 0.04 : SILL;
-      const n = high ? 1 : Math.max(1, Math.round(L / 0.5)), seg = L / n;
+      const sill = door ? 0 : high ? WH * 0.04 : SILL;
+      const n = high || door ? 1 : Math.max(1, Math.round(L / 0.5)), seg = L / n;
       for (let k = 0; k < n; k++) {
         const f = (k + 0.5) / n;
         const x = this.wx(w[0] + (w[2] - w[0]) * f), z = this.wz(w[1] + (w[3] - w[1]) * f), y = (sill + WIN_TOP) / 2, tallness = WIN_TOP - sill, wide = seg - 0.02;
         list.push({ x, y, z, sx: hz ? wide : T + 0.012, sy: tallness, sz: hz ? T + 0.012 : wide });
         // Its frame: the four sides, the bar across under the top light, and the one down the middle below it.
-        const deep = T + 0.034, bar = 0.022, cross = WIN_TOP - tallness * 0.28;
+        const deep = T + 0.034, bar = 0.022, cross = TOP_LIGHT(high ? sill : SILL);
         const put = (len: number, high: number, along: number, up: number) => G.b(this.still, frame, hz ? len : deep, high, hz ? deep : len, x + (hz ? along : 0), up, z + (hz ? 0 : along));
         for (const up of [sill + bar / 2, WIN_TOP - bar / 2, cross]) put(wide, bar, 0, up);
         for (const s of [-1, 1]) put(bar, tallness, s * (wide / 2 - bar / 2), y);
-        put(bar * 0.8, cross - sill, 0, (cross + sill) / 2);
+        if (!door) {
+          put(bar * 0.8, cross - sill, 0, (cross + sill) / 2);
+          continue;
+        }
+        // The door: one leaf (#935, never a pair), its own rails inside the frame, a deeper one at the foot, and a tall
+        // handle, so it never reads as a window.
+        const leaf = wide - bar * 2;
+        for (const s of [-1, 1]) put(bar * 1.3, cross, s * (leaf / 2 - bar * 0.65), cross / 2);
+        put(leaf, bar * 1.3, 0, cross - bar * 1.15);
+        put(leaf, WH * 0.05, 0, WH * 0.025);
+        const grip = (deep + 0.05) / 2, side = leaf / 2 - bar * 2.4;
+        for (const out of [-1, 1]) G.b(this.still, steel, hz ? 0.018 : 0.014, WH * 0.12, hz ? 0.014 : 0.018, x + (hz ? side : out * grip), WH * 0.3, z + (hz ? out * grip : side));
       }
     }
-    this.disposers.push(() => (mat.dispose(), lights.dispose(), frame.dispose()));
+    this.disposers.push(() => (mat.dispose(), lights.dispose(), frame.dispose(), steel.dispose()));
     if (!list.length) return;
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), mat, list, 2));
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), lights, list.map((b) => ({ ...b, sx: b.sx + 0.002, sz: b.sz + 0.002 })), 3));
@@ -1091,18 +1107,16 @@ export class House {
   }
 
   /**
-   * The balcony doors (#747): a tall glass door in a black frame with a transom over it, and the balcony beyond: a
-   * slab on the side away from the rooms with a low glass rail round it. A wide balcony's wall is glazed like the other
-   * rooms' (#860): its windows are drawn with theirs, the door is one of these, and its slab (`decks`) runs its width.
+   * The balconies (#747): a slab outside each balcony door (drawn with the windows), on the side away from the rooms,
+   * with a low glass rail round it. Its slab (`decks`, #860) runs the width of the wall it serves.
    */
   private balconies(G: GymGeo) {
     const list = this.plan.balconies ?? [];
     if (!list.length) return;
     const frame = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.5 });
-    const pane = new THREE.MeshStandardMaterial({ color: 0xb8c4dd, roughness: 0.05, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x16203a, emissiveIntensity: 0.6 });
     const slab = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.9 });
     const rail = new THREE.MeshStandardMaterial({ color: 0xd8e6f0, roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
-    this.disposers.push(() => (frame.dispose(), pane.dispose(), slab.dispose(), rail.dispose()));
+    this.disposers.push(() => (frame.dispose(), slab.dispose(), rail.dispose()));
     const decks = this.plan.decks ?? [];
     // A door no deck holds (a plan drawn before #860) gets a balcony just wider than itself.
     const holds = (d: Seg, s: Seg) => (s[1] === s[3] ? d[1] === s[1] && d[3] === s[1] && Math.min(d[0], d[2]) >= Math.min(s[0], s[2]) && Math.max(d[0], d[2]) <= Math.max(s[0], s[2]) : d[0] === s[0] && d[2] === s[0] && Math.min(d[1], d[3]) >= Math.min(s[1], s[3]) && Math.max(d[1], d[3]) <= Math.max(s[1], s[3]));
@@ -1120,22 +1134,6 @@ export class House {
       };
       return { a, b, mid, out, put };
     };
-    for (const s of list) {
-      const { a, b, mid, put } = along(s);
-      const L = (b - a) / U;
-      const H = DOOR_H, tr = DOOR_H * 0.86;
-      // One single door (Nikita 2026-11-05, #935: single doors, never a pair, and one door wide): glass, a frame round
-      // it, the transom bar. furnish.ts draws every balcony door that wide; an opening wider still gets a fixed glass
-      // sidelight beside it, split off by a full-height mullion.
-      put(pane, L, H, 0.012, mid, 0, H / 2);
-      for (const e of [a + 2, b - 2]) put(frame, 0.035, H, T + 0.02, e, 0, H / 2);
-      put(frame, L, 0.035, T + 0.02, mid, 0, H);
-      put(frame, L, 0.025, T + 0.02, mid, 0, tr);
-      const leaf = Math.min(b - a, BALCONY_DOOR);
-      if (b - a > leaf + 4) put(frame, 0.035, H, T + 0.02, a + leaf, 0, H / 2);
-      // The handle, a tall bar near the door's free edge, so a door never reads as a window.
-      put(frame, 0.03, WH * 0.12, 0.06, a + leaf - 8, 0, WH * 0.3);
-    }
     // The balconies beyond.
     for (const s of [...decks, ...list.filter((d) => !decks.some((k) => holds(d, k)))]) {
       const { a, b, mid, out, put } = along(s);

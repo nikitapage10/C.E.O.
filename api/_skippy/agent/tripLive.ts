@@ -11,7 +11,7 @@
 import { pickBlob } from "../../_blob.js";
 import { claudeKey } from "../../_world/claude.js";
 import { driveTime } from "./driveTime.js";
-import { addTrip, aeroFlight, routesMinutes, startWatch, tickWatches, webFlight, type Drive, type Flight, type TripDeps } from "./trip.js";
+import { addTrip, aeroFlight, routesMinutes, startWatch, tickWatches, watchText, webFlight, type Drive, type Flight, type TripDeps } from "./trip.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -89,6 +89,12 @@ export async function watchTrip(env: Env, ask: Parameters<typeof startWatch>[1])
 export async function addTripLive(env: Env, ask: Parameters<typeof addTrip>[1]): Promise<{ ok: boolean; text: string }> {
   const deps = tripDeps(env);
   return deps ? addTrip(deps, ask) : { ok: false, text: "Nothing was added: trips can't be set up on this copy." };
+}
+
+/** Skippy's trips_watched tool. */
+export async function watchedTrips(env: Env): Promise<string> {
+  const deps = tripDeps(env);
+  return deps ? watchText(deps) : "Trips can't be watched on this copy.";
 }
 
 /** The timer's pass (azure/src/index.ts, skippy_upkeep). Counts only. */

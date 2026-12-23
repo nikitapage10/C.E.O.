@@ -170,6 +170,8 @@ export const WATCH_MAX = 12;
 export const ROOM_MIN = 10;
 /** The leave time has to change by this much before the calendar moves and his phone pings. */
 export const MOVE_MIN = 5;
+/** How long a spoken ask waits on the flight lookup before going on without it. */
+export const FLIGHT_WAIT_MS = 12_000;
 
 export interface Watch {
   id: string;
@@ -340,7 +342,9 @@ export async function addTrip(deps: TripDeps, ask: { title: string; start: strin
   const ident = ask.flight ? flightIdent(ask.flight) : "";
   if (ask.flight && !FLIGHT.test(ident)) return { ok: false, text: "Nothing was added: the flight should be its number, like UA1234. Ask him for it." };
   // Both at once: the wait is the longer of the two, not their sum.
-  const [flight, drive] = await Promise.all([ident ? deps.flight(ident, asked) : Promise.resolve(null), deps.drive(ask.from, ask.to, asked - 60 * 60_000)]);
+  // The flight gets twelve seconds while he waits for an answer; the watch looks for it again in the background.
+  const soon = <T,>(p: Promise<T | null>) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), FLIGHT_WAIT_MS))]);
+  const [flight, drive] = await Promise.all([ident ? soon(deps.flight(ident, asked)) : Promise.resolve(null), deps.drive(ask.from, ask.to, asked - 60 * 60_000)]);
   if (flight?.state === "cancelled") return { ok: false, text: `Nothing was added: flight ${ident} shows as CANCELLED. Tell him that first.` };
   // The live arrival sets the time when it is the same trip (within three hours of what he said).
   const startAt = flight && Math.abs(flight.arrives - asked) <= 3 * 3_600_000 ? flight.arrives : asked;
@@ -351,4 +355,15 @@ export async function addTrip(deps: TripDeps, ask: { title: string; start: strin
   const watched = await startWatch(deps, { title: ask.title, start, from: ask.from, to: ask.to, ...(ident && { flight: ident }), travel }, { flight, drive });
   const moved = flight && Math.abs(startAt - asked) >= MOVE_MIN * 60_000 ? ` The flight's live arrival is ${clock(start)}, not ${clock(ask.start)} as he said: tell him.` : "";
   return { ok: true, text: `${added.text}${moved} ${watched.text}` };
+}
+
+/** The trips being watched, in words (the trips_watched tool): what, when to leave, on what number, and the next look. */
+export async function watchText(deps: Pick<TripDeps, "blob" | "now" | "zone">): Promise<string> {
+  const live = (await readWatches(deps.blob)).filter((w) => w.startAt > deps.now).sort((a, b) => a.startAt - b.startAt);
+  if (!live.length) return "No trips are being watched right now.";
+  const z = await deps.zone();
+  const at = (ms: number) => (z ? `${z.local(ms).slice(5, 10)} ${clock(z.local(ms))}` : new Date(ms).toISOString().slice(5, 16));
+  return live
+    .map((w) => `"${w.title}": starts ${at(w.startAt)}, leave ${at(w.startAt - w.travel * 60_000)} from ${w.from} (${w.travel - ROOM_MIN > 0 ? `${w.travel - ROOM_MIN} minute drive, ${w.live ? "with traffic" : "usual traffic, no live traffic source yet"}` : "drive time not known yet"})${w.flight ? `, flight ${w.flight}` : ""}. Next look ${at(w.nextAt)}.`)
+    .join("\n");
 }

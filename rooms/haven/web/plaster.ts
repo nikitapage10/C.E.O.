@@ -19,7 +19,7 @@ export interface Face {
 /** How far off a wall to look for the room beside it, in plan units. */
 const PROBE = 12;
 
-/** `heights`: the wall's top, and a window's bottom and top (a tall one's bottom differs). */
+/** `heights`: the wall's top, and a window's bottom and top (a tall one's bottom differs, a balcony door's is the floor). */
 export function plaster(plan: HavenPlan, walls: readonly Seg[], heights: { wall: number; top: number; sill: (w: Seg) => number }): Face[] {
   const home = plan.rooms.filter((r) => !r.detached).flatMap((r) => r.parts);
   const inside = (x: number, y: number) => home.some(([a, b, w, h]) => x > a && x < a + w && y > b && y < b + h);
@@ -27,7 +27,7 @@ export function plaster(plan: HavenPlan, walls: readonly Seg[], heights: { wall:
   for (const [x0, y0, x1, y1] of walls) {
     const flat = y0 === y1, line = flat ? y0 : x0;
     const lo = flat ? Math.min(x0, x1) : Math.min(y0, y1), hi = flat ? Math.max(x0, x1) : Math.max(y0, y1);
-    const on = plan.windows.filter((w) => (flat ? w[1] === line && w[3] === line : w[0] === line && w[2] === line)).map((w) => ({ w, a: flat ? Math.min(w[0], w[2]) : Math.min(w[1], w[3]), b: flat ? Math.max(w[0], w[2]) : Math.max(w[1], w[3]) }));
+    const on = [...plan.windows, ...(plan.balconies ?? [])].filter((w) => (flat ? w[1] === line && w[3] === line : w[0] === line && w[2] === line)).map((w) => ({ w, a: flat ? Math.min(w[0], w[2]) : Math.min(w[1], w[3]), b: flat ? Math.max(w[0], w[2]) : Math.max(w[1], w[3]) }));
     // Split wherever a room starts or ends beside the wall, or a window does: each piece is all one thing.
     const cuts = [lo, hi, ...home.flatMap(([x, y, w, h]) => (flat ? [x, x + w] : [y, y + h])), ...on.flatMap((o) => [o.a, o.b])].filter((t) => t >= lo && t <= hi).sort((a, b) => a - b);
     for (let i = 1; i < cuts.length; i++) {

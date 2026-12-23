@@ -129,6 +129,14 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "write",
   },
   {
+    name: "trips_watched",
+    room: "today",
+    title: "Looked at the trips being watched",
+    description: "The trips you are watching for him right now: each one's start, when to leave, the drive time it is on, its flight, and when it is looked at next. For \"what are you watching\", \"when do I leave\", \"is the pickup still on time\".",
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    effect: "read",
+  },
+  {
     name: "trip_watch",
     room: "today",
     title: "Set a watch on the trip",

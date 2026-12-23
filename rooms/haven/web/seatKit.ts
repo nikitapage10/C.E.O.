@@ -90,7 +90,10 @@ export function seatModel(G: GymGeo, M: HomeMats, S: SeatMats, k: Kind, L: numbe
       const r = Math.min(L, D) / 2 + 0.03, seat = H * 0.62;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) c(M.black, 0.01, seat, sx * r * 0.66, seat / 2, sz * r * 0.66);
       b(M.soft, r * 2, 0.06, r * 2, 0, seat, 0);
-      b(M.soft, r * 2, H * 1.25 - seat, 0.05, 0, (seat + H * 1.25) / 2, r - 0.025);
+      // A high back in ribs, as his are.
+      const up = (H * 1.3 - seat - 0.02) / 6;
+      b(M.black, r * 1.9, H * 1.3 - seat, 0.026, 0, (seat + H * 1.3) / 2, r - 0.02);
+      for (let i = 0; i < 6; i++) b(M.soft, r * 2, up * 0.9, 0.05, 0, seat + 0.02 + up * (i + 0.5), r - 0.025);
       return g;
     }
     case "ochair": {

@@ -1,6 +1,7 @@
 import type { Category } from "./closet.ts";
+import type { Cover } from "./closetMesh.ts";
 
-/** The closet stage's plain numbers (#1348, closetScene.ts): springs, the rail's layout and a cutout's body. No three.js. */
+/** The closet stage's plain numbers (#1348, closetScene.ts): springs, the rail's layout and a picture's outline. No three.js. */
 
 export interface Spring {
   v: number;
@@ -28,7 +29,7 @@ export function spring(s: Spring, dt: number, still = false): void {
  */
 export function railPlace(d: number): { x: number; z: number; turn: number } {
   const side = d / Math.sqrt(d * d + 0.22);
-  return { x: d * 0.115 + side * 0.44, z: 0.3 * Math.exp(-d * d * 2.2) - Math.min(0.12, Math.abs(d) * 0.012), turn: -side * 1.2 };
+  return { x: d * 0.115 + side * 0.44, z: 0.3 * Math.exp(-d * d * 2.2) - Math.min(0.12, Math.abs(d) * 0.012), turn: -side * 1.14 };
 }
 
 export interface Measured {
@@ -36,54 +37,15 @@ export interface Measured {
   box: [number, number, number, number];
   /** Width over height of that box. */
   aspect: number;
-  /** How far the cloth stands out at each point, 0 to 255, n by n, first row at the bottom. */
-  body: Uint8Array<ArrayBuffer>;
-  n: number;
+  cover: Cover;
 }
 
-/** A cutout's body from its outline: nothing at the edge, rounding up to full a little way in. */
-export function bodyOf(alpha: Float32Array, n: number): Uint8Array<ArrayBuffer> {
-  const blur = (src: Float32Array, r: number) => {
-    const out = new Float32Array(n * n);
-    const tmp = new Float32Array(n * n);
-    const span = 2 * r + 1;
-    const at = (a: Float32Array, i: number, step: number, base: number) => (i < 0 || i >= n ? 0 : a[base + i * step]!);
-    for (let y = 0; y < n; y++) {
-      let sum = 0;
-      for (let i = -r; i <= r; i++) sum += at(src, i, 1, y * n);
-      for (let x = 0; x < n; x++) {
-        tmp[y * n + x] = sum / span;
-        sum += at(src, x + r + 1, 1, y * n) - at(src, x - r, 1, y * n);
-      }
-    }
-    for (let x = 0; x < n; x++) {
-      let sum = 0;
-      for (let i = -r; i <= r; i++) sum += at(tmp, i, n, x);
-      for (let y = 0; y < n; y++) {
-        out[y * n + x] = sum / span;
-        sum += at(tmp, y + r + 1, n, x) - at(tmp, y - r, n, x);
-      }
-    }
-    return out;
-  };
-  const near = blur(blur(alpha, 4), 3);
-  const far = blur(blur(alpha, 8), 8);
-  const out = new Uint8Array(n * n);
-  for (let i = 0; i < out.length; i++) {
-    if (alpha[i]! < 0.3) continue;
-    // Half the blur lies outside a straight edge, so 0.5 is the edge.
-    const a = Math.min(1, Math.max(0, (near[i]! - 0.5) * 2));
-    const b = Math.min(1, Math.max(0, (far[i]! - 0.45) * 1.8));
-    out[i] = Math.round(255 * (0.4 * a ** 0.8 * (1.6 - 0.6 * a) + 0.6 * Math.sqrt(a) * a ** 0.4 * Math.sqrt(b)));
-  }
-  return out;
-}
+const N = 128;
+const PAD = 0.03;
 
-const N = 96;
-
-/** Reads a picture's outline: its box and its body. A picture with no transparency is one flat card. */
+/** Reads a picture's outline: its box and its coverage. A picture with no transparency is one flat card. */
 export function measure(img: HTMLImageElement): Measured {
-  const S = 160;
+  const S = 256;
   const c = document.createElement("canvas");
   c.width = c.height = S;
   const g = c.getContext("2d", { willReadFrequently: true })!;
@@ -103,12 +65,37 @@ export function measure(img: HTMLImageElement): Measured {
       }
   if (x1 <= x0 || y1 <= y0) [x0, y0, x1, y1] = [0, 0, S, S];
   c.width = c.height = N;
+  g.imageSmoothingQuality = "high";
   const f = { x: img.naturalWidth / S, y: img.naturalHeight / S };
-  g.drawImage(img, x0 * f.x, y0 * f.y, (x1 - x0) * f.x, (y1 - y0) * f.y, 0, 0, N, N);
+  const m = (N * PAD) / (1 + 2 * PAD);
+  g.drawImage(img, x0 * f.x, y0 * f.y, (x1 - x0) * f.x, (y1 - y0) * f.y, m, m, N - 2 * m, N - 2 * m);
   const small = g.getImageData(0, 0, N, N).data;
   const alpha = new Float32Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) alpha[(N - 1 - y) * N + x] = small[(y * N + x) * 4 + 3]! / 255;
-  return { box: [x0 / S, 1 - y1 / S, x1 / S, 1 - y0 / S], aspect: ((x1 - x0) * f.x) / ((y1 - y0) * f.y), body: bodyOf(alpha, N), n: N };
+  return { box: [x0 / S, 1 - y1 / S, x1 / S, 1 - y0 / S], aspect: ((x1 - x0) * f.x) / ((y1 - y0) * f.y), cover: { alpha, n: N, pad: PAD } };
+}
+
+/** Whether there is cloth at a point of the box (0 to 1, from the bottom left). */
+export function clothAt({ alpha, n, pad }: Cover, u: number, v: number): boolean {
+  const g = (t: number) => Math.min(n - 1, Math.max(0, Math.round(((t + pad) / (1 + 2 * pad)) * (n - 1))));
+  return alpha[g(v) * n + g(u)]! > 0.3;
+}
+
+/** The picture with its own colours run out past its edge, so the mesh's edge never picks up what was behind it. */
+export function bleed(img: HTMLImageElement): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g = c.getContext("2d")!;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = "destination-over";
+  for (const r of [1.5, 4, 9, 16])
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const by = (r * c.width) / 1024;
+      g.drawImage(img, Math.cos(a) * by, Math.sin(a) * by);
+    }
+  return c;
 }
 
 /** A piece's size on the stage. Each picture fills its own frame, so true proportions come from what the piece is. */

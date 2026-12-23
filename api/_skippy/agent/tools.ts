@@ -55,6 +55,11 @@ export interface ToolHost {
   /** The scoreboard (#1130); ESPN's own when left out (tests pass a stand-in). */
   scores?: (league: unknown, team: unknown, now: number) => Promise<string>;
   memory: MemoryStore | null;
+  /** His Google Calendar (api/_haven/google/calendar.ts): what is on, and an appointment added; absent or null with no store. */
+  calendar?: {
+    read: (from?: string, to?: string) => Promise<{ ok: boolean; text: string }>;
+    add: (ev: { title: string; start: string; minutes?: number; where?: string; who?: string; notes?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>;
+  } | null;
   /** Every past conversation, searched (./recall.ts): the matching turns in words; absent or null with no store. */
   recall?: ((query: string, month?: string) => Promise<string>) | null;
   kitchenAdd: ((items: string[]) => Promise<{ added: string[]; already: string[] }>) | null;
@@ -350,6 +355,27 @@ const EXECUTORS: Record<string, Executor> = {
       if (!host.memory) return { ok: false, text: "My memory isn't set up on this copy." };
       const hits = search(await host.memory.load(), str(i.query));
       return { ok: true, text: hits.length ? hits.map((h) => `[${h.id}] ${h.line}`).join("\n") : "Nothing in memory on that." };
+    },
+  },
+  calendar_read: {
+    run: async (i, host) => {
+      if (!host.calendar) return { ok: false, text: "The calendar isn't set up on this copy." };
+      return host.calendar.read(typeof i.from === "string" ? i.from : undefined, typeof i.to === "string" ? i.to : undefined);
+    },
+  },
+  calendar_add: {
+    run: async (i, host) => {
+      if (!host.calendar) return { ok: false, text: "The calendar isn't set up on this copy." };
+      const got = await host.calendar.add({
+        title: str(i.title),
+        start: str(i.start),
+        ...(typeof i.minutes === "number" && { minutes: i.minutes }),
+        ...(typeof i.where === "string" && { where: i.where }),
+        ...(typeof i.who === "string" && { who: i.who }),
+        ...(typeof i.notes === "string" && { notes: i.notes }),
+        ...(typeof i.travelMinutes === "number" && { travel: i.travelMinutes }),
+      });
+      return got.ok ? { ok: true, text: got.text, did: "Added it to the calendar" } : got;
     },
   },
   conversation_search: {

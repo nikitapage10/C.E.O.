@@ -388,6 +388,13 @@ caps. At the cap Skippy stops calling Claude and says so; the gauge under his na
 - **Interview.** "Interview me" has Skippy ask one question at a time about what the notebook is missing, never money,
   health or legal matters; the upkeep keeps what he learns.
 
+**The calendar** (2026-12-23). `calendar_read` and `calendar_add` (Today's tools) reach Nikita's Google Calendar
+through its own grant (docs/HOME-DEVICES.md). An appointment is added only once Skippy has the day, the time and, away
+from home, the place: he asks for what is missing in one question, never guesses a time, reads the day first so he can
+name a clash, and blocks the drive before and after as two entries of their own (`travelMinutes`). How Nikita wants a
+kind of appointment handled ("haircuts: 30 minutes each side for the drive") is kept as a rule with `skippy_note`, so
+the next one needs no question.
+
 **Later phases** (not built yet): a ChatGPT and file import, sub-agents, Managed Agents (inside the same cap), and a remote MCP server.
 
 ## Skippy sees the screen (#1027)

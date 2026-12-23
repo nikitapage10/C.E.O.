@@ -31,6 +31,12 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
     },
     memory: blob ? new BlobMemory(blob, skipTerms) : null,
     notes: blob ? new SkippyNotes(blob, skipTerms) : null,
+    calendar: blob
+      ? {
+          read: async (from, to) => (await import("../../_haven/google/live.js")).calendarFor(env).read(from, to),
+          add: async (ev) => (await import("../../_haven/google/live.js")).calendarFor(env).add(ev),
+        }
+      : null,
     recall: blob
       ? async (query, month) => {
           const [{ BlobChatLog }, { recall, recallText }] = await Promise.all([import("../chatlog.js"), import("./recall.js")]);

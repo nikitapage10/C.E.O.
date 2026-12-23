@@ -52,7 +52,8 @@ export interface Closet {
 
 export const ITEM_ID = /^[a-z0-9]{8,24}$/;
 export const ITEMS_MAX = 600;
-export const WORN_KEEP = 40;
+/** Over a year of wears, for the history. */
+export const WORN_KEEP = 400;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const o = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -103,6 +104,19 @@ export function readCloset(v: unknown): Closet {
   const items = (Array.isArray(o(v).items) ? (o(v).items as unknown[]) : []).map(readItem).filter((i): i is ClosetItem => !!i);
   return { v: 1, items: items.slice(-ITEMS_MAX) };
 }
+
+/** A saved outfit (api/_haven/looks.ts): its pieces, by id. */
+export interface Look {
+  id: string;
+  items: string[];
+  added: string;
+}
+
+export const readLooks = (v: unknown): Look[] =>
+  (Array.isArray(v) ? v : []).map(o).flatMap((l) => {
+    const items = (Array.isArray(l.items) ? l.items : []).filter((i): i is string => typeof i === "string" && ITEM_ID.test(i));
+    return typeof l.id === "string" && /^[a-f0-9]{12}$/.test(l.id) && items.length > 1 ? [{ id: l.id, items, added: typeof l.added === "string" ? l.added : "" }] : [];
+  });
 
 /** What Nikita may change on a piece by hand. */
 export interface ItemPatch {

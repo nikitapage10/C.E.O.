@@ -38,6 +38,14 @@ const ROWS = [
 const idOf = (key: string) => `sample${key.replace(/[^a-z]/g, "")}`.slice(0, 24);
 const FILE = new Map(ROWS.map((r) => [idOf(r.key), `/closet/${r.key}.webp?v=2`]));
 
+/** The samples with a few made-up weeks behind them, so the wear history has something to show. */
+export function samplesWorn(today: string): ClosetItem[] {
+  const day = (back: number) => new Date(Date.parse(`${today}T12:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
+  const OUTFITS = ["overcoat-camel knit-oatmeal jeans-indigo boots-brown", "hoodie-grey jeans-black sneakers-white", "blazer-navy oxford-blue trousers-charcoal loafers-black", "puffer-black knit-forest jeans-indigo boots-brown beanie-charcoal", "flannel-rust jeans-black sneakers-white"].map((o) => o.split(" ").map(idOf));
+  const days = [1, 2, 4, 5, 7, 8, 11, 12, 13, 15, 18, 19, 21, 24, 26, 29, 33, 36, 40];
+  return SAMPLES.map((i) => ({ ...i, worn: days.filter((_, n) => OUTFITS[(n * 3 + (n >> 2)) % OUTFITS.length]!.includes(i.id)).map(day).sort() }));
+}
+
 export const isSample = (id: string) => FILE.has(id);
 export const sampleUrl = (id: string) => FILE.get(id);
 

@@ -6,6 +6,9 @@
  *   nest    `sdm.service`, through Google's Partner Connections Manager for the Device Access project
  *           (HAVEN_NEST_PROJECT_ID), where Nikita picks which Nest devices to share
  *   tasks   `tasks`, through Google's usual consent page: read the chosen list and mark imported items completed
+ *   calendar `calendar.events`, through the same consent page: read and add events on his own calendar, so Skippy
+ *           can say what is on and put an appointment in (one Skippy, 2026-12-23). It can't see or change his other
+ *           calendars' settings, sharing or anything else in the account.
  *   youtube `youtube.upload`, through the same consent page, where Nikita picks the show's channel (a Brand Account
  *           under his login): the Studio Desk's Publish to YouTube uploads an episode as a Short (#1261)
  *
@@ -29,10 +32,13 @@ export const TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
 /** Upload only: it can't read, edit or delete anything already on the channel (#1261). */
 export const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
 
-export type Grant = "nest" | "tasks" | "youtube";
-export const GRANTS: readonly Grant[] = ["nest", "tasks", "youtube"];
-export const isGrant = (v: unknown): v is Grant => v === "nest" || v === "tasks" || v === "youtube";
-export const SCOPE: Record<Grant, string> = { nest: SDM_SCOPE, tasks: TASKS_SCOPE, youtube: YOUTUBE_SCOPE };
+/** Events only: read them and add, change or remove them. Not the calendars' settings or sharing. */
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+
+export type Grant = "nest" | "tasks" | "youtube" | "calendar";
+export const GRANTS: readonly Grant[] = ["nest", "tasks", "youtube", "calendar"];
+export const isGrant = (v: unknown): v is Grant => (GRANTS as readonly unknown[]).includes(v);
+export const SCOPE: Record<Grant, string> = { nest: SDM_SCOPE, tasks: TASKS_SCOPE, youtube: YOUTUBE_SCOPE, calendar: CALENDAR_SCOPE };
 
 export const CALLBACK_PATH = "/api/haven/google-callback";
 export const DEFAULT_REDIRECT = `https://${AZURE_HOST}${CALLBACK_PATH}`;

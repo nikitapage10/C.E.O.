@@ -47,6 +47,7 @@ export function ClosetRail({
   useEffect(() => {
     hooks.current = {
       onFocus: (id, i) => setFront({ id, i }),
+      onSwipe: () => {},
       onTap: onOpen,
       onRun: (speed, to) =>
         root.current && showRun(root.current, bead.current, speed, to),
@@ -61,6 +62,7 @@ export function ClosetRail({
         {
           onFocus: (...a) => hooks.current?.onFocus(...a),
           onTap: (...a) => hooks.current?.onTap(...a),
+          onSwipe: (...a) => hooks.current?.onSwipe(...a),
           onRun: (...a) => hooks.current?.onRun(...a),
           onReady: () => hooks.current?.onReady(),
         },

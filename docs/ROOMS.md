@@ -295,3 +295,12 @@ and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in an
 - In a scene's animation frame, wait `liteStep()` between two frames (0 as usual). A still scene that draws 60 times a
   second costs as much as a moving one.
 - Don't lean on `backdrop-filter` to make words readable: the light version drops it.
+- Slowing a scene down was not enough on the real Mac: the Senate and the Boiler Room stayed slow (2026-12-23). A scene
+  that is only a backdrop is a picture of itself there, and its three.js is never loaded: `apps/world/public/desk/senate-still.webp`
+  with `STILL_SEATS` (Rotunda.tsx), and `boiler-still.webp` with `STILL_AT` (B3.tsx). Buttons, names and numbers stay live
+  over it, placed as a share of the picture. When the scene changes, take the picture again with `?lite=off` and reduced
+  motion, in a frame with nobody speaking and no two seats overlapping, and read the seats' places in that same frame.
+  Real state never goes in the picture: take it all at rest, and light it in CSS. The phone keeps its own live chamber.
+- An SVG that animates itself (`<animate>`, `<animateMotion>`), even as a CSS background, never stops on its own and shows in
+  no animation list: the Ask Skippy orb kept every page repainting 60 times a second. Give it a still under
+  `prefers-reduced-motion`. `tests/e2e/lite.spec.ts` counts the frames a page at rest draws; it should be almost none.

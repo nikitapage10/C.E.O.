@@ -90,3 +90,15 @@
 .desk .b3d .cx-ring span { font: 300 16px/1.55 var(--b3-f); color: #ece4d6; overflow-wrap: anywhere; }
 .desk .b3d .cx-ring em { margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); font: 300 13px/1.45 var(--b3-f); font-style: normal; color: #8d867a; }
 @media (max-width: 700px) { .desk .b3d .cx-ring { grid-template-columns: 1fr; } }
+
+/* The archive's months over the conversations. */
+.desk .b3d .cx-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.desk .b3d .cx-months button[aria-pressed="true"] {
+  border-color: currentColor;
+  color: #fff;
+}

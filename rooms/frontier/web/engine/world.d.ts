@@ -61,6 +61,8 @@ export interface SkyFacts {
   rain: number;
   snow: number;
   fog: number;
+  /** Snow lying on the ground, 0 to 1. */
+  lies: number;
 }
 export interface World {
   map: { on: (type: string, f: () => void) => void; getZoom: () => number };

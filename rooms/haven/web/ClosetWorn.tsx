@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { CATEGORIES, type ClosetItem, type Look } from "./closet.ts";
 import { monthBy, wearSum, weeksOf, wornOn } from "./closetWorn.ts";
@@ -69,7 +69,7 @@ export function ClosetWorn({ items, src, today, laid, onWear, onWash, onOpen }: 
               const next = plan(d);
               const had = next.length ? next : wornOn(items, d);
               return (
-                <button key={d} type="button" disabled={d > today} aria-pressed={d === day} aria-label={`${say(d, { month: "long", day: "numeric" })}, ${next.length ? "laid out" : had.length ? `${had.length} worn` : "nothing logged"}`} onClick={() => (setDay(d), setAdding(false))}>
+                <button key={d} type="button" style={{ "--n": i } as CSSProperties} disabled={d > today} aria-pressed={d === day} aria-label={`${say(d, { month: "long", day: "numeric" })}, ${next.length ? "laid out" : had.length ? `${had.length} worn` : "nothing logged"}`} onClick={() => (setDay(d), setAdding(false))}>
                   <i>{Number(d.slice(8))}</i>
                   {had.length > 0 && <LookPic pieces={had} src={src} />}
                 </button>

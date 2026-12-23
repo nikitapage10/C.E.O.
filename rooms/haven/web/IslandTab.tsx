@@ -10,7 +10,7 @@ import "./island.css";
 
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export function IslandTab({ long, onHouse, setOnHouse }: { long: number; onHouse: boolean; setOnHouse: (on: boolean) => void }) {
+export function IslandTab({ long }: { long: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<IslandScene | null>(null);
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
@@ -50,9 +50,6 @@ export function IslandTab({ long, onHouse, setOnHouse }: { long: number; onHouse
         </button>
         <button type="button" aria-pressed={birds} onClick={() => setBirds((v) => !v)}>
           Birds
-        </button>
-        <button type="button" aria-pressed={onHouse} title="Show the picture on the island in the 3D house" onClick={() => setOnHouse(!onHouse)}>
-          Show in the house
         </button>
         <button type="button" onClick={() => scene.current?.reset()}>
           Reset pieces

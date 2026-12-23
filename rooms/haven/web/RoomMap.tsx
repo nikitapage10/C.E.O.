@@ -1,5 +1,4 @@
 import { centreOf, type HavenPlan } from "./data.ts";
-import "./deviceart.css";
 import { matchVacuumRooms } from "./vacuumMatch.ts";
 
 /**

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { closeClock, useHome, type ActExtra, type DeviceReading, type VendorState } from "@ceo/desk/homeDevices.ts";
 import type { HavenPlan } from "./data.ts";
-import { VacuumArt } from "./DeviceArt.tsx";
-import { DryStage, FountainStage, LitterStage, WetStage, WetTray as TrayWheel } from "./DevicePlates.tsx";
+import { DryStage, FountainStage, LitterStage, VacuumStage, WetStage, WetTray as TrayWheel } from "./DevicePlates.tsx";
 import { WetTray } from "./PetDay.tsx";
 import { frontBowl } from "./plates.ts";
 import { RoomMap } from "./RoomMap.tsx";
+import { ago } from "./say.ts";
 import { matchVacuumRooms } from "./vacuumMatch.ts";
 
 /**
@@ -16,16 +16,6 @@ import { matchVacuumRooms } from "./vacuumMatch.ts";
  */
 
 const find = (devices: DeviceReading[] | null, kind: DeviceReading["kind"]) => devices?.find((d) => d.kind === kind) ?? null;
-
-function ago(iso: string | null | undefined): string {
-  if (!iso) return "not yet";
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  if (!Number.isFinite(m)) return "not yet";
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  return h < 36 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
-}
 
 /** A pop-up's frame: its name, a close, Escape to close, and Skippy's last line at the foot. */
 function Pop({ title, tag, onClose, children, className }: { title: string; tag?: string; onClose: () => void; children: ReactNode; className?: string }) {
@@ -176,7 +166,7 @@ export function VacuumPop({ devices, plan, state, onClose }: { devices: DeviceRe
     <Pop title="Roborock" tag={v.online ? v.model : "offline"} onClose={onClose} className="is-sheet">
       <div className="hv-vs-head" data-tone={where.tone}>
         <span className="hv-vs-art">
-          <VacuumArt state={v.online ? v.state : ""} battery={v.battery} />
+          <VacuumStage d={v} />
         </span>
         <div className="hv-vs-now">
           <b>{where.word}</b>
@@ -314,7 +304,7 @@ export function WetFeederControls({ d }: { d: DeviceReading }) {
   const left = Math.max(0, (d.manualCap ?? 2) - (d.manualToday ?? 0));
   return (
     <section className="hv-dp-dev" aria-label="Wet feeder">
-      <DevHead stage={<WetStage d={d} tray={false} />}>
+      <DevHead stage={<WetStage d={d} />}>
         <p className="hv-dp-name">
           Wet food <span>{!d.online ? "offline" : d.closesAt ? `Open, closes at ${closeClock(d.closesAt)}` : d.state}</span>
         </p>

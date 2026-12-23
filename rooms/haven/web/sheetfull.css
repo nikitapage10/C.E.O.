@@ -1,0 +1,17 @@
+/* The Haven's Hall and Pets pages fill the sheet with their own scene. */
+[data-room="haven"] .hv-sheet:is(.is-pets, .is-hall) {
+  /* Ends where the room bar begins: nothing on these pages passes behind it. */
+  bottom: calc(var(--ph-bot, 0px) + var(--hv-bar, 0px));
+  overflow: hidden;
+  border-top: 0;
+}
+[data-room="haven"] .hv-sheet:is(.is-pets, .is-hall)::before,
+[data-room="haven"] .hv-sheet:is(.is-pets, .is-hall) :is(.hv-sheet-sig, .hv-eyb, .hv-sheetHead) {
+  display: none;
+}
+[data-room="haven"] .hv-sheet:is(.is-pets, .is-hall) .hv-sheetIn {
+  position: relative;
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}

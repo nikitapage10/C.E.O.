@@ -6,7 +6,7 @@ import { startHome, useHome, type Vendor, type VendorState } from "@ceo/desk/hom
 import { loadCounts, loadKitchen, tickItem, type KitchenItem } from "@ceo/desk/haven.ts";
 import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import { climateOf, litRooms, loadPlan, PLAN_NOTE, savePlan, summaryOf, tabOf, type PlanLoad, type SheetTab, type Spot } from "./data.ts";
-import { DoorDashTab, HallTab, KitchenTab, PetsTab, RoomTab, TAB_NAME } from "./panels.tsx";
+import { DoorDashTab, KitchenTab, RoomTab, TAB_NAME } from "./panels.tsx";
 import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
 import { GymTab } from "./GymTab.tsx";
 import { HavenLists } from "./HavenLists.tsx";
@@ -52,6 +52,9 @@ import "./sheetdeck.css";
 const ClosetTab = lazy(() => import("./ClosetTab.tsx").then((m) => ({ default: m.ClosetTab })));
 /** The plants (#1352), the same. */
 const PlantsTab = lazy(() => import("./PlantsTab.tsx").then((m) => ({ default: m.PlantsTab })));
+/** The cat's machines and the vacuum's floor (#1369), the same. */
+const PetsPage = lazy(() => import("./PetsPage.tsx").then((m) => ({ default: m.PetsPage })));
+const HallPage = lazy(() => import("./HallPage.tsx").then((m) => ({ default: m.HallPage })));
 /** The package room (#1353), the same. */
 const PackagesTab = lazy(() => import("./PackagesTab.tsx").then((m) => ({ default: m.PackagesTab })));
 
@@ -561,7 +564,7 @@ export function Haven() {
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
   sheetOpen.current = Boolean(open && signedIn);
   // These draw their own full scene, over the whole of the house.
-  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages" || (openTab === "kitchen" && kitchenMode === "prep");
+  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "pets" || openTab === "hall" || (openTab === "kitchen" && kitchenMode === "prep");
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
@@ -667,9 +670,13 @@ export function Haven() {
             ) : openTab === "kitchen" ? (
               <KitchenTab items={items} onTick={tick} onDrop={drop} onReread={reread} />
             ) : openTab === "hall" ? (
-              <HallTab devices={devices} connected={vendors.roborock !== "waiting"} room={openRoom} plan={thePlan} />
+              <Suspense fallback={null}>
+                <HallPage devices={devices} connected={vendors.roborock !== "waiting"} room={openRoom} plan={thePlan} />
+              </Suspense>
             ) : openTab === "pets" ? (
-              <PetsTab devices={devices} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
+              <Suspense fallback={null}>
+                <PetsPage devices={devices} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
+              </Suspense>
             ) : openTab === "gym" ? (
               <GymTab onCounts={(gym) => setCounts((c) => (c ? { ...c, gym } : c))} />
             ) : openTab === "closet" ? (

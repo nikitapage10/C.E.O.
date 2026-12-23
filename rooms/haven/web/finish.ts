@@ -230,11 +230,11 @@ function sheet(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void
 }
 
 /** A tiling texture whose picture covers `w` by `h` of the house's units. */
-function tiling(cv: HTMLCanvasElement, w: number, h: number, colour: boolean): THREE.CanvasTexture {
+function tiling(cv: HTMLCanvasElement, w: number, h: number, colour: boolean, plain: boolean): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1 / w, 1 / h);
-  t.anisotropy = 8;
+  t.anisotropy = plain ? 2 : 8;
   if (colour) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -332,7 +332,7 @@ export interface Surfaces {
 
 /** The surfaces the house's own materials wear. `plain`: no relief (a phone, where it is too fine to see and costs a frame). */
 export function surfaces(plain = false): Surfaces {
-  const w = tiling(grain(), 1.4, 0.35, true), s = tiling(marble(), 1.3, 1.3, true), k = tiling(cloth(), 0.17, 0.17, false);
+  const w = tiling(grain(), 1.4, 0.35, true, plain), s = tiling(marble(), 1.3, 1.3, true, plain), k = tiling(cloth(), 0.17, 0.17, false, plain);
   return {
     wood: (m) => {
       m.map = w;
@@ -356,7 +356,8 @@ export function surfaces(plain = false): Surfaces {
 
 /* ── floors ── */
 
-const PX = 4;
+/** Pixels to a plan unit: a phone never shows a floor larger than half of a desktop's. */
+const PX = { full: 4, plain: 2 };
 
 /** Each finish as one tile that repeats: its size in plan units, how it is drawn, how much it shines and how deep it is. */
 const FLOORS: Record<(typeof FLOOR_PAINT)[Floor]["grain"], { w: number; h: number; rough: number; bump: number; draw(c: CanvasRenderingContext2D, w: number, h: number, rnd: () => number, base: string): void }> = {
@@ -461,8 +462,9 @@ const FLOORS: Record<(typeof FLOOR_PAINT)[Floor]["grain"], { w: number; h: numbe
 /** A floor finish's material; lay it with a `uv` in plan units. */
 export function floorLook(floor: Floor, plain = false): { mat: THREE.MeshStandardMaterial; dispose(): void } {
   const paint = FLOOR_PAINT[floor], f = FLOORS[paint.grain];
-  const cv = sheet(f.w * PX, f.h * PX, (c) => {
-    c.scale(PX, PX);
+  const px = plain ? PX.plain : PX.full;
+  const cv = sheet(f.w * px, f.h * px, (c) => {
+    c.scale(px, px);
     // The gaps between boards show this, darkened.
     c.fillStyle = paint.grain === "planks" ? "#3b3835" : paint.base;
     c.fillRect(0, 0, f.w, f.h);
@@ -472,7 +474,7 @@ export function floorLook(floor: Floor, plain = false): { mat: THREE.MeshStandar
     }
     f.draw(c, f.w, f.h, rand(11), paint.base);
   });
-  const map = tiling(cv, f.w, f.h, true);
+  const map = tiling(cv, f.w, f.h, true, plain);
   // The same picture as height: a gap is dark, so it is low.
   const mat = new THREE.MeshStandardMaterial({ map, roughness: f.rough, metalness: 0, ...(f.bump && !plain ? { bumpMap: map, bumpScale: f.bump } : {}) });
   return { mat, dispose: () => (map.dispose(), mat.dispose()) };
@@ -561,4 +563,20 @@ export function roomLight(renderer: THREE.WebGLRenderer): { texture: THREE.Textu
   tex.dispose();
   pm.dispose();
   return { texture: made.texture, dispose: () => made.dispose() };
+}
+
+/**
+ * For a phone: the room's light only on what would really mirror it (steel, glass, lacquer). Working it out for every
+ * pixel of the floors and walls costs a small screen more than the rest of their finish. Gives those materials back, so
+ * their strength can follow the day; what the others lose, the caller adds to the sky's own light.
+ */
+export function shinyOnly(root: THREE.Object3D, env: THREE.Texture): THREE.MeshStandardMaterial[] {
+  const shiny = new Set<THREE.MeshStandardMaterial>();
+  root.traverse((o) => {
+    const mats = (o as THREE.Mesh).material;
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : [])
+      if (m instanceof THREE.MeshStandardMaterial && (m.metalness > 0.3 || m.roughness < 0.45)) shiny.add(m);
+  });
+  for (const m of shiny) m.envMap = env;
+  return [...shiny];
 }

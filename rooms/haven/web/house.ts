@@ -9,7 +9,7 @@ import { KIND_STYLE, LIGHT } from "./style.ts";
 import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
 import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
-import { contactShadows, floorLook, mergeStill, roomLight, surfaces } from "./finish.ts";
+import { contactShadows, floorLook, mergeStill, roomLight, shinyOnly, surfaces } from "./finish.ts";
 import { disposeMats, GYM_MODELS, GymGeo, gymMats, gymModel } from "./gymKit.ts";
 import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";
@@ -379,6 +379,8 @@ export class House {
   private real: RealLights | null = null;
   private realOn = false;
   private hemi!: THREE.HemisphereLight;
+  /** On a phone, the few materials that mirror the room; on a desktop the whole scene does (`scene.environment`). */
+  private shiny: THREE.MeshStandardMaterial[] = [];
   /** The one light from the sky: the moon by night, swinging to the sun by day. It casts the house's shadows. */
   private sky!: THREE.DirectionalLight;
   private sunAtNow = new THREE.Vector3(0, 10, 0);
@@ -557,7 +559,7 @@ export class House {
     this.scene.add(this.sky, this.sky.target);
     this.shadows();
     const env = roomLight(this.renderer);
-    this.scene.environment = env.texture;
+    if (this.desk) this.scene.environment = env.texture;
     this.disposers.push(() => env.dispose());
     // A few lamps, moved to whichever rooms (or real lights) are lit: a fixed count, so no shader rebuilds.
     for (let i = 0; i < LAMPS; i++) {
@@ -625,6 +627,7 @@ export class House {
     this.world.add(this.real.group);
     this.nanites();
     this.buildLabels();
+    if (!this.desk) this.shiny = shinyOnly(this.scene, env.texture);
   }
 
   /**
@@ -2035,10 +2038,11 @@ export class House {
     }
     this.dayNow = this.dayNow < 0 || this.opts.reduce ? this.dayWant : this.dayNow + (this.dayWant - this.dayNow) * Math.min(1, dt * 0.5);
     const day = this.dayNow;
-    this.hemi.intensity = 0.42 + day * 0.85;
+    this.hemi.intensity = 0.42 + day * 0.85 + (this.desk ? 0 : 0.2);
     this.hemi.color.setHex(0x8890b0).lerp(DAY_SKY, day);
     this.hemi.groundColor.setHex(0x0a0a0c).lerp(DAY_GROUND, day);
     this.scene.environmentIntensity = 0.5 + 0.25 * day;
+    for (const m of this.shiny) m.envMapIntensity = this.scene.environmentIntensity;
     this.sky.color.setHex(MOON).lerp(SUN, day);
     this.sky.intensity = 0.55 + 1.6 * day;
     this.v.copy(MOON_AT).lerp(this.sunAtNow, day).normalize();

@@ -958,12 +958,29 @@ Skippy's own coming back from the speaker stop it and become the next ask (`cuts
 
 ## Answer cards (2026-12-23)
 
-An answer may carry a card (`api/_skippy/show.ts`): a list, options side by side, the state of a few things, or a
-note, at most eight plain rows. The model fills `card` in its closed answer (kind "none" for most), the chat reads it
-(`readShow`: capped, no links, dropped whole if the privacy check trips) and sends it as `show` beside `reply`
-(`/api/skippy`) or `say` (`/api/skippy-room`). He says the short version; the card holds the rest. The Listen page
-and the Desk's chat (`apps/desk/src/skippy/ShowCard.tsx`) draw it under his line. It is never kept in a log. A live
-call's spoken answers don't carry one yet: the call's own mind answers those, not `/api/skippy`.
+An answer may carry a card (`api/_skippy/show.ts`), shown beside the short line he says, only when seeing it beats
+hearing it. The kinds: `list`, `compare`, `status` and `note` in words; `timeline` (things in time order); `figure` (one
+big number, with a meter when there is a goal); and three charts, `bars`, `trend` (a line to run a finger or the arrow
+keys along) and `split` (the parts of one whole). A chart's rows carry plain numbers in `amounts`, one for each name in
+`series`; a row's `mark` picks out the one that matters. The model fills `card` in its closed answer (kind "none" for
+most). `readShow` caps it, refuses links in it, drops it whole if the privacy check trips, and turns a chart that can't be
+drawn honestly (a gap, too few points, a negative share) back into a list. Every number has to come from a tool, never
+an estimate; the world's lane (Gemini) may add one the same way, on a last `CARD:` line (`gemini.ts`).
+
+Beside it travel `stress` (up to two phrases of the reply to light up, checked to be in it) and `moment` (a short
+animation: `birthday`, `congrats`, `cheers`; `Moment.tsx`). All three go out with `reply` (`/api/skippy`) or `say`
+(`/api/skippy-room`) and are never kept in a log.
+
+The Desk's chat, a call and the Listen page draw them with the same two parts: `ShowCard` and `Stressed`
+(`apps/desk/src/skippy/ShowCard.tsx`, `show.css`). A live call's spoken answers carry no card yet: the call's own mind
+answers those, not `/api/skippy`. The probe has a few chart asks; try them on the live site with the Skippy probe
+workflow's `only` (`chart-world,chart-weather,plain-fact`).
+
+## His words on screen (2026-12-23)
+
+What Nikita says shows as he says it, cleaned up (`apps/desk/src/tidySaid.ts`: the ums and stumbles go, capitals and the
+last mark come, no word is changed). The chat's box, hold L and Listen use the browser's own recognition; a live call
+gets ElevenLabs' `tentative_user_transcript` events (`CLIENT_EVENTS`), and the finished line takes their place.
 
 ## Lessons from the logs (2026-12-23)
 

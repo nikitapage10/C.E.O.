@@ -276,6 +276,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
   const sorted: Capture = ruled.kind === "shopping" || ruled.kind === "todo" ? ruled : { kind: "skippy", text };
   let say: string;
   let show: Show | null = null;
+  let lit: Pick<PhoneTurn, "stress" | "moment"> = {};
   let status = 200;
   // The tools that changed something on the submind's turn (#698): the page reads itself again.
   let wrote: { wrote: string[]; did: string[] } | null = null;
@@ -311,6 +312,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     if (voice.room === "listen" && !turn.error && turn.room) chime = roomVoiceOf(turn.room);
     if (!turn.error && turn.wrote?.length) wrote = { wrote: turn.wrote, did: turn.did ?? [] };
     if (!turn.error && turn.show) show = turn.show;
+    if (!turn.error) lit = { ...(turn.stress && { stress: turn.stress }), ...(turn.moment && { moment: turn.moment }) };
     // The rules tier ran a device (#926): said as a device ask, as before.
     if (!turn.error && turn.tier === "rules" && turn.wrote?.includes("home_device")) deviceTurn = true;
   }
@@ -326,6 +328,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     kind,
     ...(chime && { voice: chime.room }),
     ...(show && { show }),
+    ...lit,
     ...wrote,
     ...voiced,
   });

@@ -3,7 +3,8 @@ import { callIsLive } from "./liveCall.ts";
 import type { AskedCard, AskedRoom } from "./asked.ts";
 import type { Pending } from "./handoff.ts";
 import { texting } from "./rooms.ts";
-import { readShow, type Show } from "./show.ts";
+import { isMoment, type MomentKind } from "./moments.ts";
+import { readShow, readStress, type Show } from "./show.ts";
 import { announceWrote, readWrote } from "./wrote.ts";
 import { screenJSON } from "@ceo/engine/web/screenFacts.ts";
 
@@ -47,8 +48,12 @@ export interface Turn {
   voice?: string;
   /** The answer's card: the numbers side by side, the verdict, what decided it, the sources. */
   card?: AskedCard;
-  /** What Skippy shows beside the short line he says (2026-12-23): a list, options, states or a note. */
+  /** What Skippy shows beside the short line he says (2026-12-23): a list, options, a chart. */
   show?: Show;
+  /** The phrases of his line to light up. */
+  stress?: string[];
+  /** The little animation that goes with it (Moment.tsx), played once as it lands. */
+  moment?: MomentKind;
   /** The kept turn a voice call handed to the Kernel (#479), so it is waited on once and its answer can be told to the call. */
   handed?: string;
   /** A text card (#536): its key in the compose store (texts/compose.ts). */
@@ -215,7 +220,7 @@ export function speakable(text: string): string {
 }
 
 export type Asked =
-  | { ok: true; reply: string; actions: SkippyAction[]; capped: boolean; room?: string; needs?: string; turn?: string; looked: string[]; did: string[]; sources: DocSource[]; confirm: Confirm[]; show?: Show; spend?: Spend }
+  | { ok: true; reply: string; actions: SkippyAction[]; capped: boolean; room?: string; needs?: string; turn?: string; looked: string[]; did: string[]; sources: DocSource[]; confirm: Confirm[]; show?: Show; stress?: string[]; moment?: MomentKind; spend?: Spend }
   | { ok: false; error: "signed-out" | "held" | "slow" | "off" | "failed"; message: string };
 
 /** What the Desk says for each way a message can fail. */
@@ -242,7 +247,7 @@ export async function askSkippy(message: string, history: { who: Turn["who"]; te
       body: JSON.stringify({ message: message.slice(0, MESSAGE_MAX), history, ...(page && { page }), ...(screen && { screen }), ...(look.shot && { shot: look.shot }), ...(look.none && { look: false }) }),
       credentials: "same-origin",
     });
-    const body = (await res.json().catch(() => ({}))) as { reply?: unknown; actions?: unknown; capped?: unknown; held?: unknown; wait?: unknown; room?: unknown; needs?: unknown; turn?: unknown; looked?: unknown; did?: unknown; sources?: unknown; wrote?: unknown; confirm?: unknown; spend?: unknown; show?: unknown; needScreen?: unknown };
+    const body = (await res.json().catch(() => ({}))) as { reply?: unknown; actions?: unknown; capped?: unknown; held?: unknown; wait?: unknown; room?: unknown; needs?: unknown; turn?: unknown; looked?: unknown; did?: unknown; sources?: unknown; wrote?: unknown; confirm?: unknown; spend?: unknown; show?: unknown; stress?: unknown; moment?: unknown; needScreen?: unknown };
     if (res.ok && body.needScreen === true && !look.shot && !look.none) {
       const shot = await import("@ceo/engine/web/screenshot.ts").then((m) => m.lookAtScreen(doFetch)).catch(() => null);
       return askSkippy(message, history, doFetch, page, shot ? { shot } : { none: true });
@@ -264,6 +269,7 @@ export async function askSkippy(message: string, history: { who: Turn["who"]; te
     const handed = typeof body.turn === "string" && /^[0-9a-f]{16}$/.test(body.turn) && typeof body.needs === "string" && /^[a-z]{2,12}$/.test(body.needs) && typeof body.room === "string";
     const spend = readSpend(body.spend);
     const show = readShow(body.show);
+    const stress = readStress(body.stress, reply);
     return {
       ok: true,
       reply,
@@ -274,6 +280,8 @@ export async function askSkippy(message: string, history: { who: Turn["who"]; te
       sources: readSources(body.sources),
       confirm: readConfirms(body.confirm),
       ...(show && { show }),
+      ...(stress.length && { stress }),
+      ...(isMoment(body.moment) && { moment: body.moment }),
       ...(spend && { spend }),
       ...(handed && { room: body.room as string, needs: body.needs as string, turn: body.turn as string }),
     };
@@ -369,6 +377,8 @@ export const useSkippy = create<SkippyStore>((set, get) => {
           actions: got.actions.filter((a) => a.kind !== "text"),
           ...(compose && { compose }),
           ...(got.show && { show: got.show }),
+          ...(got.stress && { stress: got.stress }),
+          ...(got.moment && { moment: got.moment }),
           ...(got.looked.length && { looked: got.looked }),
           ...(got.did.length && { did: got.did }),
           ...(got.sources.length && { sources: got.sources }),

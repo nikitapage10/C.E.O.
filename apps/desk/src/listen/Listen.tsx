@@ -18,7 +18,9 @@ import {
   useListen,
   type ListenPhase,
 } from "./session.ts";
-import { Moment, momentIn, type MomentKind } from "../skippy/Moment.tsx";
+import { Moment } from "../skippy/Moment.tsx";
+import { momentIn, type MomentKind } from "../skippy/moments.ts";
+import { ShowCard, Stressed } from "../skippy/ShowCard.tsx";
 import "./listen.css";
 
 /** The submind of a room, the Haven's Steward included (it is a Desk submind, not one of the simulator's). */
@@ -98,10 +100,11 @@ export function Listen() {
   const [moment, setMoment] = useState<{ id: number; kind: MomentKind } | null>(null);
   const lastId = last?.id;
   const lastText = last?.text;
+  const named = last?.moment;
   useEffect(() => {
-    const kind = lastId && lastText ? momentIn(lastText) : null;
+    const kind = named ?? (lastId && lastText ? momentIn(lastText) : null);
     if (lastId && kind) setMoment({ id: lastId, kind });
-  }, [lastId, lastText]);
+  }, [lastId, lastText, named]);
   const momentDone = useCallback(() => setMoment(null), []);
 
   const lines = s.lines.length > 0 || Boolean(s.heard);
@@ -146,7 +149,7 @@ export function Listen() {
       >
         <div className="ls__lines">
           {s.lines.map((l) => (
-            <p
+            <div
               key={l.id}
               className={`ls__line ls__line--${l.who}`}
               data-last={l === last || undefined}
@@ -159,42 +162,11 @@ export function Listen() {
               {l.voice && (
                 <span className="ls__who">{voiceOf(l.voice).name}</span>
               )}
-              <Private>{l.text}</Private>
-              {l.show && (
-                <span className={`ls__card ls__card--${l.show.kind}`}>
-                  {l.show.title && (
-                    <span className="ls__cardtitle">{l.show.title}</span>
-                  )}
-                  {l.show.rows.map((r, i) => (
-                    <span key={i} className="ls__row">
-                      <span className="ls__rowlabel">
-                        <Private>{r.label}</Private>
-                      </span>
-                      {r.value && (
-                        <span className="ls__rowvalue">
-                          <Private>{r.value}</Private>
-                        </span>
-                      )}
-                    </span>
-                  ))}
-                  {l.show.link &&
-                    (l.show.link.url.startsWith("/") ? (
-                      <a className="ls__cardlink" href={l.show.link.url}>
-                        {l.show.link.label}
-                      </a>
-                    ) : (
-                      <a
-                        className="ls__cardlink"
-                        href={l.show.link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {l.show.link.label}
-                      </a>
-                    ))}
-                </span>
-              )}
-            </p>
+              <Private>
+                <Stressed text={l.text} stress={l.stress} />
+              </Private>
+              {l.show && <ShowCard show={l.show} />}
+            </div>
           ))}
           {s.heard && (
             <p className="ls__line ls__line--nikita is-coming">

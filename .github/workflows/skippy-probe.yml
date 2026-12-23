@@ -11,6 +11,11 @@ name: Skippy probe
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these cases, by id (scripts/skippy-probe-lib.mjs), separated by commas; empty for the usual battery"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -75,6 +80,8 @@ jobs:
       - name: Probe Skippy
         id: run
         # Exit 1: a case failed (reported below); 2: the probe is off or not set up (a notice, not a failure).
+        env:
+          PROBE_ONLY: ${{ inputs.only }}
         run: |
           set +e
           node scripts/skippy-probe.mjs --url="$SITE" --out="$RUNNER_TEMP/skippy-probe.json"

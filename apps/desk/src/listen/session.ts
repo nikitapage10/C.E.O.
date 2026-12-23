@@ -15,7 +15,8 @@
  */
 
 import { create } from "zustand";
-import { readShow, type Show } from "../skippy/show.ts";
+import { isMoment, type MomentKind } from "../skippy/moments.ts";
+import { readShow, readStress, type Show } from "../skippy/show.ts";
 import { hush, play, unlock, wake } from "./player.ts";
 import { listen, micSupported, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
 
@@ -48,6 +49,9 @@ export interface Line {
   failed?: boolean;
   /** The answer's card (api/_skippy/show.ts): a list, options, states or a note, shown under the line. */
   show?: Show;
+  /** The phrases of the line to light up, and the little animation it calls for. */
+  stress?: string[];
+  moment?: MomentKind;
 }
 
 export interface ListenStore {
@@ -227,6 +231,8 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   let voice: string | undefined;
   let sound: string | undefined;
   let show: Show | undefined;
+  let stress: string[] = [];
+  let moment: MomentKind | undefined;
   const gone = typeof AbortController === "undefined" ? null : new AbortController();
   const late = setTimeout(() => gone?.abort(), ANSWER_MAX_MS);
   try {
@@ -237,7 +243,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       headers: { "Content-Type": "clip" in got ? got.clip.type || "audio/webm" : "application/json" },
       body: "clip" in got ? got.clip : JSON.stringify({ room: "listen", text, history, ...(!aloud && { mute: true }) }),
     });
-    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown; show?: unknown };
+    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown; show?: unknown; stress?: unknown; moment?: unknown };
     if (turn !== n) return;
     if (res.status === 401) {
       clear();
@@ -248,7 +254,11 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       ok = res.ok;
     }
     if (typeof body.voice === "string") voice = body.voice;
-    if (res.ok) show = readShow(body.show);
+    if (res.ok) {
+      show = readShow(body.show);
+      stress = readStress(body.stress, say);
+      if (isMoment(body.moment)) moment = body.moment;
+    }
     if (typeof body.audio === "string" && /^[A-Za-z0-9+/=]{100,}$/.test(body.audio)) sound = body.audio;
   } catch {
     /* the line above says it */
@@ -257,7 +267,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   }
   if (turn !== n) return;
   clear();
-  add({ who: "skippy", text: say, ...(voice && { voice }), ...(show && { show }), ...(!ok && { failed: true }) });
+  add({ who: "skippy", text: say, ...(voice && { voice }), ...(show && { show }), ...(stress.length && { stress }), ...(moment && { moment }), ...(!ok && { failed: true }) });
   patch({ waiting: null });
   if (sound && useListen.getState().voice) {
     patch({ phase: "speaking" });

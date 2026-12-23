@@ -1,5 +1,5 @@
 /* Boiler Room 2.0 > Overview (#1341): the neural boiler network, in three.js. Ported from the concept Nikita approved
-   on 2026-12-10 22:56Z ("that's perfect"): a wide wavy plane of gold plexus, six regions tinted by their live health,
+   on 2026-12-10 22:56Z ("that's perfect"): a wide wavy plane of gold plexus, seven regions tinted by their live health,
    sigil nanites, fog, lightning strikes from the cursor, WASD to fly. The regions, their sizes, faults and tags come in
    from the live feeds (B3.tsx); nothing in here is sample data. Behind an inner page it idles at half resolution. */
 import * as THREE from "three";
@@ -15,8 +15,8 @@ let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647), (seed - 
 const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
 const C = (h) => new THREE.Color(h);
 
-// six regions spread along one wide, wavy network; health tints each one
-const AT = { controls: [-4.4, 0, 0.9], map: [-2.0, 0, -1.4], security: [0.6, 0, -2.6], governance: [0.0, 0, 1.3], compliance: [2.9, 0, -0.6], tokenomics: [4.8, 0, 1.4] };
+// seven regions spread along one wide, wavy network; health tints each one
+const AT = { controls: [-4.4, 0, 0.9], map: [-2.0, 0, -1.4], security: [0.6, 0, -2.6], governance: [0.0, 0, 1.3], compliance: [2.9, 0, -0.6], tokenomics: [4.8, 0, 1.4], cortex: [-2.6, 0, 2.15] };
 const R = regions.map((r) => ({ ...r, at: AT[r.id] }));
 const H = (x, z) => 0.55 * Math.sin(0.55 * x + 0.35 * z + 0.4) + 0.3 * Math.cos(0.6 * z - 0.3 * x) + 0.12 * Math.sin(1.3 * x - 0.9 * z); R.forEach((r) => { r.v = new THREE.Vector3(r.at[0], H(r.at[0], r.at[2]), r.at[2]); r.c = C(r.col); });
 // the plane: a wide, gently waving sheet; points sit on it, a little above or below
@@ -56,7 +56,7 @@ for (const r of R) { const k = 220 + r.n * 4; const s = 0.8 + r.n * 0.006; for (
 for (let i = 0; i < 9000; i++) NODES.push({ p: onPlane(0.18) });
 for (let i = 0; i < 4200; i++) { const side = rnd(); const x = side < 0.35 ? -9.5 + rnd() * 4 : side < 0.7 ? 5.5 + rnd() * 4 : (rnd() - 0.5) * 19, z = side < 0.7 ? -5.5 + rnd() * 8 : 1 + rnd() * 2.2; NODES.push({ p: new THREE.Vector3(x, H(x, z) + gauss() * 0.2, z) }); }
 // bridges: denser bands of network between neighbouring regions, so the space between them fills in
-for (const [a, b] of [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [3, 5], [0, 3]]) for (let i = 0; i < 520; i++) { const t = rnd(); const x = R[a].v.x + (R[b].v.x - R[a].v.x) * t + gauss() * 0.7, z = R[a].v.z + (R[b].v.z - R[a].v.z) * t + gauss() * 0.7; NODES.push({ p: new THREE.Vector3(x, H(x, z) + gauss() * 0.22, z) }); }
+for (const [a, b] of [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [3, 5], [0, 3], [3, 6], [0, 6]].filter(([a, b]) => R[a] && R[b])) for (let i = 0; i < 520; i++) { const t = rnd(); const x = R[a].v.x + (R[b].v.x - R[a].v.x) * t + gauss() * 0.7, z = R[a].v.z + (R[b].v.z - R[a].v.z) * t + gauss() * 0.7; NODES.push({ p: new THREE.Vector3(x, H(x, z) + gauss() * 0.22, z) }); }
 NODES.forEach((n, i) => { n.i = i; n.li = regionOf(n.p); n.col = blendCol(n.p); n.hub = 0; n.flag = 0; n.far = n.p.z < -4.2 ? 1 : 0; });
 for (const [li, r] of R.entries()) {
   const mine = NODES.filter((n) => n.li === li && !n.far).sort((a, b) => a.p.distanceToSquared(r.v) - b.p.distanceToSquared(r.v));

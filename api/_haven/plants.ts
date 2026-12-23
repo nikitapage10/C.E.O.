@@ -162,7 +162,7 @@ export async function plantView(blob: BlobBackend): Promise<PlantView> {
   return { plants: statesOf(f.every, f.log), absent: f.absent, journeys: f.journeys, tales: await talesFor(blob, f.absent, f.journeys).catch(() => ({})) };
 }
 
-/** Files a recording of one tale, from the feed key: `{ id, job }` (tales.ts). */
+/** Files a recording of one tale, from the feed key: `{ id, job }` or a finished mix (tales.ts). */
 export async function setTale(blob: BlobBackend, v: unknown, now: number) {
   const f = await load(blob);
   return keepTale(blob, v, now, f.absent, f.journeys);

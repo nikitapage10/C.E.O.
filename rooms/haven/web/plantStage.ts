@@ -18,6 +18,12 @@ export interface Stage {
   view: { y: number; w: number; h: number; yaw: number; pitch: number };
   /** How much higher the lamps hang, for a tall one. */
   lift: number;
+  /** All its regalia, to turn and grow with the noble when a tale is acted out. */
+  noble: THREE.Group;
+  /** Where the ring for a tale's players goes (plantActs.ts). */
+  ring: { y: number; r0: number; r1: number };
+  /** While a tale is told: the curtain and the banners go dark and what stands on the floor steps aside, 0 to 1. */
+  dim: (k: number) => void;
   /** `t` seconds since the light came up; `droop` 0 to 1, how thirsty the plant looks. */
   step: (t: number, droop: number, time: number) => void;
 }
@@ -100,6 +106,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   }
   drape.computeVertexNormals();
   const velvet = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.cloth).multiplyScalar(0.55), roughness: 1, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(look.cloth).multiplyScalar(0.9) });
+  const back: THREE.MeshStandardMaterial[] = [velvet];
   add(group, drape, velvet, 0, -T + 1.42, -1.0).castShadow = false;
   if (hasHouse(id)) {
     const c = document.createElement("canvas"), W = 384, H = 768;
@@ -123,6 +130,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     const cloth = std({ map, roughness: 0.85, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.07 });
+    back.push(cloth);
     const bw = 0.3, bh = 0.62, top = set.y + set.h / 2 - 0.07;
     const cg = new THREE.PlaneGeometry(bw, bh, 24, 24), cp = cg.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < cp.count; i++) {
@@ -230,6 +238,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   group.add(motes);
 
   /* ── the regalia ── */
+  const before = group.children.length, standing: THREE.Object3D[] = [];
   /** Whatever moves by itself: wings, eyes, sparks. */
   const live: ((t: number, time: number) => void)[] = [];
   /** Lights that drift up (`rise`) or twinkle where they are, in a box `w` wide from `y0` to `y1`. */
@@ -262,6 +271,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   /** Stands a long thing in the light, its foot at (x, z) on the floor, leaning. */
   const prop = (x: number, z: number, lean: number) => {
     const g = new THREE.Group();
+    standing.push(g);
     g.position.set(x, -T, z);
     g.rotation.set(-0.06, 0, lean);
     group.add(g);
@@ -539,10 +549,20 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     }
   }
 
-  const [cx, cy, cz] = set.crown;
+  const noble = new THREE.Group();
+  noble.add(...group.children.slice(before));
+  group.add(noble);
+  const shades = [...new Set(back)].map((m) => ({ m, color: m.color.clone(), own: m.emissiveIntensity }));
+  const [cx, cy, cz] = set.crown, r0 = Math.max(0.22, R * 1.16 + 0.03);
   return {
     group,
     lift: set.lift ?? 0,
+    noble,
+    ring: { y: Math.max(-T + 0.014, set.y - set.h * 0.55 + 0.12), r0, r1: r0 + 0.22 },
+    dim(k) {
+      for (const { m, color, own } of shades) { m.color.copy(color).multiplyScalar(1 - 0.72 * k); m.emissiveIntensity = own * (1 - 0.8 * k); }
+      for (const o of standing) { o.visible = k < 0.98; o.scale.setScalar(Math.max(0.001, 1 - k)); }
+    },
     view: { y: set.y, w: 1.24, h: set.h, yaw: 0, pitch: 0.07 },
     step(t, droop, time) {
       // The light comes up, then the crown is lowered on; a thirsty plant can't quite hold it straight.

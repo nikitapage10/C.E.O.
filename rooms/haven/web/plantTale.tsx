@@ -25,7 +25,7 @@ export function saidBy(starts: readonly number[], t: number): number {
 
 export type Telling = "off" | "loading" | "on" | "paused" | "failed";
 
-export function useTale(id: string | null, tale: Tale | undefined, panel: RefObject<HTMLElement | null>): { state: Telling; toggle: () => void } {
+export function useTale(id: string | null, tale: Tale | undefined, panel: RefObject<HTMLElement | null>): { state: Telling; toggle: () => void; clock: () => { t: number; on: boolean } } {
   const [state, setState] = useState<Telling>("off");
   const audio = useRef<HTMLAudioElement | null>(null);
   const on = tale ? id : null, at = tale?.at;
@@ -93,7 +93,8 @@ export function useTale(id: string | null, tale: Tale | undefined, panel: RefObj
     };
   }, [running, tale, panel]);
 
-  return { state: on ? state : "off", toggle };
+  const clock = useCallback(() => { const a = audio.current; return { t: a?.currentTime ?? 0, on: !!a && !a.paused && a.readyState > 2 }; }, []);
+  return { state: on ? state : "off", toggle, clock };
 }
 
 export function TellButton({ state, secs, onTap }: { state: Telling; secs: number; onTap: () => void }) {

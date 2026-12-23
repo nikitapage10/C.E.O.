@@ -137,6 +137,17 @@ test("a model is checked in the browser, signed out too: too much hanging, then 
   await expect(panel(page)).toContainText("Fits the P2S");
   await panel(page).locator("input[type=file]").setInputFiles({ name: "notes.stl", mimeType: "model/stl", buffer: Buffer.from("hello") });
   await expect(panel(page).getByRole("alert")).toHaveText("There's no shape in that file.");
+  await panel(page).getByRole("button", { name: "Clear", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Divided tray" }).click();
+  await expect(panel(page)).toContainText("160 × 100 × 35 mm");
+  await panel(page).getByLabel("Width").fill("900");
+  await panel(page).getByLabel("Width").press("Enter");
+  await expect(panel(page)).toContainText("256 × 100 × 35 mm");
+  await panel(page).getByLabel("Width").fill("200");
+  await panel(page).getByLabel("Width").press("Enter");
+  await expect(panel(page)).toContainText("200 × 100 × 35 mm");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ready to slice");
+  await shot(page, "make");
   expect(posts).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -164,6 +175,12 @@ test("on a phone: the bench above, the words under the thumb, and the list", asy
   await expect(panel(page)).toContainText("Needs supports");
   expect(await small(page)).toEqual([]);
   await shot(page, "phone-check", 4_000);
+  await panel(page).getByRole("button", { name: "Clear", exact: true }).click();
+  expect(await small(page)).toEqual([]);
+  await panel(page).getByRole("button", { name: "Plant pot" }).click();
+  await expect(panel(page)).toContainText("drain hole");
+  expect(await small(page)).toEqual([]);
+  await shot(page, "phone-make", 4_000);
   for (const name of ["To print", "Printer", "Filament", "Prints"]) {
     await walk(page, name);
     expect(await small(page), name).toEqual([]);

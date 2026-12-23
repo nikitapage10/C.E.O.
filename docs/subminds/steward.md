@@ -72,7 +72,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   lamp-lit walnut and brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
   at his real speed: never slid, never turned on the spot. Every movement is a
-  reading: nothing pours, opens, turns or drives that the device didn't report. All the machines are drawn black, a guess he can change.
+  reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
+  only says the vacuum can be reached; it goes dark when it can't. All the machines are drawn black, a guess he can change.
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
   invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
   the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its

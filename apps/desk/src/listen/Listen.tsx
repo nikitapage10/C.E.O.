@@ -2,13 +2,23 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { DESK_SUBMINDS, submindOf } from "../../../../packages/simulator/src/subminds.ts";
-import { hear, press, signedIn, start, stop, useListen, type ListenPhase } from "./session.ts";
+import { Figure } from "./Figure.tsx";
+import { unlock } from "./player.ts";
+import { hear, press, setVoice, signedIn, start, stop, useListen, type ListenPhase } from "./session.ts";
 import "./listen.css";
 
 /** The submind of a room, the Haven's Steward included (it is a Desk submind, not one of the simulator's). */
 const voiceOf = (room: string) => DESK_SUBMINDS.find((m) => m.room === room) ?? submindOf(room as Parameters<typeof submindOf>[0]);
 
-const BUTTON: Record<ListenPhase, string> = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Tap to cut in" };
+const STATE: Record<ListenPhase, string> = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Tap to cut in" };
+
+/** The voice switch's speaker, its waves gone when it is off. */
+const Speaker = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+    {on ? <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+  </svg>
+);
 
 /** The Listen page (/listen): Skippy, already listening, from the iPhone's Action Button (session.ts). */
 export function Listen() {
@@ -24,9 +34,14 @@ export function Listen() {
     start();
     void check();
     const seen = () => (document.hidden ? stop() : start());
+    // Any touch on the page frees the sound, so an answer never waits for a tap of its own.
+    window.addEventListener("pointerup", unlock, { once: true });
     document.addEventListener("visibilitychange", seen);
     window.addEventListener("pagehide", () => stop());
-    return () => document.removeEventListener("visibilitychange", seen);
+    return () => {
+      window.removeEventListener("pointerup", unlock);
+      document.removeEventListener("visibilitychange", seen);
+    };
   }, [check]);
 
   // Signed out is said before he has talked to nobody, not after.
@@ -41,32 +56,34 @@ export function Listen() {
   const last = [...s.lines].reverse().find((l) => l.who === "skippy");
   const lead = last?.voice ? voiceOf(last.voice) : null;
 
+  const lines = s.lines.length > 0 || Boolean(s.heard);
+  const action = s.phase === "listening" ? (s.heard ? "Send" : "Stop listening") : s.phase === "thinking" ? "Cancel" : STATE[s.phase];
+
   return (
-    <main className="ls" data-phase={s.phase} style={lead ? ({ "--ls": lead.colour } as CSSProperties) : undefined}>
+    <main className="ls" data-phase={s.phase} data-talking={lines || undefined} style={lead ? ({ "--ls": lead.colour } as CSSProperties) : undefined}>
+      <Figure phase={s.phase} room={last?.voice ?? null} colour={lead?.colour ?? null} />
+
       <header className="ls__top">
         <h1>{lead ? lead.name : "Skippy"}</h1>
         <a href="/">Open the Desk</a>
       </header>
 
-      <div className="ls__face" data-small={s.lines.length > 0 || undefined}>
-        <span className="ls__ring" aria-hidden="true" />
-        <img src="/desk/skippy-call.webp" alt="" width={320} height={320} />
-      </div>
-
       <section className="ls__talk" aria-live="polite" aria-label="The conversation">
-        {s.lines.map((l) => (
-          <p key={l.id} className={`ls__line ls__line--${l.who}`} style={l.voice ? ({ "--ls": voiceOf(l.voice).colour } as CSSProperties) : undefined}>
-            {l.voice && <span className="ls__who">{voiceOf(l.voice).name}</span>}
-            <Private>{l.text}</Private>
-          </p>
-        ))}
-        {s.heard && (
-          <p className="ls__line ls__line--nikita is-coming">
-            <Private>{s.heard}</Private>
-          </p>
-        )}
-        {s.waiting && <p className="ls__line ls__line--skippy is-coming">{s.waiting}</p>}
-        <div ref={end} />
+        <div className="ls__lines">
+          {s.lines.map((l) => (
+            <p key={l.id} className={`ls__line ls__line--${l.who}`} data-last={l === last || undefined} style={l.voice ? ({ "--ls": voiceOf(l.voice).colour } as CSSProperties) : undefined}>
+              {l.voice && <span className="ls__who">{voiceOf(l.voice).name}</span>}
+              <Private>{l.text}</Private>
+            </p>
+          ))}
+          {s.heard && (
+            <p className="ls__line ls__line--nikita is-coming">
+              <Private>{s.heard}</Private>
+            </p>
+          )}
+          {s.waiting && <p className="ls__line ls__line--skippy is-coming">{s.waiting}</p>}
+          <div ref={end} />
+        </div>
       </section>
 
       <footer className="ls__foot">
@@ -75,7 +92,7 @@ export function Listen() {
             <p className="ls__note">{failed ? "That passkey didn't sign in. Try again." : "Sign in once in this browser and it opens listening from then on."}</p>
             <button
               type="button"
-              className="ls__go"
+              className="ls__wide"
               onClick={() =>
                 void signIn().then((r) => {
                   setFailed(r !== "ok");
@@ -88,22 +105,31 @@ export function Listen() {
           </>
         ) : (
           <>
-            {s.soundTap && (
-              <button type="button" className="ls__sound" onClick={() => void hear()}>
+            {s.soundTap && s.voice && (
+              <button type="button" className="ls__wide" onClick={() => void hear()}>
                 Hear that answer
               </button>
             )}
             {s.note && <p className="ls__note">{s.note}</p>}
-            <button type="button" className="ls__go" onClick={press} aria-label={s.phase === "listening" ? (s.heard ? "Send" : "Stop listening") : s.phase === "thinking" ? "Cancel" : BUTTON[s.phase]}>
-              <span className="ls__bars" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-              {s.phase === "listening" && s.heard ? "Tap to send" : BUTTON[s.phase]}
-            </button>
+            <div className="ls__dock">
+              <button type="button" role="switch" className="ls__voice" aria-checked={s.voice} aria-label="Answers out loud" onClick={() => setVoice(!s.voice)}>
+                <Speaker on={s.voice} />
+                {s.voice ? "Voice on" : "Voice off"}
+              </button>
+              <button type="button" className="ls__orb" onClick={press} aria-label={action}>
+                <span className="ls__halo" aria-hidden="true" />
+                <span className="ls__bars" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </button>
+              <p className="ls__state" aria-hidden="true">
+                {s.phase === "listening" && s.heard ? "Tap to send" : STATE[s.phase]}
+              </p>
+            </div>
           </>
         )}
       </footer>

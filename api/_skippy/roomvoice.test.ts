@@ -308,6 +308,16 @@ describe("POST /api/skippy-room (#638)", () => {
     expect(lines.join(" ")).not.toContain("furnace");
   });
 
+  it("makes no speech when the Listen page's voice is off, and always speaks in a room", async () => {
+    const { d, calls, store } = deps();
+    const cookie = await signedInCookie(DESK, NOW, store);
+    const ask = async (body: object) => (await (await roomVoicePost(post({ text: "how's the furnace", ...body }, cookie), d)).json()) as { say: string; audio?: string };
+    const quiet = await ask({ room: "listen", mute: true });
+    expect([quiet.say.length > 0, quiet.audio, calls.length]).toEqual([true, undefined, 0]);
+    expect((await ask({ room: "listen" })).audio).toBeTruthy();
+    expect((await ask({ room: "foundry", mute: true })).audio).toBeTruthy();
+  });
+
   it("on Today, hands-free goes to Skippy himself, kept under whatever room he tags", async () => {
     const { d, store } = deps();
     let got: { rules: string; log: unknown; by: unknown } | null = null;

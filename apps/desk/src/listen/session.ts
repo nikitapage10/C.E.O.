@@ -7,12 +7,14 @@
  * It never listens while Skippy talks, so he can't hear himself. The conversation is the one every surface shares, kept
  * on the server; the page holds only the lines on screen.
  *
- * The browser may refuse what no tap asked for: the microphone (then one tap on the button starts it) or the sound
- * (then the answer shows, and one tap plays it and unlocks the rest).
+ * Answers are spoken unless he turned the voice off, which this browser remembers. The browser may refuse what no tap
+ * asked for: the microphone (then one tap on the button starts it) or the sound (./player.ts gets round that; where it
+ * can't, the answer shows, and one tap plays it and unlocks the rest).
  */
 
 import { create } from "zustand";
-import { listen, silentWav, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
+import { hush, play, unlock, wake } from "./player.ts";
+import { listen, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
 
 export type ListenPhase = "idle" | "listening" | "thinking" | "speaking";
 
@@ -47,11 +49,22 @@ export interface ListenStore {
   note: string;
   /** The browser held the sound back: one tap plays the answer and unlocks the ones after. */
   soundTap: boolean;
+  /** Answers out loud: on unless he turned it off. */
+  voice: boolean;
   /** The server says nobody is signed in on this browser. */
   signedOut: boolean;
 }
 
-export const useListen = create<ListenStore>(() => ({ phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
+const VOICE_KEY = "skippy.listen.voice";
+const savedVoice = (): boolean => {
+  try {
+    return localStorage.getItem(VOICE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+
+export const useListen = create<ListenStore>(() => ({ voice: savedVoice(), phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
 const patch = (p: Partial<ListenStore>) => useListen.setState(p);
 
 /** What the page runs on: the browser's own, or fakes in the tests. */
@@ -62,34 +75,12 @@ export interface ListenDeps {
   play: (audio: string) => Promise<void>;
   /** Inside a tap: lets later answers play without one. */
   unlock: () => void;
+  /** Without a tap: gets the sound ready while the answer is on its way. */
+  wake: () => Promise<void>;
   hush: () => void;
 }
 
-let player: HTMLAudioElement | null = null;
-const audio = () => (player ??= new Audio());
-export const browserDeps: ListenDeps = {
-  listen,
-  fetch: (input, init) => fetch(input, init),
-  play: (data) =>
-    new Promise<void>((resolve, reject) => {
-      const a = audio();
-      a.onended = () => resolve();
-      a.onerror = () => resolve();
-      // A pause that isn't the end is a tap over the answer: it is over then too.
-      a.onpause = () => resolve();
-      a.src = `data:audio/mpeg;base64,${data}`;
-      a.play().catch(reject);
-    }),
-  unlock: () => {
-    const a = audio();
-    a.onended = a.onpause = a.onerror = null;
-    a.src = silentWav();
-    a.play().catch(() => undefined);
-  },
-  hush: () => {
-    if (player && !player.paused) player.pause();
-  },
-};
+export const browserDeps: ListenDeps = { listen, fetch: (input, init) => fetch(input, init), play, unlock, wake, hush };
 
 let deps: ListenDeps = browserDeps;
 export const setDeps = (d: ListenDeps) => void (deps = d);
@@ -163,6 +154,8 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   const history = useListen.getState().lines.filter((l) => !l.failed).slice(-HISTORY).map(({ who, text: t }) => ({ who, text: t }));
   if (text) add({ who: "nikita", text });
   patch({ heard: "" });
+  const { voice: aloud } = useListen.getState();
+  if (aloud) void deps.wake().catch(() => undefined);
   timer = setTimeout(() => turn === n && patch({ waiting: waitLine(text) }), WAIT_LINE_MS);
   let say = "That didn't go through. Try again.";
   let ok = false;
@@ -173,7 +166,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "clip" in got ? got.clip.type || "audio/webm" : "application/json" },
-      body: "clip" in got ? got.clip : JSON.stringify({ room: "listen", text, history }),
+      body: "clip" in got ? got.clip : JSON.stringify({ room: "listen", text, history, ...(!aloud && { mute: true }) }),
     });
     const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown };
     if (turn !== n) return;
@@ -194,7 +187,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   clear();
   add({ who: "skippy", text: say, ...(voice && { voice }), ...(!ok && { failed: true }) });
   patch({ waiting: null });
-  if (sound) {
+  if (sound && useListen.getState().voice) {
     patch({ phase: "speaking" });
     try {
       await deps.play(sound);
@@ -228,6 +221,19 @@ export async function hear(): Promise<void> {
   patch({ phase: "speaking" });
   await deps.play(sound).catch(() => undefined);
   if (turn === n) start({ empty: NEXT_EMPTY_MS });
+}
+
+/** The voice switch: off hushes what he is saying and sends the next asks for words only. */
+export function setVoice(on: boolean): void {
+  try {
+    localStorage.setItem(VOICE_KEY, on ? "on" : "off");
+  } catch {
+    /* it holds for this visit */
+  }
+  patch({ voice: on, ...(!on && { soundTap: false }) });
+  if (on) return deps.unlock();
+  held = null;
+  deps.hush();
 }
 
 export function signedIn(): void {

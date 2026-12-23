@@ -211,6 +211,8 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
   let screen: unknown;
   let shot = "";
   let look = true;
+  // The Listen page with its voice switched off: words only, so no speech is made for nothing.
+  let mute = false;
   if (audio) {
     voice = roomVoiceOf(new URL(request.url).searchParams.get("room"));
     if (!voice) return json({ error: "bad-request" }, 400);
@@ -261,6 +263,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     screen = body.screen;
     shot = typeof body.shot === "string" ? body.shot.slice(0, 40) : "";
     look = body.look !== false;
+    mute = voice.room === "listen" && body.mute === true;
     last = readLast(body.last);
   }
   if (!text) return json({ say: "I didn't catch anything. Try again." }, 400);
@@ -312,7 +315,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
   // Which room and which way, never what was said.
   deps.log(`room voice: ${voice.room} ${kind}${audio ? " (clip)" : ""}`);
   // Every answer in his voice when the sound is on (#926): a refusal or a failure too, with its status.
-  const spoken = await speakRoom(say, (chime ?? voice).sound, deps.eleven, deps.ledger, now, deps.fetcher);
+  const spoken = mute ? null : await speakRoom(say, (chime ?? voice).sound, deps.eleven, deps.ledger, now, deps.fetcher);
   const voiced = spoken ? { audio: Buffer.from(spoken).toString("base64") } : {};
   if (status !== 200) return json({ say, kind, ...voiced }, status);
   return json({

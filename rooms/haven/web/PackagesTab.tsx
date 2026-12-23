@@ -6,8 +6,8 @@ import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { spaced } from "./barcode.ts";
-import { accountLine, atKiosk, carriersText, clearedText, insideText, Kiosk, OnWay, spotOf, weeksOf, whenText } from "./packageParts.tsx";
-import { byFee, feeClock, homeDay, loadPackages, sendPackages, spotText, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
+import { accountLine, atKiosk, carriersText, awayNow, clearedText, dueToday, feeText, insideText, Kiosk, OnWay, sendPass, spotOf, weeksOf, whenText } from "./packageParts.tsx";
+import { byFee, feeClock, loadPackages, sendPackages, spotText, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
 import { Parcel } from "./Parcel.tsx";
 import type { PackageScene, SceneInsets } from "./packageScene.ts";
 import "./packages.css";
@@ -240,7 +240,9 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
   };
   const close = useCallback(() => setKiosk(null), []);
   const fee = chosen ? feeClock(chosen, now) : null;
-  const today = view.onWay.filter((t) => t.stage !== "delivered" && t.due === homeDay(now)).length;
+  // His clock isn't the one at home, and something is there or coming.
+  const away = awayNow(now) && (open.length > 0 || view.onWay.some((t) => t.stage !== "delivered"));
+  const today = dueToday(view.onWay, now);
 
   return (
     <div className="pk" ref={root} data-gl={gl} data-light={picture || undefined} data-leaving={(picture && gl === "on") || undefined} data-empty={!open.length || undefined}>
@@ -287,7 +289,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             )}
             <p className="pk-fee" data-tone={fee.tone}>
               <b>{fee.text}</b>
-              <span>{fee.tone === "fee" ? `Free pickup ended ${whenText(chosen.deliveredAt + chosen.freeDays * 86_400_000, now)}` : `Pick it up by ${whenText(chosen.deliveredAt + chosen.freeDays * 86_400_000, now)}`}</span>
+              <span>{feeText(chosen, now)}</span>
             </p>
             {/* The label carries the code; without the 3D it is written out. */}
             {chosen.code && gl !== "none" ? null : chosen.code ? (
@@ -307,6 +309,11 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
                 Got it
               </button>
             </div>
+            {chosen.code && (
+              <button type="button" className="pk-link pk-send" onClick={() => void sendPass(chosen).then((r) => r === "copied" && setNote("Copied. Paste it to whoever is picking it up."))}>
+                Have someone else pick it up
+              </button>
+            )}
           </section>
         ) : (
           <p className="pk-where">{view.ready ? today > 0 ? `${today === 1 ? "One package is" : `${today} packages are`} due today. A locker opens here and your phone is pinged when ${today === 1 ? "it lands" : "one lands"}.` : "The lockers are shut. The next delivery opens one here and pings your phone." : "Reading the past month of parcel emails. It takes a minute."}</p>
@@ -319,6 +326,15 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
                 Undo
               </button>
             )}
+          </p>
+        )}
+        {away && (
+          <p className="pk-away">
+            Away from home? Vacation mode in your{" "}
+            <a href="https://myaccount.us.parcelpending.com/login" target="_blank" rel="noreferrer">
+              Parcel Pending account
+            </a>{" "}
+            avoids the daily fee.
           </p>
         )}
         <OnWay trips={view.onWay} now={now} open={!open.length} />

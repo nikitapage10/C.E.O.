@@ -154,12 +154,12 @@ export function mailShelf(store: ShelfStore, ping: (text: PingText) => Promise<n
   return {
     needsBackfill: async () => {
       const s = await store.read();
-      return !s.backfilled || !s.history;
+      return !s.backfilled || !s.history || !s.rates;
     },
     backfill: async (mails, now) => {
       await store.update((s) => {
         const packages = mails.reduce((ps, { mail, quiet }) => addMail(ps, mail, newId(), quiet), s.packages);
-        return { ...s, packages: prune(clearQuiet(packages, now), now), backfilled: true, history: true };
+        return { ...s, packages: prune(clearQuiet(packages, now), now), backfilled: true, history: true, rates: true };
       });
     },
     add: async (mail, quiet = false) => {
@@ -322,7 +322,7 @@ function json(body: unknown, status = 200): Response {
 export function viewOf(s: Shelf, now: number) {
   const packages = s.packages
     .filter((p) => !p.cleared || now - p.cleared.at < HISTORY_MS)
-    .map((p) => ({ id: p.id, kiosk: p.kiosk, spot: p.spot, code: p.cleared ? null : p.code, undo: Boolean(p.cleared && p.code), carrier: p.carrier, deliveredAt: p.deliveredAt, freeDays: p.freeDays, fee: p.fee, cleared: p.cleared, seenAt: p.seenAt, ...(p.inside && { inside: p.inside }) }));
+    .map((p) => ({ id: p.id, kiosk: p.kiosk, spot: p.spot, code: p.cleared ? null : p.code, undo: Boolean(p.cleared && p.code), carrier: p.carrier, deliveredAt: p.deliveredAt, freeDays: p.freeDays, fee: p.fee, ...(p.rate && !p.cleared && { rate: p.rate }), cleared: p.cleared, seenAt: p.seenAt, ...(p.inside && { inside: p.inside }) }));
   return { packages, onWay: onWay(s, now), account: s.account, ready: s.backfilled };
 }
 export type ShelfView = ReturnType<typeof viewOf>;

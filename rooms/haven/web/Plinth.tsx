@@ -258,6 +258,8 @@ export interface PlinthProps {
   onGym?: () => void;
   /** How many packages wait; null until read (signed in only). */
   parcels: number | null;
+  /** How many more are due today by the shops' own mail. */
+  parcelsDue: number;
   onPackages?: () => void;
   /** The rooms the two views show, by id in the plan. */
   views: { gym: string | null; packages: string | null };
@@ -374,7 +376,7 @@ function View({ id, of, title, says, onOpen, point }: { id: string; of: string |
   );
 }
 
-export function Plinth({ gauges, devices, thermo, pop, onPop, onClose, canPop, onGym, parcels, onPackages, views, onPoint, consoleRef, lists, children }: PlinthProps) {
+export function Plinth({ gauges, devices, thermo, pop, onPop, onClose, canPop, onGym, parcels, parcelsDue, onPackages, views, onPoint, consoleRef, lists, children }: PlinthProps) {
   const gym = gauges.find((g) => g.id === "gym");
   return (
     <aside className="hv-plinth" aria-label="House-wide" ref={consoleRef}>
@@ -391,7 +393,7 @@ export function Plinth({ gauges, devices, thermo, pop, onPop, onClose, canPop, o
           )}
           <div className="hv-views">
             {gym && <View id="gym" of={views.gym} title="Gym" says={gym.tone === "wait" ? "No week yet" : `${gym.value} ${gym.state}`} onOpen={onGym} point={pointAt("gym", onPoint)} />}
-            {onPackages && <View id="packages" of={views.packages} title="Packages" says={parcels === null ? "Reading" : parcels ? `${parcels} waiting` : "None waiting"} onOpen={onPackages} />}
+            {onPackages && <View id="packages" of={views.packages} title="Packages" says={parcels === null ? "Reading" : parcels ? `${parcels} waiting` : parcelsDue ? `${parcelsDue} due today` : "None waiting"} onOpen={onPackages} />}
           </div>
         </div>
         {lists}

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { carriersText, weeksOf } from "./packageParts.tsx";
+import { awayNow, carriersText, dueText, feeText, passText, weeksOf } from "./packageParts.tsx";
 import { PACKAGE_SHEETS } from "./packageSheets.ts";
 import type { ShelfPackage } from "./packages.ts";
 
@@ -15,6 +15,30 @@ describe("the past 30 days (#1353)", () => {
   it("counts who brought them, most first", () => {
     const at = new Date(now);
     expect(carriersText([made("a", at), made("b", at, "Amazon"), made("c", at, "Amazon"), made("d", at, "")])).toBe("Amazon 2, USPS 1, Other 1");
+  });
+});
+
+describe("picking up from afar (#1353)", () => {
+  // A Tuesday, 2 PM at home.
+  const at = Date.parse("2026-11-10T21:00:00Z"), H = 3_600_000;
+  const box: ShelfPackage = { ...made("a", new Date(at)), spot: { kind: "box", box: "12", size: "M" }, code: "10203040", cleared: null, freeDays: 1, rate: 5 };
+  it("knows a clock that isn't the one at home, and one that only has another name", () => {
+    expect(awayNow(at, "America/New_York")).toBe(true);
+    expect(awayNow(at, "America/Denver")).toBe(false);
+    expect(awayNow(at, "America/Boise")).toBe(false);
+  });
+  it("tells whoever goes the place, the code and the time at home, and nothing about the building", () => {
+    expect(passText(box, at + H)).toMatch(/^Could you pick up a package for me\? It's in box 12 at Kiosk A\. Type 1020 3040 on the locker screen\. It's free until Wed,? 2:00\sPM\.$/);
+    expect(passText({ ...box, spot: { kind: "room" } }, at + 30 * H)).toBe("Could you pick up a package for me? It's in the package room. The code goes in at Kiosk A. Type 1020 3040 on the locker screen.");
+  });
+  it("says what a day costs only when the mail did", () => {
+    expect(feeText(box, at + H)).toMatch(/^Pick it up by .+, then \$5 a day$/);
+    expect(feeText(box, at + 30 * H)).toMatch(/^\$5 a day since /);
+    expect(feeText({ ...box, rate: undefined }, at + 30 * H)).toMatch(/^Free pickup ended /);
+  });
+  it("says when a shipment is due", () => {
+    const t = { key: "a", shop: "Amazon" as const, stage: "shipped" as const, count: 1, what: "Lamps", hours: "", at };
+    expect([["2026-11-10"], ["2026-11-11"], ["2026-11-14"], ["2026-11-20"], ["2026-11-09"], [null]].map(([due]) => dueText({ ...t, due: due ?? null }, at))).toEqual(["Today", "Tomorrow", "Saturday", "Nov 20", "Was due Monday", "No day given"]);
   });
 });
 

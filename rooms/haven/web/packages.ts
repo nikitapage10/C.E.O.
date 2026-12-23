@@ -21,6 +21,8 @@ export interface ShelfPackage {
   deliveredAt: number;
   freeDays: number;
   fee: number | null;
+  /** What each day past the free ones costs, in dollars. */
+  rate?: number;
   cleared: Cleared | null;
   seenAt: number | null;
   /** What is probably in it, from the shop's delivery mail of the same time. */

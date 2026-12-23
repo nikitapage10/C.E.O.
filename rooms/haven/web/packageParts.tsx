@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { barsOf, spaced } from "./barcode.ts";
-import { homeDay, spotText, type Inside, type ShelfPackage, type ShelfView, type Trip } from "./packages.ts";
+import { feeAt, feeClock, homeDay, HOME_ZONE, spotText, type Inside, type ShelfPackage, type ShelfView, type Trip } from "./packages.ts";
 import "./packages.css";
 
 /**
@@ -57,6 +57,40 @@ export function carriersText(had: readonly ShelfPackage[]): string {
   return [...n].sort((a, b) => b[1] - a[1]).map(([c, k]) => `${c} ${k}`).join(", ");
 }
 
+/** What the free days come to: until when, and what each one after costs. */
+export function feeText(p: ShelfPackage, now: number): string {
+  const end = whenText(feeAt(p), now), more = p.rate ? `$${p.rate} a day` : "";
+  return feeClock(p, now).tone === "fee" ? `${more ? `${more} since` : "Free pickup ended"} ${end}` : `Pick it up by ${end}${more ? `, then ${more}` : ""}`;
+}
+
+/* ── away from home ── */
+
+const wall = (at: number, timeZone?: string) => new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "short", timeStyle: "short" }).format(at);
+/** Whether this device's clock isn't the one at home, which is how the page knows he is somewhere else. */
+export const awayNow = (now: number, zone?: string): boolean => wall(now, zone) !== wall(now, HOME_ZONE);
+
+const homeClock = new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: HOME_ZONE });
+/** What to send whoever picks one up for him. The building isn't named: they know it, and a message can be passed on. */
+export function passText(p: ShelfPackage, now: number): string {
+  const where = p.spot?.kind === "room" ? `It's in the package room. The code goes in at Kiosk ${p.kiosk}.` : `It's in ${spotOf(p).toLowerCase()}${p.kiosk ? ` at Kiosk ${p.kiosk}` : ""}.`;
+  return `Could you pick up a package for me? ${where} Type ${spaced(p.code ?? "")} on the locker screen.${feeAt(p) > now ? ` It's free until ${homeClock.format(feeAt(p))}.` : ""}`;
+}
+
+/** Hands the words to the phone's own share sheet, or to the clipboard where there is none, and says which. */
+export async function sendPass(p: ShelfPackage): Promise<"shared" | "copied" | "no"> {
+  const text = passText(p, Date.now());
+  try {
+    if (navigator.share) {
+      await navigator.share({ text });
+      return "shared";
+    }
+    await navigator.clipboard.writeText(text);
+    return "copied";
+  } catch {
+    return "no";
+  }
+}
+
 /* ── on the way ── */
 
 const items = (n: number) => (n === 1 ? "1 item" : `${n} items`);
@@ -72,12 +106,15 @@ export function dueText(t: Trip, now: number): string {
   const days = Math.round((Date.parse(t.due) - Date.parse(homeDay(now))) / DAY);
   const name = (Math.abs(days) < 7 ? weekday : monthDay).format(Date.parse(t.due));
   if (days < 0) return `Was due ${name}`;
-  return `${days === 0 ? "Today" : days === 1 ? "Tomorrow" : name}${t.hours ? `, ${t.hours}` : ""}`;
+  return `${days === 0 ? "Today" : days === 1 ? "Tomorrow" : name}${t.hours ? `, ${t.hours}${awayNow(now) ? " home time" : ""}` : ""}`;
 }
+
+/** How many are due today at home. */
+export const dueToday = (trips: readonly Trip[], now: number): number => trips.filter((t) => t.stage !== "delivered" && t.due === homeDay(now)).length;
 
 /** The list's own line: "3 today, 2 later". */
 export function wayCount(trips: readonly Trip[], now: number): string {
-  const coming = trips.filter((t) => t.stage !== "delivered"), today = coming.filter((t) => t.due === homeDay(now)).length;
+  const coming = trips.filter((t) => t.stage !== "delivered"), today = dueToday(trips, now);
   const later = coming.length - today;
   return [today && `${today} today`, later && `${later} ${today ? "later" : "coming"}`, !coming.length && "delivered elsewhere"].filter(Boolean).join(", ");
 }

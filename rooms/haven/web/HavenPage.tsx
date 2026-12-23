@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { loadPackages } from "./packages.ts";
+import { homeDay, loadPackages } from "./packages.ts";
 import { PACKAGE_ROOM } from "./packageRoomId.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { startHome, useHome, type Vendor, type VendorState } from "@ceo/desk/homeDevices.ts";
@@ -130,6 +130,8 @@ export function Haven() {
   const [items, setItems] = useState<KitchenItem[] | null>(null);
   // How many packages wait (#1353); null until read. Only the count is kept here, never a code.
   const [parcels, setParcels] = useState<number | null>(null);
+  /** How many more the shops say come today. */
+  const [parcelsDue, setParcelsDue] = useState(0);
   const [counts, setCounts] = useState<{ kitchen: number; todos: number; gym: { perWeek: number; doneThisWeek: number } | null } | null>(null);
   const [plan, setPlan] = useState<PlanLoad>({ state: "idle" });
   // The open tab is the address's (#871): /haven/kitchen opens the Kitchen, on a reload and back and forward too. A
@@ -232,7 +234,11 @@ export function Haven() {
           else if (l.state === "out") useDeskAuth.getState().lost();
         });
       else setItems(null);
-      if (signedIn) void loadPackages().then((l) => l.state === "ready" && setParcels(l.view.packages.filter((p) => !p.cleared).length));
+      if (signedIn) void loadPackages().then((l) => {
+        if (l.state !== "ready") return;
+        setParcels(l.view.packages.filter((p) => !p.cleared).length);
+        setParcelsDue(l.view.onWay.filter((t) => t.stage !== "delivered" && t.due === homeDay(Date.now())).length);
+      });
       else setParcels(null);
       // The status view's counts: all there is signed out, and the Gym's sessions (#660) signed in too.
       void loadCounts().then((l) => setCounts(l.state === "ready" && l.view.ready ? { kitchen: l.view.kitchen.open, todos: l.view.todos, gym: l.view.gym ?? null } : null));
@@ -471,9 +477,10 @@ export function Haven() {
     }
     tags.thermostat = climate.state === "live" ? `${climate.inside}°F${climate.target !== null ? ` → ${climate.target}°F` : ""}` : homeLoad === "idle" ? "Climate: reading" : "Climate: waiting";
     if (parcels) facts[PACKAGE_ROOM] = { fact: `${parcels} waiting` };
+    else if (parcelsDue) facts[PACKAGE_ROOM] = { fact: `${parcelsDue} due today` };
     h.setLit(parcels ? { ...lit, [PACKAGE_ROOM]: { level: 0.7, needs: false, why: [] } } : lit, facts, tags);
     h.setPackages(parcels ?? 0);
-  }, [lit, devices, thePlan, gl, climate, parcels, homeLoad]);
+  }, [lit, devices, thePlan, gl, climate, parcels, parcelsDue, homeLoad]);
 
   // The weather outside and the vacuum's place (#1358), read only while the house itself is on screen: the Hall has its
   // own map of a run, and a page over the house has the machine to itself.
@@ -699,6 +706,7 @@ export function Haven() {
             canPop={canPop}
             onGym={signedIn ? () => setOpen({ tab: "gym" }) : undefined}
             parcels={parcels}
+            parcelsDue={parcelsDue}
             onPackages={signedIn ? () => setOpen({ tab: "packages" }) : undefined}
             views={{ gym: gymId, packages: thePlan ? PACKAGE_ROOM : null }}
             onPoint={onPoint}

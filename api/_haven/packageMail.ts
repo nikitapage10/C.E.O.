@@ -43,5 +43,6 @@ export function readParcelMail(mail: { id: string; at: number; subject: string }
   const carrier = by.replace(/\bmaster\b/i, "").replace(/[^\p{L}\p{N} &'.-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
   const days = num(/picking up (?:within|before) (\d{1,2}) day/i.exec(t));
   const fee = num(/being charged a \$(\d{1,4})(?:\.\d\d)? fee/i.exec(t));
-  return { id: mail.id, at: mail.at, reminder, kiosk, spot, code, carrier, freeDays: days && days >= 1 && days <= 14 ? days : 2, fee };
+  const rate = num(/storage fees of \$(\d{1,3})(?:\.\d\d)? per day/i.exec(t));
+  return { id: mail.id, at: mail.at, reminder, kiosk, spot, code, carrier, freeDays: days && days >= 1 && days <= 14 ? days : 2, fee, ...(rate && { rate }) };
 }

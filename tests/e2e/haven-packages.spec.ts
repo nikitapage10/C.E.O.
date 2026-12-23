@@ -24,7 +24,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => new Promise<void>((done) => server.close(() => done())));
 
-const made = (id: string, kiosk: string, spot: object, code: string | null, hours: number) => ({ id, kiosk, spot, code, undo: false, carrier: "USPS", deliveredAt: Date.now() - hours * HOUR, freeDays: 2, fee: null, cleared: null as object | null, seenAt: null });
+const made = (id: string, kiosk: string, spot: object, code: string | null, hours: number) => ({ id, kiosk, spot, code, undo: false, carrier: "USPS", deliveredAt: Date.now() - hours * HOUR, freeDays: 2, fee: null, rate: 5, cleared: null as object | null, seenAt: null });
 
 /** The endpoints, with a small shelf of their own: what the page marks changes what it reads next. */
 async function stub(page: Page, some: boolean) {
@@ -79,6 +79,12 @@ test("the shelf: the most urgent first, the code at the kiosk, Got it and Undo (
   const pk = page.locator(".pk");
   await expect(pk.getByRole("heading", { name: "3 packages waiting" })).toBeVisible({ timeout: 20_000 });
   await expect(pk.locator("h3")).toHaveText("Box 32");
+  await expect(pk.locator(".pk-fee")).toContainText("then $5 a day");
+  // The test browser's clock is not the one at home.
+  await expect(pk.locator(".pk-away a")).toHaveAttribute("href", /^https:\/\/myaccount\.us\.parcelpending\.com/);
+  await page.evaluate(() => Object.defineProperty(navigator, "share", { configurable: true, value: async (d: { text: string }) => void ((window as unknown as { sent: string }).sent = d.text) }));
+  await pk.getByRole("button", { name: "Have someone else pick it up" }).click();
+  expect(await page.evaluate(() => (window as unknown as { sent: string }).sent)).toContain("box 32 at Kiosk B. Type 5060 7080");
   await settle(page, "phone", 9_000);
   await pk.getByRole("button", { name: "Show at the kiosk" }).click();
   const pass = page.getByRole("dialog", { name: "Pickup code" });

@@ -60,7 +60,7 @@ describe("reading the parcel mail", () => {
   });
 
   it("reads a box, the package room, the carrier and the free days", () => {
-    expect(readParcelMail({ id: "a", at: T0, subject: NEW }, words())).toEqual({ id: "a", at: T0, reminder: false, kiosk: "B", spot: { kind: "box", box: "12", size: "M" }, code: CODE, carrier: "Amazon", freeDays: 2, fee: null });
+    expect(readParcelMail({ id: "a", at: T0, subject: NEW }, words())).toEqual({ id: "a", at: T0, reminder: false, kiosk: "B", spot: { kind: "box", box: "12", size: "M" }, code: CODE, carrier: "Amazon", freeDays: 2, fee: null, rate: 5 });
     const room = readParcelMail({ id: "b", at: T0, subject: NEW }, words({ spot: "Your parcel is stored in the package room.", by: "USPS Master", kiosk: "Kiosk A - Lobby", lead: "Avoid storage fees of $5.00 per day by picking up within 1 day(s)" }));
     expect(room).toMatchObject({ kiosk: "A", spot: { kind: "room" }, carrier: "USPS", freeDays: 1 });
   });
@@ -409,6 +409,12 @@ describe("the endpoint", () => {
     await w.post({ action: "signout" });
     expect(await w.vault.read("parcel-account")).toBeNull();
   });
+});
+
+it("a mail read again gives a package the day's price it was missing, and nothing else", () => {
+  const m = mail(T0), had = shelve(m);
+  expect(addMail(had, { ...m, rate: 5 }, "x")).toEqual([{ ...had[0], rate: 5 }]);
+  expect(addMail(had, m, "x")).toEqual(had);
 });
 
 describe("what is on its way", () => {

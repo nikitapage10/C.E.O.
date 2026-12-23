@@ -280,6 +280,18 @@
 .pk-had .pk-link {
   flex: none;
 }
+.pk-send {
+  margin-top: 6px;
+}
+.pk-away {
+  margin-top: 8px !important;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.pk-away a {
+  color: var(--ink);
+  text-underline-offset: 4px;
+}
 /* ── on the way: each shipment's name, when, and how far along its rail it is ── */
 .pk-inside {
   margin-top: 6px !important;

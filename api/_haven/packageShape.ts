@@ -47,6 +47,8 @@ export interface ParcelMail {
   freeDays: number;
   /** The storage fee a reminder says is being charged today, in dollars. */
   fee: number | null;
+  /** What each day past the free ones costs, in dollars, when the mail says it. */
+  rate?: number;
 }
 
 /** How a package left the shelf: his tap, the account, or a reminder that never came. */
@@ -73,6 +75,7 @@ export interface Package {
   asked: boolean;
   feePinged: boolean;
   openedAt: number | null;
+  rate?: number;
   /** What a shop's own delivery mail says came at that time (nameInside). An inference, worded as one. */
   inside?: Inside;
 }
@@ -186,6 +189,8 @@ export interface Shelf {
   account: AccountStatus;
   /** The month's parcel mail was read once, and the account's own list then filled in what it knew better. */
   history?: boolean;
+  /** That month was read with each day's price in it. */
+  rates?: boolean;
   filled?: boolean;
   /** Shipments on their way, and whether the shops' recent mail was read once to start the list. */
   trips?: Trip[];
@@ -223,7 +228,8 @@ function matches(p: Package, m: ParcelMail): boolean {
  * old mail: nothing about it pings.
  */
 export function addMail(packages: readonly Package[], m: ParcelMail, id: string, quiet = false): Package[] {
-  if (packages.some((p) => p.mails.includes(m.id))) return [...packages];
+  // Read again: only a day's price that an older reading left out is taken from it.
+  if (packages.some((p) => p.mails.includes(m.id))) return packages.map((p) => (p.mails.includes(m.id) && m.rate && !p.rate ? { ...p, rate: m.rate } : p));
   if (m.reminder) {
     const hit = packages.filter((p) => matches(p, m)).sort((a, b) => a.lastMailAt - b.lastMailAt || Number(!!a.cleared) - Number(!!b.cleared))[0];
     if (hit) {
@@ -231,7 +237,7 @@ export function addMail(packages: readonly Package[], m: ParcelMail, id: string,
       return packages.map((p) =>
         p !== hit
           ? p
-          : { ...p, code: m.code ?? p.code, lastMailAt: Math.max(p.lastMailAt, m.at), mails: [...p.mails, m.id].slice(-20), reminders: p.reminders + 1, fee: m.fee ?? p.fee, ...(back && { cleared: null, openedAt: null }) },
+          : { ...p, code: m.code ?? p.code, lastMailAt: Math.max(p.lastMailAt, m.at), mails: [...p.mails, m.id].slice(-20), reminders: p.reminders + 1, fee: m.fee ?? p.fee, ...(m.rate && { rate: m.rate }), ...(back && { cleared: null, openedAt: null }) },
       );
     }
   }
@@ -250,6 +256,7 @@ export function addMail(packages: readonly Package[], m: ParcelMail, id: string,
     mails: [m.id],
     reminders: m.reminder ? 1 : 0,
     fee: m.fee,
+    ...(m.rate && { rate: m.rate }),
     cleared: null,
     seenAt: null,
     pinged: quiet,

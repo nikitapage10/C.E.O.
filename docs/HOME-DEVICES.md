@@ -991,6 +991,9 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
 - **Probably inside.** A shop's "delivered" mail from 15 minutes before to an hour after a locker notice, with the same kind
   of carrier, names what is in that parcel. If it could be either of two parcels it names neither. A delivery with no notice to match
   after an hour is listed as "no locker notice came".
+- **From afar.** "Have someone else pick it up" hands the place, code and time to the phone's own share sheet (the clipboard on a
+  computer); nothing is sent by the Desk, and the words never name the building. When the device's clock isn't the one at home,
+  the page points at Parcel Pending's vacation mode. A day's price after the free ones is said only when the mail said it.
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
 - **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.

@@ -132,11 +132,13 @@ export function seatModel(G: GymGeo, M: HomeMats, S: SeatMats, k: Kind, L: numbe
       return g;
     }
     case "console": {
-      // The low media console: a black top, flat doors with thin gaps, set back at the foot.
-      b(M.dark, L - 0.08, 0.03, D - 0.05, 0, 0.015, 0.01);
-      b(M.black, L, H - 0.03, D, 0, 0.03 + (H - 0.03) / 2, 0);
-      const n = Math.max(2, Math.round(L / 0.55));
-      for (let i = 1; i < n; i++) b(M.dark, 0.005, H - 0.06, 0.004, -L / 2 + (L * i) / n, 0.03 + (H - 0.03) / 2, -D / 2 - 0.001);
+      // The low media console: a glossy black top standing proud of flat push doors, a real gap round each, and a foot
+      // set back in shadow so it does not read as one block.
+      const foot = 0.03, top = 0.02, n = Math.max(2, Math.round(L / 0.55)), w = L / n;
+      b(M.dark, L - 0.08, foot, D - 0.07, 0, foot / 2, 0.02);
+      b(M.dark, L - 0.004, H - foot - top, D - 0.03, 0, foot + (H - foot - top) / 2, 0.015);
+      for (let i = 0; i < n; i++) b(M.black, w - 0.012, H - foot - top - 0.012, 0.016, -L / 2 + w * (i + 0.5), foot + (H - foot - top) / 2, -D / 2 + 0.01);
+      b(S.gloss, L, top, D, 0, H - top / 2, 0);
       return g;
     }
     case "loveseat":

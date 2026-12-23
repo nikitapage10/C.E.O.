@@ -7,7 +7,7 @@ import { DESK_SUBMINDS, SUBMINDS } from "@ceo/engine/lore";
 import { addNote, forget, kindOf, loadCortex, readPage, removeNote, saveCore, secs, setNoteState, settleFact, sparRound, timeline, typicalMs, useCortex, type Mind, type MindFact, type MindNote, type MindPage, type MindStep, type MindTrace, type SparRound } from "../../data/cortex.ts";
 import { usd } from "../../data/tokenomics.ts";
 import { scrub, useShowcase } from "../b2/showcase.ts";
-import { Al, Dash, HBars, Kpi, Legend, Meter, PAL, Pnl, RED, Row2, Seg } from "./ui.tsx";
+import { Al, Dash, HBars, Kpi, Legend, Meter, PAL, Pnl, RED, Row2 } from "./ui.tsx";
 import "./cortex.css";
 
 /**
@@ -48,10 +48,9 @@ export function CortexDash() {
 }
 
 function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: boolean }) {
-  const { facts, notes, traces, tools, spend } = mind;
+  const { facts, notes, traces, spend } = mind;
   const unsure = facts.filter((f) => !f.sure);
   const rules = notes.filter((n) => n.kind === "rule");
-  const waiting = notes.filter((n) => n.kind === "request" && n.state !== "done");
   const typical = typicalMs(traces);
   const lessons = notes.filter((n) => n.kind === "lesson");
   return (

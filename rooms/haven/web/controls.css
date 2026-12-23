@@ -297,7 +297,7 @@
 /* On a laptop's short screen the floor plan gives way, so the button under it stays in reach. */
 @media (min-width: 761px) and (max-height: 840px) {
   [data-room="haven"] .hv-popAt .hv-rmap svg {
-    max-height: 214px;
+    max-height: 178px;
   }
 }
 /* Solid, so the rooms' names never read through what is open. */

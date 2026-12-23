@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import type { IslandScene } from "./islandScene.ts";
+import { ISLAND_SAID } from "./islandSize.ts";
 import "./island.css";
 
 /**
@@ -10,19 +11,20 @@ import "./island.css";
 
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export function IslandTab({ long, onHouse, setOnHouse }: { long: number; onHouse: boolean; setOnHouse: (on: boolean) => void }) {
+export function IslandTab() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<IslandScene | null>(null);
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
   const [fog, setFog] = useState(false);
   const [birds, setBirds] = useState(true);
+  const [rain, setRain] = useState(false);
   const shown = useRoomShown();
   useEffect(() => {
     let gone = false;
     void import("./islandScene.ts")
       .then((m) => {
         if (gone || !canvas.current) return;
-        scene.current = new m.IslandScene(canvas.current, { long, still: reduce(), onLost: () => setGl("none") });
+        scene.current = new m.IslandScene(canvas.current, { still: reduce(), onLost: () => setGl("none") });
         setGl("on");
       })
       .catch(() => !gone && setGl("none"));
@@ -31,10 +33,11 @@ export function IslandTab({ long, onHouse, setOnHouse }: { long: number; onHouse
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [long]);
+  }, []);
   useEffect(() => scene.current?.setShown(shown), [shown, gl]);
   useEffect(() => scene.current?.setFog(fog), [fog, gl]);
   useEffect(() => scene.current?.setBirds(birds), [birds, gl]);
+  useEffect(() => scene.current?.setRain(rain), [rain, gl]);
 
   return (
     <div className="isl" data-gl={gl}>
@@ -42,20 +45,22 @@ export function IslandTab({ long, onHouse, setOnHouse }: { long: number; onHouse
       <header className="isl-head">
         <h2>The island</h2>
         <p>{gl === "none" ? "This browser can't draw the table in 3D." : "Touch the water. Drag a piece."}</p>
-        <p className="isl-not">A stand-in for now: the real countertop isn't connected yet.</p>
+        <p className="isl-not">Your island, {ISLAND_SAID}. The real countertop isn't connected yet.</p>
       </header>
       <div className="isl-does" role="group" aria-label="The table">
         <button type="button" aria-pressed={fog} onClick={() => setFog((v) => !v)}>
-          Fog of war
+          Fog
         </button>
         <button type="button" aria-pressed={birds} onClick={() => setBirds((v) => !v)}>
           Birds
         </button>
-        <button type="button" aria-pressed={onHouse} title="Show the picture on the island in the 3D house" onClick={() => setOnHouse(!onHouse)}>
-          Show in the house
-        </button>
+        {!reduce() && (
+          <button type="button" aria-pressed={rain} onClick={() => setRain((v) => !v)}>
+            Rain
+          </button>
+        )}
         <button type="button" onClick={() => scene.current?.reset()}>
-          Reset pieces
+          Reset
         </button>
       </div>
     </div>

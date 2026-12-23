@@ -195,6 +195,14 @@ Annex followed: `web/` holds the page, Election night (`ElectionNight.tsx`) and 
 (`annex.ts`) and the election feed and model, with its test (moved unchanged apart from import paths; the Desk's council
 pulses read the pop-up store from `rooms/annex/data/annex.ts` directly, so no re-export). Every room now lives in its folder.
 
+Home (#1360) came later and is the Desk's first page, at `/` and `/home`; the Senate moved to `/senate`. `web/HomePage.tsx`
+is the day: the Tide (`tide.ts`, one WebGL sheet of points, where now is a line of light and each thing ahead a swell),
+then the panels. `web/layout.ts` decides which panels stand there: by the hour, by what he uses at that hour and what he
+puts off (counts only, halved every three weeks), by what he pinned, or exactly as he arranged them. A snoozed panel comes
+back by itself. Its items live in one private file through `/api/home`, merged item by item so two devices agree; to-dos
+stay in the Desk's own list and lists stay the Haven's (`web/lists.ts`), never copied. What it shows of other rooms (food,
+gym, plants, lights, mail) the Desk gathers for it in `apps/desk/src/home/`, since a room never imports another.
+
 Step 14 removed the one-line re-exports the moves left in `apps/world/src/desk` (the engine's old paths from step 2 and
 the rooms' from steps 5 to 13): every importer, in the Desk, the Lattice, the rooms and the tests, now imports the file
 where it lives, in `rooms/<id>/` or `@ceo/engine`. `desk/pings.ts` stays, since it hands the engine the Desk's router.
@@ -304,3 +312,11 @@ and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in an
 - An SVG that animates itself (`<animate>`, `<animateMotion>`), even as a CSS background, never stops on its own and shows in
   no animation list: the Ask Skippy orb kept every page repainting 60 times a second. Give it a still under
   `prefers-reduced-motion`. `tests/e2e/lite.spec.ts` counts the frames a page at rest draws; it should be almost none.
+
+### Safari speckles canvas textures
+
+Safari protects against fingerprinting by adding coloured noise to what a page reads back from a canvas, and a WebGL
+texture made from a canvas counts: the Haven's wood floor was sprinkled with green, pink and blue on an iPhone and clean
+in Chrome (2026-12-23). A finely grained texture there comes from a picture file (`finishReady` and `SHEETS` in
+`rooms/haven/web/finish.ts`, drawn by `scripts/haven-surfaces.mjs`); an `<img>` is never touched. Smooth fills and glows
+hardly show it.

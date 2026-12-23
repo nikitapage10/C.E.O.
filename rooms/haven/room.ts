@@ -13,7 +13,7 @@ export default defineRoom({
   id: "haven",
   ...nav,
   path: "/haven",
-  navKey: "2",
+  navKey: "3",
   accent: "--room-haven",
   submind: "hearth",
   live: true,

@@ -18,7 +18,8 @@
  *                        reads it), PUT /api/haven-photos, one meal photo into the Kitchen's library (#687, the
  *                        same way: an id and a byte count back, passkey-only reads), and PUT /api/haven-meals, the
  *                        meal planner's seed (#678: counts back, passkey-only reads), PUT /api/haven, the plants'
- *                        first dates (#1352: only where there are none, counts back), and POST /api/skippy-memory,
+ *                        first dates (#1352: only where there are none, counts back), PUT /api/home, items for the
+ *                        Desk's Home to start with (#1360, the same way), and POST /api/skippy-memory,
  *                        a core card, fact or page into Skippy's memory (#1124: the handler refuses forget, GET stays
  *                        passkey-only), and POST /api/studio-audio, Skippy's voice, music or a sound effect from
  *                        ElevenLabs for the Studio's render line (#311, api/_studio/audio.ts: a daily cap, and it
@@ -230,8 +231,10 @@ export const HAVEN_PHOTOS_PATH = "/api/haven-photos";
 export const HAVEN_MEALS_PATH = "/api/haven-meals";
 /** The Haven itself (#1352, api/_haven/plants.ts): the feed key may PUT the plants' first dates, where there are none. */
 export const HAVEN_PATH = "/api/haven";
+/** The Desk's Home (#1360, api/_home/route.ts): the feed key may PUT items to start with, only where there are none; it never reads one. */
+export const HOME_PATH = "/api/home";
 /** The paths the feed key may PUT to, with no query. */
-const FEED_PUTS: readonly string[] = [KERNEL_BRIEF_PATH, HAVEN_PATH, HAVEN_PLAN_PATH, HAVEN_PHOTOS_PATH, HAVEN_MEALS_PATH, STUDIO_DESK_PATH, STUDIO_KIT_PATH];
+const FEED_PUTS: readonly string[] = [KERNEL_BRIEF_PATH, HOME_PATH, HAVEN_PATH, HAVEN_PLAN_PATH, HAVEN_PHOTOS_PATH, HAVEN_MEALS_PATH, STUDIO_DESK_PATH, STUDIO_KIT_PATH];
 
 /**
  * Whether a request is one of the writes the feed key opens: POST /api/room-feed, /api/setup-asks or /api/skippy-memory, PUT

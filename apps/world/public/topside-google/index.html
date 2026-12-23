@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Topside on Google</title>
+    <meta name="robots" content="noindex" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,200;0,300;0,400;0,500;0,600;1,300&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;1,6..96,400&family=Noto+Sans+Runic&family=JetBrains+Mono:wght@500&family=Noto+Sans+Math&display=swap"
+    />
+    <link rel="stylesheet" href="topside.css" />
+  </head>
+  <body data-s="net">
+    <nav id="bar" aria-label="Styles"></nav>
+    <main>
+      <div id="stage"></div>
+      <div id="grade" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div id="ov">
+        <canvas id="c" aria-hidden="true"></canvas>
+        <div class="tags" id="g"></div>
+        <header id="ti">
+          <p class="e"></p>
+          <h1></h1>
+          <p class="l"></p>
+        </header>
+        <section id="cal" aria-label="Quests and calendar"></section>
+        <article id="card" aria-live="polite" hidden></article>
+        <p id="cr">City by Google. Light, nanites, Skippies and gold-wire buildings are ours. Sample quests, stand-in home.</p>
+        <button id="raw" aria-pressed="false">Show only Google's part</button>
+      </div>
+      <div id="wait">Gathering the nanites</div>
+    </main>
+    <script src="three.min.js"></script>
+    <script src="skippy.js"></script>
+    <script src="topside.js"></script>
+  </body>
+</html>

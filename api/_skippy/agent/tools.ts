@@ -470,14 +470,12 @@ const EXECUTORS: Record<string, Executor> = {
       return { ok: true, text: deskReadText(str(i.id), plans), from: { tool: "desk_read", source: sourceOf(deskSection(str(i.id).trim(), plans)) as DeskSource } };
     },
   },
+  // His own words are the yes (Nikita, 2026-12-23: "save that to your memory", said out loud where there is nothing to
+  // tap): it is kept at once, and the Cortex shows it for him to fix or forget.
   remember: {
-    prepare: async (i, host) => {
-      const fact = plainLine(str(i.fact), 300);
-      const why = memoryRefusal(`${fact}\n${str(i.topic)}`, host.skipTerms);
-      if (why) return { ok: false, text: REFUSAL_SAY[why] };
-      return { ok: true, label: "Remember it", summary: `Remember: ${fact}` };
-    },
     run: async (i, host) => {
+      const why = memoryRefusal(`${plainLine(str(i.fact), 300)}\n${str(i.topic)}`, host.skipTerms);
+      if (why) return { ok: false, text: REFUSAL_SAY[why] };
       if (!host.memory) return { ok: false, text: "My memory isn't set up on this copy." };
       const saved = await host.memory.addFact(str(i.fact), str(i.topic), "desk", host.now);
       if (!saved.ok) return { ok: false, text: saved.why === "empty" || saved.why === "full" || saved.why === "missing" ? "Nothing to keep." : REFUSAL_SAY[saved.why] };

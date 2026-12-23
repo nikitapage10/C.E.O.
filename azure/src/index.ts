@@ -11,6 +11,7 @@ import { app, type HttpMethod, type TimerFunctionOptions } from "@azure/function
 import { pickBlob, registerAzureBlob } from "../../api/_blob.js";
 import * as annex from "../../api/_annex/route.js";
 import { FIT_SCHEDULE, JOBS_SCHEDULE } from "../../api/_annex/jobs.js";
+import * as home from "../../api/_home/route.js";
 import * as daystory from "../../api/day-story.js";
 import * as deskauth from "../../api/desk-auth.js";
 import * as deskpings from "../../api/desk-pings.js";
@@ -59,6 +60,7 @@ import * as senaterecord from "../../api/senate-record.js";
 import * as sitelogin from "../../api/_site/login.js";
 import * as sitepassword from "../../api/_site/control.js";
 import * as skippy from "../../api/skippy.js";
+import * as topsidegoogle from "../../api/_topside/google.js";
 import { DISTILL_SCHEDULE, UPKEEP_SCHEDULE, runDistill, runUpkeep } from "../../api/_skippy/agent/distill.js";
 import * as todaytodos from "../../api/_today/route.js";
 import * as skippyvoice from "../../api/skippy-voice.js";
@@ -109,6 +111,9 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   ["annex-elections", annex],
   // The Job search (#1000, api/_annex/jobs.ts): a Desk session only; Google Jobs through SerpApi.
   ["annex-jobs", annex],
+  // The Desk's Home (#1360, api/_home/route.ts): habits, goals, trips and the page's own arrangement in one private file,
+  // a passkey session only; the feed key may PUT items to start with, only where there are none.
+  ["home", home.homeRoute],
   // Hey Skippy from the iPhone (#627, docs/HEY-SKIPPY.md): POST with a phone key (hashed in the private store, paced
   // 30 an hour), and GET a signed, single-use link to the spoken answer. The Desk's Phones panel and Kitchen list read
   // and write through /api/haven (passkey session; ?view=status is counts only); /api/hey-skippy is the greeting clips.
@@ -141,6 +146,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The weather outside the Haven's windows (api/_haven/sky.ts): the nearest weather station's latest reading, keyless,
   // passkey session only (it is the home's town's weather).
   ["haven/sky", havensky.skyRoute],
+  // The Topside test page's Google map (api/_topside/google.ts): the free demo key, a passkey session only, counted.
+  ["topside-google", topsidegoogle.topsideRoute],
   // The Haven's lights (#931): SwitchBot and Govee's cloud APIs, read and switched with their keys from this Key Vault.
   // A passkey session only, for the list and every switch.
   ["haven/lights", havenlights.lightsRoute, { settleMs: 2_500 }],

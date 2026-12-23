@@ -79,7 +79,7 @@ function TopBar() {
       </nav>
       <div className="topbar__right">
         <ViewSwitch />
-        <a className="topbar__desk" href="/" onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey) return; e.preventDefault(); navigate("today"); }} title="Back to the Desk">
+        <a className="topbar__desk" href="/" onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey) return; e.preventDefault(); navigate("home"); }} title="Back to the Desk">
           Desk
         </a>
         <DayClock />

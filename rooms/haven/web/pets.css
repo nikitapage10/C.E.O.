@@ -1,0 +1,364 @@
+/*
+ * The Pets page: four flat paints and one dark ink of each. The canvas is the page; the open machine's words stand on
+ * its own paint, with no box round them.
+ */
+[data-room="haven"] .hv-sheet.is-pets {
+  background: #e9b75c;
+}
+
+.pt {
+  --ink: #17130f;
+  --paint: #f2ab26;
+  --print: #8a3a00;
+  --hv-disp: "Big Shoulders Display Variable", "Big Shoulders Display", Impact, sans-serif;
+  --hv-mute: color-mix(in srgb, var(--ink) 78%, var(--paint));
+  --hv-soft: var(--ink);
+  --hv-text: var(--ink);
+  --hv-ink: var(--ink);
+  --hv-line: rgb(23 19 15 / 0.24);
+  --hv-warn: #8f0f1c;
+  --hv-gold: var(--print);
+  --hv-ok: var(--print);
+  --hv-faint: var(--ink);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font: 450 16px/1.45 "Geist Variable", "Geist", system-ui, sans-serif;
+}
+.pt :is(p, h3) {
+  margin: 0;
+}
+.pt-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.pt[data-gl="on"] .pt-gl {
+  opacity: 1;
+}
+.pt-head {
+  position: absolute;
+  inset: 0 auto auto 0;
+  padding: 22px 28px 0;
+  pointer-events: none;
+}
+.pt-say {
+  max-width: calc(25vw - 44px);
+  font-size: 19px;
+  font-weight: 560;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+/* All four: a column of the page is a way in. */
+.pt-cols {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  pointer-events: none;
+}
+.pt-cols button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px 26px;
+  border: 0;
+  background: none;
+  color: var(--p);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pt[data-gl="none"] .pt-cols button {
+  background: var(--c);
+}
+.pt-cols em {
+  margin-bottom: auto;
+  padding-top: 110px;
+  font: 800 clamp(64px, 9vw, 150px) / 0.9 var(--hv-disp);
+}
+.pt-cols span {
+  font-size: 20px;
+  font-weight: 640;
+}
+.pt-cols small {
+  font-size: 15px;
+  font-weight: 560;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.pt-cols button:is(:hover, :focus-visible) small {
+  text-decoration-thickness: 3px;
+}
+.pt-cols button:focus-visible {
+  outline: 3px solid var(--p);
+  outline-offset: -8px;
+}
+
+/* One, opened. */
+.pt:not([data-at="all"]) .pt-say {
+  max-width: 24em;
+}
+.pt-panel {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(430px, 42%);
+  overflow-y: auto;
+  padding: 22px 34px 108px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--print) transparent;
+}
+.pt-pick {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.pt-pick button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 6px;
+  border: 2px solid var(--p);
+  border-radius: 4px;
+  background: var(--c);
+  color: var(--p);
+  font: 800 21px/1 var(--hv-disp);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pt-pick button[aria-pressed="true"] {
+  background: var(--p);
+  color: var(--c);
+}
+.pt-pick button[data-warn]::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--paint);
+  border-radius: 50%;
+  background: #a3121f;
+}
+.pt-pick .pt-all {
+  flex: none;
+  padding: 4px 12px 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 15px/1.2 "Geist Variable", "Geist", system-ui, sans-serif;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.pt button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.pt-one {
+  margin-top: 26px;
+  animation: pt-in 0.5s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes pt-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.pt h3 {
+  color: var(--print);
+  font: 800 52px/0.95 var(--hv-disp);
+  text-wrap: balance;
+}
+.pt-big {
+  font: 800 96px/1 var(--hv-disp);
+}
+.pt-state {
+  margin-top: 10px !important;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.pt-state::first-letter {
+  text-transform: uppercase;
+}
+.pt-note {
+  margin-top: 4px !important;
+}
+.pt-note.is-warn {
+  color: var(--hv-warn);
+  font-weight: 640;
+}
+.pt-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 4px;
+}
+.pt-btn {
+  min-height: 50px;
+  padding: 0 22px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--ink);
+  color: #fff;
+  font: 640 16px/1 "Geist Variable", "Geist", system-ui, sans-serif;
+  cursor: pointer;
+}
+.pt-btn.is-line {
+  background: none;
+  color: var(--ink);
+}
+.pt-btn:disabled {
+  border-color: rgb(23 19 15 / 0.4);
+  background: none;
+  color: rgb(23 19 15 / 0.66);
+  cursor: default;
+}
+.pt-level {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 16px !important;
+}
+.pt-level b {
+  font: 800 30px/1 var(--hv-disp);
+}
+.pt-level > i {
+  grid-column: 1 / -1;
+  height: 10px;
+  background: rgb(23 19 15 / 0.2);
+}
+.pt-level > i > i {
+  display: block;
+  height: 100%;
+  background: var(--print);
+  transition: width 0.8s ease;
+}
+.pt-level.is-warn b {
+  color: var(--hv-warn);
+}
+.pt-level.is-warn > i > i {
+  background: var(--hv-warn);
+}
+/* The Petlibro day, in this page's ink. */
+[data-room="haven"] .pt .pd-stat b {
+  color: var(--print);
+  font-weight: 800;
+  font-size: 34px;
+}
+[data-room="haven"] .pt :is(.pd-stat span, .pd-stat small, .pd-due li span, .pd-due li b, .pd-k, .pd-next, .pd-meal, .pd-meal em, .pd-none, .pd-heads, .pd-diag) {
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-room="haven"] .pt :is(.pd-k, .pd-due li.is-over b) {
+  font-weight: 660;
+}
+[data-room="haven"] .pt .pd-k {
+  margin-top: 22px;
+  color: var(--ink);
+}
+[data-room="haven"] .pt .pd-sw {
+  border-radius: 3px;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-room="haven"] .pt .pd-bowl {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: var(--print);
+  color: var(--paint);
+  font: 800 18px/1 var(--hv-disp);
+}
+[data-room="haven"] .pt :is(.pd-tbowl, .pd-meal).is-now .pd-bowl {
+  color: var(--paint);
+}
+/* The tray's bowls, one to a line. */
+[data-room="haven"] .pt .pd-tray {
+  display: block;
+}
+[data-room="haven"] .pt .pd-tbowl {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--hv-line);
+  border-radius: 0;
+}
+[data-room="haven"] .pt .pd-tbowl > :is(b, span, em) {
+  font-size: 15px;
+}
+[data-room="haven"] .pt .pd-tbowl b {
+  font-weight: 640;
+}
+[data-room="haven"] .pt .pd-tbowl em {
+  display: none;
+}
+[data-room="haven"] .pt .pd-tbowl .pd-label {
+  grid-column: 2 / -1;
+}
+
+@media (max-width: 760px) {
+  .pt-head {
+    padding: calc(10px + env(safe-area-inset-top) * 0) 18px 0;
+  }
+  .pt-say {
+    font-size: 16px;
+    max-width: none !important;
+  }
+  /* The picture ends where the words begin: nothing is drawn behind them. */
+  .pt-gl {
+    height: 49%;
+  }
+  .pt-panel {
+    inset: 49% 0 0;
+    width: auto;
+    padding: 0 18px 84px;
+    background: var(--paint);
+  }
+  .pt-pick {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 0 10px;
+    background: var(--paint);
+  }
+  .pt-one {
+    margin-top: 8px;
+  }
+  .pt h3 {
+    font-size: 40px;
+  }
+  .pt-state {
+    margin-top: 4px !important;
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt-gl,
+  .pt-level > i > i {
+    transition: none;
+  }
+  .pt-one {
+    animation: none;
+  }
+}

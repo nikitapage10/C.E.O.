@@ -77,7 +77,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
   lamp-lit niches trimmed in brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
-  at his real speed: never slid, never turned on the spot. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
+  at his real speed: never slid, never turned on the spot. His gaits are worked out on his own
+  skeleton (`myshkaPose.ts`): never go back to a walk baked from another cat's rig, which folded his legs back under him (Nikita, twice). The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
   pet machines are drawn black, a guess he can change. A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".
@@ -94,10 +95,16 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   never stored, and so is the island's: `islandSize.ts` holds its size once,
   for the house and the page. The Tide's picture, black and silver and drawn in code, is only on the page. `/haven/island` is a stand-in to touch and says so:
   it stays marked that way until the real countertop sends something. The page moves nothing at home.
+  Moving a piece shows its path and the distance as a game counts it (an inch is 5 ft, `islandView.ts`). If the table ever looks
+  too thin, check the camera first: `setViewOffset` was given 1 by 1 and squashed it on a phone (2026-12-23).
 - **One scale, off the real floor plan** (Nikita, 2026-12-23): an inch is `RISE` (1.76) plan units everywhere, walls,
   furniture and island alike; nothing gets a scale of its own. The stored plan is marked `measured`, so `furnish.ts` keeps its
   rooms, doors, windows, balconies, fridge, range and sink exactly where they are; its older fixes (straightened,
   grown or moved rooms) are only for a plan drawn by eye. The plan and its measurements stay in the private store.
+- **The living-room TV is a 65 in LG C5, with a HomePod each side of it on the media stand** (Nikita, 2026-12-23). Their
+  sizes are the makers' (`TV`, `HOMEPOD` in `style.ts`), never worked out from the wall. Heights in a model are stretched
+  by `RISE`, so a picture's height taken from its width comes out 1.76 times too tall: that was the old, square TV. We
+  assume the TV is on its own stand and the HomePods are full-size, in Midnight, until he says otherwise.
 - **A balcony door matches the windows** (Nikita, 2026-12-23): about as wide as the window beside it, in the same black
   frame, with a window of its own over the door, level with the other windows' top lights. One leaf, never a pair.
 - **Look at a new model up close before calling it done**: the kitchen run carries on past its own room, so its cabinet

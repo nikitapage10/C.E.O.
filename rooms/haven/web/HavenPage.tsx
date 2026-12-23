@@ -26,6 +26,8 @@ import { Pictures, type AddPicture } from "./HousePicture.tsx";
 import { ViewBar } from "./ViewBar.tsx";
 import { moodOf, useClimateQueue } from "./climateQueue.ts";
 import type { House } from "./house.ts";
+// The page is built on the flow kit's classes (fl-page, fl-stage, fl-eyb), so it loads them itself.
+import "@ceo/engine/sigils/flow.css";
 import "@fontsource/cormorant-garamond/500.css";
 import "@fontsource/cormorant-garamond/500-italic.css";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
@@ -35,6 +37,8 @@ import { navigateTo, routeOf, usePathname } from "../../../apps/world/src/route.
 import { SECTIONS } from "../sections.ts";
 import { SheetSigils } from "./SheetSigils.tsx";
 import { BAR_H, RoomBar } from "./RoomBar.tsx";
+// The page's frame (its margins, the small heading): asked for here, so it is there whichever page he opens first.
+import "@ceo/desk/flow/index.ts";
 import "./haven.css";
 import "./controls.css";
 import "./sheetdeck.css";

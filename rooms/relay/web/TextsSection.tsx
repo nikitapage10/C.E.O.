@@ -5,6 +5,7 @@ import { Private } from "@ceo/engine/web/Private.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { REASON_WORDS, RESENDABLE } from "../../../api/_relay/texts.ts";
 import { startTexts, STALE_MS, textsLine, useTexts, type TextItem, type TextRequestView } from "../data/texts.ts";
+import "@ceo/desk/flow/index.ts";
 import "./texts.css";
 
 /**

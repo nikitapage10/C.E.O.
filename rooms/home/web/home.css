@@ -4514,6 +4514,16 @@
   opacity: 0.9;
 }
 
+/* A long to-do grows its row: it never prints over the next one */
+.hm .hm-td .tk:not(.lead) {
+  flex: 1 0 auto;
+  min-height: 50px;
+  height: auto;
+}
+.hm .tk > span {
+  overflow-wrap: anywhere;
+}
+
 /* ── A panel on Home ── */
 
 .hm .pn {

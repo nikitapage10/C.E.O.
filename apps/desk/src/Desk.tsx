@@ -10,7 +10,8 @@ import { useHide } from "@ceo/engine/web/hide.ts";
 import { DeskNav, KEY_ORDER } from "./DeskNav.tsx";
 import { PhoneNav } from "./PhoneNav.tsx";
 import { QuickSheet } from "./quick/QuickSheet.tsx";
-import { useIsPhone } from "@ceo/engine/web/phone.ts";
+import { PHONE_QUERY, useIsPhone } from "@ceo/engine/web/phone.ts";
+import { PINNED } from "./phoneShelf.ts";
 import { DeskSky } from "./DeskSky.tsx";
 import { startDeskTiming } from "./deskBeacon.ts";
 import { useDeskData } from "./deskData.ts";
@@ -69,6 +70,15 @@ const idle = (run: () => void, timeout: number) => {
  * load is unchanged). Failures are ignored: opening the page retries.
  */
 function prefetchTabs() {
+  // A phone fetches only what its bar opens, one after another; any other room starts at the touch on its button (`warmPage`).
+  if (window.matchMedia(PHONE_QUERY).matches) {
+    const next = [...PINNED.map((id) => PAGE_LOADERS[id]), loaders.skippy].filter((load) => !!load);
+    const step = () => {
+      const load = next.shift();
+      if (load) idle(() => void load().catch(() => {}).then(step), 5000);
+    };
+    return step();
+  }
   idle(() => {
     Object.values(loaders).forEach((load) => void load().catch(() => {}));
     // The light version draws few of them and is short of time: each loads when its page opens.

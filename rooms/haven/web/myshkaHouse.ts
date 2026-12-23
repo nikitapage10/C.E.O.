@@ -51,14 +51,11 @@ export async function loadHouseCat(): Promise<HouseCat> {
       rig.update(p.mode, t, dt, p.speed / unit / scale);
     },
     look(up, paw, onto = 0) {
-      const B = MYSHKA_BONES;
-      if (up < 0 || onto) {
-        // The shoulders tip and the forelegs stay under him; the neck reaches down and the head levels off over the food.
-        const u = Math.min(0, up), turn = 0.34 * onto;
-        rig.extra = new Map([[B.hips, [-turn, 0, 0]], [B.hindL[0], [turn, 0, 0]], [B.hindR[0], [turn, 0, 0]], [B.shoulders, [-0.3 * u, 0, 0]], [B.foreL[0], [0.3 * u + turn, 0, 0]], [B.foreR[0], [0.3 * u + turn, 0, 0]], [B.neck1, [-0.75 * u, 0, 0]], [B.neck2, [-0.45 * u, 0, 0]], [B.head, [0.1 * u, 0, 0]]]);
-        return;
-      }
-      rig.extra = up || paw ? new Map([[B.neck1, [-0.34 * up, 0, 0]], [B.head, [-0.5 * up, 0, 0]], [B.foreR[0], [-2.2 * paw, 0, 0]], [B.foreR[2], [-0.3 * paw, 0, 0]]]) : null;
+      const B = MYSHKA_BONES, down = Math.min(0, up), high = Math.max(0, up);
+      rig.step = 0.46 * onto;
+      rig.free = paw;
+      // His paws stay where they are (the rig bends the legs to them): down, the shoulders tip and the neck reaches.
+      rig.extra = up || paw || onto ? new Map([[B.hips, [-0.3 * onto, 0, 0]], [B.shoulders, [-0.3 * down, 0, 0]], [B.neck1, [-0.75 * down - 0.34 * high, 0, 0]], [B.neck2, [-0.45 * down, 0, 0]], [B.head, [0.1 * down - 0.5 * high, 0, 0]], [B.foreR[0], [-2.2 * paw, 0, 0]], [B.foreR[2], [-0.3 * paw, 0, 0]]]) : null;
     },
     dispose() {
       rig.dispose();

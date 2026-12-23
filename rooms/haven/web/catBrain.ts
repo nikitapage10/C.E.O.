@@ -1,6 +1,6 @@
 import type { PetMode } from "../../../apps/world/src/pets/types.ts";
 import { centreOf, roomAt, type HavenPlan, type Seg } from "./data.ts";
-import { KIND_STYLE } from "./style.ts";
+import { KIND_STYLE, ON_TOP } from "./style.ts";
 
 /*
  * Myshka in the Haven's house (#729): where he goes and what he does there, without three.js (house.ts draws him,
@@ -39,7 +39,7 @@ export function footprints(plan: HavenPlan): Box[] {
   const out: Box[] = [];
   for (const it of plan.items) {
     const st = KIND_STYLE[it.k];
-    if (st.height <= 2 || st.lift >= 20 || it.k === "petbed") continue;
+    if (st.height <= 2 || st.lift >= 20 || it.k === "petbed" || ON_TOP.has(it.k)) continue;
     out.push(it.round ? [it.x - it.w / 2, it.y - it.w / 2, it.x + it.w / 2, it.y + it.w / 2] : [it.x, it.y, it.x + it.w, it.y + it.h]);
   }
   for (const d of plan.devices) {

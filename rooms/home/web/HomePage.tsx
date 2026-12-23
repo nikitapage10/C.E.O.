@@ -7,11 +7,12 @@ import { noteUse, pin, saveLayout, saveLearned, snooze, useHome, wake, type Home
 import { pickUp } from "./drag.ts";
 import { Icon } from "./icons.tsx";
 import { fillRows, isOnHome, isPanel, pageOf, PANELS, WIDTHS, type Arranged, type Placed, type SnoozeFor } from "./layout.ts";
-import { useLists } from "./lists.ts";
+import { openOf, useLists } from "./lists.ts";
 import { ListsPanel } from "./ListsPanel.tsx";
 import { BalancePanel, DayPanel, EnergyPanel, GoalsPanel, HabitStrip, MonthPanel, MoodPanel, NeedPanel, PapersPanel, Pinned, StartRow, TodoPanel, TripPanel, useNeeds, waterHabit, WaterPanel, WeekPanel } from "./panels.tsx";
 import { Chp, PanelExtra } from "./parts.tsx";
 import { useHomeItems } from "./homeStore.ts";
+import { PhoneHome } from "./phone.tsx";
 import { Tide } from "./Tide.tsx";
 import { clockAp, dayKey, dayWord, hourOf } from "./time.ts";
 import { pick, say, useUi } from "./ui.ts";
@@ -118,16 +119,19 @@ export function HomePage() {
   useAroundSync();
   const signedIn = useDeskAuth((s) => s.auth.status) === "in";
   const { gym, plants, lights } = useAround();
-  const lists = useLists((s) => !!s.lists?.length);
+  const phone = useIsPhone();
+  const lists = useLists((s) => (phone ? !!s.lists?.some((l) => l.id !== "groceries" && openOf(l).length) : !!s.lists?.length));
   const needs = useNeeds().length;
   const edit = useUi((s) => s.edit), adding = useUi((s) => s.adding);
-  const phone = useIsPhone(), loaded = useHomeItems((s) => s.status === "live" || s.status === "local");
+  const loaded = useHomeItems((s) => s.status === "live" || s.status === "local");
   const [more, setMore] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
 
   // The gym panel is for days with nothing of that kind on the calendar already.
   const trained = h.cal.day(h.today).some((e) => e.c === "body");
   const has = (k: string): boolean => {
+    // A phone has these on its line of light, or in its quick row; only while he arranges the page are they panels.
+    if (phone && !edit && (k === "todo" || k === "day" || k === "need")) return false;
     switch (k) {
       case "need": return needs > 0;
       case "list": return lists;
@@ -153,7 +157,7 @@ export function HomePage() {
   const there = [...Object.keys(PANELS), ...h.arranged.pins, ...(h.arranged.lay ?? []).map((p) => p.k)].filter(has).join();
   // What it learned while he is here waits for the next hour or visit: nothing moves under his hand.
   const asleep = Object.entries(h.learned).filter(([, x]) => (x.z ?? 0) > h.now).map((x) => x[0]).join();
-  const key = [h.part, there, asleep, JSON.stringify(h.arranged), phone].join("|");
+  const key = [h.part, there, asleep, JSON.stringify(h.arranged), phone, phone && edit].join("|");
   const page = useMemo(() => pageOf(h.arranged, h.learned, h.part, h.now, has, phone ? 4 : undefined), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useGlide(grid, page.shown.map((p) => p.k + p.w).join() + more);
 
@@ -170,22 +174,20 @@ export function HomePage() {
   };
   return (
     <div className="pg" ref={grid} data-edit={edit || undefined}>
-      <Tide>
-        {!edit && phone && (
-          <button type="button" className="edh add1" aria-label="Quick add" title="Quick add" onClick={() => pick({ quick: true })}>
-            <Icon n="plus" />
-          </button>
-        )}
-        {!edit && (
-          <button type="button" className="edh" aria-label="Edit Home" title="Edit Home" onClick={() => pick({ edit: true })}>
-            <Icon n="tune" />
-          </button>
-        )}
-      </Tide>
-      {phone && !edit && (
-        <div className="s12">
-          <QuickRow />
-        </div>
+      {!phone ? (
+        <Tide>
+          {!edit && (
+            <button type="button" className="edh" aria-label="Edit Home" title="Edit Home" onClick={() => pick({ edit: true })}>
+              <Icon n="tune" />
+            </button>
+          )}
+        </Tide>
+      ) : (
+        !edit && (
+          <PhoneHome>
+            <QuickRow />
+          </PhoneHome>
+        )
       )}
       {edit && (
         <div className="edb s12 hm-gl">
@@ -228,7 +230,7 @@ export function HomePage() {
         </div>
       )}
       {page.shown.map(panel)}
-      {loaded && !edit && !h.goals.length && !h.habits.length && <StartRow />}
+      {loaded && !edit && (!phone || more) && !h.goals.length && !h.habits.length && <StartRow />}
       {(page.more.length > 0 || page.asleep.length > 0) && (
         <div className="mrw s12">
           {page.more.length > 0 && (

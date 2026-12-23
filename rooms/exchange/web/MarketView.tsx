@@ -183,12 +183,13 @@ export function MarketView({ markets, sel, onSel, also, onClose }: { markets: re
 }
 
 /** Pin a market by its Polymarket link, behind the passkey; and what to do while nothing is pinned. */
-export function PinForm({ empty }: { empty: boolean }) {
+export function PinForm({ empty, ideas = [], onOpen }: { empty: boolean; ideas?: readonly PmMarket[]; onOpen?: (id: string) => void }) {
   const board = usePolymarket((s) => s.board);
   const busy = usePolymarket((s) => s.busy);
   const error = usePolymarket((s) => s.error);
   const pin = usePolymarket((s) => s.pin);
   const [ref, setRef] = useState("");
+  const called = labels(ideas);
   const id = useId();
   return (
     <>
@@ -221,6 +222,29 @@ export function PinForm({ empty }: { empty: boolean }) {
         <p className="xc-err" role="status">
           {PIN_ERROR[error]}
         </p>
+      )}
+      {ideas.length > 0 && (
+        <section aria-label="Worth pinning">
+          <h2 className="xc-h3">Worth pinning</h2>
+          <p className="xc-note xc-tight">In the hall now: what moved most since yesterday.</p>
+          <ul className="xc-ideas">
+            {ideas.map((m) => (
+              <li key={m.id}>
+                <button type="button" className="xc-idea" onClick={() => onOpen?.(m.id)} title={m.question}>
+                  <span>{called.get(m.id)!.name}</span>
+                  <small>
+                    {pct(m.prob)} <Move c={m.change24h} />
+                  </small>
+                </button>
+                {board?.canPin && (
+                  <button type="button" className="xc-btn" disabled={busy !== null} aria-label={`Pin ${m.question}`} onClick={() => void pin(m.id)}>
+                    {busy === m.id ? "Pinning" : "Pin"}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

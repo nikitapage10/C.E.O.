@@ -10,7 +10,7 @@ import "./listen.css";
 /** The submind of a room, the Haven's Steward included (it is a Desk submind, not one of the simulator's). */
 const voiceOf = (room: string) => DESK_SUBMINDS.find((m) => m.room === room) ?? submindOf(room as Parameters<typeof submindOf>[0]);
 
-const STATE: Record<ListenPhase, string> = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Tap to cut in" };
+const STATE: Record<ListenPhase, string> = { idle: "Tap to talk", listening: "Listening", thinking: "Thinking", speaking: "Talk to cut in" };
 
 /** The voice switch's speaker, its waves gone when it is off. */
 const Speaker = ({ on }: { on: boolean }) => (
@@ -60,11 +60,11 @@ export function Listen() {
   const action = s.phase === "listening" ? (s.heard ? "Send" : "Stop listening") : s.phase === "thinking" ? "Cancel" : STATE[s.phase];
 
   return (
-    <main className="ls" data-phase={s.phase} data-talking={lines || undefined} style={lead ? ({ "--ls": lead.colour } as CSSProperties) : undefined}>
+    <main className="ls" data-phase={s.phase} data-talking={lines || undefined} data-card={last?.show ? true : undefined} style={lead ? ({ "--ls": lead.colour } as CSSProperties) : undefined}>
       <Figure phase={s.phase} room={last?.voice ?? null} colour={lead?.colour ?? null} />
 
       <header className="ls__top">
-        <h1>{lead ? lead.name : "Skippy"}</h1>
+        <h1>{lead ? `Skippy, ${lead.name.replace(/^The /, "the ")}` : "Skippy the Magnificent"}</h1>
         <a href="/">Open the Desk</a>
       </header>
 
@@ -74,6 +74,23 @@ export function Listen() {
             <p key={l.id} className={`ls__line ls__line--${l.who}`} data-last={l === last || undefined} style={l.voice ? ({ "--ls": voiceOf(l.voice).colour } as CSSProperties) : undefined}>
               {l.voice && <span className="ls__who">{voiceOf(l.voice).name}</span>}
               <Private>{l.text}</Private>
+              {l.show && (
+                <span className={`ls__card ls__card--${l.show.kind}`}>
+                  {l.show.title && <span className="ls__cardtitle">{l.show.title}</span>}
+                  {l.show.rows.map((r, i) => (
+                    <span key={i} className="ls__row">
+                      <span className="ls__rowlabel">
+                        <Private>{r.label}</Private>
+                      </span>
+                      {r.value && (
+                        <span className="ls__rowvalue">
+                          <Private>{r.value}</Private>
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </span>
+              )}
             </p>
           ))}
           {s.heard && (

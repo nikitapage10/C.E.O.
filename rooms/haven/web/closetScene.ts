@@ -1,13 +1,15 @@
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Category } from "./closet.ts";
-import { fitOf, measure, railPlace, sizeOf, spring, type Measured, type Spring } from "./closetMotion.ts";
+import { garment, softShadow } from "./closetMesh.ts";
+import { bleed, clothAt, fitOf, measure, railPlace, sizeOf, spring, type Measured, type Spring } from "./closetMotion.ts";
 
 /**
- * The closet's stage (#1348): one brass rail in one lit alcove, and every piece a real thing hanging from it. A piece is
- * its cutout, blown up from its own outline into a front and a back sheet, so it has a body when it turns; it hangs from
- * a hook that swings with the rail's own acceleration, and its hem trails the swing. The same meshes play every view:
- * they ride the rail, step off it into an outfit, fold themselves into a suitcase, or are only drawn in thread (a gap).
+ * The closet's stage (#1348): one slim rail in a white room, and every piece a real thing hanging from it. A piece is
+ * its cutout given a closed, rounded body traced from its own outline (closetMesh.ts), so it holds up as it turns; it
+ * hangs from a hook that swings with the rail's own acceleration, and its hem trails the swing. The same meshes play every view:
+ * they ride the rail, step off it into an outfit, fold themselves into a suitcase, or show pale as tissue (a gap).
  * Nothing cuts: each view only gives every piece a new place to be, and springs take it there.
  *
  * Plain three.js, no React. The page (ClosetTab.tsx) owns the words and the controls and tells this what to show.
@@ -17,7 +19,7 @@ export interface ScenePiece {
   id: string;
   src: string;
   category: Category;
-  /** Drawn in thread only: something the closet doesn't have. */
+  /** Shown pale, in outline: something the closet doesn't have. */
   ghost?: boolean;
 }
 
@@ -29,6 +31,8 @@ export interface Hooks {
   onFocus: (id: string, index: number) => void;
   /** The facing piece was tapped on the rail, or a piece in an outfit or the case was. */
   onTap: (id: string) => void;
+  /** A piece of the outfit pushed aside: 1 for the next one, -1 for the one before. */
+  onSwipe: (id: string, dir: number) => void;
   /** Every frame: how fast the rail runs (pieces a second) and where it is (0 to 1), for the words that move with it. */
   onRun: (speed: number, at: number) => void;
   onReady: () => void;
@@ -45,17 +49,17 @@ const RAIL_Y = 0.62;
 const WALL_Z = -0.62;
 const FOV = 26;
 
-const SHEET_VERT = /* glsl */ `
-uniform vec2 uSize; uniform vec4 uBox; uniform sampler2D uBody; uniform float uSide, uPuff, uTime, uFold, uLife;
+const CLOTH_VERT = /* glsl */ `
+attribute float aSide, aDeep;
+uniform vec2 uSize; uniform vec4 uBox; uniform float uTime, uFold, uLife;
 uniform vec2 uTrail;
-varying vec2 vUv, vMap; varying vec3 vWorld; varying float vFar;
+varying vec2 vUv, vMap; varying vec3 vWorld, vNorm; varying float vSide, vDeep;
 void main() {
   vUv = uv;
   vMap = mix(uBox.xy, uBox.zw, uv);
-  vec3 p = vec3(position.x * uSize.x, (position.y - 0.5) * uSize.y, 0.0);
-  float body = texture2D(uBody, uv).r;
-  // The two sheets meet before the outline, or the white room shows through the seam.
-  p.z = uSide * uPuff * max(0.0, body - 0.22) / 0.78;
+  vSide = aSide;
+  vDeep = aDeep;
+  vec3 p = position;
   float t = clamp(1.0 - uv.y, 0.0, 1.0);
   float hang = t * t * (1.0 - uFold);
   // The hem trails the swing, and never hangs dead still.
@@ -63,90 +67,61 @@ void main() {
   p.z += uTrail.y * hang + sin(uTime * 1.35 + p.x * 9.0 + t * 5.0) * 0.007 * hang * uLife;
   // Folding: the sleeves go behind first, then the lower half comes up behind them.
   if (uFold > 0.001) {
+    p.z *= 1.0 - 0.55 * uFold;
     float a = smoothstep(0.0, 0.55, uFold) * 3.05;
     float e = uSize.x * 0.29;
     float d = abs(p.x) - e;
-    if (d > 0.0) { p.x = sign(p.x) * (e + d * cos(a)); p.z -= d * sin(a) + 0.006; }
+    if (d > 0.0) { p.x = sign(p.x) * (e + d * cos(a)); p.z -= d * sin(a) + 0.03 * uFold; }
     float b = smoothstep(0.35, 1.0, uFold) * 3.08;
     float mid = -uSize.y * 0.5;
     float y = mid - p.y;
-    if (y > 0.0) { p.y = mid - y * cos(b); p.z = p.z * cos(b) - y * sin(b) - 0.012 * smoothstep(0.6, 1.0, uFold); }
+    if (y > 0.0) { p.y = mid - y * cos(b); p.z = p.z * cos(b) - y * sin(b) - 0.05 * smoothstep(0.6, 1.0, uFold); }
   }
+  vNorm = normalize(mat3(modelMatrix) * normal);
   vec4 w = modelMatrix * vec4(p, 1.0);
   vWorld = w.xyz;
-  vec4 v = viewMatrix * w;
-  vFar = -v.z;
-  gl_Position = projectionMatrix * v;
+  gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-const SHEET_FRAG = /* glsl */ `
-uniform sampler2D uMap, uBody; uniform vec2 uSize; uniform float uSide, uPuff, uShow, uDim, uGhost, uTime, uLoaded, uSheen;
-uniform vec3 uInk; uniform mat3 uTurn; uniform float uFold;
-varying vec2 vUv, vMap; varying vec3 vWorld; varying float vFar;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+const CLOTH_FRAG = /* glsl */ `
+uniform sampler2D uMap; uniform float uShow, uDim, uGhost, uSheen, uFold;
+varying vec2 vUv, vMap; varying vec3 vWorld, vNorm; varying float vSide, vDeep;
 void main() {
+  // It comes in softly from the hook down.
+  float cover = smoothstep(0.0, 1.0, uShow * 1.75 - (1.0 - vUv.y) * 0.7);
+  if (cover < 0.01) discard;
+
   vec4 tex = texture2D(uMap, vMap);
-  float a = tex.a * uLoaded;
-  vec3 col = tex.rgb / max(tex.a, 0.02);
-  float aa = max(fwidth(a), 0.02);
-  // The back sheet runs a hair wider, so no light shows between the two.
-  float cover = clamp((a - (uSide < 0.0 ? 0.3 : 0.5)) / aa + 0.5, 0.0, 1.0);
-
-  // Woven on: threads run down from the hook, each one a little ahead or behind.
-  float warp = hash(vec2(floor(vUv.x * 150.0), 3.0));
-  float weft = hash(vec2(7.0, floor(vUv.y * 170.0)));
-  float grain = hash(floor(vUv * vec2(150.0, 170.0)));
-  float line = (1.0 - vUv.y) * 0.66 + warp * 0.2 + weft * 0.06 + grain * 0.08;
-  float edge = uShow * 1.12 - line;
-  if (edge < 0.0) discard;
-
-  float e = 0.012;
-  float hx = texture2D(uBody, vUv + vec2(e, 0.0)).r - texture2D(uBody, vUv - vec2(e, 0.0)).r;
-  float hy = texture2D(uBody, vUv + vec2(0.0, e)).r - texture2D(uBody, vUv - vec2(0.0, e)).r;
-  vec3 n = normalize(vec3(-hx * uPuff / (2.0 * e * uSize.x), -hy * uPuff / (2.0 * e * uSize.y), 1.0));
-  // The cloth's own relief, read off its picture.
-  float l0 = dot(col, vec3(0.33));
-  n.xy -= clamp(vec2(dFdx(l0), dFdy(l0)) * 0.8, -0.25, 0.25);
-  // Folded, the back of the cloth is what faces the room.
-  n.z *= uSide < 0.0 ? mix(-1.0, 1.0, step(0.5, uFold)) : 1.0;
-  n = normalize(uTurn * n);
+  vec3 col = pow(tex.rgb / max(tex.a, 0.02), vec3(2.2));
+  vec3 n = normalize(vNorm);
+  vec3 L = normalize(vec3(-0.45, 0.75, 0.85));
+  vec3 V = normalize(cameraPosition - vWorld);
+  float lit = max(dot(n, L), 0.0);
+  // The picture already holds its own light; this only rounds it off as it turns.
+  float round = 0.6 + 0.52 * lit + 0.1 * max(dot(n, normalize(vec3(0.8, 0.1, 0.6))), 0.0);
 
   if (uGhost > 0.5) {
-    float body = texture2D(uBody, vUv).r;
-    float rings = abs(fract(body * 5.0 - uTime * 0.12) - 0.5) * 2.0;
-    float thin = 1.0 - smoothstep(0.0, fwidth(body * 5.0) * 1.6 + 0.02, 1.0 - rings);
-    float hem = 1.0 - smoothstep(0.0, 0.16, body);
-    float g = max(thin * 0.75, hem) * cover;
-    if (uSide < 0.0) g *= 0.3;
-    if (g < 0.1) discard;
-    gl_FragColor = vec4(uInk, g);
+    // Not here yet: the shape of it, pale as tissue, with a line drawn round.
+    float grey = dot(col, vec3(0.3, 0.59, 0.11));
+    float line = 1.0 - smoothstep(0.05, 0.05 + fwidth(vDeep) * 1.5, vDeep);
+    vec3 g = mix(vec3(0.8 + 0.12 * lit + 0.08 * grey), vec3(0.2), line * 0.75);
+    gl_FragColor = vec4(g, cover);
     #include <colorspace_fragment>
     return;
   }
 
-  col = pow(col, vec3(2.2));
-  vec3 L = normalize(vec3(-0.45, 0.75, 0.85));
-  vec3 V = normalize(cameraPosition - vWorld);
-  float lit = max(dot(n, L), 0.0);
-  float back = max(dot(n, normalize(vec3(0.9, 0.1, 0.35))), 0.0);
-  float rim = pow(1.0 - max(dot(n, V), 0.0), 2.5);
-  vec3 c = col * (0.62 + 0.46 * lit + 0.06 * back);
-  c += vec3(0.95) * rim * 0.07;
-  c += vec3(1.0) * pow(max(dot(reflect(-L, n), V), 0.0), 18.0) * 0.06 * uSheen;
-  c *= mix(0.86, 1.06, smoothstep(-0.7, 0.6, vWorld.y));
-  if (uSide < 0.0) c *= mix(0.5, 0.88, uFold);
-  c *= uDim;
-  // The thread still being laid shows as a pale line.
-  float fresh = (1.0 - smoothstep(0.0, 0.07, edge)) * (1.0 - smoothstep(0.92, 1.0, uShow));
-  c = mix(c, vec3(0.62), fresh * 0.8);
-  gl_FragColor = vec4(c, cover);
-  if (cover < 0.05) discard;
+  vec3 c = col * round;
+  c += vec3(0.95) * pow(1.0 - max(dot(n, V), 0.0), 3.0) * 0.035;
+  c += vec3(1.0) * pow(max(dot(reflect(-L, n), V), 0.0), 18.0) * 0.05 * uSheen;
+  c *= mix(0.88, 1.04, smoothstep(-0.7, 0.6, vWorld.y));
+  c *= mix(1.0, 0.62, smoothstep(0.0, -0.6, vSide) * (1.0 - uFold));
+  gl_FragColor = vec4(c * uDim, cover);
   #include <colorspace_fragment>
 }`;
 
 const SHADOW_FRAG = /* glsl */ `
-uniform sampler2D uBody; uniform float uK; varying vec2 vUv;
-void main() { float b = texture2D(uBody, vUv).r; gl_FragColor = vec4(0.05, 0.05, 0.06, b * b * (3.0 - 2.0 * b) * uK); }`;
+uniform sampler2D uSoft; uniform float uK; varying vec2 vUv;
+void main() { gl_FragColor = vec4(0.07, 0.07, 0.09, texture2D(uSoft, vUv).r * uK); }`;
 
 /** One piece on the stage. */
 class Hang {
@@ -155,10 +130,10 @@ class Hang {
   readonly body = new THREE.Group();
   readonly gear = new THREE.Group();
   readonly shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  readonly sheets: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>[];
+  readonly cloth: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly u;
   tex: THREE.Texture | null = null;
-  bodyTex: THREE.DataTexture | null = null;
+  softTex: THREE.DataTexture | null = null;
   m: Measured | null = null;
   size = { w: 0.7, h: 0.75 };
   drop = 0.13;
@@ -167,6 +142,8 @@ class Hang {
   /** Where it's headed, and the springs that take it there. */
   readonly s: Record<"x" | "y" | "z" | "turn" | "lean" | "scale" | "fold" | "gear" | "show" | "dim", Spring>;
   wait = 0;
+  /** The side it left the outfit by: -1 left, 1 right, 0 when it goes back to its place on the rail. */
+  out = 0;
   // The swing: in the piece's own plane, and through it.
   a = 0;
   va = 0;
@@ -177,17 +154,15 @@ class Hang {
 
   constructor(
     public readonly piece: ScenePiece,
-    geo: THREE.PlaneGeometry,
+    flat: THREE.PlaneGeometry,
     blank: THREE.Texture,
   ) {
     const sp = (v: number, k = 90, z = 0.82): Spring => ({ v, d: 0, to: v, k, c: 2 * Math.sqrt(k) * z });
     this.s = { x: sp(0), y: sp(RAIL_Y), z: sp(0), turn: sp(0, 80), lean: sp(0), scale: sp(1), fold: sp(0, 46, 1), gear: sp(1, 120, 1), show: sp(0, 14, 1), dim: sp(1, 60, 1) };
     const shared = {
       uMap: { value: blank },
-      uBody: { value: blank },
       uSize: { value: new THREE.Vector2(0.7, 0.75) },
       uBox: { value: new THREE.Vector4(0, 0, 1, 1) },
-      uPuff: { value: 0.05 },
       uTime: { value: 0 },
       uFold: { value: 0 },
       uLife: { value: 1 },
@@ -197,22 +172,17 @@ class Hang {
       uGhost: { value: piece.ghost ? 1 : 0 },
       uLoaded: { value: 0 },
       uSheen: { value: piece.category === "shoes" || piece.category === "outer" ? 1 : 0.35 },
-      uInk: { value: new THREE.Color("#111111") },
-      uTurn: { value: new THREE.Matrix3() },
     };
     this.u = shared;
-    this.sheets = [1, -1].map((side) => {
-      const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, uSide: { value: side } }, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG, side: THREE.DoubleSide, alphaToCoverage: true });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.frustumCulled = false;
-      return mesh;
-    });
-    this.body.add(...this.sheets);
+    const mat = new THREE.ShaderMaterial({ uniforms: shared, vertexShader: CLOTH_VERT, fragmentShader: CLOTH_FRAG, transparent: true });
+    this.cloth = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+    this.cloth.frustumCulled = false;
+    this.body.add(this.cloth);
     this.swing.add(this.gear, this.body);
     this.root.add(this.swing);
     this.shadow = new THREE.Mesh(
-      geo,
-      new THREE.ShaderMaterial({ uniforms: { uBody: shared.uBody, uK: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}", fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false }),
+      flat,
+      new THREE.ShaderMaterial({ uniforms: { uSoft: { value: blank as THREE.Texture }, uK: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}", fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false }),
     );
     this.shadow.renderOrder = -1;
     this.shadow.frustumCulled = false;
@@ -250,14 +220,38 @@ class Hang {
     this.root.scale.setScalar(Math.max(0.001, s.scale.v));
     this.swing.rotation.set(this.b, 0, this.a);
     this.body.position.y = -this.drop;
-    this.gear.scale.setScalar(Math.max(0.001, s.gear.v));
-    this.gear.visible = s.gear.v > 0.02 && s.show.v > 0.02;
+    // The hanger comes and goes with its piece, never left on the rail alone.
+    const gear = s.gear.v * THREE.MathUtils.smoothstep(s.show.v, 0.12, 0.45);
+    this.gear.scale.setScalar(Math.max(0.001, gear));
+    this.gear.visible = gear > 0.02;
+    // Leaving is quicker than arriving.
+    s.show.k = s.show.to ? 14 : 60;
+    s.show.c = 2 * Math.sqrt(s.show.k);
     this.u.uTime.value = time;
     this.u.uFold.value = s.fold.v;
     this.u.uShow.value = s.show.v;
     this.u.uDim.value = s.dim.v;
     this.u.uLife.value = still ? 0 : 1;
     this.root.visible = s.show.v > 0.004;
+  }
+
+  /** The body its picture gives it; again when it's hung afresh. */
+  wear(m: Measured) {
+    const g = garment(m.cover, this.piece.category, this.size.w, this.size.h);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(g.position, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(g.normal, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(g.uv, 2));
+    geo.setAttribute("aSide", new THREE.BufferAttribute(g.side, 1));
+    geo.setAttribute("aDeep", new THREE.BufferAttribute(g.deep, 1));
+    geo.setIndex(new THREE.BufferAttribute(g.index, 1));
+    this.cloth.geometry.dispose();
+    this.cloth.geometry = geo;
+    this.softTex?.dispose();
+    const t = new THREE.DataTexture(softShadow(m.cover), 64, 64, THREE.RedFormat);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    this.softTex = this.shadow.material.uniforms.uSoft!.value = t;
   }
 
   castShadow(z: number, k: number) {
@@ -269,21 +263,30 @@ class Hang {
     const foldW = 1 - s.fold.v * 0.42;
     this.shadow.visible = this.root.visible && !this.piece.ghost && this.u.uLoaded.value > 0;
     this.shadow.position.set(s.x.v + away * 0.24 - Math.sin(this.a) * this.mid * sc, s.y.v - (this.drop + (this.size.h * foldH) / 2) * sc - away * 0.3, z + 0.004);
-    this.shadow.scale.set((this.size.w * c * foldW + 0.1) * sc * (1 + away * 0.25), this.size.h * foldH * sc * (1.04 + away * 0.18), 1);
+    // Twice the piece, since the soft picture keeps half of itself for the blur; deeper pieces throw a wider one.
+    const thick = Math.abs(Math.sin(s.turn.v)) * 0.16;
+    this.shadow.scale.set(2 * (this.size.w * c * foldW + thick) * sc * (1 + away * 0.12), 2 * this.size.h * foldH * sc * (1 + away * 0.06), 1);
     this.shadow.rotation.z = s.lean.v + this.a;
-    this.shadow.material.uniforms.uK!.value = (0.2 / (1 + away * 0.5)) * Math.min(1, s.show.v * 1.2) * k;
+    this.shadow.material.uniforms.uK!.value = (0.17 / (1 + away * 0.35)) * Math.min(1, s.show.v * 1.2) * k;
   }
 
   dispose() {
     this.dead = true;
     this.tex?.dispose();
-    this.bodyTex?.dispose();
-    for (const m of [...this.sheets, this.shadow]) m.material.dispose();
+    this.softTex?.dispose();
+    this.cloth.geometry.dispose();
+    for (const m of [this.cloth, this.shadow]) m.material.dispose();
     this.gear.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.root.removeFromParent();
     this.shadow.removeFromParent();
   }
 }
+
+/** As sharp as the screen, short of more pixels than a phone or laptop can fill at a full frame rate. */
+const sharpness = (c: HTMLCanvasElement) => {
+  const { width, height } = c.getBoundingClientRect();
+  return Math.max(1, Math.min(canvasDpr(3), Math.sqrt(4.5e6 / Math.max(1, width * height))));
+};
 
 const roundedRect = (w: number, h: number, r: number) => {
   const s = new THREE.Shape();
@@ -303,7 +306,7 @@ export class ClosetScene {
   private readonly gl: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 30);
-  private readonly geo = new THREE.PlaneGeometry(1, 1, 56, 64);
+  private readonly geo = new THREE.PlaneGeometry(1, 1);
   private readonly blank: THREE.DataTexture;
   private readonly rail = new THREE.Group();
   private readonly suitcase = new THREE.Group();
@@ -333,6 +336,8 @@ export class ClosetScene {
   private dead = false;
   private readyAt = 0;
   private slow = 0;
+  /** Pieces are given their bodies one after another. */
+  private turn: Promise<void> = Promise.resolve();
   /** The rail: where it is (in pieces), how fast, and where it's being taken. */
   private at = 0;
   private speed = 0;
@@ -350,6 +355,8 @@ export class ClosetScene {
   private caseIn: Spring = { v: 0, d: 0, to: 0, k: 38, c: 11 };
   private lidOpen: Spring = { v: 0, d: 0, to: 0, k: 30, c: 9 };
   private drag: { id: number; x: number; y: number; t: number; x0: number; y0: number; moved: boolean } | null = null;
+  /** The outfit piece under the finger, and how far it has been pushed. */
+  private pull: { id: string; by: number } | null = null;
   private readonly off: Array<() => void> = [];
 
   constructor(
@@ -361,7 +368,7 @@ export class ClosetScene {
   ) {
     this.still = reduce;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.gl.setPixelRatio(sharpness(canvas));
     this.gl.setClearColor("#ffffff", 1);
     this.blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     this.blank.needsUpdate = true;
@@ -457,18 +464,21 @@ export class ClosetScene {
     this.spun = this.spinV = 0;
     this.caseIn.to = mode === "pack" ? 1 : 0;
     this.lidOpen.to = mode === "pack" ? 1 : 0;
+    if (from !== mode) for (const h of this.hangs.values()) h.out = 0;
     if (from !== mode && !this.still) this.stagger();
   }
 
   /** The outfit's pieces. A changed one leaves to the left as the new one arrives from the right. */
   setLook(ids: string[], dir = 1) {
     const before = new Set(this.look);
+    for (const id of before) if (!ids.includes(id) && this.hangs.has(id)) this.hangs.get(id)!.out = -dir;
     this.look = ids;
     if (this.mode !== "look") return;
     for (const id of ids)
       if (!before.has(id)) {
         const h = this.hangs.get(id);
         if (!h) continue;
+        h.out = 0;
         const p = this.lookPlace(h);
         h.s.x.v = p.x + dir * 1.7;
         h.s.x.d = 0;
@@ -611,8 +621,9 @@ export class ClosetScene {
     } else {
       h.drop = 0.125;
       g.add(hook(h.drop + 0.03));
-      const s = Math.min(0.2, w * 0.24);
-      const arm = new THREE.CatmullRomCurve3([new THREE.Vector3(-s, -h.drop - 0.1, -0.004), new THREE.Vector3(-s * 0.45, -h.drop - 0.055, -0.004), new THREE.Vector3(0, -h.drop - 0.03, -0.004), new THREE.Vector3(s * 0.45, -h.drop - 0.055, -0.004), new THREE.Vector3(s, -h.drop - 0.1, -0.004)]);
+      // Only what shows inside the neck; the rest of it is under the shoulders.
+      const s = Math.min(0.12, w * 0.15);
+      const arm = new THREE.CatmullRomCurve3([new THREE.Vector3(-s, -h.drop - 0.075, -0.004), new THREE.Vector3(-s * 0.45, -h.drop - 0.048, -0.004), new THREE.Vector3(0, -h.drop - 0.03, -0.004), new THREE.Vector3(s * 0.45, -h.drop - 0.048, -0.004), new THREE.Vector3(s, -h.drop - 0.075, -0.004)]);
       g.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 24, 0.008, 8), this.black));
     }
   }
@@ -709,20 +720,17 @@ export class ClosetScene {
       const m = measure(img);
       h.m = m;
       h.size = sizeOf(h.piece.category, m);
-      const t = new THREE.Texture(img);
+      // One a frame: a rail filling up never stutters.
+      await (this.turn = this.turn.then(() => new Promise<void>((ok) => requestAnimationFrame(() => ok()))));
+      if (h.dead) return;
+      h.wear(m);
+      const t = new THREE.CanvasTexture(bleed(img));
       t.premultiplyAlpha = true;
-      t.anisotropy = 4;
-      t.needsUpdate = true;
-      const b = new THREE.DataTexture(m.body, m.n, m.n, THREE.RedFormat);
-      b.magFilter = b.minFilter = THREE.LinearFilter;
-      b.needsUpdate = true;
+      t.anisotropy = Math.min(12, this.gl.capabilities.getMaxAnisotropy());
       h.tex = t;
-      h.bodyTex = b;
       h.u.uMap.value = t;
-      h.u.uBody.value = b;
       h.u.uSize.value.set(h.size.w, h.size.h);
       h.u.uBox.value.set(m.box[0], m.box[1], m.box[2], m.box[3]);
-      h.u.uPuff.value = h.piece.category === "shoes" ? 0.07 : h.piece.category === "outer" ? 0.075 : h.piece.category === "bottom" ? 0.05 : 0.06;
       h.u.uLoaded.value = 1;
       this.gearFor(h);
       this.gl.initTexture(t);
@@ -777,6 +785,10 @@ export class ClosetScene {
         Object.entries(this.lookPlace(h)).forEach(([k, v]) => (s[k as "x"].to = v));
         s.gear.to = 0;
         s.show.to = 1;
+        if (this.pull?.id === id) {
+          s.x.to += this.pull.by;
+          s.turn.to += this.pull.by * 0.7;
+        }
       } else if (inCase.includes(id)) {
         near = true;
         const k = inCase.indexOf(id);
@@ -810,7 +822,7 @@ export class ClosetScene {
         const p = railPlace(d);
         near = Math.abs(d) < 14;
         const aside = mode === "rail" ? 0 : Math.sign(d || 1) * (mode === "piece" ? 1.7 : 2.4);
-        s.x.to = p.x + aside;
+        s.x.to = mode === "look" && h.out ? h.out * 2 : p.x + aside;
         s.y.to = RAIL_Y;
         s.z.to = p.z;
         s.turn.to = p.turn;
@@ -837,10 +849,10 @@ export class ClosetScene {
       if (near && !h.loading) void this.load(h);
       if (!h.u.uLoaded.value) s.show.to = 0;
       // A long rail keeps only the pieces about it in memory.
-      if (!near && h.loading && h.tex && i >= 0 && Math.abs(i - this.at) > 30) {
+      if (!near && h.loading && h.tex && i >= 0 && Math.abs(i - this.at) > 20) {
         h.tex.dispose();
-        h.bodyTex?.dispose();
-        h.tex = h.bodyTex = null;
+        h.softTex?.dispose();
+        h.tex = h.softTex = null;
         h.u.uLoaded.value = 0;
         h.loading = false;
       }
@@ -949,8 +961,6 @@ export class ClosetScene {
     for (const h of this.hangs.values()) {
       h.castShadow(mode === "pack" && this.packing.includes(h.piece.id) ? WALL_Z + 0.045 : WALL_Z, 1);
       if (!h.root.visible) continue;
-      h.body.updateWorldMatrix(true, false);
-      h.u.uTurn.value.getNormalMatrix(h.body.matrixWorld);
     }
     const px = this.gl.getPixelRatio() * (this.H / 700);
     this.dust.material.uniforms.uAge!.value += dt;
@@ -986,7 +996,7 @@ export class ClosetScene {
       const v = 1 - (h.s.y.v - h.drop * h.s.scale.v - p.y) / hh;
       if (u > 0 && u < 1 && v > 0 && v < 1) {
         const m = h.m;
-        const solid = !m || h.s.fold.v > 0.5 || m.body[Math.floor(v * (m.n - 1)) * m.n + Math.floor(u * (m.n - 1))]! > 8;
+        const solid = !m || h.s.fold.v > 0.5 || clothAt(m.cover, u, v);
         if (solid && (!hit || z > hit.z)) hit = { id, z };
         const dx = Math.abs(p.x - h.s.x.v);
         if (!nearest || dx < nearest.d) nearest = { id, d: dx };
@@ -1030,6 +1040,9 @@ export class ClosetScene {
         } else if (this.mode === "piece") {
           this.spun = THREE.MathUtils.clamp(this.spun + dx * 0.009, -1.35, 1.35);
           this.spinV = 0;
+        } else if (this.mode === "look") {
+          const id = this.pull?.id ?? this.pick(g.x0, g.y0);
+          if (id) this.pull = { id, by: (e.clientX - g.x0) * 0.004 };
         }
       }
       g.x = e.clientX;
@@ -1042,6 +1055,9 @@ export class ClosetScene {
       this.drag = null;
       const dragged = g.moved;
       this.held = false;
+      const pull = this.pull;
+      this.pull = null;
+      if (pull && e.type === "pointerup" && Math.abs(pull.by) > 0.16) return this.on.onSwipe(pull.id, pull.by < 0 ? 1 : -1);
       if (dragged) {
         if (performance.now() - g.t > 90) this.speed = 0;
         this.speed = THREE.MathUtils.clamp(this.speed, -26, 26);

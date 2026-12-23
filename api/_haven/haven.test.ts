@@ -192,7 +192,7 @@ describe("the Kitchen list (#627)", () => {
     await list.add(["garlic"], NOW);
     const [g] = await list.items(NOW);
     expect(g).toMatchObject({ name: "garlic", source: "phone", done: false, addedAt: new Date(NOW).toISOString(), id: expect.any(String) });
-    expect(await list.tick(g!.id, true, NOW)).toBe(true);
+    expect(await list.tick(g!.id, true, NOW)).toMatchObject({ id: g!.id, done: true });
     expect(await list.add(["Garlic"], NOW)).toEqual({ added: ["Garlic"], already: [] });
     expect(await list.counts(NOW)).toEqual({ open: 1, done: 1 });
     expect(await list.counts(NOW + 25 * 3_600_000)).toEqual({ open: 1, done: 0 });

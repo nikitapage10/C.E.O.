@@ -57,6 +57,7 @@ describe("askSkippy", () => {
       reply(200, {
         reply: "Done.",
         looked: ["Memory: plants", 7, "x".repeat(200)],
+        show: { kind: "list", title: "Groceries", rows: [{ label: "Oat milk", value: "2" }, { label: "" }, "junk"] },
         did: ["Added 2 to the Kitchen list"],
         confirm: [{ id: "0123456789abcdef0123", label: "Remember it", summary: "Remember: likes window seats" }, { id: "nope", label: "x", summary: "y" }],
         spend: { usd: 12.5, cap: 60, warn: 50 },
@@ -64,6 +65,7 @@ describe("askSkippy", () => {
     );
     expect(got).toMatchObject({ ok: true, did: ["Added 2 to the Kitchen list"], confirm: [{ id: "0123456789abcdef0123", label: "Remember it" }], spend: { usd: 12.5, cap: 60, warn: 50 } });
     expect(got.ok && got.looked[0]).toBe("Memory: plants");
+    expect(got.ok && got.show).toEqual({ kind: "list", title: "Groceries", rows: [{ label: "Oat milk", value: "2" }] });
     expect(got.ok && got.confirm).toHaveLength(1);
   });
   it("posts Nikita's tap to the act endpoint", async () => {

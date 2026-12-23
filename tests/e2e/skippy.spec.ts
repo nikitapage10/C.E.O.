@@ -115,6 +115,7 @@ test("the agent's chips, a call waiting for the tap, the month, and the memory p
             did: ["Added 1 to the Kitchen list"],
             confirm: [{ id: "0123456789abcdef0123", label: "Remember it", summary: "Remember: likes a window seat" }],
             spend: { usd: 12.5, cap: 60, warn: 50 },
+            show: { kind: "list", title: "Kitchen list", rows: [{ label: "Basil", value: "1 bunch" }, { label: "Oat milk", value: "" }] },
           },
         }),
   );
@@ -137,6 +138,7 @@ test("the agent's chips, a call waiting for the tap, the month, and the memory p
   await box.press("Enter");
   await expect(chat.getByRole("list", { name: "What Skippy looked at and did" })).toContainText("The Green's board");
   await expect(chat.getByText("$12.50")).toBeVisible();
+  await expect(chat.getByRole("group", { name: "Kitchen list" }).getByRole("listitem")).toHaveText(["Basil1 bunch", "Oat milk"]);
   // Nothing runs until the tap; the tap sends only the kept call's id.
   expect(acted).toEqual([]);
   await chat.getByRole("button", { name: "Remember it" }).click();

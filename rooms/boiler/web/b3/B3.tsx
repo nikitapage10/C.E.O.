@@ -15,22 +15,23 @@ import { mountNet, type NetRegion } from "./net.js";
 import { mountTopo } from "./topo.js";
 import { ComplianceDash, ControlsDash, GovernanceDash, SecurityDash, TokenomicsDash } from "./pages.tsx";
 import { CortexDash } from "./Cortex.tsx";
+import { useCortex } from "../../data/cortex.ts";
 import "./b3.css";
 
 /**
  * Boiler Room 2.0 (#1341): one full-bleed stage for the whole room. The neural boiler network (net.js) lives behind
- * every page: on the Overview it is the page (six regions tinted by live health, a tag on each, click one to go in);
+ * every page: on the Overview it is the page (seven regions tinted by live health, a tag on each, click one to go in);
  * behind an inner page it dims and idles. The Map is the topology with lenses (topo.js). The sections share one quiet
  * tab row at the foot. Every number is read from the live feeds the room already has (useBoilerFeeds, the threat
  * model, the usage ledger); a number the visitor can't see yet (spend, before the passkey) says so instead.
  */
 
 const GOLD = "#e8c480", AMBER = "#f6a23c", RED = "#ff5a46", OFFC = "#3a3a40";
-const BASE: Record<NetRegion["id"], string> = { controls: "#d9c49c", map: "#e2c088", security: "#e6c690", governance: "#f0cf8c", compliance: "#e9cf98", tokenomics: "#ecdcae" };
+const BASE: Record<NetRegion["id"], string> = { controls: "#d9c49c", map: "#e2c088", security: "#e6c690", governance: "#f0cf8c", compliance: "#e9cf98", tokenomics: "#ecdcae", cortex: "#f2d8a4" };
 const toneCol = (id: NetRegion["id"], tone: "ok" | "warn" | "bad") => (tone === "bad" ? "#ff5a3c" : tone === "warn" ? "#f5a845" : BASE[id]);
-const ORDER: NetRegion["id"][] = ["controls", "map", "security", "governance", "compliance", "tokenomics"];
-/** The region a page belongs to on the network; the Overview and the Cortex have none, so the whole network idles. */
-const regionOf = (page: SystemsPage) => (page === "overview" || page === "cortex" ? "" : page);
+const ORDER: NetRegion["id"][] = ["controls", "map", "security", "governance", "compliance", "tokenomics", "cortex"];
+/** The region a page belongs to on the network; the Overview has none, so the whole network idles. */
+const regionOf = (page: SystemsPage) => (page === "overview" ? "" : page);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) => ReactNode }) {
@@ -44,10 +45,11 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
   const showcase = useShowcase((s) => s.on);
   const setShowcase = useShowcase((s) => s.set);
 
+  const mind = useCortex((c) => c.mind);
   const topo = useMemo(() => buildTopology(model, links), [model, links]);
   const faults = useMemo(() => roomFaults(sections), [sections]);
 
-  // The six regions, every number live.
+  // The seven regions, every number live.
   const regions = useMemo<NetRegion[]>(() => {
     const flow = topo.edges.filter((e) => e.t === "flow");
     const c = { ok: 0, late: 0, leak: 0, off: 0 };
@@ -61,6 +63,7 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
     const tight = report?.caps.length ? Math.max(...report.caps.map((x) => (x.cap ? x.usd / x.cap : 0))) : null;
     const covered = tally.covered + tally.tracked;
     const passing = reported.length - failing.length;
+    const abilities = base.tools?.length ?? mind?.tools.length ?? null;
     const R: Record<NetRegion["id"], Omit<NetRegion, "id" | "col"> & { tone: "ok" | "warn" | "bad" }> = {
       controls: {
         name: "Controls", n: Math.max(8, lv.length), tone: lc.down ? "bad" : lc.slow ? "warn" : "ok",
@@ -101,9 +104,16 @@ export function B3Hub({ now, inner }: { now: number; inner: (page: SystemsPage) 
         note: report ? `${verdict?.word ?? ""}${tight != null ? ` · tightest cap ${Math.round(tight * 100)}%` : ""}` : "behind your passkey",
         parts: tight != null ? [[tight, GOLD], [Math.max(0, 1 - tight), OFFC]] : [[1, OFFC]],
       },
+      // Skippy's mind: what he can do is the tools registry; what he knows shows once the Cortex has been read behind the passkey.
+      cortex: {
+        name: "Cortex", n: Math.max(8, Math.min(40, abilities ?? 8)), tone: "ok", flags: [],
+        big: abilities != null ? String(abilities) : "–", k: abilities != null ? "things Skippy can do" : "Skippy's mind",
+        note: mind ? `${plural(mind.facts.length, "thing")} known · ${plural(mind.notes.filter((x) => x.kind === "rule").length, "rule")} from you` : "what he knows · your rules",
+        parts: mind?.facts.length ? [[mind.facts.filter((f) => f.sure).length, GOLD], [mind.facts.filter((f) => !f.sure).length, "#8a7a58"]] : [[1, GOLD]],
+      },
     };
     return ORDER.map((id) => ({ id, ...R[id], col: toneCol(id, R[id].tone) }));
-  }, [topo, links, agents, usage, tally, reported, failing, alerts, showcase, signedIn]);
+  }, [topo, links, agents, usage, tally, reported, failing, alerts, showcase, signedIn, base.tools, mind]);
 
   // The headline: the posture in a sentence, and the faults under it as quiet lines.
   const bad = regions.filter((r) => r.col === "#ff5a3c").length;
@@ -205,7 +215,7 @@ function Net({ regions, page }: { regions: NetRegion[]; page: SystemsPage }) {
     // A fresh canvas each build: a disposed renderer loses its context for good.
     const cv = document.createElement("canvas");
     cv.className = "b3-gl";
-    cv.setAttribute("aria-label", "The Boiler Room's network: six regions, each tinted by its health");
+    cv.setAttribute("aria-label", "The Boiler Room's network: seven regions, each tinted by its health");
     host.current.prepend(cv);
     let h: ReturnType<typeof mountNet> | null = null;
     try {

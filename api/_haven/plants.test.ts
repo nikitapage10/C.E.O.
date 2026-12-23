@@ -7,7 +7,7 @@ import { dueReminders } from "../_today/todos.ts";
 import { decide, type GateContext } from "../_site/gate.ts";
 import { siteKeys, stateOf } from "../_site/state.ts";
 import { havenGet, havenPost, havenPut, type HavenDeps } from "./route.ts";
-import { PLANTS_PATH, SETTLE_MS, dayKey, daysLeft, fillByWord, fillPlants, levelOf, morningAfter, noonOf, plantView, plantWords, roundOf, seedPlants, setPlantEvery, syncPlants, undoPlants, waitPlants, type PlantId } from "./plants.ts";
+import { PLANTS_PATH, SETTLE_MS, dayKey, daysLeft, fillByWord, fillPlants, levelOf, morningAfter, noonOf, plantView, plantWords, repotOf, repotPlant, roundOf, seedPlants, setPlantEvery, syncPlants, undoPlants, waitPlants, type PlantId } from "./plants.ts";
 
 /** The plants' water routine (#1352): dates and estimates, the reminders on Today, the routes. Every date is made up. */
 
@@ -45,7 +45,7 @@ describe("the dates and the estimates", () => {
   it("knows nothing until a fill is logged, and never invents a level", async () => {
     const blob = memoryBlob();
     const p = await one(blob, "fig");
-    expect(p).toEqual({ id: "fig", every: 30, last: null, due: null });
+    expect(p).toEqual({ id: "fig", every: 30, last: null, due: null, potted: null });
     expect([levelOf(p, NOW), daysLeft(p, NOW)]).toEqual([null, null]);
     expect(plantWords(await plantView(blob), NOW)).toContain("Archduke Figginton, Baron on the Bookcase (the fiddle leaf fig): no filled date yet, every 30 days");
   });
@@ -89,7 +89,7 @@ describe("the dates and the estimates", () => {
     for (const n of [0, 2.5, 999, "3"]) expect((await setPlantEvery(blob, "humidifier", n)).ok).toBe(false);
     expect((await one(blob, "humidifier")).every).toBe(2);
     blob.files.set(PLANTS_PATH, JSON.stringify({ every: { fig: -4 }, log: [{ id: "x", plant: "fig", kind: "fill", at: "nope", via: "desk" }, null] }));
-    expect(await one(blob, "fig")).toEqual({ id: "fig", every: 30, last: null, due: null });
+    expect(await one(blob, "fig")).toEqual({ id: "fig", every: 30, last: null, due: null, potted: null });
   });
 
   it("puts pots due close together on one round", async () => {
@@ -161,6 +161,50 @@ describe("the reminders on Today", () => {
   });
 });
 
+describe("a bigger pot", () => {
+  const DAY1 = "2026-06-10";
+  it("looks at the roots in the spring before its 18 months are up, and says so in words", async () => {
+    const blob = memoryBlob();
+    expect(repotOf(await one(blob, "snake"))).toBeNull();
+    expect(await seedPlants(blob, { snake: DAY1 }, NOW, "pot")).toEqual({ added: 1, kept: 0 });
+    expect(await seedPlants(blob, { snake: "2026-07-01" }, NOW, "pot")).toEqual({ added: 0, kept: 1 });
+    const p = await one(blob, "snake"), r = repotOf(p)!;
+    expect([dayKey(r.look), dayKey(r.due), p.last]).toEqual(["2027-03-20", "2027-12-10", null]);
+    await fillPlants(blob, ["snake"], "desk", NOW);
+    expect(plantWords(await plantView(blob), NOW)).toContain("in its pot since about June 2026, so have a look at its roots from March 2027");
+    expect((await repotPlant(blob, "humidifier", NOW)).ok).toBe(false);
+  });
+
+  it("puts one to-do on Today for them all, never twice, and moves it on when one is repotted", async () => {
+    const blob = memoryBlob(), todos = new MemoryTodoStore(), look = repotOf({ id: "zz", every: 60, last: null, due: null, potted: noonOf(DAY1) })!.look;
+    const mine = async (at: number) => (await todos.load(at)).todos.filter((t) => t.from === "haven:plants:repot");
+    await seedPlants(blob, { snake: DAY1, zz: DAY1 }, NOW, "pot");
+    for (const at of [NOW, NOW + DAY]) await syncPlants(blob, at, { todos });
+    expect(await mine(NOW)).toMatchObject([{ id: "plants-repot-2027-03-20", text: "Look at the roots: who needs a bigger pot? Smaug the Impenetrable and Lady ZZ Magree" }]);
+    // Ticked off on the day: it isn't made again, and it logs nothing.
+    await todos.change(look, (s) => ({ state: { ...s, todos: s.todos.map((t) => ({ ...t, done: new Date(look).toISOString() })) }, out: null }));
+    await syncPlants(blob, look + SETTLE_MS, { todos });
+    expect((await mine(look)).filter((t) => !t.done)).toEqual([]);
+    const pot = await repotPlant(blob, "snake", look + DAY);
+    await syncPlants(blob, look + DAY, { todos });
+    expect((await mine(look + DAY)).filter((t) => !t.done)).toMatchObject([{ id: "plants-repot-2028-03-20", text: "Look at the roots: who needs a bigger pot? Smaug the Impenetrable" }]);
+    await undoPlants(blob, (pot as { id: string }).id);
+    await syncPlants(blob, look + DAY, { todos, reopen: true });
+    expect((await mine(look + DAY)).filter((t) => !t.done)).toEqual([]);
+  });
+
+  it("keeps the potting day however many fills come after it", async () => {
+    const blob = memoryBlob();
+    await repotPlant(blob, "fig", NOW);
+    const log = (JSON.parse(blob.files.get(PLANTS_PATH)!) as { log: unknown[] }).log;
+    const fills = Array.from({ length: 450 }, (_, i) => ({ id: `p-a${i}-abcdef`, plant: "fig", kind: "fill", at: new Date(NOW + i).toISOString(), via: "desk" }));
+    blob.files.set(PLANTS_PATH, JSON.stringify({ log: [...log, ...fills] }));
+    await fillPlants(blob, ["fig"], "desk", NOW + DAY);
+    expect((await one(blob, "fig")).potted).toBe(NOW);
+    expect((JSON.parse(blob.files.get(PLANTS_PATH)!) as { log: unknown[] }).log).toHaveLength(401);
+  });
+});
+
 describe("the first dates and Skippy", () => {
   it("seeds only a plant with no fill, so the key can't change what's logged", async () => {
     const blob = memoryBlob();
@@ -218,6 +262,10 @@ describe("the routes", () => {
     expect(await (await put({ absent: [story] })).json()).toEqual({ ok: true, absent: 1 });
     expect((await plantView(blob)).absent).toEqual([{ ...story, lore: ["He bwilted/b nobly."] }]);
     for (const bad of ["x", [{ ...story, fate: "lost" }], [{ ...story, lore: [] }], Array(9).fill(story)]) expect((await put({ absent: bad })).status).toBe(400);
+    expect(await (await put({ journeys: { fig: ["He <i>lived</i>."] } })).json()).toEqual({ ok: true, journeys: 1 });
+    expect((await plantView(blob)).journeys).toEqual({ fig: ["He ilived/i."] });
+    for (const bad of ["x", [], { cactus: ["Hello."] }, { fig: [] }]) expect((await put({ journeys: bad })).status).toBe(400);
+    expect(await (await put({ potted: { fig: "2026-06-10" } })).json()).toEqual({ ok: true, added: 1, kept: 0 });
     const ok = await put({ plants: { fig: "2027-02-01" } });
     expect(await ok.json()).toEqual({ ok: true, added: 1, kept: 0 });
     // A fill keeps the stories.

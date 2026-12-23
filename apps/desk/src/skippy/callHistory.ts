@@ -84,8 +84,10 @@ async function getJson(path: string, fetcher: typeof fetch): Promise<Load<Record
 }
 
 /** The list, newest first. */
-export async function loadHistory(fetcher: typeof fetch = fetch): Promise<Load<ChatSummary[]>> {
-  const got = await getJson(HISTORY_PATH, fetcher);
+export async function loadHistory(fetcher: typeof fetch = fetch, month?: string): Promise<Load<ChatSummary[]>> {
+  const got = await getJson(month ? `${HISTORY_PATH}?month=${encodeURIComponent(month)}` : HISTORY_PATH, fetcher);
+  // The archive's months, newest first, for the pages that offer the older ones.
+  if (got.ok && !month) months = Array.isArray(got.value.months) ? got.value.months.filter((m): m is string => typeof m === "string" && /^\d{4}-\d{2}$/.test(m)) : [];
   if (!got.ok) return got;
   const list = Array.isArray(got.value.conversations) ? got.value.conversations : [];
   return {
@@ -97,9 +99,13 @@ export async function loadHistory(fetcher: typeof fetch = fetch): Promise<Load<C
   };
 }
 
+/** The months the forever archive holds, as the last plain `loadHistory` read them. */
+let months: string[] = [];
+export const historyMonths = (): string[] => months;
+
 /** One conversation, its turns oldest first. */
-export async function loadConversation(id: string, fetcher: typeof fetch = fetch): Promise<Load<ChatConversation>> {
-  const got = await getJson(`${HISTORY_PATH}?id=${encodeURIComponent(id)}`, fetcher);
+export async function loadConversation(id: string, fetcher: typeof fetch = fetch, month?: string): Promise<Load<ChatConversation>> {
+  const got = await getJson(`${HISTORY_PATH}?id=${encodeURIComponent(id)}${month ? `&month=${encodeURIComponent(month)}` : ""}`, fetcher);
   if (!got.ok) return got;
   const summary = readSummary(got.value.conversation);
   const raw = (got.value.conversation as Record<string, unknown> | undefined)?.lines;

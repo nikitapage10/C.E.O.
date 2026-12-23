@@ -54,7 +54,7 @@ export function useTokenomics(days: UsageWindow, signedIn: boolean): UsageState 
 export function usd(n: number): string {
   if (!Number.isFinite(n) || n === 0) return "$0";
   const a = Math.abs(n);
-  const s = a >= 100 ? a.toFixed(0) : a >= 0.995 ? a.toFixed(2) : a >= 0.01 ? a.toFixed(3) : a.toFixed(4);
+  const s = a >= 1_000 ? Math.round(a).toLocaleString("en-US") : a >= 100 ? a.toFixed(0) : a >= 0.995 ? a.toFixed(2) : a >= 0.01 ? a.toFixed(3) : a.toFixed(4);
   return `${n < 0 ? "−" : ""}$${s}`;
 }
 
@@ -99,4 +99,14 @@ export function dayBars(r: UsageReport): { day: string; total: number; parts: { 
 export function shortDay(day: string): string {
   const d = new Date(`${day}T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** ElevenLabs credits, rounded: 950, 14k, 1.2M. */
+export const credits = tokens;
+
+/** Where the Studio's images come from, and what couldn't be counted. */
+export function studioNote(s: NonNullable<UsageReport["studio"]>, now: number): string {
+  const h = Math.max(0, Math.round((now - s.at) / 3_600_000));
+  const when = h < 1 ? "in the last hour" : h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+  return `The Studio's ${s.calls.toLocaleString("en-US")} images are priced from the tokens OpenAI reported, last sent ${when}.${s.uncounted ? ` ${s.uncounted} came with no count and add nothing here.` : ""}`;
 }

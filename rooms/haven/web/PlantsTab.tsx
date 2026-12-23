@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
-import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
+import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, repotOf, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
 import { COURT, COURT_STORY } from "./plantCourt.ts";
@@ -22,6 +22,9 @@ const placeOf = (id: PlantId): Place => (PLANTS[id].group === "office" ? "office
 const POT = "The pot waters it from a hidden reservoir. Fill it only once that's empty and the soil feels dry.";
 const NOTE: Partial<Record<PlantId, string>> = { humidifier: "Its manual says to change the water at least every 4 days and clean it weekly." };
 const dayWord = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/Denver", weekday: "short", month: "short", day: "numeric" });
+const monthWord = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/Denver", month: "long", year: "numeric" });
+/** What says a plant wants a bigger pot (easyplant's help pages and Penn State Extension). One sign alone usually isn't enough. */
+const POT_SIGNS = ["New shoots crowding the pot", "Roots coming up out of the soil", "Its water going much faster than it used to", "Wilting again soon after a fill"];
 const called = (id: PlantId) => (id === "humidifier" ? "the humidifier" : PLANTS[id].name);
 
 /** The line under the title: what wants water, or what is next. */
@@ -101,12 +104,12 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     };
   }, [go, label]);
   useEffect(() => scene.current?.run(shown), [shown, drawn]);
-  const absent = load.state === "ready" ? load.absent : [], told = absent.find((a) => a.name === story), fate = told?.fate;
+  const absent = load.state === "ready" ? load.absent : [], told = absent.find((a) => a.name === story), fate = told?.fate, species = told?.species ?? "";
   useEffect(() => {
     if (open) scene.current?.focus(open);
-    else if (fate) scene.current?.vacant(fate);
+    else if (fate) scene.current?.vacant(fate, species);
     else scene.current?.view(place);
-  }, [open, fate, place, drawn]);
+  }, [open, fate, species, place, drawn]);
   useEffect(() => {
     for (const p of plants ?? []) scene.current?.level(p.id, levelOf(p, at));
   }, [plants, at, drawn]);
@@ -154,7 +157,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       return setToast({ text: "That didn't save. Try again." });
     }
     setNow(Date.now());
-    setLoad((cur) => ({ state: "ready", plants: got.plants, absent: cur.state === "ready" ? cur.absent : [] }));
+    setLoad((cur) => ({ state: "ready", plants: got.plants, absent: cur.state === "ready" ? cur.absent : [], journeys: cur.state === "ready" ? cur.journeys : {} }));
     if (a.action === "plant-fill" && a.plants.length === 1 && !a.day) scene.current?.pour(a.plants[0]!);
     setToast(say ? { text: say(got.plants), ...(a.action !== "plant-every" && { undo: got.id }) } : null);
   };
@@ -185,7 +188,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
         )}
       </p>
     );
-  else if (card) panel = <Card p={card} at={at} now={now} busy={busy} onBack={() => go(null)} onFill={(day) => fill([card.id], day)} onWait={() => wait(card.id)} onEvery={(every) => void act({ action: "plant-every", plant: card.id, every })} />;
+  else if (card) panel = <Card p={card} at={at} now={now} busy={busy} onBack={() => go(null)} onFill={(day) => fill([card.id], day)} onWait={() => wait(card.id)} journey={load.state === "ready" ? load.journeys[card.id] : undefined} onRepot={(day) => void act({ action: "plant-repot", plant: card.id, ...(day && { day }) }, () => `${PLANTS[card.id].name} has a new pot`)} onEvery={(every) => void act({ action: "plant-every", plant: card.id, every })} />;
   else if (told) panel = <Story a={told} onBack={() => go(null)} />;
   else
     panel = [...PLANT_GROUPS.map((g) => {
@@ -321,7 +324,7 @@ function Row({ p, at, name, kind, onOpen }: { p: PlantState; at: number; name: s
   );
 }
 
-function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantState; at: number; now: number; busy: boolean; onBack: () => void; onFill: (day?: string) => void; onWait: () => void; onEvery: (n: number) => void }) {
+function Card({ p, at, now, busy, journey, onBack, onFill, onWait, onRepot, onEvery }: { p: PlantState; at: number; now: number; busy: boolean; journey?: string[]; onRepot: (day?: string) => void; onBack: () => void; onFill: (day?: string) => void; onWait: () => void; onEvery: (n: number) => void }) {
   const noble = COURT[p.id], { name, title, kind, where } = PLANTS[p.id];
   const hum = p.id === "humidifier", did = hum ? "refilled" : "filled";
   const n = daysLeft(p, at), pct = Math.round((levelOf(p, at) ?? 0) * 20) * 5;
@@ -386,14 +389,15 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
         </dd>
       </dl>
       <p className="pl-note">{NOTE[p.id] ?? POT}</p>
+      {!hum && <Repot p={p} at={at} now={now} busy={busy} onRepot={onRepot} />}
       {noble && (
         <>
           <section className="pl-about is-lore">
-            <h4>At court</h4>
+            <h4>The tale</h4>
             <p className="pl-motto">
               “{noble.motto}”
             </p>
-            {noble.lore.map((t) => (
+            {(journey ?? noble.lore).map((t) => (
               <p key={t}>{t}</p>
             ))}
             <h4>{noble.house}</h4>
@@ -419,6 +423,37 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
         </>
       )}
     </>
+  );
+}
+
+/** When the pot may be too small: a guess from the calendar, and the signs that say it for real. */
+function Repot({ p, at, now, busy, onRepot }: { p: PlantState; at: number; now: number; busy: boolean; onRepot: (day?: string) => void }) {
+  const r = repotOf(p), time = r !== null && r.look <= at;
+  return (
+    <section className="pl-about">
+      <h4>A bigger pot</h4>
+      {r && p.potted !== null ? (
+        <p>
+          <b className={time ? "is-due" : undefined}>{time ? "Time to look at the roots." : `Look at the roots from ${monthWord(r.look)}.`}</b> In this pot since about {monthWord(p.potted)}. easyplant says to expect at least 18 months from one, so until about {monthWord(r.due)}, and spring is the best time to move a plant. Go sooner if you see a few of these together:
+        </p>
+      ) : (
+        <p>Tell me when it went into this pot and I can say when to look at the roots. Any time, look for a few of these together:</p>
+      )}
+      <ul>
+        {POT_SIGNS.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <div className="pl-acts">
+        <button type="button" className="pl-act" disabled={busy} onClick={() => onRepot()}>
+          Repotted it
+        </button>
+        <label className="pl-other">
+          It was another day
+          <input type="date" aria-label="The day it was repotted" max={dayKey(now)} disabled={busy} value="" onChange={(e) => e.target.value && e.target.value <= dayKey(now) && onRepot(e.target.value)} />
+        </label>
+      </div>
+    </section>
   );
 }
 

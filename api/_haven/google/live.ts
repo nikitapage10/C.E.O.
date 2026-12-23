@@ -12,6 +12,8 @@ import { pickBlob } from "../../_blob.js";
 import { pickAuthStore } from "../../_desk/store.js";
 import { HomeVault, homeKey } from "../devices/vault.js";
 import { krogerLinkFromEnv } from "../kroger/live.js";
+import { skipTermsFrom } from "../../_email/filter.js";
+import { addText, calendarGet, readText, type CalendarDeps, type NewEvent } from "./calendar.js";
 import { googleCallback, googleGet, googlePost, havenLinks, type GoogleRouteDeps } from "./route.js";
 import { havenClientFrom, nestProjectFrom } from "./oauth.js";
 import { syncTasks, type TasksResult } from "./tasks.js";
@@ -46,7 +48,21 @@ export async function runTasksTick(env: Env = process.env): Promise<TasksResult>
   return got.result;
 }
 
+/** The calendar wired to the live settings: his Google grant, sealed in the private store. */
+export function calendarDeps(env: Env = process.env): CalendarDeps {
+  const d = googleDeps(env);
+  return { fetch: d.fetch, client: d.client, vault: d.vault, now: Date.now(), skipTerms: skipTermsFrom(env.EMAIL_SKIP_TERMS) };
+}
+
+/** Skippy's two calendar tools (api/_skippy/agent/host.ts). */
+export const calendarFor = (env: Env = process.env) => ({
+  read: (from?: string, to?: string) => readText(calendarDeps(env), from, to),
+  add: (ev: NewEvent) => addText(calendarDeps(env), ev),
+});
+
 /* ── The handlers Azure registers ── */
+
+export const calendarRoute = { GET: (request: Request) => calendarGet(request, { ...calendarDeps(), desk: googleDeps().desk }) };
 
 export const googleRoute = {
   GET: (request: Request) => googleGet(request, googleDeps()),

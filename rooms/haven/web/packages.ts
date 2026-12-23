@@ -28,7 +28,7 @@ export interface ShelfPackage {
 export interface ShelfView {
   packages: ShelfPackage[];
   account: AccountStatus;
-  /** The last few days of parcel mail have been read. */
+  /** The past month of parcel mail has been read. */
   ready: boolean;
 }
 

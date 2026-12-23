@@ -10,8 +10,9 @@
  *          { action: "signout" }              forgets it
  *
  * The mail comes from the Gmail minute (api/_email/tick.ts), which hands each parcel notice to `mailShelf().add` and,
- * once it has read everything up to now, calls `checked`. The account is read twice a day while something waits (Nikita, 2026-12-23), and once more when it would settle a question,
- * and right before any fee question (`runShelf`, on the Haven's five-minute timer in azure/src/index.ts).
+ * once it has read everything up to now, calls `checked`. The account is read twice a day while something waits (Nikita,
+ * 2026-12-23), and once more when it would settle a question (`runShelf`, on the Haven's five-minute timer in
+ * azure/src/index.ts).
  *
  * Codes are private: the shelf is sealed in the private store (haven/packages.json) under GMAIL_TOKEN_KEY, sent only to
  * a passkey session, and never put in a log, a ping, a status or Skippy's answers.
@@ -32,8 +33,9 @@ import {
   ASK_BEFORE_MS,
   byFee,
   clearQuiet,
-  DAY,
   emptyShelf,
+  fillHistory,
+  HISTORY_MS,
   feeAt,
   HOUR,
   MINUTE,
@@ -127,33 +129,44 @@ export function askAt(p: Pick<Package, "deliveredAt" | "freeDays">): number {
 /* ── the mail side, for the Gmail minute ── */
 
 export interface MailShelf {
-  /** Whether the last few days' parcel mail still has to be read once. */
+  /** Whether the past month's parcel mail still has to be read once. */
   needsBackfill(): Promise<boolean>;
   add(mail: ParcelMail, quiet?: boolean): Promise<void>;
+  /** The past month's parcel mail, all of it up to now, oldest first. In one write, so old packages never show as waiting. */
+  backfill(mails: readonly { mail: ParcelMail; quiet: boolean }[], now: number): Promise<void>;
   /** Everything in the mailbox up to now has been read: missing reminders count, new arrivals ping. */
-  checked(now: number, backfilled?: boolean): Promise<void>;
-  /** Some of Gmail's history was lost: the last few days are read again. */
+  checked(now: number): Promise<void>;
+  /** Some of Gmail's history was lost: the month is read again. */
   gap(): Promise<void>;
 }
 
 export function mailShelf(store: ShelfStore, ping: (text: PingText) => Promise<number>): MailShelf {
   return {
-    needsBackfill: async () => !(await store.read()).backfilled,
+    needsBackfill: async () => {
+      const s = await store.read();
+      return !s.backfilled || !s.history;
+    },
+    backfill: async (mails, now) => {
+      await store.update((s) => {
+        const packages = mails.reduce((ps, { mail, quiet }) => addMail(ps, mail, newId(), quiet), s.packages);
+        return { ...s, packages: prune(clearQuiet(packages, now), now), backfilled: true, history: true };
+      });
+    },
     add: async (mail, quiet = false) => {
       await store.update((s) => ({ ...s, packages: addMail(s.packages, mail, newId(), quiet) }));
     },
     gap: async () => {
       await store.update((s) => (s.backfilled ? { ...s, backfilled: false } : null));
     },
-    checked: async (now, backfilled = false) => {
+    checked: async (now) => {
       let fresh = 0;
       await store.update((s) => {
         const packages = prune(clearQuiet(s.packages, now), now);
         const due = isQuiet(now) ? [] : packages.filter((p) => !p.cleared && !p.pinged);
         fresh = due.length;
-        const next: Shelf = { ...s, backfilled: s.backfilled || backfilled, mailAt: now, packages: packages.map((p) => (due.includes(p) ? { ...p, pinged: true } : p)) };
+        const next: Shelf = { ...s, mailAt: now, packages: packages.map((p) => (due.includes(p) ? { ...p, pinged: true } : p)) };
         // Nothing waiting and nothing changed: the minute writes nothing.
-        const same = next.backfilled === s.backfilled && JSON.stringify(next.packages) === JSON.stringify(s.packages);
+        const same = JSON.stringify(next.packages) === JSON.stringify(s.packages);
         return same && (!waiting(s).length || now - (s.mailAt ?? 0) < 5 * MINUTE) ? null : next;
       });
       if (fresh) await ping(arrivedPing(fresh)).catch(() => 0);
@@ -184,7 +197,9 @@ export async function checkAccount(deps: Pick<ShelfDeps, "store" | "vault" | "fe
     // No login kept: a refusal stays on the page until he signs in again.
     if (got.state === "none") return s.account.state === "none" || s.account.state === "refused" ? null : { ...s, account: { state: "none", checkedAt: null, okAt: null } };
     if (got.state !== "ok") return { ...s, account: { ...s.account, state: got.state, checkedAt: deps.now } };
-    return { ...s, account: { state: "ok", checkedAt: deps.now, okAt: deps.now, found: foundOf(got.parcels, deps.now) }, packages: settleAccount(s.packages, got.parcels, deps.now) };
+    const settled = settleAccount(s.packages, got.parcels, deps.now);
+    // The mail is read first: only then is a parcel it doesn't have really one it never told of.
+    return { ...s, account: { state: "ok", checkedAt: deps.now, okAt: deps.now, found: foundOf(got.parcels, deps.now) }, filled: Boolean(s.history), packages: s.history ? fillHistory(settled, got.parcels, deps.now, newId) : settled };
   });
 }
 
@@ -194,8 +209,9 @@ export type ShelfRun = "idle" | "checked" | "failing" | "refused";
 export async function runShelf(deps: ShelfDeps): Promise<ShelfRun> {
   const { now } = deps;
   let shelf = await deps.store.read();
-  // Nothing waiting: the account is left alone, but for the one read that says what it lists.
-  if (!waiting(shelf).length && !(shelf.account.state === "ok" && !shelf.account.found)) return "idle";
+  // Nothing waiting: the account is left alone, but for the one read that says what it lists and fills in the history.
+  const owed = shelf.account.state === "ok" && (!shelf.account.found || (Boolean(shelf.history) && !shelf.filled));
+  if (!waiting(shelf).length && !owed) return "idle";
   const ending = (p: Package) => !p.cleared && !p.asked && now >= askAt(p) && now < feeAt(p);
   const opened = (p: Package) => !p.cleared && p.openedAt !== null && now >= p.openedAt + OPENED_ASK_MS;
   const charged = (p: Package) => !p.cleared && !p.feePinged && p.fee !== null;
@@ -205,7 +221,7 @@ export async function runShelf(deps: ShelfDeps): Promise<ShelfRun> {
   const read = shelf.account.checkedAt ?? 0;
   const late = shelf.packages.some((p) => !p.cleared && now >= nextReminder(p) + REMINDER_LATE_MS && read < nextReminder(p) + REMINDER_LATE_MS);
   let run: ShelfRun = "idle";
-  if (shelf.account.state !== "none" && shelf.account.state !== "refused" && (due || late || (shelf.account.state === "ok" && !shelf.account.found) || now - read >= ACCOUNT_EVERY_MS)) {
+  if (shelf.account.state !== "none" && shelf.account.state !== "refused" && (due || late || owed || now - read >= ACCOUNT_EVERY_MS)) {
     shelf = await checkAccount(deps);
     run = shelf.account.state === "ok" ? "checked" : shelf.account.state === "none" ? "idle" : shelf.account.state;
   }
@@ -274,10 +290,10 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 }
 
-/** What the page gets: the waiting ones with their codes, and three days of the ones he has. */
+/** What the page gets: the waiting ones with their codes, and thirty days of the ones he has. */
 export function viewOf(s: Shelf, now: number) {
   const packages = s.packages
-    .filter((p) => !p.cleared || now - p.cleared.at < 3 * DAY)
+    .filter((p) => !p.cleared || now - p.cleared.at < HISTORY_MS)
     .map((p) => ({ id: p.id, kiosk: p.kiosk, spot: p.spot, code: p.cleared ? null : p.code, undo: Boolean(p.cleared && p.code), carrier: p.carrier, deliveredAt: p.deliveredAt, freeDays: p.freeDays, fee: p.fee, cleared: p.cleared, seenAt: p.seenAt }));
   return { packages, account: s.account, ready: s.backfilled };
 }

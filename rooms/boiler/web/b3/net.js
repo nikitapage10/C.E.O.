@@ -1,9 +1,11 @@
 /* Boiler Room 2.0 > Overview (#1341): the neural boiler network, in three.js. Ported from the concept Nikita approved
-   on 2026-12-10 22:56Z ("that's perfect"): a wide wavy plane of gold plexus, six regions tinted by their live health,
+   on 2026-12-10 22:56Z ("that's perfect"): a wide wavy plane of gold plexus, seven regions tinted by their live health,
    sigil nanites, fog, lightning strikes from the cursor, WASD to fly. The regions, their sizes, faults and tags come in
    from the live feeds (B3.tsx); nothing in here is sample data. Behind an inner page it idles at half resolution. */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { isLite } from "@ceo/engine/web/lite.ts";
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -15,8 +17,8 @@ let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647), (seed - 
 const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
 const C = (h) => new THREE.Color(h);
 
-// six regions spread along one wide, wavy network; health tints each one
-const AT = { controls: [-4.4, 0, 0.9], map: [-2.0, 0, -1.4], security: [0.6, 0, -2.6], governance: [0.0, 0, 1.3], compliance: [2.9, 0, -0.6], tokenomics: [4.8, 0, 1.4] };
+// seven regions spread along one wide, wavy network; health tints each one
+const AT = { controls: [-4.4, 0, 0.9], map: [-2.0, 0, -1.4], security: [0.6, 0, -2.6], governance: [0.0, 0, 1.3], compliance: [2.9, 0, -0.6], tokenomics: [4.8, 0, 1.4], cortex: [-2.6, 0, 2.15] };
 const R = regions.map((r) => ({ ...r, at: AT[r.id] }));
 const H = (x, z) => 0.55 * Math.sin(0.55 * x + 0.35 * z + 0.4) + 0.3 * Math.cos(0.6 * z - 0.3 * x) + 0.12 * Math.sin(1.3 * x - 0.9 * z); R.forEach((r) => { r.v = new THREE.Vector3(r.at[0], H(r.at[0], r.at[2]), r.at[2]); r.c = C(r.col); });
 // the plane: a wide, gently waving sheet; points sit on it, a little above or below
@@ -25,7 +27,7 @@ function onPlane(spreadY) { const x = (rnd() - 0.5) * 18, z = -5.5 + rnd() * 8; 
 // ---------- renderer, camera: still, a slow sway, drag within limits ----------
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(canvasDpr());
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
 const HOME = { pos: new THREE.Vector3(0.5, 5.4, 6.2), tgt: new THREE.Vector3(0.5, -0.5, -0.8) };
@@ -56,7 +58,7 @@ for (const r of R) { const k = 220 + r.n * 4; const s = 0.8 + r.n * 0.006; for (
 for (let i = 0; i < 9000; i++) NODES.push({ p: onPlane(0.18) });
 for (let i = 0; i < 4200; i++) { const side = rnd(); const x = side < 0.35 ? -9.5 + rnd() * 4 : side < 0.7 ? 5.5 + rnd() * 4 : (rnd() - 0.5) * 19, z = side < 0.7 ? -5.5 + rnd() * 8 : 1 + rnd() * 2.2; NODES.push({ p: new THREE.Vector3(x, H(x, z) + gauss() * 0.2, z) }); }
 // bridges: denser bands of network between neighbouring regions, so the space between them fills in
-for (const [a, b] of [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [3, 5], [0, 3]]) for (let i = 0; i < 520; i++) { const t = rnd(); const x = R[a].v.x + (R[b].v.x - R[a].v.x) * t + gauss() * 0.7, z = R[a].v.z + (R[b].v.z - R[a].v.z) * t + gauss() * 0.7; NODES.push({ p: new THREE.Vector3(x, H(x, z) + gauss() * 0.22, z) }); }
+for (const [a, b] of [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [3, 5], [0, 3], [3, 6], [0, 6]].filter(([a, b]) => R[a] && R[b])) for (let i = 0; i < 520; i++) { const t = rnd(); const x = R[a].v.x + (R[b].v.x - R[a].v.x) * t + gauss() * 0.7, z = R[a].v.z + (R[b].v.z - R[a].v.z) * t + gauss() * 0.7; NODES.push({ p: new THREE.Vector3(x, H(x, z) + gauss() * 0.22, z) }); }
 NODES.forEach((n, i) => { n.i = i; n.li = regionOf(n.p); n.col = blendCol(n.p); n.hub = 0; n.flag = 0; n.far = n.p.z < -4.2 ? 1 : 0; });
 for (const [li, r] of R.entries()) {
   const mine = NODES.filter((n) => n.li === li && !n.far).sort((a, b) => a.p.distanceToSquared(r.v) - b.p.distanceToSquared(r.v));
@@ -329,12 +331,22 @@ const keys = new Set(); const typing = (e) => e.target && e.target.closest && e.
 function resize() { const rr = host.getBoundingClientRect(); W = Math.max(1, rr.width); H0 = Math.max(1, rr.height); OX = rr.left; OY = rr.top; renderer.setSize(W, H0, false); camera.aspect = W / H0; uni.aspect.value = camera.aspect; camera.updateProjectionMatrix(); }
 const RO = new ResizeObserver(resize); RO.observe(host); OFF.push(() => RO.disconnect()); on(window, "scroll", resize, { passive: true }); resize();
 const clock = new THREE.Clock(); const v = new THREE.Vector3(); let last = 0;
-let bgLow = false, lastDraw = 0; const PR0 = Math.min(devicePixelRatio, 2);
+let drawnLow = false, litHover = -1, touched = 0; on(canvas, "pointermove", (e) => { if (e.buttons) touched = performance.now(); }); on(canvas, "wheel", () => { touched = performance.now(); }, { passive: true });
+let bgLow = false, lastDraw = 0; const PR0 = canvasDpr();
 function frame() { if (dead) return;
   // behind an inner page the network idles: half resolution, ~15 fps, no lightning or physics, no fog/steam/shafts
   const low = cur >= 0 && !springing;
-  if (low !== bgLow) { bgLow = low; const pr = low ? PR0 * 0.5 : PR0; renderer.setPixelRatio(pr); uni.pr.value = pr; resize(); for (const o of [...fogs, ...steam, ...shafts]) o.visible = !low; }
-  if (low && performance.now() - lastDraw < 66) { requestAnimationFrame(frame); return; } lastDraw = performance.now();
+  if (low !== bgLow) { bgLow = low; drawnLow = false; const pr = low ? PR0 * 0.5 : PR0; renderer.setPixelRatio(pr); uni.pr.value = pr; resize(); for (const o of [...fogs, ...steam, ...shafts]) o.visible = !low; }
+  // the light version (lite.ts): a still picture. Behind an inner page it is drawn once and left; on the Overview, again
+  // at once while something is touched or moves, else every four seconds (new numbers)
+  const lite = isLite();
+  if (lite) {
+    if (hover !== litHover) { litHover = hover; touched = performance.now(); }
+    const busy = springing || keys.size > 0 || moved || performance.now() - touched < 900;
+    if (low ? drawnLow : !busy && performance.now() - lastDraw < 4000) { requestAnimationFrame(frame); return; }
+    drawnLow = low;
+  }
+  if (low && !lite && performance.now() - lastDraw < 66) { requestAnimationFrame(frame); return; } lastDraw = performance.now();
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - last); last = t; uni.time.value = reduce ? 0 : t;
   const k = Math.min(1, (performance.now() - popT) / 450); uni.pop.value = hover >= 0 ? Math.sin(k * Math.PI) * (1 - k) * 2.4 : 0;
   // the network holds still and only breathes: a slow sway, never an orbit

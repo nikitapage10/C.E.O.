@@ -4,7 +4,9 @@
  *
  * Turn by turn: it listens, a pause sends the words to Skippy's one mind (POST /api/skippy-room as "listen"), the answer
  * shows and plays in his voice, and it listens again for the follow-up. A quiet stretch stops it; a tap starts it again.
- * It never listens while Skippy talks, so he can't hear himself. The conversation is the one every surface shares, kept
+ * While Skippy talks it keeps an ear open so Nikita can talk over him ("I should be able to interrupt him as he's
+ * speaking. It should be conversational"): words that aren't Skippy's own coming back from the speaker cut the answer
+ * and become the next ask. The conversation is the one every surface shares, kept
  * on the server; the page holds only the lines on screen.
  *
  * Answers are spoken unless he turned the voice off, which this browser remembers. The browser may refuse what no tap
@@ -13,13 +15,20 @@
  */
 
 import { create } from "zustand";
+import { readShow, type Show } from "../skippy/show.ts";
 import { hush, play, unlock, wake } from "./player.ts";
-import { listen, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
+import { listen, micSupported, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
 
 export type ListenPhase = "idle" | "listening" | "thinking" | "speaking";
 
-/** This much quiet after the last words sends them. */
-export const QUIET_MS = 1_400;
+/** This much quiet after the last words sends them: room to breathe mid-sentence (Nikita: "give me a little bit of time"). */
+export const QUIET_MS = 2_200;
+/** When the words stop mid-thought ("and", "because", "um"), he is still thinking: wait this long instead. */
+export const THINKING_MS = 4_000;
+/** The longest an answer may take to come back before the turn is given up and it listens again. */
+export const ANSWER_MAX_MS = 60_000;
+/** The longest an answer may play: past it something stuck, and it listens again. */
+export const SPEAK_MAX_MS = 120_000;
 /** With nothing said at all: the first listen waits longer than the ones after an answer. */
 export const FIRST_EMPTY_MS = 12_000;
 export const NEXT_EMPTY_MS = 8_000;
@@ -37,6 +46,8 @@ export interface Line {
   /** The room whose submind said it; Skippy himself carries none. */
   voice?: string;
   failed?: boolean;
+  /** The answer's card (api/_skippy/show.ts): a list, options, states or a note, shown under the line. */
+  show?: Show;
 }
 
 export interface ListenStore {
@@ -78,9 +89,33 @@ export interface ListenDeps {
   /** Without a tap: gets the sound ready while the answer is on its way. */
   wake: () => Promise<void>;
   hush: () => void;
+  /** An ear kept open while an answer plays, where the browser gives words as they come; absent or null where it can't. */
+  overhear?: ((onWords: (words: string) => void, onOver: () => void) => Listener) | null;
 }
 
-export const browserDeps: ListenDeps = { listen, fetch: (input, init) => fetch(input, init), play, unlock, wake, hush };
+const wordsIn = (t: string): string[] => t.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+/** Words that cut in on their own, however few. */
+const HALT = /^(?:hey |ok(?:ay)? |no |skippy |wait |hold on |stop )*(?:stop|wait|hold on|skippy|shut up|quiet|enough|never ?mind|actually)\b/i;
+/**
+ * Whether what the microphone caught over an answer is Nikita cutting in, not the answer coming back from the speaker:
+ * a word that halts, or at least two words Skippy isn't saying.
+ */
+export function cutsIn(heard: string, saying: string): boolean {
+  const said = wordsIn(heard);
+  if (!said.length) return false;
+  const own = new Set(wordsIn(saying));
+  const fresh = said.filter((w) => !own.has(w));
+  if (HALT.test(heard.trim()) && said.length <= 4 && fresh.length) return true;
+  return fresh.length >= 2 && fresh.length / said.length >= 0.4;
+}
+
+const TRAILING = /(?:^|\s)(?:and|but|so|or|because|cause|if|when|then|that|which|like|um+|uh+|er+|the|a|an|to|of|with|for|my|is|was|in|on|at|from|about|maybe|also|plus|well)[,.…]*$/i;
+/** How long a pause sends these words: longer when they trail off mid-thought. */
+export const quietFor = (words: string): number => (TRAILING.test(words.trim()) ? THINKING_MS : QUIET_MS);
+const within = <T,>(p: Promise<T>, ms: number): Promise<T | "late"> => Promise.race([p, new Promise<"late">((r) => setTimeout(() => r("late"), ms))]);
+
+const hasWords = (): boolean => typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window) && micSupported();
+export const browserDeps: ListenDeps = { listen, fetch: (input, init) => fetch(input, init), play, unlock, wake, hush, overhear: (w, o) => listen(w, o) };
 
 let deps: ListenDeps = browserDeps;
 export const setDeps = (d: ListenDeps) => void (deps = d);
@@ -120,12 +155,22 @@ export function start({ tapped = false, empty = FIRST_EMPTY_MS } = {}): void {
   const n = turn;
   patch({ phase: "listening" });
   const end = () => turn === n && void finish(tapped);
-  listener = deps.listen((words) => {
-    if (turn !== n) return;
-    patch({ heard: words });
-    clear();
-    timer = setTimeout(end, QUIET_MS);
-  }, end);
+  let warmed = false;
+  try {
+    listener = deps.listen((words) => {
+      if (turn !== n) return;
+      patch({ heard: words });
+      clear();
+      timer = setTimeout(end, quietFor(words));
+      // His first words: wake the server and the sound now, so the answer has less to wait for once he stops.
+      if (warmed) return;
+      warmed = true;
+      void deps.fetch("/api/desk-auth", { credentials: "same-origin" }).catch(() => undefined);
+      if (useListen.getState().voice) void deps.wake().catch(() => undefined);
+    }, end);
+  } catch {
+    return patch({ phase: "idle", note: "Tap to talk." });
+  }
   timer = setTimeout(end, empty);
 }
 
@@ -137,7 +182,11 @@ export async function finish(tapped = true): Promise<void> {
   clear();
   const n = ++turn;
   patch({ phase: "thinking" });
-  const got: Heard = await l.finish();
+  // The browser's listen can go quiet without ever saying it ended: the words on screen are then the words.
+  const heard = useListen.getState().heard.trim();
+  const fin = await within(l.finish().catch((): Heard => ({ none: true })), 3_000);
+  if (fin === "late") l.cancel();
+  const got: Heard = fin === "late" ? (heard ? { text: heard } : { none: true }) : fin;
   if (turn !== n) return;
   // Refused with no tap behind it: the browser only wants one, so ask for that rather than call it broken.
   if ("error" in got) return patch({ phase: "idle", heard: "", note: tapped ? `${got.error} Allow it for this site in Safari's settings, then tap again.` : "Tap to talk." });
@@ -155,20 +204,23 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   if (text) add({ who: "nikita", text });
   patch({ heard: "" });
   const { voice: aloud } = useListen.getState();
-  if (aloud) void deps.wake().catch(() => undefined);
   timer = setTimeout(() => turn === n && patch({ waiting: waitLine(text) }), WAIT_LINE_MS);
   let say = "That didn't go through. Try again.";
   let ok = false;
   let voice: string | undefined;
   let sound: string | undefined;
+  let show: Show | undefined;
+  const gone = typeof AbortController === "undefined" ? null : new AbortController();
+  const late = setTimeout(() => gone?.abort(), ANSWER_MAX_MS);
   try {
     const res = await deps.fetch(`/api/skippy-room${text ? "" : "?room=listen"}`, {
       method: "POST",
+      ...(gone && { signal: gone.signal }),
       credentials: "same-origin",
       headers: { "Content-Type": "clip" in got ? got.clip.type || "audio/webm" : "application/json" },
       body: "clip" in got ? got.clip : JSON.stringify({ room: "listen", text, history, ...(!aloud && { mute: true }) }),
     });
-    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown };
+    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown; show?: unknown };
     if (turn !== n) return;
     if (res.status === 401) {
       clear();
@@ -179,18 +231,23 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       ok = res.ok;
     }
     if (typeof body.voice === "string") voice = body.voice;
+    if (res.ok) show = readShow(body.show);
     if (typeof body.audio === "string" && /^[A-Za-z0-9+/=]{100,}$/.test(body.audio)) sound = body.audio;
   } catch {
     /* the line above says it */
+  } finally {
+    clearTimeout(late);
   }
   if (turn !== n) return;
   clear();
-  add({ who: "skippy", text: say, ...(voice && { voice }), ...(!ok && { failed: true }) });
+  add({ who: "skippy", text: say, ...(voice && { voice }), ...(show && { show }), ...(!ok && { failed: true }) });
   patch({ waiting: null });
   if (sound && useListen.getState().voice) {
     patch({ phase: "speaking" });
+    overhear(say, n);
     try {
-      await deps.play(sound);
+      // A sound that never says it ended must not hold the page: past the longest answer, it is let go.
+      if ((await within(deps.play(sound), SPEAK_MAX_MS)) === "late") deps.hush();
     } catch {
       if (turn !== n) return;
       held = sound;
@@ -200,6 +257,37 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   }
   // Straight on to the follow-up.
   start({ empty: NEXT_EMPTY_MS });
+}
+
+/**
+ * The ear kept open while turn `n`'s answer plays. When Nikita talks over it the answer stops and this same listen
+ * carries on as his next ask, so the words that cut in aren't lost.
+ */
+function overhear(saying: string, n: number): void {
+  if (!deps.overhear || (deps === browserDeps && !hasWords())) return;
+  let cut = false;
+  let mine = 0;
+  const end = () => cut && turn === mine && void finish(false);
+  try {
+    listener = deps.overhear((words) => {
+      if (cut) {
+        if (turn !== mine) return;
+        patch({ heard: words });
+        clear();
+        timer = setTimeout(end, quietFor(words));
+        return;
+      }
+      if (turn !== n || !cutsIn(words, saying)) return;
+      cut = true;
+      mine = ++turn;
+      deps.hush();
+      clear();
+      patch({ phase: "listening", heard: words, waiting: null });
+      timer = setTimeout(end, quietFor(words));
+    }, end);
+  } catch {
+    listener = null;
+  }
 }
 
 /** The big button: talk, send what's been said, or cut in on the answer. */

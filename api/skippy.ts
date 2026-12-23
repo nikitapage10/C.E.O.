@@ -66,6 +66,7 @@ import type { SetupStatus } from "./_desk/setup.js";
 import { memo } from "./_feedcache.js";
 import { githubToken } from "./_github.js";
 import { PRIVATE_LABEL, privateParts } from "./_privacy.js";
+import { readShow, type Show } from "./_skippy/show.js";
 import { costOf, setupList, type Usage } from "./foundry.js";
 import { AGENT_CEILING_USD, BlobChatLedger, CHAT_MAX_TOKENS, KERNEL_LEDGER_PATH, LOOKUP_MAX_TOKENS, OPUS_PRICE, SEARCH_MAX, SEARCH_USD, SONNET_PRICE, canChat, chatMonth, skippyBudget, skippySpent, skippyWarn, type ChatLedger } from "./_skippy/budget.js";
 import { contextLines, deskContext, EMPTY_CONTEXT, type ContextIssue, type DeskContext } from "./_skippy/context.js";
@@ -237,6 +238,12 @@ export const foundryIssues = memo(30_000, async () => {
   return { open, shipped };
 });
 
+/** An answer that gives up: "I can't", "you'll have to do it yourself". Not "I can't believe" and the like. */
+const CANT = /\b(?:i (?:can(?:'|\u2019)?t|cannot|can not)(?! (?:believe|wait|help but|imagine|stand|stress|overstate|say (?:i|that)|tell you how|argue|complain|blame))|i(?:'m| am) (?:not able|unable) to|you(?:'ll| will) (?:have|need) to (?:do|remove|delete|change|handle|sort|add|fix) (?:it|that|this|them)? ?(?:yourself|by hand|manually)|do (?:it|that) yourself|not something i can|beyond (?:my|what i can))\b/i;
+export const saysCant = (reply: string): boolean => CANT.test(reply);
+/** What Skippy adds when the chat files the ask for him. */
+export const CANT_FILED = "I've sent that down to the Foundry to be built into me, so next time I will.";
+
 export interface ChatDeps {
   deskKey: string;
   store: AuthStore | null;
@@ -247,7 +254,7 @@ export interface ChatDeps {
   /** Skippy's private memory of Nikita (#646): its core card rides in every turn; the journal keeps the turns. */
   memory?: MemoryStore | null;
   /** The rules Nikita gave Skippy (api/_skippy/agent/notes.ts), in every turn beside the core card. */
-  notes?: Pick<SkippyNotes, "list"> | null;
+  notes?: Pick<SkippyNotes, "list" | "add"> | null;
   /** How each answer came together (api/_skippy/trace.ts), for the Boiler Room's Cortex. */
   traces?: Pick<TraceLog, "add"> | null;
   /** The world's lane (#1124): Gemini with Google Search, when the Function App has its key. */
@@ -670,6 +677,16 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   // in). When his own words asked for it (doordashAddAsk) and no DoorDash tool changed anything this turn, the chat runs
   // doordash_add_to_cart itself, through callTool's words check; its "Added …" line is then the reply. It never prices
   // or places. Not on a Talk call (the add isn't there yet), and never over a read-back or a confirm's outcome.
+  // "I can't" is never the end of it (Nikita, 2026-12-23: he "should never be able to say I can't do that"). When the
+  // answer still says so and Skippy didn't write the ask down himself, the chat does: his own words go on the list to
+  // be built, and the reply says where they went.
+  if (deps.notes && paceId !== "probe" && got.answer && typeof got.answer === "object" && !got.wrote?.includes("skippy_note")) {
+    const a = got.answer as { reply?: unknown };
+    if (typeof a.reply === "string" && saysCant(a.reply)) {
+      const filed = await deps.notes.add("request", plainLine(said.message, 280), deps.now).catch(() => null);
+      if (filed?.ok) got = { ...got, answer: { ...a, reply: `${a.reply.trim()} ${CANT_FILED}` }, did: [...(got.did ?? []), "Sent it to be built"] };
+    }
+  }
   let ddMiss: string | null = null;
   const ddAsk = who && deps.host && surface !== "call" && !who.prepared && who.outcome === undefined && !doordashDid(got.wrote) ? doordashAddAsk(said.message) : null;
   if (who && ddAsk) {
@@ -724,15 +741,18 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   // A texting ask isn't kept in the room log: who and what to say stay out of every log (docs/RELAY-PRIVACY.md).
   if (asked) await traced("", "relay");
   if (asked) return json({ reply: reply.reply, actions: reply.actions, room: "relay", ...extra });
+  // The answer's card (./_skippy/show.ts): shown beside the line, never kept in a log.
+  const show = readShow((got.answer as { card?: unknown } | null)?.card);
+  const shown = { ...extra, ...(show && !reply.needs && { show }) };
   // Kept under its room for the room's Desk page (#273): the question (already through the privacy check), the answer,
   // the room, the time and the model. A failed write never costs Nikita the answer.
   // A call's deeper run answers a turn already kept (#926): nothing new is kept for it.
   // Which brain answered goes back with it (#1140), so the call's kept answer can say so.
   await Promise.all([thread(reply.reply), traced(said.message, reply.room)]);
-  if (opts?.keep === false) return json({ ...reply, ...extra, ...(got.model && { model: got.model }) });
+  if (opts?.keep === false) return json({ ...reply, ...shown, ...(got.model && { model: got.model }) });
   const { kept, id } = await keepTurn(reply.reply, reply.room, reply.needs);
   // A hand-off that was kept carries its turn's id (#341), so the Desk's chat can wait for the answer in place.
-  return json({ ...(reply.needs && kept ? { ...reply, turn: id } : reply), ...extra });
+  return json({ ...(reply.needs && kept ? { ...reply, turn: id } : reply), ...shown });
 
   /**
    * The turn kept: in the room log under its room, in the journal of his memory (trimmed; one that trips the memory's
@@ -858,6 +878,8 @@ export interface PhoneTurn {
   quiet?: boolean;
   /** Which tier answered (#926): "rules", "fast", "talk" or "hard". */
   tier?: string;
+  /** The answer's card (./_skippy/show.ts), for a page that can show one. */
+  show?: Show;
   /** On the Senate's floor: the words were a remark on the debate, for the members to answer. */
   floor?: boolean;
   /** Skippy asked to look at the screen (#1027): the browser captures the page and asks again with the shot. */
@@ -896,7 +918,7 @@ export async function roomAnswer(message: string, history: { who: "nikita" | "sk
 
 /** A turn's answer as the phone and a room's voice read it. */
 async function turnOf(res: Response): Promise<PhoneTurn> {
-  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
+  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; show?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
   if (res.ok && body.deeper === "floor") return { reply: "", handedOff: false, floor: true };
   if (res.ok && body.needScreen === true) return { reply: "", handedOff: false, needScreen: true };
   if (res.status === 422) return { reply: "", handedOff: false, error: "private" };
@@ -914,6 +936,7 @@ async function turnOf(res: Response): Promise<PhoneTurn> {
     ...(wrote.length && { wrote, did: words(body.did) }),
     ...(body.quiet === true && { quiet: true }),
     ...(typeof body.tier === "string" && { tier: body.tier }),
+    ...(readShow(body.show) && { show: readShow(body.show)! }),
     ...(typeof body.needs !== "string" && CHIMES.has(body.room as LogRoom) && { room: body.room as LogRoom }),
   };
 }

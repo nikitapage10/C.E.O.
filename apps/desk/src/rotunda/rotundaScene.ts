@@ -1,3 +1,4 @@
+import { liteStep } from "@ceo/engine/web/lite.ts";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -2406,7 +2407,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       last = now;
       return;
     }
-    if (now - last < minStep) return;
+    if (now - last < Math.max(minStep, liteStep(pods.some((p) => p.speaking)))) return;
     const raw = Math.max(0, (now - last) / 1000);
     const dt = Math.min(0.05, raw);
     last = now;

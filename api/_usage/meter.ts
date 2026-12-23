@@ -42,6 +42,8 @@ export interface UsageLine extends Tokens {
   stop?: string;
   /** A Message Batches result (half price). */
   batch?: boolean;
+  /** How many calls this line sums, when it is a day's total from outside the Function App (./outside.ts). */
+  calls?: number;
 }
 
 /** A feature's stable id, or one picked from the call's model and whether it searches the web. */
@@ -80,7 +82,8 @@ export function openaiTokens(u: Json): Tokens {
   const details = obj(u.prompt_tokens_details ?? u.input_tokens_details);
   const cached = num(details.cached_tokens);
   const input = num(u.prompt_tokens ?? u.input_tokens);
-  return { ...ZERO, tokensIn: Math.max(0, input - cached), tokensOut: num(u.completion_tokens ?? u.output_tokens), cacheRead: cached };
+  const imageIn = num(details.image_tokens);
+  return { ...ZERO, tokensIn: Math.max(0, input - cached), tokensOut: num(u.completion_tokens ?? u.output_tokens), cacheRead: cached, ...(imageIn && { imageIn }) };
 }
 
 /** The tokens in a Gemini answer (`usageMetadata`, and its grounded searches). Thinking is billed as output. */
@@ -100,6 +103,7 @@ const addTokens = (a: Tokens, b: Tokens): Tokens => ({
   cacheWrite1h: Math.max(a.cacheWrite1h ?? 0, b.cacheWrite1h ?? 0),
   cacheRead: Math.max(a.cacheRead, b.cacheRead),
   searches: Math.max(a.searches, b.searches),
+  ...((a.imageIn || b.imageIn) && { imageIn: Math.max(a.imageIn ?? 0, b.imageIn ?? 0) }),
 });
 
 /** Which provider a URL belongs to, and whether it is a call the ledger counts. */

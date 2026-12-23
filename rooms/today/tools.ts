@@ -42,6 +42,59 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "read",
   },
   {
+    name: "list_remove",
+    room: "today",
+    title: "Took it off the list",
+    description:
+      "Take things off one of his lists when he asks (\"take the rain jacket off my Amazon list\", \"remove milk from the groceries\", \"I already bought the charger\"): list \"buy\" is Things to buy (his Amazon list), \"kitchen\" is the grocery list. Items in plain words; close matches are found. The closet's wish list has its own tool (closet_wish). He can put one back from the list for ten minutes.",
+    input: {
+      type: "object",
+      properties: { list: { type: "string", enum: ["buy", "kitchen"] }, items: { type: "array", items: { type: "string", maxLength: 60 }, maxItems: 12 } },
+      required: ["list", "items"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
+    name: "calendar_read",
+    room: "today",
+    title: "Looked at the calendar",
+    description:
+      "Read Nikita's Google Calendar: what is on between two local times (the next seven days when left out). It also says what day and time it is now on his calendar, so call it before working out a date like \"next Thursday\" and before every calendar_add, to see what is already on that day.",
+    input: {
+      type: "object",
+      properties: {
+        from: { type: "string", maxLength: 16, description: "Local start, as YYYY-MM-DDTHH:MM. Left out: now." },
+        to: { type: "string", maxLength: 16, description: "Local end, as YYYY-MM-DDTHH:MM. Left out: seven days after the start." },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    effect: "read",
+  },
+  {
+    name: "calendar_add",
+    room: "today",
+    title: "Added to the calendar",
+    description:
+      "Add an appointment to Nikita's Google Calendar when he asks for one. Only once you know the day, the time and, for anything away from home, where: ask him for what is missing first, in one short question, and never guess a time. travelMinutes blocks the drive before and after as their own two entries; use what he says, what a rule of his or your notebook says for that place, or ask how long the drive is when it is somewhere new. Runs at once on his words; say back the day, the time and the drive you blocked.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string", maxLength: 120, description: "What it is, short: \"Haircut\"." },
+        start: { type: "string", maxLength: 16, description: "Local start, as YYYY-MM-DDTHH:MM, worked out from the date calendar_read gave." },
+        minutes: { type: "integer", minimum: 5, maximum: 720, description: "How long it runs. Left out: an hour." },
+        where: { type: "string", maxLength: 160, description: "The place, when he gave one." },
+        who: { type: "string", maxLength: 160, description: "Who it is with, when he said." },
+        notes: { type: "string", maxLength: 400 },
+        travelMinutes: { type: "integer", minimum: 0, maximum: 180, description: "Minutes to block before and after for the drive. 0 or left out: none." },
+      },
+      required: ["title", "start"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
     name: "conversation_search",
     room: "today",
     title: "Looked back through our conversations",

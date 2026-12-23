@@ -23,8 +23,10 @@ export const ACCOUNT_MATCH_MS = 15 * MINUTE;
 export const REMINDER_LATE_MS = 20 * MINUTE;
 /** A cleared package keeps its code this long, for Undo; the package itself is kept KEEP_MS. */
 export const CODE_KEEP_MS = DAY;
-export const KEEP_MS = 14 * DAY;
-export const MAX_PACKAGES = 60;
+export const KEEP_MS = 31 * DAY;
+/** What the page's history shows (Nikita, 2026-12-23: "the last 30 days"). */
+export const HISTORY_MS = 30 * DAY;
+export const MAX_PACKAGES = 200;
 /** The question before free pickup ends goes out this long before it. */
 export const ASK_BEFORE_MS = 3 * HOUR;
 /** Opened at the kiosk with no answer: asked once, this much later. */
@@ -90,6 +92,9 @@ export interface Shelf {
   /** When the parcel mail was last known to be read right up to date. */
   mailAt: number | null;
   account: AccountStatus;
+  /** The month's parcel mail was read once, and the account's own list then filled in what it knew better. */
+  history?: boolean;
+  filled?: boolean;
 }
 
 export const emptyShelf = (): Shelf => ({ v: 1, packages: [], backfilled: false, mailAt: null, account: { state: "none", checkedAt: null, okAt: null } });
@@ -135,6 +140,9 @@ export function addMail(packages: readonly Package[], m: ParcelMail, id: string,
       );
     }
   }
+  // The first mail of one already known by its reminders (an older stretch of the mailbox read later).
+  const first = m.reminder ? undefined : packages.find((p) => p.mails.length > 0 && p.reminders === p.mails.length && Math.abs(p.deliveredAt - m.at) <= SAME_TIME_MS && p.kiosk === m.kiosk && sameSpot(p.spot, m.spot) && (!p.code || !m.code || p.code === m.code));
+  if (first) return packages.map((p) => (p === first ? { ...p, deliveredAt: m.at, carrier: p.carrier || m.carrier, mails: [m.id, ...p.mails] } : p));
   const fresh: Package = {
     id,
     kiosk: m.kiosk,
@@ -165,13 +173,14 @@ export function nextReminder(p: Pick<Package, "deliveredAt" | "lastMailAt">): nu
 
 /**
  * Clears what a missing reminder says is gone. Called only once every mail up to `now` has been read, so an outage
- * never clears anything. A package the account listed as waiting after its reminder was due stays whatever the mail did.
+ * never clears anything. It is dated when the reminder counted as missing, however late that is noticed. A package the account listed as waiting after its reminder was due stays whatever the mail did.
  */
 export function clearQuiet(packages: readonly Package[], now: number): Package[] {
   return packages.map((p) => {
-    if (p.cleared || now < nextReminder(p) + REMINDER_GRACE_MS) return p;
+    const missed = nextReminder(p) + REMINDER_GRACE_MS;
+    if (p.cleared || now < missed) return p;
     if (p.seenAt !== null && p.seenAt >= nextReminder(p)) return p;
-    return { ...p, cleared: { how: "quiet", at: now } };
+    return { ...p, cleared: { how: "quiet", at: missed } };
   });
 }
 
@@ -185,7 +194,7 @@ export function prune(packages: readonly Package[], now: number): Package[] {
 }
 
 /** The account's own counts, for the page to show that it reads. */
-export const foundOf = (parcels: readonly AccountParcel[], now: number) => ({ waiting: parcels.filter((p) => p.leftAt === null).length, collected: parcels.filter((p) => p.leftAt !== null && !p.returned && now - p.leftAt < 30 * DAY).length });
+export const foundOf = (parcels: readonly AccountParcel[], now: number) => ({ waiting: parcels.filter((p) => p.leftAt === null).length, collected: parcels.filter((p) => p.leftAt !== null && !p.returned && now - p.leftAt < HISTORY_MS).length });
 
 /** A parcel as the account lists it. */
 export interface AccountParcel {
@@ -199,11 +208,12 @@ export interface AccountParcel {
 
 /**
  * What the account proves: a waiting package it lists as collected clears, and one it lists as waiting is marked seen.
+ * One that only looked picked up gets the real time, or comes back if it is in fact still there; his own tap stands.
  * Paired one to one by delivery time. A package it doesn't list at all is left alone: silence proves nothing.
  */
 export function settleAccount(packages: readonly Package[], parcels: readonly AccountParcel[], now: number): Package[] {
   const pairs = packages
-    .flatMap((p) => (p.cleared ? [] : parcels.map((a) => ({ p, a, off: Math.abs(a.deliveredAt - p.deliveredAt) })).filter((x) => x.off <= ACCOUNT_MATCH_MS)))
+    .flatMap((p) => parcels.map((a) => ({ p, a, off: Math.abs(a.deliveredAt - p.deliveredAt) })).filter((x) => x.off <= ACCOUNT_MATCH_MS))
     .sort((x, y) => x.off - y.off);
   const by = new Map<string, AccountParcel>();
   const used = new Set<string>();
@@ -214,10 +224,23 @@ export function settleAccount(packages: readonly Package[], parcels: readonly Ac
   }
   return packages.map((p) => {
     const a = by.get(p.id);
-    if (!a) return p;
-    if (a.leftAt === null) return { ...p, seenAt: now };
+    if (!a || (p.cleared && p.cleared.how !== "quiet")) return p;
+    if (a.leftAt === null) return { ...p, seenAt: now, cleared: null };
     return { ...p, cleared: { how: "account", at: a.leftAt, ...(a.returned && { returned: true }) } };
   });
+}
+
+/** The account's parcels of the past month that no mail told of, as history: when they came and went, and no more. */
+export function fillHistory(packages: readonly Package[], parcels: readonly AccountParcel[], now: number, id: () => string): Package[] {
+  const free = [...packages];
+  const extra: Package[] = [];
+  for (const a of [...parcels].sort((x, y) => x.deliveredAt - y.deliveredAt)) {
+    const near = free.map((p, i) => ({ i, off: Math.abs(p.deliveredAt - a.deliveredAt) })).filter((x) => x.off <= ACCOUNT_MATCH_MS).sort((x, y) => x.off - y.off)[0];
+    if (near) free.splice(near.i, 1);
+    else if (a.leftAt !== null && now - a.leftAt < HISTORY_MS)
+      extra.push({ id: id(), kiosk: "", spot: null, code: null, carrier: "", deliveredAt: a.deliveredAt, freeDays: 0, lastMailAt: a.deliveredAt, mails: [], reminders: 0, fee: null, cleared: { how: "account", at: a.leftAt, ...(a.returned && { returned: true }) }, seenAt: null, pinged: true, asked: true, feePinged: true, openedAt: null });
+  }
+  return [...packages, ...extra];
 }
 
 export type FeeTone = "free" | "soon" | "fee";

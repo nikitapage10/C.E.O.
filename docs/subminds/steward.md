@@ -37,11 +37,19 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   One look at every size, a fashion house's: white, Bodoni names, light Jost, hairlines, no tiles or rounded buttons,
   slow motion. The phone is a closet (the 3D rail; a new view moves the same garments). From 900 px up it is a shop,
   with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.
+  The closet has no bar of its own at the top: on a phone one button in the bottom corner opens the views, on a desktop
+  they are a list down the left side. A garment is one closed 3D skin; it fades in and never breaks up into threads or
+  dots (Nikita, 2026-12-23: bad shoulders, hard edges).
 - **The plants** (`/haven/plants`, #1352): the cabinet and the office pair in 3D, drawn in code. Nothing measures a pot, so
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts
   (`plantCourt.ts`) must be true of the species; the lore is made up, so keep the two apart. Lore that names
-  a real person goes in the private store (`absent` in `haven/plants.json`), never the repo. All five are toxic to cats, and each page says so. Opening a plant is its portrait: blackout, one
+  a real person goes in the private store (`absent` in `haven/plants.json`), never the repo, and so do the tales of the plants still here (`journeys`), which
+  the page shows in place of `lore`. Every tale is a narrative in the voice of an old fairy tale, with a beginning and an end, never a
+  list of facts (Nikita, 2026-12-23), and what really happened is underneath it.
+  The plants who left have models too, picked by species (`plantLost.ts`): the ones being nursed look nursed, the dead one is wilted.
+  Nobody measures a pot, so repotting is a guess from the calendar plus the signs to look for, and says so. All five are toxic to cats, and each page says so. In the cabinet and the office every plant looks like a plain healthy one, tidy and
+  inside the cabinet (Nikita, 2026-12-23); scars, regalia and character show only in its portrait. Opening a plant is its portrait: blackout, one
   spotlight, its regalia, its house's painted banners (`plantCrest.ts`)
   and living roots on the plinth. The plant houses are organic and their own: no Syntherion, Great Houses or Tide in them
   (Nikita, 2026-12-23). A new plant needs a house, arms, regalia and a seat. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
@@ -62,7 +70,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its
   dock, and out with no place known it is not drawn. All that falls is one draw call, and lying snow, fog and the panes'
   weather are written into materials already there: keep the phone's whole house under about 130 draw calls and add no
-  point lights.
+  point lights. In the light version and under reduced motion it holds still and an idle house draws nothing.
 - **Each page has the machine to itself** (Nikita, 2026-12-23; `apps/desk/src/keptRooms.ts`): never mount, build or draw
   anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
   drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL
@@ -71,13 +79,20 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   an icon there (on a phone, where only four rooms and More fit, it goes under More), and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second
   menu bar under the Desk's own at the top, anywhere on the site** (Nikita, 2026-12-23): a room's own menu goes at the bottom.
 - **The house's finish (#1356, `finish.ts`).** The kits (`homeKit`, `gymKit`, `seatKit`, `packageBlock`) build from `GymGeo`'s unit boxes and cylinders into `this.still`; `mergeStill` joins them into one mesh a material and rounds their edges at real size. Anything that moves or hides later is marked `live()`, or it will be joined and stay put (a live vacuum, an opening door). No new point lights: every light is worked out for every pixel. The one sky light throws the shadows, and its map is redrawn only when `shadowMap.needsUpdate` is set, so set it when something changes place. Textures are drawn on canvases, never downloaded. What the windows show is `paneMat` and `glintMat` in `updateLights`: weather goes there.
+- **Recipe steps** (Nikita, 2026-12-23): no semicolons, one short action to a line, small prep grouped into one step (at
+  most 6 steps), and the pictures show the step being done. At most three pictures at once, big and overlapping a
+  little, and every line's number is on one of them. A test in `rooms/haven/web/kitchen/kitchen.test.ts` holds it.
+- **Groceries:** DoorDash first, King Soopers second.
 - **Mobile first:** design every Haven change for the phone too.
 
 ## Where things live
 
+- Kitchen: `rooms/haven/web/kitchen/` (the table, cooking, shopping, the counter screen), the plan's rules in
+  `api/_haven/mealShape.ts` (shared with the browser), `meals.ts`. How it works: docs/HOME-DEVICES.md, "The kitchen page".
 - Closet: `api/_haven/closetShape.ts` (the outfit, packing and gap rules, shared with the browser), `closet.ts` (storage,
   tagging, cutouts), `rooms/haven/web/closetScene.ts` (the 3D stage), `closetMotion.ts` (springs and rail layout),
-  `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
+  `closetMesh.ts` (a garment's body from its picture), `ClosetWorn.tsx` and `closetWorn.ts` (the wear history and saved
+  outfits, `looks.ts` in the API), `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
   Class names there start `cl-`, which `desk.css` also uses, so check for a clash before adding one.
 - Plants: `api/_haven/plantShape.ts` (which plants, their dates and estimates, shared with the browser), `plants.ts` (the
   log, and `syncPlants`, which keeps Today's to-dos in step), `rooms/haven/web/plantScene.ts` (the 3D), `PlantsTab.tsx`.

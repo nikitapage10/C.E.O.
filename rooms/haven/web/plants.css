@@ -232,6 +232,7 @@
   font-variant-numeric: tabular-nums;
 }
 [data-room="haven"] .pl-d.is-due,
+[data-room="haven"] .pl .pl-about b.is-due,
 [data-room="haven"] .pl .pl-big.is-due {
   color: var(--pl-due);
 }

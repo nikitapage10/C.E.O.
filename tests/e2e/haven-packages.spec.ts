@@ -24,12 +24,15 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => new Promise<void>((done) => server.close(() => done())));
 
-const made = (id: string, kiosk: string, spot: object, code: string, hours: number) => ({ id, kiosk, spot, code, undo: false, carrier: "USPS", deliveredAt: Date.now() - hours * HOUR, freeDays: 2, fee: null, cleared: null as object | null, seenAt: null });
+const made = (id: string, kiosk: string, spot: object, code: string | null, hours: number) => ({ id, kiosk, spot, code, undo: false, carrier: "USPS", deliveredAt: Date.now() - hours * HOUR, freeDays: 2, fee: null, cleared: null as object | null, seenAt: null });
 
 /** The endpoints, with a small shelf of their own: what the page marks changes what it reads next. */
 async function stub(page: Page, some: boolean) {
   const now = Date.now(), posts: Array<Record<string, unknown>> = [];
-  let shelf = some ? [made("000000000001", "B", { kind: "box", box: "32", size: "M" }, "50607080", 45), made("000000000002", "A", { kind: "box", box: "14", size: "L" }, "10203040", 9), made("000000000003", "A", { kind: "room" }, "11223344", 4)] : [];
+  let shelf = some ? [made("000000000001", "B", { kind: "box", box: "32", size: "M" }, "50607080", 45), made("000000000002", "A", { kind: "box", box: "14", size: "L" }, "10203040", 9), made("000000000003", "A", { kind: "room" }, "11223344", 4)] : [
+    { ...made("000000000004", "B", { kind: "box", box: "7", size: "S" }, null, 60), cleared: { how: "account", at: now - 50 * HOUR } },
+    { ...made("000000000005", "A", { kind: "room" }, null, 24 * 21), cleared: { how: "quiet", at: now - 24 * 20 * HOUR } },
+  ];
   let account = { state: "none", checkedAt: null as number | null, okAt: null as number | null, found: undefined as { waiting: number; collected: number } | undefined };
   const view = () => ({ packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
@@ -95,6 +98,11 @@ test("nothing waiting, and the parcel account signed in (#1353)", async ({ page 
   await page.goto(`${BASE}/haven/packages`);
   const pk = page.locator(".pk");
   await expect(pk.getByRole("heading", { name: "Nothing waiting" })).toBeVisible({ timeout: 20_000 });
+  await pk.getByText("Last 30 days").click();
+  await expect(pk.locator(".pk-had li")).toHaveCount(2);
+  await expect(pk.locator(".pk-had li").first()).toContainText("Box 7 · Kiosk B · USPS");
+  await settle(page, "history", 9_000);
+  await pk.getByText("Last 30 days").click();
   await pk.getByRole("button", { name: "Sign in to Parcel Pending" }).click();
   await settle(page, "signin");
   await pk.getByLabel("Email").fill("someone@example.com");

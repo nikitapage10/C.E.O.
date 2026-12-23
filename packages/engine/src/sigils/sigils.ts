@@ -1,3 +1,4 @@
+import { canvasDpr } from "../web/phone.ts";
 import "@fontsource/noto-sans-symbols/400.css";
 import "@fontsource/noto-sans-symbols-2/400.css";
 import "@fontsource/noto-sans-runic/400.css";
@@ -217,7 +218,7 @@ export class SigilStage {
     host.appendChild(cv);
     this.cv = cv;
     this.ctx = cv.getContext("2d");
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = canvasDpr();
     // The arcane fonts come in on first use; redraw the atlases once they have.
     void this.fontsIn();
     document.addEventListener("visibilitychange", this.wake);

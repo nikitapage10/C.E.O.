@@ -76,3 +76,29 @@
   .desk .b3d .cx-list button { min-height: 44px; } .desk .b3d .cd > header:has(.cx-find) { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .desk .b3d :is(.cx-flow em b, .cx-mic[data-on]) { animation: none; } }
+
+/* sparring */
+.desk .b3d .cx-score { margin: 12px 0 0; font: 400 11px var(--b3-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--a); }
+.desk .b3d .cx-spar { margin-top: 16px; }
+.desk .b3d .cx-ask { margin: 0 0 14px auto; max-width: 560px; width: fit-content; padding: 10px 16px; font: 300 17px/1.45 var(--b3-f); color: #ece4d6; background: rgba(255, 236, 205, 0.07); border-radius: 16px 16px 4px 16px; }
+.desk .b3d .cx-spar p.cx-ask small { display: block !important; margin-bottom: 3px; font: 400 10px var(--b3-mono); letter-spacing: 0.08em; text-transform: uppercase; color: #8d867a; }
+.desk .b3d .cx-ring { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 12px; }
+.desk .b3d .cx-ring button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; cursor: pointer; border: 1px solid rgba(255, 236, 205, 0.14); border-radius: 14px; background: rgba(255, 236, 205, 0.03); transition: border-color 0.15s, background 0.15s, transform 0.15s; }
+.desk .b3d .cx-ring button:hover, .desk .b3d .cx-ring button:focus-visible { border-color: var(--a); background: color-mix(in srgb, var(--a) 9%, transparent); transform: translateY(-2px); }
+.desk .b3d .cx-ring button:disabled { opacity: 0.5; cursor: default; transform: none; }
+.desk .b3d .cx-ring small { font: 500 12px var(--b3-mono); color: var(--a); }
+.desk .b3d .cx-ring span { font: 300 16px/1.55 var(--b3-f); color: #ece4d6; overflow-wrap: anywhere; }
+.desk .b3d .cx-ring em { margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); font: 300 13px/1.45 var(--b3-f); font-style: normal; color: #8d867a; }
+@media (max-width: 700px) { .desk .b3d .cx-ring { grid-template-columns: 1fr; } }
+
+/* The archive's months over the conversations. */
+.desk .b3d .cx-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.desk .b3d .cx-months button[aria-pressed="true"] {
+  border-color: currentColor;
+  color: #fff;
+}

@@ -1,3 +1,4 @@
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -304,7 +305,7 @@ export class PackageScene {
     private readonly still: boolean,
   ) {
     this.gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: "high-performance" });
-    this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.gl.setPixelRatio(canvasDpr());
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 1.12;
     this.gl.shadowMap.enabled = true;

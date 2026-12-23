@@ -36,6 +36,8 @@ export const OPENAI_ADMIN = "https://api.openai.com/v1/organization";
 export const ANTHROPIC_VERSION = "2026-10-21";
 /** How many days each pull covers (both APIs take up to 31 daily buckets a page). */
 export const PULL_DAYS = 31;
+/** How far back a provider's first pull reaches, page by page, so the months before its key was added are there too. */
+export const FIRST_PULL_DAYS = 90;
 /** How many days are kept. */
 export const KEEP_DAYS = 120;
 /** Once a night at 06:30 UTC, after both providers have closed the day. */
@@ -105,15 +107,15 @@ async function pages(fetcher: Fetch, headers: Record<string, string>, next: (pag
 const dayOfIso = (v: unknown) => (typeof v === "string" ? v.slice(0, 10) : "");
 const dayOfUnix = (v: unknown) => (typeof v === "number" ? new Date(v * 1000).toISOString().slice(0, 10) : "");
 
-/** The window a pull asks for: midnight UTC `PULL_DAYS` days back. */
-export const pullStart = (now: number) => {
+/** The window a pull asks for: midnight UTC `days` days back, today counted. */
+export const pullStart = (now: number, days = PULL_DAYS) => {
   const d = new Date(now);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (PULL_DAYS - 1));
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (days - 1));
 };
 
 /** Anthropic's daily cost and tokens by model. */
-export async function pullAnthropic(key: string, fetcher: Fetch, now: number): Promise<ProviderTruth["days"]> {
-  const from = new Date(pullStart(now)).toISOString().replace(/\.\d{3}Z$/, "Z");
+export async function pullAnthropic(key: string, fetcher: Fetch, now: number, back = PULL_DAYS): Promise<ProviderTruth["days"]> {
+  const from = new Date(pullStart(now, back)).toISOString().replace(/\.\d{3}Z$/, "Z");
   const headers = { "x-api-key": key, "anthropic-version": ANTHROPIC_VERSION };
   const days: ProviderTruth["days"] = {};
   const cost = await pages(fetcher, headers, (p) => `${ANTHROPIC_ADMIN}/cost_report?starting_at=${from}&group_by[]=description&limit=${PULL_DAYS}${p ? `&page=${encodeURIComponent(p)}` : ""}`);
@@ -137,8 +139,8 @@ export async function pullAnthropic(key: string, fetcher: Fetch, now: number): P
 }
 
 /** OpenAI's daily cost by line item's model, and completions tokens by model. */
-export async function pullOpenAI(key: string, fetcher: Fetch, now: number): Promise<ProviderTruth["days"]> {
-  const from = Math.floor(pullStart(now) / 1000);
+export async function pullOpenAI(key: string, fetcher: Fetch, now: number, back = PULL_DAYS): Promise<ProviderTruth["days"]> {
+  const from = Math.floor(pullStart(now, back) / 1000);
   const headers = { Authorization: `Bearer ${key}` };
   const days: ProviderTruth["days"] = {};
   const cost = await pages(fetcher, headers, (p) => `${OPENAI_ADMIN}/costs?start_time=${from}&bucket_width=1d&group_by=line_item&limit=${PULL_DAYS}${p ? `&page=${encodeURIComponent(p)}` : ""}`);
@@ -190,13 +192,14 @@ export async function runUsagePull(deps: PullDeps): Promise<Partial<Record<Truth
   const keys: Record<TruthProvider, string> = { anthropic: deps.env.ANTHROPIC_ADMIN_KEY?.trim() ?? "", openai: deps.env.OPENAI_ADMIN_KEY?.trim() ?? "" };
   const out: Partial<Record<TruthProvider, "pulled" | "waiting" | "failed">> = {};
   const fresh: Partial<Record<TruthProvider, ProviderTruth>> = {};
+  const kept = keys.anthropic || keys.openai ? await readTruth(deps.blob).catch((): Truth => ({})) : {};
   for (const p of ["anthropic", "openai"] as const) {
     if (!keys[p]) {
       out[p] = "waiting";
       continue;
     }
     try {
-      const days = await (p === "anthropic" ? pullAnthropic : pullOpenAI)(keys[p], deps.fetcher, deps.now);
+      const days = await (p === "anthropic" ? pullAnthropic : pullOpenAI)(keys[p], deps.fetcher, deps.now, Object.keys(kept[p]?.days ?? {}).length ? PULL_DAYS : FIRST_PULL_DAYS);
       fresh[p] = { pulledAt: deps.now, ok: true, days };
       out[p] = "pulled";
     } catch (e) {

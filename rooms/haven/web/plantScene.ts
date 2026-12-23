@@ -1,9 +1,13 @@
+import { liteStep } from "@ceo/engine/web/lite.ts";
+import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { PlantId } from "../../../api/_haven/plantShape.ts";
+import { Leaves, V, clamp, leafGeo, leafMaker, lerp, picture, reseed, rnd, veins } from "./plantLeaves.ts";
 import { isHouse } from "./plantCrest.ts";
-import { createStage, type Stage, type StageId } from "./plantStage.ts";
+import { buildLost, lostKind, type Lost, type LostKind } from "./plantLost.ts";
+import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
 /**
  * The plant cabinet (#1352): one lit wire cabinet with three plants and a humidifier, and the office pair on a black table.
@@ -43,43 +47,6 @@ interface Plant {
   droop: number;
 }
 type Point = [number, number, number];
-type Ctx = CanvasRenderingContext2D;
-interface LeafShape {
-  w: (t: number) => number;
-  lobe: number;
-  fold: number;
-  curl: number;
-  wave?: number;
-}
-
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
-let seed = 7;
-const rnd = (a = 0, b = 1) => ((seed = (seed * 16807) % 2147483647), a + ((seed - 1) / 2147483646) * (b - a));
-
-/* ── pictures drawn in code ── */
-function picture(w: number, h: number, draw: (x: Ctx, w: number, h: number) => void, srgb = true) {
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-/* A leaf's picture: x runs edge to edge, the tip is at the top, the midrib runs up the middle. */
-const veins = (x: Ctx, w: number, h: number, n: number, tone: string, width: number, rise: number) => {
-  x.strokeStyle = tone; x.lineCap = "round";
-  for (let i = 0; i < n; i++) {
-    const y = h * (0.96 - (i / n) * 0.86);
-    for (const s of [-1, 1]) {
-      x.lineWidth = width * (1 - (i / n) * 0.5);
-      x.beginPath(); x.moveTo(w / 2, y);
-      x.quadraticCurveTo(w / 2 + s * w * 0.28, y - h * rise * 0.45, w / 2 + s * w * 0.52, y - h * rise); x.stroke();
-    }
-  }
-  x.lineWidth = width * 2; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, 0); x.stroke();
-};
 const SKIN = {
   pothos: () => picture(256, 320, (x, w, h) => {
     x.fillStyle = "#2f7a35"; x.fillRect(0, 0, w, h);
@@ -114,6 +81,15 @@ const SKIN = {
     x.strokeStyle = "rgba(150,190,110,.22)"; x.lineWidth = 1;
     for (let i = 0; i < 90; i++) { const px = rnd(0, w), py = rnd(0, h); x.beginPath(); x.moveTo(px, py); x.lineTo(px + rnd(-26, 26), py + rnd(-26, 26)); x.stroke(); }
   }),
+  /** The same leaf after a fight: three claw marks through it, a piece out of the side, and brown where it healed. */
+  figTorn: () => picture(320, 400, (x, w, h) => {
+    x.drawImage(SKIN.fig().image as HTMLCanvasElement, 0, 0);
+    const claws = [0, 1, 2].map((i) => [w * (0.6 + i * 0.12), h * (0.2 + i * 0.05), w * (0.24 + i * 0.12), h * (0.5 + i * 0.06)] as const);
+    const slash = ([a, b, c, d]: (typeof claws)[number], wide: number) => { x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo((a + c) / 2 + wide, (b + d) / 2 + wide, c, d); x.quadraticCurveTo((a + c) / 2 - wide, (b + d) / 2 - wide, a, b); x.fill(); };
+    const bite = (r: number) => { x.beginPath(); for (const [px, py, k] of [[0.02, 0.36, 1], [0.05, 0.46, 0.8], [0, 0.55, 0.9]] as const) { x.moveTo(w * px + r * k, h * py); x.arc(w * px, h * py, r * k, 0, 7); } x.fill(); };
+    x.fillStyle = "#7a4d24"; for (const c of claws) slash(c, 26); bite(62);
+    x.globalCompositeOperation = "destination-out"; for (const c of claws) slash(c, 15); bite(50);
+  }),
   snake: () => picture(160, 640, (x, w, h) => {
     x.fillStyle = "#5f7f58"; x.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += rnd(12, 24)) {
@@ -132,33 +108,21 @@ const SKIN = {
   }),
 };
 
-/* ── leaf bodies: a sheet with an outline, a fold along the midrib and a curl ── */
+/* ── leaf outlines ── */
 const SHAPE = {
   heart: { w: (t: number) => 0.47 * Math.pow(Math.sin(Math.PI * (0.27 + 0.73 * t)), 0.82) * (1 - 0.3 * Math.pow(t, 6)), lobe: 0.2, fold: 0.2, curl: 0.34 },
   fig: { w: (t: number) => 0.13 + 0.26 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.93)), 0.7) * (0.62 + 0.75 * t) - 0.13 * Math.pow(t, 14) - 0.05 * Math.exp(-((t - 0.3) ** 2) / 0.02), lobe: 0.05, fold: 0.2, curl: 0.3, wave: 0.035 },
   sword: { w: (t: number) => 0.052 * (0.62 + 1.1 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.12))) * Math.pow(1 - t, 0.42), lobe: 0, fold: 0.7, curl: 0.03, wave: 0.004 },
   almond: { w: (t: number) => 0.235 * Math.pow(Math.sin(Math.PI * clamp(0.04 + t * 0.96, 0, 1)), 0.85), lobe: 0, fold: 0.35, curl: 0.16 },
 };
-function leafGeo({ w, lobe, fold, curl, wave = 0 }: LeafShape, nu = 10, nv = 16) {
-  const g = new THREE.PlaneGeometry(1, 1, nu, nv), p = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) {
-    const s = p.getX(i) * 2, t = p.getY(i) + 0.5, half = Math.max(0.001, w(t)), a = Math.abs(s);
-    const y = t - lobe * Math.pow(a, 1.3) * Math.pow(1 - t, 3) * 1.6;
-    const z = a * half * fold - curl * t * t + wave * Math.sin(t * 24 + s * 2.4) * a * a;
-    p.setXYZ(i, s * half, y, z);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 export type PlantScene = ReturnType<typeof createPlants>;
 
 export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
-  seed = 7;
+  reseed();
   const canvas = document.createElement("canvas");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+  gl.setPixelRatio(canvasDpr());
   gl.toneMapping = THREE.ACESFilmicToneMapping;
   gl.toneMappingExposure = 1.08;
   gl.shadowMap.enabled = true;
@@ -224,41 +188,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
   add(scene, new THREE.BoxGeometry(14, 0.11, 0.02), new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.6 }), 1, 0.055, -0.41);
 
-  /* ── leaves: one instanced mesh per species, swaying in the shader; `droop` hangs them, per plant ── */
-  const wind = { value: 0 };
-  const leafMat = (map: THREE.Texture, opt: THREE.MeshStandardMaterialParameters = {}) => {
-    const m = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.46, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1, ...opt });
-    const droop = { value: 0 };
-    m.onBeforeCompile = (s) => {
-      s.uniforms.uTime = wind; s.uniforms.uDroop = droop;
-      s.vertexShader = "uniform float uTime, uDroop;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-        float ph = instanceMatrix[3].x * 13.0 + instanceMatrix[3].y * 7.0 + instanceMatrix[3].z * 11.0;
-        float reach = transformed.y * transformed.y;
-        transformed.z -= reach * (uDroop * 0.95 + 0.035 * sin(uTime * 1.25 + ph));
-        transformed.y *= 1.0 - uDroop * 0.22;
-        transformed.x *= 1.0 - uDroop * 0.24;
-        transformed.x += reach * 0.022 * sin(uTime * 0.9 + ph * 1.7);`);
-    };
-    m.userData.droop = droop;
-    return m;
-  };
-  class Leaves {
-    private list: Array<[THREE.Matrix4, number | string]> = [];
-    /* A leaf from `at`, its tip toward `dir`, its face toward `face`. */
-    put(at: THREE.Vector3, dir: THREE.Vector3, face: THREE.Vector3, size: number, tint: number | string = 1) {
-      const y = dir.clone().normalize(), z = face.clone().addScaledVector(y, -face.dot(y)).normalize(), x = y.clone().cross(z);
-      const m = new THREE.Matrix4().makeBasis(x, y, z);
-      m.scale(V(size, size, size)); m.setPosition(at);
-      this.list.push([m, tint]);
-    }
-    build(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material) {
-      const im = new THREE.InstancedMesh(geo, mat, this.list.length), c = new THREE.Color();
-      this.list.forEach(([m, t], i) => { im.setMatrixAt(i, m); im.setColorAt(i, typeof t === "number" ? c.setScalar(t) : c.set(t)); });
-      im.castShadow = im.receiveShadow = true; im.frustumCulled = false;
-      parent.add(im);
-      return im;
-    }
-  }
+  const wind = { value: 0 }, leafMat = leafMaker(wind);
 
   /* ── a pot with its hidden reservoir ── */
   const WATER = new THREE.Color(0x3fb4ff), LOW = new THREE.Color(0xff9a4a);
@@ -426,24 +356,55 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     add(cab, new THREE.CylinderGeometry(0.115, 0.115, 0.012, 40), M.black, 0.27, 1.193, 0);
     rod(cab, V(0.36, 1.19, -0.07), V(0.36, H - 0.03, -0.07), 0.011, M.black);
     trailing(g, p, mat, { crown: 30, size: 0.1, stem: M.vine, sheaths: true, vines: [
-      [[0.06, 0.13, 0.06], [0.12, 0.13, 0.1], [0.135, 0.0, 0.12], [0.115, -0.14, 0.12], [0.14, -0.3, 0.11], [0.12, -0.42, 0.11]],
+      [[0.06, 0.13, 0.06], [0.1, 0.13, 0.1], [0.115, 0.03, 0.12], [0.095, -0.09, 0.12], [0.11, -0.2, 0.11], [0.1, -0.27, 0.11]],
       [[-0.06, 0.13, 0.07], [-0.1, 0.12, 0.12], [-0.105, 0.02, 0.13], [-0.085, -0.1, 0.13]],
       [[0.0, 0.15, 0.02], [-0.03, 0.29, 0.02], [-0.1, 0.37, 0.05], [-0.17, 0.33, 0.07]],
     ] });
+    // One vine up the bracket and along the top in swags, like a ribbon hung for a party. It holds on to the cabinet, so it
+    // is a group of its own, and it stays inside: under the top wires, behind the clear front, no lower than Lady Pothos.
+    const high = holder(0.27, 1.2, 0.0), pin = H - 1.2 - 0.065, swag = Array.from({ length: 19 }, (_, i): Point => {
+      const u = i / 18;
+      return [0.08 - 0.66 * u, pin - 0.105 * Math.abs(Math.sin(u * Math.PI * 3)), 0.1 + 0.015 * Math.sin(u * 11)];
+    });
+    trailing(high, p, mat, { crown: 0, size: 0.066, stem: M.vine, sheaths: true, vines: [[[0.04, 0.15, -0.01], [0.085, 0.27, -0.02], [0.095, 0.41, 0.03], ...swag]] });
     keep("philodendron", g, p, mat, V(0.28, 1.28, 0.03), 0.21);
   }
+  let figs: { plain: THREE.Object3D; war: THREE.Object3D };
   { // Fiddle leaf fig: centred at the bottom.
     const g = holder(-0.02, SHELF + 0.007, 0.03), p = pot(g, { r: 0.142, h: 0.235, color: 0x2f3136, taper: 0.86, rough: 0.5 }), mat = leafMat(SKIN.fig(), { roughness: 0.36, emissiveIntensity: 0.07 });
     const trunk = new THREE.CatmullRomCurve3([V(0, 0.2, -0.01), V(0.008, 0.36, -0.015), V(-0.008, 0.52, -0.01), V(0.004, 0.68, 0)]);
     add(g, new THREE.TubeGeometry(trunk, 40, 0.0075, 9), M.bark);
-    const L = new Leaves(), n = 15;
-    for (let i = 0; i < n; i++) {
-      const t = 0.2 + (0.8 * i) / (n - 1), a = i * 2.39996 + 0.7, up = lerp(-0.12, 1.55, Math.pow(t, 2.2)), out = V(Math.cos(a), 0, Math.sin(a) * 0.86);
-      const at = trunk.getPointAt(t), tip = at.clone().addScaledVector(out, 0.03).add(V(0, 0.012, 0));
-      rod(g, at, tip, 0.0028, M.stem);
-      L.put(tip, out.clone().add(V(0, up, 0)), V(0, 1, 0).addScaledVector(out, -0.55 * up).add(V(0, 0, 0.45)), lerp(0.23, 0.17, Math.pow(t, 3)) * rnd(0.92, 1.1), i === n - 2 ? "#dcf59a" : rnd(0.85, 1.15));
-    }
-    L.build(g, leafGeo(SHAPE.fig, 14, 24), mat);
+    // In the cabinet he is a healthy fig. On his own stage he is dressed for it: five leaves cut to a stub, three still
+    // wearing the claw marks, a bandage, and new growth on top.
+    const n = 16, blade = leafGeo(SHAPE.fig, 14, 24), scars = leafMat(SKIN.figTorn(), { roughness: 0.4, emissiveIntensity: 0.07, alphaTest: 0.5 });
+    const face = new THREE.MeshStandardMaterial({ color: 0xd9bd8a, roughness: 0.9 }), gauze = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.95 });
+    const dress = (war: boolean) => {
+      const o = new THREE.Group(), L = new Leaves(), torn = new Leaves();
+      g.add(o);
+      for (let i = 0; i < n; i++) {
+        const t = 0.2 + (0.8 * i) / (n - 1), hurt = war ? [2, 6, 9].indexOf(i) : -1, a = [0.2, 2.75, 0.75][hurt] ?? i * 2.39996 + 0.7, up = lerp(-0.12, 1.55, Math.pow(t, 2.2)), out = V(Math.cos(a), 0, Math.sin(a) * 0.86);
+        const at = trunk.getPointAt(t), tip = at.clone().addScaledVector(out, 0.03).add(V(0, 0.012, 0));
+        if (war && [0, 1, 3, 4, 7].includes(i)) {
+          tip.addScaledVector(out, 0.012);
+          rod(o, at, tip, 0.0052, M.bark);
+          const end = add(o, new THREE.CylinderGeometry(0.0062, 0.0062, 0.0024, 12), face, tip.x, tip.y, tip.z);
+          end.quaternion.setFromUnitVectors(V(0, 1, 0), tip.clone().sub(at).normalize());
+          continue;
+        }
+        rod(o, at, tip, 0.0028, M.stem);
+        // A torn one is turned to the front, scars and all: he is proud of them.
+        (hurt < 0 ? L : torn).put(tip, out.clone().add(V(0, hurt < 0 ? up : -0.3, 0)), V(0, 1, 0).addScaledVector(out, -0.55 * up).add(V(0, 0, hurt < 0 ? 0.45 : 1.7)), lerp(0.23, 0.17, Math.pow(t, 3)) * rnd(0.92, 1.1), i >= n - (war ? 3 : 2) ? "#dcf59a" : rnd(0.85, 1.15));
+      }
+      L.build(o, blade, mat);
+      if (war) {
+        torn.build(o, blade, scars);
+        for (let k = 0; k < 8; k++) { const b = add(o, new THREE.TorusGeometry(0.0095, 0.0036, 6, 18), gauze); b.position.copy(trunk.getPointAt(0.4 + k * 0.012)); b.rotation.set(Math.PI / 2 + (k % 2 ? 0.2 : -0.2), 0, 0); }
+      }
+      return o;
+    };
+    figs = { plain: dress(false), war: dress(true) };
+    figs.war.visible = false;
+    Object.assign(mat.userData.droop as object, { twin: scars.userData.droop as object });
     keep("fig", g, p, mat, V(-0.02, 0.86, 0.05), 0.27);
   }
 
@@ -468,7 +429,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   }
   { // Snake plant.
     const g = holder(2.4, TOP, -0.06), p = pot(g, { r: 0.092, h: 0.15, color: 0x2b3f66, taper: 0.93 }), mat = leafMat(SKIN.snake(), { roughness: 0.5, emissiveIntensity: 0.05 }), L = new Leaves();
-    for (const [a, lean, s, x] of [[0.2, 0.06, 0.6, 0.02], [2.9, 0.09, 0.56, -0.018], [3.3, 0.27, 0.42, -0.034], [1.5, 0.05, 0.44, 0.0], [0.1, 0.42, 0.24, 0.042], [3.0, 0.55, 0.23, -0.05], [4.6, 0.12, 0.35, 0.012]] as [number, number, number, number][]) {
+    for (const [a, lean, s, x] of [[0.2, 0.06, 0.74, 0.02], [2.9, 0.09, 0.68, -0.018], [3.3, 0.24, 0.5, -0.034], [1.5, 0.05, 0.56, 0.0], [0.1, 0.36, 0.34, 0.042], [3.0, 0.5, 0.26, -0.05], [4.6, 0.12, 0.44, 0.012], [0.3, 0.6, 0.2, 0.052]] as [number, number, number, number][]) {
       const out = V(Math.cos(a), 0, Math.sin(a) * 0.5);
       L.put(V(x, 0.125, out.z * 0.03), V(0, 1, 0).addScaledVector(out, lean), V(rnd(-0.5, 0.5), 0, 1), s, rnd(0.85, 1.15));
     }
@@ -544,8 +505,11 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   ];
   const home = LAMPS.map(({ light }) => ({ at: light.position.clone(), aim: light instanceof THREE.SpotLight ? light.target.position.clone() : null, power: light.intensity, tint: light.color.getHex(), angle: light instanceof THREE.SpotLight ? light.angle : 0 }));
   const stages = new Map<StageId, Stage>();
+  /** The plants who aren't here, built when their page is first opened. */
+  const losts = new Map<LostKind, Lost>();
+  const isLost = (id: StageId): id is LostKind => id === "strelitzia" || id === "monstera" || id === "palm";
   const VACANT = V(0, 0.9, 0);
-  const footOf = (id: StageId) => (id === "away" || id === "gone" ? VACANT : P[id].g.position);
+  const footOf = (id: StageId) => (hasHouse(id) ? P[id].g.position : VACANT);
   let set: StageId | null = null, wanted: StageId | null = null, lit = 1, since = 0;
   function raise(id: StageId | null) {
     set = id;
@@ -553,23 +517,29 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     for (const o of roomParts) o.visible = id === null;
     for (const p of Object.values(P)) if (p.pot) p.g.visible = id === null || p.id === id;
     cords.visible = id === null;
+    figs.plain.visible = !(figs.war.visible = id === "fig");
     if (id !== null && !stages.has(id)) {
-      const st = createStage(id, scene.environment, (id !== "away" && id !== "gone" && P[id].pot) || { r: 0.1, h: 0.15 });
+      const st = createStage(id, scene.environment, (hasHouse(id) && P[id].pot) || { r: 0.1, h: 0.15 });
       stages.set(id, st);
       scene.add(st.group);
+      if (isLost(id)) {
+        const lost = buildLost(id, { add, tube, rod, pot, leafMat });
+        losts.set(id, lost);
+        st.group.add(lost.group);
+      }
     }
     for (const [k, st] of stages) st.group.visible = k === id;
-    const foot = id && footOf(id);
+    const foot = id && footOf(id), up = id ? stages.get(id)!.lift : 0;
     if (id && foot) stages.get(id)!.group.position.copy(foot);
     LAMPS.forEach((l, i) => {
       const h = home[i]!;
-      if (foot) l.light.position.set(...l.on).add(foot);
+      if (foot) l.light.position.set(...l.on).add(foot).add(V(0, l.light === grow ? up : up * 0.4, 0));
       else l.light.position.copy(h.at);
-      l.light.intensity = foot ? l.power : h.power;
+      l.light.intensity = foot ? l.power * (1 + up * 0.75) : h.power;
       l.light.color.set(foot ? l.tint : h.tint);
       if (l.light instanceof THREE.SpotLight) {
         l.light.angle = foot ? l.angle! : h.angle;
-        if (foot) l.light.target.position.set(...l.aim!).add(foot);
+        if (foot) l.light.target.position.set(...l.aim!).add(foot).add(V(0, up * 0.5, 0));
         else l.light.target.position.copy(h.aim!);
       }
     });
@@ -655,7 +625,9 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       if (!q || !p.mat) continue;
       const thirst = 1 - clamp(p.level / 0.12, 0, 1);
       p.droop = lerp(p.droop, thirst * (p.id === "snake" ? 0.12 : p.id === "fig" ? 0.55 : p.id === "zz" ? 0.4 : 0.85), still ? 1 : 1 - Math.exp(-dt * 1.6));
-      (p.mat.userData.droop as { value: number }).value = p.droop;
+      const hang = p.mat.userData.droop as { value: number; twin?: { value: number } };
+      hang.value = p.droop;
+      if (hang.twin) hang.twin.value = p.droop;
       q.open = lerp(q.open, set === p.id ? 1 : 0, still ? 1 : 1 - Math.exp(-dt * 5));
       const glass = q.open > 0.02;
       if (q.shell.transparent !== glass) { q.shell.transparent = glass; q.shell.depthWrite = !glass; q.shell.needsUpdate = true; }
@@ -678,7 +650,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       if (pouring.t > 2.9) { p.want = 1; beads.visible = false; pouring = null; }
     }
     blackout(dt);
-    if (set) stages.get(set)!.step(since, set === "away" || set === "gone" ? 0 : P[set].droop, still ? 0 : t);
+    if (set) stages.get(set)!.step(since, hasHouse(set) ? P[set].droop : 0, still ? 0 : t);
+    if (set && isLost(set)) losts.get(set)!.step(since, still ? 0 : t);
     aim(dt);
   }
   const resize = () => {
@@ -699,6 +672,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   };
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
+    if (now - last < liteStep(!!pouring)) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     if (!document.hidden) frame(dt);
@@ -724,10 +698,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       place = id === "snake" || id === "zz" ? "office" : "cabinet";
       drag.yaw = drag.pitch = 0;
     },
-    /** A noble who isn't here: their plinth, with a crown left on it if they are gone. */
-    vacant(fate: "away" | "gone") {
+    /** A noble who isn't here, as they are now; one of a species we have no model of leaves an empty plinth. */
+    vacant(fate: "away" | "gone", species: string) {
       open = null;
-      wanted = fate;
+      wanted = lostKind(species) ?? fate;
     },
     /** About how full a pot is, 0 to 1; null when no fill is known, which leaves its gauge dark. */
     level(id: PlantId, v: number | null) {

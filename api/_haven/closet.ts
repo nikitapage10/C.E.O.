@@ -17,6 +17,7 @@
  *   POST /api/haven-closet { action: "edit", id, patch }        his own tags → { item }
  *   POST /api/haven-closet { action: "clean", id }              make the flat-lay again → { item }
  *   POST /api/haven-closet { action: "wore", id, day, undo? }   log (or take back) a day worn → { item }
+ *   POST /api/haven-closet { action: "look", items } or { action: "unlook", id }   save or drop an outfit → { looks }
  *   POST /api/haven-closet { action: "remove", id }             a piece out, its pictures too
  *
  * The tags come from OpenAI's gpt-4.1-mini looking at the photo (about $0.001 a piece); the flat-lay from the images
@@ -42,6 +43,7 @@ import { decodeImage, kindOf, smallJpeg, SMALL_WIDTH, type Rgba } from "./photoI
 import { CATEGORIES, ITEM_ID, colorsOf, isCategory, plainText, readCloset, readPatch, seasonsOf, SEASONS, WORN_KEEP, type Closet, type ClosetItem } from "./closetShape.js";
 
 export * from "./closetShape.js";
+import { addLook, dropLook, lookOf, savedLooks } from "./looks.js";
 import { WISH_ID, WISH_TEXT_MAX, addWishes, readWishes, removeWish } from "./wishlist.js";
 
 type Env = Record<string, string | undefined>;
@@ -461,7 +463,8 @@ export async function closetGet(request: Request, deps: ClosetDeps): Promise<Res
     if (!c) return reply({ error: "store" }, 503);
     const budget = deps.ledger ? await deps.ledger.read(deps.desk.now).catch(() => null) : null;
     const wishes = await readWishes(deps.store.blob).catch(() => []);
-    return reply({ items: settled(c, deps.desk.now), wishes, ready: Boolean(deps.openaiKey && deps.ledger), budget: budget && { usd: budget.usd, capUsd: budget.capUsd, reached: budget.reached } });
+    const looks = await savedLooks(deps.store.blob).catch(() => []);
+    return reply({ items: settled(c, deps.desk.now), wishes, looks, ready: Boolean(deps.openaiKey && deps.ledger), budget: budget && { usd: budget.usd, capUsd: budget.capUsd, reached: budget.reached } });
   }
   if (view === "weather") {
     const place = plainText(q.get("place"), 80);
@@ -542,6 +545,17 @@ export async function closetPost(request: Request, deps: ClosetDeps): Promise<Re
     deps.kick(() => processItem(id, deps, { retag: true }).catch(() => deps.log("haven closet: processing failed")));
     deps.log("haven closet: a piece was added");
     return reply({ item });
+  }
+  // Saved outfits (./looks.ts).
+  if (body.action === "look") {
+    const items = lookOf(body.items);
+    if (!items) return reply({ error: "bad-request" }, 400);
+    const looks = await addLook(store.blob, items, now).catch(() => null);
+    return looks ? reply({ looks }) : reply({ error: "store" }, 503);
+  }
+  if (body.action === "unlook") {
+    const looks = await dropLook(store.blob, typeof body.id === "string" ? body.id : "").catch(() => null);
+    return looks ? reply({ looks }) : reply({ error: "store" }, 503);
   }
   // The wish list (./wishlist.ts): what he wants to buy, in his own words.
   if (body.action === "wish") {

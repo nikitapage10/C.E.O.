@@ -1,7 +1,7 @@
 /**
  * The Haven Kitchen's meal planner (#678): the shapes, the reader that checks every file and body as untrusted data,
  * and the pure edits. No I/O and nothing Node-only, so the server (api/_haven/meals.ts) and the Desk
- * (rooms/haven/web/MealPlanner.tsx) run the very same `applyEdit`: the Desk shows an edit at once and the
+ * (rooms/haven/web/kitchen) run the very same `applyEdit`: the Desk shows an edit at once and the
  * server's answer replaces it.
  *
  * One file holds it all (`haven/meals.json` in the private store, passkey-only):
@@ -95,6 +95,8 @@ export interface Meal {
   source: MealSource;
   /** A dinner (the default, and every meal in a file from before #719) or a quick lunch. */
   course: Course;
+  /** Nikita's own version ("Keep it that way"): what a night or a lunch starts from when this meal goes on the table. */
+  mine?: Custom;
 }
 
 export interface Custom {
@@ -104,7 +106,14 @@ export interface Custom {
   spice?: Spice;
   /** The night's own recipe edits (#1027, Skippy's meals_recipe): steps, added and dropped ingredients. */
   recipe?: RecipeEdit;
+  /** How many portions go in the pan, when it isn't what the table needs (one, two for two, one per leftover lunch). */
+  n?: number;
+  /** An ingredient swapped for another or left out (null), by its name as written, lower case. Amounts are for one portion. */
+  sub?: Record<string, Ingredient | null>;
 }
+
+/** The most portions one night is cooked in. */
+export const COOK_MAX = 6;
 
 /**
  * One night's recipe as edited (#1027): what Nikita changed by voice in cook mode or the Kitchen ("add a homemade
@@ -139,6 +148,8 @@ export interface Lunch {
   meal: string | null;
   /** Two other quick lunches to swap in. */
   backups: string[];
+  /** The lunch's own changes, like a dinner's. */
+  custom?: Custom;
 }
 
 /**
@@ -247,7 +258,24 @@ export interface MealsState {
   week: Week | null;
   /** Weeks planned ahead of `week` (#721), the next first, up to AHEAD_MAX. A file from before them has none. */
   ahead: Week[];
+  /** What's in the house, by ingredient name, lower case. One not named here is as `stockOf` guesses. */
+  stock?: Record<string, StockLevel>;
+  /** What was eaten the week before this one, a dinner and a lunch a day, for "Repeat last week". */
+  last?: LastDay[];
 }
+
+/** 0 out, 1 running low, 2 plenty. */
+export type StockLevel = 0 | 1 | 2;
+export interface LastDay {
+  dinner: string | null;
+  lunch: string | null;
+}
+const STOCK_MAX = 300;
+const stockKey = (item: string) => item.toLowerCase();
+/** How much of an ingredient is in the house: as told, else a pantry staple is there and anything else isn't. */
+export const stockOf = (f: Pick<MealsState, "stock">, i: Pick<Ingredient, "item" | "pantry">): StockLevel => f.stock?.[stockKey(i.item)] ?? (i.pantry ? 2 : 0);
+/** Food that doesn't keep: a new week starts without it. */
+const FRESH = /chicken|beef|steak|ribeye|picanha|lamb|sausage|shrimp|lobster|pork|tofu|romaine|snow pea|cucumber|tomato(?!.*(?:paste|crushed))|cabbage|avocado|cilantro|parsley|basil|green onion|pico|guac|cream|lime|lemon|pear|ginger|chilies/i;
 
 /** The most weeks planned past the current one: a month in all. */
 export const AHEAD_MAX = 3;
@@ -346,6 +374,7 @@ function mealOf(v: unknown): Meal | null {
   const x = o(v);
   const name = plain(x.name, 80);
   if (!isId(x.id) || !name) return null;
+  const mine = customOf(x.mine);
   return {
     id: x.id,
     name,
@@ -367,6 +396,7 @@ function mealOf(v: unknown): Meal | null {
     passed: x.passed === true,
     source: oneOf(["seed", "desk", "skippy"] as const, x.source, "desk"),
     course: oneOf(COURSES, x.course, "dinner"),
+    ...(Object.keys(mine).length && { mine }),
   };
 }
 
@@ -374,6 +404,7 @@ function lunchOf(v: unknown): Lunch {
   const x = o(v);
   const lo = x.leftoverOf;
   const leftoverOf = typeof lo === "number" && Number.isInteger(lo) && lo >= 0 && lo < 7 ? lo : null;
+  const custom = customOf(x.custom);
   return {
     text: plain(x.text, 80) || "Lunch",
     protein: int(x.protein, 0, 200, 0),
@@ -382,6 +413,7 @@ function lunchOf(v: unknown): Lunch {
     // Leftovers or a quick lunch, never both.
     meal: leftoverOf === null && isId(x.meal) ? x.meal : null,
     backups: arr(x.backups).filter(isId).slice(0, 3),
+    ...(leftoverOf === null && Object.keys(custom).length && { custom }),
   };
 }
 
@@ -392,7 +424,19 @@ function customOf(v: unknown): Custom {
   const portion = (PORTIONS as readonly unknown[]).includes(x.portion) ? (x.portion as number) : undefined;
   const spice = (SPICES as readonly unknown[]).includes(x.spice) ? (x.spice as Spice) : undefined;
   const recipe = recipeOf(x.recipe);
-  return { ...(Object.keys(parts).length && { parts }), ...(portion !== undefined && portion !== 1 && { portion }), ...(spice && { spice }), ...(recipe && { recipe }) };
+  const n = typeof x.n === "number" && Number.isInteger(x.n) && x.n >= 1 && x.n <= COOK_MAX ? x.n : undefined;
+  const sub = subOf(x.sub);
+  return { ...(Object.keys(parts).length && { parts }), ...(portion !== undefined && portion !== 1 && { portion }), ...(spice && { spice }), ...(recipe && { recipe }), ...(n !== undefined && { n }), ...(sub && { sub }) };
+}
+
+function subOf(v: unknown): Record<string, Ingredient | null> | undefined {
+  const out: Record<string, Ingredient | null> = {};
+  for (const [k, to] of Object.entries(o(v)).slice(0, 24)) {
+    const name = plain(k, 60).toLowerCase();
+    const now = to === null ? null : ingredientOf(to);
+    if (name && (now || to === null)) out[name] = now;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** A night's recipe edits as read from the file (#1027), or undefined when there are none. */
@@ -525,12 +569,12 @@ function stateOf(x: Record<string, unknown>): MealsState {
   const course = new Map(catalog.map((meal) => [meal.id, meal.course]));
   const lunchFix = (l: Lunch): Lunch => ({
     ...l,
-    // A lunch naming a meal the catalog doesn't have (or a dinner) falls back to its own text.
-    meal: l.meal && course.get(l.meal) === "lunch" ? l.meal : null,
+    // A lunch naming a meal the catalog doesn't have falls back to its own text. Any dish can be a lunch.
+    meal: l.meal && course.has(l.meal) ? l.meal : null,
     backups: l.backups.filter((b) => course.get(b) === "lunch" && b !== l.meal).slice(0, 2),
   });
   const fix = (w: Week | null): Week | null =>
-    w && w.slots.every((s) => course.get(s.meal) === "dinner")
+    w && w.slots.every((s) => course.has(s.meal))
       ? { ...w, slots: w.slots.map((s) => ({ ...s, backups: s.backups.filter((b) => course.get(b) === "dinner" && b !== s.meal), lunch: lunchFix(s.lunch) })), picks: w.picks.filter((p) => course.get(p) === "dinner") }
       : null;
   const okWeek = fix(week);
@@ -550,7 +594,19 @@ function stateOf(x: Record<string, unknown>): MealsState {
     components: arr(x.components).map(componentOf).filter((cp): cp is Component => cp !== null).slice(0, COMPONENTS_MAX),
     week: okWeek,
     ahead,
+    ...stockAndLast(x, course),
   };
+}
+
+function stockAndLast(x: Record<string, unknown>, course: ReadonlyMap<string, Course>): Pick<MealsState, "stock" | "last"> {
+  const stock: Record<string, StockLevel> = {};
+  for (const [k, l] of Object.entries(o(x.stock)).slice(0, STOCK_MAX)) {
+    const name = plain(k, 60).toLowerCase();
+    if (name && (l === 0 || l === 1 || l === 2)) stock[name] = l;
+  }
+  const known = (id: unknown) => (isId(id) && course.has(id) ? id : null);
+  const last = arr(x.last).slice(0, 7).map((d) => ({ dinner: known(o(d).dinner), lunch: known(o(d).lunch) }));
+  return { ...(Object.keys(stock).length && { stock }), ...(last.length === 7 && { last }) };
 }
 
 /** Every planned week, the current one first. */
@@ -643,6 +699,14 @@ export function dishOf(f: Pick<MealsState, "components"> & { profile?: Pick<Prof
     }
     if (r.steps) changes.push("Steps edited");
   }
+  // An ingredient swapped or left out at the counter: the dish, its shopping and its protein's part all follow.
+  for (const [was, now] of Object.entries(custom.sub ?? {})) {
+    const k = ingredients.findIndex((i) => i.item.toLowerCase() === was);
+    if (k < 0) continue;
+    if (now) ingredients[k] = now;
+    else ingredients.splice(k, 1);
+    changes.push(now ? `${now.item} for ${was}` : `No ${was}`);
+  }
   const portion = custom.portion ?? 1;
   if (portion !== 1) changes.push(`${portion} portions`);
   // The house heat (the taste profile's) isn't a change to the night: only a night's own spice is.
@@ -672,7 +736,7 @@ export const slotDish = (f: MealsState, s: Slot): Dish | null => {
 /** A day's quick lunch from the catalog, as written, or null (leftovers or a plain-text lunch). */
 export const lunchDish = (f: MealsState, s: Slot): Dish | null => {
   const meal = s.lunch.meal ? mealNamed(f, s.lunch.meal) : undefined;
-  return meal ? dishOf(f, meal) : null;
+  return meal ? dishOf(f, meal, s.lunch.custom) : null;
 };
 
 /** The night a day's lunch is left over from, or null. */
@@ -847,7 +911,22 @@ type BaseEdit =
   | { op: "nope"; day: Day }
   /** A night's switches; `skipDinner` / `skipLunch` skip that meal with a reason, or null to have it again (#788). */
   | { op: "night"; day: Day; helloFresh?: boolean; forTwo?: boolean; inCart?: boolean; skipDinner?: SkipReason | null; skipLunch?: SkipReason | null }
-  | { op: "customize"; day: Day; part?: { index: number; option: string }; portion?: number; spice?: Spice; reset?: boolean }
+  /**
+   * A night's own version. `n`: how many portions go in the pan; one more than the table needs is tomorrow's lunch.
+   * `sub`: one ingredient swapped, left out (null) or put back (`undo`). `course: "lunch"` aims at the day's lunch.
+   * `cooking`: said while it's being cooked, so a finalized week stays finalized and its shopping is left alone.
+   */
+  | { op: "customize"; day: Day; course?: Course; part?: { index: number; option: string }; portion?: number; spice?: Spice; reset?: boolean; n?: number; sub?: SubEdit; cooking?: true }
+  /** The table: dishes put on days, over whatever was there. `only: "open"` leaves a meal that's already planned alone. */
+  | { op: "table"; put: Array<{ day: Day; course: Course; meal: string }>; only?: "open"; label?: string }
+  /** One plate moved to another place on the table; two plates trade places. */
+  | { op: "move"; from: Place; to: Place }
+  /** What's in the house: 0 out, 1 low, 2 plenty, by ingredient name. */
+  | { op: "stock"; set: Record<string, StockLevel> }
+  /** "Keep it that way": the meal's version from now on is this night's, or (`on: false`) as written again. */
+  | { op: "keep"; day: Day; course: Course; on: boolean }
+  /** Rolls the plan on to the week of `start` (a Monday): a week planned for it becomes this week, else the table is empty. */
+  | { op: "this-week"; start: string }
   /**
    * A night's recipe (#1027): add a step (at a 1-based place, with what it needs), change or take out a step, take
    * ingredients out by name (`terms`), replace one (`terms` out, `add` in, the steps renamed), or add ingredients.
@@ -866,7 +945,7 @@ type BaseEdit =
   | { op: "lunch"; day: Day; meal?: string; leftovers?: true }
   | { op: "next-week" }
   /** Plans one more week after the last one planned, up to a month out (#721). */
-  | { op: "plan-ahead" }
+  | { op: "plan-ahead"; empty?: true }
   | { op: "confirm" }
   | { op: "undo" }
   /** The photo library's id, written back by the Desk: a night's own photo (`day`) or a catalog meal's (`meal`). No Undo. */
@@ -876,10 +955,26 @@ type BaseEdit =
   /** The DoorDash store remembered for a day's meal (#1195), or null to forget it. A preference: no Undo of its own. */
   | { op: "order-store"; day: Day; course: Course; store: OrderStore | null };
 
+export interface Place {
+  day: Day;
+  course: Course;
+}
+export type SubEdit = { item: string; to: Ingredient | null } | { item: string; undo: true };
+
 export const RECIPE_ACTIONS = ["add-step", "edit-step", "remove-step", "drop", "replace", "add"] as const;
 export type RecipeAction = (typeof RECIPE_ACTIONS)[number];
 
 const isDay = (v: unknown): v is Day => (DAYS as readonly unknown[]).includes(v);
+const isCourse = (v: unknown): v is Course => (COURSES as readonly unknown[]).includes(v);
+const placeOf = (v: unknown): Place | null => (isDay(o(v).day) && isCourse(o(v).course) ? { day: o(v).day as Day, course: o(v).course as Course } : null);
+function subEditOf(v: unknown): SubEdit | undefined {
+  const x = o(v);
+  const item = plain(x.item, 60).toLowerCase();
+  if (!item) return undefined;
+  if (x.undo === true) return { item, undo: true };
+  const to = x.to === null ? null : ingredientOf(x.to);
+  return to || x.to === null ? { item, to } : undefined;
+}
 const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 /** A skip's reason, null to take the skip back off, else undefined (not a skip edit). */
 const skipWhy = (v: unknown): SkipReason | null | undefined => (v === null ? null : (SKIP_REASONS as readonly unknown[]).includes(v) ? (v as SkipReason) : undefined);
@@ -909,7 +1004,7 @@ export function readEdit(v: unknown): MealEdit | null {
   const e = readBase(x);
   if (!e) return null;
   const week = typeof x.week === "string" && DATE.test(x.week) && Number.isFinite(Date.parse(x.week)) ? x.week : null;
-  return week && e.op !== "undo" && e.op !== "next-week" && e.op !== "plan-ahead" && e.op !== "order-in" && e.op !== "order-store" ? { ...e, week } : e;
+  return week && e.op !== "undo" && e.op !== "stock" && e.op !== "this-week" && e.op !== "next-week" && e.op !== "plan-ahead" && e.op !== "order-in" && e.op !== "order-store" ? { ...e, week } : e;
 }
 
 function readBase(x: Record<string, unknown>): BaseEdit | null {
@@ -930,9 +1025,35 @@ function readBase(x: Record<string, unknown>): BaseEdit | null {
       const portion = (PORTIONS as readonly unknown[]).includes(x.portion) ? (x.portion as number) : undefined;
       const spice = (SPICES as readonly unknown[]).includes(x.spice) ? (x.spice as Spice) : undefined;
       const reset = x.reset === true || undefined;
-      if (!part && portion === undefined && !spice && !reset) return null;
-      return { op: "customize", day: x.day, ...(part && { part }), ...(portion !== undefined && { portion }), ...(spice && { spice }), ...(reset && { reset }) };
+      const n = typeof x.n === "number" && Number.isInteger(x.n) && x.n >= 1 && x.n <= COOK_MAX ? x.n : undefined;
+      const sub = subEditOf(x.sub);
+      if (!part && portion === undefined && !spice && !reset && n === undefined && !sub) return null;
+      return { op: "customize", day: x.day, ...(x.course === "lunch" && { course: "lunch" as const }), ...(x.cooking === true && { cooking: true as const }), ...(n !== undefined && { n }), ...(sub && { sub }), ...(part && { part }), ...(portion !== undefined && { portion }), ...(spice && { spice }), ...(reset && { reset }) };
     }
+    case "table": {
+      const put = arr(x.put)
+        .slice(0, 14)
+        .flatMap((p) => {
+          const at = placeOf(p);
+          const meal = o(p).meal;
+          return at && isId(meal) ? [{ ...at, meal }] : [];
+        });
+      const label = plain(x.label, 60);
+      return put.length ? { op: "table", put, ...(x.only === "open" && { only: "open" as const }), ...(label && { label }) } : null;
+    }
+    case "move": {
+      const from = placeOf(x.from);
+      const to = placeOf(x.to);
+      return from && to && (from.day !== to.day || from.course !== to.course) ? { op: "move", from, to } : null;
+    }
+    case "stock": {
+      const set = stockAndLast({ stock: x.set }, new Map()).stock;
+      return set ? { op: "stock", set } : null;
+    }
+    case "keep":
+      return isDay(x.day) && isCourse(x.course) && typeof x.on === "boolean" ? { op: "keep", day: x.day, course: x.course, on: x.on } : null;
+    case "this-week":
+      return typeof x.start === "string" && DATE.test(x.start) && new Date(`${x.start}T12:00:00Z`).getUTCDay() === 1 ? { op: "this-week", start: x.start } : null;
     case "recipe": {
       if (!isDay(x.day) || !(RECIPE_ACTIONS as readonly unknown[]).includes(x.action)) return null;
       const action = x.action as RecipeAction;
@@ -973,8 +1094,9 @@ function readBase(x: Record<string, unknown>): BaseEdit | null {
     case "lunch":
       if (!isDay(x.day) || (x.leftovers === true) === isId(x.meal)) return null;
       return x.leftovers === true ? { op: "lunch", day: x.day, leftovers: true } : { op: "lunch", day: x.day, meal: x.meal as string };
-    case "next-week":
     case "plan-ahead":
+      return { op: "plan-ahead", ...(x.empty === true && { empty: true as const }) };
+    case "next-week":
     case "confirm":
     case "undo":
       return { op: x.op };
@@ -1065,6 +1187,77 @@ function replaceLunch(f: MealsState, s: Slot): string {
   if (said) return said;
   s.lunch = { ...f.profile.salad, meal: null, backups: [] };
   return `${DAY_NAME[s.day]}'s lunch: ${s.lunch.text}.`;
+}
+
+/** Whether a place on the table has nothing on it: skipped for no reason, or a lunch left over from a night that isn't cooked. */
+export function isOpen(f: MealsState, s: Slot, course: Course): boolean {
+  if (course === "dinner") return s.skip?.dinner === "skip";
+  if (s.skip?.lunch) return s.skip.lunch === "skip";
+  const from = leftoverSlot(f, s);
+  return !!from && !cooksDinner(from);
+}
+const putBack = (s: Slot, course: Course, why: SkipReason | null) => {
+  const skip: Skip = { ...s.skip };
+  if (why) skip[course] = why;
+  else delete skip[course];
+  if (Object.keys(skip).length) s.skip = skip;
+  else delete s.skip;
+};
+/** Puts a dish on the table, in the version Nikita keeps, over whatever was there. */
+function setPlate(f: MealsState, s: Slot, course: Course, meal: Meal, custom: Custom = meal.mine ?? {}): void {
+  const own = clone(custom);
+  putBack(s, course, null);
+  if (course === "lunch") {
+    s.lunch = { text: meal.name, protein: meal.macros.protein, leftoverOf: null, shop: [], meal: meal.id, backups: s.lunch.backups.filter((b) => b !== meal.id), ...(Object.keys(own).length && { custom: own }) };
+    return;
+  }
+  const was = mealNamed(f, s.meal);
+  if (was && was.id !== meal.id && was.course === "dinner") s.backups = [was.id, ...s.backups].slice(0, 2);
+  s.backups = s.backups.filter((b) => b !== meal.id);
+  s.meal = meal.id;
+  s.custom = own;
+  s.photo = null;
+  s.helloFresh = false;
+  s.inCart = true;
+}
+/** What's on a plate that can be picked up: a dish and its changes. */
+function plateAt(f: MealsState, s: Slot, course: Course): { meal: Meal; custom: Custom } | null {
+  if (isOpen(f, s, course) || s.skip?.[course] || (course === "dinner" && s.helloFresh)) return null;
+  const meal = course === "dinner" ? mealNamed(f, s.meal) : s.lunch.meal ? mealNamed(f, s.lunch.meal) : undefined;
+  return meal ? { meal, custom: (course === "dinner" ? s.custom : s.lunch.custom) ?? {} } : null;
+}
+/** Counts a week that's over: each dinner cooked and each lunch made was had once more. */
+function countEaten(f: MealsState, w: Week, stamp: string): void {
+  const had = (meal: Meal | undefined) => {
+    if (!meal) return;
+    meal.timesHad += 1;
+    meal.lastHad = stamp;
+  };
+  for (const s of w.slots) {
+    if (s.lunch.meal && !lunchSkipped(s)) had(mealNamed(f, s.lunch.meal));
+    if (cooksDinner(s) && s.inCart) had(mealNamed(f, s.meal));
+  }
+}
+/** Last week's fresh food doesn't count as in the house any more. */
+function clearFresh(f: MealsState): void {
+  if (f.stock) f.stock = Object.fromEntries(Object.entries(f.stock).filter(([k]) => !FRESH.test(k)));
+}
+/** An empty table: every meal open, but the weekend dinners he orders in. */
+function clearTable(w: Week): Week {
+  for (const s of w.slots) s.skip = { dinner: s.skip?.dinner ?? "skip", lunch: "skip" };
+  return w;
+}
+/** The night after: its lunch is the extra portion, when there is one and nothing else is planned for it. */
+function leftoverFollows(f: MealsState, i: number): void {
+  const w = f.week!;
+  const s = w.slots[i]!;
+  const next = w.slots[i + 1];
+  if (!next) return;
+  const extra = cooksDinner(s) && (s.custom.n ?? 0) > (s.forTwo ? 2 : 1);
+  if (extra && isOpen(f, next, "lunch")) {
+    putBack(next, "lunch", null);
+    next.lunch = { ...leftovers(i + 1), protein: slotDish(f, s)?.macros.protein ?? 0 };
+  } else if (!extra && s.custom.n !== undefined && next.lunch.leftoverOf === i && !next.skip?.lunch) putBack(next, "lunch", "skip");
 }
 
 /** Drops backups that no longer fit (passed on, or avoided) and tops each night back up to two. */
@@ -1179,7 +1372,7 @@ function applyNow(file: MealsFile, edit: MealEdit, now: number): EditResult {
     if (!file.undo) return { ok: false, error: "no-undo" };
     return { ok: true, file: { v: 1, ...clone(file.undo.state), undo: null }, changes: [`Undid: ${file.undo.label}`] };
   }
-  const f: MealsState = clone({ profile: file.profile, catalog: file.catalog, components: file.components, week: file.week, ahead: file.ahead });
+  const f: MealsState = clone({ profile: file.profile, catalog: file.catalog, components: file.components, week: file.week, ahead: file.ahead, ...(file.stock && { stock: file.stock }), ...(file.last && { last: file.last }) });
   const before: MealsState = clone(f);
   const stamp = new Date(now).toISOString();
   const changes: string[] = [];
@@ -1272,9 +1465,21 @@ function applyNow(file: MealsFile, edit: MealEdit, now: number): EditResult {
     }
     case "customize": {
       if (!needWeek()) return { ok: false, error: "no-week" };
-      const s = f.week!.slots[DAYS.indexOf(edit.day)]!;
-      const meal = mealNamed(f, s.meal)!;
+      const slot = f.week!.slots[DAYS.indexOf(edit.day)]!;
+      const lunchMeal = slot.lunch.meal ? mealNamed(f, slot.lunch.meal) : undefined;
+      if (edit.course === "lunch" && !lunchMeal) return { ok: false, error: "not-found" };
+      // A lunch's version is changed the same way: it stands in for the night, then goes back to its own place.
+      const s = edit.course === "lunch" ? { ...slot, custom: slot.lunch.custom ?? {} } : slot;
+      const meal = edit.course === "lunch" ? lunchMeal! : mealNamed(f, s.meal)!;
       if (edit.reset) s.custom = {};
+      if (edit.n !== undefined) s.custom = { ...s.custom, n: edit.n };
+      if (edit.sub) {
+        const sub = { ...s.custom.sub };
+        if ("undo" in edit.sub) delete sub[edit.sub.item];
+        else sub[edit.sub.item] = edit.sub.to;
+        s.custom = { ...s.custom, sub };
+        if (!Object.keys(sub).length) delete s.custom.sub;
+      }
       if (edit.part) {
         const p = meal.parts[edit.part.index];
         const cp = componentNamed(f, edit.part.option);
@@ -1294,9 +1499,88 @@ function applyNow(file: MealsFile, edit: MealEdit, now: number): EditResult {
         if (edit.spice === (f.profile.spice ?? meal.spice)) delete s.custom.spice;
       }
       s.photo = null;
+      if (edit.course === "lunch") {
+        if (Object.keys(s.custom).length) slot.lunch.custom = s.custom;
+        else delete slot.lunch.custom;
+      } else if (edit.n !== undefined) leftoverFollows(f, DAYS.indexOf(edit.day));
       const d = dishOf(f, meal, s.custom);
-      changes.push(d.customized ? `${DAY_NAME[edit.day]}: ${meal.name}, ${d.changes.join(", ").toLowerCase()}.` : `${DAY_NAME[edit.day]}: ${meal.name} as written.`);
+      if (edit.n !== undefined) changes.push(`${DAY_NAME[edit.day]}: ${meal.name}, ${edit.n} ${edit.n === 1 ? "portion" : "portions"}.`);
+      else changes.push(d.customized ? `${DAY_NAME[edit.day]}: ${meal.name}, ${d.changes.join(", ").toLowerCase()}.` : `${DAY_NAME[edit.day]}: ${meal.name} as written.`);
       label = `${DAY_NAME[edit.day]} customized`;
+      if (edit.cooking && weekStage(before.week) === "finalized") return { ok: true, file: { v: 1, ...f, undo: { label, at: stamp, state: before } }, changes };
+      break;
+    }
+    case "table": {
+      if (!needWeek()) return { ok: false, error: "no-week" };
+      const put = edit.put.map((p) => ({ ...p, s: f.week!.slots[DAYS.indexOf(p.day)]!, dish: mealNamed(f, p.meal) }));
+      if (put.some((p) => !p.dish || p.dish.passed)) return { ok: false, error: "bad-meal" };
+      for (const p of put) {
+        if (edit.only === "open" && !isOpen(f, p.s, p.course)) continue;
+        setPlate(f, p.s, p.course, p.dish!);
+        changes.push(`${DAY_NAME[p.day]} ${p.course}: ${p.dish!.name}.`);
+      }
+      label = edit.label ?? (put.length === 1 ? `${DAY_NAME[put[0]!.day]}'s ${put[0]!.course}` : `${changes.length} meals planned`);
+      break;
+    }
+    case "move": {
+      if (!needWeek()) return { ok: false, error: "no-week" };
+      const a = f.week!.slots[DAYS.indexOf(edit.from.day)]!;
+      const b = f.week!.slots[DAYS.indexOf(edit.to.day)]!;
+      const from = plateAt(f, a, edit.from.course);
+      if (!from) return { ok: false, error: "not-found" };
+      const to = plateAt(f, b, edit.to.course);
+      // Portions belong to the night, not the dish.
+      const own = (c: Custom): Custom => {
+        const rest = { ...c };
+        delete rest.n;
+        return rest;
+      };
+      setPlate(f, b, edit.to.course, from.meal, own(from.custom));
+      if (to) setPlate(f, a, edit.from.course, to.meal, own(to.custom));
+      else putBack(a, edit.from.course, "skip");
+      changes.push(to ? `${from.meal.name} and ${to.meal.name} traded places.` : `${from.meal.name} moved to ${DAY_NAME[edit.to.day]} ${edit.to.course}.`);
+      label = to ? "Swapped two meals" : `Moved ${from.meal.name}`;
+      break;
+    }
+    case "stock": {
+      f.stock = { ...f.stock, ...edit.set };
+      const names = Object.keys(edit.set);
+      changes.push(names.length === 1 ? `${names[0]![0]!.toUpperCase()}${names[0]!.slice(1)}: ${["out", "running low", "in the house"][edit.set[names[0]!]!]}.` : "Noted what's in the house.");
+      label = "What's in the house";
+      break;
+    }
+    case "keep": {
+      if (!needWeek()) return { ok: false, error: "no-week" };
+      const plate = plateAt(f, f.week!.slots[DAYS.indexOf(edit.day)]!, edit.course);
+      if (!plate) return { ok: false, error: "not-found" };
+      const mine = { ...plate.custom };
+      delete mine.n;
+      delete mine.recipe;
+      if (edit.on && Object.keys(mine).length) plate.meal.mine = mine;
+      else delete plate.meal.mine;
+      changes.push(edit.on ? `Kept your version of ${plate.meal.name}.` : `${plate.meal.name} stays as written.`);
+      label = `${plate.meal.name}, your version`;
+      break;
+    }
+    case "this-week": {
+      if (f.week && f.week.start >= edit.start) break;
+      const gone = [f.week, ...f.ahead].filter((w): w is Week => !!w && w.start < edit.start);
+      for (const w of gone) {
+        f.week = w;
+        countEaten(f, w, stamp);
+        f.last = w.slots.map((s) => ({ dinner: plateAt(f, s, "dinner")?.meal.id ?? null, lunch: plateAt(f, s, "lunch")?.meal.id ?? null }));
+      }
+      const prev = f.week;
+      const planned = f.ahead.find((w) => w.start === edit.start);
+      f.ahead = f.ahead.filter((w) => w.start > edit.start);
+      if (!planned) {
+        const week = planWeek(f, edit.start, prev);
+        if (!week) return { ok: false, error: "short" };
+        f.week = clearTable(week);
+      } else f.week = planned;
+      clearFresh(f);
+      changes.push(planned ? `On to the week of ${edit.start}, as planned.` : `A fresh table for the week of ${edit.start}.`);
+      label = "On to this week";
       break;
     }
     case "recipe": {
@@ -1402,16 +1686,10 @@ function applyNow(file: MealsFile, edit: MealEdit, now: number): EditResult {
     }
     case "next-week": {
       const prev = f.week;
-      for (const s of prev?.slots ?? []) {
-        const lunch = s.lunch.meal && !lunchSkipped(s) ? mealNamed(f, s.lunch.meal) : undefined;
-        if (lunch) {
-          lunch.timesHad += 1;
-          lunch.lastHad = stamp;
-        }
-        if (!cooksDinner(s) || !s.inCart) continue;
-        const meal = mealNamed(f, s.meal)!;
-        meal.timesHad += 1;
-        meal.lastHad = stamp;
+      if (prev) {
+        countEaten(f, prev, stamp);
+        f.last = prev.slots.map((s) => ({ dinner: plateAt(f, s, "dinner")?.meal.id ?? null, lunch: plateAt(f, s, "lunch")?.meal.id ?? null }));
+        clearFresh(f);
       }
       // A week planned ahead (#721) becomes this week as it was planned; otherwise a fresh one.
       const [next, ...rest] = f.ahead;
@@ -1437,7 +1715,7 @@ function applyNow(file: MealsFile, edit: MealEdit, now: number): EditResult {
       const start = addDays(last.start, 7);
       const week = planWeek(f, start, last);
       if (!week) return { ok: false, error: "short" };
-      f.ahead = [...f.ahead, week];
+      f.ahead = [...f.ahead, edit.empty ? clearTable(week) : week];
       changes.push(`Planned the week of ${start}.`);
       label = "Planned a week ahead";
       break;
@@ -1536,36 +1814,54 @@ export const shopLine = (i: Ingredient): string => {
 
 /** How many portions each night's dinner is cooked in: one, two for two, one more for each lunch left over from it (a skipped lunch, #788, takes none). */
 export function portionsOf(w: Week): number[] {
-  return w.slots.map((s, i) => (s.forTwo ? 2 : 1) + w.slots.filter((o2) => o2.lunch.leftoverOf === i && !lunchSkipped(o2) && cooksDinner(w.slots[i]!)).length);
+  return w.slots.map((s, i) => s.custom.n ?? (s.forTwo ? 2 : 1) + w.slots.filter((o2) => o2.lunch.leftoverOf === i && !lunchSkipped(o2) && cooksDinner(w.slots[i]!)).length);
 }
 
-/** What the week needs from the store, summed by item and unit, staples left out. HelloFresh, skipped (#788) and left-out nights add nothing. */
-export function shoppingList(f: MealsState): Ingredient[] {
+/** One thing the week needs from the store, and the dishes it's for (by meal id). */
+export interface Need extends Ingredient {
+  /** Some is left at home, but not much. */
+  low: boolean;
+  meals: string[];
+}
+
+/**
+ * What the week still needs, summed by item and unit: what's in the house (`stockOf`) is left out, staples included.
+ * HelloFresh, skipped (#788) and left-out nights add nothing. `from` (0 Monday to 6) leaves out the days gone by.
+ */
+export function needsOf(f: MealsState, from = 0): Need[] {
   const w = f.week;
   if (!w) return [];
-  const sum = new Map<string, Ingredient>();
-  const put = (i: Ingredient, k: number) => {
-    if (i.pantry || k <= 0) return;
+  const sum = new Map<string, Need>();
+  const put = (i: Ingredient, k: number, meal?: string) => {
+    const level = stockOf(f, i);
+    if (k <= 0 || level === 2) return;
     const key = `${i.item.toLowerCase()}|${i.unit}`;
-    const had = sum.get(key);
-    sum.set(key, had ? { ...had, qty: had.qty + i.qty * k } : { item: i.item, qty: i.qty * k, unit: i.unit });
+    const had = sum.get(key) ?? { item: i.item, qty: 0, unit: i.unit, low: level === 1, meals: [] };
+    sum.set(key, { ...had, qty: had.qty + i.qty * k, meals: meal && !had.meals.includes(meal) ? [...had.meals, meal] : had.meals });
   };
   const portions = portionsOf(w);
   w.slots.forEach((s, i) => {
-    const cooked = cooksDinner(s) && s.inCart;
-    if (cooked) {
-      const d = slotDish(f, s);
-      for (const x of d?.ingredients ?? []) put(x, portions[i]! * (d?.portion ?? 1));
-    }
+    if (i < from) return;
+    const d = cooksDinner(s) && s.inCart ? slotDish(f, s) : null;
+    for (const x of d?.ingredients ?? []) put(x, portions[i]! * d!.portion, d!.meal.id);
     if (lunchSkipped(s)) return;
-    // A quick lunch is bought for one (#719); a lunch's own extras come along unless it's left over from a night that isn't cooked.
+    // A quick lunch is bought for one (#719) unless it says otherwise; a lunch's own extras come along unless it's left over from a night that isn't cooked.
     const quick = lunchDish(f, s);
-    if (quick) for (const x of quick.ingredients) put(x, 1);
-    const from = s.lunch.leftoverOf === null ? null : w.slots[s.lunch.leftoverOf]!;
-    if (!quick && (!from || (cooksDinner(from) && from.inCart))) for (const x of s.lunch.shop) put(x, 1);
+    if (quick) for (const x of quick.ingredients) put(x, (s.lunch.custom?.n ?? 1) * quick.portion, quick.meal.id);
+    const night = s.lunch.leftoverOf === null ? null : w.slots[s.lunch.leftoverOf]!;
+    if (!quick && (!night || (cooksDinner(night) && night.inCart))) for (const x of s.lunch.shop) put(x, 1);
   });
   for (const x of f.profile.topUp.shop) put(x, 1);
   return [...sum.values()];
+}
+
+/** The same, as plain ingredients. */
+export const shoppingList = (f: MealsState, from = 0): Ingredient[] => needsOf(f, from).map(({ item, qty, unit }) => ({ item, qty, unit }));
+
+/** Which days of a week are still to shop for: the index of `today` in it, 0 when the week hasn't begun or is long over. */
+export function dayIn(start: string, today: string): number {
+  const at = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000);
+  return at >= 0 && at <= 6 ? at : 0;
 }
 
 /**
@@ -1616,10 +1912,10 @@ export function weekWords(f: MealsState): string {
     const d = slotDish(f, s);
     const p = dayProtein(f, s);
     const dish = `${d?.meal.name ?? s.meal}${d?.customized ? ` (${d.changes.join(", ").toLowerCase()})` : ""}`;
-    const what = s.skip?.dinner ? `dinner skipped (${SKIP_NAME[s.skip.dinner].toLowerCase()}; ${dish} stays planned)` : s.helloFresh ? "HelloFresh" : dish;
+    const what = s.skip?.dinner === "skip" ? "no dinner planned" : s.skip?.dinner ? `dinner skipped (${SKIP_NAME[s.skip.dinner].toLowerCase()}; ${dish} stays planned)` : s.helloFresh ? "HelloFresh" : dish;
     const extra = [s.forTwo && "for two", !s.inCart && cooksDinner(s) && "left out of the cart"].filter(Boolean).join(", ");
     const l = lunchView(f, s);
-    const lunch = s.skip?.lunch ? `lunch skipped (${SKIP_NAME[s.skip.lunch].toLowerCase()})` : `lunch ${l.name}${l.kind === "quick" && s.lunch.backups.length ? ` (or ${s.lunch.backups.map((b) => nameOf(f, b)).join(" or ")})` : ""}`;
+    const lunch = isOpen(f, s, "lunch") ? "no lunch planned" : s.skip?.lunch ? `lunch skipped (${SKIP_NAME[s.skip.lunch].toLowerCase()})` : `lunch ${l.name}${l.kind === "quick" && s.lunch.backups.length ? ` (or ${s.lunch.backups.map((b) => nameOf(f, b)).join(" or ")})` : ""}`;
     return `${DAY_NAME[s.day]}: ${what}${extra ? `, ${extra}` : ""}; ${lunch}; ${p.total} g protein for the day; backups ${s.backups.map((b) => nameOf(f, b)).join(" or ") || "none"}.`;
   });
   const avoid = f.profile.avoid.map((a) => (a.unless ? `${a.term} (unless ${a.unless})` : a.term)).join(", ");

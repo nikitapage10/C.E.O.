@@ -33,15 +33,17 @@ describe("lunches in the planner (#719)", () => {
     expect(lunchView(f, f.week!.slots[0]!)).toMatchObject({ kind: "text", name: "Salad", protein: 50 });
   });
 
-  it("drops a lunch naming a dinner or a missing meal, and a week with a lunch as a dinner", () => {
+  it("lets any dish be a lunch or a dinner (#1357), and drops a missing one", () => {
     const raw = JSON.parse(JSON.stringify(fakeMeals()));
     raw.week.slots[0].lunch.meal = "beef-bowl";
     raw.week.slots[4].lunch.meal = "gone";
     const f = readMeals(raw)!;
-    expect(f.week!.slots[0]!.lunch.meal).toBeNull();
+    expect(f.week!.slots[0]!.lunch.meal).toBe("beef-bowl");
     expect(f.week!.slots[4]!.lunch.meal).toBeNull();
     const bad = JSON.parse(JSON.stringify(fakeMeals()));
     bad.week.slots[2].meal = "chicken-salad";
+    expect(readMeals(bad)!.week!.slots[2]!.meal).toBe("chicken-salad");
+    bad.week.slots[2].meal = "gone";
     expect(readMeals(bad)!.week).toBeNull();
   });
 

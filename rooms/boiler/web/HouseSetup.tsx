@@ -19,6 +19,9 @@ export const HAVEN_RESULT: Record<string, string> = {
   "youtube-connected": "YouTube is connected. The Studio can upload Shorts when you press Publish to YouTube.",
   "youtube-cancelled": "Connect YouTube was cancelled at Google. Nothing was connected.",
   "youtube-failed": "Google didn't hand over YouTube uploads. Try again, and pick the show's channel.",
+  "calendar-connected": "Google Calendar is connected. Skippy can say what's on and add appointments.",
+  "calendar-cancelled": "Connect Google Calendar was cancelled at Google. Nothing was connected.",
+  "calendar-failed": "Google didn't hand over the calendar. Try again, and leave the box for events ticked.",
   "nest-cancelled": "Connect Nest was cancelled at Google. Nothing was connected.",
   "tasks-cancelled": "Connect Google Tasks was cancelled at Google. Nothing was connected.",
   "nest-failed": "Google didn't hand over access to Nest. Try again.",
@@ -95,6 +98,17 @@ export function GoogleLinks() {
             <button type="button" disabled={busy} onClick={() => void run({ action: "connect", grant: "youtube" })}>{g.youtube.refused ? "Reconnect YouTube" : "Connect YouTube"}</button>{" "}
             <small>At Google, pick the show's channel.</small>
           </>
+        )}
+      </p>
+      <p>
+        <b>Google Calendar</b>{" "}
+        {g.calendar.connected ? (
+          <>
+            Skippy reads it and adds appointments.{" "}
+            <button type="button" disabled={busy} onClick={() => void run({ action: "disconnect", grant: "calendar" }, "Google Calendar disconnected.")}>Disconnect</button>
+          </>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => void run({ action: "connect", grant: "calendar" })}>{g.calendar.refused ? "Reconnect Google Calendar" : "Connect Google Calendar"}</button>
         )}
       </p>
       {g.tasks.connected ? (

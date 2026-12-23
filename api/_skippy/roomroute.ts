@@ -56,6 +56,7 @@ import { castVoiceOf, ROTUNDA_SAY_MAX, speakCast } from "./rotundavoice.js";
 import { BlobChatLedger, KERNEL_LEDGER_PATH, skippyBudget } from "./budget.js";
 import { BlobTopicStore, LINES_KEEP, LINES_PATH, chairQuips, floorReply, joinDebate, liveAsk, newDebate, readSeats, type SenateDeps } from "./senatetalk.js";
 import { BlobRecordStore } from "./senaterecord.js";
+import type { Show } from "./show.js";
 import {
   CLIP_MAX_BYTES,
   CLIP_TYPES,
@@ -274,6 +275,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
   const ruled: Capture = voice.room === "haven" ? classify(text, last) : { kind: "skippy", text };
   const sorted: Capture = ruled.kind === "shopping" || ruled.kind === "todo" ? ruled : { kind: "skippy", text };
   let say: string;
+  let show: Show | null = null;
   let status = 200;
   // The tools that changed something on the submind's turn (#698): the page reads itself again.
   let wrote: { wrote: string[]; did: string[] } | null = null;
@@ -308,6 +310,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     status = turn.error ? STATUS[turn.error] : 200;
     if (voice.room === "listen" && !turn.error && turn.room) chime = roomVoiceOf(turn.room);
     if (!turn.error && turn.wrote?.length) wrote = { wrote: turn.wrote, did: turn.did ?? [] };
+    if (!turn.error && turn.show) show = turn.show;
     // The rules tier ran a device (#926): said as a device ask, as before.
     if (!turn.error && turn.tier === "rules" && turn.wrote?.includes("home_device")) deviceTurn = true;
   }
@@ -322,6 +325,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     say,
     kind,
     ...(chime && { voice: chime.room }),
+    ...(show && { show }),
     ...wrote,
     ...voiced,
   });

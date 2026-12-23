@@ -9,7 +9,7 @@ import { KIND_STYLE, LIGHT } from "./style.ts";
 import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
 import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
-import { contactShadows, floorLook, mergeStill, roomLight, surfaces } from "./finish.ts";
+import { contactShadows, floorLook, mergeStill, roomLight, shinyOnly, surfaces } from "./finish.ts";
 import { disposeMats, GYM_MODELS, GymGeo, gymMats, gymModel } from "./gymKit.ts";
 import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";
@@ -26,6 +26,7 @@ import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel, type SeatMats } 
 import type { HouseCat } from "./myshkaHouse.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
+import { isLite } from "@ceo/engine/web/lite.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 
 /**
@@ -386,6 +387,8 @@ export class House {
   private real: RealLights | null = null;
   private realOn = false;
   private hemi!: THREE.HemisphereLight;
+  /** On a phone, the few materials that mirror the room; on a desktop the whole scene does (`scene.environment`). */
+  private shiny: THREE.MeshStandardMaterial[] = [];
   /** The one light from the sky: the moon by night, swinging to the sun by day. It casts the house's shadows. */
   private sky!: THREE.DirectionalLight;
   private sunAtNow = new THREE.Vector3(0, 10, 0);
@@ -419,6 +422,8 @@ export class House {
   private shift: [number, number] = [0, 0];
   /** On a desktop, not a phone: the Studio's light is taken as on (#974). */
   private desk = false;
+  /** The full finish: relief, reflections on everything, finer shadows. A computer, unless it is on the light version (lite.ts). */
+  private rich: boolean;
   private gymLight: THREE.PointLight | null = null;
   private pools: THREE.Mesh[] = [];
   private poolMat: THREE.MeshBasicMaterial[] = [];
@@ -466,6 +471,7 @@ export class House {
     if (main && drawn) this.shift = [main.parts[0]![0] - drawn.parts[0]![0], main.parts[0]![1] - drawn.parts[0]![1]];
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
     this.desk = !phone && !(typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+    this.rich = this.desk && !isLite();
     this.N = phone ? 700 : 1400;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     // At most 2x on a phone, stepped down while frames run slow (the engine's sceneDpr and dprGuard, #1070), 1.75x on
@@ -575,7 +581,7 @@ export class House {
     this.scene.add(this.sky, this.sky.target);
     this.shadows();
     const env = roomLight(this.renderer);
-    this.scene.environment = env.texture;
+    if (this.rich) this.scene.environment = env.texture;
     this.disposers.push(() => env.dispose());
     // A few lamps, moved to whichever rooms (or real lights) are lit: a fixed count, so no shader rebuilds.
     for (let i = 0; i < LAMPS; i++) {
@@ -621,7 +627,7 @@ export class House {
     // One set of shapes and materials for everything the kits build.
     const G = new GymGeo(gymMats());
     const M = (this.mats = homeMats());
-    const wear = surfaces(!this.desk);
+    const wear = surfaces(!this.rich);
     wear.wood(M.wood);
     wear.stone(M.stone);
     wear.stone(M.marble);
@@ -650,6 +656,7 @@ export class House {
     this.world.add(this.real.group);
     this.nanites();
     this.buildLabels();
+    if (!this.rich) this.shiny = shinyOnly(this.scene, env.texture);
   }
 
   /**
@@ -751,7 +758,7 @@ export class House {
     cam.right = cam.top = reach;
     cam.near = 1;
     cam.far = 24 + reach;
-    const size = this.desk ? 2048 : 1024;
+    const size = this.rich ? 2048 : 1024;
     this.sky.shadow.mapSize.set(size, size);
     this.sky.shadow.radius = 2.5;
     this.sky.shadow.normalBias = 0.02;
@@ -789,7 +796,7 @@ export class House {
       return m;
     };
     for (const kind of new Set(P.rooms.map((r) => r.floor))) {
-      const look = floorLook(kind, !this.desk);
+      const look = floorLook(kind, !this.rich);
       this.disposers.push(() => look.dispose());
       flat(P.rooms.filter((r) => r.floor === kind).flatMap((r) => r.parts), look.mat);
     }
@@ -2136,10 +2143,11 @@ export class House {
     const day = this.dayNow;
     // Under cloud (#1358) the daylight goes soft and grey and the sun's own beams fade; near the horizon it is warm.
     const w = this.skyNow, warm = this.skyState.glow, flash = this.skyState.flash * (1 - 0.6 * day);
-    this.hemi.intensity = 0.42 + day * (0.85 + 0.1 * w.cloud) + flash * 1.4;
+    this.hemi.intensity = 0.42 + day * (0.85 + 0.1 * w.cloud) + flash * 1.4 + (this.rich ? 0 : 0.2);
     this.hemi.color.setHex(0x8890b0).lerp(DAY_SKY, day).lerp(GREY_SKY, day * w.cloud * 0.6);
     this.hemi.groundColor.setHex(0x0a0a0c).lerp(DAY_GROUND, day);
     this.scene.environmentIntensity = 0.5 + 0.25 * day;
+    for (const m of this.shiny) m.envMapIntensity = this.scene.environmentIntensity;
     this.sky.color.setHex(MOON).lerp(this.tint.copy(SUN).lerp(SUN_LOW, warm * 0.8), day);
     this.sky.intensity = 0.55 + day * (1.6 * w.sun - 0.3 * (1 - w.sun));
     this.v.copy(MOON_AT).lerp(this.sunAtNow, day).normalize();

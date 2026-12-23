@@ -74,7 +74,8 @@ export interface TickDeps {
 }
 
 /** Parcel notices read back when the shelf starts, and how old one can be and still ping. */
-const PARCEL_BACKFILL_MAX = 25;
+const PARCEL_BACKFILL_MAX = 150;
+const PARCEL_READ_AT_ONCE = 8;
 const PARCEL_PING_MS = 2 * 60 * 60_000;
 
 /** The parcel a notice is about, or null for any other mail (and for anything on the private skip list). */
@@ -374,16 +375,18 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
         return got.item;
       };
 
-      // The package shelf's first look (#1353), and again after a gap: the last few days' parcel notices, oldest first.
-      let backfilled = false;
+      // The package shelf's first look (#1353), and again after a gap: the past month's parcel notices, oldest first.
       if (deps.packages) {
         try {
           if (await deps.packages.needsBackfill()) {
-            for (const id of await searchIds(deps.fetcher, access, PARCEL_QUERY, PARCEL_BACKFILL_MAX)) {
-              const parcel = parcelOf(deps.skipTerms ?? [], await readMessageRaw(deps.fetcher, access, id));
-              if (parcel) await deps.packages.add(parcel, deps.now - parcel.at > PARCEL_PING_MS);
-            }
-            backfilled = true;
+            const ids = await searchIds(deps.fetcher, access, PARCEL_QUERY, PARCEL_BACKFILL_MAX);
+            const mails: { mail: ParcelMail; quiet: boolean }[] = [];
+            for (let i = 0; i < ids.length; i += PARCEL_READ_AT_ONCE)
+              for (const raw of await Promise.all(ids.slice(i, i + PARCEL_READ_AT_ONCE).map((id) => readMessageRaw(deps.fetcher, access, id)))) {
+                const mail = parcelOf(deps.skipTerms ?? [], raw);
+                if (mail) mails.push({ mail, quiet: deps.now - mail.at > PARCEL_PING_MS });
+              }
+            await deps.packages.backfill(mails, deps.now);
           }
         } catch (e) {
           if (e instanceof TokenRefusedError) throw e;
@@ -444,7 +447,7 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
       state = withItems(state, caught, deps.now);
 
       // Every mail up to now is read, so a parcel reminder that was due and isn't here never came (#1353).
-      if (caughtUp) await deps.packages?.checked(deps.now, backfilled).catch(() => undefined);
+      if (caughtUp) await deps.packages?.checked(deps.now).catch(() => undefined);
 
       // The closing check (#642): an open item whose thread now ends with Nikita's own message closes by itself.
       const due = state.items

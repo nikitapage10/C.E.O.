@@ -388,6 +388,19 @@ caps. At the cap Skippy stops calling Claude and says so; the gauge under his na
 - **Interview.** "Interview me" has Skippy ask one question at a time about what the notebook is missing, never money,
   health or legal matters; the upkeep keeps what he learns.
 
+**Sparring** (2026-12-23, `api/_skippy/agent/spar.ts`). On the Cortex tab Skippy answers one sample ask (Nikita's own
+line, or one of the samples) two ways that differ in one thing about his style, and the one Nikita taps is saved as a
+rule (`POST /api/skippy-cortex { action: "spar", ask? }`, then the usual `add`). One small Sonnet call a round, under
+the month's cap as the part `spar`; it reads his card and the rules he has, so each round is about something not
+settled yet.
+
+**The calendar** (2026-12-23). `calendar_read` and `calendar_add` (Today's tools) reach Nikita's Google Calendar
+through its own grant (docs/HOME-DEVICES.md). An appointment is added only once Skippy has the day, the time and, away
+from home, the place: he asks for what is missing in one question, never guesses a time, reads the day first so he can
+name a clash, and blocks the drive before and after as two entries of their own (`travelMinutes`). How Nikita wants a
+kind of appointment handled ("haircuts: 30 minutes each side for the drive") is kept as a rule with `skippy_note`, so
+the next one needs no question.
+
 **Later phases** (not built yet): a ChatGPT and file import, sub-agents, Managed Agents (inside the same cap), and a remote MCP server.
 
 ## Skippy sees the screen (#1027)
@@ -426,9 +439,8 @@ Nikita can say "this", "here" or "that" and Skippy knows what he means.
   - *Draft:* the night's recipe, its per-step amounts and the planned shopping list follow.
   - *Finalized or cooking:* only the recipe and its steps change (text, ingredients, amounts). The Kitchen list, the
     cart and any order stay as they were, the week stays finalized, and a new non-pantry ingredient is mentioned in a
-    sentence ("Not bought this week: …"), never added unless he asks. Changed steps get their step pictures queued
-    under the images cap (`queueStepPhotos`, only the missing ones), never made on open. Cook mode reads the edited
-    steps live.
+    sentence ("Not bought this week: …"), never added unless he asks. The cook view reads
+    the edited steps live. No step pictures are made any more (#1357).
 
 ## One brain on every surface (#926)
 
@@ -932,3 +944,23 @@ easy start and finish (both ends are above every head, so it needs no path round
 out, a soft glow and ring in its colour mark the floor beneath it (`apps/world/src/rooms/HoverGlow.tsx`). Once in
 a while it also swoops down to check on someone up close, then goes home. Subminds don't nap and don't join gatherings. Rivet, back on the
 Foundry bench, does the first-try fixes; the Builder conducts.
+
+## Never "I can't" (2026-12-23)
+
+Nikita: he "should never be able to say I can't do that". When no tool does an ask, Skippy does the nearest part, writes
+the missing ability down himself (`skippy_note`, kind request) and says it went to be built. If an answer still gives
+up and he filed nothing, the chat files his words for him and adds the line (`saysCant`, `CANT_FILED` in
+`api/skippy.ts`). `list_remove` takes things off the grocery list and Things to buy by name.
+
+The plain page `/connect` (in the Listen page's small build) holds only the passkey sign-in and Connect Google
+Calendar, for when the Boiler Room is too slow to reach. On `/listen` he can talk over an answer: words that aren't
+Skippy's own coming back from the speaker stop it and become the next ask (`cutsIn` in `apps/desk/src/listen/session.ts`).
+
+## Answer cards (2026-12-23)
+
+An answer may carry a card (`api/_skippy/show.ts`): a list, options side by side, the state of a few things, or a
+note, at most eight plain rows. The model fills `card` in its closed answer (kind "none" for most), the chat reads it
+(`readShow`: capped, no links, dropped whole if the privacy check trips) and sends it as `show` beside `reply`
+(`/api/skippy`) or `say` (`/api/skippy-room`). He says the short version; the card holds the rest. The Listen page
+and the Desk's chat (`apps/desk/src/skippy/ShowCard.tsx`) draw it under his line. It is never kept in a log. A live
+call's spoken answers don't carry one yet: the call's own mind answers those, not `/api/skippy`.

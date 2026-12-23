@@ -213,4 +213,13 @@ describe("the probe's grading rules (#955)", () => {
     await host.homeAct!({ action: "<script>sample</script>" });
     expect(rec.wouldRun).toEqual(["home.other"]);
   });
+  it("never sets or drops one of his rules", async () => {
+    const rec: DryRecord = { wouldRun: [] };
+    const touched: string[] = [];
+    const live = async () => (touched.push("live"), { ok: false as const, why: "missing" as const });
+    const host = dryHost({ read: async () => "", memory: null, kitchenAdd: null, homeAct: null, fileIssue: null, skipTerms: [], now: NOW, notes: { list: async () => [], add: live, remove: live } }, rec);
+    await host.notes!.add("rule", "Be brief", NOW);
+    await host.notes!.remove("Be brief", "rule");
+    expect([rec.wouldRun, touched]).toEqual([["notes.add", "notes.remove"], []]);
+  });
 });

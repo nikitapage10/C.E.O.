@@ -12,12 +12,14 @@
  *   GET  /api/skippy-memory   what Skippy keeps of Nikita: the core card, the facts and the pages' index (never the
  *                             journal's words). POST { action, … }: "core" { text }, "facts" { facts: string[], topic?,
  *                             source? } (the project's memory mirrored, or Nikita's own list; each checked on its own),
- *                             "page" { title, topic, summary, body, source? }, "forget" { id }. Everything through the
+ *                             "page" { title, topic, summary, body, source? }, "forget" { id }, "settle" { id, text? } (a fact confirmed or corrected). GET ?page=<id> answers one page whole. Everything through the
  *                             memory's rules (./memory.ts); a refused one is counted by reason, never echoed. POST
  *                             also takes the subminds' write key (#1124) for "core", "facts" and "page" only: it adds,
  *                             never reads or forgets.
  *   GET  /api/skippy-spend    Skippy's month (api/_skippy/budget.ts skippySpend): the cap, the warning, what is spent by
  *                             part, and the state. The Boiler Room's Controls (#647) read the same shape.
+ *
+ *   /api/skippy-cortex        the Boiler Room's Cortex page (./cortex.ts).
  *
  * Underscore folder: Vercel never serves it as a function.
  */
@@ -31,7 +33,7 @@ import { roomKeyOf } from "../../_site/roomkeys.js";
 import { BlobChatLedger, KERNEL_LEDGER_PATH, skippyBudget, skippySpend, type ChatLedger } from "../budget.js";
 import { liveHost, livePending } from "./host.js";
 import { BlobChatLog, chatLogGet, historyGet } from "../chatlog.js";
-import { BlobMemory, FACT_MAX, isMemoryId, type MemorySource, type MemoryStore, type Refusal } from "./memory.js";
+import { BlobMemory, FACT_MAX, isMemoryId, isSure, type MemorySource, type MemoryStore, type Refusal } from "./memory.js";
 import { isPendingId, type PendingStore } from "./pending.js";
 import { callTool, confirmTool, type ToolHost } from "./tools.js";
 
@@ -46,7 +48,7 @@ export const BODY_MAX_BYTES = 64_000;
 /** The most facts one import may bring. */
 export const IMPORT_MAX = 200;
 
-async function bodyOf(request: Request): Promise<Record<string, unknown> | "bad" | "too-big"> {
+export async function bodyOf(request: Request): Promise<Record<string, unknown> | "bad" | "too-big"> {
   if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) return "bad";
   const text = await request.text().catch(() => "");
   if (text.length > BODY_MAX_BYTES) return "too-big";
@@ -107,11 +109,17 @@ export async function memoryGet(request: Request, deps: MemoryDeps): Promise<Res
   if (!deps.memory) return withCookie(json({ error: "not-set-up" }, 503), signed);
   const m = await deps.memory.load().catch(() => null);
   if (!m) return withCookie(json({ error: "unreadable" }, 502), signed);
+  // One page whole, for reading it on the Cortex page.
+  const id = new URL(request.url).searchParams.get("page");
+  if (id !== null) {
+    const page = m.pages.find((p) => p.id === id);
+    return withCookie(page ? json({ page }) : json({ error: "missing" }, 404), signed);
+  }
   const journal = (await deps.memory.readJournal(deps.desk.now).catch(() => [])).length;
   return withCookie(
     json({
       core: m.core,
-      facts: m.facts.map((f) => ({ id: f.id, text: f.text, topic: f.topic, source: f.source, at: f.at })),
+      facts: m.facts.map((f) => ({ id: f.id, text: f.text, topic: f.topic, source: f.source, at: f.at, sure: isSure(f) })),
       pages: m.pages.map((p) => ({ id: p.id, title: p.title, topic: p.topic, summary: p.summary, source: p.source, at: p.at })),
       journal,
     }),
@@ -166,6 +174,13 @@ export async function memoryPost(request: Request, deps: MemoryDeps): Promise<Re
       if (feed) return send({ error: "not-allowed" }, 403);
       if (!isMemoryId(body.id)) return send({ error: "bad-request" }, 400);
       return (await deps.memory.forget(body.id)) ? send({ ok: true }) : send({ error: "missing" }, 404);
+    }
+    // Nikita's word on something Skippy worked out: right as it stands, or as he puts it (the Cortex page).
+    case "settle": {
+      if (feed) return send({ error: "not-allowed" }, 403);
+      if (!isMemoryId(body.id) || (body.text !== undefined && typeof body.text !== "string")) return send({ error: "bad-request" }, 400);
+      const saved = await deps.memory.settleFact(body.id, body.text as string | undefined);
+      return saved.ok ? send({ ok: true, fact: { ...saved.value, sure: true } }) : send({ error: saved.why === "missing" ? "missing" : "refused", why: saved.why }, saved.why === "missing" ? 404 : 422);
     }
     default:
       return send({ error: "bad-request" }, 400);

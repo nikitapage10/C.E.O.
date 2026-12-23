@@ -29,6 +29,13 @@ The page is its own small build entry (`apps/world/listen.html`, `apps/desk/src/
 The words come from the phone's own speech recognition; `POST /api/skippy-room` with `room: "listen"` answers. A browser
 that won't start the mic, or play sound, without a tap shows one button for it.
 
+**The voice** is on by default; the **Voice on** switch at the foot turns it off, this browser remembers, and no speech is
+made while it is off (`mute: true`). An iPhone holds back sound no tap asked for unless the page's microphone is live, so
+the page opens the microphone for a moment while the answer is on its way (`apps/desk/src/listen/player.ts`).
+
+**The figure** is the calls' 3D Skippy (`apps/desk/src/hologram/holoScene.ts`), fetched only once the page is already
+listening; his portrait stands in until then, and stays where the browser can't draw him.
+
 ## First, a key for the phone
 
 On the Desk, signed in: **Boiler Room → Controls → Phones → Add a phone**. Name it (say "iPhone 17") and press **Add a

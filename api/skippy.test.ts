@@ -8,6 +8,7 @@ import { AGENT_CEILING_USD, CHAT_CEILING_USD, MemoryChatLedger, SKIPPY_BUDGET_MA
 import { contextLines, deskContext, line, type ContextIssue } from "./_skippy/context.ts";
 import { CHAT_RULES, chatTag, chatWait, countChat } from "./_skippy/limits.ts";
 import { ACTIONS_MAX, HISTORY_TURNS, MESSAGE_MAX, readChat, readReply } from "./_skippy/prompt.ts";
+import type { Trace } from "./_skippy/trace.ts";
 import { signedInCookie } from "./_desk/testing.ts";
 import { MemoryAuthStore } from "./_desk/store.ts";
 import type { SetupStatus } from "./_desk/setup.ts";
@@ -220,6 +221,22 @@ describe("POST /api/skippy, with Claude stubbed", () => {
     expect(res.headers.get("set-cookie")).toContain("__Host-ceo-desk=");
     expect(calls).toHaveLength(1);
     expect(chatMonth(ledger.spend, NOW).calls).toBe(1);
+  });
+
+  it("carries his rules into the turn and keeps how the answer came together", async () => {
+    const kept: Trace[] = [];
+    let core = "";
+    const step = { kind: "model" as const, name: "Sonnet 5.6", ms: 400, ok: true };
+    const ask: Ask = async (_s, _i, ctx) => ((core = ctx?.core ?? ""), { answer: { reply: "Ten eggs.", actions: [] }, usage: null, usd: 0.01, tier: "fast", steps: [step] });
+    const { post } = await setup({
+      ask,
+      host: () => ({ read: async () => "", memory: null, kitchenAdd: null, homeAct: null, fileIssue: null, skipTerms: [], now: NOW }),
+      notes: { list: async () => [{ id: "n000000000001", kind: "rule", text: "Skip the weather", at: new Date(NOW).toISOString() }] },
+      traces: { add: async (t) => void kept.push(t) },
+    });
+    expect((await post({ message: "how many eggs are left" })).status).toBe(200);
+    expect(core).toContain("- Skip the weather");
+    expect(kept).toEqual([expect.objectContaining({ via: "desk", q: "how many eggs are left", tier: "fast", usd: 0.01, steps: [expect.objectContaining({ kind: "prep" }), step] })]);
   });
 
   // #1207: "yeah, we'll do that on DoorDash", and nothing was in the cart.

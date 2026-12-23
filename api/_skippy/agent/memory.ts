@@ -62,7 +62,12 @@ export interface Fact {
   topic: string;
   source: MemorySource;
   at: string;
+  /** Nikita said it is right, on the Cortex page. A fact he told Skippy to remember is his own already. */
+  sure?: true;
 }
+
+/** Whether a fact is his word (told, brought in or confirmed), or something Skippy worked out from their talks. */
+export const isSure = (f: Pick<Fact, "source" | "sure">): boolean => f.sure === true || f.source !== "distiller";
 
 export interface Memory {
   core: string;
@@ -151,7 +156,7 @@ function cleanMemory(raw: unknown): Memory {
     .slice(-PAGES_MAX);
   const facts = (Array.isArray(r.facts) ? r.facts : [])
     .filter((f): f is Fact => !!f && typeof f === "object" && isMemoryId(f.id) && typeof f.text === "string")
-    .map((f) => ({ id: f.id, text: plainLine(f.text, FACT_MAX), topic: cleanTopic(f.topic), source: cleanSource(f.source), at: iso(f.at, now) }))
+    .map((f) => ({ id: f.id, text: plainLine(f.text, FACT_MAX), topic: cleanTopic(f.topic), source: cleanSource(f.source), at: iso(f.at, now), ...(f.sure === true && { sure: true as const }) }))
     .filter((f) => f.text)
     .slice(-FACTS_MAX);
   const curious = (Array.isArray(r.curious) ? r.curious : []).filter((c): c is string => typeof c === "string").map((c) => plainLine(c, CURIOUS_LEN)).filter(Boolean).slice(0, CURIOUS_MAX);
@@ -165,6 +170,9 @@ function cleanMemory(raw: unknown): Memory {
 }
 
 /* ── Looking things up ── */
+
+/** Where a fact came from, as the model reads it: something worked out from their talks says it isn't confirmed. */
+const sourceWords = (f: Fact) => (isSure(f) ? (f.source === "distiller" ? "confirmed" : f.source) : "worked out from talks, not confirmed");
 
 const STOP = new Set("a an and are as at be by did do does for from had has have he her his i in is it its me my of on or our she that the their them they this to was we what when where which who why will with you your about tell know like".split(" "));
 const words = (s: string) =>
@@ -200,7 +208,7 @@ export function search(m: Memory, query: string, max = 6): Hit[] {
   };
   const hits: Hit[] = [
     ...m.pages.map((p) => ({ id: p.id, kind: "page" as const, title: p.title, line: `${p.title} (${p.topic}, ${p.source}, ${p.at.slice(0, 10)}): ${p.summary}`, score: score([[p.title, 3], [p.topic, 2], [p.summary, 1.5], [p.body, 0.25]]) })),
-    ...m.facts.map((f) => ({ id: f.id, kind: "fact" as const, title: f.topic, line: `${f.text} (${f.topic}, ${f.source}, ${f.at.slice(0, 10)})`, score: score([[f.topic, 2], [f.text, 1.5]]) })),
+    ...m.facts.map((f) => ({ id: f.id, kind: "fact" as const, title: f.topic, line: `${f.text} (${f.topic}, ${sourceWords(f)}, ${f.at.slice(0, 10)})`, score: score([[f.topic, 2], [f.text, 1.5]]) })),
   ];
   return hits
     .filter((h) => h.score > 0)
@@ -213,7 +221,7 @@ export function readOne(m: Memory, id: string): string | null {
   const p = m.pages.find((x) => x.id === id);
   if (p) return `${p.title} (topic ${p.topic}; from ${p.source}, ${p.at.slice(0, 10)})\n${p.summary}\n\n${p.body}`;
   const f = m.facts.find((x) => x.id === id);
-  return f ? `${f.text} (topic ${f.topic}; from ${f.source}, ${f.at.slice(0, 10)})` : null;
+  return f ? `${f.text} (topic ${f.topic}; from ${sourceWords(f)}, ${f.at.slice(0, 10)})` : null;
 }
 
 /* ── The store ── */
@@ -227,6 +235,8 @@ export interface MemoryStore {
   /** Adds a page, or replaces the one with the same title and topic. */
   putPage(page: { title: string; topic: string; summary: string; body: string; source: MemorySource }, now: number): Promise<Saved<KbPage>>;
   forget(id: string): Promise<boolean>;
+  /** Nikita's word on a fact: right as it stands, or in his own words. */
+  settleFact(id: string, text?: string): Promise<Saved<Fact>>;
   setCore(text: string): Promise<Saved<string>>;
   /** The nightly pass's bookkeeping (#1126): what to ask about next, and when it last ran. Each question through the rules. */
   setCurious(curious: string[], distilledAt: string): Promise<void>;
@@ -285,6 +295,20 @@ abstract class Checked implements MemoryStore {
       const pages = cur.pages.filter((p) => p.id !== id);
       if (facts.length === cur.facts.length && pages.length === cur.pages.length) return { next: null, result: false };
       return { next: { ...cur, facts, pages }, result: true };
+    });
+  }
+
+  async settleFact(id: string, text?: string): Promise<Saved<Fact>> {
+    const t = text === undefined ? undefined : plainLine(text, FACT_MAX);
+    if (t === "") return { ok: false, why: "empty" };
+    const why = t ? memoryRefusal(t, this.skipTerms) : null;
+    if (why) return { ok: false, why };
+    return this.change<Saved<Fact>>((raw) => {
+      const cur = cleanMemory(raw);
+      const old = cur.facts.find((f) => f.id === id);
+      if (!old) return { next: null, result: { ok: false as const, why: "missing" as const } };
+      const fact: Fact = { ...old, ...(t && { text: t }), sure: true };
+      return { next: { ...cur, facts: cur.facts.map((f) => (f === old ? fact : f)) }, result: { ok: true as const, value: fact } };
     });
   }
 
@@ -363,8 +387,9 @@ export class MemoryMemory extends Checked {
   }
 }
 
-/** The core card as the agent's always-loaded block. */
-export function coreBlock(m: Memory): string {
-  const core = m.core.trim() || "(No core card yet. Learn what Nikita tells you, and look things up in memory when it matters.)";
+/** The core card as the agent's always-loaded block, with the rules he gave Skippy (./notes.ts rulesBlock) under it. */
+export function coreBlock(m: Memory, rules = ""): string {
+  const card = m.core.trim() || "(No core card yet. Learn what Nikita tells you, and look things up in memory when it matters.)";
+  const core = rules ? `${card}\n${rules}` : card;
   return m.curious?.length ? `${core}\nThings you'd like to learn about him (ask one only when it fits: small talk or a relaxed chat, never mid-task, on a quick lookup or more than once a conversation): ${m.curious.join(" | ")}` : core;
 }

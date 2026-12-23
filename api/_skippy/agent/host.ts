@@ -10,6 +10,7 @@ import { pickBlob, pickBlobIn } from "../../_blob.js";
 import { skipTermsFrom } from "../../_email/filter.js";
 import { githubToken } from "../../_github.js";
 import { BlobMemory } from "./memory.js";
+import { SkippyNotes } from "./notes.js";
 import { BlobPending } from "./pending.js";
 import type { ToolHost } from "./tools.js";
 import type { ActionId } from "../../_haven/devices/types.js";
@@ -29,6 +30,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
       return route.readText(name, route.liveSources(env), Date.now());
     },
     memory: blob ? new BlobMemory(blob, skipTerms) : null,
+    notes: blob ? new SkippyNotes(blob, skipTerms) : null,
     kitchenAdd: blob
       ? async (items) => {
           const { KitchenList } = await import("../../_haven/list.js");

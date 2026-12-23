@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIRST_EMPTY_MS, QUIET_MS, hear, isGoodbye, press, reset, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
+import { FIRST_EMPTY_MS, QUIET_MS, hear, isGoodbye, press, reset, setVoice, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
 import type { Heard } from "../roomvoice/roomVoice.ts";
 
 /** A fake browser: words come from the test, answers from `answers`. Everything said is made up. */
@@ -12,6 +12,8 @@ function world() {
     sent,
     played,
     blockSound: false,
+    woken: 0,
+    hushed: 0,
     status: 200,
     answer: { say: "Two eggs left.", voice: "haven", audio: "A".repeat(120) } as Record<string, unknown>,
     deps: {
@@ -29,7 +31,8 @@ function world() {
         played.push(a);
       },
       unlock: () => undefined,
-      hush: () => undefined,
+      wake: async () => void w.woken++,
+      hush: () => void w.hushed++,
     } satisfies ListenDeps as ListenDeps,
   };
   setDeps(w.deps);
@@ -63,6 +66,24 @@ describe("the Listen page", () => {
       { who: "nikita", text: "how many eggs are left" },
       { who: "skippy", text: "Two eggs left." },
     ]);
+  });
+
+  it("answers out loud by default, and in words only once the voice is off", async () => {
+    const w = world();
+    start();
+    w.listens[0]!.say("how many eggs are left");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    // The sound is made ready while the answer is on its way, so it plays with no tap.
+    expect([w.woken, w.played.length]).toEqual([1, 1]);
+    setVoice(false);
+    w.listens[1]!.say("and milk");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(w.sent[1]).toMatchObject({ text: "and milk", mute: true });
+    expect([w.woken, w.played.length, useListen.getState().phase]).toEqual([1, 1, "listening"]);
+    setVoice(true);
+    w.listens[2]!.say("and bread");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(w.played).toHaveLength(2);
   });
 
   it("goes quiet after a stretch of nothing, and on a goodbye, without asking anything", async () => {

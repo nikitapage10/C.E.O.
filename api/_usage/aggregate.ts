@@ -69,14 +69,22 @@ export interface TruthRow {
   models: { model: string; billed: number; ledger: number }[];
 }
 
+/** The spans the tab switches between. */
+export const SPANS = ["day", "week", "month", "all"] as const;
+export type UsageSpan = (typeof SPANS)[number];
+
 export interface UsageReport {
   now: number;
+  /** The span asked for by name, when one was. */
+  span: UsageSpan | null;
   days: number;
   from: string;
   to: string;
   month: { label: string; usd: number; calls: number; projected: number; byProvider: Record<Provider, number> };
   caps: CapRow[];
   totals: UsageRow;
+  /** The window's dollars, day by day: the provider's bill where it has reported, the ledger's count elsewhere. */
+  spent: { usd: number; byProvider: Record<Provider, number> };
   byProvider: UsageRow[];
   byFeature: UsageRow[];
   byModel: UsageRow[];
@@ -277,6 +285,55 @@ export function monthDays(now: number): string[] {
   return windowDays(now, d.getUTCDate());
 }
 
+/** The usage ledger's first day (#1142). */
+export const LEDGER_FROM = "2026-11-12";
+
+/** A span's days: today, the last seven, this month so far, or every day since the first anything is known of. */
+export function spanDays(now: number, span: UsageSpan, truth: Truth = {}, outside?: OutsideRead): string[] {
+  if (span === "day") return windowDays(now, 1);
+  if (span === "week") return windowDays(now, 7);
+  if (span === "month") return monthDays(now);
+  const known = [
+    LEDGER_FROM,
+    ...Object.values(truth).flatMap((t) => Object.entries(t?.days ?? {}).filter(([, models]) => Object.values(models).some((m) => m.usd > 0)).map(([d]) => d)),
+    ...(outside?.studioLines ?? []).map((l) => dayKey(l.at)),
+    ...Object.values(outside?.claude?.threads ?? {}).map((t) => t.created.slice(0, 10)),
+    ...Object.keys(outside?.eleven?.days ?? {}),
+  ];
+  const first = known.reduce((a, d) => (d < a ? d : a));
+  return windowDays(now, Math.max(1, Math.round((Date.parse(dayKey(now)) - Date.parse(first)) / 86_400_000) + 1));
+}
+
+/**
+ * Each day's dollars by provider. The provider's bill wins for a day it had closed when it was read; a day still open
+ * then takes the larger of the two, and a day it hasn't reported keeps the ledger's count.
+ */
+function dollarsByDay(lines: readonly UsageLine[], days: readonly string[], truth: Truth): Map<string, Record<Provider, number>> {
+  const out = new Map(days.map((d) => [d, { anthropic: 0, google: 0, openai: 0 } as Record<Provider, number>]));
+  for (const l of lines) {
+    const d = out.get(dayKey(l.at));
+    if (d) d[l.provider] += l.usd;
+  }
+  for (const p of ["anthropic", "openai"] as const) {
+    const t = truth[p];
+    if (!t) continue;
+    for (const [day, usd] of out) {
+      const models = t.days[day];
+      if (!models) continue;
+      const billed = Object.values(models).reduce((s, m) => s + m.usd, 0);
+      usd[p] = day < dayKey(t.pulledAt) && t.ok ? billed : Math.max(billed, usd[p]);
+    }
+  }
+  return out;
+}
+
+function sumDollars(byDay: Map<string, Record<Provider, number>>): { usd: number; byProvider: Record<Provider, number> } {
+  const byProvider = { anthropic: 0, google: 0, openai: 0 } as Record<Provider, number>;
+  for (const d of byDay.values()) for (const p of PROVIDERS) byProvider[p] += d[p];
+  for (const p of PROVIDERS) byProvider[p] = r6(byProvider[p]);
+  return { usd: r6(PROVIDERS.reduce((s, p) => s + byProvider[p], 0)), byProvider };
+}
+
 function truthRows(window: readonly UsageLine[], days: readonly string[], truth: Truth, env: Env): TruthRow[] {
   const keyed: Record<TruthProvider, string> = { anthropic: "ANTHROPIC_ADMIN_KEY", openai: "OPENAI_ADMIN_KEY" };
   return PROVIDERS.map((provider): TruthRow => {
@@ -309,46 +366,41 @@ function truthRows(window: readonly UsageLine[], days: readonly string[], truth:
 
 /**
  * The report. `lines`: every ledger line of the window and of this month so far (either may be longer; each part
- * picks its own days). `days`: the window's length, ending today (UTC).
+ * picks its own days). `days`: the window's length, ending today (UTC), or `span` by name.
  */
-export function buildReport(ledger: readonly UsageLine[], truth: Truth, opts: { now: number; days: number; env: Env; outside?: OutsideRead }): UsageReport {
+export function buildReport(ledger: readonly UsageLine[], truth: Truth, opts: { now: number; days: number; span?: UsageSpan; env: Env; outside?: OutsideRead }): UsageReport {
   const { now, env, outside } = opts;
   const lines = outside?.studioLines.length ? [...ledger, ...outside.studioLines] : ledger;
-  const days = windowDays(now, opts.days);
+  const days = opts.span ? spanDays(now, opts.span, truth, outside) : windowDays(now, opts.days);
   const inWindow = new Set(days);
   const window = lines.filter((l) => inWindow.has(dayKey(l.at)));
   const inMonth = new Set(monthDays(now));
   const month = lines.filter((l) => inMonth.has(dayKey(l.at)));
 
   const byProvider = PROVIDERS.map((p) => rowOf(p, window.filter((l) => l.provider === p)));
+  const dollars = dollarsByDay(window, days, truth);
+  const calls = new Map<string, number>();
+  for (const l of window) calls.set(dayKey(l.at), (calls.get(dayKey(l.at)) ?? 0) + callsOf(l));
   const byDay = days.map((day) => {
-    const usd = { anthropic: 0, google: 0, openai: 0 } as Record<Provider, number>;
-    let calls = 0;
-    for (const l of window) {
-      if (dayKey(l.at) !== day) continue;
-      usd[l.provider] += l.usd;
-      calls += callsOf(l);
-    }
-    for (const p of PROVIDERS) usd[p] = r6(usd[p]);
-    return { day, usd, calls };
+    const d = dollars.get(day)!;
+    return { day, usd: { anthropic: r6(d.anthropic), google: r6(d.google), openai: r6(d.openai) }, calls: calls.get(day) ?? 0 };
   });
 
   const d = new Date(now);
-  const monthUsd = month.reduce((s, l) => s + l.usd, 0);
+  const { usd: monthUsd, byProvider: monthBy } = sumDollars(dollarsByDay(month, monthDays(now), truth));
   const daysIn = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   const elapsed = Math.max(1, (now - Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)) / 86_400_000);
-  const monthBy = { anthropic: 0, google: 0, openai: 0 } as Record<Provider, number>;
-  for (const l of month) monthBy[l.provider] += l.usd;
-  for (const p of PROVIDERS) monthBy[p] = r6(monthBy[p]);
 
   return {
     now,
-    days: opts.days,
+    span: opts.span ?? null,
+    days: days.length,
     from: days[0] ?? "",
     to: days[days.length - 1] ?? "",
     month: { label: d.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }), usd: r6(monthUsd), calls: countCalls(month), projected: r6((monthUsd / elapsed) * daysIn), byProvider: monthBy },
     caps: CAP_GROUPS.map((g) => ({ id: g.id, label: g.label, features: g.features, cap: capOf(env[g.setting], g.fallback), usd: r6(month.filter((l) => g.features.some((f) => l.feature.startsWith(f))).reduce((s, l) => s + l.usd, 0)) })),
     totals: rowOf("all", window),
+    spent: sumDollars(dollars),
     byProvider,
     byFeature: groupBy(window, (l) => l.feature),
     byModel: groupBy(window, (l) => l.model || "unknown"),

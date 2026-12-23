@@ -18,6 +18,9 @@ import { readJson, updateJson } from "../_haven/json.js";
 import { ELEVEN_API, readCredits, type ElevenCredits } from "../_skippy/voice.js";
 import { KEEP_DAYS } from "./admin.js";
 
+/** How far back each read reaches. */
+export const ELEVEN_PULL_DAYS = 120;
+
 export const ELEVEN_PATH = "desk/usage/eleven.json";
 
 export interface ElevenKept {
@@ -73,7 +76,7 @@ export async function runElevenPull(deps: ElevenDeps): Promise<"pulled" | "waiti
   const key = deps.env.ELEVENLABS_API_KEY?.trim();
   if (!key) return "waiting";
   const ask = (path: string) => deps.fetcher(`${ELEVEN_API}${path}`, { headers: { Accept: "application/json", "xi-api-key": key }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
-  const start = Math.floor(deps.now / DAY_MS) * DAY_MS - (KEEP_DAYS - 1) * DAY_MS;
+  const start = Math.floor(deps.now / DAY_MS) * DAY_MS - (ELEVEN_PULL_DAYS - 1) * DAY_MS;
   const stats = (unit: number) => ask(`/v1/usage/character-stats?start_unix=${Math.floor(start / unit)}&end_unix=${Math.floor(deps.now / unit)}&breakdown_type=product_type&metric=credits&include_workspace_metrics=true`);
 
   let res = await stats(1);

@@ -91,7 +91,7 @@ describe("the night's pull (#1142)", () => {
   });
 
   it("drops days older than it keeps", () => {
-    const old = { pulledAt: 0, ok: true, days: { "2026-01-01": {}, "2026-11-01": {} } };
+    const old = { pulledAt: 0, ok: true, days: { "2023-01-01": {}, "2026-11-01": {} } };
     const next = mergeTruth({ openai: old }, "openai", { pulledAt: NOW, ok: true, days: { "2026-11-12": {} } }, NOW);
     expect(Object.keys(next.openai!.days).sort()).toEqual(["2026-11-01", "2026-11-12"]);
   });

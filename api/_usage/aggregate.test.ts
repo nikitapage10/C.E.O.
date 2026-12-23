@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReport, readLine, rowOf, wasteFlags } from "./aggregate.ts";
+import { buildReport, readLine, rowOf, wasteFlags, type UsageSpan } from "./aggregate.ts";
 import type { UsageLine } from "./meter.ts";
 
 /** The Tokenomics report (#1142). Every line is made up. */
@@ -57,6 +57,25 @@ describe("the report (#1142)", () => {
     expect(r.truth.find((t) => t.provider === "google")).toMatchObject({ state: "ledger" });
     const failed = buildReport(lines, { openai: { pulledAt: NOW, ok: false, status: 401, days: {} } }, { now: NOW, days: 7, env: { OPENAI_ADMIN_KEY: "set" } });
     expect(failed.truth.find((t) => t.provider === "openai")!.state).toBe("failed");
+  });
+
+  it("covers today, seven days, the month so far or everything known", () => {
+    const old = line({ at: Date.parse("2026-10-20T10:00:00Z"), provider: "openai", model: "gpt-image-2.6-sunburst", usd: 4 });
+    const outside = { studioLines: [old], studio: null, claude: null, eleven: null };
+    const at = (span: UsageSpan) => buildReport([line()], {}, { now: NOW, days: 30, span, env: {}, outside });
+    expect((["day", "week", "month", "all"] as const).map((s) => [at(s).days, at(s).from])).toEqual([[1, "2026-11-13"], [7, "2026-11-07"], [13, "2026-11-01"], [25, "2026-10-20"]]);
+    expect(at("month").spent.usd).toBeCloseTo(0.01);
+    expect(at("all").spent.usd).toBeCloseTo(4.01);
+  });
+
+  it("takes a closed day's dollars from the bill, and an open day's from whichever knows more", () => {
+    const m = (usd: number) => ({ "gpt-image-2.6-sunburst": { usd, tokensIn: 0, tokensOut: 0, cacheRead: 0, cacheWrite: 0 } });
+    const img = (day: string, usd: number) => line({ at: Date.parse(`${day}T10:00:00Z`), provider: "openai", model: "gpt-image-2.6-sunburst", usd });
+    const truth = { openai: { pulledAt: Date.parse("2026-11-13T06:30:00Z"), ok: true, days: { "2026-11-11": m(9), "2026-11-12": m(1), "2026-11-13": m(0.2) } } };
+    const r = buildReport([img("2026-11-10", 5), img("2026-11-12", 2), img("2026-11-13", 3)], truth, { now: NOW, days: 7, env: {} });
+    expect(r.byDay.slice(-4).map((d) => d.usd.openai)).toEqual([5, 9, 1, 3]);
+    expect(r.spent.byProvider.openai).toBeCloseTo(18);
+    expect(r.month.usd).toBeCloseTo(18);
   });
 
   it("reads back only well-formed lines", () => {

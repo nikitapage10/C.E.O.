@@ -1,5 +1,5 @@
 /**
- * GET /api/boiler-usage?days=30 (#1142): the Boiler Room's Tokenomics tab. The Desk's passkey session only
+ * GET /api/boiler-usage?span=month (day, week, month or all) or ?days=30 (#1142): the Boiler Room's Tokenomics tab. The Desk's passkey session only
  * (requireSession, before anything is read: 401 signed out, 403 cross-site, 503 not set up), like the room's other
  * private reads. It reads the usage ledger's day files (./meter.ts) for the window and this month, and the providers'
  * own totals (./admin.ts) and what is used outside the Function App (./outside.ts), and answers with the report (./aggregate.ts): dollars, tokens, models, feature ids and
@@ -12,7 +12,7 @@ import { pickBlob, type BlobBackend } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { readTruth, type Truth } from "./admin.js";
-import { buildReport, monthDays, readLine, windowDays } from "./aggregate.js";
+import { buildReport, LEDGER_FROM, monthDays, readLine, spanDays, SPANS, windowDays, type UsageSpan } from "./aggregate.js";
 import { usagePath, type UsageLine } from "./meter.js";
 import { readOutside, type OutsideRead } from "./outside.js";
 
@@ -26,6 +26,9 @@ export function daysOf(raw: string | null): number {
   const n = Number(raw);
   return raw && Number.isInteger(n) && n >= 1 ? Math.min(n, DAYS_MAX) : DAYS_DEFAULT;
 }
+
+/** The span asked for by name, or null when none was. */
+export const spanOf = (raw: string | null): UsageSpan | null => SPANS.find((s) => s === raw) ?? null;
 
 /** Where the route reads from: the private store, or fakes in tests. */
 export interface UsageReader {
@@ -70,12 +73,16 @@ export async function usageGet(request: Request, deps: UsageDeps): Promise<Respo
   const send = (body: unknown, status = 200) => withCookie(json(body, status), signed);
   if (!deps.reader) return send({ error: "not-set-up" }, 503);
   const now = deps.desk.now;
-  const days = daysOf(new URL(request.url).searchParams.get("days"));
-  const want = [...new Set([...windowDays(now, days), ...monthDays(now)])];
+  const asked = new URL(request.url).searchParams;
+  const days = daysOf(asked.get("days"));
+  const span = spanOf(asked.get("span"));
+  // The ledger has no file before its first day, so none is asked for.
+  const window = span ? spanDays(now, span).filter((d) => d >= LEDGER_FROM) : windowDays(now, days);
+  const want = [...new Set([...window, ...monthDays(now)])];
   try {
     const reader = deps.reader;
     const [lines, truth, outside] = await Promise.all([Promise.all(want.map((d) => reader.day(d).catch(() => [] as UsageLine[]))).then((all) => all.flat()), reader.truth().catch(() => ({}) as Truth), reader.outside().catch(() => undefined)]);
-    return send(buildReport(lines, truth, { now, days, env: deps.env, ...(outside && { outside }) }));
+    return send(buildReport(lines, truth, { now, days, ...(span && { span }), env: deps.env, ...(outside && { outside }) }));
   } catch {
     return send({ error: "unreadable" }, 502);
   }

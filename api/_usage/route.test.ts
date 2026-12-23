@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MemoryAuthStore } from "../_desk/store.ts";
 import { signedInCookie } from "../_desk/testing.ts";
 import type { UsageLine } from "./meter.ts";
-import { daysOf, usageGet, type UsageReader } from "./route.ts";
+import { daysOf, spanOf, usageGet, type UsageReader } from "./route.ts";
 
 /** GET /api/boiler-usage (#1142): the passkey session only. Every figure is made up. */
 
@@ -31,6 +31,16 @@ describe("GET /api/boiler-usage (#1142)", () => {
     expect(body.byFeature[0]!.key).toBe("email.sort");
     // The window and the month so far, each day once.
     expect(r.asked).toHaveLength(13);
+  });
+
+  it("takes a span by name, and asks for no ledger file from before there was one", async () => {
+    const store = new MemoryAuthStore();
+    const cookie = await signedInCookie(DESK, NOW, store);
+    const r = reader();
+    const res = await usageGet(new Request(`${ORIGIN}/api/boiler-usage?span=all`, { headers: { Cookie: cookie } }), { desk: { deskKey: DESK, store, now: NOW }, reader: r, env: {} });
+    expect(await res.json()).toMatchObject({ span: "all", from: "2026-11-12" });
+    expect(r.asked).toHaveLength(13);
+    expect(["day", "year", null].map(spanOf)).toEqual(["day", null, null]);
   });
 
   it("refuses everyone else before reading anything", async () => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { DoorDashCard } from "./DoorDash.tsx";
 import { loadDoorDash, type DdView } from "./doordash.ts";
+import { listOrdered } from "./groceries.ts";
 import { money, noteOf, orderCall, placeKey, readPlacement, readStatus, STATUS_WORDS, tipChoices, type Fulfillment, type OrderReply, type OrderStatus, type Placement, type Preview } from "./order.ts";
 
 /**
@@ -91,6 +92,7 @@ export function PreviewView({ preview: p, call, busy, onPriced, onNote, onPlaced
       onNote("The price changed. Check the new total and place again.");
       return;
     }
+    if (pl?.ticked) listOrdered();
     if (pl) onPlaced(pl, r.message);
     else onNote(noteOf(r));
   };
@@ -293,6 +295,7 @@ export function Placed({ placement, message, onOrders, onCart, cartWord = "the c
         {status ? STATUS_WORDS[status.status] : "Sent. Checking on it…"}
         {status?.eta ? ` · ${status.eta}` : ""}
       </p>
+      {placement.ticked ? <p className="hv-note">{placement.ticked === 1 ? "The one thing it covers is ticked off your list." : `The ${placement.ticked} things it covers are ticked off your list.`}</p> : null}
       {status?.status === "action_required" ? <p className="hv-note is-warn">DoorDash needs one more step: finish it in the DoorDash app.</p> : null}
       <div className="hv-btns">
         {status?.link ? (

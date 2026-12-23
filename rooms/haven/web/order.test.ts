@@ -41,7 +41,7 @@ describe("the Order tab's readers (#1195)", () => {
     expect(m.sections[0]!.items).toEqual([{ id: "3", name: "Shoyu", desc: null, priceCents: 1400, image: null, orderable: "asap" }]);
     expect(readCart({ storeName: "Ramen Bar", lines: [{ id: "l1", name: "Shoyu", qty: 2, priceCents: 1400 }, { name: "No qty" }] })!.lines).toHaveLength(1);
     expect(readCart(null)).toBeNull();
-    expect(readPlacement({ status: "maybe", orderId: null, totalCents: 3820 })).toEqual({ status: "maybe", orderId: null, error: null, totalCents: 3820 });
+    expect(readPlacement({ status: "maybe", orderId: null, totalCents: 3820 })).toEqual({ status: "maybe", orderId: null, error: null, totalCents: 3820, ticked: 0 });
     expect(readPlacement({ status: "charged" })).toBeNull();
   });
 
@@ -113,8 +113,8 @@ describe("Shop's DoorDash tab, browser side (#1195, phase 3)", () => {
     const b = readGroceryBuild(BUILD)!;
     const rows = [...b.rows, { ...b.rows[0]!, key: "f1", qty: 2 }];
     expect(addLinesOf(rows)).toEqual([
-      { id: "501", name: "Bananas, each", qty: 8 },
-      { id: "504", name: "Chicken thighs", qty: 1.5 },
+      { id: "501", name: "Bananas, each", qty: 8, for: ["bananas", "bananas"] },
+      { id: "504", name: "Chicken thighs", qty: 1.5, for: [] },
     ]);
     expect(rowsCents(b.rows)).toBe(6 * 29 + Math.round(1.5 * 399));
     // A swap brings the out-of-stock row back.

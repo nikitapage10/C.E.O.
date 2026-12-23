@@ -7,6 +7,7 @@ import { KitchenList } from "./list.ts";
 import { findMeal } from "./mealShape.ts";
 import { fakeMeals } from "./meals.fixture.ts";
 import {
+  boughtForWeek,
   applyEdit,
   dayProtein,
   DAYS,
@@ -273,6 +274,16 @@ const put = (body: unknown, key?: string) =>
   new Request(`${ORIGIN}/api/haven-meals`, { method: "PUT", headers: { "Content-Type": "application/json", ...(key && { Authorization: `Bearer ${key}` }) }, body: JSON.stringify(body) });
 
 describe("/api/haven-meals", () => {
+  it("counts what was bought as in the house: the week's lines by their name, his own only when it's the same words", async () => {
+    const d = deps();
+    await mealsPut(put({ meals: fixture() }, FEED), d);
+    const stock = () => (JSON.parse(new TextDecoder().decode(d.blob.files.get(MEALS_PATH)!)) as { stock?: Record<string, number> }).stock ?? {};
+    await boughtForWeek(d.blob, [{ name: "Rigatoni (1 lb)", source: "meals" }, { name: "rigatoni maker", source: "phone" }, { name: "avocado", source: "desk" }], true);
+    expect(stock()).toMatchObject({ rigatoni: 2, avocado: 2 });
+    await boughtForWeek(d.blob, [{ name: "avocado toast rack", source: "desk" }], false);
+    expect(stock().avocado).toBe(2);
+  });
+
   it("is passkey-only to read and change; the feed key may only seed, and gets counts back", async () => {
     const d = deps();
     expect((await mealsGet(new Request(`${ORIGIN}/api/haven-meals`), d)).status).toBe(401);

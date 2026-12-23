@@ -725,6 +725,9 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
   - *Shopping* (`Shop.tsx`). What the rest of the week still needs, less what's in the house (`needsOf`, `stock`: plenty,
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.
+    The list is matched at the week's store as it opens. Once the order is placed (never on a "maybe"), the lines it
+    covers tick themselves off and count as in the house (`listed` on the cart, `tickListed` in `doordash/order.ts`).
+    A cancelled order doesn't untick them.
   - *A recipe of his own* for a dish is kept with `keep` (`Meal.mine`), and the rack opens the dish that way.
   - *Straight to cooking.* A Cook button opens the first step, or the one he'd reached; tapping the plate opens what's in
     it. While a dish is underway (`stove` in `places.ts`, four hours, gone on Close or Done), opening the kitchen lands on

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { onWrote, touchesList, touchesMeals } from "@ceo/desk/skippy/wrote.ts";
-import { onListCleared } from "../groceries.ts";
+import { onListCleared, onOrdered } from "../groceries.ts";
 import { loadMeals, mealsAction, MEALS_NOTE, preview, viewOf, type MealEdit, type MealsAnswer, type MealsFile } from "../meals.ts";
 import { mondayOf } from "./week.ts";
 
@@ -150,6 +150,14 @@ export function useMeals(onList: () => void): Meals {
         void queue(() => mealsAction({ action: "reopen", ...(at && { week: at }) }));
       }),
     [at, queue],
+  );
+  useEffect(
+    () =>
+      onOrdered(() => {
+        list.current();
+        void line.current.then(read);
+      }),
+    [read],
   );
 
   const send = useCallback(async () => {

@@ -479,4 +479,41 @@ test.describe("on a phone", () => {
     await expect.poll(() => store.items.find((i) => i.name === "coffee")?.done).toBe(false);
     await expect(shop.getByRole("textbox", { name: "Add something to the list" })).toHaveValue("");
   });
+
+  test("ordering on DoorDash goes straight to the matched list, and a placed order ticks the list off by itself", async ({ page }) => {
+    const store = await open(page, "/haven/kitchen/shopping");
+    const sent: string[] = [];
+    await page.route(/\/api\/haven\/doordash$/, (r) => r.fulfill({ json: { state: "live", expiresAt: null } }));
+    await page.route(/\/api\/haven\/doordash\/order$/, (r) => {
+      const body = r.request().postDataJSON() as { action: string; lines?: { for: string[] }[] };
+      sent.push(body.action);
+      const open = store.items.filter((i) => !i.done);
+      const shop = { id: "777001", name: "Fresh Mart" };
+      if (body.action === "grocery-home") return r.fulfill({ json: { ok: true, store: shop, open: open.length, cart: null } });
+      if (body.action === "grocery-build") return r.fulfill({ json: { ok: true, store: shop, asked: [], missing: [], lines: open.map((i, n) => ({ id: `${500 + n}`, name: i.name, forName: i.name, qty: 1, priceCents: 300, out: false, subs: [] })) } });
+      if (body.action === "grocery-add") {
+        expect(body.lines!.flatMap((l) => l.for)).toEqual(open.map((i) => i.name));
+        return r.fulfill({ json: { ok: true, cart: { storeName: "Fresh Mart", lines: [] } } });
+      }
+      if (body.action === "preview") return r.fulfill({ json: { ok: true, preview: { id: "0123456789abcdef", until: "2030-01-01T00:00:00Z", storeName: "Fresh Mart", lines: [], breakdown: [], netCents: 4200, pickup: true, windows: [], capCents: 100_000 } } });
+      if (body.action === "place") {
+        store.items = store.items.map((i) => ({ ...i, done: true }));
+        const stock = Object.fromEntries(shoppingList(store.file, 2).map((l) => [l.item.toLowerCase(), 2 as const]));
+        store.file = { ...store.file, stock: { ...store.file.stock, ...stock } };
+        return r.fulfill({ json: { ok: true, placement: { status: "placed", orderId: null, error: null, totalCents: 4200, ticked: open.length } } });
+      }
+      return r.fulfill({ json: { ok: true } });
+    });
+    await page.getByRole("button", { name: "Order it on DoorDash" }).click();
+    const drawer = page.getByRole("dialog", { name: "DoorDash" });
+    await expect(drawer.getByText("Dish soap").first()).toBeVisible();
+    await shoot(page, "phone-doordash");
+    await drawer.getByRole("button", { name: /Add .*cart/i }).click();
+    await drawer.getByRole("button", { name: "Place order, $42.00" }).click();
+    await expect(drawer.getByText(/things it covers are ticked off your list/)).toBeVisible();
+    await shoot(page, "phone-doordash-placed");
+    expect(sent.filter((a) => a === "grocery-build")).toHaveLength(1);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Nothing to buy" })).toBeVisible();
+  });
 });

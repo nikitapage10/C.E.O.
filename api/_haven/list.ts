@@ -227,6 +227,16 @@ export class PrivateList {
     });
   }
 
+  /** Ticks off every open item with one of these names, in one write (a DoorDash order went through). */
+  async tickNamed(names: readonly string[], now: number): Promise<ListItem[]> {
+    const want = new Set(names.map((n) => n.toLowerCase()));
+    return updateJson<unknown, ListItem[]>(this.blob, this.path, [] as unknown, (raw) => {
+      const cur = cleanItems(raw, now);
+      const hit = cur.filter((i) => !i.done && !i.removedAt && want.has(i.name.toLowerCase()));
+      return { next: hit.length ? cur.map((i) => (hit.includes(i) ? { ...i, done: true, doneAt: new Date(now).toISOString() } : i)) : null, result: hit };
+    });
+  }
+
   /** Removes an item by id (hidden now, restorable for ten minutes). False when there is no such item. */
   async remove(id: unknown, now: number): Promise<boolean> {
     if (typeof id !== "string") return false;

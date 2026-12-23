@@ -5,7 +5,7 @@ import { signedInCookie } from "../../_desk/testing.ts";
 import { HomeVault, homeKey } from "../devices/vault.ts";
 import { KitchenList } from "../list.ts";
 import { commandName, resultOf, type DdCall, type DdResult, type DdRunner, type Spawned } from "./cli.ts";
-import { doordashOrderPost, errorOf, GROCERY_MAX, INTENT, PREVIEW_MS, type OrderDeps } from "./order.ts";
+import { doordashOrderPost, errorOf, GROCERY_MAX, INTENT, listNameFor, PREVIEW_MS, type OrderDeps } from "./order.ts";
 import {
   cardNameOf,
   cartOf,
@@ -643,6 +643,47 @@ describe("Shop's DoorDash tab, the route's grocery actions (#1195, phase 3)", ()
     const p = await t.send({ action: "preview" });
     expect(p.body.preview).toMatchObject({ netCents: 3820 });
     expect(t.cli.calls.filter((c) => commandName(c.cmd) === "order preview").at(-1)!.cmd).toEqual(["order", "preview", "--cart-uuid", CART]);
+  });
+
+  /** Bananas and chicken in a cart, priced: what an order from the Kitchen list starts from. */
+  const shopped = async (answers: Record<string, Answer> = {}) => {
+    const t = await groceries(answers);
+    await listOf(t.blob, ["bananas", "chicken thighs (1.5 lb)", "kale"]);
+    await t.send({ action: "grocery-pick", storeId: "777001", storeName: "Fresh Mart", week: WEEK_A });
+    const built = await t.send({ action: "grocery-build", week: WEEK_A });
+    const lines = (built.body.lines as { id: string; name: string; qty: number; forName: string | null }[]).filter((l) => l.id !== "502").map((l) => ({ id: l.id, name: l.name, qty: l.qty, for: l.forName ? [l.forName] : [] }));
+    await t.send({ action: "grocery-add", lines });
+    const p = (await t.send({ action: "preview" })).body.preview as { id: string };
+    const place = () => t.send({ action: "place", previewId: p.id, key: "key-0000-0000-0009", tipCents: 0, totalCents: 3820 });
+    const open = async () => (await new KitchenList(t.blob).items(NOW)).filter((i) => !i.done).map((i) => i.name);
+    return { ...t, place, open };
+  };
+
+  it("ticks what was ordered off the Kitchen list once it's placed, and leaves the rest", async () => {
+    const t = await shopped();
+    expect((await t.open()).length).toBe(3);
+    const r = await t.place();
+    expect(r.body).toMatchObject({ placement: { status: "placed", ticked: 2 } });
+    expect(await t.open()).toEqual(["kale"]);
+  });
+
+  it("ticks nothing when the order failed or may not have gone through", async () => {
+    const refused = await shopped({ "order submit": exit(5, { stderr: '{"error":{"code":"timeout","message":"m"}}' }), "order history": ok({ orders: [] }) });
+    expect((await refused.place()).body).toMatchObject({ placement: { status: "maybe" } });
+    expect((await refused.open()).length).toBe(3);
+  });
+
+  it("leaves a line DoorDash turned down on the list", async () => {
+    const t = await shopped({ "cart add-items": ok({ ...ADDED, item_errors: [{ item_name: "Bananas, each", message: "Sold out" }] }) });
+    await t.place();
+    expect(await t.open()).toContain("bananas");
+  });
+
+  it("knows which list line an item is for only when every word fits, and only one does", () => {
+    expect(listNameFor("Fresh Boneless Chicken Thighs", ["chicken stock", "chicken thighs (1.5 lb)", "thighs"])).toBe("chicken thighs (1.5 lb)");
+    expect(listNameFor("Organic Limes", ["lime (2)", "lemon"])).toBe("lime (2)");
+    expect(listNameFor("Sea Salt Chips", ["salt", "chips"])).toBeNull();
+    expect(listNameFor("Whole Milk", ["milk powder"])).toBeNull();
   });
 
   it("asks about a cart already open at the store, falls back to item-details for the menu id, and refuses junk lines", async () => {

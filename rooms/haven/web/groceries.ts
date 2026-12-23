@@ -294,6 +294,11 @@ const cleared = new Set<() => void>();
 export const onListCleared = (fn: () => void): (() => void) => (cleared.add(fn), () => void cleared.delete(fn));
 export const listCleared = () => cleared.forEach((fn) => fn());
 
+/** A placed DoorDash order ticked its lines off on the server: whoever shows the list or the plan reads them again. */
+const ordered = new Set<() => void>();
+export const onOrdered = (fn: () => void): (() => void) => (ordered.add(fn), () => void ordered.delete(fn));
+export const listOrdered = () => ordered.forEach((fn) => fn());
+
 /** Only Kroger's own sign-in page, and the King Soopers cart, are ever opened. */
 export const isKrogerSignIn = (url: string) => /^https:\/\/api\.kroger\.com\/v1\/connect\/oauth2\/authorize\?/.test(url);
 export const isCartLink = (url: string) => url === "https://www.kingsoopers.com/cart";

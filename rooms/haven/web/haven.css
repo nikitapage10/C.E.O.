@@ -3186,6 +3186,27 @@
 [data-room="haven"] .hv-ddShop .hv-orLines li {
   flex-wrap: wrap;
 }
+[data-room="haven"] .hv-ddShop .hv-orLines li.is-kept {
+  flex-wrap: nowrap;
+}
+[data-room="haven"] .hv-ddShop .hv-orLines li.is-kept > span {
+  flex: 1 1 0;
+}
+[data-room="haven"] .hv-ddShop .hv-orLines li.is-kept > .hv-ddQty {
+  flex: none;
+}
+/* A week's list is long: the way on stays in reach of a thumb. */
+[data-room="haven"] .hv-ddAdd {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  margin-bottom: -10px;
+  padding: 22px 0 34px;
+  background: linear-gradient(transparent, #131316 45%);
+}
+[data-room="haven"] .hv-ddAdd > .hv-btn {
+  flex: 1;
+}
 [data-room="haven"] .hv-ddShop .hv-orLines li.is-dropped > span {
   opacity: 0.45;
   text-decoration: line-through;

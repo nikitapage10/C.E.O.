@@ -219,7 +219,7 @@ export function Shop({ f, meals, items, today, onTick, onReread, onLook, kingSoo
         <Drawer title="DoorDash" onClose={() => setDrawer(null)}>
           <ShopWeek.Provider value={f.week?.start ?? null}>
             <Suspense fallback={<p className="hint">Opening DoorDash…</p>}>
-              <DoorDashShop listCount={(items ?? []).filter((i) => !i.done).length} />
+              <DoorDashShop listCount={(items ?? []).filter((i) => !i.done).length} start />
             </Suspense>
           </ShopWeek.Provider>
         </Drawer>

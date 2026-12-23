@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { DoorDashGate, Placed, PreviewView } from "./Order.tsx";
 import {
@@ -27,6 +27,7 @@ import { ShopWeek } from "./shopWeek.ts";
  * DoorDash for the week's shopping. Pick a DoorDash grocery store once (remembered for the week, and as the last one),
  * build the cart from the open Kitchen list in one go, review what it couldn't find or found out of stock (swap, find
  * or drop), add it to one DoorDash cart, then the same priced preview and Place as the DoorDash tab, with a delivery window.
+ * With `start` it matches the list as it opens (his tap was "Order it on DoorDash"), when the store is known.
  */
 
 type Phase = { k: "home" } | { k: "stores" } | { k: "review" } | { k: "preview" } | { k: "placed"; placement: Placement; message: string | null };
@@ -42,11 +43,11 @@ const BUSY: Record<string, string> = {
   place: "Placing the order… don't close this.",
 };
 
-export default function DoorDashShop({ listCount }: { listCount: number }) {
-  return <DoorDashGate intro="Shop the Kitchen list on DoorDash here, from a grocery store you pick.">{(onExpired) => <Groceries onExpired={onExpired} listCount={listCount} />}</DoorDashGate>;
+export default function DoorDashShop({ listCount, start = false }: { listCount: number; start?: boolean }) {
+  return <DoorDashGate intro="Shop the Kitchen list on DoorDash here, from a grocery store you pick.">{(onExpired) => <Groceries onExpired={onExpired} listCount={listCount} start={start} />}</DoorDashGate>;
 }
 
-function Groceries({ onExpired, listCount }: { onExpired: () => void; listCount: number }) {
+function Groceries({ onExpired, listCount, start }: { onExpired: () => void; listCount: number; start: boolean }) {
   const week = weekKey(useContext(ShopWeek));
   const [phase, setPhase] = useState<Phase>({ k: "home" });
   const [busy, setBusy] = useState<string | null>(null);
@@ -70,6 +71,16 @@ function Groceries({ onExpired, listCount }: { onExpired: () => void; listCount:
     [onExpired],
   );
 
+  const runBuild = useCallback(async () => {
+    const r = await call({ action: "grocery-build", week }, "build");
+    const b = r.ok ? readGroceryBuild(r.data) : null;
+    if (!b) return setNote(r.text ?? noteOf(r));
+    setBuild(b);
+    setStore((s) => (b.store.id === s?.id ? s : b.store));
+    setPhase({ k: "review" });
+  }, [call, week]);
+
+  const toStart = useRef(start);
   useEffect(() => {
     let live = true;
     void call({ action: "grocery-home", week }, "home").then((r) => {
@@ -77,11 +88,14 @@ function Groceries({ onExpired, listCount }: { onExpired: () => void; listCount:
       if (!r.ok) return setNote(noteOf(r));
       setStore(readStore(r.data.store));
       setOpen(typeof r.data.open === "number" ? r.data.open : null);
+      if (!toStart.current || !r.data.store || !r.data.open) return;
+      toStart.current = false;
+      void runBuild();
     });
     return () => {
       live = false;
     };
-  }, [call, week, listCount]);
+  }, [call, week, listCount, runBuild]);
 
   const priced = (r: OrderReply) => {
     const p = readPreview(r.data.preview);
@@ -89,15 +103,6 @@ function Groceries({ onExpired, listCount }: { onExpired: () => void; listCount:
       setPreview(p);
       setPhase({ k: "preview" });
     } else setNote(r.text ?? noteOf(r));
-  };
-
-  const runBuild = async () => {
-    const r = await call({ action: "grocery-build", week }, "build");
-    const b = r.ok ? readGroceryBuild(r.data) : null;
-    if (!b) return setNote(r.text ?? noteOf(r));
-    setBuild(b);
-    if (b.store.id !== store?.id) setStore(b.store);
-    setPhase({ k: "review" });
   };
 
   const add = async (choice?: "use" | "fresh") => {
@@ -170,6 +175,10 @@ function Groceries({ onExpired, listCount }: { onExpired: () => void; listCount:
             setStore({ id: s.id, name: s.name });
             setBuild(null);
             setPhase({ k: "home" });
+            // His first store: that was the only thing missing.
+            if (!toStart.current || !open) return;
+            toStart.current = false;
+            void runBuild();
           }}
         />
       ) : phase.k === "review" && build ? (
@@ -321,7 +330,7 @@ function Review({ build, call, busy, onChange, onBack, onAdd }: { build: Grocery
       {kept.length ? (
         <ul className="hv-orLines">
           {kept.map((r) => (
-            <li key={r.key} className={r.drop ? "is-dropped" : undefined}>
+            <li key={r.key} className={r.drop ? "is-kept is-dropped" : "is-kept"}>
               <span>
                 <b>{r.name}</b>
                 <small>
@@ -355,7 +364,7 @@ function Review({ build, call, busy, onChange, onBack, onAdd }: { build: Grocery
         <p className="hv-note">{build.message ?? "Nothing matched yet."}</p>
       )}
       {about !== null && lines.length ? <p className="hv-note">About {money(about)} before fees, tax and tip.</p> : null}
-      <div className="hv-btns">
+      <div className="hv-btns hv-ddAdd">
         <button type="button" className="hv-btn is-pri" disabled={busy !== null || !lines.length} onClick={onAdd}>
           {lines.length ? `Add ${lines.length} to the DoorDash cart` : "Nothing to add"}
         </button>

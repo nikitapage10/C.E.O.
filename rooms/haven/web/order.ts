@@ -126,6 +126,8 @@ export interface Placement {
   orderId: string | null;
   error: string | null;
   totalCents: number;
+  /** How many Kitchen list lines it ticked off. */
+  ticked: number;
 }
 
 export const STATUS_WORDS: Record<string, string> = {
@@ -375,7 +377,7 @@ export function readPreview(v: unknown): Preview | null {
 export function readPlacement(v: unknown): Placement | null {
   const p = obj(v);
   const status = (["submitting", "placed", "failed", "maybe"] as const).find((s) => s === p.status);
-  return status ? { status, orderId: id(p.orderId), error: text(p.error, 30), totalCents: cents(p.totalCents) ?? 0 } : null;
+  return status ? { status, orderId: id(p.orderId), error: text(p.error, 30), totalCents: cents(p.totalCents) ?? 0, ticked: num(p.ticked, 200) || 0 } : null;
 }
 
 export function readStatus(v: unknown): OrderStatus | null {
@@ -546,13 +548,16 @@ export function readGroceryBuild(d: Record<string, unknown>): GroceryBuild | nul
 }
 
 /** What goes to the cart: the kept, in-stock rows, one line per item (quantities added, at most 99). */
-export function addLinesOf(rows: GroceryRow[]): { id: string; name: string; qty: number }[] {
-  const by = new Map<string, { id: string; name: string; qty: number }>();
+export function addLinesOf(rows: GroceryRow[]): { id: string; name: string; qty: number; for: string[] }[] {
+  const by = new Map<string, { id: string; name: string; qty: number; for: string[] }>();
   for (const r of rows) {
     if (r.drop || r.out || !(r.qty > 0)) continue;
     const had = by.get(r.id);
-    if (had) had.qty = Math.min(99, Math.round((had.qty + r.qty) * 100) / 100);
-    else by.set(r.id, { id: r.id, name: r.name, qty: Math.min(99, Math.round(r.qty * 100) / 100) });
+    const listed = r.forName ? [r.forName] : [];
+    if (had) {
+      had.qty = Math.min(99, Math.round((had.qty + r.qty) * 100) / 100);
+      had.for.push(...listed);
+    } else by.set(r.id, { id: r.id, name: r.name, qty: Math.min(99, Math.round(r.qty * 100) / 100), for: listed });
   }
   return [...by.values()].slice(0, 60);
 }

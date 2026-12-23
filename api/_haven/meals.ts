@@ -154,15 +154,20 @@ export class MealsStore {
 /** The date in Denver, YYYY-MM-DD. */
 const today = (now: number) => new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 
-/** Something the week's shopping put on the Kitchen list was ticked off, so it's in the house now (or, unticked, it isn't). */
-export async function boughtForWeek(blob: BlobBackend, line: string, got: boolean): Promise<void> {
-  const said = line.toLowerCase();
+/**
+ * Kitchen list lines were ticked off, so what the week needs of them is in the house now (or, unticked, it isn't). The
+ * week's own lines carry an amount after the name; one Nikita wrote counts only when it's the same words.
+ */
+export async function boughtForWeek(blob: BlobBackend, lines: readonly { name: string; source: string }[], got: boolean): Promise<void> {
   await updateJson<unknown, null>(blob, MEALS_PATH, null, (raw) => {
     const file = readMeals(raw);
     if (!file?.week) return { next: null, result: null };
     const items = [...new Set(allWeeks(file).flatMap((w) => needsOf({ ...viewOf(file, w.start === file.week!.start ? null : w.start), stock: undefined }).map((n) => n.item.toLowerCase())))];
-    const hit = items.filter((i) => said.startsWith(i)).sort((x, y) => y.length - x.length)[0];
-    return { next: hit ? { ...file, stock: { ...file.stock, [hit]: got ? 2 : 0 } } : null, result: null };
+    const hits = lines.flatMap((l) => {
+      const said = l.name.toLowerCase();
+      return items.filter((i) => (l.source === "meals" ? said.startsWith(i) : said === i)).sort((x, y) => y.length - x.length).slice(0, 1);
+    });
+    return { next: hits.length ? { ...file, stock: { ...file.stock, ...Object.fromEntries(hits.map((h) => [h, got ? (2 as const) : (0 as const)])) } } : null, result: null };
   });
 }
 

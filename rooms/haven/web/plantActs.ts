@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { PetMode } from "../../../apps/world/src/pets/types.ts";
-import { V, clamp, lerp } from "@ceo/engine/web/home/leaves.ts";
+import { V, clamp, lerp, rnd } from "@ceo/engine/web/home/leaves.ts";
 import { props, smooth, wither, type PropKit, type Toy } from "./plantProps.ts";
 import { createShow, type Key, type Spot } from "./plantShows.ts";
 import { DARK, skyline, sparks, type Sky } from "./plantSpectacle.ts";
@@ -19,6 +19,8 @@ import type { StageId } from "./plantStage.ts";
 export interface Mood { dry: number; droop: number; grow: number; yaw: number; nod: number; lean: number; squash: number; show: number; night: number; warm: number }
 export interface CatMark { x: number; y: number; z: number; heading: number; mode: PetMode; speed: number; up: number; paw: number }
 export interface Act {
+  /** For a page that keeps still: the moment to show for a time `t`, a picture held until the next one. */
+  picture: (t: number) => number;
   group: THREE.Group;
   mood: (t: number) => Mood;
   /** Where the small prince is, once he has come in; null while he is off. */
@@ -30,8 +32,8 @@ export interface Act {
   shake: (t: number) => number;
   push: (t: number) => number;
 }
-/** The ring: its height from the plinth's top, its two edges, the plinth's own radius, and the frame the camera keeps. */
-export interface Ring { y: number; r0: number; r1: number; rim: number; eye: number; tall: number }
+/** The ring: its height from the plinth's top, the floor's, its two edges, the plinth's own radius, and the frame the camera keeps. */
+export interface Ring { y: number; floor: number; r0: number; r1: number; rim: number; eye: number; tall: number }
 
 interface Step { at: string; after?: number; a: number; r?: number; y?: number; mode?: PetMode; face?: number; up?: number }
 
@@ -48,6 +50,12 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
   const hits: { t: number; k: number }[] = [];
   const hit = (cue: string, after = 0, k = 1) => void hits.push({ t: C(cue) + after, k });
   const ringing = (t: number, rate: number, fade: number) => hits.reduce((v, h) => { const u = t - h.t; return u < 0 || u > 2 ? v : v + h.k * Math.exp(-u * fade) * Math.sin(u * rate + 1.2); }, 0);
+  /** The breath drawn just before a knock, and the start it gives those standing by, 0 to about 1. */
+  const before = (t: number) => hits.reduce((v, h) => { const u = (h.t - t) / 0.42; return u <= 0 || u >= 1 ? v : Math.max(v, Math.min(1, h.k) * Math.sin(Math.PI * u) ** 2); }, 0);
+  const start = (t: number, late: number) => hits.reduce((v, h) => { const u = (t - h.t - late) / 0.38; return u <= 0 || u >= 1 ? v : Math.max(v, Math.min(1, h.k) * Math.sin(Math.PI * u)); }, 0);
+  /** Who comes on, when and where, for the noble to look at; the last to come has the noble's eye for a while. */
+  const comers: { t: number; a: number }[] = [];
+  const glance = (t: number) => comers.reduce((v, c) => { const u = t - c.t; return u < 0 || u > 6 ? v : lerp(v, 0.34 * Math.sin(c.a), smooth(u / 0.9) * (1 - smooth((u - 3.6) / 1.6))); }, 0);
 
   /** Brings a toy on at one cue and takes it off at another; `a` is where on the ring, 0 at the front, + to the right. */
   const on = (from: string, till: string, { a, r = mid, y = 0, k = 1, turn }: Spot, toy: Toy, move?: (o: THREE.Group, s: number, time: number) => void) => {
@@ -58,6 +66,9 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
     // What comes in along the floor comes in a hop, lands with a thump and a puff of dust, and leaves with a skip.
     const heavy = a !== undefined && r > 0.05 && y < 0.05 && y > -0.05, dust = heavy ? sparks({ n: 16, dir: [0, 0.35, 0], spread: 1, speed: 0.22, drag: 2, life: 0.9, over: 0.02, size: 0.075, swell: 1.3, colors: [0x9a8f82, 0x6a6258, 0x2c2926], opacity: 0.4, shape: "smoke" }) : null;
     if (dust) hold.add(dust.m);
+    // Whoever is alive can't stand quite still: they sway, gossip in little hops, and jump at a bang.
+    const alive = (toy.g.userData.alive as number | undefined) ?? 0, own = rnd(0, 20), pace = rnd(0.8, 1.25);
+    if (heavy && Number.isFinite(C(from)) && Math.abs(a!) < 2) comers.push({ t: C(from) + 0.5, a: a! });
     steps.push((t, time) => {
       const s = t - C(from) + 0.5, left = t - C(till), k1 = smooth(s / COME), k0 = smooth(left / GO), land = s - COME * 0.86;
       hold.visible = s > 0 && left < GO;
@@ -75,6 +86,12 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
         const grow = k * Math.max(0.001, k1 * (1 - k0));
         hold.scale.set(grow * (1 + 0.55 * thump), grow * (1 - thump), grow * (1 + 0.55 * thump));
         dust?.set(land);
+        if (alive && land > 0.4) {
+          const w = t * pace + own, talk = smooth((Math.sin(w * 0.9) + Math.sin(w * 0.37 + 2) - 0.55) * 1.6), live = alive === 1 ? 1 : 0.6;
+          hold.position.y += live * (0.011 * talk * Math.abs(Math.sin(w * 5.2)) + 0.04 * start(t, 0.05 + 0.02 * (own % 5)));
+          hold.rotation.z += live * (0.035 * Math.sin(w * 1.3) + 0.075 * talk * Math.sin(w * 5.2));
+          hold.rotation.y += live * 0.3 * Math.sin(w * 0.55) * (1 - talk);
+        }
       }
       toy.step?.(s, time);
       move?.(toy.g, s, time);
@@ -233,7 +250,6 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
     mood = (t) => ({ grow: track([["beside", 0.9], ["now", 0.98], ["stem", 1.1]], 0.88, 4)(t), night: track([["beside", 0.35], ["prince", 0.05], ["study", 0.35], ["now", 0.1]], 0.55)(t), lean: 0.012 * Math.sin(t * 0.8), nod: track([["teeth", 0.09], ["polish", 0]], 0, 1.2)(t) });
   } else if (id === "strelitzia") {
     // The high country at sunset; a trumpet; a bow; a cupboard of glass; and a kind house, with one leaf rolled up in it.
-    on("start", "glass", { a: Math.PI, r: 0.66, turn: 0 }, P.mountains(1.15));
     on("queen", "glass", { a: 0.95, r: 0.45, k: 1.75 }, P.sprout("frond", { crown: true, tall: 0.18, pot: 0xb98d55 }));
     on("queen", "trumpets", { a: 0.5, r: 0.42, y: 0.42 }, P.heart());
     on("trumpets", "books", { a: -1.0, r: 0.44, k: 1.45 }, P.trumpet(1));
@@ -261,14 +277,14 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
     const ill = P.sprout("split", { crown: true, tall: 0.14, pot: 0x585c62 });
     wither(ill.mat, 0.6, 0.7);
     on("carried", "yellow", { a: 0.55, turn: 0, k: 1.3 }, P.cart(ill.g));
-    air("yellow", "scarf", P.fall({ n: 11, color: 0xd9b23a, size: 0.13, r: 0.36, top: 0.85, speed: 0.1 }), ring.y);
+    air("yellow", "scarf", P.fall({ n: 11, color: 0xd9b23a, skin: "split", size: 0.13, r: 0.36, top: 0.85, speed: 0.1 }), ring.y);
     on("scarf", "end", { a: -0.8, k: 1.4, turn: Math.PI }, P.lamp(1.3));
     on("tea", "end", { a: 0.72, k: 1.6 }, P.teacup());
     on("giant", "end", { a: Math.PI, r: 0.5, turn: 0 }, P.giant(1.0));
     on("giant", "end", { a: 2.5, r: 0.56, turn: 0 }, P.giant(0.75));
     mood = (t) => ({
       grow: track([["post", 0.82], ["palace", 0.88], ["giant", 0.86], ["home", 0.98]], 0.74, 4)(t), droop: track([["yellow", 0.85], ["scarf", 0.35], ["giant", 0.05]], 0, 4)(t), dry: track([["yellow", 0.4], ["scarf", 0.15], ["home", 0]], 0, 5)(t),
-      night: track([["post", 0.3], ["prince", 0], ["faded", 0.3], ["carried", 0.65], ["scarf", 0.2]], 0.2, 3)(t), warm: track([["scarf", 1]], 0, 3)(t), nod: track([["prince", 0.12, 5], ["palace", 0]], 0)(t),
+      squash: t < C("giants") ? -0.13 * Math.max(0, Math.sin((t - 5.2) * 1.5)) * smooth((t - 5) / 0.6) * (1 - smooth((t - 12.4) / 0.8)) : 0, night: track([["post", 0.3], ["prince", 0], ["faded", 0.3], ["carried", 0.65], ["scarf", 0.2]], 0.2, 3)(t), warm: track([["scarf", 1]], 0, 3)(t), nod: track([["prince", 0.12, 5], ["palace", 0]], 0)(t),
     });
   } else if (id === "palm") {
     // By a river, foretold; a dance; a small climber; string; and the doors opened on a cold bright day.
@@ -288,9 +304,9 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
 
   /* ── the showpieces, the sky and the light ── */
   const show = createShow(id, { P, C, on, air, once, hit, D: ring.y, mid, r1: ring.r1, rim: ring.rim, gold: new THREE.MeshStandardMaterial({ color: 0xf0bd5a, metalness: 1, roughness: 0.26, envMap: kit.env, envMapIntensity: 1, emissive: 0x6a4008, emissiveIntensity: 0.25 }) });
-  const skies = show.sky.map(([cue, sky, after = 0, long = 2.6]) => ({ t: C(cue) + after, long, sky: { ...DARK, ...sky } as Sky })).filter((s) => Number.isFinite(s.t)).sort((a, b) => a.t - b.t);
+  const skies = show.sky.map(([cue, sky, after = 0, long = 2.6]) => ({ t: C(cue) + after, long, sky: { ...DARK, ...show.land, ...sky } as Sky })).filter((s) => Number.isFinite(s.t)).sort((a, b) => a.t - b.t);
   const lamps = show.lamp.map(([cue, color, power, x, y, z, after = 0, flicker = 0]) => ({ t: C(cue) + after, color: new THREE.Color(color), power, at: V(x, y, z), flicker })).filter((l) => Number.isFinite(l.t)).sort((a, b) => a.t - b.t);
-  const back = skyline(ring.y - 0.05, ring.eye, ring.tall), flash = (t: number) => show.flash.reduce((v, f) => Math.max(v, f(t)), 0), push = track(show.push, 0, 3.5);
+  const back = skyline(ring.floor, ring.eye, ring.tall), flash = (t: number) => show.flash.reduce((v, f) => Math.max(v, f(t)), 0), push = track(show.push, 0, 3.5);
   group.add(back.m);
   steps.push((t) => {
     let i = 0;
@@ -314,6 +330,11 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
 
   return {
     group, cat,
+    picture: (t) => {
+      let from = 0, to = secs;
+      for (const c of Object.values(cues)) if (c <= t) from = Math.max(from, c); else to = Math.min(to, c);
+      return Math.min(from + 3.4 + 8 * Math.floor((t - from) / 8), Math.max(from + 0.6, to - 0.7));
+    },
     lamp: (t, time, at) => {
       let i = -1;
       while (i < lamps.length - 1 && t >= lamps[i + 1]!.t) i++;
@@ -327,7 +348,14 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
     },
     shake: (t) => clamp(ringing(t, 44, 4.5), -1.5, 1.5),
     push,
-    mood: (t) => ({ dry: 0, droop: 0, grow: 1, yaw: 0, nod: 0, lean: 0, show: 1, night: 0, warm: 0, ...mood(t), squash: clamp(ringing(t, 17, 4) * 0.09, -0.16, 0.16) }),
+    mood: (t) => {
+      const m: Mood = { dry: 0, droop: 0, grow: 1, yaw: 0, nod: 0, lean: 0, show: 1, night: 0, warm: 0, squash: 0, ...mood(t) }, busy = smooth(t / 2);
+      // The noble breathes, turns to whoever comes, and draws in before anything big.
+      m.yaw += glance(t) * (1 - clamp(Math.abs(m.yaw) * 3, 0, 1));
+      m.lean += busy * (0.012 * Math.sin(t * 0.83) + 0.007 * Math.sin(t * 2.1 + 1)) * (1 - 0.7 * m.dry);
+      m.squash = clamp(m.squash + ringing(t, 17, 4) * 0.09 + 0.09 * before(t) + busy * 0.008 * Math.sin(t * 1.7), -0.17, 0.17);
+      return m;
+    },
     step: (t, time) => { for (const f of steps) f(t, time); },
   };
 }

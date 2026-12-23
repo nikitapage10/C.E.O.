@@ -2012,3 +2012,47 @@
     inset: -14px -4px;
   }
 }
+
+/* The answers under a message, each a thumb tall on a phone (2026-12-23). */
+@media (max-width: 760px) {
+  .cx-entry .cx-acts {
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .cx .cx-acts .cx-opt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px !important;
+    font-size: 15px !important;
+  }
+  .cx .cx-acts .cx-opt.is-yes,
+  .cx .cx-acts .cx-opt.cx-send,
+  .cx .cx-acts .cx-opt.cx-write {
+    padding: 0 20px !important;
+  }
+  .cx-more summary {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .cx .cx-lnk {
+    min-height: 44px;
+  }
+}
+@media (max-width: 760px) {
+  /* The order toggle keeps its small face, with a 44px hit area round it. */
+  .cx-order summary {
+    position: relative;
+  }
+  .cx-order summary::after {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}

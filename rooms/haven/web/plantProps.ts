@@ -79,6 +79,7 @@ export function props({ env, leaf }: PropKit) {
   /** A small plant in a pot. `mat` is its own, to dry or hang. */
   const sprout = (skin: Skin, o: { crown?: boolean; trail?: number; pot?: number; tall?: number } = {}): Toy & { mat: THREE.MeshStandardMaterial; crown: THREE.Group | null; top: THREE.Group } => {
     const g = new THREE.Group(), mat = leaf(skin), L = new Leaves(), top = inside(g), stem = std(0x5f8a3f, 0.7), H = 0.06, tall = o.tall ?? 0.14;
+    g.userData.alive = 2;
     lathe(g, [[0, 0], [0.034, 0], [0.043, H], [0.038, H], [0.036, H * 0.86], [0, H * 0.86]], std(o.pot ?? 0xcfb9a8, 0.55));
     if (skin === "sword") for (let i = 0; i < 7; i++) { const a = i * 2.4; L.put(V(Math.cos(a) * 0.014, H * 0.8, Math.sin(a) * 0.014), V(Math.cos(a) * 0.16, 1, Math.sin(a) * 0.12), V(rnd(-0.4, 0.4), 0, 1), tall * rnd(0.8, 1.35), rnd(0.9, 1.15)); }
     else if (skin === "frond") for (let i = 0; i < 9; i++) {
@@ -118,6 +119,7 @@ export function props({ env, leaf }: PropKit) {
 
   const figure = (color: number, hat: "coronet" | "helm" | "hood"): THREE.Group => {
     const g = new THREE.Group(), cloth = std(color, 0.8), skin = std(0xe8b48c, 0.7);
+    g.userData.alive = 1;
     lathe(g, [[0, 0], [0.024, 0], [0.021, 0.014], [0.012, 0.045], [0.009, 0.052], [0, 0.054]], cloth, 20);
     add(g, new THREE.SphereGeometry(0.0125, 18, 14), hat === "helm" ? steel : skin, 0, 0.064, 0);
     for (const s of [-1, 1]) rod(g, V(s * 0.01, 0.046, 0), V(s * 0.024, 0.056, 0.012), 0.0034, cloth);
@@ -307,9 +309,23 @@ export function props({ env, leaf }: PropKit) {
       const puffs = [0, 1, 2].map(() => { const r = add(t, new THREE.TorusGeometry(0.02, 0.0012, 6, 30), lit(1.6, 1.2, 0.5)); r.rotation.x = Math.PI / 2; return r; });
       return (s, time) => { for (let i = 0; i < f.count; i++) f.setZ(i, 0.006 * Math.sin(time * 5 + x0[i]! * 90)); f.needsUpdate = true; puffs.forEach((p, i) => { const u = (s * 0.8 + i / 3) % 1; p.visible = s > 0.8 && s < 6; p.position.y = 0.115 + u * 0.1; p.scale.setScalar(0.9 + u * 1.8); }); t.rotation.z = side * (1.25 + 0.05 * Math.sin(s * 9) * (s < 6 ? 1 : 0)); };
     }),
-    mountains: (w = 0.9): Toy => toy((g) => {
-      const rock = std(0x4d5470, 0.95, { flatShading: true }), snow = std(0xf2f4fb, 0.9, { flatShading: true });
-      for (let i = 0; i < 7; i++) { const h = [0.2, 0.32, 0.25, 0.42, 0.28, 0.36, 0.2][i]!, x = (i / 6 - 0.5) * w, z = -0.05 * (i % 2); const m = add(g, new THREE.ConeGeometry(h * 0.46, h, 6), rock, x, h / 2, z); m.rotation.y = i; const c = add(g, new THREE.ConeGeometry(h * 0.46 * 0.36, h * 0.36, 6), snow, x, h * 0.823, z); c.rotation.y = i; }
+    /** A striped rule to be measured against, `h` tall, with a gold mark most of the way up. */
+    rule: (h: number): Toy => toy((g) => {
+      for (let i = 0; i < 10; i++) box(g, 0.034, h / 10, 0.012, i % 2 ? china : std(0xc93b3b, 0.6), 0, (i + 0.5) * (h / 10), 0);
+      for (let i = 1; i < 20; i++) box(g, i % 5 ? 0.012 : 0.022, 0.0025, 0.004, black, i % 5 ? 0.011 : 0.006, (i * h) / 20, 0.0068);
+      box(g, 0.07, 0.014, 0.05, wood, 0, 0.007, 0); const mark = box(g, 0.11, 0.007, 0.016, gold, -0.045, h * 0.9, 0); add(g, new THREE.SphereGeometry(0.012, 14, 10), gold, 0, h + 0.008, 0);
+      return (s) => { mark.position.y = h * (0.9 - 0.32 * smooth((s - 2) / 1.6) - 0.03 * smooth((s - 5.5) / 0.4)); };
+    }),
+    /** What falls on people: a boulder, an anvil. */
+    boulder: (): Toy => toy((g) => {
+      const geo = new THREE.IcosahedronGeometry(0.075, 2), p = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)), k = 1 + 0.16 * Math.sin(v.x * 60 + 1) * Math.sin(v.y * 47) + 0.1 * Math.sin(v.z * 83 + v.x * 31); p.setXYZ(i, v.x * k, v.y * k * 0.88, v.z * k); }
+      geo.computeVertexNormals(); add(g, geo, std(0x8d8780, 0.95, { flatShading: true }), 0, 0.058, 0);
+    }),
+    anvil: (): Toy => toy((g) => {
+      const iron = std(0x4a4e58, 0.38, { metalness: 0.85, envMap: env, envMapIntensity: 0.9 });
+      box(g, 0.1, 0.022, 0.066, iron, 0, 0.011, 0); box(g, 0.05, 0.034, 0.04, iron, 0, 0.038, 0); box(g, 0.13, 0.034, 0.056, iron, 0.006, 0.072, 0);
+      const horn = add(g, new THREE.ConeGeometry(0.026, 0.075, 18), iron, -0.095, 0.074, 0); horn.rotation.z = Math.PI / 2; horn.scale.z = 1;
     }),
     /** A stream that runs all the way round the plinth. */
     river: (r0: number, r1: number): Toy => toy((g) => {
@@ -409,8 +425,10 @@ export function props({ env, leaf }: PropKit) {
     crown: (): Toy => toy((g) => { crownOn(g, 0.032, 0); }),
 
     /** Things that drift down (or up) round the plinth, by the tale's clock. */
-    fall: ({ n, color, size, r, top, speed, kind = "leaf", up = false }: { n: number; color: number; size: number; r: number; top: number; speed: number; kind?: "leaf" | "flake" | "crown"; up?: boolean }): Toy => toy((g) => {
-      const geo = kind === "leaf" ? hearts : new THREE.IcosahedronGeometry(0.12, 0), mat = kind === "leaf" ? std(color, 0.7, { side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.12 }) : new THREE.MeshBasicMaterial({ color });
+    fall: ({ n, color, size, r, top, speed, kind = "leaf", up = false, skin = "plain" }: { n: number; color: number; size: number; r: number; top: number; speed: number; kind?: "leaf" | "flake" | "crown"; up?: boolean; skin?: Skin }): Toy => toy((g) => {
+      // A fallen leaf is a real one, veins and all, gone dry.
+      const own = kind === "leaf" ? leaf(skin) : null, geo = own ? (skin === "split" ? splits : hearts) : new THREE.IcosahedronGeometry(0.12, 0), mat = own ?? new THREE.MeshBasicMaterial({ color });
+      if (own) { wither(own, 0.75, 0.25); own.color.lerp(new THREE.Color(color).multiplyScalar(1.5), 0.45); }
       const im = new THREE.InstancedMesh(geo, mat, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = V(1, 1, 1);
       im.frustumCulled = false; im.castShadow = kind === "leaf"; g.add(im);
       return (s) => { for (let i = 0; i < n; i++) { const born = (i / n) / speed, u = s < born ? 0 : ((s - born) * speed) % 1, a = i * 2.4, d = r * (0.35 + 0.65 * Math.sqrt(((i * 37) % n) / n)), y = up ? u : 1 - u, sw = 0.035 * Math.sin(u * 9 + i); e.set(u * 7 + i, i, u * 4 * (i % 2 ? 1 : -1)); im.setMatrixAt(i, m.compose(V(Math.cos(a) * d + sw, y * top, Math.sin(a) * d), q.setFromEuler(e), one.setScalar(s < born ? 0 : size * Math.min(1, u * 9, (1 - u) * 9)))); } im.instanceMatrix.needsUpdate = true; };

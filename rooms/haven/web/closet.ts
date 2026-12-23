@@ -13,9 +13,19 @@ const isJson = (res: Response) => (res.headers.get("content-type") ?? "").includ
 
 export interface ClosetView {
   items: ClosetItem[];
+  /** The wish list (api/_haven/wishlist.ts): what he has said he wants to buy. */
+  wishes: Wish[];
   ready: boolean;
   budget: { usd: number; capUsd: number; reached: boolean } | null;
 }
+
+export interface Wish {
+  id: string;
+  text: string;
+}
+
+const readWishes = (raw: unknown): Wish[] =>
+  (Array.isArray(raw) ? raw : []).filter((w): w is Wish => !!w && typeof w === "object" && typeof (w as Wish).id === "string" && typeof (w as Wish).text === "string").map((w) => ({ id: w.id, text: w.text }));
 
 export type ClosetLoad = { state: "idle" } | { state: "ready"; view: ClosetView } | { state: "out" } | { state: "off" } | { state: "failed" };
 
@@ -25,9 +35,9 @@ export async function loadCloset(f: typeof fetch = fetch): Promise<ClosetLoad> {
     if (res.status === 401) return { state: "out" };
     if (res.status === 404 || res.status === 405 || !isJson(res)) return { state: "off" };
     if (!res.ok) return { state: "failed" };
-    const got = (await res.json().catch(() => null)) as { items?: unknown; ready?: unknown; budget?: ClosetView["budget"] } | null;
+    const got = (await res.json().catch(() => null)) as { items?: unknown; wishes?: unknown; ready?: unknown; budget?: ClosetView["budget"] } | null;
     if (!got) return { state: "failed" };
-    return { state: "ready", view: { items: readCloset({ items: got.items }).items, ready: got.ready === true, budget: got.budget ?? null } };
+    return { state: "ready", view: { items: readCloset({ items: got.items }).items, wishes: readWishes(got.wishes), ready: got.ready === true, budget: got.budget ?? null } };
   } catch {
     return { state: "failed" };
   }
@@ -45,6 +55,20 @@ async function send(body: unknown, f: typeof fetch = fetch): Promise<Sent> {
     return { ok: false, error: "failed" };
   }
 }
+
+/** Add to or take from the wish list; the list as it now stands, or null when it didn't go through. */
+async function sendWish(body: unknown, f: typeof fetch = fetch): Promise<Wish[] | null> {
+  try {
+    const res = await f(PATH, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok || !isJson(res)) return null;
+    const got = (await res.json().catch(() => null)) as { wishes?: unknown } | null;
+    return got ? readWishes(got.wishes) : null;
+  } catch {
+    return null;
+  }
+}
+export const addWish = (text: string) => sendWish({ action: "wish", text });
+export const dropWish = (id: string) => sendWish({ action: "unwish", id });
 
 export const editItem = (id: string, patch: Partial<Pick<ClosetItem, "name" | "category" | "colors" | "warmth" | "formality" | "seasons">>) => send({ action: "edit", id, patch });
 export const recleanItem = (id: string) => send({ action: "clean", id });

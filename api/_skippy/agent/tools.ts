@@ -59,6 +59,8 @@ export interface ToolHost {
   lists?: (() => Promise<{ name: string; items: string[] }[]>) | null;
   /** The plants (#1352, api/_haven/plants.ts): their dates in words, and a fill logged; absent or null with no store. */
   plants?: { read: () => Promise<string>; fill: (which: string) => Promise<string | null> } | null;
+  /** The closet's wish list (api/_haven/wishlist.ts): read in words, add, and take one off; absent or null with no store. */
+  wishes?: { read: () => Promise<string>; add: (items: string[]) => Promise<{ added: string[]; had: string[]; full: boolean }>; remove: (which: string) => Promise<string | null> } | null;
   /** The package room (#1353, api/_haven/packages.ts): what waits, in words with no code, and all of it cleared; absent or null with no store. */
   packages?: { read: () => Promise<string>; picked: () => Promise<number> } | null;
   /** The Things to buy list (#735, api/_haven/list.ts); absent or null where there's no private store. */
@@ -607,6 +609,21 @@ const EXECUTORS: Record<string, Executor> = {
       const picked = want ? all.filter((l) => l.name.toLowerCase().includes(want) || (want.includes("grocer") || want.includes("shopping") || want.includes("kitchen") ? /kitchen|grocer/i.test(l.name) : false)) : all;
       const lines = (picked.length ? picked : all).map((l) => (l.items.length ? `${l.name} (${l.items.length}): ${l.items.slice(0, 40).join(", ")}` : `${l.name}: empty`));
       return { ok: true, text: lines.join("\n") || "There are no lists yet." };
+    },
+  },
+  closet_wishes: { run: async (_i, host) => (host.wishes ? { ok: true, text: await host.wishes.read() } : { ok: false, text: "The closet isn't set up on this copy." }) },
+  closet_wish: {
+    run: async (i, host) => {
+      if (!host.wishes) return { ok: false, text: "The closet isn't set up on this copy." };
+      const item = str(i.item).trim();
+      if (!item) return { ok: false, text: "Which piece? I need its name." };
+      if (i.action === "remove") {
+        const gone = await host.wishes.remove(item);
+        return gone ? { ok: true, text: `Took "${gone}" off the closet's wish list.`, did: "Took a piece off the closet's wish list" } : { ok: false, text: `Nothing on the closet's wish list matches that one way. ${await host.wishes.read()}` };
+      }
+      const got = await host.wishes.add(item.split(/\s*;\s*/).filter(Boolean).slice(0, 10));
+      if (got.added.length) return { ok: true, text: `On the closet's wish list now: ${got.added.join("; ")}.${got.had.length ? ` Already there: ${got.had.join("; ")}.` : ""}`, did: "Added to the closet's wish list" };
+      return got.had.length ? { ok: true, text: `Already on the closet's wish list: ${got.had.join("; ")}.` } : { ok: false, text: got.full ? "The closet's wish list is full; take something off first." : "Nothing was added." };
     },
   },
   plants_read: { run: async (_i, host) => (host.plants ? { ok: true, text: await host.plants.read() } : { ok: false, text: "The plants aren't set up on this copy." }) },

@@ -42,6 +42,7 @@ import { decodeImage, kindOf, smallJpeg, SMALL_WIDTH, type Rgba } from "./photoI
 import { CATEGORIES, ITEM_ID, colorsOf, isCategory, plainText, readCloset, readPatch, seasonsOf, SEASONS, WORN_KEEP, type Closet, type ClosetItem } from "./closetShape.js";
 
 export * from "./closetShape.js";
+import { WISH_ID, WISH_TEXT_MAX, addWishes, readWishes, removeWish } from "./wishlist.js";
 
 type Env = Record<string, string | undefined>;
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -89,7 +90,7 @@ const newId = () => randomBytes(8).toString("hex");
 
 /** The closet's files over the private container. */
 export class ClosetStore {
-  constructor(private readonly blob: BlobBackend) {}
+  constructor(readonly blob: BlobBackend) {}
 
   async read(): Promise<Closet> {
     return readCloset(await readJson<unknown>(this.blob, CLOSET_PATH, null));
@@ -459,7 +460,8 @@ export async function closetGet(request: Request, deps: ClosetDeps): Promise<Res
     const c = await deps.store.read().catch(() => null);
     if (!c) return reply({ error: "store" }, 503);
     const budget = deps.ledger ? await deps.ledger.read(deps.desk.now).catch(() => null) : null;
-    return reply({ items: settled(c, deps.desk.now), ready: Boolean(deps.openaiKey && deps.ledger), budget: budget && { usd: budget.usd, capUsd: budget.capUsd, reached: budget.reached } });
+    const wishes = await readWishes(deps.store.blob).catch(() => []);
+    return reply({ items: settled(c, deps.desk.now), wishes, ready: Boolean(deps.openaiKey && deps.ledger), budget: budget && { usd: budget.usd, capUsd: budget.capUsd, reached: budget.reached } });
   }
   if (view === "weather") {
     const place = plainText(q.get("place"), 80);
@@ -540,6 +542,19 @@ export async function closetPost(request: Request, deps: ClosetDeps): Promise<Re
     deps.kick(() => processItem(id, deps, { retag: true }).catch(() => deps.log("haven closet: processing failed")));
     deps.log("haven closet: a piece was added");
     return reply({ item });
+  }
+  // The wish list (./wishlist.ts): what he wants to buy, in his own words.
+  if (body.action === "wish") {
+    const text = plainText(body.text, WISH_TEXT_MAX);
+    if (!text) return reply({ error: "bad-request" }, 400);
+    const got = await addWishes(store.blob, [text], now).catch(() => null);
+    if (!got) return reply({ error: "store" }, 503);
+    return got.full ? reply({ error: "full" }, 409) : reply({ wishes: await readWishes(store.blob).catch(() => []) });
+  }
+  if (body.action === "unwish") {
+    if (typeof body.id !== "string" || !WISH_ID.test(body.id)) return reply({ error: "bad-request" }, 400);
+    const gone = await removeWish(store.blob, body.id).catch(() => null);
+    return gone ? reply({ wishes: await readWishes(store.blob).catch(() => []) }) : reply({ error: "not-found" }, 404);
   }
   const id = typeof body.id === "string" && ITEM_ID.test(body.id) ? body.id : null;
   if (!id) return reply({ error: "bad-request" }, 400);

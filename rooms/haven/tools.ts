@@ -28,6 +28,24 @@ export const TOOLS: readonly RoomTool[] = [
     input: { type: "object", properties: { list: { type: "string" } }, required: [], additionalProperties: false },
     effect: "read",
   },
+  // The closet's wish list (2026-12-23): clothes he wants to buy, kept with the closet, never on the grocery list.
+  {
+    name: "closet_wishes",
+    room: "haven",
+    title: "Read the closet's wish list",
+    description: "The wish list on Nikita's closet page: the clothes, shoes and accessories he has said he wants to buy. Any \"what's on my wish list\" or \"what did I want to buy for my closet\": call this.",
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "closet_wish",
+    room: "haven",
+    title: "Change the closet's wish list",
+    description:
+      "Add a piece of clothing, shoes or an accessory to the wish list on Nikita's closet page, or take one off. Use this, never kitchen_add, whenever he wants something to wear (\"add a rain jacket to my closet wish list\", \"I want new running shoes\"); food and household things stay on the Kitchen's lists. item: the piece in his words; several to add go in one call, separated by semicolons. action remove takes one piece off by its name.",
+    input: { type: "object", properties: { action: { type: "string", enum: ["add", "remove"] }, item: { type: "string", maxLength: 600 } }, required: ["action", "item"], additionalProperties: false },
+    effect: "write",
+  },
   // The plant cabinet and the office pair (#1352): their water routine, by the calendar.
   {
     name: "plants_read",

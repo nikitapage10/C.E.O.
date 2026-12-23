@@ -781,6 +781,7 @@ export function ClosetTab() {
         onOccasion={(o) => (setSkip([]), setOccasion(o))}
         onAnother={() => deal(look.n + 1, false)}
         more={outfits.length > 1}
+        wishes={load.state === "ready" ? load.view.wishes : null}
       />
       {filming}
       </>

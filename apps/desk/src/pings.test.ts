@@ -110,8 +110,11 @@ describe("the Desk's service worker", () => {
     expect(shown[0]).toMatchObject({ title: "C.E.O. Desk", options: { body: "Rivet has a question", tag: "ceo-desk", data: { url: "/foundry" } } });
     await fire("push", pushOf({ title: "x", body: "y", url: "https://evil.example/" }));
     expect((shown[1]!.options.data as { url: string }).url).toBe("/");
+    // A low posture score opens its own Boiler Room page (#1365).
+    await fire("push", pushOf({ title: "C.E.O. Desk", body: "Security is at 76%, under 80%", url: "/boiler/security" }));
+    expect((shown[2]!.options.data as { url: string }).url).toBe("/boiler/security");
     await fire("push", { data: { json: () => JSON.parse("not json") } });
-    expect(shown[2]).toMatchObject({ title: "C.E.O. Desk", options: { body: "Something needs your call." } });
+    expect(shown[3]).toMatchObject({ title: "C.E.O. Desk", options: { body: "Something needs your call." } });
   });
 
   it("tapping a ping brings an open Desk to the tab, or opens it there", async () => {

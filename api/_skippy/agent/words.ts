@@ -72,8 +72,8 @@ export function smooth(text: string): string {
 const CLIMATE = /\b(?:temperature|temp|thermostat|humidity|humid|degrees|heating|heater|furnace|a\/?c|air ?con(?:ditioning)?|how (?:warm|hot|cold|chilly)|(?:is it|it's|its) (?:warm|hot|cold|chilly)|heat (?:on|running))\b/i;
 /** A change, not a question: the model's, with home_device thermostat.set (the rails keep it between 60 and 80°F). */
 const CLIMATE_SET = /\b(?:set|turn|raise|lower|bump|change|crank|put|make it|switch|increase|decrease|drop)\b/i;
-/** The weather or somewhere else: not the apartment. */
-const ELSEWHERE = /\b(?:outside|outdoors|weather|forecast|tomorrow|tonight|this week|in (?!(?:the|my|our|here|this)\b)[a-z]+)\b/i;
+/** The weather, somewhere else, the days ahead or a picture of it: not the apartment's one reading. */
+const ELSEWHERE = /\b(?:outside|outdoors|weather|forecast|tomorrow|tonight|weekend|(?:this|next|the|all|coming) week|(?:next|coming|few|several) (?:\w+ )?(?:days|hours|nights)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|chart|graph|in (?!(?:the|my|our|here|this)\b)[a-z]+)\b/i;
 
 /** The apartment's climate asked about, or not. */
 export function climateAsk(text: string): boolean {

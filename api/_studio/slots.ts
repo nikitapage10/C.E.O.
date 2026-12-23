@@ -15,8 +15,13 @@
  * A thread's publish is matched to its slot by the slot's id when it gives one, else by the caption or the chapter
  * number in it. When the slots can't be read, nothing is published: the backup covers it a few minutes later.
  *
+ * Only a finished cut goes out (Nikita, 2026-12-23: "only post it if the video was finished. And we've confirmed it is
+ * finished"). A kept post starts held, and nothing here sends it until it is confirmed with Nikita's own words
+ * (`setSlot`). A new video or new slides under the same slot are a new cut, so they are held again. A hold is only
+ * about this backup: the chapter's own thread can still publish.
+ *
  * Asked for through POST /api/studio-social with the feed key (./social.ts): `slot` keeps or replaces one, `slots` lists
- * them, `slot-state` holds one, puts it back, or marks it posted, `slot-rehearse` runs everything but the publish and
+ * them, `slot-state` confirms one, holds it, or marks it posted, `slot-rehearse` runs everything but the publish and
  * deletes the draft it made.
  *
  * Underscore folder: Vercel never serves it as a function.
@@ -71,7 +76,7 @@ export interface SlotPost {
 }
 
 /**
- * waiting: not sent yet. held: must not go out from here. thread: sent by its thread or the Desk. sending: the backup is
+ * waiting: confirmed finished, not sent yet. held: not confirmed, or pulled: must not go out from here. thread: sent by its thread or the Desk. sending: the backup is
  * on it. backup: sent by the backup. failed: the backup gave up. missed: too late to send.
  */
 export type SlotState = "waiting" | "held" | "thread" | "sending" | "backup" | "failed" | "missed";
@@ -82,6 +87,8 @@ export interface Slot extends SlotPost {
   postId?: string;
   /** When the state last changed. */
   since: number;
+  /** Nikita's words that this cut is finished, and when. */
+  confirmed?: string;
   tries?: number;
   error?: string;
   /** The backup's YouTube leg: still to do, done, or given up. */
@@ -143,14 +150,17 @@ export const listSlots = async (blob: BlobBackend): Promise<Slot[]> => (await re
 /** When the timer last ran (ISO), or null before its first run. */
 export const lastBeat = async (blob: BlobBackend): Promise<string | null> => (await readJson<{ at?: string }>(blob, BEAT, {})).at ?? null;
 
-/** Keep a post for its slot, or replace one that hasn't gone out. A held one stays held. */
+const sameCut = (a: SlotPost, b: SlotPost) => a.video === b.video && (a.images ?? []).join() === (b.images ?? []).join();
+
+/** Keep a post for its slot, or replace one that hasn't gone out. Held until it is confirmed; a new cut is held again. */
 export async function keepSlot(blob: BlobBackend, post: SlotPost, now: number): Promise<{ ok: true; slot: Slot } | { ok: false; error: string; status: number }> {
   if (Date.parse(post.at) + BACKUP_GRACE_MS < now) return { ok: false, error: "slot-passed", status: 409 };
   for (const f of filesOf(post)) if (!(await blob.etag(KIT + f))) return { ok: false, error: `missing-file ${f}`, status: 404 };
   const kept = await updateJson<Book, Slot | null>(blob, FILE, EMPTY, (cur) => {
     const old = cur.slots.find((x) => x.id === post.id);
     if (old && !["waiting", "held", "failed", "missed"].includes(old.state)) return { next: null, result: null };
-    const slot: Slot = { ...post, state: old?.state === "held" ? "held" : "waiting", since: now };
+    const confirmed = old && old.state !== "held" && sameCut(old, post) ? old.confirmed : undefined;
+    const slot: Slot = { ...post, state: confirmed ? "waiting" : "held", ...(confirmed ? { confirmed } : {}), since: now };
     const slots = [...cur.slots.filter((x) => x.id !== post.id), slot].sort((a, b) => a.at.localeCompare(b.at)).slice(-KEEP);
     return { next: { slots }, result: slot };
   });
@@ -158,12 +168,13 @@ export async function keepSlot(blob: BlobBackend, post: SlotPost, now: number): 
 }
 
 export const SETTABLE = ["waiting", "held", "thread"] as const;
-/** Hold a slot, put it back, or mark it posted by hand. One the backup is sending or has sent can't be changed. */
-export async function setSlot(blob: BlobBackend, id: string, state: (typeof SETTABLE)[number], now: number): Promise<{ ok: true; slot: Slot } | { ok: false; error: string; status: number }> {
+/** Confirm a slot's cut as finished ("waiting", with Nikita's words), hold it, or mark it posted by hand. One the backup is sending or has sent can't be changed. */
+export async function setSlot(blob: BlobBackend, id: string, state: (typeof SETTABLE)[number], now: number, confirmed?: string): Promise<{ ok: true; slot: Slot } | { ok: false; error: string; status: number }> {
+  if (state === "waiting" && !confirmed?.trim()) return { ok: false, error: "not-confirmed", status: 400 };
   const slot = await changeSlot(blob, id, (s) => {
     if (s.state === "sending" || s.state === "backup") return null;
-    const { error: _error, tries: _tries, postId, ...rest } = s;
-    return { ...rest, ...(state !== "waiting" && postId ? { postId } : {}), state, since: now };
+    const { error: _error, tries: _tries, confirmed: _confirmed, postId, ...rest } = s;
+    return { ...rest, ...(state !== "waiting" && postId ? { postId } : {}), ...(state === "waiting" ? { confirmed } : {}), state, since: now };
   });
   return slot ? { ok: true, slot } : { ok: false, error: "gone-or-sent", status: 409 };
 }

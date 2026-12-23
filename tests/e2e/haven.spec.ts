@@ -113,7 +113,7 @@ test("the bar's Haven drop-down lists its tabs, and each opens at its own addres
   await expect(page.getByRole("dialog", { name: "Gym" })).toBeVisible();
   await page.locator('[data-drop="haven"] .wv-tab').hover();
   const drop = page.getByRole("navigation", { name: "Haven tabs" });
-  await expect(drop.getByRole("link")).toHaveText([/^House/, /^Kitchen/, /^Hall/, /^Pets/, /^Gym/, /^Closet/, /^Plants/, /^Packages/]);
+  await expect(drop.getByRole("link")).toHaveText([/^House/, /^Kitchen/, /^Hall/, /^Pets/, /^Gym/, /^Closet/, /^Plants/, /^Packages/, /^Island/]);
   await expect(drop.getByRole("link", { name: /^Gym/ })).toHaveAttribute("aria-current", "page");
   await drop.getByRole("link", { name: /^Kitchen/ }).click();
   await expect(page).toHaveURL(`${BASE}/haven/kitchen`);
@@ -340,14 +340,14 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
     await expect(page.locator("canvas.hv-gl")).toHaveCount(0);
     const boxes = () => bar.getByRole("button").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
     const at = await boxes();
-    expect(at).toHaveLength(label === "phone" ? 5 : 8);
+    expect(at).toHaveLength(label === "phone" ? 5 : 9);
     // Along the bottom, never a second menu under the Desk's own (Nikita, 2026-12-23), and clear of Skippy's corner.
     const inner = (await page.locator(".hv-roomsIn").boundingBox())!;
     expect(inner.y).toBeGreaterThan(viewport.height * 0.8);
     const dock = await page.locator(".vdock__row > *").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] as const; }));
     for (const [l, t, r, b] of dock) expect(l >= inner.x + inner.width || r <= inner.x || t >= inner.y + inner.height || b <= inner.y).toBe(true);
     if (label === "phone") for (const [, , w, h] of at) expect(Math.min(w!, h!)).toBeGreaterThanOrEqual(44);
-    for (const name of ["Kitchen", "Pets", "Gym", "Closet", "Plants", "Packages", "House"]) {
+    for (const name of ["Kitchen", "Pets", "Gym", "Closet", "Plants", "Packages", "Island", "House"]) {
       await toRoom(page, name);
       // A room under More lights More itself, and is lit in there.
       const inMore = (await bar.getByRole("button", { name }).count()) === 0;
@@ -375,6 +375,35 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
     await expect.poll(draws.house, { timeout: 30_000 }).toBeGreaterThan(was);
   });
 }
+
+test("the Island: the table draws, answers a touch, and holds still under reduced motion (#1367)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __n: number }, g = WebGL2RenderingContext.prototype, was = g.drawElements;
+    w.__n = 0;
+    g.drawElements = function (...a) {
+      w.__n++;
+      return was.apply(this, a);
+    };
+  });
+  const drawn = () => page.evaluate(() => (window as unknown as { __n: number }).__n);
+  const still = async () => {
+    let was = -1;
+    await expect.poll(async () => { const n = await drawn(), same = n === was; was = n; return same; }, { intervals: [1000], timeout: 40_000 }).toBe(true);
+    return was;
+  };
+  await stub(page, { signedIn: true, plan: FAKE_PLAN });
+  await page.goto(`${BASE}/haven/island`);
+  await expect(page.locator(".isl")).toHaveAttribute("data-gl", "on", { timeout: 40_000 });
+  await expect(page.getByText("the real countertop isn't connected yet")).toBeVisible();
+  const at = await still();
+  await page.locator(".isl-gl").click();
+  await expect.poll(drawn).toBeGreaterThan(at);
+  await still();
+  await page.getByRole("button", { name: "Fog of war" }).click();
+  await expect(page.getByRole("button", { name: "Fog of war" })).toHaveAttribute("aria-pressed", "true");
+});
 
 test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }) => {
   await stub(page, { signedIn: false, plan: null });

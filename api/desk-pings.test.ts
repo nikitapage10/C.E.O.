@@ -353,3 +353,41 @@ describe("what a ping says", () => {
     }
   });
 });
+
+describe("the posture watch (#1365)", () => {
+  const scores = (compliance: number | null, security: number | null = 90) => async () => ({ compliance, governance: 100, security });
+  const scan = async (deps: PingDeps, over: Partial<PingDeps>) => (await handlePost(scanReq(), { ...deps, ...over })).json();
+
+  it("pings once when a score is under 80, names it, opens its page, and pings again only after it recovers", async () => {
+    const { store, deps, sent } = setup();
+    await subscribed(deps, store);
+    sent.length = 0;
+    expect(await scan(deps, { posture: scores(80) })).toMatchObject({ pinged: 0 });
+    expect(await scan(deps, { posture: scores(67) })).toMatchObject({ pinged: 1 });
+    expect(sent[0]!.text).toMatchObject({ body: "Compliance is at 67%, under 80%", url: "/boiler/compliance" });
+    expect(await scan(deps, { posture: scores(60) })).toMatchObject({ pinged: 0 });
+    expect(await scan(deps, { posture: scores(89) })).toMatchObject({ pinged: 0 });
+    expect(await scan(deps, { posture: scores(67) })).toMatchObject({ pinged: 1 });
+  });
+
+  it("treats a score it can't read as neither low nor recovered", async () => {
+    const { store, deps, sent } = setup();
+    await subscribed(deps, store);
+    sent.length = 0;
+    expect(await scan(deps, { posture: scores(90, null) })).toMatchObject({ pinged: 0 });
+    expect(await scan(deps, { posture: scores(90, 70) })).toMatchObject({ pinged: 1 });
+    expect(await scan(deps, { posture: scores(90, null) })).toMatchObject({ pinged: 0 });
+    expect(await scan(deps, { posture: async () => Promise.reject(new Error("down")) })).toMatchObject({ pinged: 0 });
+    expect(await scan(deps, { posture: scores(90, 70) })).toMatchObject({ pinged: 0 });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("waits for the morning in the quiet hours", async () => {
+    const { store, deps, sent } = setup();
+    await subscribed(deps, store);
+    sent.length = 0;
+    expect(await scan(deps, { now: NIGHT, posture: scores(67) })).toMatchObject({ pinged: 0, held: 1 });
+    expect(await scan(deps, { now: MORNING, posture: scores(67) })).toMatchObject({ pinged: 1 });
+    expect(sent).toHaveLength(1);
+  });
+});

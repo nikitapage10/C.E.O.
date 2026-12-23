@@ -225,10 +225,10 @@ export function wipeFace(source: Texture, mesh: SkinnedMesh): Texture {
     mesh.getVertexPosition(i, v);
     v.applyMatrix4(mesh.matrixWorld).sub(HEAD.c);
     const d = v.length();
-    if (d < HEAD.r * 0.7 || d > HEAD.r * 1.18) continue;
+    if (d < HEAD.r * 0.6 || d > HEAD.r * 1.3) continue;
     v.divideScalar(d);
     // The cap's own span: forward of the ears, below the hat's brim, above the collar.
-    if (v.z > 0.34 && v.y < Math.cos(TH0) + 0.05 && v.y > Math.cos(TH1) - 0.05) front[i] = 1;
+    if (v.z > 0.3 && v.y < Math.cos(TH0) + 0.22 && v.y > Math.cos(TH1) - 0.05) front[i] = 1;
   }
 
   // Their triangles, drawn into a mask the size of the picture.
@@ -273,7 +273,7 @@ export function wipeFace(source: Texture, mesh: SkinnedMesh): Texture {
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i]) continue;
     const l = lum(i * 4);
-    if (l < skin * 0.78 || l > Math.min(0.985, skin + 0.09)) {
+    if (l < skin * 0.88 || l > Math.min(0.985, skin + 0.09)) {
       paint[i] = 1;
       any++;
     }
@@ -329,4 +329,73 @@ export function wipeFace(source: Texture, mesh: SkinnedMesh): Texture {
   tex.channel = source.channel;
   wiped.set(img, tex);
   return tex;
+}
+
+const shaved = new WeakSet<object>();
+
+/**
+ * The face the model was sculpted with, taken off: its brows and other small pieces stand proud of the head as shapes of
+ * their own, so wiping the paint left them showing above the brows of light (Nikita, 2026-12-23). Every small separate
+ * piece of the mesh that sits wholly on the front of the head is left out of what is drawn. The head itself, the hat and
+ * the collar are far bigger pieces and stay. Done once for each geometry; the model's file is left as it was.
+ */
+export function shaveFace(mesh: SkinnedMesh): number {
+  const geo = mesh.geometry;
+  const idx = geo.getIndex();
+  const sp = geo.getAttribute("position");
+  if (!idx || shaved.has(geo)) return 0;
+  shaved.add(geo);
+  // Vertices at the same place are one (a seam in the picture splits them): pieces are found by place, not by number.
+  const parent = new Int32Array(sp.count);
+  const at = new Map<string, number>();
+  const v = new Vector3();
+  const rel = new Float32Array(sp.count * 3);
+  for (let i = 0; i < sp.count; i++) {
+    mesh.getVertexPosition(i, v);
+    v.applyMatrix4(mesh.matrixWorld);
+    const key = `${Math.round(v.x * 5000)},${Math.round(v.y * 5000)},${Math.round(v.z * 5000)}`;
+    const first = at.get(key);
+    parent[i] = first ?? i;
+    if (first === undefined) at.set(key, i);
+    v.sub(HEAD.c);
+    rel[i * 3] = v.x;
+    rel[i * 3 + 1] = v.y;
+    rel[i * 3 + 2] = v.z;
+  }
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]!]!;
+      i = parent[i]!;
+    }
+    return i;
+  };
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = find(idx.getX(t));
+    const b = find(idx.getX(t + 1));
+    const c = find(idx.getX(t + 2));
+    parent[b] = a;
+    parent[c] = a;
+  }
+  // Each piece: how many triangles, and whether all of it is on the face.
+  const size = new Map<number, number>();
+  const off = new Set<number>();
+  for (let t = 0; t < idx.count; t += 3) {
+    const root = find(idx.getX(t));
+    size.set(root, (size.get(root) ?? 0) + 1);
+    for (let k = 0; k < 3; k++) {
+      const i = idx.getX(t + k) * 3;
+      const d = Math.hypot(rel[i]!, rel[i + 1]!, rel[i + 2]!);
+      if (d > HEAD.r * 1.45 || d < HEAD.r * 0.55 || rel[i + 2]! / d < 0.25 || rel[i + 1]! / d > Math.cos(TH0) + 0.3 || rel[i + 1]! / d < Math.cos(TH1) - 0.05) off.add(root);
+    }
+  }
+  const total = idx.count / 3;
+  const gone = new Set([...size].filter(([root, n]) => !off.has(root) && n < total * 0.04).map(([root]) => root));
+  if (!gone.size) return 0;
+  const keep: number[] = [];
+  for (let t = 0; t < idx.count; t += 3) {
+    if (gone.has(find(idx.getX(t)))) continue;
+    keep.push(idx.getX(t), idx.getX(t + 1), idx.getX(t + 2));
+  }
+  geo.setIndex(keep);
+  return total - keep.length / 3;
 }

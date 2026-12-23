@@ -11,6 +11,8 @@
  *             rung 3 (`foundry:stuck`). Cleared and flagged again later, it pings again.
  *   down      the live site didn't load (`foundry:down`, put on by the live watch, .github/workflows/live-watch.yml, #181).
  *             Nikita needn't do anything (the Builder is on it), but should know. Back up and down again, it pings again.
+ *   posture   one of the Boiler Room's scores (Compliance, Governance, Security) is under its floor of 80
+ *             (rooms/boiler/data/posture.ts, #1365). Back above and under again, it pings again.
  * Nothing else pings: work in flight, shipped jobs, checks and upkeep stay quiet.
  *
  * Each item pings once ("sent" remembers its key), and everything new at one scan goes out as one ping. Between
@@ -28,6 +30,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { FLOOR, POSTURE_NAME, type PostureId } from "../../rooms/boiler/data/posture.js";
 import type { AuthStore, Passkey } from "./store.js";
 
 /** No pings from 10pm to 7am Mountain (America/Denver, which follows daylight saving). */
@@ -59,13 +62,16 @@ export interface PingState {
   scanned?: number;
 }
 
-export type NeedKind = "idea" | "question" | "blocker" | "down";
+export type NeedKind = "idea" | "question" | "blocker" | "down" | "posture";
 
 export interface Need {
   kind: NeedKind;
   issue: number;
-  /** Stable per item: `idea:#12`, `question:#12:<hash of the question>`, `blocker:#12`. */
+  /** Stable per item: `idea:#12`, `question:#12:<hash of the question>`, `blocker:#12`, `posture:security`. */
   key: string;
+  /** A posture score's own words and page; it has no issue (0). */
+  say?: string;
+  url?: string;
 }
 
 /** The fields of a GitHub issue the scan reads. The body is read here only, never sent anywhere. */
@@ -84,7 +90,7 @@ export const BLOCKED_LABEL = "foundry:blocked";
 export const DOWN_LABEL = "foundry:down";
 
 /** Where a ping opens the Desk, per kind: all of them are on the Foundry tab. */
-export const TAB_FOR: Record<NeedKind, string> = { idea: "/foundry", question: "/foundry", blocker: "/foundry", down: "/foundry" };
+export const TAB_FOR: Record<NeedKind, string> = { idea: "/foundry", question: "/foundry", blocker: "/foundry", down: "/foundry", posture: "/boiler/compliance" };
 
 /* ── Subscriptions ── */
 
@@ -168,6 +174,17 @@ export function needsOf(issues: GhIssueLite[]): Need[] {
   return out;
 }
 
+/** The scores under their floor. Only a name and a number, both already public on the Boiler Room's pages. */
+export function postureNeeds(scores: Record<PostureId, number | null>): Need[] {
+  return (Object.keys(POSTURE_NAME) as PostureId[]).flatMap((id) => {
+    const n = scores[id];
+    return n !== null && n < FLOOR ? [{ kind: "posture" as const, issue: 0, key: `posture:${id}`, say: `${POSTURE_NAME[id]} is at ${n}%, under ${FLOOR}%`, url: `/boiler/${id}` }] : [];
+  });
+}
+
+/** The posture keys that couldn't be read this time: neither low nor recovered, so what was pinged stays remembered. */
+export const unreadPosture = (scores: Record<PostureId, number | null>): Set<string> => new Set((Object.keys(scores) as PostureId[]).filter((id) => scores[id] === null).map((id) => `posture:${id}`));
+
 /** Whether `now` (ms) falls in the quiet hours. */
 export function isQuiet(now: number, hours: { from: number; until: number; timeZone: string } = QUIET_HOURS): boolean {
   const h = hourIn(now, hours.timeZone);
@@ -193,12 +210,18 @@ export interface Plan {
 /**
  * The one decision: what to ping now. Items already pinged never go again; new ones all go together; in the quiet
  * hours nothing goes and nothing is marked, so the morning's first scan finds whatever still needs Nikita.
- * `open` is every open Foundry issue's number, so an item is forgotten once its issue closes.
+ * `open` is every open Foundry issue's number, so an item is forgotten once its issue closes. `unread` are the posture
+ * scores nobody could read this time.
  */
-export function planPings(needs: Need[], sent: Record<string, number>, now: number, open: Set<number>): Plan {
-  const flagged = new Set(needs.filter((n) => n.kind === "blocker" || n.kind === "down").map((n) => n.key));
+export function planPings(needs: Need[], sent: Record<string, number>, now: number, open: Set<number>, unread: Set<string> = new Set()): Plan {
+  const flagged = new Set(needs.filter((n) => n.kind === "blocker" || n.kind === "down" || n.kind === "posture").map((n) => n.key));
   const kept: Record<string, number> = {};
   for (const [key, at] of Object.entries(sent)) {
+    // A low score is remembered until it recovers, however long that takes; then dropping again pings again.
+    if (key.startsWith("posture:")) {
+      if (flagged.has(key) || unread.has(key)) kept[key] = at;
+      continue;
+    }
     const issue = Number(/#(\d+)/.exec(key)?.[1]);
     if (now - at > SENT_KEEP_MS || !open.has(issue)) continue;
     // A blocker that was cleared (or a site that came back up) is forgotten, so flagging it again pings again.
@@ -233,11 +256,12 @@ export function pingText(needs: Need[], morning = false): PingText {
   if (blockers) parts.push(blockers === 1 ? "A job is blocked and needs you" : `${blockers} jobs are blocked and need you`);
   if (questions) parts.push(questions === 1 ? "Rivet has a question" : `Rivet has ${questions} questions`);
   if (ideas) parts.push(ideas === 1 ? "An idea is waiting for your pick" : `${ideas} ideas are waiting for your pick`);
-  const first = needs.find((n) => n.kind === "down") ?? needs.find((n) => n.kind === "blocker") ?? needs.find((n) => n.kind === "question") ?? needs[0];
+  for (const n of needs) if (n.say) parts.push(n.say);
+  const first = needs.find((n) => n.kind === "down") ?? needs.find((n) => n.kind === "blocker") ?? needs.find((n) => n.kind === "posture") ?? needs.find((n) => n.kind === "question") ?? needs[0];
   return {
     title: morning ? "Good morning from the Desk" : "C.E.O. Desk",
     body: parts.join(" · ") || "Something needs your call.",
-    url: first ? TAB_FOR[first.kind] : "/",
+    url: first ? (first.url ?? TAB_FOR[first.kind]) : "/",
   };
 }
 

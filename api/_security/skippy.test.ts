@@ -16,7 +16,7 @@ import { CHAT_TAGS, SKIPPY_PROMPT, SKIPPY_SCHEMA, chatInput, readReply } from ".
 import { SESSION_COOKIE } from "../_desk/session.ts";
 import { MemoryAuthStore } from "../_desk/store.ts";
 import { signedInCookie } from "../_desk/testing.ts";
-import { privateParts } from "../_privacy.ts";
+import { chatHeld, privateParts } from "../_privacy.ts";
 import { CHAT_ANSWERS, CHAT_PAYLOADS, SECRET_FORMS } from "./fixtures/payloads.ts";
 
 /** A stand-in for the Anthropic SDK: records every request and answers with whatever the test sets. No network. */
@@ -225,11 +225,18 @@ describe("Skippy's chat: the gates hold before Claude hears anything", () => {
     expect(asked()).toBe(0);
   });
 
-  it.each(SECRET_FORMS.filter((s) => privateParts(s.text).length > 0))("holds back private text ($kind) before Claude, in the message or the history", async ({ text }) => {
+  it.each(SECRET_FORMS.filter((s) => chatHeld(s.text).length > 0))("holds back private text ($kind) before Claude, in the message or the history", async ({ text }) => {
     const { post, asked } = await harness();
     expect((await post({ message: text })).status).toBe(422);
     expect((await post({ message: "hi", history: [{ who: "nikita", text }] })).status).toBe(422);
     expect(asked()).toBe(0);
+  });
+
+  it("lets an address or a person's name through: that is ordinary talk with his own assistant", async () => {
+    const { post, asked } = await harness();
+    expect((await post({ message: "My family home is 12 Example Street, Springfield. Remember that." })).status).toBe(200);
+    expect((await post({ message: "hi", history: [{ who: "nikita", text: "I'm driving from 12 Example Street to the airport" }] })).status).toBe(200);
+    expect(asked()).toBeGreaterThan(0);
   });
 
   it("names what it held back, never the words", async () => {

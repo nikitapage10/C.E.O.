@@ -45,7 +45,7 @@
 import { pickBlob, type BlobBackend } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
-import { privateParts } from "../_privacy.js";
+import { chatHeld, privateParts } from "../_privacy.js";
 import { classify, sayAdded, sayTodo, type Capture } from "../_haven/classify.js";
 import { listOf } from "../_haven/list.js";
 import { PhoneTodos, type TodoSink } from "../_haven/todos.js";
@@ -173,7 +173,7 @@ function readHistory(v: unknown): { who: "nikita" | "skippy"; text: string }[] {
         text: t.text.replace(/\s+/g, " ").trim().slice(0, 600),
       }))
       // A turn that looks private is left out, so it can't hold up the next ask.
-      .filter((t) => t.text && privateParts(t.text).length === 0)
+      .filter((t) => t.text && chatHeld(t.text).length === 0)
   );
 }
 

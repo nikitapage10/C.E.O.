@@ -23,16 +23,22 @@ const found = new Map<string, Found[]>();
 let last = 0;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Towns of every size: he lands among their buildings, however large the area they are drawn with. */
+const TOWN = /^(city|town|village|hamlet|suburb|borough|municipality|neighbourhood|quarter)$/;
+
 export function readFound(v: unknown): Found[] {
-  return (Array.isArray(v) ? v : []).flatMap((x: Record<string, unknown>) => {
+  const list = (Array.isArray(v) ? v : []).flatMap((x: Record<string, unknown>) => {
     const lat = Number(x?.lat), lng = Number(x?.lon), all = typeof x?.display_name === "string" ? x.display_name : "";
     if (!all || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
     const parts = all.split(", ");
     const name = (typeof x.name === "string" && x.name) || (/^\d/.test(parts[0]!) && parts[1] ? `${parts[0]} ${parts[1]}` : parts[0]!);
     const rank = Number(x.place_rank) || 30;
     const rest = parts.filter((p) => !name.includes(p) && !/^\d{4,}(-\d+)?$/.test(p));
-    return [{ name: name.slice(0, 80), line: (rest.length > 3 ? [rest[0], ...rest.slice(-2)] : rest).join(", ").slice(0, 120), lat, lng, zoom: rank <= 4 ? 4.5 : rank <= 8 ? 6.2 : rank <= 12 ? 10 : rank <= 16 ? 14.2 : rank <= 22 ? 15 : 16.4, kind: String(x.type ?? "place").replace(/_/g, " ") }];
+    return [{ name: name.slice(0, 80), line: (rest.length > 3 ? [rest[0], ...rest.slice(-2)] : rest).join(", ").slice(0, 120), lat, lng, zoom: TOWN.test(String(x.addresstype)) ? 14.4 : rank <= 4 ? 4.5 : rank <= 8 ? 6.2 : rank <= 12 ? 10 : rank <= 16 ? 14.2 : rank <= 22 ? 15 : 16.4, kind: String(x.addresstype === "county" ? "county" : (x.type ?? "place")).replace(/_/g, " ") }];
   });
+  // Asked for Ouray, he means the town, not the county round it.
+  const town = list[0]?.kind === "county" ? list.findIndex((f) => f.zoom === 14.4 && list[0]!.name.startsWith(f.name)) : -1;
+  return town > 0 ? [list[town]!, ...list.filter((_, i) => i !== town)] : list;
 }
 /** Looks a name up anywhere in the world. Their rule is one question a second, and never while he is still typing. */
 export async function find(words: string, near?: { lat: number; lng: number; zoom: number }): Promise<Found[] | null> {

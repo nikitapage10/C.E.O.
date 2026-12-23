@@ -81,7 +81,7 @@ test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ p
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = errorsOf(page), posts = await stub(page, { pothos: 30, philodendron: 30, fig: 15, snake: 10, zz: 10 });
   await page.goto(`${BASE}/haven/plants`);
-  const pl = page.locator(".pl");
+  const pl = page.locator(".pl-root");
   await expect(pl.getByRole("heading", { name: "Plants" })).toBeVisible({ timeout: 20_000 });
   await expect(pl.locator(".pl-sum")).toHaveText("2 pots need filling.");
   // No refill known for the humidifier: it asks, and shows no level.
@@ -140,7 +140,7 @@ test("on a phone: the list under the cabinet, and a plant opened from it (#1352)
   const errors = errorsOf(page);
   await stub(page, { humidifier: 1, pothos: 13, philodendron: 13, fig: 13, snake: 13, zz: 13 });
   await page.goto(`${BASE}/haven/plants`);
-  const pl = page.locator(".pl");
+  const pl = page.locator(".pl-root");
   await expect(pl.getByRole("button", { name: /Refill it/ })).toContainText("in 2 days", { timeout: 20_000 });
   await settle(page, "phone");
   await pl.getByRole("button", { name: /Lady Pothos/ }).click();

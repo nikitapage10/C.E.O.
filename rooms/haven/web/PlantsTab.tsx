@@ -261,7 +261,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     </section>];
 
   return (
-    <div className="pl" ref={box} data-open={shut ? undefined : ""} data-phone={phone || undefined}>
+    <div className="pl-root" ref={box} data-open={shut ? undefined : ""} data-phone={phone || undefined}>
       <div className="pl-stage" ref={stage} role="img" aria-label={`The ${place === "office" ? "office plants" : "plant cabinet"} in 3D. Drag to turn it, tap a plant to open it.`}>
         {drawn !== "on" && <p className="pl-load">{drawn === "none" ? "This browser can't draw the plants in 3D." : "Lighting the cabinet…"}</p>}
       </div>

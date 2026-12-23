@@ -98,7 +98,7 @@ test("packages: the count on the tile, the parcel with no 3D, the pass, Got it, 
   await row.getByRole("button", { name: /Packages/ }).tap();
   const sheet = page.getByRole("dialog", { name: "Packages" });
   await expect(sheet.getByRole("heading", { name: "2 packages waiting" })).toBeVisible();
-  await expect(sheet.locator(".pl-label")).toContainText("5060 7080");
+  await expect(sheet.locator(".pcl-label")).toContainText("5060 7080");
   await shot(page, "packages");
   await sheet.getByRole("button", { name: "Show at the kiosk" }).tap();
   const pass = page.getByRole("dialog", { name: "Pickup code" });

@@ -73,7 +73,7 @@ const WRITES = new Set(["add", "remove", "clear", "promo", "preview", "place", "
 
 export default function DoorDashTab() {
   return (
-    <div className="dd">
+    <div className="dd-root">
       <DoorDashGate intro="Order out from DoorDash here." loading={<HomeSkeleton />}>
         {(onExpired) => <Dash onExpired={onExpired} />}
       </DoorDashGate>
@@ -89,7 +89,7 @@ function Layer({ children }: { children: ReactNode }) {
   if (typeof document === "undefined") return <>{children}</>;
   return createPortal(
     <div data-room="haven" className="dd-layer">
-      <div className="dd">{children}</div>
+      <div className="dd-root">{children}</div>
     </div>,
     document.body,
   );

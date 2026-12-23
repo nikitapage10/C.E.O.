@@ -118,7 +118,7 @@ test("on a phone the lobby is a picture until it is asked for in 3D (#1353)", as
   await stub(page, false);
   await page.goto(`${BASE}/haven/packages`);
   const pk = page.locator(".pk");
-  await expect(pk.locator('.pl-place[data-of="lobby"][data-in]')).toBeVisible({ timeout: 20_000 });
+  await expect(pk.locator('.pcl-place[data-of="lobby"][data-in]')).toBeVisible({ timeout: 20_000 });
   await expect(pk.locator("canvas")).toHaveCount(0);
   await settle(page, "lobby-picture", 600);
   await pk.getByRole("button", { name: "See the lobby" }).click();

@@ -20,8 +20,12 @@ function Bid({ b, faab, left }: { b: GreenBid; faab: boolean; left: number | nul
         </p>
         <p className="gd-bid-why">
           {b.why}
-          {b.drop ? ` · drop ${b.drop.name}` : ""}
         </p>
+        {b.drop && (
+          <p className="gd-bid-drop">
+            Drop <b>{b.drop.name}</b>
+          </p>
+        )}
         {faab && b.bid > 0 && (
           <span className="gd-bid-bar" aria-hidden="true" title={`${b.low} to ${b.high} is the sensible range`}>
             <i style={{ left: `${(b.low / top) * 100}%`, width: `${((b.high - b.low) / top) * 100}%` }} />

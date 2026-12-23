@@ -344,7 +344,7 @@
   z-index: 2;
   top: 20px;
   right: 20px;
-  bottom: var(--rv-bar);
+  max-height: calc(100% - 20px - var(--rv-bar));
   width: min(520px, 42vw);
   padding: 28px 32px 32px;
   overflow: auto;
@@ -625,6 +625,45 @@
   color: var(--xc-mute);
 }
 
+/* markets worth pinning */
+.desk .xc-note.xc-tight {
+  margin-top: 4px !important;
+}
+.desk .xc-ideas {
+  margin-top: 8px !important;
+}
+.desk .xc-ideas li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--xc-line);
+}
+.desk .xc-ideas li:first-child {
+  border-top: 0;
+}
+.desk .xc-idea {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--xc-ink);
+  font: 400 15.5px/1.35 var(--xc-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.desk .xc-idea:hover span {
+  color: var(--xc-hi);
+}
+.desk .xc-idea small {
+  font-size: 14.5px;
+  color: var(--xc-soft);
+}
+
 /* A shorter window: the open market closes up so its buttons are never cut off at the foot. */
 @media (min-width: 761px) and (max-height: 960px) {
   .desk .xc-sheet {
@@ -675,11 +714,18 @@
   .desk .xc-tag > :first-child {
     font-size: 24px;
   }
+  .desk .xc-tag > :nth-child(2) {
+    -webkit-line-clamp: 4;
+  }
+  .desk .xc-tag:has(small) > :nth-child(2) {
+    -webkit-line-clamp: 3;
+  }
   .desk .xc-tag i {
     position: static;
     margin-left: 3px;
     font-size: 11.5px;
   }
+  .desk .xc-hall[data-view="sheet"] .xc-tag i,
   .desk .xc-hall[data-view="sheet"] .xc-tag > :nth-child(n + 2) {
     display: none;
   }
@@ -730,6 +776,7 @@
     position: relative;
     inset: auto;
     width: auto;
+    max-height: none;
     margin-top: 224px;
     min-height: calc(100svh - var(--ph-top) - 224px);
     padding: 18px 18px calc(var(--rv-bar) + var(--ph-bot) + 66px);

@@ -19,8 +19,10 @@ import {
   packFor,
   readCloset,
   readPatch,
+  goesWith,
   shrinkAlpha,
   suggestOutfits,
+  tidyCutout,
   warmthFor,
   type ClosetDeps,
   type ClosetItem,
@@ -147,6 +149,32 @@ describe("the closet's rules", () => {
     expect(gaps.find((g) => g.title === "No rain jacket")?.shape).toBe("hood");
     const shell = { ...WARDROBE.find((w) => w.name === "Puffer")!, id: "shell", name: "Black rain shell" };
     expect(gapsOf([...WARDROBE, shell], TODAY).map((g) => g.title)).not.toContain("No rain jacket");
+  });
+
+  it("clears the fog and specks around a cutout and trims to it", () => {
+    const n = 100;
+    const data = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const i = (y * n + x) * 4;
+        const piece = x >= 20 && x < 60 && y >= 10 && y < 90;
+        data.set([90, 60, 30, piece ? 252 : 150], i);
+      }
+    data[(95 * n + 95) * 4 + 3] = 255; // a speck
+    const out = tidyCutout({ width: n, height: n, data });
+    expect([out.width, out.height]).toEqual([83, 83]);
+    const solid = Array.from({ length: 83 * 83 }, (_, i) => out.data[i * 4 + 3]!).filter((a) => a > 0);
+    expect(solid).toHaveLength(40 * 80);
+    expect(Math.min(...solid)).toBe(255);
+    const faint = { width: 2, height: 2, data: new Uint8Array(16).fill(90) };
+    expect(tidyCutout(faint)).toBe(faint);
+  });
+
+  it("pairs a piece with other kinds, never two of its own", () => {
+    const boots = WARDROBE.find((w) => w.name === "Boots")!;
+    const mates = goesWith(boots, WARDROBE);
+    expect(mates.length).toBeGreaterThan(1);
+    expect(mates.some((m) => m.category === "shoes")).toBe(false);
   });
 
   it("writes a transparent PNG that reads back", () => {

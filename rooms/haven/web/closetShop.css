@@ -1,0 +1,742 @@
+/*
+ * The closet as a shop, from 900 px up (#1348; Nikita: "sleek, elegant, upper echelon, white background"). A fashion
+ * house's site: white, two voices (Bodoni for names, light Jost for the rest), hairlines, and room around each piece.
+ * The clothes are the only colour and nothing sits behind them. Motion is slow: a fade, a breath of scale.
+ */
+[data-room="haven"] .sh {
+  --ink: 17, 17, 17;
+  --paper: 255, 255, 255;
+  --edge: clamp(28px, 3.4vw, 64px);
+  --slow: cubic-bezier(0.22, 0.7, 0.2, 1);
+  --serif: "Bodoni Moda Variable", "Bodoni Moda", Didot, serif;
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  background: #fff;
+  color: rgb(var(--ink));
+  font: 380 15px/1.5 "Jost Variable", "Jost", sans-serif;
+  color-scheme: light;
+  scrollbar-width: thin;
+  scrollbar-color: #d5d5d5 #fff;
+}
+[data-room="haven"] .sh :where(button, input, select) {
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+}
+[data-room="haven"] .sh :where(button, summary, select) {
+  cursor: pointer;
+}
+[data-room="haven"] .sh :where(button, input, select, summary):focus-visible {
+  outline: 1px solid #111;
+  outline-offset: 4px;
+}
+[data-room="haven"] .sh :where(h3, h4, p, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+[data-room="haven"] .sh :where(h3, h4) {
+  color: inherit;
+  font-family: var(--serif);
+  font-size: clamp(34px, 3.3vw, 56px);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.08;
+  text-transform: none;
+  text-wrap: balance;
+}
+[data-room="haven"] .sh h4 {
+  font-size: 30px;
+}
+[data-room="haven"] .sh ul {
+  list-style: none;
+}
+[data-room="haven"] .sh img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+[data-room="haven"] .sh ::placeholder {
+  color: #6f6f6f;
+}
+[data-room="haven"] .sh-n {
+  color: #757575;
+  font: 380 14px/1 "Jost Variable", sans-serif;
+  letter-spacing: 0;
+  vertical-align: super;
+}
+
+/* ── top ── */
+[data-room="haven"] .sh-top {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+  height: 84px;
+  padding: 0 var(--edge);
+  background: #fff;
+  view-transition-name: closet-top;
+}
+[data-room="haven"] .sh-top nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.7vw, 30px);
+}
+[data-room="haven"] .sh-top nav:last-of-type {
+  justify-content: flex-end;
+}
+[data-room="haven"] .sh-top :where(nav button, .sh-name) {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+}
+[data-room="haven"] .sh-name {
+  font-family: var(--serif);
+  font-size: 31px;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+[data-room="haven"] .sh-top nav button,
+[data-room="haven"] .sh-link {
+  background: linear-gradient(currentColor, currentColor) 0 calc(50% + 12px) / 0 1px no-repeat;
+  transition: background-size 0.6s var(--slow);
+}
+[data-room="haven"] .sh-top nav button:is(:hover, [aria-pressed="true"]),
+[data-room="haven"] .sh-link,
+[data-room="haven"] .sh-link:is(:hover) {
+  background-size: 100% 1px;
+}
+[data-room="haven"] .sh-link:hover {
+  background-size: 0 1px;
+}
+[data-room="haven"] .sh-top input[type="search"] {
+  width: clamp(70px, 8vw, 130px);
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #c9c9c9;
+  border-radius: 0;
+  background: none;
+  appearance: none;
+}
+
+/* ── controls ── */
+[data-room="haven"] .sh-btn {
+  min-height: 48px;
+  padding: 0 30px;
+  border: 1px solid #111;
+  border-radius: 0;
+  background: #fff;
+  font-weight: 420;
+  white-space: nowrap;
+  transition: background-color 0.4s, color 0.4s;
+}
+[data-room="haven"] .sh .sh-btn:is(.is-pri, [aria-pressed="true"]),
+[data-room="haven"] .sh-btn:hover:not(:disabled) {
+  background: #111;
+  color: #fff;
+}
+[data-room="haven"] .sh .sh-btn.is-pri:hover:not(:disabled) {
+  background: #fff;
+  color: #111;
+}
+[data-room="haven"] .sh-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+[data-room="haven"] .sh-link {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+}
+[data-room="haven"] .sh-link:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+[data-room="haven"] .sh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+}
+[data-room="haven"] .sh-sub {
+  color: #6b6b6b;
+  font-size: 14px;
+}
+
+/* ── the opening: today's outfit, and nothing else on the page ── */
+[data-room="haven"] .sh-hero {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  height: calc(100% - 84px);
+  min-height: 540px;
+  padding: 0 var(--edge) 34px;
+}
+[data-room="haven"] .sh-line {
+  position: relative;
+  align-self: center;
+  width: min(100%, (100vh - 345px) * 1.95);
+  aspect-ratio: 1.95;
+}
+[data-room="haven"] .sh-line button,
+[data-room="haven"] .sh-fit button {
+  position: absolute;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  animation: sh-rise 1.7s calc(var(--n) * 160ms) var(--slow) both;
+}
+[data-room="haven"] .sh-line .is-outer {
+  top: 5%;
+  left: 2%;
+  width: 44%;
+}
+[data-room="haven"] .sh-line .is-top {
+  top: 9%;
+  left: 32%;
+  width: 37%;
+}
+[data-room="haven"] .sh-line .is-dress {
+  top: 0;
+  left: 28%;
+  width: 50%;
+}
+[data-room="haven"] .sh-line .is-bottom {
+  top: 0;
+  left: 50.5%;
+  width: 50%;
+}
+[data-room="haven"] .sh-line .is-shoes {
+  top: 63%;
+  left: 82%;
+  width: 18%;
+}
+[data-room="haven"] .sh-line .is-accessory {
+  top: 14%;
+  left: 84%;
+  width: 13%;
+}
+[data-room="haven"] .sh-line img,
+[data-room="haven"] .sh-fit img {
+  transition: transform 1.2s var(--slow);
+}
+[data-room="haven"] .sh-line button:hover img,
+[data-room="haven"] .sh-fit button:hover img {
+  transform: scale(1.025);
+}
+@keyframes sh-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+}
+[data-room="haven"] .sh-pitch {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  animation: sh-rise 1.4s 0.7s var(--slow) both;
+}
+[data-room="haven"] .sh-pitch h3 {
+  font-size: clamp(38px, 4.1vw, 68px);
+}
+[data-room="haven"] .sh-pitch .sh-row {
+  margin-top: 8px;
+}
+
+/* ── the collection ── */
+[data-room="haven"] .sh-bar {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 88px var(--edge) 56px;
+  text-align: center;
+}
+[data-room="haven"] .sh-hero ~ .sh-bar {
+  padding-top: 120px;
+}
+[data-room="haven"] .sh-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 34px;
+}
+[data-room="haven"] .sh-filters label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #6b6b6b;
+}
+[data-room="haven"] .sh-filters select {
+  height: 40px;
+  border: 0;
+  background: #fff;
+  color: #111;
+}
+[data-room="haven"] .sh-colours {
+  display: flex;
+}
+[data-room="haven"] .sh-colours button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[data-room="haven"] .sh-colours i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+  transition: box-shadow 0.4s;
+}
+[data-room="haven"] .sh-colours button[aria-pressed="true"] i {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px #111;
+}
+[data-room="haven"] .sh-grid {
+  display: grid;
+  grid-auto-flow: dense;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(56px, 5.6vw, 104px) clamp(24px, 4vw, 80px);
+  padding: 0 var(--edge) 120px;
+}
+[data-room="haven"] .sh-grid.is-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+[data-room="haven"] .sh-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: center;
+  animation: sh-rise 1.2s calc(var(--n) * 70ms) var(--slow) both;
+}
+/* A lookbook's rhythm: one piece in six is given the room of four. */
+[data-room="haven"] .sh-grid.is-book > :nth-child(12n + 1) {
+  grid-area: span 2 / 1 / auto / span 2;
+}
+[data-room="haven"] .sh-grid.is-book > :nth-child(12n + 7) {
+  grid-area: span 2 / 2 / auto / span 2;
+}
+[data-room="haven"] .sh-pic {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+}
+[data-room="haven"] .sh-grid.is-book > :nth-child(6n + 1) .sh-pic {
+  aspect-ratio: auto;
+  /* The picture fits the space the small ones make; it must not make the rows itself. */
+  height: 0;
+  padding: 0 4%;
+}
+[data-room="haven"] .sh-pic img {
+  transition: transform 1.4s var(--slow);
+}
+[data-room="haven"] .sh-tile:hover button.sh-pic img {
+  transform: scale(1.03);
+}
+[data-room="haven"] .sh-cap {
+  margin-top: 18px;
+}
+[data-room="haven"] .sh-under {
+  display: grid;
+  justify-items: center;
+}
+[data-room="haven"] .sh-under > * {
+  grid-area: 1 / 1;
+  transition: opacity 0.5s;
+}
+[data-room="haven"] .sh-quick {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  opacity: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+[data-room="haven"] .sh-tile:is(:hover, :focus-within) .sh-quick {
+  opacity: 1;
+}
+[data-room="haven"] .sh-tile:is(:hover, :focus-within) .sh-under:has(.sh-quick) .sh-sub {
+  opacity: 0;
+}
+@media (hover: none) {
+  [data-room="haven"] .sh-under {
+    gap: 2px;
+  }
+  [data-room="haven"] .sh-under > * {
+    grid-area: auto;
+    opacity: 1 !important;
+  }
+}
+[data-room="haven"] .sh-none,
+[data-room="haven"] .sh-foot {
+  padding: 24px var(--edge) 120px;
+  text-align: center;
+}
+[data-room="haven"] .sh-foot {
+  color: #6b6b6b;
+}
+
+/* ── one piece ── */
+[data-room="haven"] .sh-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: clamp(32px, 6vw, 120px);
+  padding: 0 clamp(28px, 7vw, 140px) 0 var(--edge);
+}
+[data-room="haven"] .sh-back {
+  position: absolute;
+  z-index: 2;
+  margin: 4px var(--edge);
+}
+[data-room="haven"] .sh-gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+[data-room="haven"] .sh-zoom,
+[data-room="haven"] .sh-crop {
+  overflow: hidden;
+}
+[data-room="haven"] .sh-zoom {
+  grid-column: 1 / -1;
+  height: calc(100vh - 170px);
+  min-height: 480px;
+  padding: 1% 0 3%;
+  cursor: zoom-in;
+}
+[data-room="haven"] .sh-zoom img {
+  transform-origin: var(--x, 50%) var(--y, 50%);
+  transition: transform 0.9s var(--slow);
+}
+@media (hover: hover) {
+  [data-room="haven"] .sh-zoom[data-near] img {
+    transform: scale(2.1);
+  }
+}
+[data-room="haven"] .sh-crop {
+  aspect-ratio: 4 / 5;
+}
+[data-room="haven"] .sh-crop img {
+  transform: scale(2.5);
+  transform-origin: 50% 12%;
+}
+[data-room="haven"] .sh-crop.is-low img {
+  transform-origin: 34% 84%;
+}
+[data-room="haven"] .sh-buy {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  align-content: center;
+  align-self: start;
+  gap: 16px;
+  min-height: calc(100vh - 190px);
+  padding-bottom: 40px;
+}
+[data-room="haven"] .sh-page .sh-buy > .is-pri {
+  margin: 14px 0 10px;
+  min-height: 54px;
+}
+[data-room="haven"] .sh dl {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+}
+[data-room="haven"] .sh :where(dt, dd) {
+  padding: 11px 0;
+  border-top: 1px solid #e6e6e6;
+}
+[data-room="haven"] .sh dt {
+  color: #6b6b6b;
+}
+[data-room="haven"] .sh-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-room="haven"] .sh-dots i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+[data-room="haven"] .sh details {
+  margin-top: -16px;
+  border-top: 1px solid #e6e6e6;
+  border-bottom: 1px solid #e6e6e6;
+}
+[data-room="haven"] .sh summary {
+  display: flex;
+  justify-content: space-between;
+  padding: 11px 0;
+  list-style: none;
+}
+[data-room="haven"] .sh summary::after {
+  content: "+";
+  font-size: 21px;
+  font-weight: 300;
+  line-height: 1;
+}
+[data-room="haven"] .sh details[open] summary::after {
+  content: "\2212";
+}
+[data-room="haven"] .sh-edit {
+  display: grid;
+  gap: 18px;
+  padding: 6px 0 24px;
+}
+[data-room="haven"] .sh-field {
+  display: grid;
+}
+[data-room="haven"] .sh-field > span {
+  color: #6b6b6b;
+  font-size: 14px;
+}
+[data-room="haven"] .sh-field input {
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #b5b5b5;
+  border-radius: 0;
+  background: none;
+}
+[data-room="haven"] .sh-field input:focus {
+  border-color: #111;
+  outline: 0;
+  box-shadow: 0 1px #111;
+}
+[data-room="haven"] .sh .cl-chips {
+  gap: 4px 20px;
+}
+[data-room="haven"] .sh .cl-chips button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(currentColor, currentColor) 0 calc(50% + 12px) / 0 1px no-repeat;
+  color: #6b6b6b;
+  font-size: 15px;
+  font-weight: 380;
+  transition: background-size 0.6s var(--slow), color 0.4s;
+}
+[data-room="haven"] .sh .cl-chips button:is(:hover, [aria-pressed="true"]) {
+  background-color: transparent;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 calc(50% + 12px);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  color: #111;
+}
+[data-room="haven"] .sh-mates {
+  padding-top: 130px;
+  text-align: center;
+}
+[data-room="haven"] .sh-mates h4 {
+  margin-bottom: 44px;
+}
+
+/* ── today, in full ── */
+[data-room="haven"] .sh-look {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: clamp(32px, 6vw, 120px);
+  padding: 0 clamp(28px, 7vw, 140px) 100px var(--edge);
+}
+[data-room="haven"] .sh-look .sh-buy {
+  position: static;
+}
+[data-room="haven"] .sh-fit {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 100vh - 170px);
+  height: fit-content;
+  aspect-ratio: 1;
+}
+[data-room="haven"] .sh-fit .is-bottom {
+  top: 41%;
+  left: 27%;
+  width: 59%;
+}
+[data-room="haven"] .sh-fit .is-top {
+  z-index: 1;
+  top: 0;
+  left: 32.5%;
+  width: 48%;
+}
+[data-room="haven"] .sh-fit .is-dress {
+  top: 0;
+  left: 18%;
+  width: 78%;
+}
+[data-room="haven"] .sh-fit .is-outer {
+  z-index: 2;
+  top: 3%;
+  left: -4%;
+  width: 50%;
+}
+[data-room="haven"] .sh-fit .is-shoes {
+  z-index: 3;
+  top: 74%;
+  left: 72%;
+  width: 25%;
+}
+[data-room="haven"] .sh-fit .is-accessory {
+  top: 5%;
+  left: 82%;
+  width: 17%;
+}
+
+/* ── lists ── */
+[data-room="haven"] .sh-lines {
+  border-top: 1px solid #e6e6e6;
+}
+[data-room="haven"] .sh-lines li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e6e6e6;
+}
+[data-room="haven"] .sh-thumb {
+  width: 58px;
+  height: 66px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[data-room="haven"] .sh-bag {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  align-items: start;
+  gap: clamp(40px, 8vw, 150px);
+  padding: 48px var(--edge) 130px;
+}
+[data-room="haven"] .sh-bag h3 {
+  margin-bottom: 30px;
+}
+[data-room="haven"] .sh-bag .sh-lines li {
+  gap: 32px;
+  padding: 20px 0;
+}
+[data-room="haven"] .sh-bag .sh-thumb {
+  width: 120px;
+  height: 136px;
+}
+[data-room="haven"] .sh-bag .sh-thumb img {
+  transition: opacity 0.8s;
+}
+[data-room="haven"] .sh-bag [data-in] .sh-thumb img {
+  opacity: 0.4;
+}
+[data-room="haven"] .sh-sum {
+  position: sticky;
+  top: 132px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px 28px;
+}
+[data-room="haven"] .sh-sum > :not(.sh-field),
+[data-room="haven"] .sh-sum > .is-wide {
+  grid-column: 1 / -1;
+}
+[data-room="haven"] .sh-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 18px;
+  border-top: 1px solid #111;
+}
+
+/* ── wish list: the shape of what isn't here ── */
+[data-room="haven"] .sh-wish > h3 {
+  padding: 48px var(--edge) 64px;
+  text-align: center;
+}
+[data-room="haven"] .is-wish .sh-pic img {
+  filter: brightness(0);
+  opacity: 0.055;
+}
+[data-room="haven"] .sh-wish .sh-cap {
+  font-family: var(--serif);
+  font-size: 25px;
+  line-height: 1.2;
+}
+[data-room="haven"] .sh-why {
+  max-width: 34ch;
+  margin: 8px auto 0 !important;
+  color: #555;
+}
+[data-room="haven"] .sh-toast {
+  position: sticky;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 24px;
+  background: #111;
+  color: #fff;
+}
+[data-room="haven"] .sh[data-over]::after {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: rgba(255, 255, 255, 0.94);
+  content: "Drop photos to add them";
+  font: 400 52px/1 var(--serif);
+}
+@media (max-width: 1180px) {
+  [data-room="haven"] .sh-top {
+    gap: 16px;
+    font-size: 14px;
+  }
+  [data-room="haven"] .sh-top nav {
+    gap: 12px;
+  }
+  [data-room="haven"] .sh-name {
+    font-size: 25px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-room="haven"] .sh * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+::view-transition-group(closet-piece) {
+  animation-duration: 0.9s;
+  animation-timing-function: cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+::view-transition-group(closet-top) {
+  z-index: 2;
+}
+/* The Desk's pointer light is made for dark rooms; on a white page it reads as a smear. */
+body:has([data-room="haven"] .sh) .ink-glow {
+  display: none;
+}

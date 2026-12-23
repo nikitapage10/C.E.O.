@@ -132,8 +132,8 @@ void main() {
   float lit = max(dot(n, L), 0.0);
   float back = max(dot(n, normalize(vec3(0.9, 0.1, 0.35))), 0.0);
   float rim = pow(1.0 - max(dot(n, V), 0.0), 2.5);
-  vec3 c = col * (0.42 + 0.74 * lit + 0.1 * back);
-  c += uWall * (rim * 0.3 + 0.02);
+  vec3 c = col * (0.62 + 0.46 * lit + 0.06 * back);
+  c += uWall * (rim * 0.16 + 0.01);
   c += vec3(1.0, 0.94, 0.85) * pow(max(dot(reflect(-L, n), V), 0.0), 18.0) * 0.06 * uSheen;
   c *= mix(0.86, 1.06, smoothstep(-0.7, 0.6, vWorld.y));
   if (uSide < 0.0) c *= mix(0.5, 0.88, uFold);

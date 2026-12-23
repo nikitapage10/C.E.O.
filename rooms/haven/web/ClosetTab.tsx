@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -34,13 +35,21 @@ import {
   type Category,
   type ClosetItem,
   type ClosetLoad,
-  type Gap,
   type HomeWeather,
   type ItemPatch,
   type Occasion,
-  type Season,
   type TripWeather,
 } from "./closet.ts";
+import { ClosetShop } from "./ClosetShop.tsx";
+import {
+  Chips,
+  FORMAL,
+  GAP_KIND,
+  Pips,
+  SEASON_NAME,
+  WARMTH,
+  calm,
+} from "./closetParts.tsx";
 import {
   ClosetScene,
   type Hooks,
@@ -64,31 +73,23 @@ import "./closet.css";
  * Passkey only; pictures come through /api/haven-closet with the session's cookie.
  */
 
-type View = "rail" | "today" | "pack" | "gaps";
+export type View = "rail" | "today" | "pack" | "gaps";
+/** From here up there's room for the shop (ClosetShop.tsx); below it, the closet itself. */
+const SHOP_MQ = "(min-width: 900px)";
+const watchWide = (f: () => void) => {
+  const mq = window.matchMedia?.(SHOP_MQ);
+  mq?.addEventListener("change", f);
+  return () => mq?.removeEventListener("change", f);
+};
+const isWide = () => window.matchMedia?.(SHOP_MQ).matches ?? false;
 const VIEWS: Array<[View, string]> = [
   ["rail", "Rail"],
   ["today", "Today"],
   ["pack", "Pack"],
   ["gaps", "Gaps"],
 ];
-const SEASON_NAME: Record<Season, string> = {
-  spring: "Spring",
-  summer: "Summer",
-  fall: "Fall",
-  winter: "Winter",
-};
-const WARMTH = ["", "Very light", "Light", "Mid", "Warm", "Heavy"];
-const FORMAL = ["", "Lounge", "Casual", "Smart", "Dressy", "Formal"];
-const GAP_KIND: Record<Gap["kind"], string> = {
-  need: "Missing",
-  idea: "Worth adding",
-  tidy: "Look again",
-};
 /** The day Today dresses for when the forecast doesn't answer: cool and dry. */
 const FALLBACK_DAY = { high: 55, low: 35, rain: 0 };
-const calm = () =>
-  typeof matchMedia === "function" &&
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
 const plusDays = (day: string, n: number) =>
   dayOf(new Date(Date.parse(`${day}T12:00:00`) + n * 86_400_000));
 
@@ -161,65 +162,6 @@ function Index({
     </div>
   );
 }
-
-function Pips({
-  label,
-  value,
-  words,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  words: string[];
-  onChange: (n: number) => void;
-}) {
-  return (
-    <div className="cl-row">
-      <span>{label}</span>
-      <span className="cl-pips" role="radiogroup" aria-label={label}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            aria-label={words[n]}
-            className={n <= value ? "is-on" : ""}
-            onClick={() => onChange(n)}
-          />
-        ))}
-      </span>
-      <em>{words[value]}</em>
-    </div>
-  );
-}
-
-const Chips = <T extends string>({
-  all,
-  names,
-  on,
-  onPick,
-  label,
-}: {
-  all: readonly T[];
-  names: Record<T, string>;
-  on: (t: T) => boolean;
-  onPick: (t: T) => void;
-  label: string;
-}) => (
-  <div className="cl-chips" role="group" aria-label={label}>
-    {all.map((t) => (
-      <button
-        key={t}
-        type="button"
-        aria-pressed={on(t)}
-        onClick={() => onPick(t)}
-      >
-        {names[t]}
-      </button>
-    ))}
-  </div>
-);
 
 /** One piece's swing tag: what it is, and everything about it that can be put right by a tap. */
 function Tag({
@@ -409,6 +351,7 @@ function Flat({
 export function ClosetTab() {
   const auth = useDeskAuth((s) => s.auth.status);
   const shown = useRoomShown();
+  const wide = useSyncExternalStore(watchWide, isWide, () => false);
   const today = dayOf();
   const [load, setLoad] = useState<ClosetLoad>({ state: "idle" });
   const [samples, setSamples] = useState<ClosetItem[]>(SAMPLES);
@@ -581,10 +524,10 @@ export function ClosetTab() {
     dealRef.current = deal;
   }, [deal]);
   useEffect(() => {
-    if (view !== "today") return;
+    if (auth !== "in" || (view !== "today" && !wide)) return;
     if (weather === "wait") void loadWeather().then(setWeather);
     else dealRef.current(0, false);
-  }, [view, weather, occasion, demo]);
+  }, [view, weather, occasion, demo, wide, auth, load.state]);
   const swap = (id: string) => {
     stopDeal();
     const it = byId.get(id);
@@ -746,7 +689,7 @@ export function ClosetTab() {
     };
   });
   useEffect(() => {
-    if (!ready || !canvas.current) return;
+    if (!ready || wide || !canvas.current) return;
     const h = <K extends keyof Hooks>(k: K) =>
       ((...a: Parameters<Hooks[K]>) =>
         (hooks.current?.[k] as (...x: unknown[]) => void)?.(...a)) as Hooks[K];
@@ -770,7 +713,7 @@ export function ClosetTab() {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [ready]);
+  }, [ready, wide]);
   const mode: Mode =
     view === "today"
       ? "look"
@@ -786,21 +729,21 @@ export function ClosetTab() {
     s.setOrder(rail, front.id);
     // `front` only says where to stay when the rail changes; following it here would re-hang on every flick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pieces, rail, ready]);
-  useEffect(() => scene.current?.setLook(look.ids), [look.ids, ready]);
+  }, [pieces, rail, ready, wide]);
+  useEffect(() => scene.current?.setLook(look.ids), [look.ids, ready, wide]);
   useEffect(
     () => scene.current?.setPack(inCase, packed),
-    [inCase, packed, ready],
+    [inCase, packed, ready, wide],
   );
-  useEffect(() => scene.current?.setMode(mode, open), [mode, open, ready]);
+  useEffect(() => scene.current?.setMode(mode, open), [mode, open, ready, wide]);
   useEffect(
     () =>
       scene.current?.setSky(
         sky?.snow ? "snow" : (sky?.rain ?? 0) >= 50 ? "rain" : "clear",
       ),
-    [sky, ready],
+    [sky, ready, wide],
   );
-  useEffect(() => scene.current?.setShown(shown), [shown, ready]);
+  useEffect(() => scene.current?.setShown(shown), [shown, ready, wide]);
 
   // The stage keeps clear of whatever covers it: the words, the tag, a view's own controls.
   useEffect(() => {
@@ -829,7 +772,7 @@ export function ClosetTab() {
     ro.observe(el);
     el.querySelectorAll("[data-inset]").forEach((n) => ro.observe(n));
     return () => ro.disconnect();
-  }, [view, open, ready, gl]);
+  }, [view, open, ready, gl, wide]);
   // Escape puts a piece back before it closes the closet.
   useEffect(() => {
     if (!open) return;
@@ -874,6 +817,30 @@ export function ClosetTab() {
   const railColors = rail.map((id) =>
     swatch(byId.get(id)?.colors[0] ?? (view === "gaps" ? "white" : "grey")),
   );
+
+  const clean = async (item: ClosetItem) => {
+    const got = await recleanItem(item.id);
+    if (got.ok && got.item) put(got.item);
+    return got.ok;
+  };
+  const remove = async (item: ClosetItem) => {
+    const got = await removeItem(item.id);
+    if (got.ok) {
+      setOpen(null);
+      await reread();
+    }
+    return got.ok;
+  };
+  if (wide)
+    return (
+      <ClosetShop
+        {...{ view, go, items, today, demo, gaps, openItem, setOpen, srcOf, adding, addFiles, note, setNote, patch, wear, clean, remove }}
+        {...{ weather, sky, occasion, look, wearing, swap, trip, setTrip, forecast, checkTrip, list, inCase, packed, tick, days }}
+        onOccasion={(o) => (setSkip([]), setOccasion(o))}
+        onAnother={() => deal(look.n + 1, false)}
+        more={outfits.length > 1}
+      />
+    );
 
   return (
     <div
@@ -972,19 +939,8 @@ export function ClosetTab() {
           sample={isSample(openItem.id)}
           onPatch={(p) => patch(openItem, p)}
           onWore={() => void wear([openItem.id], openItem.worn.includes(today))}
-          onClean={async () => {
-            const got = await recleanItem(openItem.id);
-            if (got.ok && got.item) put(got.item);
-            return got.ok;
-          }}
-          onRemove={async () => {
-            const got = await removeItem(openItem.id);
-            if (got.ok) {
-              setOpen(null);
-              await reread();
-            }
-            return got.ok;
-          }}
+          onClean={() => clean(openItem)}
+          onRemove={() => remove(openItem)}
           onClose={() => setOpen(null)}
         />
       ) : view === "rail" ? (

@@ -500,3 +500,19 @@ export function gapsOf(all: ClosetItem[], today: string): Gap[] {
 export function closetCounts(c: Closet): { pieces: number; cleaning: number } {
   return { pieces: c.items.length, cleaning: c.items.filter((i) => i.status === "cleaning").length };
 }
+
+/** What sits well with one piece: other kinds, close in dressiness and warmth, colours that agree. Best first. */
+export function goesWith(item: ClosetItem, all: ClosetItem[], n = 4): ClosetItem[] {
+  const kinds = new Map<Category, number>();
+  return all
+    .filter((o) => o.id !== item.id && o.category !== item.category && !(item.category === "dress" && (o.category === "top" || o.category === "bottom")) && !(o.category === "dress" && (item.category === "top" || item.category === "bottom")))
+    .map((o) => ({ o, s: Math.abs(o.formality - item.formality) + Math.abs(o.warmth - item.warmth) * 0.5 + clash([item, o]) * 1.5 }))
+    .sort((a, b) => a.s - b.s)
+    .filter(({ o }) => {
+      const k = kinds.get(o.category) ?? 0;
+      kinds.set(o.category, k + 1);
+      return k < Math.ceil(n / 3);
+    })
+    .slice(0, n)
+    .map(({ o }) => o);
+}

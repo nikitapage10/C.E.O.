@@ -36,7 +36,7 @@ const ROWS = [
 ];
 
 const idOf = (key: string) => `sample${key.replace(/[^a-z]/g, "")}`.slice(0, 24);
-const FILE = new Map(ROWS.map((r) => [idOf(r.key), `/closet/${r.key}.webp`]));
+const FILE = new Map(ROWS.map((r) => [idOf(r.key), `/closet/${r.key}.webp?v=2`]));
 
 export const isSample = (id: string) => FILE.has(id);
 export const sampleUrl = (id: string) => FILE.get(id);
@@ -45,15 +45,15 @@ export const SAMPLES: ClosetItem[] = ROWS.map(({ key, ...r }) => ({ ...r, id: id
 
 /** The picture a missing thing's thread drawing takes its outline from. */
 export const SHAPES: Record<NonNullable<Gap["shape"]>, { src: string; category: Category }> = {
-  tee: { src: "/closet/tee-white.webp", category: "top" },
-  shirt: { src: "/closet/oxford-blue.webp", category: "top" },
-  pants: { src: "/closet/chinos-tan.webp", category: "bottom" },
-  jacket: { src: "/closet/denim-jacket.webp", category: "outer" },
-  coat: { src: "/closet/overcoat-camel.webp", category: "outer" },
-  hood: { src: "/closet/puffer-black.webp", category: "outer" },
-  shorts: { src: "/closet/shorts-olive.webp", category: "bottom" },
-  boots: { src: "/closet/boots-brown.webp", category: "shoes" },
-  loafers: { src: "/closet/loafers-black.webp", category: "shoes" },
+  tee: { src: "/closet/tee-white.webp?v=2", category: "top" },
+  shirt: { src: "/closet/oxford-blue.webp?v=2", category: "top" },
+  pants: { src: "/closet/chinos-tan.webp?v=2", category: "bottom" },
+  jacket: { src: "/closet/denim-jacket.webp?v=2", category: "outer" },
+  coat: { src: "/closet/overcoat-camel.webp?v=2", category: "outer" },
+  hood: { src: "/closet/puffer-black.webp?v=2", category: "outer" },
+  shorts: { src: "/closet/shorts-olive.webp?v=2", category: "bottom" },
+  boots: { src: "/closet/boots-brown.webp?v=2", category: "shoes" },
+  loafers: { src: "/closet/loafers-black.webp?v=2", category: "shoes" },
 };
 
 /** The wall behind each piece: a painted colour picked to set its own off, dark behind pale cloth and pale behind dark. */

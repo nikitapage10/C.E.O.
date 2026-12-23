@@ -57,8 +57,8 @@ export function rigSpot(plan: HavenPlan, walls: readonly Seg[]): RigSpot | null 
 /**
  * The plan with the island as it really is (islandSize.ts): its real size about its own middle along, its middle the
  * measured way from the projector's wall, and four bar stools (Nikita, 2026-12-23) evenly along the side the plan's stand
- * on. The bin at its end keeps its place beside it. With no such wall, or where that would close the cabinets' walkway,
- * its middle stays where the plan has it. An island drawn with no stools gets none.
+ * on. The bin at its end keeps its place beside it. Where that would close the cabinets' walkway, it keeps
+ * its edge on their side and grows toward the wall; with no such wall its middle stays. An island drawn with no stools gets none.
  */
 export function realIsland(plan: HavenPlan, wallsOf: (p: HavenPlan) => Seg[]): HavenPlan {
   const was = plan.items.find((i) => i.k === "island" && !i.round);
@@ -71,7 +71,9 @@ export function realIsland(plan: HavenPlan, wallsOf: (p: HavenPlan) => Seg[]): H
   const there = rig && at((flat ? rig.y : rig.x) + (flat ? rig.out[1] : rig.out[0]) * WALL_TO_MIDDLE_IN * INCH);
   const walk = 30 * INCH;
   const shut = there && plan.items.some((i) => RUN.has(i.k) && ((r) => r.x < there.x + w && r.x + r.w > there.x && r.y < there.y + h + walk && r.y + r.h > there.y - walk)(turn(i)));
-  const isl = there && !shut ? there : at(old.y + old.h / 2);
+  // The cabinets' side is where the rig's wall isn't: keep that edge, and grow toward the wall.
+  const away = rig ? (flat ? rig.out[1] : rig.out[0]) : 0;
+  const isl = there && !shut ? there : at(away ? (away < 0 ? old.y + h / 2 : old.y + old.h - h / 2) : old.y + old.h / 2);
   const mine = (i: PlanItem) => (i.k === "stool" || i.k === "bin") && near(i, was);
   const one = plan.items.find((i) => i.k === "stool" && mine(i)), bin = plan.items.find((i) => i.k === "bin" && mine(i));
   const extra: PlanItem[] = [];

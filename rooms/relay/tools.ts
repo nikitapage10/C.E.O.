@@ -7,6 +7,15 @@ import type { RoomTool } from "@ceo/engine/tools";
  */
 export const TOOLS: readonly RoomTool[] = [
   {
+    name: "mail_read",
+    room: "relay",
+    title: "Read the mail",
+    description:
+      "Read the mail Relay has sorted this week, when he asks what's in his email, whether something came, or what needs him: who it's from, the subject, Relay's one-line summary and suggested step, newest first. Read only: nothing is sent, marked or deleted. Mail about money or a legal matter and anything on his skip list is never here, so say you don't see those rather than guess. \"needs\" is only what waits on him; \"all\" adds what is just for his information.",
+    input: { type: "object", properties: { which: { type: "string", enum: ["needs", "all"] } }, required: ["which"], additionalProperties: false },
+    effect: "read",
+  },
+  {
     name: "relay_counts",
     room: "relay",
     title: "Read Relay's counts",

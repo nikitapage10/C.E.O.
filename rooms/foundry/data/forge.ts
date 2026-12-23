@@ -1,10 +1,9 @@
-import { CREW, crewOf, MAX_AT_ONCE, runningNow, rustyHands, type ChecksState, type Change, type Crate, type CrewId, type OpenPr } from "../../../apps/world/src/foundry.ts";
+import { CREW, crewOf, MAX_AT_ONCE, runningNow, rustyHands, type Crate, type CrewId, type OpenPr } from "../../../apps/world/src/foundry.ts";
 
 /**
- * The Foundry's pipeline as the page draws it (#432): ideas → the queue → the forge (the jobs in flight, one lane each,
- * at most four, the crew's cap) → checks → shipped. No canvas and no DOM here, so it is unit tested (forge.test.ts).
- * Every stage comes from GitHub: the issue's labels (working, ready, stuck, paused), the crew's cap (runningNow) and,
- * for the stretch between building and shipped, the job's open pull request and its checks (api/foundry-feed.ts).
+ * The jobs in flight and where each stands (#432), from GitHub: the issue's labels (working, ready, stuck, paused), the
+ * crew's cap (runningNow) and, between building and shipped, the job's open pull request and its checks
+ * (api/foundry-feed.ts). The factory hall puts them at its stations (hall.ts). No DOM here, so it is unit tested.
  */
 
 /** A build in flight: anything that isn't an idea waiting for a pick, or an idea that's being built. */
@@ -33,23 +32,6 @@ export type Stage =
   | "ready"
   /** Stuck after every rung, or blocked on Nikita's call. */
   | "stuck";
-
-/** How far along its lane (0 the forge's mouth, 1 shipped) each stage reaches. The gate (checks) stands at GATE_U. */
-export const GATE_U = 0.7;
-export const STAGE_U: Record<Stage, number> = { waiting: 0.12, paused: 0.34, building: 0.5, stuck: 0.5, pr: 0.62, checks: GATE_U, red: GATE_U, green: 0.86, ready: 0.86 };
-
-/** The stage in a few plain words (the lane's label says it beside the line). */
-export const STAGE_WORDS: Record<Stage, string> = {
-  waiting: "waiting its turn",
-  paused: "paused for a fix",
-  building: "building",
-  pr: "pull request open",
-  checks: "checks running",
-  red: "checks red",
-  green: "checks green, merging",
-  ready: "waiting for your OK",
-  stuck: "stuck, needs a look",
-};
 
 export interface Lane {
   crate: Crate;
@@ -105,73 +87,3 @@ export function forgeLanes(crates: Crate[], prs: readonly OpenPr[] = []): { lane
 }
 
 const rankKey = (l: Lane) => (l.crate.state === "working" ? l.flight : l.crate.state);
-
-/** The queue: approved work nobody holds yet, oldest first (ideas waiting for a pick are on the bench, not here). */
-export function queueOf(crates: Crate[]): Crate[] {
-  return crates.filter((c) => c.kind !== "idea" && c.state === "queued").sort((a, b) => a.number - b.number);
-}
-
-/* ── Events: what changed between two reads ── */
-
-export interface Snapshot {
-  /** Each lane's job and its stage. */
-  stages: Map<number, Stage>;
-  /** The queue's issue numbers. */
-  queue: Set<number>;
-  /** The ideas on the bench. */
-  ideas: Set<number>;
-  /** The changelog's keys. */
-  ships: Set<string>;
-  main: ChecksState;
-}
-
-export type ForgeEvent =
-  | { kind: "idea"; issue: number }
-  | { kind: "queued"; issue: number }
-  | { kind: "picked"; issue: number }
-  | { kind: "pr"; issue: number }
-  | { kind: "green"; issue: number }
-  | { kind: "red"; issue: number }
-  | { kind: "shipped"; change: Change }
-  | { kind: "main"; state: ChecksState };
-
-export function snapshot(lanes: readonly Lane[], queue: readonly Crate[], ideas: readonly Crate[], changelog: readonly Change[], main: ChecksState): Snapshot {
-  return {
-    stages: new Map(lanes.map((l) => [l.crate.number, l.stage])),
-    queue: new Set(queue.map((c) => c.number)),
-    ideas: new Set(ideas.filter((c) => c.number > 0).map((c) => c.number)),
-    ships: new Set(changelog.map((c) => c.key)),
-    main,
-  };
-}
-
-const PAST_PR: ReadonlySet<Stage> = new Set(["pr", "checks", "red", "green", "ready"]);
-
-/**
- * The real events between two reads, in the order they'd happen: a new idea, new work queued, a job picked up, its
- * pull request opened, its checks turning green or red, a change shipped, main's checks finishing. A first read has
- * no events (nothing *happened*, the page just opened).
- */
-export function forgeEvents(was: Snapshot | null, now: Snapshot, changelog: readonly Change[]): ForgeEvent[] {
-  if (!was) return [];
-  const out: ForgeEvent[] = [];
-  for (const n of now.ideas) if (!was.ideas.has(n)) out.push({ kind: "idea", issue: n });
-  for (const n of now.queue) if (!was.queue.has(n)) out.push({ kind: "queued", issue: n });
-  for (const [n, s] of now.stages) {
-    const before = was.stages.get(n);
-    const held = (x: Stage | undefined) => x === undefined || x === "waiting" || x === "paused";
-    if (held(before) && !held(s)) out.push({ kind: "picked", issue: n });
-    if (before === s) continue;
-    if (PAST_PR.has(s) && before && !PAST_PR.has(before)) out.push({ kind: "pr", issue: n });
-    if (s === "green" && before !== "green") out.push({ kind: "green", issue: n });
-    if (s === "red" && before !== "red") out.push({ kind: "red", issue: n });
-  }
-  for (const c of changelog) if (!was.ships.has(c.key)) out.push({ kind: "shipped", change: c });
-  if (was.main !== now.main && (now.main === "pass" || now.main === "fail")) out.push({ kind: "main", state: now.main });
-  return out;
-}
-
-/** The neutral words that rise off the line for a ship (no titles: the public view sees them too). */
-export function shipWords(c: Change): string {
-  return c.issue ? `shipped #${c.issue.number}` : c.landed ? `merged ${c.landed.label}` : "shipped";
-}

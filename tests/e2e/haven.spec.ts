@@ -94,10 +94,14 @@ async function toMachine(sheet: Locator, name: string): Promise<Locator> {
 
 /** To a room by the room bar: on a phone, half of them are under More. */
 async function toRoom(page: Page, name: string) {
-  const bar = page.getByRole("navigation", { name: "Haven rooms" }), room = bar.getByRole("button", { name });
-  await expect(bar).toBeVisible();
-  if ((await room.count()) === 0) await bar.getByRole("button", { name: "More rooms" }).click();
-  await room.click();
+  const desk = page.locator(".ph-bar"), bar = page.getByRole("navigation", { name: "Haven rooms" });
+  await expect(desk.or(bar).first()).toBeVisible();
+  // A phone has the Desk's bar alone: its Haven button opens the rooms.
+  if (await desk.count()) {
+    await desk.getByRole("link", { name: "Haven" }).click();
+    return page.getByRole("menu", { name: "Tabs" }).getByRole("menuitem", { name }).click();
+  }
+  await bar.getByRole("button", { name }).click();
 }
 const shoot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/haven-616-${name}.png` });
@@ -349,26 +353,22 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
     await expect(page.locator("canvas.hv-gl")).toHaveCount(0);
     const boxes = () => bar.getByRole("button").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
     const at = await boxes();
-    expect(at).toHaveLength(label === "phone" ? 5 : 9);
-    // Along the bottom, never a second menu under the Desk's own (Nikita, 2026-12-23), and clear of Skippy's corner.
-    const inner = (await page.locator(".hv-roomsIn").boundingBox())!;
-    expect(inner.y).toBeGreaterThan(viewport.height * 0.8);
-    const dock = await page.locator(".vdock__row > *").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] as const; }));
-    for (const [l, t, r, b] of dock) expect(l >= inner.x + inner.width || r <= inner.x || t >= inner.y + inner.height || b <= inner.y).toBe(true);
-    if (label === "phone") for (const [, , w, h] of at) expect(Math.min(w!, h!)).toBeGreaterThanOrEqual(44);
+    // A phone has one bar, the Desk's (Nikita, 2026-12-23), whose Haven button opens the rooms.
+    expect(at).toHaveLength(label === "phone" ? 0 : 9);
+    if (label === "desktop") {
+      // Along the bottom, never a second menu under the Desk's own, and clear of Skippy's corner.
+      const inner = (await page.locator(".hv-roomsIn").boundingBox())!;
+      expect(inner.y).toBeGreaterThan(viewport.height * 0.8);
+      const dock = await page.locator(".vdock__row > *").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] as const; }));
+      for (const [l, t, r, b] of dock) expect(l >= inner.x + inner.width || r <= inner.x || t >= inner.y + inner.height || b <= inner.y).toBe(true);
+    }
     for (const name of ["Kitchen", "Pets", "Gym", "Closet", "Plants", "Packages", "Island", "House"]) {
       await toRoom(page, name);
-      // A room under More lights More itself, and is lit in there.
-      const inMore = (await bar.getByRole("button", { name }).count()) === 0;
-      if (inMore) {
-        await expect(bar.getByRole("button", { name: "More rooms" })).toHaveClass(/is-at/);
-        expect(await boxes()).toEqual(at);
-        await bar.getByRole("button", { name: "More rooms" }).click();
+      if (label === "phone") {
+        await expect(page).toHaveURL(name === "House" ? /\/haven$/ : new RegExp(`/haven/${name.toLowerCase()}$`));
+        continue;
       }
       await expect(bar.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
-      // Escape puts More away and leaves the room open.
-      if (inMore) await page.keyboard.press("Escape");
-      await expect(page.locator(".hv-roomsMore")).toHaveCount(0);
       expect(await boxes()).toEqual(at);
     }
     await expect(page).toHaveURL(/\/haven$/);

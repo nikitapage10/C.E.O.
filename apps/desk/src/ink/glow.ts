@@ -10,7 +10,6 @@ export const PANELS = [
   ".xc-sheet", // Exchange: the open view
   ".wt-sheet", // Archive: the open sheet
   ".gd-sheet", // Green: the open view
-  ".fo-bn-row", // Foundry: what is being built now
   ".fl-panel", // any page on the flow kit
   ".hm .pg:not([data-edit]) .c:not(.hm-hero)", // Home: its panels
   ".hm .hm-rail", // and its rail

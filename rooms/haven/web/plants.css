@@ -115,6 +115,10 @@
   font-size: 13px;
   line-height: 1.25;
   text-shadow: 0 0 4px #07080b, 0 0 10px #07080b, 0 1px 2px #07080b;
+  /* His walls are white, so each name brings its own dark. */
+  padding: 2px 8px 3px;
+  border-radius: 8px;
+  background: rgb(9 10 14 / 0.62);
 }
 [data-room="haven"] .pl-tags b {
   display: block;
@@ -142,6 +146,9 @@
 [data-room="haven"] .pl-head h2 {
   font-size: clamp(42px, 4.6vw, 68px);
   line-height: 0.95;
+}
+[data-room="haven"] .pl-head {
+  text-shadow: 0 0 6px #07080b, 0 0 16px #07080b, 0 1px 2px #07080b;
 }
 [data-room="haven"] .pl-head p {
   margin-top: 10px;

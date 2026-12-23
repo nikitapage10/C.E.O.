@@ -85,60 +85,10 @@
     padding-left: max(18px, env(safe-area-inset-left));
   }
 }
+/* A phone has no such bar: the Desk's own opens the views (roomViews.ts). */
 @media (max-width: 760px) {
   .desk {
-    --rv-bar: 76px;
-  }
-  .desk .rv-bar {
-    bottom: calc(var(--ph-bot, 0px) + 9px);
-    justify-content: center;
-    padding: 0 8px;
-  }
-  /* What scrolls under it is gone before the tabs, not seen in the gap. */
-  .desk .rv-bar::before {
-    content: "";
-    position: absolute;
-    inset: 18px 0 -9px;
-    z-index: -1;
-    background: linear-gradient(0deg, #08080b 40%, transparent);
-  }
-  .desk[data-phone]:has(.desk__main:not([hidden]) .rv-bar) .vdock {
-    bottom: calc(var(--ph-bot) + 76px);
-  }
-  .desk .rv-bar-in {
-    width: 100%;
-    max-width: 460px;
-    gap: 0;
-    padding: 3px;
-    border-radius: 16px;
-    background: rgba(12, 12, 15, 0.97);
-  }
-  .desk .rv-bar a {
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    height: 50px;
-    padding: 0;
-    border-radius: 12px;
-    font-size: 11px;
-    line-height: 1.2;
-  }
-  .desk .rv-bar svg {
-    width: 22px;
-    height: 22px;
-  }
-  .desk .rv-bar b {
-    position: absolute;
-    top: 3px;
-    left: calc(50% + 7px);
-    min-width: 15px;
-    height: 15px;
-    padding: 0 4px;
-    background: #f3dcae;
-    color: #1a140c;
-    font-size: 9.5px;
-    line-height: 15px;
+    --rv-bar: 0px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -40,6 +40,12 @@ async function stub(page: Page, signedIn = true) {
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: signedIn ? { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + DAY / 3, device: "Test device", devices: [] } : { ready: true, signedIn: false } }));
+  await page.route(/\/api\/skippy$/, (r) => {
+    if (r.request().method() !== "POST") return r.fulfill({ json: {} });
+    posts.push({ action: "skippy", ...(r.request().postDataJSON() as object) });
+    ideas = ideas.map((i) => (i.id === "i3" ? { ...i, cost: "A Saturday" } : i));
+    return r.fulfill({ json: { reply: "The weakest part is who pays.", actions: [] } });
+  });
   await page.route(/\/api\/invoices(\?.*)?$/, (r) =>
     r.fulfill({ json: new URL(r.request().url()).search ? { ok: true, status: STATUS } : { ok: true, status: STATUS, env: "sandbox", items: [inv(1, "draft", "Acme Bakery", "450.00"), inv(2, "unpaid", "Blue Door", "1200.00"), inv(3, "overdue", "Corner Books", "300.00"), inv(4, "paid", "Dune Cafe", "80.00")] } }),
   );
@@ -63,7 +69,7 @@ async function stub(page: Page, signedIn = true) {
       },
     }),
   );
-  await page.route(/\/api\/boiler-usage/, (r) => r.fulfill({ json: { now, span: "month", month: { usd: 31.4 }, caps: [["skippy", "Skippy's month", 18.2, 60], ["world", "World, Green and shaping", 4, 10], ["images", "Images", 9.2, 40], ["jobs", "Job fit checks", 0.2, 5]].map(([id, label, usd, cap]) => ({ id, label, usd, cap, features: [] })), flags: [], eleven: { plan: { used: 44_000, limit: 100_000 } }, claudeWeek: { left: 6 } } }));
+  await page.route(/\/api\/boiler-usage/, (r) => r.fulfill({ json: { now, span: "month", month: { usd: 31.4, projected: 46 }, byDay: [2, 1, 4, 3, 6, 2, 5, 8.4].map((usd, i) => ({ day: `2026-12-0${i + 1}`, usd: { anthropic: usd, google: 0, openai: 0 }, calls: 1 })), caps: [["skippy", "Skippy's month", 18.2, 60], ["world", "World, Green and shaping", 4, 10], ["images", "Images", 9.2, 40], ["jobs", "Job fit checks", 0.2, 5]].map(([id, label, usd, cap]) => ({ id, label, usd, cap, features: [] })), flags: [], eleven: { plan: { used: 44_000, limit: 100_000 } }, claudeWeek: { left: 6 } } }));
   return posts;
 }
 const errorsOf = (page: Page) => {
@@ -78,7 +84,13 @@ const shot = async (page: Page, name: string, ms = 7_000) => {
   await page.screenshot({ path: `${SHOTS}/spire-${name}.png` });
 };
 const panel = (page: Page) => page.locator(".sp-panel");
-const ride = (page: Page, name: string) => page.locator(".sp-views").getByRole("button", { name, exact: true }).click();
+const ride = async (page: Page, name: string) => {
+  const desk = page.locator(".ph-bar");
+  if (!(await desk.count())) return page.locator(".sp-views").getByRole("button", { name, exact: true }).click();
+  // On a phone the Desk's own bar is the lift.
+  await desk.getByRole("button", { name: "Spire" }).click();
+  await page.getByRole("menu", { name: "Tabs" }).getByRole("menuitem", { name, exact: true }).click();
+};
 /** Anything to tap that is under 44 px either way. */
 const small = (page: Page) =>
   page.locator(".sp-hall :is(.sp-panel, .sp-views) :is(button, input, select, summary, a):visible").evaluateAll((all) => all.map((e) => ({ r: e.getBoundingClientRect(), t: `${e.className} ${e.textContent}` })).filter(({ r }) => Math.min(r.width, r.height) < 43.5).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
@@ -92,7 +104,7 @@ test("the lift rides the four floors, each with its own real numbers (#1374)", a
   await expect(heading(page)).toHaveText("2 floors need you", { timeout: 25_000 });
   await expect(panel(page)).toContainText("1 past due, 2 open (test money)");
   await shot(page, "tower");
-  for (const [name, text, also] of [["Ideas", "4 ideas standing", "1 set aside"], ["The show", "1,850 followers", "Made-up post number 1"], ["Invoices", "1 past due, 2 open", "Acme Bakery"], ["Costs", "$31 on AI this month", "$18 of $60"]] as const) {
+  for (const [name, text, also] of [["Ideas", "4 ideas standing", "1 set aside"], ["The show", "1,850 followers", "9 times your usual post"], ["Invoices", "1 past due, 2 open", "$1,500.00"], ["Costs", "$31 on AI this month", "the month ends near $46"]] as const) {
     await ride(page, name);
     await expect(heading(page)).toHaveText(text);
     await expect(panel(page)).toContainText(also);
@@ -124,6 +136,11 @@ test("an idea is added, worked out, moved along and taken down", async ({ page }
   await panel(page).getByRole("button", { name: "Yes, remove it" }).click();
   await expect(heading(page)).toHaveText("4 ideas standing");
   expect(posts.map((p) => p.action)).toEqual(["add", "edit", "edit", "remove"]);
+  // Skippy works one through, and what he wrote down shows in the form.
+  await panel(page).getByRole("button", { name: "Weekend workshop" }).click();
+  await panel(page).getByRole("button", { name: "Work it through with Skippy" }).click();
+  await expect(panel(page).getByLabel("What does it cost to find out?")).toHaveValue("A Saturday");
+  expect(String(posts.at(-1)!.message)).toContain("Weekend workshop");
   expect(posts[1]).toMatchObject({ id: "i9", idea: { title: "Postcards", cost: "Twenty dollars" } });
   expect(errors).toEqual([]);
 });

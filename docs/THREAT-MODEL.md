@@ -170,7 +170,9 @@ timer reads the providers' own daily cost and usage reports (`api/_usage/admin.t
 OpenAI admin keys (`anthropic-admin-key`, `openai-admin-key`). Neither provider offers a read-only admin key, so these
 keys could manage the organizations. They are set from Cloud Shell, never settable from the site (`NEVER_SETTABLE`), sent
 only in a header to each provider's own API host, and used only for GETs of the two report paths each. The report is
-read only in a passkey session (`/api/boiler-usage`, TB1).
+read only in a passkey session (`/api/boiler-usage`, TB1). So is what the project's threads say they are doing, which
+they send with the same feed key for the Foundry's hall (`/api/foundry-line`, #1372): the key can add or change a line,
+never read one.
 
 Since #1025 the resume does leave Azure: the Job search's AI fit check (`api/_annex/fit.ts`) sends Claude Sonnet
 (`claude-sonnet-5-5`, the Anthropic API) the resume and each shown job's title, company, place, highlights and

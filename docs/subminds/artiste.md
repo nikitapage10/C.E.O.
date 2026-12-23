@@ -26,14 +26,15 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **The room is his real office, never an invented workshop** (Nikita, 2026-12-23): the wood-topped, black-framed printer
   bench under the windows, the P2S on its right with the closet wall beside it, Smaug and Lady ZZ on its left, spools on
   the rails under the top, the computer and speakers to the left. The to-print list is on the computer's screens, the
-  finished prints are pictures on the closet wall, and the check plate comes out only while a model is checked. The set is
+  finished prints are black-framed pictures on the closet wall (his walls are white), and the check plate comes out only while a model is checked. The set is
   `@ceo/engine/web/home/office.ts`, shared with the plants page. No plan, address or photo of the home in the repo.
 
 ## Where things live
 
 - Page: `rooms/workshop/web`. `benchScene.ts` is the office scene, `printerModel.ts` the P2S and AMS 2 (built in code, one unit
   to 100 mm), `check.ts` and `readModel.ts` the model check (all in the browser, the file never leaves it), `panels.tsx`
-  and `CheckPanel.tsx` the words.
+  and `CheckPanel.tsx` the words. `make.ts` builds simple things to his sizes (tray, pot, saucer, hook, clip, stand): each
+  must be one closed solid that prints as it stands without supports, which `make.test.ts` checks.
 - Server: `api/_workshop`. `bambu.ts` signs in and reads the account, `line.ts` asks the printer for its layers, heat and
   spools, `workshop.ts` keeps it all sealed and answers `/api/workshop`. The five-minute timer pings when a print is
   done, paused or stopped. Both Bambu Lab interfaces are unofficial and may change.

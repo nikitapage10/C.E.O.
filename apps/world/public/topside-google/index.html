@@ -17,7 +17,9 @@
         position: fixed;
         inset: 0 0 34px;
         pointer-events: none;
-        background: #4d5877;
+        background: #868db4;
+        -webkit-mask: linear-gradient(#000 calc(100% - 40px), transparent);
+        mask: linear-gradient(#000 calc(100% - 40px), transparent);
         mix-blend-mode: multiply;
         opacity: 0;
         transition: opacity 0.5s;
@@ -39,9 +41,9 @@
         z-index: 3;
         font-size: 14px;
         color: #fff;
-        text-shadow:
-          0 0 6px #000,
-          0 0 2px #000;
+        background: rgba(9, 11, 18, 0.8);
+        padding: 3px 9px;
+        border-radius: 4px;
       }
       .pin {
         pointer-events: auto;
@@ -71,11 +73,7 @@
           border-radius: 0;
         }
         #credit {
-          right: auto;
-          left: 12px;
-          top: 66px;
-          bottom: auto;
-          font-size: 13px;
+          display: none;
         }
       }
     </style>

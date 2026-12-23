@@ -256,7 +256,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   for (const x of [-W / 2 + 0.05, W / 2 - 0.05]) add(cab, new THREE.BoxGeometry(0.02, H - 0.12, 0.002), tie, x, H / 2 + 0.05, D / 2 + 0.024, false);
 
   /* ── lights ── */
-  const grow = new THREE.SpotLight(0xf4f2ff, 13, 4.5, 0.74, 0.95, 1.7);
+  const grow = new THREE.SpotLight(0xf4f2ff, 10.5, 4.5, 0.74, 0.95, 1.7);
   grow.position.set(0, H + 0.42, 0.2); grow.target.position.set(0, 0.4, -0.03);
   grow.castShadow = true; grow.shadow.mapSize.set(2048, 2048); grow.shadow.bias = -0.0006; grow.shadow.normalBias = 0.012; grow.shadow.radius = 4;
   grow.shadow.camera.near = 0.5;
@@ -271,8 +271,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   lampW.castShadow = true; lampW.shadow.mapSize.set(1024, 1024); lampW.shadow.bias = -0.0008; lampW.shadow.normalBias = 0.012; scene.add(lampW, lampW.target);
   const glowTex = picture(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.32)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
   const glow = (x: number, y: number, z: number, w: number, h: number, c: number, o: number) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, opacity: o, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.set(x, y, z); s.scale.set(w, h, 1); s.renderOrder = 7; scene.add(s); return s; };
-  glow(0, H - 0.13, 0.02, 1.5, 0.42, 0xdfe2ff, 0.34);
-  glow(W / 2 - 0.035, 1.12, -D / 2 + 0.05, 0.22, 1.5, 0xdfe6ff, 0.4);
+  glow(0, H - 0.13, 0.02, 1.5, 0.42, 0xdfe2ff, 0.16);
+  glow(W / 2 - 0.035, 1.12, -D / 2 + 0.05, 0.22, 1.5, 0xdfe6ff, 0.2);
 
   /* ── the plants ── */
   const P = {} as Record<PlantId, Plant>;

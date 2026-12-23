@@ -30,6 +30,7 @@ const parcel = (id: string, kiosk: string, spot: object, code: string, hours: nu
 const light = (id: string, vendor: string, name: string, on: boolean, rgb: string | null = null) => ({ id, vendor, name, type: "t", on, online: true, rgb });
 
 async function stub(page: Page, signedIn = true) {
+  await stubHome(page, { signedIn }); // the page the row stands on; the routes below win over its own
   const posts: { to: string; body: Record<string, unknown> }[] = [];
   const now = Date.now();
   let shelf = [parcel("000000000001", "B", { kind: "box", box: "32", size: "M" }, "50607080", 45), parcel("000000000002", "A", { kind: "room" }, "10203040", 9)];
@@ -76,11 +77,10 @@ const shot = async (page: Page, name: string) => {
   await page.waitForTimeout(1_300);
   await page.screenshot({ path: `${SHOTS}/quick-${name}.png` });
 };
-/** Opens the menu's quick row, from a page with no scene of its own. */
+/** Home's quick row. */
 async function openRow(page: Page) {
-  await page.goto(`${BASE}/annex`);
-  await page.locator(".ph-title").tap();
-  const row = page.getByRole("dialog").getByRole("group", { name: "Quick views" });
+  await page.goto(`${BASE}/`);
+  const row = page.locator(".hm").getByRole("group", { name: "Quick views" });
   await expect(row).toBeVisible();
   return row;
 }
@@ -114,21 +114,19 @@ test("packages: the count on the tile, the parcel with no 3D, the pass, Got it, 
   expect(scenes).toEqual([]);
   await page.goBack();
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(`${BASE}/annex`);
+  await expect(page).toHaveURL(`${BASE}/`);
 });
 
-test("from Home, the menu leads with the quick row, and Groceries goes to his lists", async ({ page }) => {
-  await stubHome(page);
+test("Home leads with the quick row, its lights panel gone, and Groceries goes to his lists", async ({ page }) => {
   await stub(page);
-  await page.goto(`${BASE}/`);
-  await page.locator(".ph-title").tap();
-  const row = page.getByRole("dialog").getByRole("group", { name: "Quick views" });
+  const row = await openRow(page);
   await expect(row.locator(".qk-tile")).toHaveCount(4);
   await expect(row.getByRole("link", { name: /Groceries/ })).toContainText("5 to get");
   await expect(row.getByRole("button", { name: /Packages/ })).toContainText("2 waiting");
   // In sight without a scroll.
   const at = (await row.boundingBox())!;
-  expect(at.y + at.height).toBeLessThan(760);
+  expect(at.y + at.height).toBeLessThan(650);
+  await expect(page.locator('.hm .pn[data-k="home"]')).toHaveCount(0);
   await shot(page, "home");
   expect(await wide(page)).toBe(true);
   await row.getByRole("link", { name: /Groceries/ }).tap();
@@ -195,7 +193,7 @@ test("Cuts opens the phone's Studio: the video, one comment box, and nothing els
   expect(scenes).toEqual([]);
 });
 
-test("every tap target is at least 44px, and signed out it asks for the passkey and shows no counts", async ({ page }) => {
+test("every tap target is at least 44px, and signed out Home shows no counts", async ({ page }) => {
   await stub(page);
   for (const [tile, name] of [["Packages", "Packages"], ["Lights", "Lights"]] as const) {
     await (await openRow(page)).getByRole("button", { name: new RegExp(tile) }).tap();
@@ -208,8 +206,8 @@ test("every tap target is at least 44px, and signed out it asks for the passkey 
   }
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await stub(page, false);
-  const row = await openRow(page);
-  await expect(row.locator("small")).toHaveCount(0);
-  await row.getByRole("button", { name: /Lights/ }).tap();
-  await expect(page.getByRole("dialog", { name: "Lights" })).toContainText("This opens with your passkey.");
+  await page.goto(`${BASE}/`);
+  await expect(page.locator(".hm")).toBeVisible();
+  await page.waitForTimeout(1_500);
+  await expect(page.locator(".qk-row small")).toHaveCount(0);
 });

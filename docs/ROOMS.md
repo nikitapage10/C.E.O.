@@ -34,7 +34,8 @@ means `apps/desk/src/<file>`.
 | `@ceo/engine/web/*` | The sign-in shell: `signin.ts`, `SignIn.tsx`, `SitePassword.tsx`, the Hide veil (`hide.ts`, `Private.tsx`) and the device pings (`pings.ts`, `PingSwitch.tsx`) | the same names in `desk/` |
 | `@ceo/engine/web/RoomParts.tsx`, `web/roomParts.css` | The pieces room pages share (step 5): `Waits` (what a room waits on), `KeeperLine` (the keeper's portrait, line and name, handed in by the room; `desk/rooms/parts.tsx` `Keeper` reads them from the room's banner, so the engine reaches no lore), and the shared rules for them and the room head (`rm-head`, `rm-h2`, `rm-guard`) | `desk/rooms/parts.tsx`, `desk/rooms/rooms.css` |
 | `@ceo/engine/web/sections.ts`, `web/RoomSections.tsx` | A room's sub-menu: which section a path opens, the tab's title, and the links (see `sections` under "The manifest") | `rooms/boiler/web/SystemsNav.tsx` |
-| `@ceo/engine/web/ViewBar.tsx` | A room's sections as one bar along the bottom (#1370), for a page that is one screen with views: an icon and the name, at most five, over the Desk's tabs on a phone. Keep `--rv-bar` clear at the page's foot. A second menu never goes at the top | The Green, the Exchange |
+| `@ceo/engine/web/ViewBar.tsx` | A room's sections as one bar along the bottom (#1370), for a page that is one screen with views: an icon and the name, at most five. Keep `--rv-bar` clear at the page's foot. A second menu never goes at the top, and a phone has none at all (next row) | The Green, the Exchange |
+| `@ceo/engine/web/roomViews.ts` | **One menu bar on a phone, the Desk's own** (Nikita, 2026-12-23). A room's button in it opens the room's views as a grid of icons (`desk/TabFan.tsx`), with Rooms as the last one. A room with `sections` gets this for free; one whose views are only a state on the page, or have their own icons or counts, hands them in with `useRoomViews()` and draws its own bar only when that returns false. Never fix a row of views above the Desk's bar: `tests/e2e/phone-bars.spec.ts` fails | The Workshop, `ViewBar.tsx` |
 | `@ceo/engine/web/phone.ts`, `web/phone.css` | The phone layout (#1045): `PHONE_QUERY` (`(max-width: 760px)`, the one width every room uses), `useIsPhone()`, `isPhone()` and `sceneDpr()` (a scene's pixel ratio: at most 1.25x on a phone, 1.75x elsewhere); the CSS gives `--ph-top` and `--ph-bot` (the heights of the phone's fixed bars, 0 on a desktop), keeps a canvas from taking the page's scroll, and `.ph-scene` lays a room's scene behind its controls, still to the touch until the room sets `data-ph-live`. The Desk's phone frame itself is `desk/PhoneNav.tsx`. On a phone every tap target is at least 44px, by its box or a hit area round a smaller face (#1049, checked in `tests/e2e/phone.spec.ts`) | |
 | `@ceo/engine/web/RoomLoader.tsx`, `web/roomReady.ts`, `sigils/roomSigils.ts` | The room loader (#752): see "The room loader" below | |
 
@@ -170,7 +171,7 @@ rooms/green/
 
 The Spire's page is one tower (#1374), the same shape as the Workshop's bench: `web/Spire.tsx` (page and lift),
 `web/panels.tsx` and `web/InvoicesSection.tsx` (a floor's words), `web/towerScene.ts` with `towerShell.ts` and
-`towerFloors.ts` (the 3D), and `data/floors.ts`, which reads the ideas, the Studio's numbers and Tokenomics. The three.js
+`towerFloors.ts` (the 3D), `web/towerSky.ts` (the hour in Denver, as colours), and `data/floors.ts`, which reads the ideas, the Studio's numbers and Tokenomics. The three.js
 helpers it shares with the Workshop (`Kit`, `Ease`) are `@ceo/engine/web/kit3d.ts`.
 
 The Workshop and the Studio were the first in this shape (step 4): `web/Workshop.tsx` and `workshop.css`,
@@ -188,7 +189,7 @@ the Desk's Systems read them through the old `desk/exchange/*.ts`, which re-expo
 in `skippy.ts`. The Relay followed (step 9): the Thread and its queue, the email and texts sections and the compose card in
 `web/`, with their sheets; the email and texts stores, the Thread's logic, the compose store and Skippy's call tools in
 `data/`, with their tests (moved unchanged; the Desk's Today, Systems and pulses, the Boiler Room's controls and the
-Lattice's Relay read them through the old `desk/email/*` and `desk/texts/*`, which re-export them). The Foundry followed (step 10): `web/FoundryPage.tsx` with the forge stage, its parts, `foundry.css` and its test, and the
+Lattice's Relay read them through the old `desk/email/*` and `desk/texts/*`, which re-export them). The Foundry followed (step 10): `web/FoundryPage.tsx` with its factory hall (`web/hall/`, #1372), its panels, `foundry.css` and its test, and the
 forge and progress helpers with their tests in `data/` (moved unchanged; nothing else imported them, so no re-exports; the
 Foundry's store, graph and crew runs stay in `apps/world/src` because the Desk, Today and Systems share them). The Archive
 followed (step 11): `web/` holds the page, the Chronicle with its hours, tide and weave folios, Today in Ilyr's `DayStory`, the

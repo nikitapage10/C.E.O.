@@ -293,3 +293,13 @@ export function startInvoices(): void {
     }
   });
 }
+
+/** What clients still owe, by currency: sent and not paid, late or not. */
+export function owed(items: readonly InvoiceItem[]): { currency: string; sum: number }[] {
+  const by = new Map<string, number>();
+  for (const i of items) {
+    const due = Number(i.due || i.total);
+    if ((i.state === "unpaid" || i.state === "overdue") && i.currency && due > 0) by.set(i.currency, (by.get(i.currency) ?? 0) + due);
+  }
+  return [...by].map(([currency, sum]) => ({ currency, sum }));
+}

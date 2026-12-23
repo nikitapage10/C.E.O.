@@ -20,7 +20,7 @@ import { startDistServer } from "./dist-server.ts";
  * floating pill: there the same look is at that slot, past the bar's own buttons (#1073).
  */
 
-const PORT = Number(process.env.E2E_PILL_PORT ?? 5193);
+const PORT = Number(process.env.E2E_PILL_PORT ?? 5243);
 const BASE = `http://localhost:${PORT}`;
 /** Overlap, in CSS pixels along each side, that still counts as clear. */
 const TOLERANCE = 2;

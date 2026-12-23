@@ -51,6 +51,7 @@ import * as securityfeed from "../../api/security-feed.js";
 import * as studioaudio from "../../api/_studio/audio.js";
 import * as studioimage from "../../api/_studio/image.js";
 import * as studiodesk from "../../api/_studio/desk.js";
+import { SLOTS_SCHEDULE } from "../../api/_studio/slots.js";
 import * as studiosocial from "../../api/_studio/social.js";
 import * as studiokit from "../../api/_studio/kit.js";
 import * as senaterecord from "../../api/senate-record.js";
@@ -431,6 +432,20 @@ timer("annex_jobs_fit", {
     const tick = await annex.runJobsFit().catch(() => "failed" as const);
     if (tick === "failed") context.warn("annex jobs fit: failed");
     else if (tick !== "shelved" && (tick.checked || tick.sent)) context.log(`annex jobs fit: ${tick.checked} checked, ${tick.sent} sent`);
+  },
+});
+
+// The Studio's backup poster (api/_studio/slots.ts): every five minutes, a finished post whose slot passed 20 minutes ago
+// with nobody sending it goes out from its kept files. No model runs. One private-store read when nothing is due.
+timer("studio_slots", {
+  schedule: SLOTS_SCHEDULE,
+  runOnStartup: false,
+  useMonitor: false,
+  handler: async (_timer, context) => {
+    await keysFresh();
+    const did = await studiodesk.runPostBackup().catch(() => null);
+    if (!did) context.warn("studio slots: failed");
+    else for (const line of did) context.log(`studio slots: ${line}`);
   },
 });
 

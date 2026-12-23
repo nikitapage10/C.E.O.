@@ -2,7 +2,7 @@
 // .github/workflows/skippy-probe.yml. Sends this run's battery (scripts/skippy-probe-lib.mjs) to live Skippy's dry-run
 // probe endpoint (POST /api/skippy-probe, api/_skippy/probe.ts) and grades the verdicts it gets back.
 //
-//   SKIPPY_PROBE_TOKEN=… node scripts/skippy-probe.mjs --url=https://<site> [--run=<n>] [--out=<file.json>]
+//   SKIPPY_PROBE_TOKEN=… node scripts/skippy-probe.mjs --url=https://<site> [--run=<n>] [--only=<id,id>] [--out=<file.json>]
 //
 // The token comes from the environment only (the workflow reads `skippy-probe-token` from the Key Vault, masked) and
 // is sent only to the site, in the Authorization header; it is never printed. The server never sends Skippy's words
@@ -46,7 +46,9 @@ async function ask(c) {
   return { status: res.status, body, ms };
 }
 
-const cases = pickCases(run);
+/** Only these cases, by id, to try a change on the live site (the workflow's `only`). */
+const only = (arg("only") ?? process.env.PROBE_ONLY ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const cases = pickCases(run, undefined, undefined, only);
 const results = [];
 for (const [i, c] of cases.entries()) {
   if (i > 0) await sleep(GAP_MS);

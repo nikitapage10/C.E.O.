@@ -16,6 +16,8 @@
  *                                         The same scan pings the reminders Nikita set on Today that have come due
  *                                         (#622, api/_today/remind.ts), outside quiet hours: "A reminder you set is
  *                                         due", never what it says.
+ *                                         It also reads the Boiler Room's posture scores (#1365) and pings when one is
+ *                                         under 80, once per drop.
  * Signing out (api/desk-auth.ts, "signout" with the device's endpoint) and removing a device drop its pings too.
  *
  * Pushes are standard Web Push (RFC 8030, 8291, 8292) through `web-push`: the payload is encrypted for the device,
@@ -29,11 +31,13 @@
 
 import webpush from "web-push";
 import { keyMatches } from "./_desk/keys.js";
-import { dropEndpoint, isQuiet, liveSubs, needsOf, PING_TTL_S, pingText, planPings, readSubscription, WELCOME, withSub, type GhIssueLite, type PingSub, type PingText } from "./_desk/pings.js";
+import { dropEndpoint, isQuiet, liveSubs, needsOf, PING_TTL_S, pingText, planPings, postureNeeds, readSubscription, unreadPosture, WELCOME, withSub, type GhIssueLite, type PingSub, type PingText } from "./_desk/pings.js";
 import { requireSession, withCookie, type DeskDeps } from "./_desk/session.js";
 import { pickAuthStore, type AuthStore } from "./_desk/store.js";
 import { githubToken } from "./_github.js";
 import { siteUrl } from "./_site/hosts.js";
+import { postureScores, type PostureId } from "../rooms/boiler/data/posture.js";
+import { readSecurityFeed } from "./security-feed.js";
 import { REMINDER_PING, todayReminders } from "./_today/remind.js";
 
 const REPO = "nikitapage10/C.E.O.";
@@ -55,6 +59,8 @@ export interface PingDeps extends DeskDeps {
   issues: () => Promise<GhIssueLite[]>;
   /** Today's reminders that have come due (#622): marks them pinged and says how many. Left out, none. */
   reminders?: () => Promise<number>;
+  /** The Boiler Room's scores (#1365); null for one that can't be read right now. Left out, none are watched. */
+  posture?: () => Promise<Record<PostureId, number | null>>;
 }
 
 const env = (name: string) => process.env[name] ?? "";
@@ -100,6 +106,7 @@ const live = (): PingDeps => ({
   send: webPushSend,
   issues: openIssues,
   reminders: todayReminders(),
+  posture: async () => postureScores(await readSecurityFeed()),
 });
 
 const ready = (deps: PingDeps) => Boolean(deps.publicKey && deps.deskKey && deps.store);
@@ -119,6 +126,8 @@ export async function deliver(store: AuthStore, subs: PingSub[], text: PingText,
   return results.filter((r) => r === "ok").length;
 }
 
+const ALL_POSTURE = unreadPosture({ compliance: null, governance: null, security: null });
+
 /** The workflow's scan: one ping for whatever newly needs Nikita, or nothing. */
 export async function scan(deps: PingDeps & { store: AuthStore }): Promise<Response> {
   // Today's reminders first (#622): they don't wait on GitHub. In quiet hours they wait for the morning's scan.
@@ -134,10 +143,11 @@ export async function scan(deps: PingDeps & { store: AuthStore }): Promise<Respo
     // Nothing is decided on a failed read: the next scan tries again with the same memory.
     return json({ error: "github" }, 502);
   }
+  const scores = deps.posture ? await deps.posture().catch(() => null) : null;
   const passkeys = await deps.store.passkeys();
   const state = await deps.store.pings();
   const open = new Set(issues.filter((i) => !i.pull_request).map((i) => i.number));
-  const plan = planPings(needsOf(issues), state.sent, deps.now, open);
+  const plan = planPings([...needsOf(issues), ...(scores ? postureNeeds(scores) : [])], state.sent, deps.now, open, scores ? unreadPosture(scores) : ALL_POSTURE);
   const subs = liveSubs(state.subs, passkeys);
   // What is about to be pinged is written down first, so a second scan landing now doesn't ping it again.
   // The scan's own time too: it shows the workflow's secret matches the site's (the setup list on Today, #164).

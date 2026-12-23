@@ -45,7 +45,7 @@
 import { pickBlob, type BlobBackend } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
-import { privateParts } from "../_privacy.js";
+import { chatHeld, privateParts } from "../_privacy.js";
 import { classify, sayAdded, sayTodo, type Capture } from "../_haven/classify.js";
 import { listOf } from "../_haven/list.js";
 import { PhoneTodos, type TodoSink } from "../_haven/todos.js";
@@ -173,7 +173,7 @@ function readHistory(v: unknown): { who: "nikita" | "skippy"; text: string }[] {
         text: t.text.replace(/\s+/g, " ").trim().slice(0, 600),
       }))
       // A turn that looks private is left out, so it can't hold up the next ask.
-      .filter((t) => t.text && privateParts(t.text).length === 0)
+      .filter((t) => t.text && chatHeld(t.text).length === 0)
   );
 }
 
@@ -276,6 +276,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
   const sorted: Capture = ruled.kind === "shopping" || ruled.kind === "todo" ? ruled : { kind: "skippy", text };
   let say: string;
   let show: Show | null = null;
+  let lit: Pick<PhoneTurn, "stress" | "moment"> = {};
   let status = 200;
   // The tools that changed something on the submind's turn (#698): the page reads itself again.
   let wrote: { wrote: string[]; did: string[] } | null = null;
@@ -311,6 +312,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     if (voice.room === "listen" && !turn.error && turn.room) chime = roomVoiceOf(turn.room);
     if (!turn.error && turn.wrote?.length) wrote = { wrote: turn.wrote, did: turn.did ?? [] };
     if (!turn.error && turn.show) show = turn.show;
+    if (!turn.error) lit = { ...(turn.stress && { stress: turn.stress }), ...(turn.moment && { moment: turn.moment }) };
     // The rules tier ran a device (#926): said as a device ask, as before.
     if (!turn.error && turn.tier === "rules" && turn.wrote?.includes("home_device")) deviceTurn = true;
   }
@@ -326,6 +328,7 @@ async function answer(request: Request, deps: RoomRouteDeps, passkey: string, au
     kind,
     ...(chime && { voice: chime.room }),
     ...(show && { show }),
+    ...lit,
     ...wrote,
     ...voiced,
   });

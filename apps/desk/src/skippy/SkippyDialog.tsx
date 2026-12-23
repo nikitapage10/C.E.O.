@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { runAction } from "./actions.ts";
 import { AnswerCard } from "./AnswerCard.tsx";
@@ -8,8 +8,11 @@ import { useHide } from "@ceo/engine/web/hide.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { SkippyComposer } from "./SkippyChat.tsx";
 import { SKIPPY_CALL_PORTRAIT } from "./SkippyAvatar.tsx";
-import { ShowCard } from "./ShowCard.tsx";
+import { Moment } from "./Moment.tsx";
+import { momentIn, type MomentKind } from "./moments.ts";
+import { ShowCard, Stressed } from "./ShowCard.tsx";
 import { SkippyLine, TalkUsage } from "./SkippyLine.tsx";
+import { navigateTo } from "../../../world/src/route.ts";
 import { texting } from "./rooms.ts";
 import { useTalk } from "./talk.ts";
 import { DESK_SUBMINDS, submindOf } from "../../../../packages/simulator/src/subminds.ts";
@@ -243,6 +246,17 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
   const hearing = useTalk((s) => s.hearing);
   const staged = useHolo((s) => s.staged);
   useFollowSpeech(list, talking, turns);
+  // A little moment over a new answer that calls for one, once, while the chat is open: never for what was said before.
+  const [moment, setMoment] = useState<{ id: number; kind: MomentKind } | null>(null);
+  const momentDone = useCallback(() => setMoment(null), []);
+  const newest = turns.at(-1);
+  const seen = useRef(newest?.id ?? 0);
+  useEffect(() => {
+    if (!newest || newest.id <= seen.current) return;
+    seen.current = newest.id;
+    const kind = newest.who === "skippy" && !newest.note ? (newest.moment ?? momentIn(newest.text)) : null;
+    if (kind && shown) setMoment({ id: newest.id, kind });
+  }, [newest, shown]);
   const signedIn = useDeskAuth((s) => s.auth.status === "in");
   // Whether talking is set up and the plan's credits (#434, #532), asked for when the chat opens signed in.
   useEffect(() => {
@@ -405,8 +419,8 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
                   The {voiceOf(t.voice).job}
                 </p>
               )}
-              {t.text && <p>{t.note || (t.pending && !t.from) ? t.text : <Private>{spoken(t)}</Private>}</p>}
-              {t.show && <ShowCard show={t.show} />}
+              {t.text && <p>{t.note || (t.pending && !t.from) ? t.text : <Private><Stressed text={spoken(t)} stress={t.stress} /></Private>}</p>}
+              {t.show && <ShowCard show={t.show} go={navigateTo} />}
               {t.compose && <TextCard id={t.compose} />}
               {t.card && (
                 <Private block as="div">
@@ -449,6 +463,7 @@ export function SkippyChat({ placement = "dock", className = "", returnFocus }: 
           )}
         </>
       )}
+      {moment && <Moment key={moment.id} kind={moment.kind} onDone={momentDone} />}
     </section>
   );
   // The dock floats over the viewport, so it lives at the Desk's root (its tokens and resets, none of its panels):

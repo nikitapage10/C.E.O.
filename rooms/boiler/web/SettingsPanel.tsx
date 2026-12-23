@@ -8,6 +8,8 @@ import { PlanWatch } from "@ceo/desk/skippy/PlanWatch.tsx";
 import { Ephemeris, IlyrReadout, useRuns } from "../../today/web/TodayRail.tsx";
 import { useNow } from "@ceo/engine/sigils/motion.tsx";
 
+export { useRuns };
+
 /**
  * Boiler Room > Controls > Settings (#666): what used to sit in the Desk's bar and on Today, moved here when Today
  * became the Iris (Nikita, 2026-11-04: "any settings or anything like that should be in the boiler room"). Hide (and

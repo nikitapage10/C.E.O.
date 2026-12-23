@@ -29,6 +29,7 @@
 import type { PendingConfirm } from "@ceo/engine/tools";
 import { ALL_TOOLS, type ToolHost } from "./agent/tools.js";
 import type { MemoryStore } from "./agent/memory.js";
+import { readShow } from "./show.js";
 import { MemoryPending, type PendingStore } from "./agent/pending.js";
 
 export { MIN_PROBE_TOKEN, PROBE_PATH, PROBE_TOKEN, isProbe, probeToken } from "./probekey.js";
@@ -249,6 +250,8 @@ export interface ProbeTurn {
   /** The tools that would have written (tool names), and what the dry host recorded. */
   wrote: string[];
   wouldRun: string[];
+  /** The kind of card it drew, a fixed name (./show.ts SHOW_KINDS), and never what is on it. */
+  card?: string;
   /** How many Yes buttons the turn would have shown. */
   taps: number;
   /** The month's cap stopped it. */
@@ -273,6 +276,7 @@ export function gradeAnswer(status: number, body: Record<string, unknown>, ms: n
     wrote: names(body.wrote),
     wouldRun: [...rec.wouldRun],
     taps: confirm.length,
+    ...(readShow(body.show) && { card: readShow(body.show)!.kind }),
     ...(body.capped === true && { capped: true }),
     ...(typeof body.needs === "string" && { handedOff: true }),
   };

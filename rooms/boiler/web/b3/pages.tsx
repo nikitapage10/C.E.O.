@@ -1,20 +1,24 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { BOUNDARIES, EVALS, EVAL_AREAS, isShipped, NIST_AI_RMF, OWASP_LLM, RISK_STATUS_LABEL, ROADMAP, SAIF, statusOf, ZONES, type RiskStatus } from "../../data/model.ts";
 import { AUTONOMY_WORD, type Autonomy } from "../../data/agents.ts";
 import type { Agent } from "../../data/agents.ts";
 import type { RoomSection } from "../../data/rooms.ts";
 import type { SecurityFeed } from "../../../../api/security-feed.ts";
 import type { UsageSpan } from "../../../../api/_usage/aggregate.ts";
-import { capTone, columns, credits, monthVerdict, PROVIDER_NAME, shortDay, SPAN_NAMES, spanWords, studioNote, usd, type UsageState } from "../../data/tokenomics.ts";
+import { budgetsLeft, capTone, columns, credits, inDays, lasts, leftOf, nextAt, PROVIDER_NAME, sayClaudeWeek, shortDay, SPAN_NAMES, spanWords, studioNote, usd, type UsageState } from "../../data/tokenomics.ts";
+import { complianceScore, FLOOR, governanceScore, securityScore } from "../../data/posture.ts";
+import { ControlDesk } from "./ControlDesk.tsx";
 import { ResonateGraph, type RLink } from "./Resonate.tsx";
 import { Al, ago, Capsule, Dash, DayBars, Donut, Dots, Fig, HBars, HeroRow, Kpi, Legend, Meter, PAL, Pill, Pnl, RED, Rings, Row2, Row3, Seg, Table, Ticks } from "./ui.tsx";
 
 /**
  * The five inner pages of Boiler Room 2.0 (#1341), on live numbers only: the threat model, the security feed, the
- * agents, the room-by-room pipes and the usage ledger. What a feed hasn't sent yet says so. Each page keeps the old
- * page's working panels (switches, keys, connect buttons) folded in under "Every panel".
+ * agents, the room-by-room pipes and the usage ledger. What a feed hasn't sent yet says so. Controls leads
+ * with its own working half (ControlDesk.tsx); the others keep the old page's panels folded in under "Every panel".
  */
 
+/** Under each score: the promise the hourly scan keeps (api/desk-pings.ts). */
+const WATCHED = `Checked every hour. You get a ping if it drops under ${FLOOR}.`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const RS_PILL: Record<RiskStatus, string> = { covered: "pass", tracked: "part", open: "fail", accepted: "wait", "not-applicable": "off" };
 const RS_COL: Record<RiskStatus, string> = { covered: PAL.teal, tracked: PAL.amber, open: RED, accepted: PAL.slate, "not-applicable": "#4a4740" };
@@ -51,8 +55,7 @@ export function SecurityDash({ sec, failing, reported, agents, legacy }: { sec: 
   const shipped = ROADMAP.filter(isShipped).length;
   const controlled = tally.covered + tally.tracked;
   // The posture: an even blend of the four measured shares below, so it moves only when one of them does.
-  const shares = [live.length / BOUNDARIES.length, EVALS.total ? EVALS.passing / EVALS.total : 0, reported.length ? passing / reported.length : null, score != null ? score / 10 : null].filter((x): x is number => x != null);
-  const posture = Math.round((shares.reduce((s, x) => s + x, 0) / (shares.length || 1)) * 100);
+  const posture = securityScore({ reported: reported.length, failing: failing.length }, score);
   const wf = sec?.workflows ?? [];
   const em = failing.length ? `${failing.length === 1 ? "One scan" : `${failing.length} scans`} red.` : reported.length ? "Every scan green." : "Scans not read yet.";
   return (
@@ -73,7 +76,7 @@ export function SecurityDash({ sec, failing, reported, agents, legacy }: { sec: 
         <Kpi key="s" i={5} label="Scorecard" value={score != null ? score.toFixed(1) : "–"} sub="OpenSSF, of 10" c={PAL.violet} mv={score != null ? <Meter n={score} max={10} c={PAL.violet} lo="0" hi="10" mark={7} markTxt="goal 7" /> : null} />,
       ]}
     >
-      <HeroRow c={PAL.sky} title="Security posture" value={posture} label="of 100" sub={failing.length ? `${failing.length} red scan holds it back` : undefined} note="An even blend of boundaries guarded, injection tests passing, scans green and the Scorecard.">
+      <HeroRow c={PAL.sky} title="Security posture" value={posture} label="of 100" sub={failing.length ? `${failing.length} red scan holds it back` : undefined} note={`An even blend of boundaries guarded, injection tests passing, scans green and the Scorecard. ${WATCHED}`}>
         <Pnl title="Defences" sub="what holds, right now" a={PAL.sky}>
           <Capsule
             items={[
@@ -205,7 +208,7 @@ export function ComplianceDash({ legacy }: { legacy: ReactNode }) {
         <Kpi key="e" i={5} label="Tested" value={String(EVALS.passing)} of={String(EVALS.total)} sub="injection cases passing" c={PAL.mint} mv={<Meter n={EVALS.passing} max={EVALS.total || 1} c={PAL.mint} lo="0" hi={`${EVALS.total}`} />} />,
       ]}
     >
-      <HeroRow c={PAL.gold} title="OWASP LLM coverage" value={pct(controlled, OWASP_LLM.length - t["not-applicable"])} label="% controlled" sub="of the risks that apply" note="Share of the applicable OWASP LLM risks with a control in place, read from the threat model.">
+      <HeroRow c={PAL.gold} title="OWASP LLM coverage" value={complianceScore()} label="% controlled" sub="of the risks that apply" note={`Share of the applicable OWASP LLM risks with a control in place, read from the threat model. ${WATCHED}`}>
         <Pnl title="By status" sub="the ten risks" a={PAL.gold}>
           <Donut parts={(["covered", "tracked", "open", "accepted", "not-applicable"] as RiskStatus[]).map((s) => [RISK_STATUS_LABEL[s], t[s], RS_COL[s]] as [string, number, string])} center={String(OWASP_LLM.length)} sub="risks" />
         </Pnl>
@@ -269,7 +272,7 @@ export function GovernanceDash({ agents, legacy }: { agents: Agent[]; legacy: Re
         <Kpi key="m" i={4} label="Limits" value={String(limits)} sub="written stops across agents" c={PAL.violet} />,
       ]}
     >
-      <HeroRow c={PAL.violet} title="Governed" value={pct(tested.length, runtime.length)} label="% tested" sub={`${runtime.length - tested.length} runtime agent${runtime.length - tested.length === 1 ? "" : "s"} untested`} note="Share of the runtime agents with an eval suite behind them.">
+      <HeroRow c={PAL.violet} title="Governed" value={governanceScore(runtime)} label="% tested" sub={tested.length === runtime.length ? "every runtime agent" : `${runtime.length - tested.length} runtime agent${runtime.length - tested.length === 1 ? "" : "s"} untested`} note={`Share of the runtime agents with an eval suite behind them. ${WATCHED}`}>
         <Pnl title="Autonomy" sub="how far each may go alone" a={PAL.violet}>
           <Donut parts={byAut.map(([k, n]) => [AUTONOMY_WORD[k], n, AUT_COL[k]] as [string, number, string])} center={String(agents.length)} sub="agents" />
         </Pnl>
@@ -312,11 +315,12 @@ export function GovernanceDash({ agents, legacy }: { agents: Agent[]; legacy: Re
 }
 
 /* ================================ CONTROLS ================================ */
-export function ControlsDash({ sections, links, now, legacy }: { sections: RoomSection[]; links: Record<string, string>; now: number; legacy: ReactNode }) {
+export function ControlsDash({ sections, links, now }: { sections: RoomSection[]; links: Record<string, string>; now: number }) {
   const lv = Object.values(links);
   const lc = { ok: lv.filter((x) => x === "ok").length, slow: lv.filter((x) => x === "slow").length, down: lv.filter((x) => x === "down").length, off: lv.filter((x) => x === "off").length };
   const pipes = sections.flatMap((s) => s.pipes);
-  const capRows = pipes.filter((p) => p.cap);
+  // One line a meter: rooms that share one (the Claude API) each carry its pipe.
+  const capRows = [...new Map(pipes.filter((p) => p.cap).map((p) => [`${p.name} ${p.cap}`, p])).values()];
   const near = capRows.filter((p) => /^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "")).length;
   const seen = pipes.filter((p) => p.lastOk);
   const stale = seen.filter((p) => now - (p.lastOk ?? 0) > 6 * 3600e3).length;
@@ -329,7 +333,7 @@ export function ControlsDash({ sections, links, now, legacy }: { sections: RoomS
       h={`The valves. ${lc.ok + lc.slow} of ${lv.length} connections answering.`}
       em={lc.down ? `${lc.down} down.` : lc.slow ? `${lc.slow} slow.` : lc.off ? `${lc.off} switched off.` : "All answering."}
       emTone={lc.down ? RED : lc.slow ? PAL.amber : PAL.sand}
-      sub="Every outside service C.E.O. talks to, room by room: whether it answered, when it last did and how close it runs to its cap. Switches, keys and phones are under Every panel."
+      sub="Every outside service C.E.O. talks to, room by room: whether it answered, when it last did and how close it runs to its cap. Your switches, keys, phones and accounts come first."
       kpis={[
         <Kpi key="c" i={0} label="Connections" value={String(lc.ok + lc.slow)} of={String(lv.length)} sub="answering now" c={PAL.teal} mv={<Seg parts={[["live", lc.ok, PAL.teal], ["slow", lc.slow, PAL.amber], ["down", lc.down, RED], ["off", lc.off, "#4a4740"]]} />} />,
         <Kpi key="b" i={1} label="Broken" value={String(bad)} sub="pipes leaking" tone={bad ? "red" : ""} mv={<Seg parts={[["flowing", pipes.length - bad - late, PAL.teal], ["late", late, PAL.amber], ["broken", bad, RED]]} />} />,
@@ -338,6 +342,35 @@ export function ControlsDash({ sections, links, now, legacy }: { sections: RoomS
         <Kpi key="t" i={4} label="Near a cap" value={String(near)} of={String(capRows.length)} sub="metered connections at 80%+" c={PAL.amber} tone={near ? "amber" : ""} mv={capRows.length ? <Seg parts={[["under", capRows.length - near, PAL.gold], ["near or at", near, PAL.amber]]} /> : null} />,
       ]}
     >
+      <ControlDesk now={now} />
+      <Row3>
+        <div id="cdk-caps" className="cdk-fill"><Pnl title="Caps" sub="each metered connection against its monthly cap" a={PAL.amber}>
+          {capRows.map((p) => {
+            const share = Number(/(\d+)% of/.exec(p.cap ?? "")?.[1] ?? NaN);
+            const c = /^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "") ? PAL.amber : PAL.gold;
+            return (
+              <div key={p.id} className="cdk-cap">
+                <b>{p.name}</b>
+                <small>{Number.isFinite(share) ? `${share}%` : p.cap}</small>
+                {Number.isFinite(share) ? <span><i style={{ width: `${Math.min(100, share)}%`, background: c }} /></span> : null}
+              </div>
+            );
+          })}
+          {!capRows.length ? <p className="rs">No meter has answered yet.</p> : null}
+        </Pnl></div>
+        <div id="cdk-needs" className="cdk-fill"><Pnl title="Needs you" sub="broken or late, with the fix" a={bad ? RED : PAL.amber}>
+          {pipes.filter((p) => p.state === "leak" || p.state === "late" || p.state === "shut").slice(0, 8).map((p) => (
+            <Al key={p.id} c={p.state === "leak" ? RED : PAL.amber} title={p.name} line={`${p.why}${p.needs ? ` · ${p.needs}` : ""}`} />
+          ))}
+          {!bad && !late ? <Al c={PAL.teal} title="Nothing needs you" line="every pipe flowing or off on purpose" /> : null}
+        </Pnl></div>
+        <Pnl title="Last heard" sub="the quietest connections" a={PAL.sky}>
+          {[...seen].sort((a, b) => (a.lastOk ?? 0) - (b.lastOk ?? 0)).slice(0, 7).map((p) => (
+            <Al key={p.id} c={now - (p.lastOk ?? 0) > 6 * 3600e3 ? PAL.amber : PAL.teal} title={p.name} line={p.what} right={<small className="mono">{ago(p.lastOk, now)}</small>} />
+          ))}
+          {!seen.length ? <p className="rs">No connection has reported a time yet.</p> : null}
+        </Pnl>
+      </Row3>
       <Pnl title="Room by room" sub="each tick a pipe, coloured by its state · hover for when it last answered" a={PAL.sand}>
         {sections.map((s) => (
           <div key={s.id} className="tkr">
@@ -360,24 +393,6 @@ export function ControlsDash({ sections, links, now, legacy }: { sections: RoomS
           labelW={240}
         />
       </Pnl>
-      <Row3>
-        <Pnl title="Caps" sub="each metered connection against its monthly cap" a={PAL.amber}>
-          {capRows.length ? capRows.map((p) => <Al key={p.id} c={/^(At|Near)|([89]\d|1\d\d)% of/.test(p.cap ?? "") ? PAL.amber : PAL.gold} title={p.name} line={p.cap ?? ""} />) : <p className="rs">No meter has answered yet.</p>}
-        </Pnl>
-        <Pnl title="Needs you" sub="broken or late, with the fix" a={bad ? RED : PAL.amber}>
-          {pipes.filter((p) => p.state === "leak" || p.state === "late" || p.state === "shut").slice(0, 8).map((p) => (
-            <Al key={p.id} c={p.state === "leak" ? RED : PAL.amber} title={p.name} line={`${p.why}${p.needs ? ` · ${p.needs}` : ""}`} />
-          ))}
-          {!bad && !late ? <Al c={PAL.teal} title="Nothing needs you" line="every pipe flowing or off on purpose" /> : null}
-        </Pnl>
-        <Pnl title="Last heard" sub="the quietest connections" a={PAL.sky}>
-          {[...seen].sort((a, b) => (a.lastOk ?? 0) - (b.lastOk ?? 0)).slice(0, 7).map((p) => (
-            <Al key={p.id} c={now - (p.lastOk ?? 0) > 6 * 3600e3 ? PAL.amber : PAL.teal} title={p.name} line={p.what} right={<small className="mono">{ago(p.lastOk, now)}</small>} />
-          ))}
-          {!seen.length ? <p className="rs">No connection has reported a time yet.</p> : null}
-        </Pnl>
-      </Row3>
-      <More label="Switches, keys, phones and every panel">{legacy}</More>
     </Dash>
   );
 }
@@ -397,19 +412,92 @@ function SpanSwitch({ span, onSpan }: { span: UsageSpan; onSpan: (s: UsageSpan) 
   );
 }
 
-export function TokenomicsDash({ usage, span, onSpan, showcase, legacy }: { usage: UsageState; span: UsageSpan; onSpan: (s: UsageSpan) => void; showcase: boolean; legacy: ReactNode }) {
+/** One plan or budget: what is left, large, with its bar, its reset and one plain sentence. */
+function LeftCard({ name, big, unit, pct, tone, line, reset, note, c, children }: { name: string; big: string; unit: string; pct: number | null; tone: "ok" | "warn" | "over"; line: string; reset: string; note?: string; c: string; children?: ReactNode }) {
+  const col = tone === "over" ? RED : tone === "warn" ? PAL.amber : c;
+  return (
+    <section className="cd lft" style={{ "--a": c, "--c": col } as CSSProperties}>
+      <h3>{name}</h3>
+      <div className="lfv">
+        {big}
+        <small>{unit}</small>
+      </div>
+      <div className="lfb" role="img" aria-label={pct === null ? "Not known" : `${Math.round(pct)}% left`}>
+        <b style={{ width: `${pct ?? 0}%` }} />
+      </div>
+      <p>{line}</p>
+      <p className="lfr">{reset}</p>
+      {note ? <p className="lfn">{note}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+
+/** The two things only Claude's own page shows: the percent used, and when the week resets. */
+function WeekForm({ resetsAt, open, onSaid }: { resetsAt: number | null; open: boolean; onSaid: () => void }) {
+  const was = resetsAt ? new Date(resetsAt) : null;
+  const [used, setUsed] = useState("");
+  const [day, setDay] = useState(was ? was.getDay() : 4);
+  const [hour, setHour] = useState(was ? was.getHours() : 9);
+  const [state, setState] = useState<"" | "saving" | "failed">("");
+  const n = Number(used);
+  const ok = used.trim() !== "" && n >= 0 && n <= 100;
+  return (
+    <details className="wkf" open={open}>
+      <summary>{open ? "Tell the Desk where you are" : "Update it"}</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!ok) return;
+          setState("saving");
+          void sayClaudeWeek(n, nextAt(day, hour, Date.now())).then((kept) => {
+            setState(kept ? "" : "failed");
+            if (kept) {
+              setUsed("");
+              onSaid();
+            }
+          });
+        }}
+      >
+        <p>
+          Claude only shows this on <a href="https://claude.ai/settings/usage" target="_blank" rel="noreferrer">its own usage page</a>. Copy the weekly limit from there.
+        </p>
+        <label>
+          Percent used
+          <input type="number" inputMode="numeric" min={0} max={100} value={used} onChange={(e) => setUsed(e.target.value)} />
+        </label>
+        <label>
+          Resets on
+          <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </select>
+        </label>
+        <label>
+          At
+          <select value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourName(h)}</option>)}
+          </select>
+        </label>
+        <button type="submit" disabled={!ok || state === "saving"}>{state === "saving" ? "Saving" : "Save"}</button>
+        {state === "failed" ? <p role="alert">That didn&apos;t save. Try again.</p> : null}
+      </form>
+    </details>
+  );
+}
+
+export function TokenomicsDash({ usage, span, onSpan, onSaid, showcase }: { usage: UsageState; span: UsageSpan; onSpan: (s: UsageSpan) => void; onSaid: () => void; showcase: boolean }) {
   const r = usage.status === "ready" ? usage.report : null;
   const money = (n: number) => (showcase ? "$ —" : usd(n));
   if (!r) {
     return (
-      <Dash name="Tokenomics" accent={PAL.gold} h="AI spend." em={usage.status === "signed-out" ? "Behind your passkey." : usage.status === "error" ? "The ledger didn't answer." : "Reading the ledger."} sub="Every model call C.E.O. makes, what it cost and how close each budget runs to its cap." kpis={[]}>
-        <More>{legacy}</More>
+      <Dash name="Tokenomics" accent={PAL.gold} h="AI usage." em={usage.status === "signed-out" ? "Behind your passkey." : usage.status === "error" ? "The ledger didn't answer." : "Reading the ledger."} sub="What you have left on each AI plan, and what you've used." kpis={[]}>
+        {null}
       </Dash>
     );
   }
-  const verdict = monthVerdict(r);
-  const tight = r.caps.length ? r.caps.reduce((a, b) => ((b.cap ? b.usd / b.cap : 0) > (a.cap ? a.usd / a.cap : 0) ? b : a)) : null;
-  const tightShare = tight && tight.cap ? tight.usd / tight.cap : 0;
   const tok = r.totals.tokensIn + r.totals.cacheRead + r.totals.cacheWrite;
   const cacheShare = tok ? r.totals.cacheRead / tok : 0;
   const errShare = r.totals.calls ? r.totals.errors / r.totals.calls : 0;
@@ -419,56 +507,102 @@ export function TokenomicsDash({ usage, span, onSpan, showcase, legacy }: { usag
   const chart = r.days > 62 ? "each week" : "each day";
   const unseen = r.truth.filter((t) => (t.gap ?? 0) > 0.005).map((t) => [`${PROVIDER_NAME[t.provider]}, only on its bill`, t.gap ?? 0, PROV_COL[t.provider] ?? PAL.gold, "spent outside the Desk's and the Studio's own counts"] as [string, number, string, string]);
   const provs = (["anthropic", "google", "openai"] as const).map((p) => [PROVIDER_NAME[p], r.spent.byProvider[p] ?? 0, PROV_COL[p]] as [string, number, string]);
+
+  const week = r.claudeWeek;
+  const claudeLeft = week?.left ?? null;
+  const plan = r.eleven?.plan ?? null;
+  const elevenLeft = plan ? Math.max(0, plan.limit - plan.used) : null;
+  const elevenPct = plan && elevenLeft !== null ? (elevenLeft / plan.limit) * 100 : null;
+  const budget = budgetsLeft(r);
+  const budgetPct = budget.cap ? (budget.left / budget.cap) * 100 : null;
+  const known = [["Claude", claudeLeft], ["ElevenLabs", elevenPct], [budget.tight?.label ?? "", budget.tight?.cap ? Math.max(0, 1 - budget.tight.usd / budget.tight.cap) * 100 : null]].filter((x): x is [string, number] => x[1] !== null) as [string, number][];
+  const low = known.length ? known.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
+  const lowTone = low ? leftOf(low[1]).tone : "ok";
+  const day = (at: number) => new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const utcDay = (at: number) => shortDay(new Date(at).toISOString().slice(0, 10));
   return (
     <Dash
       name="Tokenomics"
       accent={PAL.gold}
-      act={<SpanSwitch span={span} onSpan={onSpan} />}
-      h={`AI spend. ${money(r.spent.usd)} ${when}.`}
-      em={verdict.word.charAt(0).toUpperCase() + verdict.word.slice(1) + "."}
-      emTone={verdict.tone === "over" ? RED : verdict.tone === "warn" ? PAL.amber : PAL.gold}
-      sub={`What the paid AI services cost ${when}${r.span === "day" ? ` (a day here starts at ${turns})` : ""}. Claude's threads and ElevenLabs run on plans, so they're counted apart.`}
-      kpis={[
-        <Kpi key="s" i={0} label="Spent" value={money(r.spent.usd)} sub={`${r.totals.calls.toLocaleString()} calls counted`} mv={<Seg parts={provs.map(([n, x, c]) => [n, Math.round(x * 100) / 100, c, showcase ? "" : usd(x)] as [string, number, string, string])} />} />,
-        <Kpi key="p" i={1} label="Month at this pace" value={money(r.month.projected)} sub="projected to month end" c={PAL.amber} />,
-        <Kpi key="t" i={2} label="Tokens" value={fmtTok(tok + r.totals.tokensOut)} sub={`API calls, ${when}`} c={PAL.violet} mv={<Seg parts={[["in", r.totals.tokensIn, PAL.violet, fmtTok(r.totals.tokensIn)], ["cached", r.totals.cacheRead, PAL.mint, fmtTok(r.totals.cacheRead)], ["out", r.totals.tokensOut, PAL.gold, fmtTok(r.totals.tokensOut)]]} />} />,
-        <Kpi key="c" i={3} label="Claude, on your plan" value={r.claude ? money(r.claude.usd) : "–"} sub={r.claude ? `${r.claude.undated ? "at least, " : ""}not billed` : "no reading yet"} c={PAL.coral} />,
-        <Kpi key="e" i={4} label="ElevenLabs" value={r.eleven ? credits(r.eleven.total) : "–"} sub={r.eleven ? `credits ${when}` : "no reading yet"} c={PAL.violet} mv={r.eleven?.plan ? <Meter n={r.eleven.plan.used} max={r.eleven.plan.limit} c={PAL.violet} lo={`${credits(r.eleven.plan.used)} this cycle`} hi={credits(r.eleven.plan.limit)} /> : undefined} />,
-        <Kpi key="k" i={5} label="Tightest cap" value={`${Math.round(tightShare * 100)}%`} sub={tight ? tight.label : "no caps"} c={PAL.amber} tone={tightShare >= 1 ? "red" : tightShare >= 0.8 ? "amber" : ""} mv={<Meter n={tightShare * 100} max={100} c={PAL.amber} lo="0%" hi="100%" mark={80} markTxt="warn 80%" />} />,
-      ]}
+      h="AI usage."
+      em={!low ? "Nothing read yet." : lowTone === "over" ? `${low[0]} is used up.` : lowTone === "warn" ? `${low[0]} is running low.` : claudeLeft === null ? "Claude's week isn't known yet." : "Nothing is running low."}
+      emTone={lowTone === "over" ? RED : lowTone === "warn" ? PAL.amber : PAL.gold}
+      sub="What you have left on each plan, then what you've used."
+      kpis={[]}
     >
-      <HeroRow c={PAL.gold} title="Under the caps" value={Math.round(Math.max(0, 1 - tightShare) * 100)} label="% headroom" sub={tight ? `on ${tight.label}` : undefined} note="Headroom left on the tightest monthly cap.">
-        <Pnl title="Caps" sub="each budget, this month" a={PAL.gold}>
-          <Capsule items={r.caps.map((c) => [c.label, c.cap ? c.usd / c.cap : 0, capTone(c.usd, c.cap) === "over" ? RED : capTone(c.usd, c.cap) === "warn" ? PAL.amber : PAL.gold, showcase ? `${Math.round((c.cap ? c.usd / c.cap : 0) * 100)}%` : `${usd(c.usd)} of ${usd(c.cap)}`] as [string, number, string, string])} />
-        </Pnl>
-        <Pnl title="By provider" sub={when} a={PAL.gold}>
+      <div className="lfg">
+        <LeftCard
+          name="Claude, this week"
+          c={PAL.coral}
+          big={claudeLeft === null ? "–" : `${week?.state === "estimate" ? "about " : ""}${claudeLeft}%`}
+          unit={claudeLeft === null ? "not known yet" : "left"}
+          pct={claudeLeft}
+          tone={claudeLeft === null ? "ok" : leftOf(claudeLeft).tone}
+          line={`Your threads used ${money(week?.usd ?? 0)} worth ${week?.resetsAt ? "since the week began" : "in the last 7 days"}. The Max plan covers it.`}
+          reset={week?.resetsAt ? `Resets ${day(week.resetsAt)}, ${inDays(week.resetsAt, r.now)}` : "Resets once a week"}
+          note={week?.state === "estimate" && week.saidAt ? `An estimate from what you entered ${ago(week.saidAt, r.now)}.` : week?.state === "said" && week.saidAt ? `As you entered it ${ago(week.saidAt, r.now)}.` : undefined}
+        >
+          <WeekForm key={week?.saidAt ?? 0} resetsAt={week?.resetsAt ?? null} open={claudeLeft === null} onSaid={onSaid} />
+        </LeftCard>
+        <LeftCard
+          name="ElevenLabs, this month's plan"
+          c={PAL.violet}
+          big={elevenPct === null ? "–" : `${Math.round(elevenPct)}%`}
+          unit={elevenPct === null ? "no answer yet" : "left"}
+          pct={elevenPct}
+          tone={elevenPct === null ? "ok" : leftOf(elevenPct).tone}
+          line={plan && elevenLeft !== null ? `${elevenLeft.toLocaleString("en-US")} credits left of ${plan.limit.toLocaleString("en-US")}.` : "ElevenLabs hasn't shared the plan's credits yet."}
+          reset={plan?.resetAt ? `Resets ${shortDay(plan.resetAt)}, ${inDays(Date.parse(plan.resetAt), r.now)}` : "Resets once a month"}
+          note={r.eleven && elevenLeft !== null && r.eleven.state === "ok" ? lasts(elevenLeft, r.eleven.perDay, plan?.resetAt ?? null, r.now) : undefined}
+        />
+        <LeftCard
+          name="The Desk's AI budgets, this month"
+          c={PAL.gold}
+          big={budgetPct === null ? "–" : `${Math.round(budgetPct)}%`}
+          unit="left"
+          pct={budgetPct}
+          tone={budget.tight ? (capTone(budget.tight.usd, budget.tight.cap) === "ok" ? "ok" : capTone(budget.tight.usd, budget.tight.cap)) : "ok"}
+          line={`${money(budget.left)} left of ${money(budget.cap)}, about ${money(budget.perWeek)} a week.`}
+          reset={`Resets ${utcDay(budget.resetsAt)}, ${inDays(budget.resetsAt, r.now)}`}
+          note={budget.tight ? `These are limits you set for Skippy, email and the rest. Closest to its limit: ${budget.tight.label}, ${Math.round((budget.tight.cap ? budget.tight.usd / budget.tight.cap : 0) * 100)}% used.` : undefined}
+        />
+      </div>
+      <header className="usd2">
+        <div>
+          <h2>What you&apos;ve used</h2>
+          <p>{when.charAt(0).toUpperCase() + when.slice(1)}{r.span === "day" ? `. A day here starts at ${turns}.` : ""}</p>
+        </div>
+        <SpanSwitch span={span} onSpan={onSpan} />
+      </header>
+      <div className="kgrid" style={{ "--n": 3 } as CSSProperties}>
+        <Kpi i={0} label="Paid by the call" value={money(r.spent.usd)} sub={r.span === "month" ? `real money; on pace for ${money(r.month.projected)}` : "real money, mostly OpenAI images"} />
+        <Kpi i={3} label="Claude threads" value={r.claude ? money(r.claude.usd) : "–"} sub={r.claude ? `${r.claude.undated ? "at least, " : ""}at list price; your Max plan covers it` : "no reading yet"} c={PAL.coral} />
+        <Kpi i={4} label="ElevenLabs" value={r.eleven ? credits(r.eleven.total) : "–"} sub={r.eleven ? "credits, covered by your plan" : "no reading yet"} c={PAL.violet} />
+      </div>
+      <Row2>
+        <Pnl title={r.days > 62 ? "Money by week" : "Money by day"} sub={`dollars by provider, ${when}`} a={PAL.gold} cls="grow">
+        <DayBars days={columns(r.byDay.map((d) => ({ day: d.day, parts: (["anthropic", "google", "openai"] as const).map((p) => d.usd[p]) })))} bands={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} fmt={(n) => (showcase ? "" : usd(n))} />
+        <Legend items={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} />
+      </Pnl>
+        <Pnl title="Who billed it" sub={when} a={PAL.gold} cls="side2">
           <Donut parts={provs} center={money(r.spent.usd)} sub={r.span === "month" ? "this month" : r.span === "week" ? "7 days" : r.span === "all" ? "all time" : "today"} fmt={money} />
         </Pnl>
-      </HeroRow>
-      <Row2>
-        <Pnl title="Claude threads" sub={`${when}, at list price; your Max plan covers them`} a={PAL.coral} cls="grow">
-          {r.claude?.top.length ? <HBars items={r.claude.top.map((t, k) => [showcase ? `Thread ${k + 1}` : t.title, t.usd, PAL.coral, `${shortDay(t.created.slice(0, 10))} to ${shortDay(t.last.slice(0, 10))} · ${fmtTok(t.tokensOut)} written`])} fmt={money} /> : <p className="rs">{r.claude ? "No thread has a reading in this span yet." : "No reading has come in yet."}</p>}
-        </Pnl>
-        <Pnl title="All the threads" sub={r.claude ? `read ${ago(r.claude.at, r.now)}` : undefined} a={PAL.coral} cls="side2">
-          {r.claude ? (
-            <>
-              <div className="figs">
-                <Fig n={money(r.claude.usd)} label="at list price" c={PAL.coral} />
-                <Fig n={r.claude.count.toLocaleString()} label="threads" />
-                <Fig n={fmtTok(r.claude.written)} label="written" />
-                <Fig n={fmtTok(r.claude.read)} label="read" />
-              </div>
-              {r.claude.growth.slice(-5).reverse().map((g) => <Al key={g.day} c={PAL.coral} title={shortDay(g.day)} line={`${fmtTok(g.tokens)} tokens more than the reading before`} right={<small className="mono">{money(g.usd)}</small>} />)}
-              <p className="rs">The least it can be: work on another Claude account or straight on your computers isn&apos;t in here. Threads only report a running total, so single days start on {shortDay(new Date(r.claude.since).toISOString().slice(0, 10))}.{r.claude.undated ? ` ${r.claude.undated} older ${r.claude.undated === 1 ? "thread" : "threads"} also ran in this span before then; what they used is only in All time.` : ""}</p>
-            </>
-          ) : null}
-        </Pnl>
       </Row2>
-      <Row2>
-        <Pnl title="ElevenLabs" sub={`credits ${chart}, ${when}`} a={PAL.violet} cls="grow">
+      <Row2 cls="even">
+        <Pnl title="Claude threads" sub={`${when}, at list price; your Max plan covers them`} a={PAL.coral} cls="grow">
+          {r.claude?.top.length ? <HBars items={r.claude.top.slice(0, 8).map((t, k) => [showcase ? `Thread ${k + 1}` : t.title, t.usd, PAL.coral, `${shortDay(t.created.slice(0, 10))} to ${shortDay(t.last.slice(0, 10))} · ${fmtTok(t.tokensOut)} written`])} fmt={money} /> : <p className="rs">{r.claude ? "No thread has a reading in this span yet." : "No reading has come in yet."}</p>}
+        </Pnl>
+        <Pnl title="ElevenLabs credits" sub={`credits ${chart}, ${when}`} a={PAL.violet} cls="grow">
           {r.eleven && r.eleven.total > 0 ? <DayBars days={columns(r.eleven.byDay.map((d) => ({ day: d.day, parts: [d.credits] })))} bands={[[PAL.violet, "Credits"]]} fmt={credits} /> : <p className="rs">{r.eleven?.permission ? "The ElevenLabs key isn't allowed to read usage. Turn on its usage permission at ElevenLabs and the days fill in." : r.eleven?.state === "refused" ? "ElevenLabs didn't share its daily usage last time." : r.eleven ? "No credits spent in this span." : "No reading has come in yet."}</p>}
         </Pnl>
-        <Pnl title="The bills" sub="what each company says, beside what was counted here" a={PAL.gold} cls="side2">
+      </Row2>
+      <More label="All the details">
+        <div className="body">
+          <Row2>
+            <Pnl title="Caps" sub="each budget, this month" a={PAL.gold}>
+          <Capsule items={r.caps.map((c) => [c.label, c.cap ? c.usd / c.cap : 0, capTone(c.usd, c.cap) === "over" ? RED : capTone(c.usd, c.cap) === "warn" ? PAL.amber : PAL.gold, showcase ? `${Math.round((c.cap ? c.usd / c.cap : 0) * 100)}%` : `${usd(c.usd)} of ${usd(c.cap)}`] as [string, number, string, string])} />
+        </Pnl>
+            <Pnl title="The bills" sub="what each company says, beside what was counted here" a={PAL.gold} cls="side2">
           {r.truth.filter((t) => t.provider !== "google").map((t) => (
             <Al
               key={t.provider}
@@ -482,24 +616,31 @@ export function TokenomicsDash({ usage, span, onSpan, showcase, legacy }: { usag
           {r.eleven?.byProduct.slice(0, 4).map((p) => <Al key={p.product} c={PAL.violet} title={p.product.replace(/_/g, " ")} line={when} right={<small className="mono">{credits(p.credits)}</small>} />)}
           {r.studio ? <p className="rs">{studioNote(r.studio, r.now)}</p> : null}
         </Pnl>
-      </Row2>
-      <Pnl title={r.days > 62 ? "Each week" : "Each day"} sub={`dollars by provider, ${when}`} a={PAL.gold}>
-        <DayBars days={columns(r.byDay.map((d) => ({ day: d.day, parts: (["anthropic", "google", "openai"] as const).map((p) => d.usd[p]) })))} bands={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} fmt={(n) => (showcase ? "" : usd(n))} />
-        <Legend items={(["anthropic", "google", "openai"] as const).map((p) => [PROV_COL[p] ?? PAL.gold, PROVIDER_NAME[p]] as [string, string])} />
-      </Pnl>
-      <Row2>
-        <Pnl title="By feature" sub={`the biggest spenders, ${when}`} a={PAL.gold} cls="grow">
+          </Row2>
+          <Row2>
+            <Pnl title="By feature" sub={`the biggest spenders, ${when}`} a={PAL.gold} cls="grow">
           <HBars items={[...unseen, ...r.byFeature.map((f) => [f.key, f.usd, PROV_COL[f.provider ?? ""] ?? PAL.gold, `${f.calls.toLocaleString()} calls`] as [string, number, string, string])].sort((a, b) => b[1] - a[1]).slice(0, 10)} fmt={money} />
         </Pnl>
-        <Pnl title="Worth a look" sub="waste the ledger found" a={PAL.amber} cls="side2">
-          {r.flags.length ? r.flags.slice(0, 6).map((f, k) => <Al key={k} c={f.tone === "warn" ? PAL.amber : PAL.slate} title={f.feature ?? f.kind} line={f.text} right={f.usd && !showcase ? <small className="mono">{usd(f.usd)}</small> : undefined} />) : <Al c={PAL.teal} title="Nothing flagged" line="no duplicate, uncached or failing calls worth chasing" />}
+            <Pnl title="All the threads" sub={r.claude ? `read ${ago(r.claude.at, r.now)}` : undefined} a={PAL.coral} cls="side2">
+          {r.claude ? (
+            <>
+              <div className="figs">
+                <Fig n={money(r.claude.usd)} label="at list price" c={PAL.coral} />
+                <Fig n={r.claude.count.toLocaleString()} label="threads" />
+                <Fig n={fmtTok(r.claude.written)} label="written" />
+                <Fig n={fmtTok(r.claude.read)} label="read" />
+              </div>
+              {r.claude.growth.slice(-5).reverse().map((g) => <Al key={g.day} c={PAL.coral} title={shortDay(g.day)} line={`${fmtTok(g.tokens)} tokens more than the reading before`} right={<small className="mono">{money(g.usd)}</small>} />)}
+              <p className="rs">The least it can be: work on another Claude account or straight on your computers isn&apos;t in here. Threads only report a running total, so single days start on {shortDay(new Date(r.claude.since).toISOString().slice(0, 10))}.{r.claude.undated ? ` ${r.claude.undated} older ${r.claude.undated === 1 ? "thread" : "threads"} also ran in this span before then; what they used is only in All time.` : ""}</p>
+            </>
+          ) : null}
         </Pnl>
-      </Row2>
-      <Row2>
-        <Pnl title="By model" sub={when} a={PAL.violet} cls="grow">
+          </Row2>
+          <Row2>
+            <Pnl title="By model" sub={when} a={PAL.violet} cls="grow">
           <HBars items={[...r.byModel].sort((a, b) => b.usd - a.usd).slice(0, 8).map((m) => [m.key, m.usd, PROV_COL[m.provider ?? ""] ?? PAL.gold, `${m.calls.toLocaleString()} calls`])} fmt={money} />
         </Pnl>
-        <Pnl title="Calls" sub={when} a={PAL.violet} cls="side2">
+            <Pnl title="Calls" sub={when} a={PAL.violet} cls="side2">
           <div className="figs">
             <Fig n={r.totals.calls.toLocaleString()} label="calls" />
             <Fig n={String(r.totals.searches)} label="web searches" />
@@ -507,8 +648,12 @@ export function TokenomicsDash({ usage, span, onSpan, showcase, legacy }: { usag
             <Fig n={`${Math.round(cacheShare * 100)}%`} label="read from cache" />
           </div>
         </Pnl>
-      </Row2>
-      <More>{legacy}</More>
+          </Row2>
+          <Pnl title="Worth a look" sub="waste the ledger found" a={PAL.amber} cls="side2">
+          {r.flags.length ? r.flags.slice(0, 6).map((f, k) => <Al key={k} c={f.tone === "warn" ? PAL.amber : PAL.slate} title={f.feature ?? f.kind} line={f.text} right={f.usd && !showcase ? <small className="mono">{usd(f.usd)}</small> : undefined} />) : <Al c={PAL.teal} title="Nothing flagged" line="no duplicate, uncached or failing calls worth chasing" />}
+        </Pnl>
+        </div>
+      </More>
     </Dash>
   );
 }

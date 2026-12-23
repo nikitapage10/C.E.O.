@@ -9,12 +9,17 @@
  *   POST /api/studio-social { mode: "carousel", caption, images, platforms }   → { id, status }  (an image carousel draft, 2 to 20 JPEG/PNG
  *                                                                                  links in order: an Instagram carousel and/or a TikTok photo post with no
  *                                                                                  music added, #1265; publish it like any other draft)
- *   POST /api/studio-social { mode: "publish", id, at? }                          → { id, status: "scheduled", at }  (only a draft this route made; `at` schedules it for a set time, up to 30 days out, 2026-11-26; with `at`, a post this route already scheduled is moved to the new time)
+ *   POST /api/studio-social { mode: "publish", id, at?, slot? }                   → { id, status: "scheduled", at }  (only a draft this route made; `at` schedules it for a set time, up to 30 days out, 2026-11-26; with `at`, a post this route already scheduled is moved to the new time)
  *   POST /api/studio-social { mode: "cancel", id }                                → { id, cancelled: true }  (only a draft or scheduled post this route made, never a published one; 2026-11-29, Ch 8 v1 held)
  *   POST /api/studio-social { mode: "status", id }                                → { id, status, platforms: [{ platform, status, url? }] }
  *   POST /api/studio-social { mode: "comments" }                                  → { posts: [{ id, accountId, platform, permalink, comments, text }] }
  *   POST /api/studio-social { mode: "reply", postId, accountId, commentId, message } → { id }  (a reply Nikita OKed, as the show)
  *   POST /api/studio-social { mode: "thread", postId, accountId }                 → { comments: [{ id, message, from, at, likes, replies, canReply }] }
+ *   POST /api/studio-social { mode: "slot", slot } | { mode: "slots" } | { mode: "slot-state", id, state, confirmed? } | { mode: "slot-rehearse", id }
+ *                                                                                   the backup poster's slots (./slots.ts, 2026-12-23): a finished post kept
+ *                                                                                   for its time, so it goes out even when no Claude session is awake. Every
+ *                                                                                   publish here claims its slot first (`slot` names it, else its caption
+ *                                                                                   does), so a post never goes out twice
  *   POST /api/studio-social { mode: "stats" }                                     → { at, profiles, posts }  (numbers for the daily growth log, #1227)
  *
  * Who: the feed key only (SUBMIND_FEED_TOKEN, a POST with no query, api/_site/roomkeys.ts), checked by the gate and
@@ -29,6 +34,7 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
+import { pickBlob, type BlobBackend } from "../_blob.js";
 import { roomKeyOf, STUDIO_SOCIAL_PATH } from "../_site/roomkeys.js";
 
 export { STUDIO_SOCIAL_PATH };
@@ -45,6 +51,8 @@ const UPLOAD_TYPES = ["video/mp4", "image/jpeg", "image/png"] as const;
 /** 2 GB: a 3-minute 1080x1920 render is a few hundred MB; Zernio takes up to 5 GB. */
 const SIZE_MAX = 2 * 1024 ** 3;
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
+/** A backup slot's id (./slots.ts): ep24, c23-24, f2-ad1. */
+const SLOT = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** The externalId every draft this route makes carries: publish refuses any post without it. */
 export const MINE = "ceo-studio-";
 /** How far out a publish is scheduled, so Zernio does the upload after this request has answered. */
@@ -62,7 +70,11 @@ export type SocialJob =
   | { mode: "draft"; caption: string; video: string; cover?: string; platforms: Platform[]; story?: true }
   | { mode: "carousel"; caption: string; images: string[]; platforms: Platform[] }
   | { mode: "status"; id: string }
-  | { mode: "publish"; id: string; at?: string }
+  | { mode: "publish"; id: string; at?: string; slot?: string }
+  | { mode: "slot"; slot: unknown }
+  | { mode: "slots" }
+  | { mode: "slot-state"; id: string; state: "waiting" | "held" | "thread"; confirmed?: string }
+  | { mode: "slot-rehearse"; id: string }
   | { mode: "cancel"; id: string }
   | { mode: "reply"; postId: string; accountId: string; commentId: string; message: string }
   | { mode: "thread"; postId: string; accountId: string };
@@ -72,6 +84,8 @@ export interface StudioSocialDeps {
   env: Record<string, string | undefined>;
   now: number;
   fetcher?: typeof fetch;
+  /** Where the backup poster's slots are kept (./slots.ts). */
+  blob?: BlobBackend | null;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -96,7 +110,7 @@ export function parseSocialJob(body: unknown): SocialJob | null {
   const b = body as Record<string, unknown>;
   const keys = Object.keys(b);
   const only = (...allowed: string[]) => keys.every((k) => allowed.includes(k));
-  if ((b.mode === "accounts" || b.mode === "comments" || b.mode === "stats") && only("mode")) return { mode: b.mode };
+  if ((b.mode === "accounts" || b.mode === "comments" || b.mode === "stats" || b.mode === "slots") && only("mode")) return { mode: b.mode };
   if (b.mode === "presign" && only("mode", "filename", "contentType", "size")) {
     const ct = b.contentType;
     if (typeof b.filename !== "string" || !FILENAME.test(b.filename)) return null;
@@ -124,8 +138,20 @@ export function parseSocialJob(body: unknown): SocialJob | null {
     return { mode: "carousel", caption: b.caption, images: imgs as string[], platforms: p as Platform[] };
   }
   if (b.mode === "cancel" && only("mode", "id") && typeof b.id === "string" && ID.test(b.id)) return { mode: "cancel", id: b.id };
-  if ((b.mode === "status" || b.mode === "publish") && only("mode", "id") && typeof b.id === "string" && ID.test(b.id)) return { mode: b.mode, id: b.id };
-  if (b.mode === "publish" && only("mode", "id", "at") && typeof b.id === "string" && ID.test(b.id) && typeof b.at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/.test(b.at) && Number.isFinite(Date.parse(b.at))) return { mode: "publish", id: b.id, at: b.at };
+  if (b.mode === "status" && only("mode", "id") && typeof b.id === "string" && ID.test(b.id)) return { mode: "status", id: b.id };
+  if (b.mode === "publish" && only("mode", "id", "at", "slot") && typeof b.id === "string" && ID.test(b.id)) {
+    if (b.at !== undefined && !(typeof b.at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/.test(b.at) && Number.isFinite(Date.parse(b.at)))) return null;
+    if (b.slot !== undefined && !(typeof b.slot === "string" && SLOT.test(b.slot))) return null;
+    return { mode: "publish", id: b.id, ...(b.at ? { at: b.at as string } : {}), ...(b.slot ? { slot: b.slot as string } : {}) };
+  }
+  if (b.mode === "slot" && only("mode", "slot")) return { mode: "slot", slot: b.slot };
+  // "waiting" lets the backup send it, so it takes Nikita's words that the cut is finished.
+  if (b.mode === "slot-state" && only("mode", "id", "state", "confirmed") && typeof b.id === "string" && SLOT.test(b.id)) {
+    if (b.state === "waiting") return typeof b.confirmed === "string" && b.confirmed.trim() && b.confirmed.length <= 300 ? { mode: "slot-state", id: b.id, state: b.state, confirmed: b.confirmed.trim() } : null;
+    if ((b.state === "held" || b.state === "thread") && b.confirmed === undefined) return { mode: "slot-state", id: b.id, state: b.state };
+    return null;
+  }
+  if (b.mode === "slot-rehearse" && only("mode", "id") && typeof b.id === "string" && SLOT.test(b.id)) return { mode: "slot-rehearse", id: b.id };
   if (b.mode === "thread" && only("mode", "postId", "accountId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
     return { mode: "thread", postId: b.postId, accountId: b.accountId };
   }
@@ -218,6 +244,23 @@ export function carouselBody(job: SocialJob & { mode: "carousel" }, accountIds: 
   };
 }
 
+/** Make a draft of a video or a carousel in Zernio: never published here. */
+export async function makeDraft(deps: ZernioDeps, job: SocialJob & { mode: "draft" | "carousel" }): Promise<{ ok: true; id: string; status: string } | { ok: false; error: string; status: number }> {
+  const no = (status: number) => ({ ok: false as const, error: `zernio-${status}`, status: status === 401 || status === 403 ? 503 : 502 });
+  const r = await accounts(deps);
+  if (!r.ok) return no(r.status);
+  const ids = {} as Record<Platform, string>;
+  for (const p of job.platforms) {
+    const found = r.data.find((a) => a.platform === p && a.active && a.id);
+    if (!found) return { ok: false, error: `no-${p}-account`, status: 409 };
+    ids[p] = found.id;
+  }
+  const made = await zernio(deps, "POST", "/posts", job.mode === "draft" ? draftBody(job, ids, deps.now) : carouselBody(job, ids, deps.now));
+  if (!made.ok) return no(made.status);
+  const post = (made.data as { post?: { _id?: unknown; status?: unknown } } | null)?.post;
+  return { ok: true, id: str(post?._id) ?? "", status: str(post?.status) ?? "draft" };
+}
+
 /** Publish one of this route's own drafts, a minute out or at a set time (at most 30 days ahead). Refuses anything else in the account. */
 export async function publishDraft(deps: ZernioDeps, id: string, when?: string): Promise<{ ok: true; at: string } | { ok: false; error: string; status: number }> {
   if (!ID.test(id)) return { ok: false, error: "bad-request", status: 400 };
@@ -284,7 +327,22 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
     }
     if (job.mode === "cancel") {
       const r = await cancelPost(deps, job.id);
+      if (r.ok && deps.blob) await (await import("./slots.js")).holdCancelled(deps.blob, job.id, deps.now).catch(() => undefined);
       return r.ok ? json({ id: job.id, cancelled: true }) : json({ error: r.error }, r.status);
+    }
+    if (job.mode === "slot" || job.mode === "slots" || job.mode === "slot-state" || job.mode === "slot-rehearse") {
+      if (!deps.blob) return json({ error: "not-set-up" }, 503);
+      const slots = await import("./slots.js");
+      if (job.mode === "slots") return json({ slots: await slots.listSlots(deps.blob), beat: await slots.lastBeat(deps.blob) });
+      if (job.mode === "slot-rehearse") {
+        const got = await slots.rehearseSlot({ zernio: deps, blob: deps.blob, now: Date.now }, job.id);
+        return json(got, got.ok ? 200 : 502);
+      }
+      const post = job.mode === "slot" ? slots.readSlot(job.slot) : null;
+      if (job.mode === "slot" && !post) return json({ error: "bad-slot" }, 400);
+      const got = post ? await slots.keepSlot(deps.blob, post, deps.now) : job.mode === "slot-state" ? await slots.setSlot(deps.blob, job.id, job.state, deps.now, job.confirmed) : null;
+      if (!got) return json({ error: "bad-request" }, 400);
+      return got.ok ? json({ ok: true, id: got.slot.id, state: got.slot.state, at: got.slot.at }) : json({ error: got.error }, got.status);
     }
     if (job.mode === "presign") {
       const r = await zernio(deps, "POST", "/media/presign", { filename: job.filename, contentType: job.contentType, size: job.size });
@@ -294,21 +352,12 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
       return json({ uploadUrl: d.uploadUrl, publicUrl: d.publicUrl });
     }
     if (job.mode === "draft" || job.mode === "carousel") {
-      const r = await accounts(deps);
-      if (!r.ok) return fail(r.status);
-      const ids = {} as Record<Platform, string>;
-      for (const p of job.platforms) {
-        const found = r.data.find((a) => a.platform === p && a.active && a.id);
-        if (!found) return json({ error: `no-${p}-account` }, 409);
-        ids[p] = found.id;
-      }
-      const made = await zernio(deps, "POST", "/posts", job.mode === "draft" ? draftBody(job, ids, deps.now) : carouselBody(job, ids, deps.now));
-      if (!made.ok) return fail(made.status);
-      const post = (made.data as { post?: { _id?: unknown; status?: unknown } } | null)?.post;
-      return json({ id: str(post?._id) ?? "", status: str(post?.status) ?? "draft" }, 201);
+      const made = await makeDraft(deps, job);
+      return made.ok ? json({ id: made.id, status: made.status }, 201) : json({ error: made.error }, made.status);
     }
     if (job.mode === "publish") {
-      const r = await publishDraft(deps, job.id, job.at);
+      const { guardedPublish } = await import("./slots.js");
+      const r = await guardedPublish(deps, deps.blob, job.id, job.at, job.slot);
       return r.ok ? json({ id: job.id, status: "scheduled", at: r.at }) : json({ error: r.error }, r.status);
     }
     if (job.mode === "reply") {
@@ -352,5 +401,5 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
 }
 
 export function POST(request: Request): Promise<Response> {
-  return studioSocial(request, { key: process.env.ZERNIO_API_KEY?.trim() ?? "", env: process.env, now: Date.now() });
+  return studioSocial(request, { key: process.env.ZERNIO_API_KEY?.trim() ?? "", env: process.env, now: Date.now(), blob: pickBlob(process.env) });
 }

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type SkinnedMesh, type SphereGeometry } from "three";
+import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type SkinnedMesh, type SphereGeometry, type Texture } from "three";
 import type { Band } from "../../../world/src/agents/bodies/recolor.ts";
 import type { Pose } from "./persona.ts";
 
@@ -187,4 +187,215 @@ function capDistances(geo: SphereGeometry, mesh: SkinnedMesh, wSeg: number, hSeg
   bg.dispose();
   (baked.material as MeshBasicMaterial).dispose();
   return cur;
+}
+
+const wiped = new WeakMap<object, Texture>();
+
+/**
+ * His skin without the face the model came with. The model's own picture has a winking face painted on the head, and the
+ * face of light was being drawn on top of it (Nikita, 2026-12-23: "we never took out the face from the original model.
+ * So it's actually overlaid"). The picture is a patchwork, so the face is found through the mesh: every triangle on the
+ * front of the head, where the cap sits, has its dark and white paint filled in from the skin around it. Done once for
+ * each picture; the model's file is left as it was.
+ */
+export function wipeFace(source: Texture, mesh: SkinnedMesh): Texture {
+  const img = source.image as (CanvasImageSource & { width: number; height: number }) | null;
+  if (!img || typeof document === "undefined" || !img.width) return source;
+  const hit = wiped.get(img);
+  if (hit) return hit;
+  const uv = mesh.geometry.getAttribute("uv");
+  const idx = mesh.geometry.getIndex();
+  const sp = mesh.geometry.getAttribute("position");
+  if (!uv || !idx) return source;
+  const W = img.width;
+  const H = img.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return source;
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, W, H);
+  const px = data.data;
+
+  // Which vertices are on the front of the head, in the pose the model came in.
+  const v = new Vector3();
+  const front = new Uint8Array(sp.count);
+  for (let i = 0; i < sp.count; i++) {
+    mesh.getVertexPosition(i, v);
+    v.applyMatrix4(mesh.matrixWorld).sub(HEAD.c);
+    const d = v.length();
+    if (d < HEAD.r * 0.6 || d > HEAD.r * 1.3) continue;
+    v.divideScalar(d);
+    // The cap's own span: forward of the ears, below the hat's brim, above the collar.
+    if (v.z > 0.3 && v.y < Math.cos(TH0) + 0.22 && v.y > Math.cos(TH1) - 0.05) front[i] = 1;
+  }
+
+  // Their triangles, drawn into a mask the size of the picture.
+  const mask = new Uint8Array(W * H);
+  const at = (i: number): [number, number] => [uv.getX(i) * W, (source.flipY ? 1 - uv.getY(i) : uv.getY(i)) * H];
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t);
+    const b = idx.getX(t + 1);
+    const c = idx.getX(t + 2);
+    if (!front[a] || !front[b] || !front[c]) continue;
+    const [ax, ay] = at(a);
+    const [bx, by] = at(b);
+    const [cx, cy] = at(c);
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(area) < 1e-6) continue;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx)) - 1);
+    const x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)) + 1);
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)) - 1);
+    const y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)) + 1);
+    // A little slack at the edges, so the seam between two triangles is never missed.
+    const slack = 1.5 / Math.sqrt(Math.abs(area));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const qx = x + 0.5;
+        const qy = y + 0.5;
+        const w0 = ((bx - qx) * (cy - qy) - (by - qy) * (cx - qx)) / area;
+        const w1 = ((cx - qx) * (ay - qy) - (cy - qy) * (ax - qx)) / area;
+        const w2 = 1 - w0 - w1;
+        if (w0 >= -slack && w1 >= -slack && w2 >= -slack) mask[y * W + x] = 1;
+      }
+  }
+
+  // The skin's own tone: the middle of what is on the head. Paint is what stands well off it, darker or whiter.
+  const tones: number[] = [];
+  const lum = (o: number) => (px[o]! * 0.299 + px[o + 1]! * 0.587 + px[o + 2]! * 0.114) / 255;
+  for (let i = 0; i < mask.length; i += 7) if (mask[i]) tones.push(lum(i * 4));
+  if (tones.length < 50) return source;
+  tones.sort((p, q) => p - q);
+  const skin = tones[Math.floor(tones.length * 0.5)]!;
+  const paint = new Uint8Array(W * H);
+  let any = 0;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    const l = lum(i * 4);
+    if (l < skin * 0.88 || l > Math.min(0.985, skin + 0.09)) {
+      paint[i] = 1;
+      any++;
+    }
+  }
+  if (!any) return source;
+  // The paint's soft edge goes too: two texels out, inside the mask.
+  for (let k = 0; k < 2; k++) {
+    const grow: number[] = [];
+    for (let y = 1; y < H - 1; y++)
+      for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x;
+        if (mask[i] && !paint[i] && (paint[i - 1] || paint[i + 1] || paint[i - W] || paint[i + W])) grow.push(i);
+      }
+    for (const i of grow) paint[i] = 1;
+  }
+  // Fill it in from the skin beside it, ring by ring, so the head keeps its own shading.
+  for (let pass = 0; pass < 200; pass++) {
+    const fill: [number, number, number, number][] = [];
+    for (let y = 1; y < H - 1; y++)
+      for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x;
+        if (!paint[i]) continue;
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let n = 0;
+        for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) {
+          if (paint[j] || !mask[j]) continue;
+          r += px[j * 4]!;
+          g += px[j * 4 + 1]!;
+          b += px[j * 4 + 2]!;
+          n++;
+        }
+        if (n) fill.push([i, r / n, g / n, b / n]);
+      }
+    if (!fill.length) break;
+    for (const [i, r, g, b] of fill) {
+      px[i * 4] = r;
+      px[i * 4 + 1] = g;
+      px[i * 4 + 2] = b;
+      paint[i] = 0;
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = source.colorSpace;
+  tex.flipY = source.flipY;
+  tex.wrapS = source.wrapS;
+  tex.wrapT = source.wrapT;
+  tex.magFilter = source.magFilter;
+  tex.minFilter = source.minFilter;
+  tex.anisotropy = source.anisotropy;
+  tex.channel = source.channel;
+  wiped.set(img, tex);
+  return tex;
+}
+
+const shaved = new WeakSet<object>();
+
+/**
+ * The face the model was sculpted with, taken off: its brows and other small pieces stand proud of the head as shapes of
+ * their own, so wiping the paint left them showing above the brows of light (Nikita, 2026-12-23). Every small separate
+ * piece of the mesh that sits wholly on the front of the head is left out of what is drawn. The head itself, the hat and
+ * the collar are far bigger pieces and stay. Done once for each geometry; the model's file is left as it was.
+ */
+export function shaveFace(mesh: SkinnedMesh): number {
+  const geo = mesh.geometry;
+  const idx = geo.getIndex();
+  const sp = geo.getAttribute("position");
+  if (!idx || shaved.has(geo)) return 0;
+  shaved.add(geo);
+  // Vertices at the same place are one (a seam in the picture splits them): pieces are found by place, not by number.
+  const parent = new Int32Array(sp.count);
+  const at = new Map<string, number>();
+  const v = new Vector3();
+  const rel = new Float32Array(sp.count * 3);
+  for (let i = 0; i < sp.count; i++) {
+    mesh.getVertexPosition(i, v);
+    v.applyMatrix4(mesh.matrixWorld);
+    const key = `${Math.round(v.x * 5000)},${Math.round(v.y * 5000)},${Math.round(v.z * 5000)}`;
+    const first = at.get(key);
+    parent[i] = first ?? i;
+    if (first === undefined) at.set(key, i);
+    v.sub(HEAD.c);
+    rel[i * 3] = v.x;
+    rel[i * 3 + 1] = v.y;
+    rel[i * 3 + 2] = v.z;
+  }
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]!]!;
+      i = parent[i]!;
+    }
+    return i;
+  };
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = find(idx.getX(t));
+    const b = find(idx.getX(t + 1));
+    const c = find(idx.getX(t + 2));
+    parent[b] = a;
+    parent[c] = a;
+  }
+  // Each piece: how many triangles, and whether all of it is on the face.
+  const size = new Map<number, number>();
+  const off = new Set<number>();
+  for (let t = 0; t < idx.count; t += 3) {
+    const root = find(idx.getX(t));
+    size.set(root, (size.get(root) ?? 0) + 1);
+    for (let k = 0; k < 3; k++) {
+      const i = idx.getX(t + k) * 3;
+      const d = Math.hypot(rel[i]!, rel[i + 1]!, rel[i + 2]!);
+      if (d > HEAD.r * 1.45 || d < HEAD.r * 0.55 || rel[i + 2]! / d < 0.25 || rel[i + 1]! / d > Math.cos(TH0) + 0.3 || rel[i + 1]! / d < Math.cos(TH1) - 0.05) off.add(root);
+    }
+  }
+  const total = idx.count / 3;
+  const gone = new Set([...size].filter(([root, n]) => !off.has(root) && n < total * 0.04).map(([root]) => root));
+  if (!gone.size) return 0;
+  const keep: number[] = [];
+  for (let t = 0; t < idx.count; t += 3) {
+    if (gone.has(find(idx.getX(t)))) continue;
+    keep.push(idx.getX(t), idx.getX(t + 1), idx.getX(t + 2));
+  }
+  geo.setIndex(keep);
+  return total - keep.length / 3;
 }

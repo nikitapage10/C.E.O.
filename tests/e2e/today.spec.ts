@@ -283,7 +283,7 @@ test("on a phone the docket sits under the chamber, with no sideways scroll", as
 
 test("Settings in the Boiler Room has Hide, Ilyr's clock and Coming up", async ({ page }) => {
   await stub(page, true);
-  await page.goto(BASE + "/boiler/controls");
+  await page.goto(BASE + "/boiler/controls?legacy");
   const settings = page.locator("#ct-settings");
   await expect(settings.getByRole("heading", { name: "Settings" })).toBeVisible();
   await settings.locator(".bx-fold").click();

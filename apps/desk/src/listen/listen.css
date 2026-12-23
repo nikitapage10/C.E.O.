@@ -17,6 +17,56 @@
   font: 400 17px/1.45 "Jost Variable", system-ui, sans-serif;
 }
 
+/* ── The room he stands in (Nikita, 2026-12-23: "it's just him on a black background"). All of it is still light laid
+   over the page, so it costs nothing to keep moving: a glow behind him in his colour, a far field of motes, a ring of
+   light on the floor under him, and a deeper blue at the foot where the controls sit. ── */
+.ls::before,
+.ls::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ls::before {
+  z-index: 1;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 70% 34% at 50% 30%, color-mix(in srgb, var(--ls) 13%, transparent), transparent 72%),
+    radial-gradient(ellipse 120% 46% at 50% 108%, rgba(52, 76, 150, 0.3), transparent 70%),
+    radial-gradient(ellipse 90% 30% at 50% -6%, rgba(52, 76, 150, 0.2), transparent 70%);
+  transition: opacity 0.6s;
+}
+.ls::after {
+  z-index: 1;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff7e2 50%, transparent 51%),
+    radial-gradient(1px 1px at 83% 12%, #fff7e2 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 91% 34%, color-mix(in srgb, var(--ls) 80%, #fff) 50%, transparent 51%),
+    radial-gradient(1px 1px at 7% 41%, #cfd8ff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 22% 62%, color-mix(in srgb, var(--ls) 80%, #fff) 50%, transparent 51%),
+    radial-gradient(1px 1px at 76% 58%, #cfd8ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 64% 7%, #fff7e2 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 35% 9%, #cfd8ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 94% 71%, #fff7e2 50%, transparent 51%),
+    radial-gradient(1px 1px at 4% 79%, color-mix(in srgb, var(--ls) 80%, #fff) 50%, transparent 51%);
+}
+.ls[data-phase="speaking"]::before {
+  animation: ls-glow 2.4s ease-in-out infinite;
+}
+.ls[data-talking]::before {
+  opacity: 0.75;
+}
+@keyframes ls-glow {
+  50% {
+    opacity: 0.62;
+  }
+}
+.ls > :not(.ls__fig) {
+  z-index: 2;
+}
+
 /* ── Him ── */
 .ls__fig {
   position: absolute;
@@ -24,6 +74,16 @@
   height: 64%;
   transform-origin: 50% 0;
   transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* The light he stands in: it moves and shrinks with him. */
+.ls__fig::after {
+  content: "";
+  position: absolute;
+  inset: 86% 12% auto;
+  height: 11%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--ls) 38%, transparent), transparent);
 }
 .ls[data-talking] .ls__fig {
   transform: scale(0.8);
@@ -111,9 +171,11 @@
   align-self: flex-end;
   max-width: 84%;
   padding: 9px 15px;
+  border: 1px solid color-mix(in srgb, var(--ls) 26%, transparent);
   border-radius: 20px 20px 5px 20px;
-  background: rgba(255, 236, 205, 0.09);
-  color: #ddd5c6;
+  background: linear-gradient(160deg, rgba(255, 236, 205, 0.12), rgba(255, 236, 205, 0.05));
+  box-shadow: 0 0 22px -8px color-mix(in srgb, var(--ls) 55%, transparent);
+  color: #e6dfd1;
 }
 .ls__line--skippy {
   max-width: 94%;
@@ -127,6 +189,7 @@
   font-size: 24px;
   line-height: 1.32;
   color: #fff;
+  text-shadow: 0 0 26px color-mix(in srgb, var(--ls) 30%, transparent);
 }
 .ls__who {
   display: block;
@@ -154,9 +217,20 @@
   color: #cbc3b5;
 }
 .ls__dock {
+  position: relative;
+  padding-top: 14px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
+}
+/* A hairline of light over the controls, brightest under the orb. */
+.ls__dock::before {
+  content: "";
+  position: absolute;
+  inset: 0 -22px auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ls) 55%, transparent) 50%, transparent);
+  opacity: 0.55;
 }
 .ls__voice {
   justify-self: start;
@@ -192,7 +266,10 @@
     radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--ls) 42%, transparent), transparent 62%),
     color-mix(in srgb, var(--ls) 14%, var(--ground));
   cursor: pointer;
-  transition: transform 0.18s, border-color 0.5s;
+  box-shadow:
+    0 0 34px -6px color-mix(in srgb, var(--ls) 50%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.18s, border-color 0.5s, box-shadow 0.5s;
 }
 .ls__orb:active {
   transform: scale(0.94);
@@ -204,8 +281,22 @@
   border-radius: 50%;
   opacity: 0.25;
 }
-.ls[data-phase="listening"] .ls__halo {
+.ls[data-phase="listening"][data-ready] .ls__halo {
   animation: ls-out 2s ease-out infinite;
+}
+/* The microphone isn't open yet: the ring turns and the bars wait, so nothing looks like it is hearing him. */
+.ls[data-phase="listening"]:not([data-ready]) .ls__halo {
+  border-color: transparent;
+  border-top-color: var(--ls);
+  opacity: 0.7;
+  animation: ls-turn 0.9s linear infinite;
+}
+.ls[data-phase="listening"]:not([data-ready]) .ls__bars i {
+  animation: none;
+  opacity: 0.45;
+}
+.ls[data-phase="listening"]:not([data-ready]) .ls__orb {
+  opacity: 0.7;
 }
 .ls[data-phase="thinking"] .ls__halo {
   border-color: transparent;
@@ -338,57 +429,6 @@
 }
 
 /* An answer's card: the list, the options, the states, under the line he says. */
-.ls__card {
-  display: flex;
-  flex-direction: column;
-  margin-top: 12px;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--ls) 28%, transparent);
-  border-radius: 16px;
-  background: rgba(255, 236, 205, 0.05);
-  font-size: 17px;
-  line-height: 1.3;
-  font-weight: 400;
-  color: #e9e2d4;
-}
-.ls__cardtitle {
-  margin-bottom: 6px;
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ls);
-}
-.ls__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 7px 0;
-  border-top: 1px solid rgba(255, 236, 205, 0.08);
-}
-.ls__cardtitle + .ls__row,
-.ls__row:first-child {
-  border-top: 0;
-}
-.ls__rowvalue {
-  flex: none;
-  max-width: 55%;
-  text-align: right;
-  color: #b8b0a2;
-}
-.ls__card--compare .ls__row,
-.ls__card--note .ls__row {
-  flex-direction: column;
-  gap: 2px;
-}
-.ls__card--compare .ls__rowvalue,
-.ls__card--note .ls__rowvalue {
-  max-width: none;
-  text-align: left;
-}
-.ls__card--compare .ls__rowlabel {
-  color: var(--ls);
-}
-
 /* A card needs the room: he steps back and the conversation takes most of the page. */
 .ls[data-card] .ls__fig {
   transform: scale(0.42);
@@ -404,26 +444,4 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-}
-.ls__cutin {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  font: 400 13px/1 "Jost Variable", system-ui, sans-serif;
-  color: #8f887b;
-  cursor: pointer;
-}
-.ls__cutin[aria-checked="true"] {
-  color: var(--ls);
-}
-.ls__cardlink {
-  align-self: flex-start;
-  margin-top: 10px;
-  padding: 10px 18px;
-  border-radius: 20px;
-  background: var(--ls);
-  color: #15120b;
-  font-weight: 500;
-  font-size: 16px;
-  text-decoration: none;
 }

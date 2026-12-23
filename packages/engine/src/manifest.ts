@@ -119,7 +119,7 @@ export const RoomManifestSchema = z.strictObject({
    * Its sub-menu (`@ceo/engine/web/sections.ts`): the sections its page splits into, each at its own address under the
    * room's (the first at the room's own path). Optional: most rooms are one page. The Desk names the tab from them.
    */
-  sections: z.array(SectionSchema).min(2).max(8).optional(),
+  sections: z.array(SectionSchema).min(2).max(12).optional(),
   /**
    * Its voice intent handler (#638, `@ceo/engine/voice`): a lazy loader of a module exporting `intent`, which sees each
    * thing Nikita says on the room's page first and returns `{ say, actions? }`, or null to let the room's submind

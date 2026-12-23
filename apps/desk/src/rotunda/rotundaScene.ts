@@ -57,7 +57,7 @@ import { recolor } from "../../../world/src/agents/bodies/recolor.ts";
 import { modelUrl } from "../../../world/src/modelUrl.ts";
 import { cachedModel } from "../modelCache.ts";
 import { wasdPan } from "@ceo/engine/web/wasdPan.ts";
-import { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1 } from "../hologram/rig.ts";
+import { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1, shaveFace, wipeFace } from "../hologram/rig.ts";
 import type { Pose } from "../hologram/persona.ts";
 import { SKIPPY_MODEL } from "../council/live.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
@@ -603,7 +603,10 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   proto.traverse((o) => {
     if (!body && (o as SkinnedMesh).isSkinnedMesh) body = o as SkinnedMesh;
   });
-  const protoMap: Texture | null = body ? (((body as SkinnedMesh).material as MeshStandardMaterial).map ?? null) : null;
+  const rawMap: Texture | null = body ? (((body as SkinnedMesh).material as MeshStandardMaterial).map ?? null) : null;
+  // The face the model came with is taken off every member's skin: each wears only its face of light.
+  const protoMap: Texture | null = rawMap && body ? wipeFace(rawMap, body) : rawMap;
+  if (body) shaveFace(body);
   const box = new Box3().setFromObject(proto);
   const centre = box.getCenter(new Vector3());
   const height = box.max.y - box.min.y || 0.8;
@@ -677,7 +680,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     });
     const sk = mesh as SkinnedMesh | null;
     const mat = keep(((sk?.material as MeshStandardMaterial | undefined) ?? new MeshStandardMaterial()).clone());
-    if (colour && protoMap) mat.map = recolor(`rotunda-${colour}`, protoMap, [{ band: NAVY, color: colour }]);
+    if (protoMap) mat.map = colour ? recolor(`rotunda-${colour}`, protoMap, [{ band: NAVY, color: colour }]) : protoMap;
     mat.emissive = new Color(colour ?? "#8f9cff");
     mat.emissiveIntensity = 0;
     if (sk) {

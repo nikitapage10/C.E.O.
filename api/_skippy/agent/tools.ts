@@ -66,6 +66,13 @@ export interface ToolHost {
   calendar?: {
     read: (from?: string, to?: string) => Promise<{ ok: boolean; text: string }>;
     add: (ev: { title: string; start: string; minutes?: number; where?: string; who?: string; notes?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>;
+    remove?: (title: string, from?: string, to?: string) => Promise<{ ok: boolean; text: string }>;
+  } | null;
+  /** His to-do list, the one Today shows (api/_today/skippyTodos.ts): read, add, tick off; absent or null with no store. */
+  todos?: {
+    read: () => Promise<string>;
+    add: (items: string[]) => Promise<{ added: string[]; already: string[] }>;
+    done: (items: string[]) => Promise<{ done: string[]; missing: string[]; ambiguous: { said: string; could: string[] }[] }>;
   } | null;
   /** Every past conversation, searched (./recall.ts): the matching turns in words; absent or null with no store. */
   recall?: ((query: string, month?: string) => Promise<string>) | null;
@@ -388,6 +395,38 @@ const EXECUTORS: Record<string, Executor> = {
     run: async (i, host) => {
       if (!host.calendar) return { ok: false, text: "The calendar isn't set up on this copy." };
       return host.calendar.read(typeof i.from === "string" ? i.from : undefined, typeof i.to === "string" ? i.to : undefined);
+    },
+  },
+  calendar_remove: {
+    run: async (i, host) => {
+      if (!host.calendar?.remove) return { ok: false, text: "The calendar isn't set up on this copy." };
+      const got = await host.calendar.remove(str(i.title), typeof i.from === "string" ? i.from : undefined, typeof i.to === "string" ? i.to : undefined);
+      return got.ok ? { ok: true, text: got.text, did: "Took it off the calendar" } : got;
+    },
+  },
+  todo_read: { run: async (_i, host) => (host.todos ? { ok: true, text: await host.todos.read() } : { ok: false, text: "The to-do list isn't set up on this copy." }) },
+  todo_add: {
+    run: async (i, host) => {
+      if (!host.todos) return { ok: false, text: "The to-do list isn't set up on this copy." };
+      const items = (i.items as string[]).map((x) => plainLine(x, 200)).filter(Boolean);
+      if (!items.length) return { ok: false, text: "Nothing named to add." };
+      const r = await host.todos.add(items);
+      const text = [r.added.length && `Added to his to-do list: ${r.added.join("; ")}.`, r.already.length && `Already on it: ${r.already.join("; ")}.`].filter(Boolean).join(" ");
+      return { ok: true, text: text || "Nothing changed.", ...(r.added.length && { did: `Added ${r.added.length === 1 ? "a to-do" : `${r.added.length} to-dos`}` }) };
+    },
+  },
+  todo_done: {
+    run: async (i, host) => {
+      if (!host.todos) return { ok: false, text: "The to-do list isn't set up on this copy." };
+      const items = (i.items as string[]).map((x) => plainLine(x, 200)).filter(Boolean);
+      if (!items.length) return { ok: false, text: "Nothing named to tick off." };
+      const r = await host.todos.done(items);
+      const text = [
+        r.done.length && `Ticked off: ${r.done.join("; ")}.`,
+        r.missing.length && `Not on his to-do list: ${r.missing.join("; ")}.`,
+        ...r.ambiguous.map((a) => `"${a.said}" could be ${a.could.join(" or ")}: ask him which.`),
+      ].filter(Boolean).join(" ");
+      return { ok: r.done.length > 0 || !r.missing.length, text: text || "Nothing changed.", ...(r.done.length && { did: `Ticked off ${r.done.length === 1 ? "a to-do" : `${r.done.length} to-dos`}` }) };
     },
   },
   calendar_add: {

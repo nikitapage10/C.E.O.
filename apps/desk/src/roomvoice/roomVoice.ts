@@ -267,6 +267,8 @@ interface Recognition {
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onend: (() => void) | null;
   onerror: ((e: { error?: string }) => void) | null;
+  onstart?: (() => void) | null;
+  onaudiostart?: (() => void) | null;
   start(): void;
   stop(): void;
   abort(): void;
@@ -295,14 +297,20 @@ export interface Listener {
   cancel(): void;
 }
 
-/** `onOver` hears the browser end the listen on its own (a refusal, a long quiet), so the caller can finish at once. */
-export function listen(onWords: (words: string) => void, onOver?: () => void): Listener {
+/**
+ * `onOver` hears the browser end the listen on its own (a refusal, a long quiet), so the caller can finish at once.
+ * `onReady` hears the microphone really open: until then nothing said is heard, however ready the page looks.
+ */
+export function listen(onWords: (words: string) => void, onOver?: () => void, onReady?: () => void): Listener {
   const Rec = recognitionClass();
-  return Rec ? recognise(Rec, onWords, onOver) : record();
+  return Rec ? recognise(Rec, onWords, onOver, onReady) : record(onReady);
 }
 
-function recognise(Rec: new () => Recognition, onWords: (words: string) => void, onOver?: () => void): Listener {
+function recognise(Rec: new () => Recognition, onWords: (words: string) => void, onOver?: () => void, onReady?: () => void): Listener {
   const r = new Rec();
+  // The sound reaching it is the sure sign; a browser that only says it started gets a moment more.
+  r.onaudiostart = () => onReady?.();
+  r.onstart = () => void setTimeout(() => onReady?.(), 700);
   r.lang = navigator.language || "en-US";
   r.continuous = true;
   r.interimResults = true;
@@ -369,7 +377,7 @@ function recognise(Rec: new () => Recognition, onWords: (words: string) => void,
   };
 }
 
-function record(): Listener {
+function record(onReady?: () => void): Listener {
   let rec: MediaRecorder | null = null;
   let stream: MediaStream | null = null;
   let error: string | null = null;
@@ -383,6 +391,7 @@ function record(): Listener {
       rec = new MediaRecorder(s);
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       rec.start();
+      onReady?.();
     })
     .catch(() => {
       error = "The browser blocked the microphone.";

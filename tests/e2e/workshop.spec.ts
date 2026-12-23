@@ -81,9 +81,9 @@ function table(scale = 1): Buffer {
   return buf;
 }
 const panel = (page: Page) => page.locator(".ws-panel");
-/** Anything to tap that is under 44 px either way. */
+/** Anything to tap that is under 44 px either way. (The hint about the keys only shows to a mouse.) */
 const small = (page: Page) =>
-  page.locator(".ws-hall :is(button, input, select, summary, a):visible").evaluateAll((all) => all.map((e) => ({ r: e.getBoundingClientRect(), t: `${e.className} ${e.textContent}` })).filter(({ r }) => Math.min(r.width, r.height) < 43.5).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
+  page.locator(".ws-hall :is(.ws-panel, .ws-views) :is(button, input, select, summary, a):visible").evaluateAll((all) => all.map((e) => ({ r: e.getBoundingClientRect(), t: `${e.className} ${e.textContent}` })).filter(({ r }) => Math.min(r.width, r.height) < 43.5).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
 const walk = (page: Page, name: string) => page.locator(".ws-views").getByRole("button", { name, exact: true }).click();
 
 test("signing in to Bambu Lab with an emailed code brings the printer in (#1366)", async ({ page }) => {

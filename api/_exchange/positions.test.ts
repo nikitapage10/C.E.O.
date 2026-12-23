@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryAuthStore } from "../_desk/store.ts";
 import { signedInCookie } from "../_desk/testing.ts";
 import type { Fetcher } from "./polymarket.ts";
-import { GET, POSITIONS_PATH, READ_PATHS, US_API, forgetPositions, isPositions, keyFrom, shapePosition, shapeTrade, signedGet, type PositionsDeps, type UsKey } from "./positions.ts";
+import { GET, POSITIONS_PATH, READ_PATHS, US_API, US_CATALOGUE, forgetPositions, isPositions, keyFrom, nameOf, readPositions, shapePosition, shapeTrade, signedGet, type PositionsDeps, type UsKey } from "./positions.ts";
 import type { PmPositions } from "./types.ts";
 import { GET as worldGET } from "../world.ts";
 
@@ -61,11 +61,12 @@ const ACTIVITIES = {
 };
 
 /** A stand-in for Polymarket US: answers the two portfolio paths, checks every signature, and records each call. */
-function fakeUs(over: { positions?: unknown; activities?: unknown; status?: number } = {}) {
+function fakeUs(over: { positions?: unknown; activities?: unknown; status?: number; names?: Record<string, unknown> } = {}) {
   const calls: { url: string; method: string; headers: Record<string, string> }[] = [];
   const fetcher: Fetcher = async (url, init) => {
     const headers = Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>));
     calls.push({ url, method: init?.method ?? "GET", headers });
+    if (url.startsWith(US_CATALOGUE)) return over.names?.[url.slice(US_CATALOGUE.length)] ? new Response(JSON.stringify(over.names[url.slice(US_CATALOGUE.length)])) : new Response("", { status: 404 });
     const u = new URL(url);
     const ts = headers["X-PM-Timestamp"]!;
     const good = verify(null, Buffer.from(`${ts}${init?.method ?? "GET"}${u.pathname}`), KEY.publicKey, Buffer.from(headers["X-PM-Signature"] ?? "", "base64"));
@@ -78,6 +79,9 @@ function fakeUs(over: { positions?: unknown; activities?: unknown; status?: numb
   };
   return { fetcher, calls };
 }
+
+/** The calls made with the key, set apart from the public catalogue's. */
+const signedOf = <T extends { headers: Record<string, string> }>(calls: T[]): T[] => calls.filter((c) => Object.keys(c.headers).some((k) => k.startsWith("X-PM-")));
 
 function deps(fetcher: Fetcher, over: Partial<PositionsDeps> = {}): PositionsDeps & { auth: MemoryAuthStore } {
   const auth = new MemoryAuthStore();
@@ -122,15 +126,21 @@ describe("read-only by construction: the key never reaches an order endpoint", (
     expect(us.calls).toEqual([]);
   });
 
-  it("every call a full read makes is a GET to a read path", async () => {
+  it("every signed call a full read makes is a GET to a read path, and the catalogue is asked without the key", async () => {
     const us = fakeUs();
     const d = deps(us.fetcher);
     await GET(get(await signedInCookie(DESK_KEY, NOW, d.auth)), d);
-    expect(us.calls.length).toBe(2);
-    for (const c of us.calls) {
+    const signed = signedOf(us.calls);
+    expect(signed.length).toBe(2);
+    for (const c of signed) {
       expect(c.method).toBe("GET");
+      expect(c.url.startsWith(US_API)).toBe(true);
       expect((READ_PATHS as readonly string[]).includes(new URL(c.url).pathname)).toBe(true);
     }
+    // The rest is the public catalogue, asked for the one market no longer held, with nothing but its slug.
+    const rest = us.calls.filter((c) => !signed.includes(c));
+    expect(rest.map((c) => [c.method, c.url])).toEqual([["GET", `${US_CATALOGUE}old-market`]]);
+    expect(Object.keys(rest[0]!.headers)).toEqual(["Accept"]);
   });
 
   it("nothing in the repo's server code names an order, account or WebSocket path of Polymarket US", () => {
@@ -161,6 +171,19 @@ describe("Polymarket US's answers, trimmed and checked", () => {
     expect(shapePosition("dust-left-over", POSITIONS.positions["dust-left-over"])).toBeNull();
     expect(shapePosition("../evil", POSITIONS.positions["../evil"])).toBeNull();
     expect(shapePosition("x", "nope")).toBeNull();
+  });
+
+  it("names a market no longer held from the public catalogue, and says its slug when that doesn't answer", async () => {
+    const poy = { market: { question: "TIME Person of the Year 2026", title: "Zohran Mamdani" } };
+    expect(nameOf(poy)).toBe("TIME Person of the Year 2026: Zohran Mamdani");
+    expect(nameOf({ market: { question: "Will the Milwaukee Brewers cover -3.5 vs the Tampa Bay Rays in Game 5: MIL Brewers vs. TB Rays?" } })).toBe("Will the Milwaukee Brewers cover -3.5 vs the Tampa Bay Rays in Game 5?");
+    expect(nameOf({ nope: 1 })).toBe("");
+    forgetPositions();
+    const named = await readPositions(fakeUs({ names: { "old-market": poy } }).fetcher, usKey(), NOW);
+    expect(named.activity.find((t) => t.kind === "settled")!.market).toBe("TIME Person of the Year 2026: Zohran Mamdani");
+    forgetPositions();
+    const plain = await readPositions(fakeUs().fetcher, usKey(), NOW);
+    expect(plain.activity.find((t) => t.kind === "settled")!.market).toBe("Old market");
   });
 
   it("reads fills and settlements, marks a busted fill, and never keeps a deposit or an id", () => {
@@ -213,7 +236,7 @@ describe("GET /api/exchange-positions", () => {
     const cookie = await signedInCookie(DESK_KEY, NOW, d.auth);
     await GET(get(cookie), d);
     await GET(get(cookie), { ...d, now: NOW + 30_000 });
-    expect(us.calls.length).toBe(2);
+    expect(signedOf(us.calls).length).toBe(2);
     const down = fakeUs({ status: 500 });
     const res = await GET(get(cookie), { ...d, fetcher: down.fetcher, now: NOW + 120_000 });
     expect(((await res.json()) as { stale?: boolean }).stale).toBe(true);
@@ -246,7 +269,7 @@ describe("the subminds' read key (#281)", () => {
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
     expect(us.calls.length).toBeGreaterThan(0);
-    for (const c of us.calls) {
+    for (const c of signedOf(us.calls)) {
       expect(c.method).toBe("GET");
       expect((READ_PATHS as readonly string[]).includes(new URL(c.url).pathname)).toBe(true);
     }

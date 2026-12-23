@@ -714,13 +714,20 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.
   - *A recipe of his own* for a dish is kept with `keep` (`Meal.mine`), and the rack opens the dish that way.
+  - *Hands-free* (`useEar.ts`, `order.ts`): the round button by Next. It listens until it's turned off or cooking closes.
+    "Next", "back", "read it", "start the timer", "10 minute timer", "how long left" and "stop" count on their own, read on
+    the device. Anything else needs his name first ("Skippy, no garlic"): a plain change is made at once, the rest goes to
+    the Steward and is answered out loud. Everything else said in the room is ignored and sent nowhere by the page.
+  - *Timers* (`timers.ts`) ring every few seconds until stopped, for two and a half minutes. A phone that is locked or on
+    another app can't ring until he comes back to the page.
   - *On a phone* (`Phone.tsx`, `Sheet.tsx`; `handheld.ts` says what a phone is, on its side too) it is its own layout, not
     the table made small. Tonight comes first, with Cook tonight under the thumb, then the days ahead as rows. A tap on a
     place opens a sheet with every dish and the night's options; a plate held for a moment is carried to another day, and
     a whole row counts as the day. Cooking takes the whole screen: the picture on top, large lines, a tall Next (or a
     swipe), timers under the progress, and portions, size, heat, swaps and "Tell Skippy" behind Adjust. The step he
     reached is kept on the device for half a day (`places.ts`). Every step of every recipe has to fit a 390 by 664 screen
-    without scrolling. It adds no bar of its own, and the room's floating mic is off here on a phone.
+    without scrolling. The lines grow to the largest
+    size the step has room for, to be read from a step back. It adds no bar of its own, and the room's floating mic is off here on a phone.
   - To add a recipe to the book: `recipes.js` (ingredients), `method.js` (steps), and a round plate picture in
     `apps/world/public/kitchen/`. `kitchen.test.ts` checks the numbering and the lengths.
 - **Step pictures (#1010, #1016): off since #1357.** The kitchen acts its steps out in 3D, so no step picture is made any
@@ -903,17 +910,21 @@ niche says "waiting" and nothing else is put up.
 Myshka is the Lattice's own model with its own clips (`myshkaHouse.ts`), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
 stand, slower in the bends. The rig is always given the speed he is really doing, which is what keeps his paws on the floor.
+`catRounds.ts` (pure, tested) is what he does with himself: sits, washes, naps and stretches, now and then a dash. What really happens comes
+first: he goes to the bowl that was filled, the fountain that was drunk from or the Litter-Robot while it turns. Tapped, he comes to the front and looks up.
 
 ## The Hall page
 
 `/haven/hall` is the apartment as an architect would model it, from the private plan, in the last light of the day: its own floors,
-white walls capped in brass, and its real furniture (`maquette.ts`, the 3D house's models in one bronze material, nothing taller than the
-floor behind it can bear). The Qrevo on its dock is drawn larger than life so it can be found. Tapping rooms lights and polishes
+white walls capped in brass, and its real furniture (`maquette.ts`, the 3D house's models cast in three tones of bronze, nothing taller than the
+floor behind it can bear). The furniture and walls
+come from `dressed()` (house.ts), so the Hall always shows the rooms the 3D house shows. The page opens on the whole apartment, never on a
+close-up. The white Qrevo on its dock is drawn larger than life so it can be found, with a gold ring round it while it is out. Tapping rooms lights and polishes
 their floor and they are cleaned together. The vacuum's turret sweeps a line of light: `lidar.ts` works out how far it sees from
 the home's own walls (tested), so it goes out through doorways and stops at walls; brisk on a run, slow on the dock, dark while
 offline or with reduced motion. While it cleans, the robot stands where its own map puts it (about one reading behind) and leaves a
 shining lane. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall, `floorStage.ts` draws, `HallPage.tsx` has the
-controls. With no plan it is a plain floor and the rooms are chips in the panel.
+controls. With no plan it is a plain floor that says why, and the rooms are chips in the panel.
 
 ## The package room (#1353)
 

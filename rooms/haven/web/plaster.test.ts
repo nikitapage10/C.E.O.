@@ -22,3 +22,9 @@ it("whitens outside walls on their room side only, and leaves walls between room
 it("leaves the windows open, with wall under and over them", () => {
   expect(faces.filter((f) => f.seg[0] === 20).map((f) => [f.y0, f.y1])).toEqual([[0, 1], [9, 10]]);
 });
+
+it("leaves a balcony door open from the floor to the window tops, with wall over it", () => {
+  const door: Seg = [120, 0, 160, 0];
+  const got = plaster({ ...plan, balconies: [door] }, walls, { wall: 10, top: 9, sill: (w) => (w === door ? 0 : 1) });
+  expect(got.filter((f) => f.seg[0] === 120).map((f) => [f.y0, f.y1])).toEqual([[9, 10]]);
+});

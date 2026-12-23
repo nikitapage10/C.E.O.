@@ -1,15 +1,17 @@
 import * as THREE from "three";
 import { sceneDpr } from "@ceo/engine/web/phone.ts";
 import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
-import { CatWalk, type Spot } from "./catWalk.ts";
+import { CatRounds, type Stop } from "./catRounds.ts";
+import { CatWalk } from "./catWalk.ts";
 import { add, dice, drawn, Ease, makeMats, studioLight, type Machine, type Mats } from "./machines/kit.ts";
 import { dockstream, type DockstreamState } from "./machines/dockstream.ts";
 import { granary, type GranaryState } from "./machines/granary.ts";
 import { litterRobot, type LitterState } from "./machines/litterRobot.ts";
 import { polar, type PolarState } from "./machines/polar.ts";
-import { BOOTHS, boothX, CAT_SIDE, frameBooth, NICHE, SPAN, type Booth, type Poster } from "./petBooths.ts";
+import { BOOTHS, boothX, frameBooth, NICHE, SPAN, type Booth, type Poster } from "./petBooths.ts";
 import { floorLook } from "./finish.ts";
 import { WALL_WHITE } from "./style.ts";
+import { Motes } from "./motes.ts";
 import { Sheen } from "./sheen.ts";
 import type { HouseCat } from "./myshkaHouse.ts";
 import type { CatPose } from "./catBrain.ts";
@@ -23,9 +25,10 @@ import type { CatPose } from "./catBrain.ts";
  */
 
 export interface PetStates {
-  dry: GranaryState | null;
+  /** `fedAt` and `visits` are only watched for a change: something really happened there, and Myshka goes over. */
+  dry: (GranaryState & { fedAt?: string | null }) | null;
   wet: PolarState | null;
-  fountain: DockstreamState | null;
+  fountain: (DockstreamState & { visits?: number | null }) | null;
   litter: (LitterState & { cat: boolean }) | null;
 }
 export interface Insets {
@@ -48,7 +51,6 @@ const WALL_Z = -1.9;
 const FLUTE = 0.46;
 /** Myshka over his size in the house: as big beside the machines as he is at home. */
 const CAT = 13.4;
-const EASY = { pace: 3, gather: 2.6 }, BRISK = { pace: 4.4, gather: 4 };
 const HONEY = 0xffd3a1;
 const FONT = '"Bodoni Moda Variable", "Bodoni Moda", Didot, Georgia, serif';
 const SMALL = '"Jost Variable", Jost, "Geist Variable", system-ui, sans-serif';
@@ -91,6 +93,7 @@ interface Rig {
   shell: THREE.MeshStandardMaterial;
   pool: THREE.MeshBasicMaterial;
   cove: THREE.MeshBasicMaterial;
+  beam: { value: number };
   lamp: THREE.PointLight;
   lit: Ease;
   live: boolean;
@@ -106,6 +109,8 @@ export class PetStage {
   private world = new THREE.Group();
   private floor: THREE.Mesh;
   private sheen: Sheen | null = null;
+  private motes: Motes | null = null;
+  private frame = 0;
   private cam = new THREE.PerspectiveCamera(20, 1, 1, 260);
   private mats: Mats;
   private env: { texture: THREE.Texture; dispose(): void };
@@ -118,7 +123,11 @@ export class PetStage {
   private cat: HouseCat | null = null;
   private walk = new CatWalk({ x: -SPAN / 2 - 4, z: 5, heading: Math.PI / 2 });
   private catMode: CatPose["mode"] = "idle";
-  private catStop = -1;
+  private rounds = new CatRounds();
+  private stopAt: Stop | null = null;
+  private bow = new Ease(0, 2.6);
+  private onto = new Ease(0, 4);
+  private seen: PetStates | null = null;
   private catWait = 0;
   private catHidden = false;
   private ins: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -164,6 +173,10 @@ export class PetStage {
     this.wall();
     const crown = this.keep(plaster());
     for (const [i, b] of BOOTHS.entries()) this.build(b.id, i, crown);
+    if (!this.still && !isLite()) {
+      this.motes = this.keep(new Motes(BOOTHS.map((_, i) => ({ x: boothX(i), y: 5.4, z: -0.6, w: 5, h: 8, d: 3.4 })), 26, 0.075, 0xffdca8));
+      this.world.add(this.motes.points);
+    }
     this.glowEyes();
     this.bind();
     this.ro = new ResizeObserver(() => this.resize());
@@ -178,7 +191,12 @@ export class PetStage {
       if (this.dead) return c.dispose();
       this.cat = c;
       c.group.scale.multiplyScalar(CAT);
-      c.group.traverse((o) => void (o.castShadow = true));
+      c.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.castShadow = true;
+        // Fur, all of it: the model's own shine map leaves a glittering line along its seams under a lamp.
+        for (const f of [m.material ?? []].flat()) if (f instanceof THREE.MeshStandardMaterial) Object.assign(f, { metalnessMap: null, metalness: 0, roughnessMap: null, roughness: 0.92, side: THREE.DoubleSide });
+      });
       this.world.add(c.group);
       this.wake();
     }).catch(() => undefined);
@@ -257,6 +275,24 @@ export class PetStage {
     const pool = this.keep(new THREE.MeshBasicMaterial({ color: HONEY, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: this.soft() }));
     const spill = add(root, this.keep(new THREE.PlaneGeometry(11, 10).rotateX(-Math.PI / 2)), pool, 0, 0.015, WALL_Z + 1.4);
     spill.userData.floor = true;
+    // The lamp's own beam, coming down from the crown: strongest at the top, gone before the floor.
+    const beam = { value: 0 };
+    const air = this.keep(new THREE.ShaderMaterial({
+      uniforms: { uK: beam, uCol: { value: new THREE.Color(HONEY) }, uMap: { value: this.shaft() } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.BackSide,
+      vertexShader: `varying vec2 vUv; varying vec3 vN, vV;
+        void main() { vUv = uv; vec4 v = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = v.xyz; gl_Position = projectionMatrix * v; }`,
+      // Thin at its sides, where there is less lit air to look through.
+      fragmentShader: `uniform float uK; uniform vec3 uCol; uniform sampler2D uMap; varying vec2 vUv; varying vec3 vN, vV;
+        void main() { float e = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uCol * texture2D(uMap, vUv).rgb * uK * e * e * 1.7, 1.);
+        #include <colorspace_fragment>
+        }`,
+    }));
+    const cone = add(root, this.keep(new THREE.CylinderGeometry(0.55, 2.7, spring + R - 1, 48, 1, true)), air, 0, (spring + R) / 2 + 0.2, WALL_Z + 1.9);
+    cone.renderOrder = 3;
     /* the brass round the arch, and the line of light tucked behind it */
     const arch = (r: number) => {
       const p = new THREE.CurvePath<THREE.Vector3>();
@@ -312,7 +348,23 @@ export class PetStage {
     lamp.position.set(0, spring + 1.9, 2.4);
     root.add(lamp);
     root.traverse((o) => void (o.userData.booth = id));
-    this.rigs.set(id, { root, brass, halo, sign, word: solid, line, above, out: new Ease(1, 3), glow, key: "", shell, pool, cove, lamp, lit: new Ease(0, 2.4), live: false, spin: new Ease(s.yaw, 7), turn: 0, in: this.still ? 1 : -0.35 * i });
+    this.rigs.set(id, { root, brass, halo, sign, word: solid, line, above, out: new Ease(1, 3), glow, key: "", shell, pool, cove, beam, lamp, lit: new Ease(0, 2.4), live: false, spin: new Ease(s.yaw, 7), turn: 0, in: this.still ? 1 : -0.35 * i });
+  }
+
+  private shaftTex: THREE.CanvasTexture | null = null;
+  private shaft(): THREE.CanvasTexture {
+    return (this.shaftTex ??= this.keep(drawn(256, 128, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 128);
+      for (const [at, k] of [[0, 90], [0.3, 46], [0.7, 12], [1, 0]] as const) g.addColorStop(at, `rgb(${k},${k},${k})`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, 256, 128);
+      // Uneven round its edge, as light through dust is.
+      const r = dice(8);
+      for (let i = 0; i < 40; i++) {
+        c.fillStyle = `rgba(0,0,0,${r(0.03, 0.16)})`;
+        c.fillRect(r(-20, 256), 0, r(3, 26), 128);
+      }
+    })));
   }
 
   private softTex: THREE.CanvasTexture | null = null;
@@ -397,7 +449,14 @@ export class PetStage {
   }
 
   set(s: PetStates) {
-    const m = this.machines;
+    const m = this.machines, was = this.seen;
+    this.seen = s;
+    if (was) {
+      if (s.wet?.lidOpen && !was.wet?.lidOpen) this.callTo("wet");
+      else if (s.dry?.fedAt && was.dry && s.dry.fedAt !== was.dry.fedAt) this.callTo("dry");
+      else if (s.litter?.cycling && !was.litter?.cycling) this.callTo("litter");
+      else if (was.fountain && (s.fountain?.visits ?? 0) > (was.fountain.visits ?? Infinity)) this.callTo("fountain");
+    }
     m.dry.set(s.dry ?? { low: false, online: false, served: false });
     m.wet.set(s.wet ?? { front: null, lidOpen: false, online: false, full: [false, false, false] });
     m.fountain.set(s.fountain ?? { water: null, flowing: false, online: false });
@@ -409,6 +468,7 @@ export class PetStage {
 
   feed() {
     this.machines.dry.feed();
+    this.callTo("dry");
     this.wake();
   }
 
@@ -417,7 +477,8 @@ export class PetStage {
     this.focus = b;
     for (const x of BOOTHS) this.machines[x.id].open(x.id === b);
     for (const r of this.rigs.values()) r.turn = 0;
-    this.sendCat();
+    if (b) this.send(this.rounds.beside(b));
+    else this.catWait = 99;
     this.wake();
   }
 
@@ -479,6 +540,11 @@ export class PetStage {
       if (e.type === "pointercancel") return;
       if (e.pointerType !== "mouse" && this.focus && Math.abs(h.dx) > 44) return this.on.onSwipe(h.dx < 0 ? 1 : -1);
       if (h.moved > 8) return;
+      // Tap him and he comes up to the front and looks at you.
+      if (this.onCat(e.clientX, e.clientY)) {
+        this.send(this.rounds.greet(this.walk.at));
+        return this.wake();
+      }
       const b = this.pickAt(e.clientX, e.clientY);
       if (b && b !== this.focus) this.on.onPick(b);
     };
@@ -553,6 +619,7 @@ export class PetStage {
       r.shell.emissiveIntensity = 0.02 + k * 0.62;
       r.shell.color.setRGB(0.36, 0.25, 0.16).multiplyScalar(0.35 + k * 0.65);
       r.pool.color.set(HONEY).multiplyScalar(k * 0.75);
+      r.beam.value = k * 0.85;
       r.cove.color.set(0xffd08a).multiplyScalar(0.12 + k * 1.5);
       const out = r.out.to(this.focus === null ? 1 : 0, dt, still);
       if (out > 0.002 && out < 0.998) moving = true;
@@ -567,6 +634,7 @@ export class PetStage {
       if (Math.abs(yaw - to) > 0.001) moving = true;
       if (this.machines[b.id].step(dt, this.t, still) && (this.focus === null || Math.abs(BOOTHS.findIndex((x) => x.id === this.focus) - i) < 2)) moving = true;
     }
+    this.motes?.step(this.t, (this.H * this.gl.getPixelRatio()) / 2, BOOTHS.map((b) => this.rigs.get(b.id)!.lit.x));
     moving = this.moveCat(dt) || moving;
     moving = this.aim(dt) || moving;
     // The light stays with what is looked at, so its shadows are as sharp up close as they need to be.
@@ -584,7 +652,8 @@ export class PetStage {
 
   private render() {
     this.gl.shadowMap.needsUpdate = true;
-    this.sheen?.draw(this.gl, this.scene, this.cam, this.world, this.floor);
+    // The reflection lies blurred: every other frame of it is plenty.
+    if (this.frame++ % 2 === 0 || this.still) this.sheen?.draw(this.gl, this.scene, this.cam, this.world, this.floor);
     this.gl.shadowMap.needsUpdate = true;
     this.gl.render(this.scene, this.cam);
   }
@@ -606,55 +675,64 @@ export class PetStage {
     return now.some((n, i) => Math.abs(n - to[i]!) > (i === 3 ? 0.0005 : 0.01)) || Math.abs(this.lean.tx * (this.focus ? 0.07 : 0.04) - lx) > 0.0004;
   }
 
-  /** Where he stops: between the niches going one way, then back along the front; beside the one that is open while one is. */
-  private spotAt(i: number): Spot {
-    const f = this.focus && BOOTHS.findIndex((b) => b.id === this.focus);
-    if (typeof f === "number" && f >= 0) {
-      const side = CAT_SIDE[BOOTHS[f]!.id];
-      return { x: boothX(f) + side, z: 3.4, heading: side > 0 ? -0.85 : 0.85 };
-    }
-    const way: Spot[] = [
-      { x: boothX(0) + SPAN / 8 - 0.3, z: 4.6, heading: 1.05 },
-      { x: boothX(1) + SPAN / 8 - 0.3, z: 4.9, heading: 0.95 },
-      { x: boothX(2) + SPAN / 8 - 0.3, z: 4.6, heading: 1.05 },
-      { x: boothX(1) + SPAN / 8 - 0.6, z: 6.8, heading: -0.95 },
-      { x: boothX(0) - 0.6, z: 6.4, heading: -1 },
-    ];
-    return way[i % way.length]!;
+  /** A machine did something: he goes to see, unless another one is open in front of him. */
+  private callTo(b: Booth) {
+    if (this.focus === null || this.focus === b) this.send(this.rounds.to(b));
   }
-  private sendCat() {
+  private send(to: Stop) {
     if (this.still) return;
-    const to = this.spotAt(Math.max(0, this.catStop));
-    // Up off his haunches before he goes.
-    this.walk.go(to, this.catMode === "idle" ? 0.1 : 0.9);
+    this.stopAt = to;
+    // Up off his haunches before he goes, and out of a sleep with a long stretch.
+    this.walk.go(to.spot, this.catMode === "nap" ? 3.1 : this.catMode === "idle" ? 0.1 : 0.9);
+    if (this.catMode !== "walk") this.catMode = "idle";
     this.catWait = 0;
   }
 
-  /** His rounds: a stop at each spot to stand, sit and wash, then on. */
+  /** His rounds (catRounds.ts), walked along a curve (catWalk.ts), and what he does at each stop. */
   private moveCat(dt: number): boolean {
     const c = this.cat;
     if (!c) return false;
     c.group.visible = !this.catHidden;
     if (this.catHidden) return false;
     const w = this.walk;
+    let bow = 0, onto = 0;
     if (this.still) {
-      w.at = this.spotAt(1);
+      w.at = this.focus ? this.rounds.beside(this.focus).spot : { x: boothX(1) + SPAN / 8 - 0.3, z: 4.9, heading: 0.95 };
       this.catMode = "sit";
-    } else if (!w.there) {
-      w.step(dt, this.focus ? BRISK : EASY);
+    } else if (!this.stopAt) this.send(this.rounds.next(w.at));
+    else if (!w.there) {
+      w.step(dt, this.stopAt.gait);
       this.catMode = w.speed > 0.05 ? "walk" : "idle";
     } else {
       this.catWait += dt;
-      const t = this.catWait, wash = this.catStop % 2 === 1;
-      this.catMode = t < 1.6 ? "idle" : wash && t > 5 && t < 11 ? "groom" : "sit";
-      if (this.catStop < 0 || (!this.focus && t > (wash ? 13 : 9))) {
-        this.catStop++;
-        this.sendCat();
-      }
+      const t = this.catWait, { act, stay } = this.stopAt;
+      if (act === "eat") {
+        this.catMode = "idle";
+        // The two tall ones he gets his front paws up onto the plinth for.
+        onto = this.stopAt.up && t > 0.3 && t < stay - 0.8 ? 1 : 0;
+        // Head down to it, up for a look round halfway, and down again.
+        bow = t > 0.5 && t < stay - 1.2 && !(t > stay * 0.45 && t < stay * 0.45 + 1.8) ? (this.stopAt.up ? -0.45 : -1) + Math.sin(this.t * 7) * 0.04 : 0;
+      } else if (act === "greet") {
+        this.catMode = t < 0.6 ? "idle" : "sit";
+        bow = t > 1.6 && t < stay - 1 ? 0.55 : 0;
+      } else if (act === "stand") this.catMode = "idle";
+      else if (act === "nap") this.catMode = t < 1.2 ? "idle" : t < 3 ? "sit" : "nap";
+      else this.catMode = t < 1.6 ? "idle" : act === "groom" && t > 4.5 && t < stay - 2 ? "groom" : "sit";
+      if (t > stay) this.send(this.focus ? this.rounds.beside(this.focus) : this.rounds.next(w.at));
     }
+    c.look(this.bow.to(bow, dt, this.still), 0, this.onto.to(onto, dt, this.still));
     // Always the speed he is really doing: his paws are planted from it.
     c.update({ x: w.at.x, y: w.at.z, heading: w.at.heading, mode: this.catMode, speed: w.speed / CAT }, this.t, this.still ? 9 : dt, (x, y) => [x, y], 1);
     return true;
+  }
+  /** Is this point on him, near enough for a finger? */
+  private onCat(x: number, y: number): boolean {
+    if (!this.cat || this.catHidden || this.still) return false;
+    const b = this.el.getBoundingClientRect(), v = new THREE.Vector3(this.walk.at.x, 2, this.walk.at.z), side = v.clone();
+    v.project(this.cam);
+    side.setX(side.x + 2.3).project(this.cam);
+    const px = ((v.x + 1) / 2) * b.width + b.left, py = ((1 - v.y) / 2) * b.height + b.top, near = Math.max(26, (Math.abs(side.x - v.x) / 2) * b.width);
+    return Math.hypot(px - x, py - y) < near;
   }
 
   dispose() {

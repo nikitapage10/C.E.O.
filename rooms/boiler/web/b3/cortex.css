@@ -73,7 +73,7 @@
   .desk .b3d .cx-two, .desk .b3d .cx-convs { grid-template-columns: minmax(0, 1fr); }
   .desk .b3d .cx-tell { flex-wrap: wrap; } .desk .b3d .cx-tell input { flex: 1 1 calc(100% - 70px); font-size: 20px; } .desk .b3d .cx-tell .chips { flex: 1; } .desk .b3d :is(.cx-tell .chips button, .cx-tell .fx) { min-height: 44px; padding: 0 18px; font-size: 14px; }
   .desk .b3d .cx-flow > div { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; padding: 8px 0; min-height: 0; } .desk .b3d .cx-flow em { grid-column: 1 / -1; grid-row: 2; }
-  .desk .b3d .cx-acts > button:is(.fx, .ghost) { min-height: 40px; padding: 0 14px; font-size: 13px; } .desk .b3d .cd .al:has(.cx-acts > :nth-child(2)) { grid-template-columns: 8px 1fr; } .desk .b3d .al .cx-acts { grid-column: 2; } .desk .b3d .al > .cx-drop { min-height: 40px; }
+  .desk .b3d .cx-acts > button:is(.fx, .ghost) { min-height: 44px; padding: 0 14px; font-size: 13px; } .desk .b3d .cd .al:has(.cx-acts > :nth-child(2)) { grid-template-columns: 8px 1fr; } .desk .b3d .al .cx-acts { grid-column: 2; } .desk .b3d .al > .cx-drop { min-height: 40px; }
   .desk .b3d .cx-edit { flex-wrap: wrap; } .desk .b3d .cx-edit input { flex-basis: 100%; font-size: 16px; min-height: 44px; } .desk .b3d :is(.cx-card, .cx-find) { font-size: 16px; }
   .desk .b3d .cx-list button { min-height: 44px; } .desk .b3d .cd > header:has(.cx-find) { flex-wrap: wrap; }
 }

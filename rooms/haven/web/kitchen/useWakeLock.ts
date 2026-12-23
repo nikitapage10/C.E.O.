@@ -25,9 +25,12 @@ export function useWakeLock(): boolean {
     // The browser lets go of the lock when the tab is hidden; take it again when the cook comes back.
     const back = () => void ask();
     document.addEventListener("visibilitychange", back);
+    // A phone that said no (a page just opened, low power) often says yes to the next touch.
+    window.addEventListener("pointerdown", back);
     return () => {
       gone = true;
       document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("pointerdown", back);
       if (lock && !lock.released) void lock.release().catch(() => undefined);
     };
   }, []);

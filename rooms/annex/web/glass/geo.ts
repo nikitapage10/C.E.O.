@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from "three";
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from "three";
 
 /** The Glasshouse's shapes, all made in code: tapered limbs, folded leaves, fern fronds, petals (#1375). */
 
@@ -19,6 +19,8 @@ export class Mould {
   p: number[] = [];
   n: number[] = [];
   c: number[] = [];
+  /** Round a limb (0 to 1) and along it (in units): only limbs give it. */
+  uv: number[] = [];
   i: number[] = [];
   vert(x: number, y: number, z: number, nx = 0, ny = 1, nz = 0, col?: Color): number {
     this.p.push(x, y, z);
@@ -31,6 +33,7 @@ export class Mould {
     g.setAttribute("position", new BufferAttribute(new Float32Array(this.p), 3));
     g.setAttribute("normal", new BufferAttribute(new Float32Array(this.n), 3));
     if (this.c.length) g.setAttribute("color", new BufferAttribute(new Float32Array(this.c), 3));
+    if (this.uv.length === (this.p.length / 3) * 2) g.setAttribute("uv", new BufferAttribute(new Float32Array(this.uv), 2));
     g.setIndex(this.i);
     if (smooth) g.computeVertexNormals();
     return g;
@@ -39,13 +42,15 @@ export class Mould {
 
 const UP = new Vector3(0, 1, 0);
 
-/** A limb through `pts`, its thickness running through `radii`, laid into a mould. */
-export function limb(m: Mould, pts: Vector3[], radii: number[], sides: number, col: (t: number, a: number) => Color) {
+/** A limb through `pts`, its thickness running through `radii`, laid into a mould. `from` is where its grain starts. */
+export function limb(m: Mould, pts: Vector3[], radii: number[], sides: number, col: (t: number, a: number) => Color, from = 0) {
   const side = new Vector3();
   const over = new Vector3();
   const dir = new Vector3();
   let prev: number[] | null = null;
+  let along = from;
   pts.forEach((p, k) => {
+    if (k) along += p.distanceTo(pts[k - 1]!);
     dir.copy(pts[Math.min(k + 1, pts.length - 1)]!).sub(pts[Math.max(k - 1, 0)]!).normalize();
     if (k === 0) side.crossVectors(dir, Math.abs(dir.y) > 0.9 ? new Vector3(1, 0, 0) : UP).normalize();
     else side.addScaledVector(dir, -side.dot(dir)).normalize();
@@ -60,10 +65,33 @@ export function limb(m: Mould, pts: Vector3[], radii: number[], sides: number, c
       const nz = side.z * c + over.z * q;
       const r = radii[k]!;
       ring.push(m.vert(p.x + nx * r, p.y + ny * r, p.z + nz * r, nx, ny, nz, col(k / (pts.length - 1), a)));
+      m.uv.push(s / sides, along);
     }
     if (prev) for (let s = 0; s < sides; s++) m.i.push(prev[s]!, ring[s]!, prev[s + 1]!, prev[s + 1]!, ring[s]!, ring[s + 1]!);
+    // Closed at its foot, so a limb grown out of another never shows a hole.
+    if (!prev) {
+      const foot = m.vert(p.x - dir.x * radii[k]! * 0.5, p.y - dir.y * radii[k]! * 0.5, p.z - dir.z * radii[k]! * 0.5, -dir.x, -dir.y, -dir.z, col(0, 0));
+      m.uv.push(0, along);
+      for (let s = 0; s < sides; s++) m.i.push(foot, ring[s]!, ring[s + 1]!);
+    }
     prev = ring;
   });
+}
+
+/** The same path with `times` points between each two, curving through them all. */
+export function smoothPath(pts: Vector3[], radii: number[], times: number): { pts: Vector3[]; radii: number[] } {
+  const curve = new CatmullRomCurve3(pts, false, "centripetal");
+  const n = (pts.length - 1) * times;
+  const out: Vector3[] = [];
+  const rs: number[] = [];
+  for (let k = 0; k <= n; k++) {
+    const u = k / times;
+    const i = Math.min(pts.length - 2, Math.floor(u));
+    const f = u - i;
+    out.push(curve.getPoint(k / n));
+    rs.push(radii[i]! + (radii[i + 1]! - radii[i]!) * f * f * (3 - 2 * f));
+  }
+  return { pts: out, radii: rs };
 }
 
 /** A leaf lying along +z, folded a little down its middle and drooping at the tip. `w` its half width at length 1. */

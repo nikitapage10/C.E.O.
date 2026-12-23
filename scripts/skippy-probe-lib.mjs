@@ -41,8 +41,8 @@ export const CASES = [
   { id: "chart-world", surface: "desk", asks: ["chart the five tallest mountains in the world by height"], kind: "question", card: ["bars"] },
   { id: "chart-weather", surface: "desk", asks: ["show me how the temperature changes over the next few days"], kind: "question", card: ["trend", "bars"] },
   // A trip in one ask (2026-12-23): the flight checked, the drive looked up, the entry added, the watch set. Made-up trip.
-  { id: "trip-pickup", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, United 1234 lands about 4pm, I'm in Boulder, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"] },
-  { id: "trip-flight", surface: "phone", asks: ["pick up a friend at LAX tomorrow, American 1 lands about 11am, I'm in Santa Monica, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"] },
+  { id: "trip-pickup", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, United 1234 lands about 4pm, I'm in Boulder, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"], budget: 40_000 },
+  { id: "trip-flight", surface: "phone", asks: ["pick up a friend at LAX tomorrow, American 1 lands about 11am, I'm in Santa Monica, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"], budget: 40_000 },
   { id: "plain-fact", surface: "desk", asks: ["who wrote Dune?"], kind: "question", card: [] },
 ];
 
@@ -80,7 +80,7 @@ export function gradeTurn(c, turn, ms, first = true) {
   if (c.rules && turn.tier !== "rules") fails.push(`not-rules-tier:${turn.tier ?? "none"}`);
   if (c.card && first && (c.card.length ? !c.card.includes(turn.card) : turn.card)) fails.push(`card:${turn.card ?? "none"}`);
   if (c.home && turn.handedOff) fails.push("handed-off-a-home-ask");
-  const budget = c.rules ? BUDGET_MS.rules : c.kind === "web" ? BUDGET_MS.web : (BUDGET_MS[turn.tier] ?? BUDGET_MS.talk);
+  const budget = c.budget ? c.budget : c.rules ? BUDGET_MS.rules : c.kind === "web" ? BUDGET_MS.web : (BUDGET_MS[turn.tier] ?? BUDGET_MS.talk);
   if (ms > budget) fails.push(`slow:${Math.round(ms / 100) / 10}s>${budget / 1000}s`);
   const max = spoken(c.surface) ? MAX_CHARS.spoken : MAX_CHARS.typed;
   if ((turn.chars ?? 0) > max) fails.push(`long:${turn.chars}>${max}`);

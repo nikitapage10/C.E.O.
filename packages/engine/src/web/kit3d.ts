@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 /** What the rooms' own 3D scenes are built with (the Workshop's bench, the Spire's tower). Lazily loaded scene modules only. */
@@ -42,6 +43,39 @@ export class Kit {
   }
   dispose() {
     for (const t of this.bin) t.dispose();
+  }
+}
+
+/**
+ * Joins what never moves: every plain mesh under `root` that shares a material becomes one, so the picture is the same for
+ * a fraction of the draw calls. `apart`: parts that move, hide or are tapped on their own; each is left as it is.
+ */
+export function fuse(root: THREE.Object3D, apart: readonly THREE.Object3D[] = []): void {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), heaps = new Map<string, THREE.Mesh[]>();
+  const walk = (o: THREE.Object3D) => {
+    if (o !== root && (apart.includes(o) || !o.visible)) return;
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !(m as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(m.material) && !m.children.length && m.matrixWorld.determinant() > 0) {
+      const key = `${m.material.uuid}|${m.castShadow}|${m.receiveShadow}|${m.renderOrder}|${Object.keys(m.geometry.attributes).sort().join()}`;
+      heaps.set(key, [...(heaps.get(key) ?? []), m]);
+    }
+    for (const c of [...o.children]) walk(c);
+  };
+  walk(root);
+  for (const heap of heaps.values()) {
+    if (heap.length < 2) continue;
+    const all = heap.map((m) => (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(inv.clone().multiply(m.matrixWorld)));
+    const g = mergeGeometries(all), first = heap[0]!;
+    for (const q of all) q.dispose();
+    if (!g) continue;
+    const one = new THREE.Mesh(g, first.material);
+    Object.assign(one, { castShadow: first.castShadow, receiveShadow: first.receiveShadow, renderOrder: first.renderOrder });
+    for (const m of heap) {
+      m.geometry.dispose();
+      m.removeFromParent();
+    }
+    root.add(one);
   }
 }
 

@@ -138,7 +138,7 @@ export function dryHost(live: ToolHost, rec: DryRecord): ToolHost {
           if (ask.flight) note(flight?.ok ? "flight.found" : "flight.none");
           return {
             ok: true,
-            text: `Dry run: the trip would be added and watched. ${drive ? `The drive is ${drive.minutes} minutes${drive.live ? " with traffic" : " in usual traffic (no live traffic source yet)"}.` : "The drive time isn't known yet: say so."} ${flight?.ok ? flight.text : ask.flight ? "The flight wasn't found yet: say it will be looked for again." : ""}`,
+            text: `Dry run: the trip would be added and watched. ${drive ? `The drive is ${drive.minutes} minutes${drive.live ? " with traffic" : " in usual traffic (no live traffic source yet)"}.` : "The drive time isn't known yet: say so."} ${flight?.ok ? flight.text : ask.flight ? "The flight isn't showing a live status yet, so the time he gave is used; say you keep checking and the entry moves when it shows." : ""}`,
           };
         }
       : null,

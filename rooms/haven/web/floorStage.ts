@@ -2,14 +2,15 @@ import * as THREE from "three";
 import { sceneDpr } from "@ceo/engine/web/phone.ts";
 import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
 import { centreOf, type HavenPlan, type PlanRoom } from "./data.ts";
-import { floorLook } from "./finish.ts";
+import { contactShadows, floorLook } from "./finish.ts";
 import { dockSpot, FLOOR_UNIT as U, homeBox, homeRooms } from "./floorPlace.ts";
-import { wallsOf } from "./house.ts";
+import { dressed, wallsOf } from "./house.ts";
 import { Lidar, type Wall } from "./lidar.ts";
-import { maquette } from "./maquette.ts";
+import { cast, maquette } from "./maquette.ts";
+import { Motes } from "./motes.ts";
 import { clamp, dice, Ease, makeMats, studioLight, type Mats } from "./machines/kit.ts";
 import { DOCKED_Z, qrevo, qrevoDock, type Dock, type Robot } from "./machines/qrevo.ts";
-import { WALL_WHITE } from "./style.ts";
+import { KIND_STYLE, WALL_WHITE } from "./style.ts";
 import { along, DRIVE_MS, wayTo } from "./vacuumLive.ts";
 import type { Pt, VacuumRun } from "./vacuumPlace.ts";
 
@@ -62,6 +63,9 @@ const WASH: Record<string, [number, number, number]> = { wood: [1.5, 1.02, 0.66]
 const PLAIN: PlanRoom = { id: "", name: "", parts: [[0, 0, 620, 420]], floor: "wood", tab: null, vacuum: null, detached: false } as PlanRoom;
 
 export class FloorStage {
+  /** The home as the 3D house draws it, and how far that moved it from the stored plan the run is told in. */
+  private plan: HavenPlan | null;
+  private shift: Pt = [0, 0];
   private gl: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(24, 1, 1, 400);
@@ -78,6 +82,10 @@ export class FloorStage {
   private leaves = new THREE.Group();
   private lane: { cv: HTMLCanvasElement; tex: THREE.CanvasTexture; mesh: THREE.Mesh; mat: THREE.MeshPhysicalMaterial } | null = null;
   private s: FloorState = { picked: [], known: [], online: false, cleaning: false, alert: false, run: null };
+  private contact: THREE.Mesh | null = null;
+  private motes: Motes | null = null;
+  private halo: THREE.Mesh | null = null;
+  private told: { run: VacuumRun; drawn: VacuumRun } | null = null;
   private way: Pt[] = [];
   private stand: Pt | null = null;
   private drove = 0;
@@ -107,8 +115,11 @@ export class FloorStage {
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
 
-  constructor(private el: HTMLCanvasElement, private plan: HavenPlan | null, private on: { onToggle(id: string): void; onMachine(): void }, private still: boolean) {
-    this.open = still ? 1 : 0;
+  constructor(private el: HTMLCanvasElement, stored: HavenPlan | null, private on: { onToggle(id: string): void; onMachine(): void }, private still: boolean) {
+    this.plan = stored && dressed(stored);
+    const was = stored?.rooms.find((r) => !r.detached), now = was && this.plan?.rooms.find((r) => r.id === was.id);
+    if (was && now) this.shift = [now.parts[0]![0] - was.parts[0]![0], now.parts[0]![1] - was.parts[0]![1]];
+    this.open = still || isLite() ? 1 : 0;
     this.gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: "high-performance" });
     this.gl.toneMapping = THREE.NeutralToneMapping;
     this.gl.toneMappingExposure = 1.12;
@@ -120,7 +131,7 @@ export class FloorStage {
     this.env = studioLight(this.gl, { sky: 0x3a4660, floor: 0x1c1a1c, key: 20, fill: 8 });
     this.scene.environment = this.env.texture;
     this.scene.environmentIntensity = 0.42;
-    this.mats = makeMats();
+    this.mats = makeMats(true);
     this.mats.reflect(this.env.texture, 1.15);
     this.sun = new THREE.DirectionalLight(0xffddbb, 5.6);
     this.sun.castShadow = true;
@@ -136,6 +147,15 @@ export class FloorStage {
     this.scene.add(this.bench, this.robot.group);
     this.stands();
     this.window();
+    // A thin gold ring round it while it is out, seen through whatever stands in front, so it is never lost.
+    this.halo = new THREE.Mesh(this.keep(new THREE.RingGeometry(2.35, 2.5, 64).rotateX(-Math.PI / 2)), this.keep(new THREE.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0, depthTest: false, depthWrite: false })));
+    this.halo.scale.setScalar(BIG);
+    this.halo.renderOrder = 5;
+    this.scene.add(this.halo);
+    if (!still && !isLite()) {
+      this.motes = this.keep(new Motes([{ x: 0, y: 5.5, z: 0, w: this.half[0] * 2, h: 9, d: this.half[1] * 2 }], 150, 0.11, 0xffcf95));
+      this.scene.add(this.motes.points);
+    }
     this.bind();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(el);
@@ -222,9 +242,39 @@ export class FloorStage {
       this.trash.push(w);
       this.scene.add(w);
     }
-    const bronze = this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color: 0x675c52, metalness: 0.45, roughness: 0.42, envMapIntensity: 1.8 })), 0.8);
-    const home = this.keep(maquette(this.plan, (x, y) => this.at(x, y), U, LOW, bronze));
+    const bronze = (color: number, metalness: number, roughness: number) => this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color, metalness, roughness, envMapIntensity: 1.9 })), 0.8);
+    const home = this.keep(maquette(this.plan, (x, y) => this.at(x, y), U, LOW, [bronze(0x4a4038, 0.6, 0.36), bronze(0x7d6a58, 0.45, 0.42), bronze(0xb9a68e, 0.25, 0.55)]));
     this.scene.add(home.group);
+    this.ground(this.plan, segs);
+  }
+
+  /** The dark where the furniture and the walls meet the floor, which is what sets them down on it. */
+  private ground(plan: HavenPlan, segs: ReturnType<typeof wallsOf>) {
+    const tex = contactShadows(plan.w, plan.h, homeRooms(plan).flatMap((r) => r.parts), (c) => {
+      c.fillStyle = "rgba(0,0,0,.72)";
+      for (const it of plan.items) {
+        const st = KIND_STYLE[it.k];
+        if (!cast(it.k) || st.height <= 2 || st.lift > 20) continue;
+        if (it.round) {
+          c.beginPath();
+          c.arc(it.x + 1, it.y + 2, it.w / 2 + 2, 0, 7);
+          c.fill();
+        } else c.fillRect(it.x - 1, it.y, it.w + 4, it.h + 4);
+      }
+      c.strokeStyle = "rgba(0,0,0,.6)";
+      c.lineWidth = 11;
+      for (const [x0, y0, x1, y1] of segs) {
+        c.beginPath();
+        c.moveTo(x0, y0);
+        c.lineTo(x1, y1);
+        c.stroke();
+      }
+    });
+    if (!tex) return;
+    const [x, z] = this.at(plan.w / 2, plan.h / 2);
+    this.contact = new THREE.Mesh(this.keep(new THREE.PlaneGeometry(plan.w * U, plan.h * U).rotateX(-Math.PI / 2)), this.keep(new THREE.MeshBasicMaterial({ map: this.keep(tex), transparent: true, depthWrite: false })));
+    this.contact.position.set(x, 0.012, z);
+    this.scene.add(this.contact);
   }
 
   /** Where a room's name lies: its middle, or the end of its largest part away from the dock when that stands there. */
@@ -297,11 +347,15 @@ export class FloorStage {
 
   setLabels(m: Map<string, HTMLElement>) {
     this.labels = m;
+    this.measure();
+    void document.fonts?.ready.then(() => !this.dead && (this.measure(), this.wake()));
     this.wake();
   }
 
   set(s: FloorState) {
-    const was = this.s;
+    this.measure();
+    const was = this.s, [dx, dy] = this.shift, by = ([x, y]: Pt): Pt => [x + dx, y + dy];
+    if (s.run && (dx || dy)) s = s.run === this.told?.run ? { ...s, run: this.told.drawn } : { ...s, run: (this.told = { run: s.run, drawn: { ...s.run, at: by(s.run.at), path: s.run.path.map(by) } }).drawn };
     this.s = s;
     for (const r of this.rooms) if (s.picked.includes(r.room.id) && !was.picked.includes(r.room.id)) r.sweep = 0;
     this.robot.setLamp(!s.online ? "off" : s.alert ? "warn" : s.cleaning ? "busy" : "ok");
@@ -455,6 +509,7 @@ export class FloorStage {
     this.H = h;
     this.gl.setSize(w, h, false);
     this.cam.aspect = w / h;
+    this.measure();
     this.wake();
   }
 
@@ -471,7 +526,8 @@ export class FloorStage {
       this.slow = 0;
     }
     this.dirty = false;
-    this.step(Math.min(raw, 0.06));
+    // The light version draws a few times a second: its steps are as long as the time that really went by.
+    this.step(Math.min(raw, isLite() ? 0.26 : 0.06));
     this.gl.render(this.scene, this.cam);
     if (this.still && !this.dirty) {
       this.last = 0;
@@ -514,6 +570,14 @@ export class FloorStage {
     const lit = this.beam.to(still || !this.s.online ? 0 : this.s.cleaning ? 1 : 0.62, dt, still), g = this.robot.group.position;
     this.angle = (this.angle + dt * (this.s.cleaning ? 0.42 : 0.13)) % 1;
     this.lidar.set(g.x, g.z, this.angle, lit);
+    this.motes?.step(this.t, (this.H * this.gl.getPixelRatio()) / 2, [0.7]);
+    if (this.halo) {
+      const beat = still ? 0 : (this.t * 0.5) % 1, on = this.s.cleaning ? 1 : 0;
+      this.halo.position.set(g.x, 0.06, g.z);
+      this.halo.scale.setScalar(BIG * (1 + beat * 0.5));
+      (this.halo.material as THREE.MeshBasicMaterial).opacity = on * (still ? 0.85 : 0.95 * (1 - beat) ** 1.5);
+      this.halo.visible = on > 0;
+    }
     this.aim(dt);
     this.gl.shadowMap.needsUpdate = true;
     this.place();
@@ -546,9 +610,10 @@ export class FloorStage {
   }
 
   private aim(dt: number) {
-    if (this.open < 1) this.open = this.still ? 1 : Math.min(1, this.open + dt / 2.6);
-    const e = this.open, k = e * e * e * (e * (e * 6 - 15) + 10) * (1 - this.close.to(this.near ? 1 : 0, dt, this.still));
-    const phone = this.W < 760, from = phone ? 0 : -0.3, yaw = from + (this.side - from) * (1 - k) + this.turn.yaw.to(this.turn.ty, dt, this.still), pitch = clamp((phone ? 1.02 : 0.8) + this.turn.pitch.to(this.turn.tp, dt, this.still) - (1 - k) * 0.52, 0.3, 1.4);
+    // The whole floor from the first picture on; opening, it only settles the last little way.
+    if (this.open < 1) this.open = this.still ? 1 : Math.min(1, this.open + dt / 1.8);
+    const e = (1 - this.open) ** 3, k = 1 - this.close.to(this.near ? 1 : 0, dt, this.still);
+    const phone = this.W < 760, from = (phone ? 0 : -0.3) - e * 0.4, yaw = from + (this.side - from) * (1 - k) + this.turn.yaw.to(this.turn.ty, dt, this.still), pitch = clamp((phone ? 1.02 : 0.8) + this.turn.pitch.to(this.turn.tp, dt, this.still) - (1 - k) * 0.52, 0.3, 1.4);
     const { top, right, bottom, left } = this.ins, fw = Math.max(80, this.W - left - right), fh = Math.max(80, this.H - top - bottom), tan = Math.tan((this.cam.fov * Math.PI) / 360);
     const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)), rt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = new THREE.Vector3().crossVectors(rt, fwd);
     // How far back the whole floor fits, near corners and the dock's top included.
@@ -564,7 +629,7 @@ export class FloorStage {
       }
       d = need;
     }
-    const r = this.robot.group.position, tx = r.x * (1 - k), tz = r.z * (1 - k), home = this.s.cleaning ? 0 : 1, near = CLOSE + home * 7, dist = near + (d * 1.03 - near) * k, ty = (1 + home * 1.9) * (1 - k);
+    const r = this.robot.group.position, tx = r.x * (1 - k), tz = r.z * (1 - k), home = this.s.cleaning ? 0 : 1, near = CLOSE + home * 7, dist = near + (d * (1.03 + e * 0.16) - near) * k, ty = (1 + home * 1.9) * (1 - k);
     this.cam.position.set(tx, ty, tz).addScaledVector(fwd, -dist);
     this.cam.lookAt(tx, ty, tz);
     this.cam.near = Math.max(0.5, dist - 60);
@@ -573,19 +638,50 @@ export class FloorStage {
     this.cam.updateMatrixWorld();
   }
 
+  /** How much room each name takes on the page, read when they change rather than every frame. */
+  private sizes = new Map<HTMLElement, [number, number]>();
+  private measure() {
+    this.sizes.clear();
+    for (const el of this.labels.values()) {
+      const s = el.firstElementChild as HTMLElement | null;
+      if (s) this.sizes.set(el, [s.offsetWidth, s.offsetHeight]);
+    }
+  }
+
   /** The room names follow their floors. */
   private place() {
-    const v = new THREE.Vector3(), show = this.open > 0.72 && this.close.x < 0.3 ? "1" : "0";
+    const v = new THREE.Vector3(), show = this.open > 0.3 && this.close.x < 0.3 ? "1" : "0", put: { el: HTMLElement; x: number; y: number; w: number; h: number }[] = [];
     for (const r of this.rooms) {
       const el = this.labels.get(r.room.id);
       if (!el) continue;
       v.copy(r.at).setY(r.group.position.y).project(this.cam);
-      const at = `translate(${(((v.x + 1) / 2) * this.W).toFixed(1)}px, ${(((1 - v.y) / 2) * this.H).toFixed(1)}px) translate(-50%, -50%)`;
-      if (el.style.transform !== at) el.style.transform = at;
+      const [w, h] = this.sizes.get(el) ?? [0, 0];
+      put.push({ el, x: ((v.x + 1) / 2) * this.W, y: ((1 - v.y) / 2) * this.H, w, h });
       if (el.style.opacity !== show) {
         el.style.opacity = show;
         el.style.visibility = show === "1" ? "visible" : "hidden";
       }
+    }
+    // Two names that would lie over each other move apart, the shorter way.
+    for (let n = 0; n < 6; n++)
+      put.forEach((a, i) => {
+        for (const b of put.slice(i + 1)) {
+          const dx = b.x - a.x, dy = b.y - a.y, ox = (a.w + b.w) / 2 + 3 - Math.abs(dx), oy = (a.h + b.h) / 2 + 3 - Math.abs(dy);
+          if (!a.w || !b.w || ox <= 0 || oy <= 0) continue;
+          if (ox < oy) {
+            const s = (dx < 0 ? -ox : ox) / 2;
+            a.x -= s;
+            b.x += s;
+          } else {
+            const s = (dy < 0 ? -oy : oy) / 2;
+            a.y -= s;
+            b.y += s;
+          }
+        }
+      });
+    for (const { el, x, y } of put) {
+      const at = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      if (el.style.transform !== at) el.style.transform = at;
     }
   }
 

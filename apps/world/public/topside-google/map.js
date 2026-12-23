@@ -191,7 +191,7 @@ const GROUND = 1590;
         },
         way = (a, b) => (Math.atan2((b.lng - a.lng) * 85600, (b.lat - a.lat) * 110950) * 180) / Math.PI;
       let bear = way(at(0), at(Math.min(200, tot)));
-      const cam = (d) => ({ center: shift({ ...at(d), altitude: GROUND + 12 }, 520, bear), range: 520, tilt: 56, heading: (bear + 360) % 360 });
+      const cam = (d) => ({ center: shift({ ...at(d), altitude: GROUND + 12 }, 760, bear), range: 760, tilt: 56, heading: (bear + 360) % 360 });
       await go(cam(0), 1700);
       const mine = going,
         secs = Math.min(32, Math.max(12, tot / 105));
@@ -199,7 +199,7 @@ const GROUND = 1590;
         last = 0;
       const step = (n) => {
         if (going !== mine) return;
-        const dt = last ? Math.min(0.05, (n - last) / 1000) : 0;
+        const dt = last ? Math.min(0.12, (n - last) / 1000) : 0;
         last = n;
         t += dt / secs;
         // ease in and out over the first and last sixth, one steady speed between

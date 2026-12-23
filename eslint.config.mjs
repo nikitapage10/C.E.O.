@@ -5,7 +5,7 @@ import globals from "globals";
 import rooms from "./scripts/eslint-rooms.mjs";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "playwright-report/**", "test-results/**", "apps/world/public/topside-google/{three.min,skippy}.js", ".claude/*", "!.claude/hooks/"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "playwright-report/**", "test-results/**", "apps/world/public/topside-google/{three.min,skippy}.js", "apps/world/public/train/three.js", ".claude/*", "!.claude/hooks/"] },
   // The builder guard's hooks (#119): Node.
   { files: [".claude/hooks/*.mjs"], languageOptions: { globals: { ...globals.node } } },
   js.configs.recommended,
@@ -14,6 +14,12 @@ export default tseslint.config(
   { files: ["apps/world/public/sw.js"], languageOptions: { sourceType: "script", globals: { ...globals.serviceworker } } },
   // The Topside test page on Google's map: a plain browser script.
   { files: ["apps/world/public/topside-google/*.js"], languageOptions: { sourceType: "script", globals: { ...globals.browser, google: "readonly" } } },
+  // Monkey Bars (#1379), ported from the approved mockup: plain browser modules, written short.
+  {
+    files: ["apps/world/public/train/*.js"],
+    languageOptions: { globals: { ...globals.browser } },
+    rules: { "@typescript-eslint/no-unused-vars": "off", "@typescript-eslint/no-unused-expressions": "off", "no-cond-assign": "off" },
+  },
   // Node scripts (the others declare their globals inline); the browser-side code inside page.evaluate reaches the page through globalThis.
   { files: ["scripts/desk-icons.mjs", "scripts/desk-images.mjs", "scripts/portraits.mjs", "scripts/change-card.mjs", "scripts/room-tour.mjs", "scripts/boot-check.mjs", "scripts/visual-qa.mjs", "scripts/seed-azure-pull.mjs", "scripts/seed-azure-public.mjs", "scripts/stack-facts.mjs", "scripts/stack-facts-lib.mjs", "scripts/desk-library.mjs", "scripts/desk-library-lib.mjs", "scripts/security-alerts.mjs", "scripts/skippy-probe.mjs", "scripts/usage-sync.mjs", "scripts/foundry-line.mjs"], languageOptions: { globals: { ...globals.node } } },
   // The Lattice perf probe: Node, plus functions that run inside the page.

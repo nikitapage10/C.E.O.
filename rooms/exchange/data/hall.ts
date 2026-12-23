@@ -1,5 +1,5 @@
 import { shortName } from "./asides.ts";
-import { tapeItems, type TapeItem } from "./floor.ts";
+import { biggestMoves, tapeItems, type TapeItem } from "./floor.ts";
 import { moveTone, pct, type PmBoard, type PmMarket, type PmStatus } from "./polymarket.ts";
 import type { PmPosition, PosStatus } from "./positions.ts";
 
@@ -140,6 +140,14 @@ export function bookCols(status: PosStatus, positions: readonly PmPosition[] | n
 
 /** The floor's own markets: the busiest still open. */
 export const floorMarkets = (board: Pick<PmBoard, "top"> | null): PmMarket[] => (board?.top ?? []).filter((m) => !m.closed);
+
+/** What to pin while nothing is: the open markets moving most today, the news before the crowd, at most `n`. */
+export function worthPinning(board: PmBoard | null, n: number): PmMarket[] {
+  if (!board) return [];
+  const pinned = new Set(board.watchlist);
+  const seen = new Set<string>();
+  return biggestMoves([...board.world, ...board.top].filter((m) => !m.closed && !pinned.has(m.id) && !seen.has(m.id) && seen.add(m.id))).slice(0, n);
+}
 
 /** The hall for a view: its columns, and the marquee with whatever isn't standing on the floor. */
 export function hallView(status: PmStatus, board: PmBoard | null, cols: HallCol[]): HallView {

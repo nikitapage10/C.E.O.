@@ -3,7 +3,8 @@
  * right on the calendar until he is on his way (Nikita, 2026-12-23: "incorporate live traffic... to have a better,
  * accurate, and updated event time").
  *
- *   drive    Google's Routes API with traffic for the time he leaves (GOOGLE_ROUTES_KEY), else the web lookup in a
+ *   drive    TomTom's Routing API (TOMTOM_API_KEY) or Google's Routes API (GOOGLE_ROUTES_KEY), with traffic for the
+ *            time he leaves; else the web lookup in a
  *            room of its own (./driveTime.ts), which knows only the usual time and says so.
  *   flight   FlightAware's AeroAPI (FLIGHTAWARE_KEY), else a web lookup in a room of its own that lets only a status
  *            word and a time back out.
@@ -51,6 +52,35 @@ export async function routesMinutes(key: string, fetcher: Fetch, from: string, t
     if (!res.ok) return null;
     const body = (await res.json()) as { routes?: { duration?: unknown }[] };
     const minutes = Math.round(secondsOf(body.routes?.[0]?.duration) / 60);
+    return Number.isFinite(minutes) && minutes >= DRIVE_MIN && minutes <= DRIVE_MAX ? minutes : null;
+  } catch {
+    return null;
+  }
+}
+
+export const TOMTOM_API = "https://api.tomtom.com";
+
+/**
+ * The same from TomTom (TOMTOM_API_KEY: 20,000 free requests a month, no card): each end found as a point by its town
+ * or landmark, then the route with live traffic and the usual speeds for the hour he leaves. The key rides in the
+ * address, as TomTom asks, so no address is ever logged here.
+ */
+export async function tomtomMinutes(key: string, fetcher: Fetch, from: string, to: string, depart?: number, now = Date.now()): Promise<number | null> {
+  if (!key || !placeOk(from) || !placeOk(to)) return null;
+  const point = async (place: string): Promise<string | null> => {
+    const res = await fetcher(`${TOMTOM_API}/search/2/geocode/${encodeURIComponent(place.trim())}.json?limit=1&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(8_000) });
+    if (!res.ok) return null;
+    const pos = ((await res.json()) as { results?: { position?: { lat?: unknown; lon?: unknown } }[] }).results?.[0]?.position;
+    return typeof pos?.lat === "number" && typeof pos.lon === "number" ? `${pos.lat},${pos.lon}` : null;
+  };
+  try {
+    const [a, b] = await Promise.all([point(from), point(to)]);
+    if (!a || !b) return null;
+    const at = new Date(Math.max(depart ?? 0, now + 120_000)).toISOString().slice(0, 19) + "Z";
+    const res = await fetcher(`${TOMTOM_API}/routing/1/calculateRoute/${a}:${b}/json?traffic=true&travelMode=car&departAt=${encodeURIComponent(at)}&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return null;
+    const secs = ((await res.json()) as { routes?: { summary?: { travelTimeInSeconds?: unknown } }[] }).routes?.[0]?.summary?.travelTimeInSeconds;
+    const minutes = typeof secs === "number" ? Math.round(secs / 60) : NaN;
     return Number.isFinite(minutes) && minutes >= DRIVE_MIN && minutes <= DRIVE_MAX ? minutes : null;
   } catch {
     return null;

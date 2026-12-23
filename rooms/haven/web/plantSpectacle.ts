@@ -112,22 +112,34 @@ export interface Sky {
   heat: number;
   /** How fast the clouds go. */
   gale: number;
+  /** The country along the horizon: how high it stands, and how much of it is peaks, trees and towers. */
+  land: number; peak: number; wood: number; town: number;
 }
-export const DARK: Sky = { top: 0, low: 0, cloud: 0, tone: 0x8899bb, stars: 0, aurora: 0, glow: 0x6fe8b0, x: 0, y: 0.3, r: 0.1, disc: 0, rays: 0, sun: 0xffd9a0, water: 0, heat: 0, gale: 0.02 };
+export const DARK: Sky = { top: 0, low: 0, cloud: 0, tone: 0x8899bb, stars: 0, aurora: 0, glow: 0x6fe8b0, x: 0, y: 0.3, r: 0.1, disc: 0, rays: 0, sun: 0xffd9a0, water: 0, heat: 0, gale: 0.02, land: 0.16, peak: 0, wood: 0, town: 0 };
 const SKY_F = `
-  uniform float uT,uK,uFlash,uCloud,uStars,uAurora,uR,uDisc,uRays,uWater,uHeat,uDrift; uniform vec2 uAt; uniform vec3 uTop,uLow,uTone,uGlow,uSun; varying vec2 vP,vW;
+  uniform float uT,uK,uFlash,uCloud,uStars,uAurora,uR,uDisc,uRays,uWater,uHeat,uDrift,uLand,uPeak,uWood,uTown; uniform vec3 uFrame; uniform vec2 uAt; uniform vec3 uTop,uLow,uTone,uGlow,uSun; varying vec2 vP,vW;
   float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
   float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+7.1;a*=.5;}return s;}
+  // One line of country against the sky, l 0 far or 1 near: x along it, its height; w is the lit windows' cell.
+  float ridge(float x,float l,out vec2 w){
+    float s=l*13.7, a=n(vec2(x*1.7+s,1.))*.62+n(vec2(x*4.3+s,4.))*.26;
+    float k=1.-abs(2.*n(vec2(x*1.5+s+3.,7.))-1.); k=k*k*.95+.3*k*(1.-abs(2.*n(vec2(x*5.1+s,9.))-1.));
+    float b=mix(a,k*1.25+.16*n(vec2(x*13.+s,2.))+.05*n(vec2(x*37.+s,6.)),uPeak), u=x*mix(25.,15.,l)+s, i=floor(u), v=x*mix(9.,6.,l)+s, j=floor(v), g=abs(fract(v)-.5), q=h(vec2(j,3.));
+    b+=uWood*.34*(1.-abs(fract(u)-.5)*2.)*(.35+.65*h(vec2(i,2.)));
+    float tower=q>.42&&g<.27?.28+.55*h(vec2(j,5.))+(q>.62?max(0.,1.-g/.27)*.36:step(.5,fract(fract(v)*13.))*.05):.2+.05*step(.5,fract(v*5.));
+    w=vec2(fract(v)*9.,j);
+    return uLand*mix(b,b*.45+tower,uTown)*mix(.5,.3,l);
+  }
   void main(){
     vec2 p=vP; float up=clamp((p.y+.4)/1.4,0.,1.);
     vec3 c=mix(uLow,uTop,pow(up,.8));
     float cl=0.; if(uCloud>.01){ vec2 q=vec2(p.x*1.3+uDrift,p.y*2.4); cl=smoothstep(.38,.85,fbm(q+fbm(q*1.7-uDrift*.6)*.9))*uCloud; }
     vec2 d=p-uAt; float r=length(d);
     if(uDisc+uRays>.01){
-      float disc=1.-smoothstep(uR*.96,uR*1.03,r), halo=exp(-max(0.,r-uR)*5.5);
+      float disc=1.-smoothstep(uR*mix(.2,.94,smoothstep(.05,.13,uR)),uR*1.04,r), halo=exp(-max(0.,r-uR)*5.5);
       c+=uSun*(disc*(1.-.55*cl)+halo*.55)*uDisc;
-      float a=atan(d.y,d.x), ray=pow(.5+.5*sin(a*9.+uT*.13+2.*n(d/max(r,.001)*2.+5.+uT*.1)),2.)*pow(.5+.5*sin(a*17.-uT*.21),1.);
+      float a=atan(d.y,d.x), ray=pow(.5+.5*sin(a*7.+1.7*sin(a*2.+uT*.07)+uT*.13+2.*n(d/max(r,.001)*2.+5.+uT*.1)),2.)*(.25+.75*pow(.5+.5*sin(a*13.+1.4*sin(a*3.-uT*.05)-uT*.21),1.5))*smoothstep(uR*.7,uR*1.6+.16,r)*1.25;
       c+=uSun*ray*exp(-r*1.25)*uRays*.85;
       c+=uSun*cl*exp(-r*2.2)*.6*uDisc;
     }
@@ -137,20 +149,39 @@ const SKY_F = `
     if(uWater>.01){ vec2 q=p*4.2; float w=0.; for(int k=0;k<3;k++){ float f=float(k); q+=vec2(sin(q.y*1.3+uT*.8+f),cos(q.x*1.2-uT*.7+f*2.)); w+=pow(1.-abs(sin(q.x+q.y)*.5+.5-.5)*2.,6.); } c+=vec3(.12,.5,.8)*(.25+w*.42)*uWater*(.45+.55*up); }
     if(uHeat>.01){ float f=fbm(vec2(p.x*3.2,p.y*2.3-uT*.75)); c+=vec3(1.5,.42,.07)*smoothstep(.25,.95,f+.55-up*1.75)*uHeat; }
     c+=vec3(.62,.72,1.)*uFlash*(.25+.75*cl+.2*up);
-    float edge=(1.-smoothstep(.95,2.1,abs(vW.x)))*smoothstep(0.,.2,vW.y)*(1.-smoothstep(2.3,2.7,vW.y));
+    // The country in front of it: a far line in the haze, a near one almost black, mist lying between.
+    float y=vW.y*uFrame.z-.015; vec2 w; vec3 mist=mix(uLow,uTone,.12*uCloud)+vec3(1.,.4,.1)*uHeat*.25;
+    float far=ridge(p.x+.37,0.,w)+.045, near=ridge(p.x-1.9,1.,w)+.012;
+    float in1=1.-smoothstep(far-.004,far+.004,y), in2=1.-smoothstep(near-.004,near+.004,y);
+    c=mix(c,mix(uLow,uTop,.45)*.34+mist*.42*exp(-max(0.,y)*7.)+uFlash*.05,in1);
+    float snow=smoothstep(.0,.05,y-far*.62+.05*n(vec2(p.x*30.,y*9.)))*smoothstep(.12,.3,far)*uPeak*(1.-clamp(uHeat,0.,1.)); c+=mix(uTone,uLow,.45)*snow*in1*.34*(.55+.45*n(vec2(p.x*22.,y*30.)));
+    c=mix(c,uLow*.07+uTop*.06+mist*.2*exp(-max(0.,y)*20.),in2);
+    if(uTown>.01){ float row=y*46., on=step(.8,h(vec2(floor(w.x),w.y*7.+floor(row))))*step(.3,fract(w.x))*step(.35,fract(row))*step(y,near-.03)*step(.42,h(vec2(w.y,3.)))*step(abs(fract(w.x/9.)-.5),.2); c+=vec3(1.,.62,.25)*on*in2*uTown*.75; }
+    float edge=(1.-smoothstep(.95,2.1,abs(vW.x)))*smoothstep(0.,.012,vW.y)*(1.-smoothstep(2.3,2.7,vW.y));
     gl_FragColor=vec4(c*edge*uK,1.);
     #include <colorspace_fragment>
   }`;
-const HUES = ["top", "low", "tone", "glow", "sun"] as const, NUMS = ["cloud", "stars", "aurora", "x", "y", "r", "disc", "rays", "water", "heat"] as const;
+const HUES = ["top", "low", "tone", "glow", "sun"] as const, NUMS = ["cloud", "stars", "aurora", "x", "y", "r", "disc", "rays", "water", "heat", "land", "peak", "wood", "town"] as const;
 /** Hung from `foot` up, and laid out for a frame `h` tall round `y`: -0.35 is its bottom edge, 0.95 its top. */
 export function skyline(foot: number, y: number, h: number) {
   const hue = () => ({ value: new THREE.Color(0) }), v = () => ({ value: 0 });
-  const u = { uFrame: { value: V(foot, y - h / 2, 1.3 / h) }, uT: v(), uK: v(), uFlash: v(), uCloud: v(), uStars: v(), uAurora: v(), uR: v(), uDisc: v(), uRays: v(), uWater: v(), uHeat: v(), uDrift: v(), uAt: { value: new THREE.Vector2() }, uTop: hue(), uLow: hue(), uTone: hue(), uGlow: hue(), uSun: hue() };
+  const u = { uFrame: { value: V(foot, y - h / 2, 1.3 / h) }, uT: v(), uK: v(), uFlash: v(), uCloud: v(), uStars: v(), uAurora: v(), uR: v(), uDisc: v(), uRays: v(), uWater: v(), uHeat: v(), uDrift: v(), uLand: v(), uPeak: v(), uWood: v(), uTown: v(), uAt: { value: new THREE.Vector2() }, uTop: hue(), uLow: hue(), uTone: hue(), uGlow: hue(), uSun: hue() };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.75), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "uniform vec3 uFrame; varying vec2 vP,vW; void main(){vW=vec2(position.x,position.y+1.375);vP=vec2(position.x*uFrame.z,(vW.y+uFrame.x-uFrame.y)*uFrame.z-.35);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: SKY_F }));
+  // The floor is polished: it takes the colour of the horizon, and a long broken streak under the sun or the moon.
+  const wet = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.1).rotateX(-Math.PI / 2).translate(0, -1.375 + 0.004, 1.05), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "varying vec3 vP; void main(){vP=vec3(position.x,0.,position.z);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `uniform float uT,uK,uFlash,uDisc,uR,uHeat,uAurora,uWater; uniform vec2 uAt; uniform vec3 uFrame,uLow,uTop,uSun,uGlow; varying vec3 vP;
+      void main(){ float d=vP.z,x=vP.x-uAt.x/uFrame.z*(1.+d*.1), r=.6+.4*sin(d*46.+sin(vP.x*9.+uT*.6)*1.6+uT*.5)*sin(d*21.-uT*.4);
+        vec3 c=(uLow*.42+uTop*.1+vec3(1.,.36,.08)*uHeat*.3+uGlow*uAurora*.14+vec3(.1,.45,.7)*uWater*.2)*exp(-d*1.55);
+        c+=uSun*uDisc*exp(-pow(abs(x)/(uR/uFrame.z*.8+.05+d*.09),2.))*exp(-d*.9)*r*.42; c+=vec3(.6,.7,1.)*uFlash*.3*exp(-d);
+        gl_FragColor=vec4(c*uK*(1.-smoothstep(.8,1.9,length(vec2(vP.x,d-.9)))),1.);
+        #include <colorspace_fragment>
+      }` }));
+  wet.renderOrder = 1;
+  m.add(wet);
   m.position.set(0, foot + 1.375, -0.9);
   m.renderOrder = -1;
   const a = new THREE.Color(), hues = { top: u.uTop, low: u.uLow, tone: u.uTone, glow: u.uGlow, sun: u.uSun };
-  const nums = { cloud: u.uCloud, stars: u.uStars, aurora: u.uAurora, r: u.uR, disc: u.uDisc, rays: u.uRays, water: u.uWater, heat: u.uHeat };
+  const nums = { cloud: u.uCloud, stars: u.uStars, aurora: u.uAurora, r: u.uR, disc: u.uDisc, rays: u.uRays, water: u.uWater, heat: u.uHeat, land: u.uLand, peak: u.uPeak, wood: u.uWood, town: u.uTown };
   return {
     m,
     set(from: Sky, to: Sky, k: number, t: number, on: number, flash: number) {
@@ -265,21 +296,30 @@ export function flame(at: THREE.Vector3, dir: [number, number, number], on: (s: 
   g.add(smoke.m, core.m, ash.m);
   return { g, step: (s) => { const o = clamp(on(s), 0, 1); core.set(s, o); ash.set(s, o); smoke.set(s, o); } };
 }
-/** Eyes that open in the dark, watch, and rush in when `rush(s)` rises. */
+/** Eyes that open in the dark, each in a rag of living smoke, watch, and rush in when `rush(s)` rises. */
 export function eyes(n: number, r: number, rush: (s: number) => number, color = 0xff5a3c): Toy {
-  const g = new THREE.Group(), geo = new THREE.SphereGeometry(1, 14, 10), mat = new THREE.MeshBasicMaterial({ color, toneMapped: false }), body = new THREE.MeshBasicMaterial({ color: 0x020206 });
+  const g = new THREE.Group(), geo = new THREE.SphereGeometry(1, 14, 10), mat = new THREE.MeshBasicMaterial({ color, toneMapped: false }), u = { uT: { value: 0 } };
+  const rag = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: "varying vec2 vQ; varying float vS; void main(){vQ=position.xy;vS=modelMatrix[3].x*31.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `uniform float uT; varying vec2 vQ; varying float vS;
+      float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+      float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+      void main(){ vec2 q=vQ*vec2(1.9,1.); float up=q.y*.5+.5; q.x+=(n(vec2(floor(vS),q.y*2.2-uT*.9))-.5)*1.1*abs(q.y+.1);
+        float w=n(q*3.2+vec2(vS,-uT*1.3))*.6+n(q*7.+vec2(-vS,-uT*2.1))*.4, d=length(vec2(q.x*mix(1.1,2.1,abs(up-.45)*1.6),q.y));
+        float a=1.-smoothstep(.34,.86,d+w*.42); gl_FragColor=vec4(vec3(.004,.004,.012)+vec3(.34,.2,.62)*smoothstep(.42,.78,d+w*.3),a*.96);
+        #include <colorspace_fragment>
+      }` });
+  const sheet = new THREE.PlaneGeometry(2, 2);
   const list = Array.from({ length: n }, (_, i) => {
-    const o = add(g, new THREE.Group()), hump = add(o, new THREE.Mesh(geo, body)); hump.scale.set(0.055, 0.062, 0.04); hump.position.set(0, -0.012, -0.045);
-    // A wisp: a round head drawn out to a curling point above and a rag of smoke below.
-    for (const [y, h, w, z] of [[0.075, 0.13, 0.042, 0.25], [-0.105, 0.17, 0.047, Math.PI - 0.2]] as const) { const c = add(o, new THREE.Mesh(new THREE.ConeGeometry(w, h, 14), body)); c.position.set(-0.012, y, -0.045); c.rotation.z = z; }
-    for (const s of [-1, 1]) { const e = add(o, new THREE.Mesh(geo, mat)); e.position.x = s * 0.022; e.rotation.z = s * 0.35; e.scale.set(0.0145, 0.0095, 0.004); e.userData.lid = true; }
+    const o = add(g, new THREE.Group()), body = add(o, new THREE.Mesh(sheet, rag));
+    body.scale.set(0.115, 0.17, 1); body.position.set(0, -0.01, -0.03); body.renderOrder = 7;
+    for (const s of [-1, 1]) { const e = add(o, new THREE.Mesh(geo, mat)); e.position.x = s * 0.022; e.rotation.z = s * 0.35; e.scale.set(0.0145, 0.0095, 0.004); e.renderOrder = 8; e.userData.lid = true; }
     return { o, a: (i % 2 ? 1 : -1) * (0.75 + (1.25 * i) / n), y: rnd(-0.05, 0.6), k: rnd(0.8, 1.6), p: rnd(0, 6) };
   });
-  return { g, step: (s) => list.forEach(({ o, a, y, k, p }, i) => {
+  return { g, step: (s) => { u.uT.value = s; list.forEach(({ o, a, y, k, p }, i) => {
     const w = a + 0.12 * Math.sin(s * 0.7 + p), in1 = clamp(rush(s) * (0.6 + 0.4 * Math.sin(s * 1.7 + p * 3)), 0, 1), d = r * (1.12 - 0.42 * in1), up = smooth((s - i * 0.35) / 0.8);
     o.position.set(Math.sin(w) * d, y + 0.03 * Math.sin(s * 1.3 + p), Math.cos(w) * d * 0.55 - 0.12);
     o.rotation.set(0, 0, 0.2 * Math.sin(s * 1.1 + p)); o.scale.setScalar(Math.max(0.001, k * up * (1 + 0.25 * in1)));
     const shut = (s * 0.9 + p) % 3.1 < 0.14 ? 0.1 : 1;
     for (const c of o.children) if (c.userData.lid) c.scale.y = 0.0095 * shut * (1 + 0.7 * in1);
-  }) };
+  }); } };
 }

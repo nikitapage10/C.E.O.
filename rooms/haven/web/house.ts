@@ -996,7 +996,9 @@ export class House {
       for (let k = 0; k < n; k++) {
         const f = (k + 0.5) / n;
         const x = this.wx(w[0] + (w[2] - w[0]) * f), z = this.wz(w[1] + (w[3] - w[1]) * f), y = (sill + WIN_TOP) / 2, tallness = WIN_TOP - sill, wide = seg - 0.02;
-        list.push({ x, y, z, sx: hz ? wide : T + 0.012, sy: tallness, sz: hz ? T + 0.012 : wide });
+        // The glass ends inside its frame, or the two flicker through each other along the edges.
+        const glass = wide - 0.016;
+        list.push({ x, y, z, sx: hz ? glass : T + 0.012, sy: tallness - 0.016, sz: hz ? T + 0.012 : glass });
         // Its frame: the four sides, the bar across under the top light, and the one down the middle below it.
         const deep = T + 0.034, bar = 0.022, cross = TOP_LIGHT(high ? sill : SILL);
         const put = (len: number, high: number, along: number, up: number) => G.b(this.still, frame, hz ? len : deep, high, hz ? deep : len, x + (hz ? along : 0), up, z + (hz ? 0 : along));

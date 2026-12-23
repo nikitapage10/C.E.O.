@@ -9,7 +9,8 @@ import type { Meals } from "./useMeals.ts";
 import { AWAY, ROUND, dateOf, eaters, fillOf, missingOf, plateOf, repeatOf, type Plate as OnPlate, type Put } from "./week.ts";
 import { mealKey, portionsOf } from "../meals.ts";
 
-export type Look = { i: number; course: Course } | { meal: string };
+/** A dish to open: a place on the table or a dish from the book. `cook` goes straight to the step he's on, or the first. */
+export type Look = { i: number; course: Course; cook?: true } | { meal: string };
 
 export const DAY3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const meat = (m: Meal) => m.parts.find((p) => p.role === "protein")?.option ?? "";
@@ -165,7 +166,7 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
     <section className={`kt-week${held ? " can" : ""}`} ref={root} aria-label="The week">
       <div className="table" ref={days} style={{ ["--cols" as string]: w.slots.map((_, i) => (i === today ? "1.42fr" : "1fr")).join(" "), ["--lx" as string]: today < 0 ? "50%" : `${((today + 0.71) / 7.42) * 100}%` } as CSSProperties}>
         {w.slots.map((s, i) => (
-          <DayCol key={s.day} f={f} s={s} i={i} today={i === today} past={past(i)} start={w.start} landed={landed} onSlot={tapSlot} onMore={openMenu} onCook={(el) => onOpen({ i, course: "dinner" }, el?.getBoundingClientRect())} />
+          <DayCol key={s.day} f={f} s={s} i={i} today={i === today} past={past(i)} start={w.start} landed={landed} onSlot={tapSlot} onMore={openMenu} onCook={(el) => onOpen({ i, course: "dinner", cook: true }, el?.getBoundingClientRect())} />
         ))}
         <div className="foot in-list">{foot}</div>
       </div>

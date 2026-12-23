@@ -2,6 +2,7 @@
  * The trip tools wired to the live settings (./trip.ts): the keys from the Function App's settings, his calendar, and
  * the Desk's pings for the line to his phone.
  *
+ *   TOMTOM_API_KEY      TomTom's Routing API (traffic; free, no card). Tried first.
  *   GOOGLE_ROUTES_KEY   Google's Routes API (traffic). Optional: without it the drive is the usual time off the web.
  *   FLIGHTAWARE_KEY     FlightAware's AeroAPI. Optional: without it the flight is read off the web.
  *
@@ -11,12 +12,17 @@
 import { pickBlob } from "../../_blob.js";
 import { claudeKey } from "../../_world/claude.js";
 import { driveTime } from "./driveTime.js";
-import { addTrip, aeroFlight, routesMinutes, startWatch, tickWatches, watchText, webFlight, type Drive, type Flight, type TripDeps } from "./trip.js";
+import { addTrip, aeroFlight, routesMinutes, startWatch, tomtomMinutes, tickWatches, watchText, webFlight, type Drive, type Flight, type TripDeps } from "./trip.js";
 
 type Env = Record<string, string | undefined>;
 
 /** The drive: live traffic when the key is there, else the usual time off the web. */
 export const driveFor = (env: Env = process.env) => async (from: string, to: string, depart?: number): Promise<Drive | null> => {
+  const tomtom = env.TOMTOM_API_KEY?.trim() ?? "";
+  if (tomtom) {
+    const minutes = await tomtomMinutes(tomtom, (url, init) => fetch(url, init), from, to, depart);
+    if (minutes !== null) return { minutes, live: true };
+  }
   const key = env.GOOGLE_ROUTES_KEY?.trim() ?? "";
   if (key) {
     const minutes = await routesMinutes(key, (url, init) => fetch(url, init), from, to, depart);

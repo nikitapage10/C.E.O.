@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import { useSkippy } from "@ceo/desk/skippy/chat.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
-import { DAY_NAME, dayProtein, type MealEdit, type MealsFile } from "../meals.ts";
+import { DAY_NAME, dayProtein, type Course, type MealEdit, type MealsFile } from "../meals.ts";
 import { heatEdit, looseOf, portionsEdit, servedOf, shopName, sizeEdit, subEdits, SIZES } from "./book.ts";
 import { amount, bowlOf, drawn, groupsOf, lines, low, macros, picsOf, say, standIns, type Line, type Plan, type StandIn } from "./cooking.js";
 import type { Rect } from "./dish3d.js";
@@ -10,7 +10,7 @@ import { hear } from "./hear.ts";
 import { isStill, Plate, useStone } from "./Plate.tsx";
 import { dishStage } from "./stage.ts";
 import { useHandheld } from "./handheld.ts";
-import { placeKey, places } from "./places.ts";
+import { placeKey, places, stove } from "./places.ts";
 import { Sheet } from "./Sheet.tsx";
 import type { Look } from "./Table.tsx";
 import { Timers } from "./Timers.tsx";
@@ -59,7 +59,7 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
   const [adjust, setAdjust] = useState(false);
   const groups = useMemo(() => groupsOf(r, plan), [r, plan]);
   const n = groups.length;
-  const [step, setStep] = useState(() => places.get(place) ?? 0);
+  const [step, setStep] = useState(() => Math.max(placed?.cook ? 1 : 0, places.get(place) ?? 0));
   const at = Math.min(step, n + 1);
   const g = groups[at - 1];
   const [swap, setSwap] = useState<string | null>(null);
@@ -71,6 +71,13 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
   const house = useMemo(() => houseOf(f), [f]);
   const meal = f.catalog.find((m) => m.id === r.id)!;
   const cooking = at > 0;
+  // The phone may drop the page while the pan is on. Opening the kitchen again lands right back here.
+  const on = cooking && at <= n && placed && f.week ? `${f.week.start}|${placed.i}|${placed.course}` : null;
+  useEffect(() => {
+    const [week, i, c] = on?.split("|") ?? [];
+    if (week) stove.set({ week, i: Number(i), course: c as Course });
+    else stove.set(null);
+  }, [on, at]);
   const stone = useStone();
   useWakeLock();
 

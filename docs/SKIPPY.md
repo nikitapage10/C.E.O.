@@ -1019,7 +1019,8 @@ The Drive API must be enabled once in the Google Cloud project.
 Anything Nikita drives to at a set time is done in one turn: `flight_status` (when a flight is being met), `drive_time`
 with the hour he leaves, `calendar_add`, then `trip_watch` (`api/_skippy/agent/trip.ts`).
 
-- **Drive:** Google's Routes API with traffic (`GOOGLE_ROUTES_KEY`, vault `google-routes-key`). Without the key, the
+- **Drive:** TomTom's Routing API (`TOMTOM_API_KEY`, vault `tomtom-key`: free, no card) or Google's Routes API
+  with traffic (`GOOGLE_ROUTES_KEY`, vault `google-routes-key`); TomTom is tried first. Without the key, the
   usual time off the web, and Skippy says it is not live traffic. With neither, he says he doesn't know: a guessed
   drive is never booked as known.
 - **Flight:** FlightAware's AeroAPI (`FLIGHTAWARE_KEY`, vault `flightaware-key`), else a web lookup.

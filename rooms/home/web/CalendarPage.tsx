@@ -171,7 +171,7 @@ export function CalendarPage() {
             </GoBtn>
           )}
         </div>
-        <p className="mu">{waiting.length ? (free || holding ? "Drag one onto a day, or tap a free slot." : "Drag one onto a day.") : "Everything has a place."}</p>
+        <p className="mu">{waiting.length ? (phone ? "Tap one, then a free time." : free || holding ? "Drag one onto a day, or tap a free slot." : "Drag one onto a day.") : "Everything has a place."}</p>
         <div className="chs">
           {waiting.slice(0, 12).map((t) => (
             <button
@@ -186,7 +186,11 @@ export function CalendarPage() {
                   drop: (el, to) => el && put(t, el.dataset.d!, hourAt(el, to.top, taskLength(t))),
                 })
               }
-              onClick={() => setHolding(holding === t.id ? null : t.id)}
+              onClick={(e) => {
+                setHolding(holding === t.id ? null : t.id);
+                // On a phone the days are above: up to them, where the free times now show.
+                if (phone && holding !== t.id) e.currentTarget.closest(".pg")?.querySelector(".wh7")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
             >
               <span>{titleOf(t.t)}</span>
               <em>{`${t.m} min`}</em>
@@ -224,8 +228,8 @@ function Grid({ cal, days, wide, phone, free, onFree }: { cal: View; days: strin
   const h = useHome();
   const picked = useUi((s) => s.event);
   const all = days.flatMap((d) => cal.day(d));
-  // A phone starts an hour before now when nothing on these days is earlier.
-  const from = phone && days[0] === h.today ? Math.min(16, Math.floor(h.hour) - 1) : 8;
+  // A phone starts an hour before now when nothing on these days is earlier, unless he is after free time.
+  const from = phone && !free && days[0] === h.today ? Math.min(16, Math.floor(h.hour) - 1) : 8;
   const a = Math.min(Math.max(8, from), ...all.map((e) => Math.floor(e.a))), b = Math.max(22.5, ...all.map((e) => e.b));
   const p = (x: number) => ((x - a) / (b - a)) * 100, n = days.length;
   const block = (e: Ev, lane: [number, number]): ReactNode => (
@@ -243,7 +247,7 @@ function Grid({ cal, days, wide, phone, free, onFree }: { cal: View; days: strin
             if (!el) return;
             const was = ownEvent(e.own!), start = hourAt(el, to.top, e.b - e.a);
             moveEvent(e.own!, { d: el.dataset.d!, a: start, b: start + e.b - e.a });
-            say(`${e.n}, ${DAYS[weekday(el.dataset.d!)]} ${clock(start)}`, () => was && moveEvent(e.own!, was));
+            say(`${titleOf(e.n)}, ${DAYS[weekday(el.dataset.d!)]} ${clock(start)}`, () => was && moveEvent(e.own!, was));
           },
         });
       }}

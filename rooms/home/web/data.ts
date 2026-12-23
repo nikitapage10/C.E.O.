@@ -9,6 +9,7 @@ import { areaOf, colorOf, dayOf, goalsOf, habitsOf, isDone, nextRound, noted, pa
 import { readLine } from "./nl.ts";
 import { addDays, clock, dayKey, dayWord, hourOf, momentOf } from "./time.ts";
 import { focusOn, say, useFocus } from "./ui.ts";
+import { titleOf } from "./thread.ts";
 
 /** Everything Home's pages read, worked out once, and everything they can do to it. */
 
@@ -132,7 +133,7 @@ export function addLine(h: HomeData, said: string, o: { events?: boolean; p?: Pa
 export function addEvent(o: Omit<Own, "id">): string {
   const id = newId();
   put(`event:${id}`, ownValue({ ...o, id }));
-  say(`${o.n}, ${dayWord(o.d, dayKey(Date.now()))} ${clock(o.a)}`, () => put(`event:${id}`, null));
+  say(`${titleOf(o.n)}, ${dayWord(o.d, dayKey(Date.now()))} ${clock(o.a)}`, () => put(`event:${id}`, null));
   return id;
 }
 export const ownEvent = (id: string): Own | undefined => ownOf(live()).find((o) => o.id === id);

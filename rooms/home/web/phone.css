@@ -642,6 +642,12 @@
     animation: hm-in 0.28s var(--e);
   }
 
+  .hm :is(.big1, .fld.big1, .wds, .pg .c b.num, .pg .c .num b) {
+    font-weight: 400;
+  }
+  .hm .wh7 {
+    scroll-margin-top: 66px;
+  }
   .hm .evs {
     position: fixed;
     right: 10px;

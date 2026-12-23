@@ -88,9 +88,6 @@
   pointer-events: none;
   background: radial-gradient(closest-side, rgba(6, 7, 12, 0.72), rgba(6, 7, 12, 0.5) 55%, transparent);
 }
-[data-room="haven"] .hv-head > .hv-lists {
-  pointer-events: auto;
-}
 [data-room="haven"] .hv-h1 {
   margin: 0;
   font-family: var(--hv-disp);
@@ -107,40 +104,6 @@
   line-height: 1.5;
   color: var(--hv-soft);
   text-wrap: pretty;
-}
-[data-room="haven"] .hv-hintRow {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-[data-room="haven"] .hv-reset {
-  padding: 4px 12px;
-  border: 1px solid rgba(var(--hv-gold), 0.45);
-  border-radius: 999px;
-  background: rgba(9, 10, 14, 0.6);
-  color: rgb(var(--hv-gold));
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-[data-room="haven"] .hv-reset:hover,
-[data-room="haven"] .hv-reset:focus-visible {
-  background: rgba(var(--hv-gold), 0.14);
-  outline: none;
-}
-[data-room="haven"] .hv-hint {
-  margin: 0;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(9, 10, 14, 0.6);
-  font-size: 12px;
-  color: var(--hv-mute);
-  pointer-events: none;
 }
 [data-room="haven"] .hv-out {
   position: absolute;
@@ -272,7 +235,7 @@
 [data-room="haven"][data-open] .hv-labs,
 [data-room="haven"][data-open] .hv-head,
 [data-room="haven"][data-open] .hv-plinth,
-[data-room="haven"][data-open] .hv-hintRow,
+[data-room="haven"][data-open] .hv-view,
 [data-room="haven"][data-open] .hv-out,
 [data-room="haven"][data-open] .fl-cv {
   visibility: hidden;
@@ -641,9 +604,6 @@
 @media (max-width: 860px) {
   [data-room="haven"] .hv-houseWrap {
     min-height: min(80svh, 720px);
-  }
-  [data-room="haven"] .hv-hintRow {
-    bottom: calc(var(--hv-ph, 0px) + 10px);
   }
   [data-room="haven"] .hv-nums {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1047,7 +1007,7 @@
   }
 }
 
-/* ── the instrument plinth (#680): a hi-fi faceplate of engraved gauges, each lamp threaded into the house ── */
+/* ── the house-wide controls (#680; laid out in controls.css): the line over the house, the dial ── */
 [data-room="haven"] .hv-thr {
   position: absolute;
   inset: 0;
@@ -1055,163 +1015,6 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-/* Docked along the foot of the house, centred (#718): the gauges stand in the order their rooms do on screen, so
-   each thread rises from its lamp to its room beside its neighbours and none cross. */
-[data-room="haven"] .hv-plinth {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  /* Clear of the Desk's Ask Skippy bar in the corner. */
-  bottom: 64px;
-  z-index: 3;
-  width: max-content;
-  max-width: min(100%, 940px);
-}
-[data-room="haven"] .hv-plate {
-  display: flex;
-  align-items: stretch;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  padding: 10px 6px;
-  border: 1px solid rgba(var(--hv-gold), 0.3);
-  border-radius: 12px;
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #15141a 0%, #0c0b10 100%);
-  box-shadow:
-    inset 0 0 0 5px #0d0c11,
-    inset 0 0 0 6px rgba(var(--hv-gold), 0.2),
-    inset 0 1px 0 6px rgba(255, 255, 255, 0.03),
-    0 20px 50px rgba(0, 0, 0, 0.55),
-    0 0 40px rgba(var(--hv-gold), 0.05);
-}
-[data-room="haven"] .hv-plate::-webkit-scrollbar {
-  display: none;
-}
-[data-room="haven"] .hv-gauge {
-  position: relative;
-  flex: none;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 2px;
-  min-width: 74px;
-  padding: 4px 11px 6px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: center;
-  text-decoration: none;
-}
-/* The engraved rule between gauges. */
-[data-room="haven"] .hv-gauge + .hv-gauge::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 1px;
-  background: linear-gradient(180deg, transparent, rgba(var(--hv-gold), 0.22), transparent);
-}
-[data-room="haven"] .hv-gauge.is-btn {
-  cursor: pointer;
-}
-[data-room="haven"] .hv-gauge.is-btn:hover:not(:disabled),
-[data-room="haven"] .hv-gauge.is-btn:focus-visible {
-  background: rgba(var(--hv-gold), 0.07);
-  outline: none;
-}
-[data-room="haven"] .hv-gauge.is-btn:focus-visible {
-  box-shadow: inset 0 0 0 1px rgba(var(--hv-gold), 0.5);
-}
-[data-room="haven"] .hv-gauge:disabled {
-  cursor: default;
-}
-[data-room="haven"] .hv-lamp {
-  display: block;
-  width: 7px;
-  height: 7px;
-  margin: 2px 0 4px;
-  border-radius: 50%;
-  background: rgb(var(--hv-gold));
-  box-shadow: 0 0 8px 2px rgba(var(--hv-gold), 0.55);
-}
-[data-room="haven"] .hv-lamp[data-tone="down"] {
-  background: var(--hv-warn);
-  box-shadow: 0 0 9px 2px rgba(255, 154, 106, 0.6);
-}
-[data-room="haven"] .hv-lamp[data-tone="wait"] {
-  background: #4a4752;
-  box-shadow: none;
-}
-[data-room="haven"] .hv-gV {
-  font-family: var(--hv-disp);
-  font-weight: 500;
-  font-size: 28px;
-  line-height: 1;
-  white-space: nowrap;
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--hv-ink);
-}
-[data-room="haven"] .hv-gV[data-long] {
-  font-size: 17px;
-  line-height: 1.15;
-  white-space: normal;
-  text-wrap: balance;
-  max-width: 11ch;
-}
-[data-room="haven"] .hv-gauge[data-tone="down"] .hv-gV,
-[data-room="haven"] .hv-gauge[data-tone="down"] .hv-gState {
-  color: var(--hv-warn);
-}
-[data-room="haven"] .hv-gauge[data-tone="wait"] .hv-gV {
-  font-style: italic;
-  font-size: 24px;
-  color: var(--hv-mute);
-}
-[data-room="haven"] .hv-gName {
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-  color: var(--hv-mute);
-}
-[data-room="haven"] .hv-gState {
-  font-size: 11px;
-  white-space: nowrap;
-  color: rgba(var(--hv-gold), 0.85);
-}
-[data-room="haven"] .hv-gauge[data-tone="wait"] .hv-gState {
-  color: var(--hv-faint);
-}
-/* Climate: the rotary dial at the left end. */
-[data-room="haven"] .hv-gauge.is-dial {
-  grid-auto-flow: column;
-  align-items: center;
-  align-content: center;
-  gap: 10px;
-  padding-right: 16px;
-  text-align: left;
-  touch-action: none;
-}
-[data-room="haven"] .hv-dialWrap {
-  position: relative;
-  display: grid;
-  justify-items: center;
-}
-[data-room="haven"] .hv-dialWrap .hv-lamp {
-  margin: 0 0 2px;
-}
-[data-room="haven"] .hv-dialFace {
-  width: 92px;
-  height: 92px;
-  overflow: visible;
 }
 [data-room="haven"] .hv-dialRim {
   fill: #0e0d12;
@@ -1241,46 +1044,11 @@
   font-weight: 500;
   font-size: 28px;
 }
-[data-room="haven"] .hv-gauge.is-dial[data-tone="wait"] .hv-dialV {
-  fill: var(--hv-mute);
-  font-style: italic;
-  font-size: 17px;
-}
-[data-room="haven"] .hv-gauge.is-dial[data-tone="down"] .hv-dialV {
-  fill: var(--hv-warn);
-  font-size: 22px;
-}
-[data-room="haven"] .hv-gauge[data-turning] .hv-dialKnob {
-  stroke: rgb(var(--hv-gold));
-}
-[data-room="haven"] .hv-gTxt {
-  display: grid;
-  gap: 2px;
-}
-[data-room="haven"] .hv-gTxt .hv-gName {
-  margin: 0;
-}
-[data-room="haven"] .hv-gHint {
-  margin-top: 4px;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: rgba(var(--hv-gold), 0.6);
-}
 [data-room="haven"] .hv-uk {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--hv-mute);
-}
-/* A gauge's pop-up (the Climate control, a device's controls) opens over its gauge, kept inside the strip. */
-[data-room="haven"] .hv-popAt {
-  position: absolute;
-  bottom: calc(100% + 12px);
-  left: clamp(0px, calc(var(--at, 180px) - 180px), calc(100% - 360px));
-  width: 360px;
-  z-index: 4;
 }
 [data-room="haven"] .hv-plinth .hv-th {
   position: relative;
@@ -1290,51 +1058,33 @@
   bottom: auto;
   width: 100%;
 }
-@media (max-width: 860px) {
-  /* On a phone the plinth runs under the house, full width, and scrolls sideways. */
-  [data-room="haven"] .hv-plinth {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    transform: none;
-    width: auto;
-    max-width: none;
-  }
-  /* A gauge's pop-up is a sheet over the house, kept on screen: the strip can stand tall, and opening upward from
-     it would push the Climate dial off the top of the page. */
-  [data-room="haven"] .hv-popAt {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    bottom: 76px;
-    max-height: calc(100svh - var(--hv-navh, 62px) - 100px);
-    overflow-y: auto;
-  }
-}
-
 /* ── the Climate's weather (#718): embers rising while it heats, frost falling while it cools, a slow breath holding ── */
 [data-room="haven"] .hv-wxGlow {
-  fill: none;
-  stroke-width: 10;
+  /* A soft ring drawn as a gradient: Safari does not blur a shape inside an SVG. */
+  fill: url(#hv-wx-ring);
   opacity: 0.5;
-  filter: blur(4px);
   transform-origin: 50px 50px;
   animation: hv-wx-breathe 5s ease-in-out infinite;
 }
 [data-room="haven"] .hv-wx[data-mood="heat"] .hv-wxGlow {
-  stroke: #ff7a2e;
   opacity: 0.7;
   animation-duration: 2.2s;
 }
 [data-room="haven"] .hv-wx[data-mood="cool"] .hv-wxGlow {
-  stroke: #5fb2ff;
   opacity: 0.7;
   animation-duration: 2.6s;
 }
 [data-room="haven"] .hv-wx[data-mood="hold"] .hv-wxGlow {
-  stroke: rgb(var(--hv-gold));
-  opacity: 0.18;
+  opacity: 0.3;
+}
+[data-room="haven"] .hv-wx {
+  color: rgb(var(--hv-gold));
+}
+[data-room="haven"] .hv-wx[data-mood="heat"] {
+  color: #ff7a2e;
+}
+[data-room="haven"] .hv-wx[data-mood="cool"] {
+  color: #5fb2ff;
 }
 [data-room="haven"] .hv-wxMote {
   opacity: 0;
@@ -1571,23 +1321,6 @@
     justify-content: center;
   }
 }
-@media (max-width: 600px) {
-  [data-room="haven"] .hv-dialFace {
-    width: 72px;
-    height: 72px;
-  }
-  [data-room="haven"] .hv-dialV {
-    font-size: 30px;
-  }
-  [data-room="haven"] .hv-gV {
-    font-size: 24px;
-  }
-  [data-room="haven"] .hv-gauge {
-    min-width: 68px;
-    padding: 2px 9px 4px;
-  }
-}
-
 /* ── the gauges' device pop-ups (#718, DevicePops.tsx) ── */
 [data-room="haven"] .hv-dp {
   position: relative;
@@ -1877,141 +1610,6 @@
   [data-room="haven"] .hv-rmapSweep,
   [data-room="haven"] .hv-rmapPulse {
     animation: none;
-  }
-}
-
-/* ── the side rail (#729): on a wide screen the gauges stand in a column of glass down the right of the house, each
-   lamp on the rail's inner edge so its thread leaves sideways into the room it reads ── */
-@media (min-width: 861px) {
-  [data-room="haven"] .hv-plinth[data-rail="side"] {
-    left: auto;
-    right: 18px;
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
-    width: 236px;
-    max-width: none;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-plate {
-    flex-direction: column;
-    max-height: min(640px, calc(100svh - 220px));
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px;
-    background: linear-gradient(180deg, rgba(28, 26, 34, 0.62), rgba(12, 11, 16, 0.72));
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    backdrop-filter: blur(18px) saturate(1.2);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 24px 60px rgba(0, 0, 0, 0.5),
-      0 0 50px rgba(var(--hv-gold), 0.05);
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge {
-    grid-template-columns: 14px minmax(0, 1fr) auto;
-    grid-template-areas:
-      "lamp name value"
-      "lamp state value";
-    justify-items: start;
-    align-items: center;
-    column-gap: 8px;
-    row-gap: 0;
-    min-width: 0;
-    padding: 9px 12px 9px 4px;
-    border-radius: 12px;
-    text-align: left;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge + .hv-gauge::before {
-    left: 26px;
-    right: 10px;
-    top: 0;
-    bottom: auto;
-    width: auto;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(var(--hv-gold), 0.18), transparent);
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge > .hv-lamp {
-    grid-area: lamp;
-    margin: 0 0 0 3px;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge > .hv-gV {
-    grid-area: value;
-    justify-self: end;
-    font-size: 26px;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge > .hv-gName {
-    grid-area: name;
-    margin: 0;
-    font-size: 13px;
-    color: var(--hv-soft);
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge > .hv-gState {
-    grid-area: state;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gTxt {
-    min-width: 0;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gTxt .hv-gName {
-    font-size: 13px;
-    color: var(--hv-soft);
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge > .hv-gV[data-long] {
-    font-size: 17px;
-    max-width: 10ch;
-    text-align: right;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge[data-tone="wait"] .hv-gV {
-    font-size: 18px;
-  }
-  /* Climate: the dial with its readings beside it, its lamp on the rail's inner edge like the rest. */
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge.is-dial {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: none;
-    grid-auto-flow: row;
-    column-gap: 12px;
-    padding: 10px 10px 10px 14px;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gauge.is-dial .hv-dialWrap .hv-lamp {
-    position: absolute;
-    left: -9px;
-    top: 50%;
-    margin: -3.5px 0 0;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-dialFace {
-    width: 76px;
-    height: 76px;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-dp.is-sheet {
-    max-height: min(84svh, 760px);
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gTxt .hv-gState,
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-gHint {
-    white-space: normal;
-  }
-  /* A gauge's pop-up opens to the rail's left, centred on the house. */
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-popAt {
-    left: auto;
-    right: calc(100% + 14px);
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
-    width: 380px;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-popAt[data-pop="roborock"] {
-    width: 460px;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-popAt[data-pop="climate"] {
-    width: 400px;
-  }
-  [data-room="haven"] .hv-plinth[data-rail="side"] .hv-held {
-    left: auto;
-    right: 0;
-    transform: none;
   }
 }
 
@@ -3135,9 +2733,6 @@
   [data-room="haven"] .hv-h1 {
     font-size: 40px;
   }
-  [data-room="haven"] .hv-lights {
-    margin: 12px 0 0;
-  }
   [data-room="haven"] .hv-lt,
   [data-room="haven"] .hv-lt-scene,
   [data-room="haven"] .hv-lt-pow {
@@ -3166,41 +2761,6 @@
     background: rgb(var(--hv-gold));
     box-shadow: 0 0 10px rgba(var(--hv-gold), 0.8);
   }
-  /* The gauges in rows, not a strip that scrolls sideways under the dock. */
-  [data-room="haven"] .hv-plinth {
-    position: relative;
-    inset: auto;
-    transform: none;
-    width: auto;
-    max-width: none;
-  }
-  [data-room="haven"] .hv-plinth .hv-plate {
-    flex-wrap: wrap;
-    justify-content: center;
-    row-gap: 10px;
-    overflow: visible;
-  }
-  [data-room="haven"] .hv-plinth .hv-gauge {
-    flex: 1 1 30%;
-    min-width: 96px;
-    min-height: 44px;
-  }
-  /* Climate, the one control here, leads on a row of its own. */
-  [data-room="haven"] .hv-plinth .hv-gauge.is-dial {
-    order: -1;
-    flex-basis: 100%;
-    justify-content: center;
-  }
-  [data-room="haven"] .hv-popAt {
-    bottom: calc(var(--ph-bot) + var(--hv-bar, 0px) + 12px);
-    max-height: calc(100svh - var(--ph-top) - var(--ph-bot) - var(--hv-bar, 0px) - 24px);
-    overscroll-behavior: contain;
-  }
-  /* No hint while the house is only the backdrop. */
-  [data-room="haven"].hv:not([data-explore]) .hv-hintRow {
-    display: none;
-  }
-
   /* Exploring: the house forward, one screen tall; the controls aside. */
   [data-room="haven"][data-explore] .hv-stage {
     height: calc(100svh - var(--ph-top) - var(--ph-bot));
@@ -3231,9 +2791,6 @@
   [data-room="haven"][data-explore] .hv-head > :not(.fl-eyb, .hv-h1),
   [data-room="haven"][data-explore] .hv-plinth {
     display: none;
-  }
-  [data-room="haven"][data-explore] .hv-hintRow {
-    bottom: 64px;
   }
   [data-room="haven"] .hv-back2 {
     min-height: 40px;

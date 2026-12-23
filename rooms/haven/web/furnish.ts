@@ -1,5 +1,5 @@
 import type { HavenPlan, Kind, PlanDevice, PlanItem, PlanRoom, Seg } from "./data.ts";
-import { KIND_STYLE } from "./style.ts";
+import { KIND_STYLE, RISE } from "./style.ts";
 
 /*
  * Dressing the Haven's main rooms (#747, #764). The plan says where the walls, windows and doors are; a sparse or dated
@@ -232,7 +232,8 @@ function living(R: Rect, p: HavenPlan, pinLamp = false): PlanItem[] {
   const out: PlanItem[] = [];
   const conLen = clampLen(L * 0.6, 120, 260);
   out.push(item("console", against(R, tvWall, (L - conLen) / 2, conLen, 40)));
-  const tvLen = clampLen(L * 0.5, 110, 220);
+  // A 77 in screen at most: 67 in across.
+  const tvLen = clampLen(L * 0.5, 100, 67 * RISE);
   out.push(item("tv", against(R, tvWall, (L - tvLen) / 2, tvLen, 6, 0)));
   // The sectional turns to two walls (Nikita, 2026-11-06, #935: the east and the south unless the plan says otherwise).
   // With the TV on one, the long run faces the TV and the return faces the other; else the L backs onto both, in their
@@ -311,6 +312,8 @@ function living(R: Rect, p: HavenPlan, pinLamp = false): PlanItem[] {
  * east its right-hand side.
  */
 export const STUDIO_WALLS: { desk: Side; sofas: [Side, Side]; dj: [Side, Side] } = { desk: "e", sofas: ["s", "w"], dj: ["e", "n"] };
+/** How deep the workstation's desk is: 36 in, the tower and the screens standing on it. */
+const DESK_DEP = Math.round(36 * RISE);
 /** The DJ setup's longest run along its wall (#1022): two decks and the mixer between, on one stand. */
 const DJ_LEN = 130;
 /** The Studio's floor lamp's corner at the decks' end of the window wall, kept clear (#1044, #1060). */
@@ -354,11 +357,11 @@ function studio(room: PlanRoom, R: Rect, p: HavenPlan, doors: Seg[]): PlanItem[]
   const { E, dj, desk, side } = studioRun(room);
   out.push(item("dj", against(E, dw, dj[0], dj[1] - dj[0], 52, 4)));
   const [dt, dt1] = desk, deskLen = dt1 - dt;
-  out.push(item("desk", against(E, dw, dt, deskLen, 76)));
+  out.push(item("desk", against(E, dw, dt, deskLen, DESK_DEP)));
   // On it: two widescreen monitors side by side, the desktop tower behind the left-hand one.
   const mw = deskLen * 0.42, mg = deskLen * 0.04, m0 = dt + deskLen / 2 - mw - mg / 2;
-  out.push(item("monitor", against(E, dw, m0, mw, 8, 46)));
-  out.push(item("monitor", against(E, dw, m0 + mw + mg, mw, 8, 46)));
+  out.push(item("monitor", against(E, dw, m0, mw, 8, 40)));
+  out.push(item("monitor", against(E, dw, m0 + mw + mg, mw, 8, 40)));
   const leftMon = rightEnd === "hi" ? m0 : m0 + mw + mg;
   out.push(item("tower", against(E, dw, leftMon + mw * 0.3, 18, 34, 6)));
   // The two speakers built into the wall on either side of the middle window (#1060), each in the middle of the wall
@@ -535,7 +538,6 @@ function kitchen(r: PlanRoom, R: Rect, items: PlanItem[], plan: HavenPlan): Plan
     const hobs = list.filter((i) => i.k === "range" && onRun(i)).map((i) => A(boxOf(i)));
     if (!hobs.some(([a, b]) => t < b + 6 && t + sL > a - 6)) list[sinkAt] = along ? { ...sk, x: Math.round(t) } : { ...sk, y: Math.round(t) };
   }
-  list = widerIsland(list, inK, wall);
   // A brushed-steel bin by the island's east end (#1022).
   const isl = list.find((i) => i.k === "island" && inK(i));
   if (isl) {
@@ -548,37 +550,6 @@ function kitchen(r: PlanRoom, R: Rect, items: PlanItem[], plan: HavenPlan): Plan
     list = list.filter((i) => i.k !== "stool" || !inK(i) || overlaps(boxOf(i), [ib[0] - 50, ib[1] - 50, ib[2] + 50, ib[3] + 50]));
   }
   return [...list, ...artWall(r, R, wall, (n0 + n1) / 2, plan)];
-}
-
-/** How much deeper the island stands than the plan drew it, across its short side: about 36 in, or what fits. */
-const ISLAND_WIDER = [1.42, 1.3, 1.2, 1.1];
-/**
- * The island wider across its short side, as long as before (Nikita 2026-12-23, who puts it at about 72 by 36 in). It grows away from the cabinets,
- * so the walkway in front of them stays, and the stools on that side step back with it; less, or not at all, where the
- * floor beyond it is taken.
- */
-function widerIsland(list: PlanItem[], inK: (it: PlanItem) => boolean, wall: Side): PlanItem[] {
-  const isl = list.find((i) => i.k === "island" && !i.round && inK(i));
-  if (!isl) return list;
-  const flat = isl.w >= isl.h, short = flat ? isl.h : isl.w;
-  // Toward higher numbers, unless that is where the cabinets are. Standing end on to them, either side will do.
-  const dir = wall === (flat ? "s" : "e") ? -1 : 1;
-  const step = (it: PlanItem, by: number): PlanItem => (flat ? { ...it, y: it.y + by } : { ...it, x: it.x + by });
-  const box = boxOf(isl), at = flat ? 1 : 0;
-  const near: Box = [box[0] - 50, box[1] - 50, box[2] + 50, box[3] + 50];
-  for (const k of ISLAND_WIDER) {
-    const more = Math.round(short * (k - 1));
-    const wide = { ...(dir < 0 ? step(isl, -more) : isl), ...(flat ? { h: isl.h + more } : { w: isl.w + more }) };
-    const moved = list.map((it) => {
-      if (it === isl) return wide;
-      const beyond = dir > 0 ? mid(it)[at] >= box[at + 2]! : mid(it)[at] <= box[at]!;
-      return it.k === "stool" && beyond && overlaps(boxOf(it), near) ? step(it, dir * more) : it;
-    });
-    // Whatever it or its stools would newly stand in: the table, a wall unit. What already touched it doesn't count.
-    const hits = moved.some((it, i) => it !== list[i] && list.some((o, j) => j !== i && solid(o) && moved[j] === o && !overlaps(boxOf(o), boxOf(list[i]!)) && overlaps(boxOf(o), boxOf(it))));
-    if (!hits) return moved;
-  }
-  return list;
 }
 
 /**
@@ -879,7 +850,7 @@ export function furnish(stored: HavenPlan): HavenPlan {
   // The main bedroom is lit by its two floor lamps in the corners either side of the dresser (#1060, realLights.ts
   // drawList): no other lamp stands there.
   if (bed) items = items.filter((it) => !(it.k === "lamp" && within(bed, it)));
-  items = [...items, ...patio(plan)];
+  items = [...trueSizes(items, plan), ...patio(plan)];
   // Kitchen, dining room and living room are one open room (#1022, Nikita: no walls between them): their shared edges
   // are openings, so no wall is drawn there. Added after the layout, which still sees each room's own edges.
   const edges = openSeams(home.filter((r) => OPEN_ROOM.test(r.name)).flatMap((r) => r.parts));
@@ -941,6 +912,42 @@ function bedWest(bed: PlanRoom, doors: Seg[], items: PlanItem[], within: (r: Pla
   const x0 = Math.min(...group.map((it) => boxOf(it)[0]));
   const by = Math.max(0, Math.min(60, x0 - R[0] - 6));
   return by ? items.map((it) => (group.includes(it) ? { ...it, x: it.x - by } : it)) : items;
+}
+
+/** What the stored plan draws far too small for its scale, and how wide it really is, in inches. */
+const REAL_WIDE: Partial<Record<Kind, number>> = { chair: 18, night: 20 };
+/**
+ * Dining chairs and nightstands at their real size (2026-12-23): the stored plan has them about a foot across. Each
+ * grows away from the table or bed it stands by, so it doesn't end up inside it, and only as far as its room and what
+ * stands there leave it.
+ */
+function trueSizes(items: PlanItem[], plan: HavenPlan): PlanItem[] {
+  const parts = plan.rooms.flatMap((r) => r.parts);
+  const out = [...items];
+  for (const [i, it] of items.entries()) {
+    const want = REAL_WIDE[it.k];
+    if (!want || !it.round) continue;
+    const [cx, cy] = mid(it);
+    const R = parts.find((p) => inRect(cx, cy, p));
+    const by = items.filter((o) => o.k === (it.k === "chair" ? "table" : "bed") && !o.round).map(boxOf);
+    for (let d = Math.round(want * RISE); d > it.w; d -= 2) {
+      const r = d / 2;
+      let [x, y] = [cx, cy];
+      for (const b of by) {
+        // Off the side it stands by, a chair a little tucked in.
+        const tuck = it.k === "chair" ? -4 : 2;
+        if (y > b[1] - r && y < b[3] + r) x = x < b[0] + 4 ? Math.min(x, b[0] - r - tuck) : x > b[2] - 4 ? Math.max(x, b[2] + r + tuck) : x;
+        if (x > b[0] && x < b[2]) y = y < b[1] + 4 ? Math.min(y, b[1] - r - tuck) : y > b[3] - 4 ? Math.max(y, b[3] + r + tuck) : y;
+      }
+      const big = round(it.k, x, y, d);
+      const b = boxOf(big);
+      const other = out.filter((o, j) => j !== i && o.k !== (it.k === "chair" ? "table" : "bed"));
+      if ((R && !fits(R, big) && !parts.some((p) => p !== R && b[0] < p[0] + p[2] && b[2] > p[0] && b[1] < p[1] + p[3] && b[3] > p[1])) || clash(other, big)) continue;
+      out[i] = big;
+      break;
+    }
+  }
+  return out;
 }
 
 /** The patio set's pieces (#1060): a chair's footprint (along the wall and out from it) and the table's diameter. */

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Leaves, V, clamp, leafGeo, lerp, picture, rnd, type LeafShape } from "./plantLeaves.ts";
+import { Leaves, V, clamp, leafGeo, lerp, picture, rnd, type LeafShape } from "@ceo/engine/web/home/leaves.ts";
 
 /**
  * The toy theatre the tales are acted out with (#1352): small painted things that rise on the ring round a noble's

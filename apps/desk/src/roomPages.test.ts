@@ -6,11 +6,11 @@ import { systemsPageOf } from "../../../rooms/boiler/web/SystemsNav.tsx";
 /** The Desk's bar and page loaders, read from the room manifests (#617, step 3): the same bar as before. */
 describe("the Desk's pages from the manifests", () => {
   it("names every page in the bar as it always has, in the bar's order", () => {
-    expect(NAV_ORDER.map(pageName)).toEqual(["Senate", "Haven", "Relay", "Green", "Exchange", "Archive", "Annex", "Spire", "Workshop", "Studio", "Foundry", "Boiler Room"]);
+    expect(NAV_ORDER.map(pageName)).toEqual(["Home", "Senate", "Haven", "Relay", "Green", "Exchange", "Archive", "Annex", "Spire", "Workshop", "Studio", "Foundry", "Boiler Room"]);
   });
 
-  it("loads every page but Today lazily, from its manifest", () => {
-    expect(Object.keys(PAGE_LOADERS)).toEqual(NAV_ORDER.filter((id) => id !== "today"));
+  it("loads every page but Home lazily, from its manifest", () => {
+    expect(Object.keys(PAGE_LOADERS)).toEqual(NAV_ORDER.filter((id) => id !== "home"));
     for (const load of Object.values(PAGE_LOADERS)) expect(typeof load).toBe("function");
   });
 
@@ -36,7 +36,7 @@ describe("the Desk's pages from the manifests", () => {
       ["Packages", "/haven/packages"],
       ["Island", "/haven/island"],
     ]);
-    expect(NAV_ORDER.filter((id) => pageSections(id).length)).toEqual(["haven", "boiler"]);
+    expect(NAV_ORDER.filter((id) => pageSections(id).length)).toEqual(["home", "haven", "green", "exchange", "boiler"]);
     expect(["/boiler", "/boiler/", "/boiler/controls", "/systems/security", "/boiler/compliance/", "/boiler/tokenomics", "/boiler/nope", "/boiler/map", "/boiler/governance"].map((p) => systemsPageOf(p, ""))).toEqual(["overview", "overview", "controls", "security", "compliance", "tokenomics", "overview", "map", "governance"]);
     // The Map's old deep links still open it (#1341).
     expect(systemsPageOf("/boiler", "?room=relay")).toBe("map");

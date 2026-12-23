@@ -50,8 +50,9 @@ export function useTale(id: string | null, tale: Tale | undefined, panel: RefObj
     const a = duckable(new Audio(`/api/haven?view=tale&id=${encodeURIComponent(on)}&v=${at}`));
     audio.current = a;
     const mine = (s: Telling) => () => audio.current === a && setState(s);
-    a.addEventListener("playing", mine("on"));
-    a.addEventListener("waiting", mine("loading"));
+    // On a slow page these can land after he has paused it, and must not undo that.
+    a.addEventListener("playing", () => !a.paused && mine("on")());
+    a.addEventListener("waiting", () => !a.paused && mine("loading")());
     a.addEventListener("pause", () => !a.ended && mine("paused")());
     a.addEventListener("ended", mine("off"));
     a.addEventListener("error", mine("failed"));

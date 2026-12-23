@@ -204,6 +204,12 @@ feed key may PUT a seed and hears back counts. Every body is checked as untruste
 units and days, clamped numbers, plain capped text), the weekly budget lives only there (never in the repo), and the
 Haven's public status view carries counts only (nights planned, cooking, HelloFresh, confirmed), never a meal or a taste.
 
+Home's own items (#1360: habits, goals, trips, links to papers, how each to-do is sorted, and which panels he uses) are
+one JSON file in the private store (`desk/home/items.json`), read and changed only through `/api/home` in a passkey
+session (TB1); the write-only feed key may add items that aren't there yet and hears back counts. Every item is checked
+against its kind's closed shape, with plain capped text and https links only. Papers keeps a name and an address, never a
+document. Nothing about any of it is in a public view.
+
 The plants' water routine (#1352: fill dates, the days between, when each was potted, and the stories of the plants, here or gone, which can name people) is one JSON file in the private store
 (`haven/plants.json`), read and changed only through `/api/haven` in a passkey session (TB1) or by Skippy's own tools; the
 write-only feed key may add a first fill or potting date where a plant has none, or replace those stories, and hears back counts. Bodies are checked against a closed
@@ -214,6 +220,11 @@ The package shelf (#1353) holds pickup codes, which open a locker for whoever ha
 (TB1); pings, logs and Skippy's tools carry counts and places, never a code. The mail is untrusted: only the exact sender and
 subjects count, every field is matched by a narrow pattern, and no model reads it. The parcel account's login is sealed in the
 home vault, sent only to the vendor's own host, used for reads only, and forgotten at the first refusal.
+
+The Spire's ideas (#1374) are `spire/ideas.json`, sealed whole with AES-256-GCM and served only by `/api/spire-ideas` to a
+passkey session; a write also needs the Desk's own origin, and every field is cut to plain words and a length
+(`api/_spire/shape.ts`). Skippy can read and change them in Nikita's own session. The show's numbers and the costs on the
+Spire's page are the Studio's and Tokenomics' own endpoints, only read. The public still gets invoice counts and nothing else.
 
 The Workshop's bench (#1366) is `workshop/bench.json`, sealed whole with AES-256-GCM and served only by `/api/workshop`
 in a passkey session: what the printer is doing, the filament, past prints, and Nikita's list. The link to Bambu Lab is

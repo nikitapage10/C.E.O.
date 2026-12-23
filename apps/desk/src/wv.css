@@ -1798,8 +1798,14 @@
 .desk .wv-logo span{font-family:"Jost Variable","Jost",sans-serif;font-weight:300;letter-spacing:.22em;font-size:15px;text-transform:uppercase}
 .desk .wv-tabs{overflow:visible}
 .desk .wv-tab{font:400 11.5px "Jost Variable","Jost",sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#8d877c;padding:0 14px;transition:color .35s}
+/* Thirteen rooms and Home on a laptop's bar: the letters and the gaps close up a little before anything can overlap (#1360). */
+@media (max-width:1210px){.desk .wv-navbtn span{display:none}}
+@media (min-width:641px) and (max-width:1580px){.desk .wv-tab{padding:0 clamp(5px,calc((100vw - 1100px) * .02 + 4px),13px);letter-spacing:clamp(.04em,calc((100vw - 1100px) * .0045),.2em)}}
 .desk .wv-tab::after{left:14px;right:14px;bottom:0;height:1px;border-radius:0;z-index:1;background:var(--rc,#e7c58a);box-shadow:0 0 10px var(--rc,#e7c58a),0 0 2px var(--rc,#e7c58a);opacity:0;transform:scaleX(0);transform-origin:50% 50%;transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1)}
 .desk .wv-tabw>.wv-tab::after{right:3px}
+/* A laptop's width: the rooms draw in, so they end before the signed-in mark. */
+@media (max-width:1580px){.desk .wv-tab{padding:0 9px;letter-spacing:.15em}.desk .wv-tab::after{left:9px;right:9px}}
+@media (min-width:761px) and (max-width:1320px){.desk .wv-tab{padding:0 6px;font-size:11px;letter-spacing:.06em}.desk .wv-tab::after{left:6px;right:6px}.desk .wv-navbtn span{display:none}}
 .desk .wv-tab:hover{color:#ece4d6}
 .desk .wv-tab:hover::after{opacity:.45;transform:scaleX(.4)}
 .desk .wv-tab[aria-current="page"]{color:#fff6e4}

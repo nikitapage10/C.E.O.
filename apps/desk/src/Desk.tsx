@@ -9,6 +9,7 @@ import { useAwaySince } from "./awaySince.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { DeskNav, KEY_ORDER } from "./DeskNav.tsx";
 import { PhoneNav } from "./PhoneNav.tsx";
+import { QuickSheet } from "./quick/QuickSheet.tsx";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { DeskSky } from "./DeskSky.tsx";
 import { startDeskTiming } from "./deskBeacon.ts";
@@ -20,7 +21,7 @@ import { sectionOf, sectionTitle } from "@ceo/engine/web/sections.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { startDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useSkippy } from "./skippy/index.ts";
-import { loadTodayMore, Today } from "../../../rooms/today/web/Today.tsx";
+import { Home } from "../../../rooms/home/web/Home.tsx";
 import { HologramCall } from "./hologram/HologramCall.tsx";
 import { VoiceDock } from "./roomvoice/RoomMic.tsx";
 import { installHoldToTalk } from "./holdToTalk.ts";
@@ -36,26 +37,25 @@ import { isLite } from "@ceo/engine/web/lite.ts";
 import "./wv.css";
 import { useInk } from "./ink/index.ts";
 
-// Today is in the first load; every other page loads the first time it is opened (and is fetched in the idle time
+// Home is in the first load; every other page loads the first time it is opened (and is fetched in the idle time
 // after the first paint, so switching stays instant). The pages' loaders come from the room manifests (roomPages.ts).
 const loaders = {
   ...PAGE_LOADERS,
-  // Not pages, but kept out of the first load the same way: Skippy's open dialogue and the rest of Today.
+  // Not pages, but kept out of the first load the same way: Skippy's open dialogue.
   skippy: () => import("./skippy/SkippyDialog.tsx"),
-  more: loadTodayMore,
 };
 const PAGES: Partial<Record<DeskPage, ComponentType<PageProps>>> = Object.fromEntries(Object.entries(PAGE_LOADERS).map(([id, load]) => [id, lazy(load)]));
 const SkippyChat = lazy(() => loaders.skippy().then((m) => ({ default: m.SkippyChat })));
 
 // The rooms' 3D scenes (#759): Today's Rotunda, the Haven's house, the Foundry's furnace (#813), the Archive's war table
-// (#826), the Exchange's trade floor (#823) and the Spire's boardroom (#825), with the shared three.js chunk they pull in.
+// (#826), the Exchange's trade floor (#823) and the Spire's tower (#1374), with the shared three.js chunk they pull in.
 const scenes = [
   () => import("./rotunda/rotundaScene.ts"),
   () => import("../../../rooms/haven/web/house.ts"),
   () => import("../../../rooms/foundry/web/furnaceScene.ts"),
   () => import("../../../rooms/archive/web/warTableScene.ts"),
   () => import("../../../rooms/exchange/web/hallScene.ts"),
-  () => import("../../../rooms/spire/web/boardroomScene.ts"),
+  () => import("../../../rooms/spire/web/towerScene.ts"),
 ];
 
 const idle = (run: () => void, timeout: number) => {
@@ -185,7 +185,7 @@ export function Desk({ route }: { route: DeskPage }) {
 
   const page = (r: DeskPage) => {
     const Page = PAGES[r];
-    return Page ? <Page data={data} now={now} connected={connected} awaySince={awaySince} /> : <Today data={data} now={now} connected={connected} awaySince={awaySince} />;
+    return Page ? <Page data={data} now={now} connected={connected} awaySince={awaySince} /> : <Home data={data} now={now} connected={connected} awaySince={awaySince} />;
   };
 
   return (
@@ -213,6 +213,9 @@ export function Desk({ route }: { route: DeskPage }) {
           </main>
         </RoomLoader>
       ))}
+
+      {/* The phone's quick views (quick/quick.ts): packages and lights, over any page. */}
+      {phone && <QuickSheet />}
 
       {/* Skippy's dialogue (#224), on every page: the bar's button, Today's avatar and the Ask line all open it. Focus goes
           back to whichever of them opened it. */}

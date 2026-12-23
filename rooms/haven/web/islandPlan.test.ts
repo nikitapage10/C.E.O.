@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HavenPlan, PlanItem, Seg } from "./data.ts";
-import { clearOfRig, fourStools, rigSpot } from "./islandPlan.ts";
+import { clearOfRig, realIsland, rigSpot } from "./islandPlan.ts";
+import { INCH, ISLAND_IN, WALL_TO_MIDDLE_IN } from "./islandSize.ts";
 
 // A made-up kitchen: cabinets along the top wall, the island below them, a plain wall below that.
 const island: PlanItem = { k: "island", x: 200, y: 200, w: 200, h: 70 } as PlanItem;
@@ -47,17 +48,41 @@ describe("the canvases on that wall", () => {
   });
 });
 
-describe("the island's bar stools", () => {
+describe("the island as it really is", () => {
   const stool = (x: number, y = 290): PlanItem => ({ k: "stool", x, y, w: 20, h: 20, round: true }) as PlanItem;
-  const at = (p: HavenPlan) => p.items.filter((i) => i.k === "stool").map((i) => [i.x, i.y]);
+  const drawn = [island, range, stool(220), stool(290), stool(360)];
+  const real = (items: PlanItem[], walls: Seg[] = [top, wall]) => realIsland(plan(items), () => walls).items;
+  const W = Math.round(ISLAND_IN.long * INCH), H = Math.round(ISLAND_IN.deep * INCH);
 
-  it("are four, evenly along the side they already stand on, however many the plan has", () => {
-    const four = [[215, 290], [265, 290], [315, 290], [365, 290]];
-    expect(at(fourStools(plan([island, stool(220), stool(290), stool(360)])))).toEqual(four);
-    expect(at(fourStools(plan([island, ...four.map(([x]) => stool(x!)), stool(300)])))).toEqual(four);
+  it("has its real size, its middle the measured way off the projector's wall", () => {
+    const i = real(drawn).find((x) => x.k === "island")!;
+    expect([i.w, i.h, i.x + i.w / 2]).toEqual([W, H, 300 + (W % 2) / 2]);
+    expect(Math.abs(400 - (i.y + i.h / 2) - WALL_TO_MIDDLE_IN * INCH)).toBeLessThanOrEqual(1);
   });
 
-  it("are not made up for an island without any", () => {
-    expect(at(fourStools(plan([island, stool(290, 900)])))).toEqual([[290, 900]]);
+  it("keeps the walkway: where moving would crowd the cabinets, its edge on their side stays put", () => {
+    const i = real([...drawn, { ...range, y: 190, x: 300 }]).find((x) => x.k === "island")!;
+    expect([i.y, i.h]).toEqual([island.y, H]);
+  });
+
+  it("has four stools along the side they stood on, none in it or in each other, however many the plan has", () => {
+    for (const items of [drawn, [...drawn, stool(250), stool(330)]]) {
+      const all = real(items), i = all.find((x) => x.k === "island")!, s = all.filter((x) => x.k === "stool");
+      expect(s).toHaveLength(4);
+      s.forEach((x, k) => {
+        expect(x.y).toBeGreaterThanOrEqual(i.y + i.h);
+        if (k) expect(x.x).toBeGreaterThan(s[k - 1]!.x + x.w);
+      });
+    }
+    expect(real([island, range, stool(290, 900)]).filter((x) => x.k === "stool")).toEqual([stool(290, 900)]);
+  });
+
+  it("takes the bin at its end with it, and works turned", () => {
+    const turn = (i: PlanItem) => ({ ...i, x: i.y, y: i.x, w: i.h, h: i.w });
+    const bin = { k: "bin", x: 406, y: 219, w: 24, h: 32 } as PlanItem, all = real([...drawn, bin]);
+    const i = all.find((x) => x.k === "island")!;
+    expect(all.find((x) => x.k === "bin")!.x).toBe(i.x + i.w + 6);
+    const side = real([...drawn, bin].map(turn), [[0, 0, 0, 600], [400, 100, 400, 600]]);
+    expect(side).toEqual(all.map(turn));
   });
 });

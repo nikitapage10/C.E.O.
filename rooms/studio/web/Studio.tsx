@@ -3,11 +3,15 @@ import { createPortal } from "react-dom";
 import { Keeper } from "@ceo/desk/rooms/parts.tsx";
 import "@ceo/desk/rooms/rooms.css";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
-import { act, isAd, isExperiment, isPosted, loadDesk, onNoteKept, openOn, setFocus, short, STAGE_LINE, STATUS_TEXT, stageOn, stepsOf, versionsOf, type DeskAction, type DeskView, type Episode } from "../data/desk.ts";
+import { act, chapterNo, dayText, epLabel, isEpisode, isPosted, loadDesk, onNoteKept, openOn, setFocus, short, STAGE_LINE, stageOn, stepsOf, watchOn, versionsOf, type DeskAction, type DeskView, type Episode } from "../data/desk.ts";
+import { toReview } from "../data/review.ts";
+import { aheadOf, Glance } from "./Glance.tsx";
+import { Schedule } from "./Schedule.tsx";
 import { PhoneEdit } from "./PhoneEdit.tsx";
+import { PhoneReview } from "./PhoneReview.tsx";
 import { usePlayUrl } from "./playUrl.ts";
 import { EditScreen, FeedScreen, PitchScreen, type Player } from "./screens.tsx";
-import { Carousels, YoutubeQueue } from "./Carousels.tsx";
+import { Carousels, openCarousels, YoutubeQueue } from "./Carousels.tsx";
 import { PublishScreen, QueueScreen, RefScreen } from "./Monitors.tsx";
 import { StudioStage, type StageApi } from "./StudioStage.tsx";
 import type { Mark, ScreenId, StudioView } from "./soundstage.ts";
@@ -28,12 +32,12 @@ const MixBoard = lazy(() => import("./MixBoard.tsx").then((m) => ({ default: m.M
  * notes, Approve), Reference at its left (a second player on the same playhead: an earlier version, an experiment or
  * the script, A/B) and Publish at its right (readiness, platforms, the slot, Publish, YouTube). The Writer's Desk
  * (#1297), the mix board (#1298) and the analytics corner (#1299: the feed's numbers, what's going out next) each
- * stand in their own corner. A click on a
- * monitor dollies in to it; Esc or Back steps out. The cut under review plays on the stage's tall frame; a click on the
+ * stand in their own corner. From the stage each monitor is a glance (Glance.tsx); a click dollies in to its page, and
+ * Esc or Back steps out. The posting schedule lies over the episodes, so the desk opens on the next one out (#1376). The cut under review plays on the stage's tall frame; a click on the
  * frame plays it, and Viewer docks it big beside the edit screen. On a phone, or without WebGL, the screens lay flat
- * under the stage; on a phone (PhoneEdit.tsx) the desk is its own app: the episodes as cards, Edit, Writer's desk and Feed
- * behind a tab row, the cut playing at the top of Edit, and a dock with the note box, a hold-to-say mic and the actions. A held L keeps what's said as a note at the moment on screen (../voice.ts). Everything is real
- * (GET /api/studio-desk); nothing posts without Nikita's tap, and he can't change a cut here, only note it.
+ * under the stage. A phone has no stage at all: it opens on the cut with one comment box (PhoneReview.tsx), and the
+ * full edit tools (PhoneEdit.tsx), Writer's desk, Mix board and numbers wait behind its dots. A held L keeps what's said as a note at the moment on screen (../voice.ts). Everything is real
+ * (GET /api/studio-desk); scheduled posts go out by themselves, and he can't change a cut here, only note it.
  */
 
 /** The Studio's areas, each with its own monitors (Nikita, 2026-12-01): the writer's desk (the script and the pitches,
@@ -74,7 +78,7 @@ const AREAS: { id: string; t: string; screens: { id: ScreenId; t: string }[] }[]
 const SCREENS = AREAS.flatMap((a) => a.screens);
 const areaOf = (id: ScreenId) => AREAS.find((a) => a.screens.some((s) => s.id === id))!;
 /** Flat (a phone, or no WebGL): the pitches sit inside the writer's desk as its Ideas tab, and the analytics tab holds
- * both of its corner's screens. On a phone, Reference and Publish are swipe tabs under the cut in Edit (PhoneEdit). */
+ * both of its corner's screens. A phone reaches them through its review screen's dots (PhoneReview). */
 const FLAT_TABS: { id: ScreenId; t: string }[] = [
   { id: "edit", t: "Edit" },
   { id: "ref", t: "Reference" },
@@ -83,7 +87,6 @@ const FLAT_TABS: { id: ScreenId; t: string }[] = [
   { id: "mix", t: "Mix board" },
   { id: "stats", t: "Analytics" },
 ];
-const PHONE_TABS = FLAT_TABS.filter((s) => s.id !== "ref" && s.id !== "publish");
 const isVideo = (url: string) => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
 const isPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
 /** The share of the view the docked player takes at the edit screen's left: just what a 9:16 cut needs at this height,
@@ -108,7 +111,8 @@ export function Studio() {
   const [focused, setFocused] = useState<ScreenId | null>(null);
   const focusRef = useRef<ScreenId | null>(null);
   focusRef.current = focused;
-  const [phoneFolder, setPhoneFolder] = useState<"eps" | "ads" | "x">("eps");
+  // On a phone: null is the review screen (PhoneReview.tsx), else the tool he opened from its dots.
+  const [tool, setTool] = useState<ScreenId | null>(null);
   const [refOn, setRefOn] = useState(false);
   const [flatTab, setFlatTab] = useState<ScreenId>("edit");
   const [phone, setPhone] = useState(isPhone);
@@ -148,11 +152,11 @@ export function Studio() {
       setDown(false);
       setDesk(l.view);
       if (!chose.current) {
-        const at = openOn(l.view.episodes);
-        const e = l.view.episodes[at];
+        // A phone opens on the cut that waits on him, else like the desk: the next one out.
+        const e = (isPhone() ? toReview(l.view.episodes)[0] : undefined) ?? l.view.episodes[openOn(l.view.episodes)];
         if (e) {
           setEpId(e.id);
-          setSel(stageOn(e));
+          setSel(isPhone() ? watchOn(e) : stageOn(e));
         }
       }
     });
@@ -173,7 +177,6 @@ export function Studio() {
   }, [signedIn, read]);
 
   const episodes = useMemo(() => desk?.episodes ?? [], [desk]);
-  const inProduction = useMemo(() => episodes.filter((e) => !isPosted(e) && !isExperiment(e)), [episodes]);
   const ep: Episode | undefined = episodes.find((e) => e.id === epId);
   const stage = STAGE_LINE[sel]!;
   const st = ep?.stages[stage.id];
@@ -183,7 +186,7 @@ export function Studio() {
   const play = usePlayUrl(media);
   const steps = useMemo(() => stepsOf(ep), [ep]);
   const rolling = episodes.some((e) => Object.values(e.stages).some((s) => s?.status === "working"));
-  const view = useMemo<StudioView>(() => ({ steps, sel, episodes: episodes.filter((e) => !isExperiment(e)).slice(-6).map((e) => `${e.n}. ${e.title}`), rolling }), [steps, sel, episodes, rolling]);
+  const view = useMemo<StudioView>(() => ({ steps, sel, episodes: episodes.filter(isEpisode).slice(-6).map((e) => `${chapterNo(e)}. ${e.title}`), rolling }), [steps, sel, episodes, rolling]);
   // A stage built for a phone has no pages on its monitors (#1313), so it stays flat even if the window grows.
   const flat = phone || api === null || !api.screens.edit;
 
@@ -243,6 +246,16 @@ export function Studio() {
     if (focused && focused !== "edit") setRefOn(false);
   }, [focused]);
 
+  // A monitor's page is made the first time he steps up to it, and stays; until then, and from across the room, the
+  // monitor shows its glance (Glance.tsx). Eight live pages at once was the room's biggest cost.
+  const [opened, setOpened] = useState<ReadonlySet<ScreenId>>(new Set());
+  useEffect(() => {
+    if (focused) setOpened((o) => (o.has(focused) ? o : new Set(o).add(focused)));
+  }, [focused]);
+  // The stage's frame shows the cut's cover until it plays (#1376).
+  const cover = ep?.stages.post?.cover;
+  useEffect(() => api?.setPoster(cover ?? null), [api, cover]);
+
   useEffect(() => {
     if (!focused) return;
     const onKey = (e: KeyboardEvent) => {
@@ -275,11 +288,11 @@ export function Studio() {
     if (!e) return;
     chose.current = true;
     setEpId(id);
-    setSel(stageOn(e));
+    setSel(phone ? watchOn(e) : stageOn(e));
     if (!flat) setFocused("edit");
     else setFlatTab("edit");
-    // On a phone the chosen episode's cut comes up under the tab row.
-    if (phone) window.setTimeout(() => document.querySelector(".px-stages")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+    // Any list on a phone opens the cut on the review screen.
+    setTool(null);
   };
   const player: Player = {
     ...clockT,
@@ -365,7 +378,8 @@ export function Studio() {
 
   const social = desk?.social ?? null;
   const followers = social?.profiles.reduce((n, p) => n + p.followers, 0) ?? 0;
-  const posted = episodes.filter(isPosted).length;
+  const posted = episodes.filter((e) => isEpisode(e) && isPosted(e)).length;
+  const ahead = useMemo(() => (desk ? aheadOf(desk) : []), [desk]);
 
   const screenOf = (id: ScreenId) => {
     if (!signedIn) return <p className="sx-gate">{auth === "checking" ? "Opening the desk…" : "Sign in with your passkey to open the desk."}</p>;
@@ -383,14 +397,15 @@ export function Studio() {
           <MixBoard phone={phone} active={flat ? flatTab === "mix" : focused === "mix"} />
         </Suspense>
       );
-    if (id === "ref") return <RefScreen desk={desk} ep={ep} stage={stage.id} version={cur?.v ?? 0} program={media} player={player} muteProgram={muteProgram} live={flat ? flatTab === "ref" : true} />;
+    if (id === "ref") return <RefScreen desk={desk} ep={ep} stage={stage.id} version={cur?.v ?? 0} program={media} player={player} muteProgram={muteProgram} live={(flat ? flatTab : focused) === "ref"} />;
     if (id === "publish") return <PublishScreen desk={desk} ep={ep} run={run} busy={busy} />;
-    if (id === "queue") return <QueueScreen desk={desk} run={run} busy={busy} />;
+    if (id === "queue") return <QueueScreen desk={desk} run={run} busy={busy} openEp={openEp} />;
     if (id === "stats")
       return flat ? (
         <>
           <YoutubeQueue list={desk.youtube ?? []} episodes={episodes} />
-          <Carousels list={desk.carousels ?? []} run={run} busy={busy} />
+          <Schedule desk={desk} openEp={openEp} />
+          <Carousels list={openCarousels(desk)} run={run} busy={busy} />
           <FeedScreen social={social} />
         </>
       ) : (
@@ -401,7 +416,6 @@ export function Studio() {
   const editProps = (d: DeskView) => ({
     desk: d,
     ep,
-    inProduction,
     openEp,
     sel,
     setSel,
@@ -419,9 +433,67 @@ export function Studio() {
     openPublish: () => (flat ? setFlatTab("publish") : setFocused("publish")),
   });
 
+  const toast = said && (
+          <p className="st-said" role="status">
+            {said}
+            <button type="button" onClick={() => setSaid(null)} aria-label="Dismiss">
+              ×
+            </button>
+          </p>
+  );
+
+  if (phone) {
+    const film = <video ref={videoRef} className="px-video" src={play} poster={cover} crossOrigin="anonymous" playsInline preload="metadata" />;
+    return (
+      <div className="wv-page rm rm-studio st-page" data-room="studio" data-phone>
+        <h1 className="desk__title st-pr-h1">The Studio</h1>
+        {!signedIn || !desk ? (
+          <div className="st-pr st-pr-gate">
+            <p className="sx-gate">{!signedIn ? (auth === "checking" ? "Opening the desk…" : "Sign in with your passkey to open the desk.") : down ? "The desk is out of reach right now. It'll try again in a minute." : "Opening the desk…"}</p>
+          </div>
+        ) : tool === null ? (
+          <PhoneReview
+            {...editProps(desk)}
+            video={film}
+            openTool={(id) => {
+              setFlatTab(id);
+              setTool(id);
+              window.scrollTo(0, 0);
+            }}
+          />
+        ) : (
+          <section className="px" aria-label="The Studio desk">
+            <button
+              type="button"
+              className="st-pr-back"
+              onClick={() => {
+                // Back on the cut, whichever stage he was reading.
+                if (ep) setSel(watchOn(ep));
+                setTool(null);
+                window.scrollTo(0, 0);
+              }}
+            >
+              ‹ Back to the video
+            </button>
+            <div className="px-body" data-screen={tool}>
+              {tool === "edit" ? (
+                <PhoneEdit {...editProps(desk)} program={media} muteProgram={muteProgram} video={film} />
+              ) : (
+                <div className="st-screen is-flat" data-screen={tool}>
+                  {screenOf(tool)}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+        {toast}
+      </div>
+    );
+  }
+
   return (
-    <div className="wv-page rm rm-studio st-page" data-room="studio" data-phone={phone || undefined} data-focus={focused ?? undefined} data-ref={refOn && !flat ? "on" : undefined}>
-      <StudioStage view={view} onReady={setApi} onFrame={onFrame} onAway={onAway}>
+    <div className="wv-page rm rm-studio st-page" data-room="studio" data-focus={focused ?? undefined} data-ref={refOn && !flat ? "on" : undefined}>
+      <StudioStage view={view} onStage={ep ? `${epLabel(ep)} on stage${media && isVideo(media) ? " · click to play" : ""}` : "The stage · 9:16"} onReady={setApi} onFrame={onFrame} onAway={onAway}>
         <header className="st-head">
           <p className="st-eyb">
             The Studio <i /> edit suite and sound stage
@@ -430,9 +502,7 @@ export function Studio() {
             So, they're eating <em>your neighbors.</em>
           </h1>
           <p className="st-sub">
-            {phone
-              ? "Adulting at the end of the world, for TikTok and Reels. Watch a cut, pin notes to a moment, send them when you're done."
-              : "Adulting at the end of the world, for TikTok and Reels. Click a monitor to work on it, or the stage to watch the cut beside your notes. Hold L to leave a note at that moment. Space plays and pauses."}
+            Click the stage to play the cut, or a monitor to work on it. Hold L to leave a note at that moment. Space plays and pauses.
           </p>
           <p className={`st-tally${rolling ? " is-on" : ""}`} aria-label={rolling ? "Rolling" : "Not rolling"}>
             <i aria-hidden="true" />
@@ -442,22 +512,29 @@ export function Studio() {
         </header>
         <dl className="st-stats">
           <div>
-            <dt>In production</dt>
-            <dd>{inProduction.length}</dd>
+            <dt>Next out</dt>
+            <dd>
+              {ahead[0] ? dayText(ahead[0].at) : "—"}
+              {ahead[0] && <small>{new Date(ahead[0].at).toLocaleString("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" })}</small>}
+            </dd>
+          </div>
+          <div className="st-lined">
+            <dt>Lined up</dt>
+            <dd>{ahead.length}</dd>
           </div>
           <div>
             <dt>Followers</dt>
             <dd>{social ? short(followers) : "—"}</dd>
           </div>
           <div>
-            <dt>Posted</dt>
+            <dt>Chapters out</dt>
             <dd>{posted}</dd>
           </div>
         </dl>
 
         {!flat && (
           <nav className="st-jump" aria-label="The monitors">
-            {focused ? (
+            {focused && (
               <button
                 type="button"
                 className="st-back"
@@ -466,47 +543,34 @@ export function Studio() {
                   setRefOn(false);
                 }}
               >
-                ← Back to the stage <kbd>Esc</kbd>
+                ← The stage <kbd>Esc</kbd>
               </button>
-            ) : (
-              AREAS.map((a) => (
-                <button key={a.id} type="button" className="st-area" onClick={() => setFocused(a.screens[0]!.id)}>
-                  {a.t}
-                </button>
-              ))
             )}
-            {focused && (
-              <>
-                {areaOf(focused)
-                  .screens.filter((s) => s.id !== focused)
-                  .map((s) => (
-                    <button key={s.id} type="button" onClick={() => setFocused(s.id)}>
+            {AREAS.map((a) =>
+              // The area he's in shows its own monitors; the others stay one button each, always in the same order.
+              focused && areaOf(focused) === a && a.screens.length > 1 ? (
+                <span key={a.id} className="st-here" role="group" aria-label={a.t}>
+                  {a.screens.map((s) => (
+                    <button key={s.id} type="button" aria-current={s.id === focused || undefined} onClick={() => setFocused(s.id)}>
                       {s.t}
                     </button>
                   ))}
-                {AREAS.filter((a) => a !== areaOf(focused)).map((a) => (
-                  <button key={a.id} type="button" className="st-area" onClick={() => setFocused(a.screens[0]!.id)}>
-                    {a.t}
-                  </button>
-                ))}
-              </>
+                </span>
+              ) : (
+                <button key={a.id} type="button" className="st-area" aria-current={(focused && areaOf(focused) === a) || undefined} onClick={() => setFocused(a.screens[0]!.id)}>
+                  {a.t}
+                </button>
+              ),
             )}
           </nav>
         )}
 
         <div ref={dock} className="st-ref" data-on={(refOn && !flat) || undefined} aria-hidden={!refOn || undefined} style={{ "--st-ref-w": `${(shift * 100).toFixed(1)}%` } as CSSProperties}>
-          {!phone && <video ref={videoRef} className="st-ref-v" src={play} crossOrigin="anonymous" playsInline preload="metadata" onClick={player.toggle} />}
+          <video ref={videoRef} className="st-ref-v" src={play} crossOrigin="anonymous" playsInline preload="metadata" onClick={player.toggle} />
           {refOn && !flat && <p className="st-ref-k">Program · v{cur?.v ?? "–"}</p>}
         </div>
 
-        {said && (
-          <p className="st-said" role="status">
-            {said}
-            <button type="button" onClick={() => setSaid(null)} aria-label="Dismiss">
-              ×
-            </button>
-          </p>
-        )}
+        {toast}
       </StudioStage>
 
       {!flat &&
@@ -516,12 +580,12 @@ export function Studio() {
           return into
             ? createPortal(
             <>
-              {screenOf(id)}
-              {focused !== id && (
-                <button type="button" className="sx-cover" onClick={() => setFocused(id)} aria-label={`Open the ${t} screen`}>
-                  <span>{t}</span>
-                </button>
+              {(opened.has(id) || focused === id) && (
+                <div className="st-live" data-on={focused === id || undefined}>
+                  {screenOf(id)}
+                </div>
               )}
+              {focused !== id && <Glance id={id} name={t} desk={signedIn ? desk : null} ep={ep} onOpen={() => setFocused(id)} />}
             </>,
                 into,
                 id,
@@ -529,84 +593,7 @@ export function Studio() {
             : null;
         })}
 
-      {phone && (
-        <section className="px" aria-label="The Studio desk">
-          <div className="px-tabs" role="tablist" aria-label="Screens">
-            {PHONE_TABS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={flatTab === s.id}
-                onClick={(ev) => {
-                  setFlatTab(s.id);
-                  // A new tab opens at its top, under the tab row.
-                  const px = (ev.currentTarget as HTMLElement).closest(".px");
-                  if (px && px.getBoundingClientRect().top < 0) px.scrollIntoView({ block: "start" });
-                }}
-              >
-                {s.t}
-                {s.id === "edit" && rolling && <i className="px-live" aria-label="Rolling" />}
-              </button>
-            ))}
-          </div>
-          {flatTab === "edit" && episodes.length > 0 && (
-            <div className="px-eps" aria-label={phoneFolder === "ads" ? "Ads" : phoneFolder === "x" ? "Experiments" : "Episodes"}>
-              {phoneFolder !== "eps" ? (
-                <button type="button" className="px-folder" aria-pressed="true" onClick={() => setPhoneFolder("eps")}>
-                  <small>▤</small>
-                  <b>Back to episodes</b>
-                  <em />
-                </button>
-              ) : (
-                <>
-                  {episodes.some((e) => isAd(e) && !isExperiment(e)) && (
-                    <button type="button" className="px-folder" aria-pressed="false" onClick={() => setPhoneFolder("ads")}>
-                      <small>▤</small>
-                      <b>Ads</b>
-                      <em>{`${episodes.filter((e) => isAd(e) && !isExperiment(e)).length} cuts`}</em>
-                    </button>
-                  )}
-                  {episodes.some(isExperiment) && (
-                    <button type="button" className="px-folder" aria-pressed="false" onClick={() => setPhoneFolder("x")}>
-                      <small>⚗</small>
-                      <b>Experiments</b>
-                      <em>{`${episodes.filter(isExperiment).length} tests`}</em>
-                    </button>
-                  )}
-                </>
-              )}
-              {[...episodes]
-                .filter((e) => (phoneFolder === "x" ? isExperiment(e) : !isExperiment(e) && (phoneFolder === "ads") === isAd(e)))
-                .sort((a, b) => (phoneFolder === "x" ? (a.group ?? "").localeCompare(b.group ?? "") || a.id.localeCompare(b.id) : Number(isPosted(a)) - Number(isPosted(b)) || a.n - b.n))
-                .map((e) => {
-                  const on = STAGE_LINE[stageOn(e)]!;
-                  const status = e.stages[on.id]?.status ?? "waiting";
-                  return (
-                    <button key={e.id} type="button" aria-pressed={e.id === ep?.id} data-status={isPosted(e) ? "posted" : status} onClick={() => openEp(e.id)}>
-                      <small>{isExperiment(e) ? (e.group ?? "Test") : e.n}</small>
-                      <b>{e.title}</b>
-                      <em>{isPosted(e) ? "Posted" : `${on.t} · ${STATUS_TEXT[status]}`}</em>
-                    </button>
-                  );
-                })}
-            </div>
-          )}
-          <div className="px-body" data-screen={flatTab}>
-            {!desk ? (
-              <p className="sx-gate">{down ? "The desk is out of reach right now. It'll try again in a minute." : "Opening the desk…"}</p>
-            ) : flatTab === "edit" ? (
-              <PhoneEdit {...editProps(desk)} program={media} muteProgram={muteProgram} video={<video ref={videoRef} className="px-video" src={play} crossOrigin="anonymous" playsInline preload="metadata" />} />
-            ) : (
-              <div className="st-screen is-flat" data-screen={flatTab}>
-                {screenOf(flatTab)}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {flat && !phone && (
+      {flat && (
         <section className="st-flatdesk" aria-label="The edit suite">
           <div className="st-flattabs" role="tablist" aria-label="Screens">
             {FLAT_TABS.map((s) => (

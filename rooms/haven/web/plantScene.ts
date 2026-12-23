@@ -1,15 +1,16 @@
 import { liteStep } from "@ceo/engine/web/lite.ts";
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
+import { BENCH, OFFICE_SKIN, finishes, greenLamp, snakeLeaves, zzLeaves } from "@ceo/engine/web/home/office.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { PlantId } from "../../../api/_haven/plantShape.ts";
-import { Leaves, V, clamp, leafGeo, leafMaker, lerp, picture, reseed, rnd, veins } from "./plantLeaves.ts";
+import { Leaves, V, clamp, leafGeo, leafMaker, lerp, picture, reseed, rnd, veins } from "@ceo/engine/web/home/leaves.ts";
 import { isHouse } from "./plantCrest.ts";
 import { buildLost, swiss, lostKind, type Lost, type LostKind } from "./plantLost.ts";
 import { createAct, type Act } from "./plantActs.ts";
 import { wither, type Skin } from "./plantProps.ts";
-import { BENCH, OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
+import { OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
 import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
 /**
@@ -93,30 +94,12 @@ const SKIN = {
     x.fillStyle = "#7a4d24"; for (const c of claws) slash(c, 26); bite(62);
     x.globalCompositeOperation = "destination-out"; for (const c of claws) slash(c, 15); bite(50);
   }),
-  snake: () => picture(160, 640, (x, w, h) => {
-    x.fillStyle = "#5f7f58"; x.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += rnd(12, 24)) {
-      x.strokeStyle = `rgba(${22 + rnd(0, 14)},${56 + rnd(0, 14)},38,.92)`; x.lineWidth = rnd(5, 12);
-      x.beginPath(); x.moveTo(0, y);
-      for (let px = 0; px <= w; px += 7) x.lineTo(px, y + Math.sin(px * 0.09 + y) * 4 + rnd(-5, 5));
-      x.stroke();
-    }
-    for (const e of [0, w - 9]) { x.fillStyle = "#a3b95a"; x.fillRect(e, 0, 9, h); }
-  }),
-  zz: () => picture(128, 256, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, w, 0);
-    g.addColorStop(0, "#174f22"); g.addColorStop(0.49, "#21652b"); g.addColorStop(0.51, "#13451d"); g.addColorStop(1, "#1a5524");
-    x.fillStyle = g; x.fillRect(0, 0, w, h);
-    veins(x, w, h, 9, "rgba(120,185,90,.2)", 1, 0.2);
-  }),
 };
 
 /* ── leaf outlines ── */
 const SHAPE = {
   heart: { w: (t: number) => 0.47 * Math.pow(Math.sin(Math.PI * (0.27 + 0.73 * t)), 0.82) * (1 - 0.3 * Math.pow(t, 6)), lobe: 0.2, fold: 0.2, curl: 0.34 },
   fig: { w: (t: number) => 0.13 + 0.26 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.93)), 0.7) * (0.62 + 0.75 * t) - 0.13 * Math.pow(t, 14) - 0.05 * Math.exp(-((t - 0.3) ** 2) / 0.02), lobe: 0.05, fold: 0.2, curl: 0.3, wave: 0.035 },
-  sword: { w: (t: number) => 0.052 * (0.62 + 1.1 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.12))) * Math.pow(1 - t, 0.42), lobe: 0, fold: 0.7, curl: 0.03, wave: 0.004 },
-  almond: { w: (t: number) => 0.235 * Math.pow(Math.sin(Math.PI * clamp(0.04 + t * 0.96, 0, 1)), 0.85), lobe: 0, fold: 0.35, curl: 0.16 },
 };
 /** Where a recording has got to, and whether it is running. */
 export type TaleClock = () => { t: number; on: boolean };
@@ -170,24 +153,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   const tube = (parent: THREE.Object3D, pts: THREE.Vector3[], r: number, mat: THREE.Material, n = 40) => add(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 6), mat);
 
   /* ── the room: a plaster wall and a grey wood floor, seen by the cabinet's own light ── */
-  const plaster = picture(512, 512, (x, w, h) => {
-    x.fillStyle = "#808080"; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5200; i++) { const v = rnd() > 0.5 ? 255 : 0; x.fillStyle = `rgba(${v},${v},${v},.07)`; x.beginPath(); x.ellipse(rnd(0, w), rnd(0, h), rnd(2, 11), rnd(1, 5), rnd(0, 3), 0, 7); x.fill(); }
-  }, false);
-  plaster.wrapS = plaster.wrapT = THREE.RepeatWrapping; plaster.repeat.set(9, 5);
-  const boards = picture(1024, 1024, (x, w, h) => {
-    for (let r = 0; r < 8; r++) {
-      const off = rnd(0, w);
-      for (let k = -1; k < 2; k++) {
-        const t = rnd(74, 98), y = (r * h) / 8;
-        x.fillStyle = `rgb(${t + 6},${t - 2},${t - 5})`; x.fillRect(off + (k * w) / 1.4, y, w / 1.4, h / 8);
-        for (let i = 0; i < 46; i++) { x.fillStyle = `rgba(${rnd() > 0.5 ? "20,16,16" : "150,138,132"},.12)`; x.fillRect(off + (k * w) / 1.4 + rnd(0, 500), y + rnd(0, h / 8), rnd(60, 380), rnd(1, 3)); }
-        x.fillStyle = "rgba(0,0,0,.55)"; x.fillRect(off + (k * w) / 1.4, y, 2, h / 8);
-      }
-      x.fillStyle = "rgba(0,0,0,.5)"; x.fillRect(0, (r * h) / 8, w, 2);
-    }
-  });
-  boards.wrapS = boards.wrapT = THREE.RepeatWrapping; boards.repeat.set(4, 4);
+  const { plaster, boards } = finishes();
   const rooms = buildRooms({ add, rod, black: M.black }, { plaster, boards });
   scene.add(rooms.cabinet, rooms.office);
 
@@ -414,31 +380,18 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   /* ── the office pair, on the printer's bench (plantRooms.ts) ── */
   const TOP = BENCH.top;
   // A tall green lamp in the corner behind.
-  add(rooms.office, new THREE.CylinderGeometry(0.02, 0.02, 1.5, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.06, 0.5, 0.17) }), -0.86, 0.9, -0.3, false);
+  greenLamp({ add }, rooms.office);
   glow(OFFICE_X - 0.86, 0.95, -0.28, 0.6, 2.2, 0x39ff7a, 0.12);
   /** On the bench beside the printer they stand at their true size; on their own stage they fill it. */
   const BESIDE: Partial<Record<PlantId, number>> = { snake: 0.83, zz: 0.72 };
   { // Snake plant.
-    const g = holder(OFFICE_X - 0.47, TOP, 0.12), p = pot(g, { r: 0.092, h: 0.15, color: 0x2b3f66, taper: 0.93 }), mat = leafMat(SKIN.snake(), { roughness: 0.5, emissiveIntensity: 0.05 }), L = new Leaves();
-    for (const [a, lean, s, x] of [[0.2, 0.06, 0.74, 0.024], [2.9, 0.08, 0.7, -0.024], [3.4, 0.2, 0.57, -0.044], [0.1, 0.24, 0.5, 0.046]] as [number, number, number, number][]) {
-      const out = V(Math.cos(a), 0, Math.sin(a) * 0.5);
-      L.put(V(x, 0.125, out.z * 0.03), V(0, 1, 0).addScaledVector(out, lean), V(rnd(-0.35, 0.35), 0, 1), s, rnd(0.85, 1.15));
-    }
-    L.build(g, leafGeo(SHAPE.sword, 8, 34), mat);
+    const g = holder(OFFICE_X - 0.47, TOP, 0.12), p = pot(g, { r: 0.092, h: 0.15, color: 0x2b3f66, taper: 0.93 }), mat = leafMat(OFFICE_SKIN.snake(), { roughness: 0.5, emissiveIntensity: 0.05 });
+    snakeLeaves(g, mat);
     keep("snake", g, p, mat, V(OFFICE_X - 0.47, TOP + 0.36, 0.12), 0.26);
   }
   { // ZZ plant.
-    const g = holder(OFFICE_X - 0.06, TOP, 0.2), p = pot(g, { r: 0.112, h: 0.165, color: 0x35373c, taper: 0.9, rough: 0.5 }), mat = leafMat(SKIN.zz(), { roughness: 0.22, emissiveIntensity: 0.05 }), L = new Leaves();
-    for (const [a, reach, up] of [[2.7, 0.16, 0.36], [0.5, 0.15, 0.36], [1.6, 0.05, 0.3], [3.6, 0.17, 0.2], [5.8, 0.18, 0.22], [1.0, 0.12, 0.2], [4.7, 0.08, 0.33]] as Point[]) {
-      const out = V(Math.cos(a), 0, Math.sin(a) * 0.8), c = new THREE.CatmullRomCurve3([out.clone().multiplyScalar(0.03).setY(0.14), out.clone().multiplyScalar(0.03 + reach * 0.3).setY(0.14 + up * 0.5), out.clone().multiplyScalar(0.03 + reach).setY(0.14 + up)]);
-      add(g, new THREE.TubeGeometry(c, 24, 0.0046, 7), M.stem);
-      const n = Math.round(up * 13) + 2;
-      for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-        const t = 0.26 + (0.74 * i) / (n - 1), at = c.getPointAt(t), al = c.getTangentAt(t), sd = al.clone().cross(V(0, 0.2, 1)).normalize().multiplyScalar(s);
-        L.put(at, al.clone().multiplyScalar(lerp(0.5, 1.5, t) * rnd(0.8, 1.25)).add(sd), V(rnd(-0.3, 0.3), rnd(0.2, 0.9), 1).addScaledVector(sd, -0.2), lerp(0.13, 0.105, t) * rnd(0.88, 1.12), i > n - 2 && up > 0.32 ? "#d9f0a0" : rnd(0.8, 1.15));
-      }
-    }
-    L.build(g, leafGeo(SHAPE.almond, 6, 10), mat);
+    const g = holder(OFFICE_X - 0.06, TOP, 0.2), p = pot(g, { r: 0.112, h: 0.165, color: 0x35373c, taper: 0.9, rough: 0.5 }), mat = leafMat(OFFICE_SKIN.zz(), { roughness: 0.22, emissiveIntensity: 0.05 });
+    zzLeaves({ add }, g, mat, M.stem);
     keep("zz", g, p, mat, V(OFFICE_X - 0.06, TOP + 0.22, 0.2), 0.2);
   }
 
@@ -584,7 +537,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   let show: { id: StageId; act: Act | null; clock: TaleClock; t: number } | null = null, wish: Telling | null = null, telling = false, told = 0;
   const acts = new Map<string, Act>(), skins = new Map<Skin, THREE.Texture>(), hung = new Map<StageId, { m: THREE.Material; droop: number }[]>();
   const skinOf: Record<Skin, () => THREE.Texture> = {
-    marble: SKIN.pothos, gold: SKIN.philodendron, sword: SKIN.snake, plain: SKIN.zz, split: () => swiss(false),
+    marble: SKIN.pothos, gold: SKIN.philodendron, sword: OFFICE_SKIN.snake, plain: OFFICE_SKIN.zz, split: () => swiss(false),
     frond: () => picture(64, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#2f7a3c"); g.addColorStop(0.5, "#5fae52"); g.addColorStop(1, "#2f7a3c"); x.fillStyle = g; x.fillRect(0, 0, w, h); }),
   };
   const leaf = (skin: Skin) => { if (!skins.has(skin)) skins.set(skin, skinOf[skin]()); return leafMat(skins.get(skin)!, skin === "split" ? { alphaTest: 0.5 } : {}); };

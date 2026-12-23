@@ -11,9 +11,9 @@ import { systemsPageOf } from "../../../rooms/boiler/web/SystemsNav.tsx";
 const file = (src: string) => new URL(`../../world/public${src}`, import.meta.url);
 
 describe("room banners", () => {
-  it("gives every Desk page past Today, and each Boiler Room subpage, a banner from one of the Lattice's rooms", () => {
+  it("gives every Desk page past Home and Today, and each Boiler Room subpage, a banner from one of the Lattice's rooms", () => {
     // The Desk-only pages (the Annex, #618) have no Lattice room to take a still from, and lay themselves out without one.
-    const pages: string[] = (Object.keys(PATHS) as (keyof typeof PATHS)[]).filter((r) => r !== "today" && r !== "lattice" && !(DESK_ONLY_ROUTES as readonly string[]).includes(r));
+    const pages: string[] = (Object.keys(PATHS) as (keyof typeof PATHS)[]).filter((r) => r !== "home" && r !== "today" && r !== "lattice" && !(DESK_ONLY_ROUTES as readonly string[]).includes(r));
     // The Boiler Room's subpages each carry the banner too.
     for (const sub of ["/boiler/controls", "/boiler/security", "/boiler/compliance", "/boiler/tokenomics"]) pages.push(systemsPageOf(sub));
     expect(Object.keys(BANNERS).sort()).toEqual(pages.sort());

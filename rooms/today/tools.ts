@@ -73,6 +73,61 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "read",
   },
   {
+    name: "drive_time",
+    room: "today",
+    title: "Looked up the drive",
+    description:
+      "How long a drive usually takes by car, in minutes, looked up on the web. Call it before blocking any drive on the calendar: never guess a drive. Give each end as a town, airport or landmark with its state (\"West Orange, NJ\", \"LaGuardia Airport\"), never a street address or a person's name. It reads the web in a room of its own, so calendar_add still works after it.",
+    input: {
+      type: "object",
+      properties: {
+        from: { type: "string", maxLength: 80, description: "Where the drive starts: a town, airport or landmark. No street address." },
+        to: { type: "string", maxLength: 80, description: "Where it ends: a town, airport or landmark. No street address." },
+        leaveAt: { type: "string", maxLength: 16, description: "When he would leave, local to his calendar, as YYYY-MM-DDTHH:MM, so the traffic for that hour is used. Left out: now." },
+      },
+      required: ["from", "to"],
+      additionalProperties: false,
+    },
+    effect: "read",
+  },
+  {
+    name: "flight_status",
+    room: "today",
+    title: "Checked the flight",
+    description: "A flight's live status and when it is due at the gate, by its flight number (\"UA1234\"). near is the local time he expects it, as YYYY-MM-DDTHH:MM, so the right day's flight is found. Call it before timing anything around a flight: never trust a time he remembers over the live one, and tell him when they differ.",
+    input: {
+      type: "object",
+      properties: {
+        flight: { type: "string", maxLength: 10, description: "The flight number, airline code first: UA1234." },
+        near: { type: "string", maxLength: 16, description: "Roughly when it lands, local to his calendar, as YYYY-MM-DDTHH:MM." },
+      },
+      required: ["flight", "near"],
+      additionalProperties: false,
+    },
+    effect: "read",
+  },
+  {
+    name: "trip_watch",
+    room: "today",
+    title: "Set a watch on the trip",
+    description:
+      "Keep a trip's leave time right by itself. Call it right after calendar_add for anything he has to drive to at a set time (an airport pickup, an appointment across town). It times the drive now with traffic, sets the drive block on the calendar to the real time, and then checks again by itself, more often as it nears: when the flight or the traffic moves the leave time, the calendar entries move and his phone is pinged. title is the entry's title exactly as you added it, start its start. from and to are towns, airports or landmarks, never a street address. Give flight when he is meeting one. Say back what it returns: the real drive time, when to leave, and that it is being watched.",
+    input: {
+      type: "object",
+      properties: {
+        title: { type: "string", maxLength: 120, description: "The calendar entry's title, exactly as added." },
+        start: { type: "string", maxLength: 16, description: "The entry's start, local, as YYYY-MM-DDTHH:MM." },
+        from: { type: "string", maxLength: 80, description: "Where he drives from: a town with its state. No street address." },
+        to: { type: "string", maxLength: 80, description: "Where he drives to: a town, airport or landmark." },
+        flight: { type: "string", maxLength: 10, description: "The flight he is meeting, as UA1234. Left out when there is none." },
+        travelMinutes: { type: "integer", minimum: 0, maximum: 180, description: "The drive minutes you blocked with calendar_add, when you did." },
+      },
+      required: ["title", "start", "from", "to"],
+      additionalProperties: false,
+    },
+    effect: "write",
+  },
+  {
     name: "calendar_read",
     room: "today",
     title: "Looked at the calendar",

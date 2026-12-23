@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { dayLevel, glowLevel, moonAt, sunAt, toward } from "./daylight.ts";
+import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
 import { Falling, flashAt } from "./skyFx.ts";
 import { along, DRIVE_MS, LiveVacuum, wayTo } from "./vacuumLive.ts";
 

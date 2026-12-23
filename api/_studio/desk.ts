@@ -2,8 +2,9 @@
  * The Studio desk's data (#1227): the zombie-guide series' ideas, each episode's stages (pitch, voice and mix, render,
  * post) with what Nikita reviews at each, his approvals and notes, and both profiles' numbers from Zernio.
  *
- *   GET  /api/studio-desk                         passkey session: { ideas, episodes, social } (social read live from
- *                                                 Zernio, kept 5 minutes); the read key: { ideas, episodes } only, for
+ *   GET  /api/studio-desk                         passkey session: { ideas, episodes, schedule, social } (schedule: the
+ *                                                 posts kept in ./slots.ts, read only; social read live from Zernio,
+ *                                                 kept 5 minutes); the read key: { ideas, episodes } only, for
  *                                                 the Director's thread to pick up pitches, approvals and notes.
  *   POST /api/studio-desk { action: "pitch", text }                     passkey session: a new idea.
  *   POST /api/studio-desk { action: "approve", episode, stage }         passkey session: that stage is approved.
@@ -67,13 +68,14 @@ import { isMediaUrl, PLATFORMS, SLIDES_MAX, SLIDES_MIN, type Platform, type Zern
 import { SHOW_CHANNEL as SHOW_CHANNEL_ID, setShortCover, uploadShort, type Privacy, type VideoSource, type YoutubeDeps } from "./youtube.js";
 import { isMediaName, STUDIO_KIT_PATH } from "./kit.js";
 import { isSiteHost } from "../_site/hosts.js";
-import { guardedPublish, runSlots, type Slot, type SlotYoutube } from "./slots.js";
+import { guardedPublish, listSlots, outgoing, runSlots, type Slot, type SlotYoutube } from "./slots.js";
 import { readSocial, type Social } from "./stats.js";
 import { isWritersAction, readWriters, scriptsForThread, writersPost, writersPut } from "./script.js";
 import { isMixAction, mixesForThread, mixPost, mixPut, readMixes } from "./mix.js";
 
 export { readSocial };
 export type { CommentLine, PostStat, Profile, Social } from "./stats.js";
+export type { Outgoing } from "./slots.js";
 
 export { STUDIO_DESK_PATH };
 const FILE = "studio/desk.json";
@@ -411,8 +413,9 @@ export async function deskGet(request: Request, deps: StudioDeskDeps): Promise<R
   }
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
-  const [st, social] = await Promise.all([readState(deps.blob), socialFor(deps)]);
-  return withCookie(json({ ideas: st.ideas, episodes: st.episodes, notes: st.notes.slice(-200), approvals: st.approvals.slice(-60), youtube: st.youtube.slice(-30), carousels: st.carousels.slice(-30), social }), signed);
+  // The posting schedule is read only here: the slots belong to the threads that post (./slots.ts).
+  const [st, social, slots] = await Promise.all([readState(deps.blob), socialFor(deps), listSlots(deps.blob).catch(() => [])]);
+  return withCookie(json({ ideas: st.ideas, episodes: st.episodes, notes: st.notes.slice(-200), approvals: st.approvals.slice(-60), youtube: st.youtube.slice(-30), carousels: st.carousels.slice(-30), schedule: slots.map(outgoing), social }), signed);
 }
 
 /** POST /api/studio-desk: the signed-in Desk. */

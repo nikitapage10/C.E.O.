@@ -5,6 +5,7 @@ import { sigilOf, sigilPath } from "@ceo/engine/sigils/roomSigils.ts";
 import { AccountMenu, KEY_ORDER, LatticeMark, pathOf, ROOM_TABS } from "./DeskNav.tsx";
 import { link } from "./nav.ts";
 import { phoneShelf } from "./phoneShelf.ts";
+import { QuickRow } from "./quick/QuickRow.tsx";
 import { pageName, pageSections, type DeskPage } from "./roomPages.ts";
 import { HandsFreeLive } from "./roomvoice/RoomMic.tsx";
 import { TabFan } from "./TabFan.tsx";
@@ -13,16 +14,16 @@ import "./phonenav.css";
 
 /**
  * The Desk on a phone (#1045, Nikita 2026-11-12: "it should look different on mobile than it does on desktop"): its own
- * frame, not the desktop bar made small. At the top a slim fixed bar: the mark (to the Senate), the room you're in with
+ * frame, not the desktop bar made small. At the top a slim fixed bar: the mark (to Home), the room you're in with
  * its tab, which opens the Rooms sheet, and the account and the Lattice on the right. At the bottom a fixed bar of the
- * pages used most, thumb height: the Senate, the Haven, Skippy in the middle, Relay, and Rooms (or the room you're in,
- * when it's another), which opens every page and the room's own tabs in a sheet (shut by the scrim, the X, Escape or
- * a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx). Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
+ * pages used most, thumb height: Home, the Senate, Skippy in the middle (Nikita, 2026-12-23: "I like the middle"; the bottom
+ * right is a computer's), the Haven, and Rooms (or the room you're in, when it's another), which opens every page and the
+ * room's own tabs in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. Neither bar scrolls, wraps or moves under a held finger (`touch-action: none`), and the page under
  * them is the one thing that scrolls.
  */
 
 const accentOf = (id: DeskPage) => (id === "today" ? "var(--ice)" : `var(--room-${id})`);
-const lineOf = (id: DeskPage) => (id in ROOM_TABS ? ROOM_TABS[id as RoomRoute].line : id === "today" ? "What needs you, and the Council" : id === "relay" ? "Messages, calls and the codex" : id === "foundry" ? "The coding crew and what ships" : "");
+const lineOf = (id: DeskPage) => (id in ROOM_TABS ? ROOM_TABS[id as RoomRoute].line : id === "home" ? "Your day, and all you have to do" : id === "today" ? "What needs you, and the Council" : id === "relay" ? "Messages, calls and the codex" : id === "foundry" ? "The coding crew and what ships" : "");
 
 function Sigil({ id }: { id: DeskPage }) {
   return (
@@ -100,6 +101,7 @@ function RoomsSheet({ route, room = route, pathname, onClose }: { route: DeskPag
             </svg>
           </button>
         </div>
+        <QuickRow onPick={onClose} />
         {sections.length > 0 && (
           <nav className="ph-secs" aria-label={`${pageName(room)} tabs`} style={{ ["--rc" as string]: accentOf(room) }}>
             {sections.map((s) => (
@@ -165,7 +167,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
       aria-current={route === id ? "page" : undefined}
       {...(pageSections(id).length > 0 && { "aria-haspopup": "menu" as const, "aria-expanded": fan === id })}
       onClick={(e) => {
-        if (!pageSections(id).length || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return link(id)(e);
+        if (!pageSections(id).length || (id === "home" && route !== "home") || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return link(id)(e);
         e.preventDefault();
         const r = e.currentTarget.getBoundingClientRect();
         setFanX(r.left + r.width / 2);
@@ -174,7 +176,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
       style={{ ["--rc" as string]: accentOf(id) }}
     >
       <Sigil id={id} />
-      <span>{id === "today" ? "Senate" : pageName(id)}</span>
+      <span>{pageName(id)}</span>
       {id === "today" && owed > 0 && (
         <b className="ph-n" aria-label={`${owed} need you`}>
           {owed}
@@ -186,7 +188,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
   return (
     <>
       <header className="wv-nav ph-top" style={{ ["--rc" as string]: accentOf(route) }}>
-        <a className="ph-logo" href="/" onClick={link("today")} aria-label="C.E.O., the Desk: the Senate">
+        <a className="ph-logo" href="/" onClick={link("home")} aria-label="C.E.O., the Desk: Home">
           <LatticeMark />
         </a>
         <button type="button" className="ph-title" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} style={{ ["--rc" as string]: accentOf(route) }}>

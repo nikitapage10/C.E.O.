@@ -179,7 +179,7 @@ export function roomSections(root) {
       tsText(manifest.replace(/^import[^\n]*\n/gm, "").replace(/\/\*\*[\s\S]*?\*\//, "")),
       tabs.length ? `Tabs: ${[...new Set(tabs)].join(", ")}` : "",
       toolLines.length ? `Skippy's tools here: ${toolLines.join("; ")}` : "",
-      `Page: /${id === "today" ? "" : id}; manifest rooms/${id}/room.ts`,
+      `Page: /${id === "today" ? "senate" : id}; manifest rooms/${id}/room.ts`,
     ].filter(Boolean);
     out.push({ key: `room ${id}`, title: `Room: ${name} (${id})`, source: `rooms/${id}/room.ts`, text: body.join("\n") });
   }

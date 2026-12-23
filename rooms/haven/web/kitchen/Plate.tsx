@@ -4,10 +4,10 @@ import { photoUrl } from "../mealPhotos.ts";
 import { BY } from "./cooking.js";
 
 /** A dish as he'd see it on the table: round, on a white plate. The ones in the recipe book have their own cut-out picture. */
-export function Plate({ meal, big }: { meal: Pick<Meal, "id" | "name" | "photo">; big?: boolean }) {
+export function Plate({ meal, big, cls = "pl" }: { meal: Pick<Meal, "id" | "name" | "photo">; big?: boolean; cls?: string }) {
   const src = BY[meal.id] ? `/kitchen/${meal.id}${big ? "" : "-s"}.webp` : meal.photo ? photoUrl(meal.photo) : null;
   const [bad, setBad] = useState<string | null>(null);
-  return <span className="pl">{src && src !== bad ? <img src={src} alt="" draggable={false} decoding="async" onError={() => setBad(src)} /> : <span className="pl-word">{meal.name}</span>}</span>;
+  return <span className={cls}>{src && src !== bad ? <img src={src} alt="" draggable={false} decoding="async" onError={() => setBad(src)} /> : <span className="pl-word">{meal.name}</span>}</span>;
 }
 
 let stone: string | null = null;

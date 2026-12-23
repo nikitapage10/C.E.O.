@@ -81,7 +81,7 @@ thing in the room, loyal underneath. Each bends it its own way.
 Skippy himself, in "Skippy, the Magnificent", keeps his own voice (see his lore): theatrical, grand schemes, "bask
 in the awesomeness".
 
-The same personalities show in the Senate, the Desk's first page (called Today until #775), where the Council sits in
+The same personalities show in the Senate, the Desk's second page since #1360 (called Today until #775), where the Council sits in
 3D: each Skippy's idle, gestures, faces, blink rate and reactions to whoever is speaking come from one table,
 `apps/desk/src/rotunda/senators.ts`, played by `senateActor.ts`. Tune a submind's manner there, beside its voice
 here.
@@ -1013,3 +1013,21 @@ The Drive API must be enabled once in the Google Cloud project.
   around it, once per picture, for Listen, calls and the Senate, so only the face of light shows.
 - **Cortex**: three numbered parts (He needs you, Teach him, What he did), the notebook and abilities folded under
   "Under the hood", and the notebook's pages scroll in their own box.
+
+## Trips Skippy times and watches (2026-12-23)
+
+Anything Nikita drives to at a set time is done in one turn: `flight_status` (when a flight is being met), `drive_time`
+with the hour he leaves, `calendar_add`, then `trip_watch` (`api/_skippy/agent/trip.ts`).
+
+- **Drive:** Google's Routes API with traffic (`GOOGLE_ROUTES_KEY`, vault `google-routes-key`). Without the key, the
+  usual time off the web, and Skippy says it is not live traffic. With neither, he says he doesn't know: a guessed
+  drive is never booked as known.
+- **Flight:** FlightAware's AeroAPI (`FLIGHTAWARE_KEY`, vault `flightaware-key`), else a web lookup.
+- **Web lookups run apart from the turn** (`driveTime.ts`, `webFlight`): a separate model call whose only way out is a
+  whole number of minutes, or a status word and a time that fit their pattern. So the rule that nothing acts after the
+  web is read still holds, and the calendar still works.
+- **Places:** towns, airports and landmarks only. A street address never goes to a map or a search.
+- **The watch:** `skippy/trips.json` in the private store. The `skippy_upkeep` timer (every 15 minutes) looks again:
+  every six hours far out, hourly inside a day, every quarter hour in the last four hours. A change of five minutes or
+  more moves the calendar entries in place (`moveEvent`, a PATCH: nothing is removed and re-added) and pings his phone
+  through the Desk's pings. The drive out carries a calendar alert ten minutes before it is time to leave.

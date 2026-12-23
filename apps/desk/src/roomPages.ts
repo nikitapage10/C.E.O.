@@ -36,7 +36,7 @@ export const pageName = (id: DeskPage): string => BY_ID.get(id)?.name ?? id;
 /** A page's sub-menu (its room's `sections`, `@ceo/engine/web/sections.ts`): none for a one-page room. */
 export const pageSections = (id: DeskPage): readonly RoomSection[] => BY_ID.get(id)?.sections ?? [];
 
-/** Each page's lazy loader, in the bar's order. Today has none: it is in the first load. */
+/** Each page's lazy loader, in the bar's order. Home has none: it is in the first load. */
 export const PAGE_LOADERS: Partial<Record<DeskPage, PageLoader>> = Object.fromEntries(
   NAV_ORDER.flatMap((id) => {
     const page = BY_ID.get(id)?.page;

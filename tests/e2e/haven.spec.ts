@@ -206,12 +206,12 @@ for (const [label, size] of [
       for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -240);
       await page.waitForTimeout(1500);
       await page.screenshot({ path: `${SHOTS}/haven-729-myshka.png` });
-      await page.locator(".hv-reset").click().catch(() => undefined);
+      await page.getByRole("button", { name: "Reset view" }).click();
     }
 
     const util = page.getByRole("complementary", { name: "House-wide" });
     await util.scrollIntoViewIfNeeded();
-    await expect(util.getByText("Kitchen list", { exact: true })).toBeVisible();
+    await expect(util.locator('[data-gauge="petlibro"]')).toContainText("Food low");
     await shoot(page, `utilities-${label}`);
     await page.evaluate(() => window.scrollTo(0, 0));
 
@@ -296,7 +296,7 @@ test("signed in: each page has the machine to itself, and going back to the Have
   test.setTimeout(180_000);
   const draws = await countDraws(page);
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/senate`);
   const mains = page.locator("main.desk__main"), haven = page.locator('main.desk__main[data-room="haven"]');
   await expect(page.locator(".rt-stage")).toHaveAttribute("data-gl", /^(on|off)$/, { timeout: 90_000 });
   // Nothing is mounted behind the first page, then or once it is idle.
@@ -319,7 +319,7 @@ test("signed in: each page has the machine to itself, and going back to the Have
   await expect.poll(draws.house, { timeout: 60_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(2500);
   await haven.evaluate((el) => ((el as HTMLElement & { __same?: boolean }).__same = true));
-  for (const away of ["/", "/relay"]) {
+  for (const away of ["/senate", "/relay"]) {
     await tab(away);
     await expect(haven).toBeHidden();
     // Only the last room left stays, and it draws nothing.
@@ -410,8 +410,8 @@ test("the Island: the table draws, answers a touch, and holds still under reduce
   await page.locator(".isl-gl").click();
   await expect.poll(drawn).toBeGreaterThan(at);
   await still();
-  await page.getByRole("button", { name: "Fog of war" }).click();
-  await expect(page.getByRole("button", { name: "Fog of war" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Fog", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Fog", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }) => {
@@ -419,8 +419,7 @@ test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }
   await page.goto(`${BASE}/haven`);
   const util = page.getByRole("complementary", { name: "House-wide" });
   await expect(util.getByText("Gym", { exact: true })).toBeVisible();
-  await expect(util.getByText("1 of 2", { exact: true })).toBeVisible();
-  await expect(util.getByText("this week", { exact: true })).toBeVisible();
+  await expect(util.getByText("1 of 2 this week", { exact: true })).toBeVisible();
   await expect(page.getByText(/dead bugs|pallof|plank/i)).toHaveCount(0);
 });
 
@@ -501,7 +500,7 @@ test("signed in: the plinth's Climate dial opens the control and turns the set p
   });
   await page.goto(`${BASE}/haven`);
   const strip = page.getByRole("complementary", { name: "House-wide" });
-  // A down device lights its lamp ember.
+  // A down device says so in ember.
   await expect(strip.locator('[data-gauge="petlibro"]')).toHaveAttribute("data-tone", "down");
   await expect(strip.locator('[data-gauge="petlibro"]').getByText("Down", { exact: true })).toBeVisible();
   const dial = strip.getByRole("button", { name: /^Climate: 68°/ });

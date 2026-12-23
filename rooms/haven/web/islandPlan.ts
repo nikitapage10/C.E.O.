@@ -1,4 +1,5 @@
 import type { HavenPlan, PlanItem, Seg } from "./data.ts";
+import { INCH, ISLAND_IN, STOOL_IN, WALL_TO_MIDDLE_IN } from "./islandSize.ts";
 
 /**
  * Where the kitchen island's projector and Kinect hang (#1367): on the wall that runs along the island's long side,
@@ -54,18 +55,37 @@ export function rigSpot(plan: HavenPlan, walls: readonly Seg[]): RigSpot | null 
 }
 
 /**
- * The plan with four bar stools at the island (Nikita, 2026-12-23), spread evenly along the side its stools already
- * stand on and as far out as they stand now. An island with no stools is left alone.
+ * The plan with the island as it really is (islandSize.ts): its real size about its own middle along, its middle the
+ * measured way from the projector's wall, and four bar stools (Nikita, 2026-12-23) evenly along the side the plan's stand
+ * on. The bin at its end keeps its place beside it. Where that would close the cabinets' walkway, it keeps
+ * its edge on their side and grows toward the wall; with no such wall its middle stays. An island drawn with no stools gets none.
  */
-export function fourStools(plan: HavenPlan): HavenPlan {
-  const isl = plan.items.find((i) => i.k === "island" && !i.round), one = isl && plan.items.find((i) => i.k === "stool" && near(i, isl));
-  if (!isl || !one) return plan;
-  const flat = isl.w >= isl.h, len = flat ? isl.w : isl.h, from = flat ? isl.x : isl.y;
-  const stools = Array.from({ length: 4 }, (_, i): PlanItem => {
-    const at = from + (len * (i + 0.5)) / 4;
-    return flat ? { ...one, x: at - one.w / 2 } : { ...one, y: at - one.h / 2 };
-  });
-  return { ...plan, items: [...plan.items.filter((i) => i.k !== "stool" || !near(i, isl)), ...stools] };
+export function realIsland(plan: HavenPlan, wallsOf: (p: HavenPlan) => Seg[]): HavenPlan {
+  const was = plan.items.find((i) => i.k === "island" && !i.round);
+  if (!was) return plan;
+  // Everything below as if it ran along x; `turn` swaps the two for an island that runs the other way.
+  const flat = was.w >= was.h, turn = (i: PlanItem): PlanItem => (flat ? i : { ...i, x: i.y, y: i.x, w: i.h, h: i.w });
+  const old = turn(was), w = Math.round(ISLAND_IN.long * INCH), h = Math.round(ISLAND_IN.deep * INCH), x = Math.round(old.x + (old.w - w) / 2);
+  const at = (cy: number): PlanItem => ({ ...old, x, w, h, y: Math.round(cy - h / 2) });
+  const rig = rigSpot(plan, wallsOf(plan));
+  const there = rig && at((flat ? rig.y : rig.x) + (flat ? rig.out[1] : rig.out[0]) * WALL_TO_MIDDLE_IN * INCH);
+  const walk = 30 * INCH;
+  const shut = there && plan.items.some((i) => RUN.has(i.k) && ((r) => r.x < there.x + w && r.x + r.w > there.x && r.y < there.y + h + walk && r.y + r.h > there.y - walk)(turn(i)));
+  // The cabinets' side is where the rig's wall isn't: keep that edge, and grow toward the wall.
+  const away = rig ? (flat ? rig.out[1] : rig.out[0]) : 0;
+  const isl = there && !shut ? there : at(away ? (away < 0 ? old.y + h / 2 : old.y + old.h - h / 2) : old.y + old.h / 2);
+  const mine = (i: PlanItem) => (i.k === "stool" || i.k === "bin") && near(i, was);
+  const one = plan.items.find((i) => i.k === "stool" && mine(i)), bin = plan.items.find((i) => i.k === "bin" && mine(i));
+  const extra: PlanItem[] = [];
+  if (one) {
+    const s = turn(one), across = Math.round(STOOL_IN * INCH), side = s.y + s.h / 2 > old.y + old.h / 2;
+    for (let i = 0; i < 4; i++) extra.push({ ...s, w: across, h: across, x: isl.x + (w * (i + 0.5)) / 4 - across / 2, y: side ? isl.y + h + 6 : isl.y - 6 - across });
+  }
+  if (bin) {
+    const b = turn(bin), past = b.x + b.w / 2 > old.x + old.w / 2;
+    extra.push({ ...b, x: past ? isl.x + w + 6 : isl.x - 6 - b.w, y: Math.round(isl.y + (h - b.h) / 2) });
+  }
+  return { ...plan, items: [...plan.items.filter((i) => i !== was && !mine(i)), turn(isl), ...extra.map(turn)] };
 }
 
 /** Drawn up to the island, not across the room from it. */

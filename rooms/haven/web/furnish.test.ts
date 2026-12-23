@@ -4,7 +4,7 @@ import { readPlan } from "../../../api/_haven/planShape.ts";
 import type { HavenPlan, PlanItem } from "./data.ts";
 import { BALCONY_DOOR, biggerGuestBath, flushWall, furnish, LITTER_WALL, mainRect, oneDoorByLitter, openSeams, PUSH_BACK, WALKWAY, withOpenings } from "./furnish.ts";
 import { frontDoor, wallsOf } from "./house.ts";
-import { KIND_STYLE } from "./style.ts";
+import { KIND_STYLE, RISE } from "./style.ts";
 
 /** The main rooms dressed by rule (#747), on the made-up plan: nothing here is anyone's real home. */
 const base = readPlan(FAKE_PLAN)!;
@@ -143,20 +143,6 @@ describe("dressing the rooms (#747, #764)", () => {
     expect(k.some((i) => i.k === "jar")).toBe(false);
     expect(plan.items.some((i) => i.k === "tubchair")).toBe(false);
     expect(k.filter((i) => i.k === "stool")).toHaveLength(3);
-  });
-
-  it("draws the island a little wider across its short side, as long as before, clear of the cabinets", () => {
-    const was = base.items.find((i) => i.k === "island")!, now = plan.items.find((i) => i.k === "island")!;
-    const long = (i: { w: number; h: number }) => Math.max(i.w, i.h), short = (i: { w: number; h: number }) => Math.min(i.w, i.h);
-    expect(long(now)).toBe(long(was));
-    expect(short(now) / short(was)).toBeGreaterThan(1.1);
-    expect(short(now) / short(was)).toBeLessThan(1.5);
-    // It grew away from the run, and no stool ends up under it.
-    expect(now.y).toBe(was.y);
-    for (const s of plan.items.filter(inRoom("kitchen")).filter((i) => i.k === "stool")) {
-      const [x, y] = mid(s);
-      expect(x > now.x && x < now.x + now.w && y > now.y && y < now.y + now.h).toBe(false);
-    }
   });
 
   it("stands a brushed-steel bin by the island's east end (#1022)", () => {
@@ -849,5 +835,27 @@ describe("checked against a real layout (#1040), on made-up plans", () => {
   it("leaves no loose armchair in the dining room, where the coffee station goes", () => {
     const p = furnish({ ...base, items: [...base.items, { k: "armchair", x: 240, y: 340, w: 26, h: 26, round: true }] });
     expect(p.items.filter((i) => i.k === "armchair")).toHaveLength(0);
+  });
+});
+
+describe("true sizes (2026-12-23)", () => {
+  it("draws dining chairs and nightstands at their real width, clear of the table and the bed", () => {
+    const R: [number, number, number, number] = [0, 0, 600, 600];
+    const at = (k: PlanItem["k"], x: number, y: number, w: number, h: number, round = false): PlanItem => ({ k, x, y, w, h, round });
+    const out = furnish({
+      ...base,
+      rooms: [{ ...base.rooms[0]!, id: "x", name: "Dining", parts: [R], detached: false }],
+      doors: [], windows: [], balconies: [], devices: [],
+      items: [at("table", 250, 250, 56, 124), at("chair", 234, 280, 20, 20, true), at("chair", 322, 280, 20, 20, true)],
+    });
+    const chairs = out.items.filter((i) => i.k === "chair"), table = out.items.find((i) => i.k === "table")!;
+    expect(chairs).toHaveLength(2);
+    for (const c of chairs) {
+      expect(c.w).toBe(Math.round(18 * RISE));
+      expect(Math.abs(c.x - (table.x + table.w / 2))).toBeGreaterThan(table.w / 2 + 8);
+    }
+  });
+  it("keeps every piece under the 12 ft ceiling", () => {
+    for (const [k, s] of Object.entries(KIND_STYLE)) expect(s.lift + s.height, k).toBeLessThanOrEqual(144);
   });
 });

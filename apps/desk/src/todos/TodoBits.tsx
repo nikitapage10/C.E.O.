@@ -90,7 +90,9 @@ export function TodoCapture() {
   const shown = useRoomShown();
   const send = useCallback(
     async (words: string) => {
-      if (await capture(words)) setText("");
+      // Cleared at once, so a second line typed while the first one saves isn't wiped with it. Back if it wasn't taken.
+      setText("");
+      if (!(await capture(words))) setText((now) => now || words);
     },
     [capture],
   );

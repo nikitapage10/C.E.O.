@@ -8,7 +8,7 @@ import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { ViewBar } from "@ceo/engine/web/ViewBar.tsx";
 import { navigateTo, usePathname } from "../../../apps/world/src/route.ts";
 import { byMove } from "../data/asides.ts";
-import { bookCols, COLUMNS, floorMarkets, hallView, marketCols, PHONE_COLUMNS, standing } from "../data/hall.ts";
+import { bookCols, COLUMNS, floorMarkets, hallView, marketCols, PHONE_COLUMNS, standing, worthPinning } from "../data/hall.ts";
 import { startPolymarket, usePolymarket, type PmMarket } from "../data/polymarket.ts";
 import { startPositions, usePositions } from "../data/positions.ts";
 import { SECTIONS, type ExchangeView } from "../sections.ts";
@@ -76,7 +76,15 @@ export function Exchange() {
 
   const markets = useMemo<readonly PmMarket[]>(() => (view === "floor" ? floorMarkets(board) : view === "world" ? byMove(board?.world ?? []) : view === "watchlist" ? (board?.watch ?? []) : []), [view, board]);
   const chosen = view === "book" ? open : (markets.find((m) => m.id === open)?.id ?? (view === "floor" ? null : (markets[0]?.id ?? null)));
-  const hall = useMemo(() => hallView(status, board, view === "book" ? bookCols(pos, book?.positions, hide) : marketCols(standing(markets, chosen, isPhone() ? PHONE_COLUMNS : COLUMNS))), [status, board, view, pos, book, hide, markets, chosen]);
+  // While nothing is pinned, the markets worth pinning stand in the hall instead.
+  const ideas = useMemo(() => (view === "watchlist" && !markets.length ? worthPinning(board, isPhone() ? PHONE_COLUMNS : 5) : []), [view, markets, board]);
+  const hall = useMemo(() => hallView(status, board, view === "book" ? bookCols(pos, book?.positions, hide) : ideas.length ? marketCols(ideas) : marketCols(standing(markets, chosen, isPhone() ? PHONE_COLUMNS : COLUMNS))), [status, board, view, pos, book, hide, markets, ideas, chosen]);
+  /** Opens a market where it lives: the floor, or the world's own view. */
+  const show = (id: string) => {
+    const v: ExchangeView = floorMarkets(board).some((m) => m.id === id) ? "floor" : "world";
+    pick(id, v);
+    go(pathOf(v));
+  };
   const onFloor = useMemo(() => new Set(hall.cols.map((c) => c.id)), [hall]);
 
   // Escape closes the open market, then goes back to the floor. Not while something is typed, nor over a dialog.
@@ -101,7 +109,7 @@ export function Exchange() {
   const title = SECTIONS.find((s) => s.id === view)!.label;
   return (
     <div className="wv-page fl-page xc" data-room="exchange" style={{ "--fl-accent": GOLD } as React.CSSProperties}>
-      <Hall view={hall} sel={chosen} at={words ? "floor" : "sheet"} label={view === "book" ? "Your open positions, each filled to its share of your book" : `${title}: each market a column, filled to its chance`} onPick={(id) => pick(id)}>
+      <Hall view={hall} sel={chosen} at={words ? "floor" : "sheet"} label={view === "book" ? "Your open positions, each filled to its share of your book" : `${title}: each market a column, filled to its chance`} onPick={(id) => (ideas.length ? show(id) : pick(id))}>
         {words ? (
           <FloorHud
             board={board}
@@ -127,7 +135,7 @@ export function Exchange() {
                 ) : (
                   view !== "watchlist" && <p className="xc-lead">{board ? "No open markets came back." : `${readLine(status, board, now)}.`}</p>
                 )}
-                {view === "watchlist" && <PinForm empty={markets.length === 0} />}
+                {view === "watchlist" && <PinForm empty={markets.length === 0} ideas={ideas} onOpen={show} />}
                 {view === "world" && <Keeper page="exchange" className="xc-keeper" />}
               </>
             )}

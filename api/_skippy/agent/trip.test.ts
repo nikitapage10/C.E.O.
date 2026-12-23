@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BlobPreconditionError, type BlobBackend } from "../../_blob.ts";
-import { addTrip, aeroFlight, flightIn, nextLook, readWatches, ROOM_MIN, routesMinutes, startWatch, tickWatches, type Drive, type Flight, type TripDeps } from "./trip.ts";
+import { addTrip, aeroFlight, watchText, flightIn, nextLook, readWatches, ROOM_MIN, routesMinutes, startWatch, tickWatches, type Drive, type Flight, type TripDeps } from "./trip.ts";
 
 // Made-up places, flights and times throughout.
 function memoryBlob(): BlobBackend {
@@ -93,18 +93,19 @@ describe("a watched trip", () => {
     expect(got.text).toMatch(/leaves at 7:32 PM/);
     expect(w.moves).toEqual([]);
     expect((await readWatches(w.blob))[0]).toMatchObject({ flight: "ZZ123", travel: 58, gapMin: 0 });
+    expect(await watchText(w.deps())).toMatch(/^"Pick up Sam at the airport": starts 03-04 8:30 PM, leave 03-04 7:32 PM from Sampleton, NJ \(48 minute drive, usual traffic.*flight ZZ123\. Next look /);
     // A cancelled flight is said, not booked; an unknown drive is added with no block and said so.
     const c = world({ flight: { state: "cancelled", arrives: NOW + 8 * HOUR, live: true } });
     expect((await addTrip(c.deps(), { ...ASK })).text).toMatch(/CANCELLED/);
     expect(c.adds).toEqual([]);
     const n = world({ drive: null });
-    expect((await addTrip(n.deps(), { title: ASK.title, start: ASK.start, from: ASK.from, to: ASK.to })).text).toMatch(/could NOT be looked up/);
+    expect((await addTrip(n.deps(), { title: ASK.title, start: ASK.start, from: ASK.from, to: ASK.to })).text).toMatch(/isn.t known yet/);
     expect(n.adds[0]).not.toHaveProperty("travel");
   });
 
   it("says so when the drive can't be looked up, and refuses a street address", async () => {
     const w = world({ drive: null });
-    expect((await startWatch(w.deps(), ASK)).text).toMatch(/could NOT be looked up/);
+    expect((await startWatch(w.deps(), ASK)).text).toMatch(/isn.t known yet/);
     expect((await startWatch(w.deps(), { ...ASK, from: "12 Sample Street, Sampleton, NJ" })).ok).toBe(false);
   });
 

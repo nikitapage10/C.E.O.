@@ -14,7 +14,8 @@ import { placeKey, places } from "./places.ts";
 import { Sheet } from "./Sheet.tsx";
 import type { Look } from "./Table.tsx";
 import { Timers } from "./Timers.tsx";
-import { startTimer } from "./timers.ts";
+import { hush, running, startTimer, useTimers } from "./timers.ts";
+import { useEar } from "./useEar.ts";
 import type { Meals } from "./useMeals.ts";
 import { useWakeLock } from "./useWakeLock.ts";
 import { eaters, houseOf, usedUp } from "./week.ts";
@@ -126,14 +127,17 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     input.value = "";
     input.blur();
     setAdjust(false);
-    const h = hear(text, L, plan.heat);
-    if (h.go) return go(at + h.go);
-    if (!h.did.length) {
+    tell(text, () => {
       // Past what the counter knows: Skippy hears the whole thing, with the step on screen for context.
       useSkippy.getState().setOpen(true);
       void useSkippy.getState().send(text);
-      return;
-    }
+    });
+  };
+  /** Something said about this dish, typed or out loud. What the counter can't do itself goes on. */
+  const tell = (text: string, beyond: () => void) => {
+    const h = hear(text, L, plan.heat);
+    if (h.go) return go(at + h.go);
+    if (!h.did.length) return beyond();
     if (h.timer) startTimer("Timer", h.timer);
     if (slot) {
       const all: MealEdit[] = [...h.subs.flatMap((x) => subEdits(f, slot, course, x.name, x.to, cooking))];
@@ -151,6 +155,25 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     places.delete(place);
     onClose();
   };
+
+  /* ── hands-free ── */
+  const ear = useEar((o) => {
+    if (o.do === "next") return at > n ? finish() : go(at + 1);
+    if (o.do === "back") return go(at - 1);
+    if (o.do === "tell") return tell(o.text, () => void ear.ask(o.text));
+    if (o.do === "hush") return void hush();
+    if (o.do === "read") return void ear.say(g ? g.lines.map((x) => plain(x.t, L)).join(" ") : at === 0 ? `${r.name}. ${r.min} minutes. Say next to start.` : "Eat.");
+    if (o.do === "left") {
+      const t = running()[0];
+      const s = t ? Math.max(0, Math.round((t.end - Date.now()) / 1000)) : 0;
+      return void ear.say(!t ? "Nothing is on the timer." : s < 60 ? `${s} seconds left on ${low(t.what)}.` : `${Math.round(s / 60)} ${Math.round(s / 60) === 1 ? "minute" : "minutes"} left on ${low(t.what)}.`);
+    }
+    if ("minutes" in o) return startTimer("Timer", o.minutes);
+    // "Start the timer" is the first one on this step that isn't running yet.
+    const [what, m] = g?.lines.flatMap((x) => x.timers).find(([w]) => !running().some((t) => t.what === w)) ?? [];
+    if (what && m) startTimer(what, m);
+    else void ear.say("This step has no timer. Say how many minutes.");
+  });
 
   /* ── keys ── */
   useEffect(() => {
@@ -202,6 +225,32 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     scr.current.scrollTop = 0;
     if (!isStill()) scr.current.firstElementChild?.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: EASE });
   }, [at]);
+  /* A phone on the counter is read from a step back: the lines are as large as this step allows with its picture. */
+  const ck = useRef<HTMLDivElement>(null);
+  const clocks = useTimers().length;
+  useLayoutEffect(() => {
+    const el = ck.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.removeProperty("--do");
+      el.toggleAttribute("data-big", false);
+      const list = scr.current;
+      if (!phone || !g || !list) return;
+      el.toggleAttribute("data-big", true);
+      for (const px of [30, 28, 26, 24, 22]) {
+        el.style.setProperty("--do", `${px}px`);
+        // Its own height, not scrollHeight: the lines are still sliding in, and that counts as overflow.
+        if ((list.firstElementChild as HTMLElement).offsetHeight + 12 <= list.clientHeight) return;
+      }
+      el.style.removeProperty("--do");
+      el.toggleAttribute("data-big", false);
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [phone, g, clocks, L]);
+
   /* A swipe turns the page. The very edges are left to the phone's own back gesture. */
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const dial = (
@@ -265,6 +314,7 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
       <div className="cook" role="dialog" aria-modal="true" aria-label={`Cooking ${r.name}`}>
         <div
           className="ck"
+          ref={ck}
           onTouchStart={(e) => {
             const t = e.touches[0]!;
             swipe.current = phone && !swap && !adjust && e.touches.length === 1 && t.clientX > 28 && t.clientX < window.innerWidth - 28 ? { x: t.clientX, y: t.clientY } : null;
@@ -306,6 +356,11 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
             onSolo={setSolo}
             dial={phone ? null : dial}
           />
+          {ear.line ? (
+            <button type="button" className={`earline is-${ear.line.from}`} role="status" onClick={ear.hide}>
+              {ear.line.text}
+            </button>
+          ) : null}
           <div className="side">
             <div className="scr" ref={scr}>
               {at === 0 ? (
@@ -409,6 +464,14 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
               ) : at > 0 && at <= n ? (
                 <button type="button" className="line" onClick={() => go(at - 1)}>
                   Back
+                </button>
+              ) : null}
+              {ear.can ? (
+                <button type="button" className={`ear${ear.on ? " is-on" : ""}`} aria-pressed={ear.on} aria-label="Hands-free" title="Hands-free: say next, back, read it, start the timer, or Skippy and anything else" onClick={ear.toggle}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+                  </svg>
                 </button>
               ) : null}
               <button type="button" className="gold" onClick={() => (at > n ? finish() : go(at + 1))}>
@@ -531,7 +594,7 @@ function Stage({ meal, from, recipe: r, plan, at, solo, onSolo, dial }: { meal: 
     if (!s3) return;
     const fit = () => {
       const st = box.current;
-      if (st) s3.scene.insets(0, dialled ? 0 : 26, st.parentElement!.clientWidth < 760 ? 0 : st.clientWidth * 0.16, dialled ? 84 : 6);
+      if (st) s3.scene.insets(0, dialled ? 0 : 26, st.parentElement!.clientWidth < 760 ? 0 : st.clientWidth * 0.16, dialled ? 84 : 20);
     };
     fit();
     window.addEventListener("resize", fit);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { existsSync } from "node:fs";
-import { live, mergeStill, ramp, SHEETS, skipDarkLights, softDisc } from "./finish.ts";
+import { CITY_SHEETS, live, mergeStill, ramp, SHEETS, skipDarkLights, softDisc } from "./finish.ts";
 import { GymGeo, gymMats } from "./gymKit.ts";
 import { nearestOn } from "./house.ts";
 import { headOf } from "./seatKit.ts";
@@ -88,7 +88,7 @@ describe("which way the furniture looks", () => {
 describe("the sheets Safari gets as files", () => {
   // Safari speckles what is read back from a canvas (2026-12-23): node scripts/haven-surfaces.mjs draws them.
   it("has a file for every one", () => {
-    for (const name of Object.keys(SHEETS)) expect(existsSync(`apps/world/public/desk/haven-${name}.webp`), name).toBe(true);
+    for (const name of [...Object.keys(SHEETS), ...CITY_SHEETS]) expect(existsSync(`apps/world/public/desk/haven-${name}.webp`), name).toBe(true);
   });
 });
 

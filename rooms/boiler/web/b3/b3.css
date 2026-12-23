@@ -183,3 +183,24 @@
   .desk .b3-map .solo { top: 200px; bottom: auto; }
 }
 @media (max-width: 760px) { .desk .b3.is-paged::after { display: none; } }
+/* On a phone the words sit right over the network, so it steps further back; the Overview's head, faults and cards run in one column. */
+@media (max-width: 900px) {
+  .desk .b3.is-paged .b3-shade { background: rgba(3, 4, 9, 0.88); }
+  .desk .b3.is-ov .b3-shade { opacity: 1; background: linear-gradient(to bottom, rgba(3, 4, 9, 0.35), rgba(3, 4, 9, 0.6) 40%); }
+  .desk .b3-head { position: relative; top: auto; left: auto; right: auto; padding: 24px 20px 0; }
+  .desk .b3-verdict { position: relative; z-index: 4; top: auto; left: auto; right: auto; padding: 18px 20px 0; font-size: 15px; gap: 2px; }
+  .desk .b3-vl { gap: 0; width: 100%; }
+  .desk .b3-vl a { display: block; align-self: stretch; min-height: 44px; box-sizing: border-box; padding: 11px 0; }
+  .desk .b3-vl a small { font-size: 12px; color: #a59d90; }
+  .desk .b3-plist { padding: 28px 16px 170px; }
+  .desk .b3-plist a { background: rgba(5, 7, 13, 0.84); }
+  .desk .b3-plist a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .desk .b3-plist small { font-size: 11px; letter-spacing: 0.14em; }
+  .desk .b3-plist span { font-size: 12px; }
+  .desk .b3-map .lens { gap: 6px; }
+  .desk .b3-map .solo { gap: 4px; }
+  .desk .b3-map .solo button { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 8px; font-size: 11px; letter-spacing: 0.12em; }
+  .desk .b3-map .lens, .desk .b3-map .solo { box-sizing: border-box; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+  .desk .b3-map .solo button { flex: none; }
+  .desk .b3-map .lens button { flex: none; display: inline-flex; align-items: center; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 0 8px; justify-content: center; font-size: 11.5px; letter-spacing: 0.14em; }
+}

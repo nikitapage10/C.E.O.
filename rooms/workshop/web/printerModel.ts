@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { canvas, FACE, Kit } from "@ceo/engine/web/kit3d.ts";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { canvas, FACE, fuse, Kit } from "@ceo/engine/web/kit3d.ts";
 
 /**
  * Nikita's printer in 3D (#1366): a Bambu Lab P2S with an AMS 2 on its lid, built in code at its real size, one unit to
@@ -18,26 +19,28 @@ export const woundTo = (left: number) => Math.sqrt(HUB_R ** 2 + (0.93 ** 2 - HUB
 
 export interface SpoolParts {
   flange: THREE.MeshStandardMaterial;
-  rim: THREE.BufferGeometry;
-  hub: THREE.BufferGeometry;
+  /** Two rims and the hub, in one piece. */
+  frame: THREE.BufferGeometry;
   bump: THREE.Texture;
 }
 /** What every spool shares: the two rims with their windows, the hub, the lines of the windings. */
 export function spoolParts(k: Kit): SpoolParts {
-  const s = new THREE.Shape();
-  s.absarc(0, 0, SPOOL_R, 0, Math.PI * 2, false);
+  const ring = new THREE.Path();
+  ring.absarc(0, 0, SPOOL_R, 0, Math.PI * 2, false);
+  const s = new THREE.Shape(ring.getPoints(60));
   const hole = new THREE.Path();
   hole.absarc(0, 0, 0.27, 0, Math.PI * 2, true);
-  s.holes.push(hole);
+  s.holes.push(new THREE.Path(hole.getPoints(28)));
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2, w = 0.34, p = new THREE.Path();
     p.absarc(0, 0, 0.8, a - w, a + w, false);
     p.absarc(0, 0, 0.5, a + w * 0.8, a - w * 0.8, true);
-    p.closePath();
-    s.holes.push(p);
+    s.holes.push(new THREE.Path([...p.getPoints(9), p.getPoint(0)]));
   }
-  const rim = k.keep(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 40 }));
-  const hub = k.keep(new THREE.CylinderGeometry(HUB_R, HUB_R, 0.56, 32, 1, true).rotateX(Math.PI / 2));
+  const rim = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 });
+  const parts = [rim.clone().translate(0, 0, 0.27), rim.clone().translate(0, 0, -0.305), new THREE.CylinderGeometry(HUB_R, HUB_R, 0.56, 32, 1, true).rotateX(Math.PI / 2).toNonIndexed()];
+  const frame = k.keep(mergeGeometries(parts)!);
+  for (const g of [rim, ...parts]) g.dispose();
   const [c, x] = canvas(8, 256);
   for (let i = 0; i < 256; i++) {
     const v = 128 + Math.sin((i / 256) * Math.PI * 2 * 22) * 110;
@@ -45,7 +48,7 @@ export function spoolParts(k: Kit): SpoolParts {
     x.fillRect(0, i, 8, 1);
   }
   const bump = k.tex(c, true);
-  return { flange: k.mat({ color: 0x1b1c1f, roughness: 0.5, side: THREE.DoubleSide }), rim, hub, bump };
+  return { flange: k.mat({ color: 0x1b1c1f, roughness: 0.5, side: THREE.DoubleSide }), frame, bump };
 }
 /** A spool lying on the z axis, one unit in radius, `left` from 0 to 1. */
 export function spool(p: SpoolParts, color: string, left: number): { group: THREE.Group; dispose(): void } {
@@ -54,15 +57,9 @@ export function spool(p: SpoolParts, color: string, left: number): { group: THRE
   const g = new THREE.CylinderGeometry(r, r, 0.52, 56, 1).rotateX(Math.PI / 2);
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.38, bumpMap: p.bump, bumpScale: 1.6 });
   const wound = new THREE.Mesh(g, m);
-  wound.castShadow = wound.receiveShadow = true;
-  const hub = new THREE.Mesh(p.hub, p.flange);
-  group.add(wound, hub);
-  for (const z of [0.27, -0.305]) {
-    const f = new THREE.Mesh(p.rim, p.flange);
-    f.position.z = z;
-    f.castShadow = f.receiveShadow = true;
-    group.add(f);
-  }
+  const frame = new THREE.Mesh(p.frame, p.flange);
+  for (const q of [wound, frame]) q.castShadow = q.receiveShadow = true;
+  group.add(wound, frame);
   return { group, dispose: () => (g.dispose(), m.dispose()) };
 }
 
@@ -225,7 +222,12 @@ export function buildPrinter(k: Kit): PrinterModel {
   nx.fillText("P2S", 250, 46);
   k.mesh(new THREE.PlaneGeometry(0.72, 0.18), k.keep(new THREE.MeshBasicMaterial({ map: k.tex(nc), transparent: true })), 1.2, 4.42, FRONT + 0.004, group, false);
 
-  return { group, plate, head, rods, lamp, strip, bays: buildFeeder(k, group), screen: { draw: (f) => (f(sx, 640, 400), (st.needsUpdate = true)) } };
+  const bays = buildFeeder(k, group);
+  fuse(head);
+  fuse(rods, [head]);
+  fuse(plate);
+  fuse(group, [plate, rods, ...bays]);
+  return { group, plate, head, rods, lamp, strip, bays, screen: { draw: (f) => (f(sx, 640, 400), (st.needsUpdate = true)) } };
 }
 
 /** The AMS 2: a smoked tub with four feeders in it, and a clear drum lid over four spools. */

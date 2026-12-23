@@ -22,6 +22,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   applied; bigger, brighter and lower for a better match); Election night is a bed of flowers in the winners' colours; an
   idea is a seedling under a bell jar; a shelved pop-up is a dried plant in a jar under the floor. A new pop-up gets its
   own kind of plant (`glass/plants.ts`), never a generic one, and nothing grows that no data stands behind.
+- **Outside the glass is the real weather** (2026-12-23): snow, rain, cloud and fog from the Haven's own reading
+  (`GET /api/haven/sky`, passkey only), and the temperature under the title. No reading: a fair sky, and no line.
+  Butterflies by day and fireflies by night are only life in the air; they stand for nothing.
 - **Ideas are private until sent.** The nursery holds seven, in the private store, passkey only. Sending one to the
   Foundry puts its words on a public issue, so it asks once more first.
 - **Pop-ups open in a glass pane over the Glasshouse** (portal, Esc closes), never as a console at the page bottom
@@ -38,7 +41,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 ## Where things live
 
 - The house: `rooms/annex/web/glasshouse.ts` (the scene and its camera) and `rooms/annex/web/glass/` (`sky.ts` by the
-  local hour, `house.ts`, `plants.ts`, `geo.ts`), under `GlassStage.tsx`; the cards are `PopupCard.tsx`, `NurseryCard.tsx`
+  local hour, `house.ts`, `plants.ts`, `lantern.ts`, `air.ts` for what flies and falls, `geo.ts`; `bake.ts` joins every
+  still part of a material into one draw, so new fixed parts cost nothing extra; a part that moves or is touched sets
+  `userData.own`), under `GlassStage.tsx`; the cards are `PopupCard.tsx`, `NurseryCard.tsx`
   and `ShelfCard.tsx`. `apps/world/public/desk/annex-still.webp` (the house with nothing planted) stands in without WebGL.
 - Code: `rooms/annex`, `api/_annex` (`state.ts` holds the statuses, follows and ideas, `jobs.ts`, `fit.ts`), timers `annex_jobs_daily` and `annex_jobs_fit`.
 - Bulk loading: `/mnt/project-files/annex/jobs/load-job-search.sh`.

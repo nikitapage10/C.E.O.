@@ -74,6 +74,7 @@ export interface ToolHost {
   /** A flight's status in words, and a trip set to be watched (./trip.ts); absent or null with no store. */
   flightStatus?: ((flight: string, near: string) => Promise<{ ok: boolean; text: string }>) | null;
   tripAdd?: ((ask: { title: string; start: string; minutes?: number; from: string; to: string; flight?: string; who?: string }) => Promise<{ ok: boolean; text: string }>) | null;
+  tripList?: (() => Promise<string>) | null;
   tripWatch?: ((ask: { title: string; start: string; from: string; to: string; flight?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>) | null;
   /** His to-do list, the one Today shows (api/_today/skippyTodos.ts): read, add, tick off; absent or null with no store. */
   todos?: {
@@ -424,6 +425,7 @@ const EXECUTORS: Record<string, Executor> = {
       return got.ok ? { ok: true, text: got.text, did: "Added the trip and set a watch on it" } : got;
     },
   },
+  trips_watched: { run: async (_i, host) => (host.tripList ? { ok: true, text: await host.tripList() } : { ok: false, text: "Trips can't be watched on this copy." }) },
   trip_watch: {
     run: async (i, host) => {
       if (!host.tripWatch) return { ok: false, text: "Trips can't be watched on this copy." };

@@ -33,6 +33,7 @@ import * as desktiming from "../../api/_boot/deskTiming.js";
 import * as haven from "../../api/_haven/route.js";
 import * as havenphotos from "../../api/_haven/photos.js";
 import * as havencloset from "../../api/_haven/closet.js";
+import * as haventrain from "../../api/_haven/train.js";
 import * as havenpackages from "../../api/_haven/packages.js";
 import * as spireideas from "../../api/_spire/ideas.js";
 import * as workshop from "../../api/_workshop/workshop.js";
@@ -133,6 +134,11 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The package shelf (#1353, api/_haven/packages.ts): what waits in the building's lockers, with the pickup codes. A
   // passkey session only; signing in to the parcel account waits for the account's answer and its first read.
   ["haven-packages", havenpackages.packagesRoute],
+  // Monkey Bars, the workout app at /train (#1379, api/_haven/train.ts): his state, his guests and the workout two phones
+  // share, a passkey session only (the feed key may PUT a figure file). train-guest is a guest's side: their signed
+  // link's token, and only the shared workout's moves, sets and timer.
+  ["haven-train", haventrain.trainRoute],
+  ["train-guest", haventrain.trainGuestRoute],
   // The Workshop's bench (#1366, api/_workshop/workshop.ts): the 3D printer, read only, with the filament, the things
   // to print and the prints made. A passkey session only. A stale read answers at once and finishes on the instance.
   ["workshop", workshop.workshopRoute, { settleMs: 300 }],

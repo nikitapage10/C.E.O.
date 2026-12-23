@@ -1,4 +1,4 @@
-import { onBye, type GreenBoard, type GreenPlayer, type GreenSlot } from "../data/league.ts";
+import { onBye, openCalls, type GreenBoard, type GreenPlayer, type GreenSlot } from "../data/league.ts";
 import { formation, yardAt, type Tok, type TokState } from "./stadium.ts";
 
 /**
@@ -29,7 +29,7 @@ export function lineups(board: GreenBoard | null): { mine: Man[]; theirs: Man[] 
   if (!board) return { mine: [], theirs: [] };
   const m = board.matchup;
   const live = !!m?.live;
-  const calls = board.calls ?? [];
+  const calls = openCalls(board);
   const outs = new Set(calls.filter((c) => c.change).map((c) => c.sit.id));
   const risks = new Set(calls.filter((c) => c.lateRisk).map((c) => c.sit.id));
   const man = (s: GreenSlot, i: number, mine: boolean): Man => {
@@ -124,7 +124,7 @@ export interface BowlCall {
  */
 export function bowlCalls(board: GreenBoard | null): BowlCall[] {
   if (!board) return [];
-  const calls = board.calls ?? [];
+  const calls = openCalls(board);
   const out: BowlCall[] = [];
   const changes = calls.filter((c) => c.change);
   for (const c of changes.slice(0, 2)) out.push({ key: `s-${c.slot}-${c.start.id}`, tag: "Start", text: `${c.start.name}, ${c.start.pos} · over ${surname(c.sit.name)}`, go: "lineup" });

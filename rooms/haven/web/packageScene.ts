@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { barsOf, spaced } from "./barcode.ts";
+import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { lobby } from "./packageLobby.ts";
 
 /**
@@ -57,9 +58,11 @@ const SIDE = 0.34;
 const B_START = -1.1;
 const WALL_X = SIDE - 0.62;
 /** The package room's doorway, left of Kiosk A, and how deep the room goes. */
-const ROOM = { x: -11.1, w: 2.3, h: 3.05, d: 2.5 };
+const ROOM = { x: -9.95, w: 2.3, h: 3.05, d: 2.5 };
 const NIGHT = 0x1d1c1c;
 const FOV = 30;
+/** Nothing chosen: far enough back, and `wide` enough across the free part of the page, for the package room, both kiosks and the lounge. */
+const ALL = { x: -0.3, z: 0.4, turn: 0.4, back: 12.4, wide: (64 * Math.PI) / 180 };
 
 interface Slot {
   bank: "A" | "B";
@@ -281,11 +284,17 @@ export class PackageScene {
   private shown = true;
   private dead = false;
   /** The camera: what it looks at, how far back, and which way round the corner it stands. */
-  private readonly camX = new Ease(1, 3);
-  private readonly camZ = new Ease(-2.6, 3);
-  private readonly turn = new Ease(0.4, 2.6);
-  private readonly back = new Ease(13.5, 2.6);
+  private readonly camX = new Ease(ALL.x, 3);
+  private readonly camZ = new Ease(ALL.z, 3);
+  private readonly turn = new Ease(ALL.turn, 2.6);
+  private readonly back = new Ease(ALL.back, 2.6);
+  private readonly fov = new Ease(FOV, 2.6);
   private readonly look = { x: 0, y: 0 };
+  /** The keys (and a drag with nothing in the hand) swing the view a little round what it looks at; it comes back by itself. */
+  private readonly swing = { turn: 0, zoom: 0, at: -99 };
+  private readonly turnBy = new Ease(0, 6);
+  private readonly zoomBy = new Ease(0, 6);
+  private keys: WasdPan | null = null;
   private readonly spin = { yaw: 0, pitch: 0, vy: 0, vp: 0, held: false, x: 0, y: 0, moved: 0, at: 0 };
   private readonly off: (() => void)[] = [];
 
@@ -690,6 +699,16 @@ export class PackageScene {
       el.addEventListener(k, f as EventListener);
       this.off.push(() => el.removeEventListener(k, f as EventListener));
     };
+    const g = this.swing;
+    this.keys = wasdPan({
+      el: el.parentElement ?? el,
+      bounds: () => null,
+      origin: () => [0, 0],
+      forward: () => [0, -1],
+      reduce: this.still,
+      enabled: () => this.shown,
+      orbit: { turn: (r) => this.nudge(r, 0), zoom: (z) => this.nudge(0, z), home: () => Object.assign(g, { turn: 0, zoom: 0 }) },
+    });
     const s = this.spin;
     on("pointerdown", (e) => {
       Object.assign(s, { held: true, x: e.clientX, y: e.clientY, moved: 0, vy: 0, vp: 0, at: performance.now() });
@@ -703,6 +722,7 @@ export class PackageScene {
       s.moved += Math.abs(dx) + Math.abs(dy);
       s.x = e.clientX;
       s.y = e.clientY;
+      if (!this.pick) return this.nudge(dx * 0.003, 0);
       s.yaw += dx * 0.011;
       s.pitch = Math.max(-0.9, Math.min(0.9, s.pitch + dy * 0.008));
       s.vy = dx * 0.011 * 60;
@@ -722,6 +742,14 @@ export class PackageScene {
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(el);
     this.off.push(() => ro.disconnect());
+  }
+
+  /** Swings the view (radians) and draws it nearer (0 to 1), both inside the room. */
+  private nudge(turn: number, zoom: number) {
+    const g = this.swing;
+    g.turn = Math.max(-0.34, Math.min(0.3, g.turn - turn));
+    g.zoom = Math.max(-0.12, Math.min(0.4, g.zoom + zoom * 0.5));
+    g.at = this.t;
   }
 
   private hit(x: number, y: number): string | null {
@@ -770,21 +798,25 @@ export class PackageScene {
     const chosen = this.pick ? this.kept.get(this.pick) : undefined;
     const lead = chosen && chosen.leaving === null ? chosen : undefined;
 
-    // The camera walks to the chosen one's bank, or the package room's door; with nothing waiting it stands off the corner.
+    // The camera walks to the chosen one's bank, or the package room's door; with nothing waiting it stands back from it all.
     const { top, right, bottom, left } = this.ins;
     const fw = Math.max(80, this.W - left - right), fh = Math.max(80, this.H - top - bottom);
     const narrow = fw / fh < 0.95;
     const px = still ? 0 : this.look.x * 0.03, py = still ? 0 : -this.look.y * 0.12;
     const slot = lead?.slot != null ? this.slots[lead.slot]! : null;
     const want = !lead
-      ? { x: 1.9, z: -2.6, turn: 0.42, back: narrow ? 16 : 13.5 }
+      ? ALL
       : slot?.bank === "B"
         ? { x: SIDE, z: slot.z + (narrow ? 0 : 0.5), turn: Math.PI / 2 - 0.52, back: narrow ? 9.6 : 9.8 }
         : slot
           ? { x: slot.x - (narrow ? 0 : slot.x * 0.12), z: 0, turn: 0.36, back: narrow ? 9.6 : 9.8 }
           : { x: ROOM.x, z: -1, turn: 0.2, back: 9 };
+    this.keys?.step(dt);
+    const g = this.swing;
+    if (this.t - g.at > 6) g.turn = g.zoom = 0;
     const cx = this.camX.to(want.x, dt, still), cz = this.camZ.to(want.z, dt, still);
-    const yaw = this.turn.to(want.turn, dt, still) + px, dist = this.back.to(want.back, dt, still);
+    const yaw = this.turn.to(want.turn, dt, still) + this.turnBy.to(g.turn, dt, still) + px, dist = this.back.to(want.back, dt, still) * (1 - this.zoomBy.to(g.zoom, dt, still));
+    this.cam.fov = this.fov.to(lead ? FOV : Math.min(110, (Math.atan((Math.tan(ALL.wide / 2) * this.H) / fw) * 360) / Math.PI), dt, still);
     this.cam.position.set(cx + Math.sin(yaw) * dist, 1.95 + py, cz + Math.cos(yaw) * dist);
     this.cam.lookAt(cx, 1.85, cz);
     // The room's middle sits in the part of the page the words leave free.
@@ -810,7 +842,7 @@ export class PackageScene {
 
     // Where the hand is: in front of the glass, filling the free part of the page.
     const hold = 4.1;
-    const high = 2 * hold * Math.tan((FOV * Math.PI) / 360);
+    const high = 2 * hold * Math.tan((this.cam.fov * Math.PI) / 360);
     const perPx = high / this.H;
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion);
     const hand = this.cam.position.clone().addScaledVector(dir, hold);
@@ -861,6 +893,7 @@ export class PackageScene {
   dispose() {
     this.dead = true;
     cancelAnimationFrame(this.raf);
+    this.keys?.dispose();
     for (const f of this.off) f();
     for (const k of [...this.kept.values()]) this.drop(k);
     for (const m of this.doors) m.dispose();

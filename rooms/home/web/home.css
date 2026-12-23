@@ -5274,3 +5274,62 @@ html[data-lite] .hm :is(.md .on svg, .rn svg, .ar1 svg, .dl2 .sg.on, .pw .prg) {
 .hm .cl.t .ev2:not(:has(img, s)) {
   padding-left: 13px;
 }
+
+/* A to-do on Home: the ring finishes it, its words open it, and it can be carried onto the calendar */
+.hm .two2 {
+  gap: 0;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hm .dn2 {
+  display: grid;
+  align-self: stretch;
+  flex: none;
+  place-items: center start;
+  width: 33px;
+}
+.hm .two2:hover .hm-bx {
+  background: none;
+}
+.hm .two2 .dn2:hover .hm-bx {
+  background: color-mix(in srgb, var(--c) 45%, transparent);
+}
+.hm .wd2 {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+  line-height: inherit;
+}
+.hm .wd2 > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hm .two2:not(.lead) .wd2:hover > span {
+  color: #fff;
+}
+.hm .lead .dn2 {
+  width: 60px;
+}
+.hm .tk.gh {
+  padding-inline: 12px;
+  border-radius: 12px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--c) 34%, #141826), #10131f);
+}
+.hm .tk.gh::before,
+.hm .tk.gh::after {
+  display: none;
+}
+.hm .cb .cl {
+  transition: box-shadow 0.18s;
+}
+.hm .cb .cl.ov {
+  border-radius: 12px;
+  background: rgba(232, 196, 128, 0.09);
+  box-shadow: inset 0 0 0 1.5px var(--g);
+}

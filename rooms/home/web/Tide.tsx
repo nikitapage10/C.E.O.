@@ -19,11 +19,13 @@ export interface Stop {
   size: number;
 }
 
+/** The evening looks ahead to tomorrow: from 8, or from 5 once nothing else is planned. */
+export const isLate = (evs: readonly Ev[], hour: number): boolean => hour >= 20 || (hour >= 17 && !evs.some((e) => e.a > hour));
 /** The most letters a name under the sea has room for. */
 const LABEL = 13;
 /** The day's stops: what is planned, the to-dos with an hour, and a few marks of the day when little is. */
 export function stopsOf(evs: readonly Ev[], tomorrow: readonly Ev[], tasks: readonly Task[], hour: number): Stop[] {
-  const late = hour >= 20;
+  const late = isLate(evs, hour);
   const at = (e: Ev, plus: number): Stop => ({ id: e.id + plus, n: titleOf(e.n, LABEL), t: e.a + plus, c: e.c, size: 1 });
   const out: Stop[] = [...evs.filter((e) => e.a > hour - 5).map((e) => at(e, 0)), ...(late ? tomorrow.filter((e) => e.a < 15).map((e) => at(e, 24)) : [])];
   for (const t of tasks) {
@@ -31,17 +33,18 @@ export function stopsOf(evs: readonly Ev[], tomorrow: readonly Ev[], tasks: read
     if (!placed && t.due && hourOf(t.due) !== 9) out.push({ id: t.id, n: titleOf(t.t, LABEL), t: hourOf(t.due), c: t.a, size: 0.8 });
   }
   const real = out.filter((s) => s.t > hour - 5 && s.t < (late ? 39 : 27));
-  // An empty stretch still has a noon and an evening in it.
+  // An empty stretch still has a noon and an evening in it, but nothing stands between a clear evening and tomorrow's plans.
+  const clear = late && !evs.some((e) => e.a > hour) && real.some((s) => s.t >= 24);
   for (const [n, t] of [["Noon", 12], ["Evening", 18], ["Midnight", 24], ["Morning", 32], ["Noon", 36]] as const)
-    if (real.length < 4 && t > hour + 0.6 && t < (late ? 38 : 26) && !real.some((s) => Math.abs(s.t - t) < 1.6)) real.push({ id: `mark-${t}`, n, t, c: t === 18 ? "mind" : t === 24 || t === 32 ? "out" : "home", size: 0.34 });
+    if (!clear && real.length < 4 && t > hour + 0.6 && t < (late ? 38 : 26) && !real.some((s) => Math.abs(s.t - t) < 1.6)) real.push({ id: `mark-${t}`, n, t, c: t === 18 ? "mind" : t === 24 || t === 32 ? "out" : "home", size: 0.34 });
   const sorted = real.sort((a, b) => a.t - b.t);
   const first = Math.max(0, sorted.findIndex((s) => s.t > hour) - 2);
   return sorted.slice(first, first + SWELLS);
 }
 
 /** Where an hour stands on the time line, 0 to 1: the next hours get the most room. */
-export function placer(hour: number, phone: boolean): { now: number; end: number; from: number; pos: (t: number) => number } {
-  const end = hour >= 20 ? 38.5 : 27, from = hour - 5, now = phone ? 0.13 : 0.21;
+export function placer(hour: number, phone: boolean, late: boolean): { now: number; end: number; from: number; pos: (t: number) => number } {
+  const end = late ? 38.5 : 27, from = hour - 5, now = phone ? 0.13 : 0.21;
   const log = (d: number, m: number) => Math.log(1 + d / 0.6) / Math.log(1 + m / 0.6);
   return { now, end, from, pos: (t) => (t >= hour ? now + 0.76 * log(t - hour, end - hour) : now - 0.185 * log(hour - t, 5)) };
 }
@@ -109,7 +112,7 @@ export function Tide({ children }: { children?: React.ReactNode }) {
 
   const day = h.cal.day(h.today), tomorrow = h.cal.day(addDays(h.today, 1));
   const line = useMemo(() => {
-    const p = placer(h.hour, phone);
+    const p = placer(h.hour, phone, isLate(day, h.hour));
     const all = stopsOf(day, tomorrow, h.tasks, h.hour);
     const next = all.find((s) => s.t > h.hour) ?? null;
     const list = phone ? all.filter((s) => s.t > h.hour).slice(0, 3) : all;
@@ -164,7 +167,7 @@ export function Tide({ children }: { children?: React.ReactNode }) {
           return (
             <span key={s.id} className={`mm ${s === next ? "nx1" : past ? "hm-pa" : ""} ${near ? "dt" : ""}`} style={css({ left: `${at[i]! * 100}%`, "--c": colorOf(s.c) })}>
               <b>{s.n}</b>
-              <em>{clock(s.t)}</em>
+              <em>{s === next && s.t >= 28 ? `Tomorrow, ${clock(s.t)}` : clock(s.t)}</em>
             </span>
           );
         })}

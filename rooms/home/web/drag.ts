@@ -62,3 +62,9 @@ export function pickUp(e: ReactPointerEvent<HTMLElement>, el: HTMLElement, o: Dr
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
 }
+
+/** The hour a thing let go of at `top` starts at, to the quarter: the column says its first and last hour (`data-a`, `data-b`). */
+export function hourAt(col: HTMLElement, top: number, len: number): number {
+  const r = col.getBoundingClientRect(), a = Number(col.dataset.a), b = Number(col.dataset.b);
+  return Math.max(a, Math.min(b - len, Math.round((a + ((top - r.top) / r.height) * (b - a)) * 4) / 4));
+}

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TEXT_MAX } from "../../../api/_today/parse.ts";
-import { addLine, finish, firstFit, isPlaced, place, removeTask, reword, setDue, setTask, startFocus, taskLength, useHome } from "./data.ts";
+import { addLine, finish, firstFit, isPlaced, place, putOff, removeTask, reword, setDue, setTask, startFocus, taskLength, useHome } from "./data.ts";
 import { pickUp } from "./drag.ts";
 import { Icon } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, sortTasks, WHENS, type Area, type Repeat, type Task, type When } from "./model.ts";
@@ -8,6 +8,7 @@ import { ReadChips } from "./CalendarPage.tsx";
 import { dueWord, EnergyPanel } from "./panels.tsx";
 import { AddLine, Card, Chp, css, Field, GoBtn, Ring, Row, Seg, Step, Stp, Title } from "./parts.tsx";
 import { PinButton } from "./PinButton.tsx";
+import { swipe } from "./swipe.ts";
 import { TITLE, titleOf } from "./thread.ts";
 import { lengthWord } from "./time.ts";
 import { open, pick, say, useFocus, useUi } from "./ui.ts";
@@ -138,8 +139,8 @@ function TaskLine({ t, on, act, phone }: { t: Task; on: boolean; act: () => void
   const goal = h.goals.find((g) => g.id === t.g), left = t.st.filter((s) => s[1]).length;
   // A phone gives the words the whole row, so the length goes with the small ones.
   const facts = [phone && lengthWord(t.m / 60), AREAS[t.a].n, t.due && `due ${dueWord(t, h.today)}`, t.rep && `every ${t.rep}`, t.st.length && `${left} of ${t.st.length} steps`, goal && `for ${goal.n}`, isPlaced(h, t.id) && "on the calendar"].filter(Boolean);
-  return (
-    <div className={`tw ${on ? "on" : ""}`} style={css({ "--c": colorOf(t.a) })}>
+  const row = (
+    <div className={`tw ${on ? "on" : ""}`} style={css({ "--c": colorOf(t.a) })} onPointerDown={phone ? (e) => swipe(e, { right: () => finish(t), left: () => putOff(t, h.today) }) : undefined}>
       <Tick t={t} />
       <button type="button" className="tb" title={t.t} aria-expanded={on} onClick={act}>
         <b>{titleOf(t.t)}</b>
@@ -152,6 +153,7 @@ function TaskLine({ t, on, act, phone }: { t: Task; on: boolean; act: () => void
       </button>
     </div>
   );
+  return phone ? <div className="swh">{row}</div> : row;
 }
 
 /** One column of the board, or one corner of the matrix: a to-do dropped on it takes its place in time and weight. */

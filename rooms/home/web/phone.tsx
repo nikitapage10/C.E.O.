@@ -2,16 +2,17 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useTodos } from "@ceo/desk/todos/todos.ts";
 import { googleNote, useGoogleCalendar } from "./calendar.ts";
-import { finish, logHabit, noteUse, setDue, useHome } from "./data.ts";
+import { finish, logHabit, noteUse, putOff, useHome } from "./data.ts";
 import { Icon } from "./icons.tsx";
 import { useHomeItems } from "./homeStore.ts";
 import { colorOf, logged, sortTasks, type Habit, type Task } from "./model.ts";
 import { dueWord, useNeeds } from "./panels.tsx";
 import { Card, css, Go } from "./parts.tsx";
+import { swipe } from "./swipe.ts";
 import { threadOf, titleOf, type Stop } from "./thread.ts";
 import { useSea } from "./Tide.tsx";
-import { addDays, clock, DAYS_LONG, dayWord, longDate, momentOf, weekday } from "./time.ts";
-import { open, pathOf, pick, say } from "./ui.ts";
+import { clock, DAYS_LONG, dayWord, longDate, weekday } from "./time.ts";
+import { open, pathOf, pick } from "./ui.ts";
 
 /**
  * Home as a phone opens it (#1360, Nikita, 2026-12-23: "the home page on the phone still looks really bad"): one line of
@@ -130,25 +131,17 @@ function Row({ s }: { s: Stop }) {
 function TodoStop({ t, n, s }: { t: Task; n: string; s: string }) {
   const h = useHome();
   const [full, show] = useState(false), [going, go] = useState(false);
-  const tomorrow = () => {
-    const due = t.due;
-    setDue(t.id, momentOf(addDays(h.today, 1), 9));
-    say("Moved to tomorrow", due ? () => setDue(t.id, due) : undefined);
+  const tomorrow = () => putOff(t, h.today);
+  const did = () => {
+    if (going) return;
+    go(true);
+    noteUse("todo");
+    window.setTimeout(() => finish(t), 460);
   };
   return (
     <li className={`td1 ${going ? "done" : ""}`} style={css({ "--c": colorOf(t.a) })}>
-      <div>
-        <button
-          type="button"
-          className="ck1"
-          aria-label={`Done: ${n}`}
-          onClick={() => {
-            if (going) return;
-            go(true);
-            noteUse("todo");
-            window.setTimeout(() => finish(t), 460);
-          }}
-        >
+      <div onPointerDown={(e) => swipe(e, { right: did, left: tomorrow })}>
+        <button type="button" className="ck1" aria-label={`Done: ${n}`} onClick={did}>
           <i>
             <Icon n="check" />
           </i>

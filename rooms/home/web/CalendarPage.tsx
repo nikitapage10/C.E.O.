@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { freeOf, googleNote, lanesOf, useGoogleCalendar, type Bar, type Cat, type Ev } from "./calendar.ts";
 import { addEvent, dropEvent, isPlaced, moveEvent, ownEvent, place, taskLength, useHome } from "./data.ts";
-import { pickUp } from "./drag.ts";
+import { hourAt, pickUp } from "./drag.ts";
 import { Icon } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, sortTasks, type Task } from "./model.ts";
 import { readLine } from "./nl.ts";
@@ -211,12 +211,6 @@ function findEvent(h: ReturnType<typeof useHome>, id: string): Ev | undefined {
     if (e) return e;
   }
   return undefined;
-}
-
-/** The hour a thing let go of at `top` starts at, to the quarter. */
-function hourAt(col: HTMLElement, top: number, len: number): number {
-  const r = col.getBoundingClientRect(), a = Number(col.dataset.a), b = Number(col.dataset.b);
-  return Math.max(a, Math.min(b - len, Math.round((a + ((top - r.top) / r.height) * (b - a)) * 4) / 4));
 }
 
 interface View {

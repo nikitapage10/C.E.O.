@@ -180,6 +180,45 @@ test("on a phone a badly heard to-do opens in its own row and can be put right, 
   }
 });
 
+test("a to-do is carried onto the day on a computer, and swiped away on a phone", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  const stub = await stubHome(page);
+  await page.goto(BASE);
+  const words = page.getByRole("button", { name: /^Send the photos/ }).first();
+  const from = (await words.boundingBox())!, day = page.locator(".hm .cb .cl.t"), to = (await day.boundingBox())!;
+  await page.mouse.move(from.x + 40, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + to.height * 0.7, { steps: 8 });
+  await expect(day).toHaveClass(/ov/);
+  await page.mouse.up();
+  await expect(day.locator(".ev2", { hasText: "Send the photos" })).toBeVisible();
+  // A tap on its words opens it; only the ring finishes it.
+  await page.getByRole("button", { name: /^Call the vet/ }).first().click();
+  await expect(page.getByLabel("What it says")).toHaveValue("Call the vet");
+  expect(stub.todos.find((t) => t.text === "Call the vet")?.done).toBeFalsy();
+
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const kept = await stubHome(phone);
+  await phone.goto(BASE);
+  const cdp = await phone.context().newCDPSession(phone);
+  const draw = async (name: string, dx: number) => {
+    const r = (await phone.locator(".hm-th .td1 > div", { hasText: name }).boundingBox())!, x = r.x + r.width / 2, y = r.y + r.height / 2;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * i) / 8, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await draw("Call the vet", 40);
+  await phone.waitForTimeout(600);
+  expect(kept.todos.find((t) => t.text === "Call the vet")?.done).toBeFalsy();
+  await draw("Call the vet", 140);
+  await expect.poll(() => !!kept.todos.find((t) => t.text === "Call the vet")?.done).toBe(true);
+  await draw("Send the photos", -140);
+  await expect.poll(() => !!kept.todos.find((t) => t.text === "Send the photos")?.due).toBe(true);
+  await phone.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => !!kept.todos.find((t) => t.text === "Send the photos")?.due).toBe(false);
+  await phone.close();
+});
+
 /**
  * A room's styles stay loaded after he leaves it, or once it warms up. On Dec 23, 2026 a new Studio rule for its own
  * `.gl` blew Home's panels up over the whole phone, and no test saw it. So: with every stylesheet of the Desk loaded at

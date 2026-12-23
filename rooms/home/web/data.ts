@@ -93,6 +93,15 @@ export const setDue = (id: string, at: number) => {
   delete v.w;
   put(`task:${id}`, v);
 };
+/** Not today: it comes back tomorrow, and Undo leaves it as it was. */
+export function putOff(t: Task, today: string) {
+  const had = useTodos.getState().state.todos.find((x) => x.id === t.id), facts = val(`task:${t.id}`);
+  setDue(t.id, momentOf(addDays(today, 1), 9));
+  say("Moved to tomorrow", () => {
+    if (had) restore({ line: "", at: Date.now(), undo: { todos: [{ ...had, updated: new Date().toISOString() }] } });
+    put(`task:${t.id}`, facts);
+  });
+}
 export function finish(t: Task) {
   const one = change(t.id, { kind: "done" });
   let two: ReturnType<typeof change> | null = null;

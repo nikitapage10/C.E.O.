@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type PointerEvent } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useMailWaiting } from "@ceo/desk/home/around.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
 import { freeOf, googleNote, useGoogleCalendar, type Ev } from "./calendar.ts";
 import { addLine, finish, isPlaced, logHabit, place, setTask, tapHabit, useHome, saveGoal, saveTrip, startFocus, taskLength } from "./data.ts";
+import { hourAt, pickUp } from "./drag.ts";
 import { put } from "./homeStore.ts";
 import { Icon, type IconName } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, FOLDERS, goalPct, goalsOf, isDone, logged, meantFor, nextStep, packedOf, paceOf, sortTasks, sourceOf, spentOf, streakOf, tripDates, type Goal, type Habit, type Paper, type Task } from "./model.ts";
@@ -18,27 +19,35 @@ import { open, pathOf } from "./ui.ts";
 
 const lenWord = (m: number) => (m < 60 ? `${m} min` : lengthWord(m / 60));
 
+const openTask = (t: Task) => open("todos", { todo: t.id, todoView: "list", todoFilter: "" });
+/** Dragged from the list onto a day of the calendar beside it, it gets that hour. */
+const toDay = (e: PointerEvent<HTMLElement>, t: Task) =>
+  pickUp(e, e.currentTarget, { over: ".cb .cl[data-d]", drop: (el, to) => el && place(t, el.dataset.d!, hourAt(el, to.top, taskLength(t))) });
+
+/** The ring finishes it; its words open it. */
 export function TaskRow({ t }: { t: Task }) {
   const [going, go] = useState(false);
   return (
-    <button
-      type="button"
-      className={`tk ${going ? "done" : ""}`}
-      aria-label={`Done: ${titleOf(t.t)}`}
-      title={t.t}
-      style={css({ "--c": colorOf(t.a), "--m": `${Math.min(100, (t.m / 45) * 100)}%` })}
-      onClick={() => {
-        if (going) return;
-        go(true);
-        window.setTimeout(() => finish(t), 260);
-      }}
-    >
-      <i className="hm-bx">
-        <Icon n="check" />
-      </i>
-      <span>{titleOf(t.t)}</span>
-      <em>{lenWord(t.m)}</em>
-    </button>
+    <div className={`tk two2 ${going ? "done" : ""}`} style={css({ "--c": colorOf(t.a), "--m": `${Math.min(100, (t.m / 45) * 100)}%` })} onPointerDown={(e) => toDay(e, t)}>
+      <button
+        type="button"
+        className="dn2"
+        aria-label={`Done: ${titleOf(t.t)}`}
+        onClick={() => {
+          if (going) return;
+          go(true);
+          window.setTimeout(() => finish(t), 260);
+        }}
+      >
+        <i className="hm-bx">
+          <Icon n="check" />
+        </i>
+      </button>
+      <button type="button" className="wd2" title={t.t} onClick={() => openTask(t)}>
+        <span>{titleOf(t.t)}</span>
+        <em>{lenWord(t.m)}</em>
+      </button>
+    </div>
   );
 }
 
@@ -66,18 +75,22 @@ export function TodoPanel({ cls }: { cls: string }) {
         </div>
       )}
       {lead ? (
-        <button type="button" className="tk lead" style={css({ "--c": colorOf(lead.a) })} aria-label={`Done: ${titleOf(lead.t)}`} title={lead.t} onClick={() => finish(lead)}>
-          <i className="hm-bx">
-            <Icon n="check" />
-          </i>
-          <span>
+        <div key={lead.id} className="tk lead two2" style={css({ "--c": colorOf(lead.a) })} onPointerDown={(e) => toDay(e, lead)}>
+          <button type="button" className="dn2" aria-label={`Done: ${titleOf(lead.t)}`} onClick={() => finish(lead)}>
+            <i className="hm-bx">
+              <Icon n="check" />
+            </i>
+          </button>
+          <button type="button" className="wd2" title={lead.t} onClick={() => openTask(lead)}>
+            <span>
             <b>{titleOf(lead.t)}</b>
             <small>
               {lengthLong(lead.m / 60)}
               {fits ? `, fits before ${titleOf(next.n, 20)}` : lead.due ? `, due ${dueWord(lead, h.today)}` : ""}
             </small>
-          </span>
-        </button>
+            </span>
+          </button>
+        </div>
       ) : (
         <p className="mu clr">{h.done.length ? "Clear for today." : "Nothing on your list."}</p>
       )}
@@ -116,10 +129,15 @@ export function DayPanel({ cls }: { cls: string }) {
   const live = start === h.today;
   const ghosts: Array<{ t: Task; a: number }> = [];
   if (live) {
-    const waiting = sortTasks(h.tasks.filter((t) => (t.w === "now" || t.w === "eve") && !isPlaced(h, t.id)), "smart", h.facts.energy).slice(0, 3);
+    const waiting = sortTasks(h.tasks.filter((t) => (t.w === "now" || t.w === "eve") && !isPlaced(h, t.id)), "smart", h.facts.energy);
+    // The first one is offered as something to do right now when it fits before what comes next (TodoPanel).
+    const soon = h.cal.day(start).find((e) => e.a > h.hour), now = waiting[0]?.w === "now" && soon && waiting[0].m / 60 <= soon.a - h.hour && soon.a - h.hour < 3 ? 1 : 0;
+    // A short event is drawn taller than it lasts, so an offer keeps clear of that.
+    const drawn = h.cal.day(start).map((e) => ({ ...e, b: Math.max(e.b, e.a + 0.75) }));
     let from = h.hour + 0.4;
-    for (const t of waiting) {
-      const f = freeOf(h.cal.day(start), from, Math.max(0.6, taskLength(t)))[0];
+    for (const t of waiting.slice(now, now + 3)) {
+      if (t.w === "eve") from = Math.max(from, 17);
+      const f = freeOf(drawn, from, Math.max(0.6, taskLength(t)))[0];
       if (!f) break;
       ghosts.push({ t, a: f[0] });
       from = f[0] + Math.max(0.6, taskLength(t)) + 0.25;
@@ -175,7 +193,7 @@ export function DayPanel({ cls }: { cls: string }) {
             </div>
           ))}
           {days.map((d, i) => (
-            <div key={d} className={`cl ${i ? "" : "t"}`} style={{ gridColumn: i + 2 }}>
+            <div key={d} className={`cl ${i ? "" : "t"}`} data-d={d} data-a={a} data-b={b} style={{ gridColumn: i + 2 }}>
               {!i && live && <div className="pst" style={{ height: `${Math.min(100, Math.max(0, p(h.hour)))}%` }} />}
               {h.cal.day(d).map((e) => block(e, !i))}
               {!i &&

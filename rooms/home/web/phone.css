@@ -691,6 +691,51 @@
     font-weight: 400;
   }
 
+  /* Drawn sideways: right is done, left is tomorrow (swipe.ts) */
+  .hm .td1 > div,
+  .hm .swh > .tw {
+    touch-action: pan-y;
+  }
+  .hm .swh {
+    position: relative;
+  }
+  .hm .swh > .tw {
+    transition: transform 0.3s var(--e), background 0.18s;
+  }
+  .hm .hm-sw > :is(div, .tw) {
+    transition: none !important;
+  }
+  .hm .swh.hm-sw > .tw {
+    background: #141826;
+  }
+  .hm .hm-sw::after {
+    content: "Done";
+    position: absolute;
+    top: 50%;
+    left: 94px;
+    z-index: -1;
+    color: var(--mu);
+    font-size: 17px;
+    font-weight: 500;
+    transform: translateY(-50%);
+    transition: color 0.15s;
+  }
+  .hm .swh.hm-sw::after {
+    left: 10px;
+  }
+  .hm .hm-sw.hm-left::after {
+    content: "Tomorrow";
+    right: 6px;
+    left: auto;
+  }
+  .hm .hm-sw.hm-far::after {
+    color: var(--g);
+  }
+  .hm .hm-th .td1,
+  .hm .swh {
+    z-index: 0;
+  }
+
   /* A thumb's height */
   .hm :is(.fld, select, .ms, .chp, .hm-chip, .go, .bt, .add input),
   .hm :is(.seg, .seg.sm, .stp) button {

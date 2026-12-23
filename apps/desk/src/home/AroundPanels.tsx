@@ -44,7 +44,7 @@ function Food({ cls }: { cls: string }) {
         <div className="fo3">
           <div>
             <span className="mu">{course === "dinner" ? "Dinner" : "Lunch"}</span>
-            <h3>{name}</h3>
+            <h3>{name[0]!.toUpperCase() + name.slice(1)}</h3>
             {got && got.total > 0 && (
               <p>
                 <b className="num">{got.total}</b>

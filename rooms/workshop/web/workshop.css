@@ -493,6 +493,15 @@
   width: 92px;
   font-variant-numeric: tabular-nums;
 }
+.desk .ws-sizes {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.desk .ws-sizes .ws-num {
+  display: grid;
+  grid-template-columns: 1fr 92px 24px;
+}
 .desk .ws-dropHint {
   position: absolute;
   inset: 12px;

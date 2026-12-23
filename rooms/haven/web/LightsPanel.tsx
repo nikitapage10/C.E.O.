@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { downNote, type Light, type LightsView } from "./lights.ts";
 import { HousePicture } from "./HousePicture.tsx";
+import { Lamp } from "./Lamp.tsx";
 import { pointAt, type OnPoint } from "./Plinth.tsx";
 
 /**
  * The Lights panel (#931, #974, #1002), down the left of the house. Plain by default (#1002, Nikita: "overly
  * complicated"): the Rooms (SwitchBot's switches, each a room's own lights) as tiles with a small view of that spot in
- * his own house, lit when it is on, and the Lamps (Govee's lights) in their own colour, one tap each, then the Scenes row (the house's own first, #1351: Movie night, which reads Movie over while it runs; SwitchBot's one-tap scenes and the projector's infrared power). "Edit" opens the rest:
+ * his own house, lit when it is on, and the Lamps (Govee's lights) in their own colour, one tap each and a drag along one to dim it (Lamp.tsx), then the Scenes row (the house's own first, #1351: Movie night, which reads Movie over while it runs; SwitchBot's one-tap scenes and the projector's infrared power). "Edit" opens the rest:
  * a Govee light's colour, white, brightness and moods behind "Colour", Place (or Move once it's on the map: tap it,
  * then its spot on the house; the spot goes in the private plan), and the apps' groups ("Same-Model": on or off,
  * never placed). The lights Nikita doesn't use never reach it (lights.ts HIDDEN_LIGHTS). Passkey only; it shows
@@ -36,7 +37,10 @@ export interface LightsPanelProps {
   placingStep?: "start" | "end" | null;
   /** Placing is possible (the house is drawn). */
   canPlace: boolean;
+  /** The scene running, by id: nothing else is switched until it answers. */
   busy: string | null;
+  /** The lights whose own switch or look is on the way; the rest stay free. */
+  sending: ReadonlySet<string>;
   note: string | null;
   onSet: (id: string, on: boolean) => void;
   onScene: (id: string) => void;
@@ -48,7 +52,7 @@ export interface LightsPanelProps {
   onPoint?: OnPoint;
 }
 
-export function LightsPanel({ view, placed, placing, placingStep = null, canPlace, busy, note, onSet, onScene, onLook, onPlace, onSeen, onPoint }: LightsPanelProps) {
+export function LightsPanel({ view, placed, placing, placingStep = null, canPlace, busy, sending, note, onSet, onScene, onLook, onPlace, onSeen, onPoint }: LightsPanelProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
   const box = useRef<HTMLElement | null>(null);
@@ -93,11 +97,9 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
     return (
       <li key={l.id} className="hv-lt-item" data-placing={placing === l.id ? "" : undefined}>
         <div className="hv-lt-line">
-          <button type="button" className={`hv-lt${!editing && l.vendor === "switchbot" ? " is-tile" : ""}`} {...(placed.has(l.id) ? pointAt(`light:${l.id}`, onPoint) : {})} data-on={!l.online ? "offline" : l.on === null ? "unknown" : l.on ? "on" : "off"} style={l.rgb ? { ["--hv-lt-c" as string]: l.rgb } : undefined} aria-pressed={l.on === true} disabled={busy !== null || !l.online} onClick={() => onSet(l.id, l.on !== true)} aria-label={`${l.name}, ${word(l)}. Turn ${l.on === true ? "off" : "on"}.`}>
+          <Lamp light={l} word={word(l)} tile={!editing && l.vendor === "switchbot"} sending={sending.has(l.id)} disabled={busy !== null} onSet={(on) => onSet(l.id, on)} onDim={(brightness) => onLook(l.id, { brightness })} point={placed.has(l.id) ? pointAt(`light:${l.id}`, onPoint) : null}>
             {!editing && l.vendor === "switchbot" && placed.has(l.id) && <HousePicture of={`light:${l.id}`} />}
-            <i aria-hidden="true" />
-            <span>{l.name}</span>
-          </button>
+          </Lamp>
           {look && (
             <button type="button" className="hv-lt-mini" aria-expanded={!!shown} aria-label={`${l.name}: colour and mood`} onClick={() => setOpen(shown ? null : l.id)}>
               Colour
@@ -171,7 +173,7 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
         </div>
       )}
       {(house.length > 0 || view.scenes.length > 0 || view.remotes.length > 0 || (editing && groups.length > 0)) && (
-        <div className="hv-lt-sec" role="group" aria-label="Scenes">
+        <div className="hv-lt-sec is-scenes" role="group" aria-label="Scenes">
           {editing && <h4 className="hv-lt-sh">Scenes</h4>}
           {house.length > 0 && (
             <div className="hv-lt-row">

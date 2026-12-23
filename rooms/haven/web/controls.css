@@ -174,6 +174,42 @@
   opacity: 0.45;
 }
 
+/* Its level in a ring round the picture (charge, water, litter), as the climate has its dial; at work, the ring turns. */
+[data-room="haven"] .hv-mArt > * {
+  grid-area: 1 / 1;
+}
+[data-room="haven"] .hv-mRing {
+  z-index: 1;
+  width: 76px;
+  height: 76px;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+[data-room="haven"] .hv-mRing circle {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.09);
+  stroke-width: 2;
+}
+[data-room="haven"] .hv-mRing .is-level {
+  stroke: rgba(var(--hv-gold), 0.85);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-room="haven"] .hv-gauge[data-needs] .hv-mRing .is-level {
+  stroke: var(--hv-warn);
+}
+[data-room="haven"] .hv-mArt[data-busy] .hv-mRing {
+  animation: hv-ring 7s linear infinite;
+}
+@keyframes hv-ring {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+
 /* The Gym and the packages: a small view of the room itself, its words along the foot. */
 [data-room="haven"] .hv-views {
   display: grid;
@@ -404,6 +440,49 @@
 [data-room="haven"] :is(.hv-lt, .hv-lt-scene, .hv-lt-pow):hover:not(:disabled) {
   border-color: rgba(var(--hv-gold), 0.8);
 }
+/* A lamp that dims is filled in its own colour as far as it is bright; a drag along it moves the fill. */
+[data-room="haven"] .hv-lt {
+  position: relative;
+  transition: border-color 0.25s ease, color 0.25s ease, transform 0.12s ease;
+}
+[data-room="haven"] .hv-lt:active:not(:disabled) {
+  transform: scale(0.98);
+}
+[data-room="haven"] .hv-lt.is-dim {
+  overflow: hidden;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-room="haven"] .hv-lt-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--hv-lt-c, rgb(var(--hv-gold)));
+  opacity: 0.17;
+  transform-origin: 0 50%;
+  transition: transform 0.35s ease, opacity 0.25s ease;
+}
+[data-room="haven"] .hv-lt[data-dimming] .hv-lt-fill {
+  opacity: 0.34;
+  transition: none;
+}
+[data-room="haven"] .hv-lt.is-dim > :is(i, span, em) {
+  position: relative;
+}
+[data-room="haven"] .hv-lt em {
+  margin-left: auto;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+/* Its own switch is on the way: the dot breathes. */
+[data-room="haven"] .hv-lt[data-sending] > i {
+  animation: hv-send 0.9s ease-in-out infinite alternate;
+}
+@keyframes hv-send {
+  to {
+    opacity: 0.3;
+  }
+}
 /* Movie night on its own line, the one-tap scenes side by side under it. */
 [data-room="haven"] .hv-lights .hv-lt-row {
   display: grid;
@@ -561,9 +640,31 @@
   [data-room="haven"] .hv-popAt > * {
     max-height: none;
   }
-  [data-room="haven"] .hv-lights .hv-lt:not(.is-tile),
   [data-room="haven"] .hv-gauge.is-view {
     height: 60px;
+  }
+  [data-room="haven"] .hv-lights .hv-lt:not(.is-tile) {
+    height: 48px;
+  }
+  /* The shade is behind the title only: the house below it is the page's picture. */
+  [data-room="haven"] .hv-head::before {
+    height: 230px;
+  }
+  /* Movie night and the one-tap scenes share a line. */
+  [data-room="haven"] .hv-lights:not([data-edit]) .is-scenes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 6px;
+  }
+  [data-room="haven"] .hv-lights:not([data-edit]) .is-scenes .hv-lt-row {
+    display: contents;
+  }
+  [data-room="haven"] .hv-lights .is-scenes .hv-lt-scene {
+    padding: 0 6px;
+    line-height: 1.2;
+  }
+  [data-room="haven"] .hv-lights .is-scenes .hv-lt-remote {
+    grid-column: 1 / -1;
   }
   [data-room="haven"] .hv-lists-h > i {
     margin-bottom: 4px;
@@ -623,7 +724,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-room="haven"] .hv-pic {
+  [data-room="haven"] :is(.hv-pic, .hv-lt, .hv-lt-fill, .hv-mRing .is-level) {
     transition: none;
+  }
+  [data-room="haven"] :is(.hv-mRing, .hv-lt[data-sending] > i) {
+    animation: none !important;
   }
 }

@@ -108,6 +108,10 @@ export interface CardSays {
   value: string;
   line: string;
   needs: boolean;
+  /** What its ring shows, 0 to 100: the vacuum's charge, the fountain's water, the litter left. */
+  level: number | null;
+  /** It is at work now: its ring turns. */
+  busy: boolean;
 }
 
 const sentence = (s: string) => cap(s.trim());
@@ -124,14 +128,14 @@ export function cardOf(id: GaugeId, devices: DeviceReading[] | null): CardSays |
     const v = find("vacuum");
     if (!v) return null;
     const alert = v.alerts[0];
-    return { value: sentence(v.state || "Ready"), line: alert ? sentence(alert) : typeof v.battery === "number" ? `Battery ${v.battery}%` : "", needs: !!alert };
+    return { value: sentence(v.state || "Ready"), line: alert ? sentence(alert) : typeof v.battery === "number" ? `Battery ${v.battery}%` : "", needs: !!alert, level: v.battery ?? null, busy: /clean|return/i.test(v.state) };
   }
   if (id === "whisker") {
     const b = find("litter");
     if (!b) return null;
     const full = (b.drawer ?? 0) >= 85;
     const alert = b.alerts[0];
-    return { value: full ? "Drawer full" : sentence(b.state || "Ready"), line: alert ? sentence(alert) : list([typeof b.drawer === "number" && `Drawer ${b.drawer}%`, typeof b.litter === "number" && `litter ${b.litter}%`]), needs: full || !!alert };
+    return { value: full ? "Drawer full" : sentence(b.state || "Ready"), line: alert ? sentence(alert) : list([typeof b.drawer === "number" && `Drawer ${b.drawer}%`, typeof b.litter === "number" && `litter ${b.litter}%`]), needs: full || !!alert, level: b.litter ?? null, busy: /cycl/i.test(b.state) };
   }
   if (id === "petlibro") {
     const dry = find("dry-feeder"), wet = find("wet-feeder"), water = find("fountain");
@@ -146,6 +150,8 @@ export function cardOf(id: GaugeId, devices: DeviceReading[] | null): CardSays |
       value: low ? "Food low" : now ? "Eating now" : next ? clockWord(next) : "Fed",
       line: alert ? list([sentence(alert), level]) : list([!low && !now && !!next && "Next meal", level]),
       needs: !!low || thirsty || !!alert,
+      level: water?.water ?? null,
+      busy: !!now,
     };
   }
   return null;

@@ -329,5 +329,12 @@ and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in an
 Safari protects against fingerprinting by adding coloured noise to what a page reads back from a canvas, and a WebGL
 texture made from a canvas counts: the Haven's wood floor was sprinkled with green, pink and blue on an iPhone and clean
 in Chrome (2026-12-23). A finely grained texture there comes from a picture file (`finishReady` and `SHEETS` in
-`rooms/haven/web/finish.ts`, drawn by `scripts/haven-surfaces.mjs`); an `<img>` is never touched. Smooth fills and glows
-hardly show it.
+`rooms/haven/web/finish.ts`, drawn by `scripts/haven-surfaces.mjs`); an `<img>` is never touched. Smooth see-through
+glows show it worst: a light's pool on the floor, made from a gradient, kept the dots after the wood itself was clean. Make
+those from numbers (`softSheet`, `softDisc` in the same file), never from a canvas. To look for one, upload the page's
+canvases with random colours one size at a time (wrap `texSubImage2D`) and see which matches the dots.
+
+### A pinch on a 3D scene
+
+`touch-action: none` on the canvas is not enough: a finger on a label or button over it zooms the whole page, and the canvas
+then refuses the pinch back out. Use `holdPageZoom` (`rooms/haven/web/pageZoom.ts`) on the scene's whole box.

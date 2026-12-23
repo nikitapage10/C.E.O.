@@ -9,8 +9,9 @@ import { KEEP_SHAPE, KIND_STYLE, LIGHT, RISE } from "./style.ts";
 import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
 import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
-import { contactShadows, floorLook, mergeStill, roomLight, shinyOnly, surfaces } from "./finish.ts";
+import { contactShadows, floorLook, mergeStill, roomLight, shinyOnly, softDisc, surfaces } from "./finish.ts";
 export { finishReady } from "./finish.ts";
+import { holdPageZoom } from "./pageZoom.ts";
 import { disposeMats, GYM_MODELS, GymGeo, gymMats, gymModel } from "./gymKit.ts";
 import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";
@@ -1295,16 +1296,7 @@ export class House {
 
   private lightPools() {
     // A soft lamp pool on each room's floor, faded in when the room is lit: the light reads from straight above too.
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const x = c.getContext("2d")!;
-    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.4, "rgba(255,255,255,.4)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 128, 128);
-    const tex = (this.softTex = new THREE.CanvasTexture(c));
+    const tex = (this.softTex = softDisc(128, [[0, 1], [0.4, 0.4], [1, 0]]));
     this.disposers.push(() => tex.dispose());
     for (const r of this.plan.rooms) {
       const [cx, cy] = centreOf(r);
@@ -1759,7 +1751,7 @@ export class House {
   /* ── pointer: drag to orbit, wheel or pinch to zoom, tap a room ── */
   private bind() {
     const cv = this.renderer.domElement;
-    cv.style.touchAction = "none";
+    this.disposers.push(holdPageZoom(this.host.closest<HTMLElement>(".hv-houseWrap") ?? this.host, cv));
     const ptrs = new Map<number, [number, number]>();
     let down: { moved: number } | null = null, pinch: { d: number; r: number } | null = null;
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();

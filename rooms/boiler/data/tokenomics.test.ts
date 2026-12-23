@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildReport } from "../../../api/_usage/aggregate.ts";
-import { capTone, dayBars, monthVerdict, perCall, readUsage, shortDay, tokens, usd } from "./tokenomics.ts";
+import { capTone, dayBars, monthBefore, monthVerdict, paceOf, paceWords, perCall, readUsage, shortDay, tokens, usd } from "./tokenomics.ts";
 
 /** The Tokenomics tab's browser side (#1142). Every figure is made up. */
 
@@ -31,5 +31,30 @@ describe("the Tokenomics tab's data (#1142)", () => {
     expect(monthVerdict(r)).toEqual({ word: "near a cap", tone: "warn" });
     expect(dayBars(r).at(-1)!.total).toBe(9);
     expect(perCall(r.totals)).toEqual({ usd: 9, tokensIn: 100, tokensOut: 10 });
+  });
+});
+
+describe("whether a plan lasts", () => {
+  const DAY = 86_400_000;
+  const start = Date.UTC(2027, 0, 4);
+  const reset = start + 7 * DAY;
+
+  it("carries the pace so far on to the reset", () => {
+    const fast = paceOf(50, start, reset, start + 2 * DAY, start + 2 * DAY);
+    expect(fast.out).toBe(start + 4 * DAY);
+    expect(Math.round(fast.even)).toBe(71);
+    expect(paceWords(fast, 50, reset, start + 2 * DAY)).toMatch(/^On pace to run out .*, 3 days early\.$/);
+    expect(paceOf(80, start, reset, start + 3 * DAY, start + 3 * DAY)).toMatchObject({ out: null, early: false });
+    expect(paceWords(fast, 50, reset, start + 5 * DAY)).toContain("used up by now");
+  });
+
+  it("says nothing from the first hours, or from nothing used", () => {
+    expect(paceOf(98, start, reset, start + 3_600_000, start + 3_600_000).early).toBe(true);
+    expect(paceOf(100, start, reset, start + 3 * DAY, start + 3 * DAY).early).toBe(true);
+  });
+
+  it("finds where a monthly plan began, short months included", () => {
+    expect(new Date(monthBefore(Date.UTC(2027, 0, 8))).toISOString().slice(0, 10)).toBe("2026-12-08");
+    expect(new Date(monthBefore(Date.UTC(2027, 2, 31))).toISOString().slice(0, 10)).toBe("2027-02-28");
   });
 });

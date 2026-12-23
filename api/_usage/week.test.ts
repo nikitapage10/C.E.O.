@@ -56,7 +56,7 @@ describe("the reading from his PC", () => {
     for (const bad of [null, {}, { claude_week: "40" }, status(140), status(40, NOW + 3_600_000), status(40, NOW - 3 * WEEK_MS), status(40, NOW, NOW - 1)]) expect(readPcWeek(bad, NOW)).toBeNull();
   });
 
-  it("wins when it is newer, stands as read, and writes down only what moved", async () => {
+  it("wins when it is newer, stands as read, and writes each one down once", async () => {
     const blob = memoryBlob();
     const put = (path: string, v: unknown) => blob.put(path, JSON.stringify(v), { contentType: "application/json", addRandomSuffix: false, allowOverwrite: true });
     const kept = async () => JSON.parse(await new Response((await blob.get(WEEK_PATH))!.stream).text());
@@ -69,6 +69,7 @@ describe("the reading from his PC", () => {
     await put(PC_STATUS_PATH, status(42, NOW));
     expect(await readWeek(blob, claude(200), NOW)).toMatchObject({ used: 42, at: NOW });
     expect(await kept()).toMatchObject({ used: 40 });
+    expect(claudeWeek(week, claude(200), NOW)!.readings.map((r) => r.used)).toEqual([10, 40]);
     await saveWeek(blob, { used: 55, resetsAt: RESET }, claude(200), NOW + 1);
     expect(claudeWeek(await readWeek(blob, claude(200), NOW + 2), claude(200), NOW + 2)).toMatchObject({ from: "you", left: 45 });
   });

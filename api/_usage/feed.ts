@@ -17,7 +17,7 @@ import { readLine, saveLine } from "../_foundry/line.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
 import { runUsagePull } from "./admin.js";
 import { readEleven, runElevenPull } from "./eleven.js";
-import { readStudioRows, readThreads, saveOutside } from "./outside.js";
+import { readOutside, readStudioRows, readThreads, saveOutside } from "./outside.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -65,6 +65,8 @@ export async function usageFeed(request: Request, deps: FeedDeps): Promise<Respo
   if (threads === null) return json({ error: "threads" }, 400);
   try {
     const kept = studio || threads ? await saveOutside(deps.blob, { ...(studio && { studio }), ...(threads && { threads }) }, deps.now) : {};
+    // The daily send also writes down the PC's reading of Claude's week, so no day is missed when nobody opens the tab.
+    if (threads) await readOutside(deps.blob, deps.now).catch(() => null);
     return json({ ok: true, ...kept, ...(line && { line: await saveLine(deps.blob, line, deps.now) }) });
   } catch {
     return json({ error: "not-kept" }, 502);

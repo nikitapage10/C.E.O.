@@ -144,6 +144,12 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           remove: async (which) => (await (await import("../../_haven/wishlist.js")).removeWish(closet, which))?.text ?? null,
         }
       : null,
+    closet: closet
+      ? {
+          outfit: async (day, occasion) => (await import("../../_haven/closetTalk.js")).outfitWords(env, day === "tomorrow", occasion, Date.now()),
+          log: async (action, pieces) => (await import("../../_haven/closetTalk.js")).logPieces(closet, action, pieces, Date.now()),
+        }
+      : null,
     // The package room (#1353): the shelf is sealed, so it needs its key as well as the store.
     packages:
       blob && env.GMAIL_TOKEN_KEY

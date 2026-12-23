@@ -10,14 +10,14 @@
  *
  *   GET  /api/haven-closet?view=closet          passkey session: { items, ready, budget }
  *   GET  /api/haven-closet?img=<id>[&v=photo]   passkey session: the flat-lay (or the photo), 720 px JPEG
- *   GET  /api/haven-closet?view=weather[&place=<town>&from=<day>&to=<day>]   passkey session: today near home, or a
+ *   GET  /api/haven-closet?view=weather[&day=tomorrow][&place=<town>&from=<day>&to=<day>]   passkey session: today near home, or a
  *                                               trip's range at a town (Open-Meteo, keyless; within 16 days)
  *   POST /api/haven-closet { action: "upload", image, id? }     one photo in (base64 JPEG or PNG) → { item }; the
  *                                               tags and the flat-lay are made after the answer
  *   POST /api/haven-closet { action: "edit", id, patch }        his own tags → { item }
  *   POST /api/haven-closet { action: "clean", id }              make the flat-lay again → { item }
  *   POST /api/haven-closet { action: "wore", id, day, undo? }   log (or take back) a day worn → { item }
- *   POST /api/haven-closet { action: "look", items } or { action: "unlook", id }   save or drop an outfit → { looks }
+ *   POST /api/haven-closet { action: "look", items, day? } or { action: "unlook", id }   save or drop an outfit → { looks }
  *   POST /api/haven-closet { action: "remove", id }             a piece out, its pictures too
  *
  * The tags come from OpenAI's gpt-4.1-mini looking at the photo (about $0.001 a piece); the flat-lay from the images
@@ -34,13 +34,14 @@ import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { meteredFetch } from "../_usage/meter.js";
 import { waitUntil } from "../_waitUntil.js";
-import { homeWeather } from "../_skippy/weather.js";
+import { HOME_TZ } from "../_skippy/clock.js";
+import { homeWeather, type Weather } from "../_skippy/weather.js";
 import { readKroger } from "./kroger/store.js";
 import { readJson } from "./json.js";
 import { ImageLedger } from "./photoGen.js";
 import { deflateSync } from "node:zlib";
 import { decodeImage, kindOf, smallJpeg, SMALL_WIDTH, type Rgba } from "./photoImage.js";
-import { CATEGORIES, ITEM_ID, colorsOf, isCategory, plainText, readCloset, readPatch, seasonsOf, SEASONS, WORN_KEEP, type Closet, type ClosetItem } from "./closetShape.js";
+import { CATEGORIES, ITEM_ID, colorsOf, isCategory, plainText, readCloset, readPatch, seasonsOf, SEASONS, WORN_KEEP, type Closet, type ClosetItem, type DayWeather } from "./closetShape.js";
 
 export * from "./closetShape.js";
 import { addLook, dropLook, lookOf, savedLooks } from "./looks.js";
@@ -471,15 +472,7 @@ export async function closetGet(request: Request, deps: ClosetDeps): Promise<Res
     if (!place) {
       const w = await deps.homeWeather().catch(() => null);
       if (!w) return reply({ weather: null });
-      const day = w.periods.filter((p) => p.daytime)[0] ?? w.periods[0];
-      const night = w.periods.find((p) => !p.daytime);
-      const temps = [w.now?.temp, day?.temp].filter((n): n is number => typeof n === "number");
-      const high = temps.length ? Math.max(...temps) : null;
-      const low = typeof night?.temp === "number" ? night.temp : high !== null ? high - 18 : null;
-      const sky = w.now?.sky || day?.sky || "";
-      if (high === null || low === null) return reply({ weather: null });
-      const rain = Math.max(day?.rain ?? 0, night?.rain ?? 0);
-      return reply({ weather: { place: w.place, high, low, rain, sky, snow: /snow/i.test(`${sky} ${day?.sky ?? ""} ${day?.detail ?? ""}`) } });
+      return reply({ weather: dayWeather(w, q.get("day") === "tomorrow", deps.desk.now) });
     }
     const from = q.get("from") ?? "";
     const to = q.get("to") ?? "";
@@ -499,6 +492,27 @@ async function readBody(request: Request): Promise<Record<string, unknown> | "to
   } catch {
     return "bad-request";
   }
+}
+
+/** The home's forecast as the outfits read it: the rest of today, or tomorrow. Null when it doesn't say. */
+export function dayWeather(w: Weather, tomorrow: boolean, now: number): (DayWeather & { place: string; sky: string }) | null {
+  let periods = w.periods;
+  if (tomorrow) {
+    // The next day starts after tonight; before dawn the first daytime ahead is still today's.
+    const hour = Number(new Date(now).toLocaleString("en-US", { timeZone: HOME_TZ, hour: "numeric", hourCycle: "h23" }));
+    const skip = !periods[0]?.daytime && hour < 6 ? 1 : 0;
+    const night = periods.findIndex((p, i) => i >= skip && !p.daytime);
+    periods = night < 0 ? [] : periods.slice(night + 1);
+  }
+  const at = periods.findIndex((p) => p.daytime);
+  const day = periods[at] ?? periods[0];
+  const night = periods.slice(tomorrow ? at + 1 : 0).find((p) => !p.daytime);
+  const now_ = tomorrow ? null : w.now;
+  const temps = [now_?.temp, day?.temp].filter((n): n is number => typeof n === "number");
+  if (!temps.length) return null;
+  const high = Math.max(...temps);
+  const sky = now_?.sky || day?.sky || "";
+  return { place: w.place, high, low: night?.temp ?? high - 18, rain: Math.max(day?.rain ?? 0, night?.rain ?? 0), sky, snow: /snow/i.test(`${sky} ${day?.sky ?? ""} ${day?.detail ?? ""}`) };
 }
 
 /** POST /api/haven-closet. */
@@ -549,8 +563,9 @@ export async function closetPost(request: Request, deps: ClosetDeps): Promise<Re
   // Saved outfits (./looks.ts).
   if (body.action === "look") {
     const items = lookOf(body.items);
-    if (!items) return reply({ error: "bad-request" }, 400);
-    const looks = await addLook(store.blob, items, now).catch(() => null);
+    const day = body.day;
+    if (!items || (day !== undefined && !(typeof day === "string" && DAY.test(day)))) return reply({ error: "bad-request" }, 400);
+    const looks = await addLook(store.blob, items, now, day).catch(() => null);
     return looks ? reply({ looks }) : reply({ error: "store" }, 503);
   }
   if (body.action === "unlook") {

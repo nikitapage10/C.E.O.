@@ -46,6 +46,25 @@ export const TOOLS: readonly RoomTool[] = [
     input: { type: "object", properties: { action: { type: "string", enum: ["add", "remove"] }, item: { type: "string", maxLength: 600 } }, required: ["action", "item"], additionalProperties: false },
     effect: "write",
   },
+  // What to wear, and what was worn or is in the wash (2026-12-23).
+  {
+    name: "closet_outfit",
+    room: "haven",
+    title: "Pick an outfit",
+    description:
+      "An outfit from Nikita's own closet for the weather at home, today or tomorrow, with a second choice. One he already laid out for the day comes first. Any \"what should I wear\", \"pick me an outfit for tomorrow\", \"do I need a coat\": call this. occasion: lounge, casual (the default), smart, or dressy.",
+    input: { type: "object", properties: { day: { type: "string", enum: ["today", "tomorrow"] }, occasion: { type: "string", enum: ["lounge", "casual", "smart", "dressy"] } }, required: ["day"], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "closet_log",
+    room: "haven",
+    title: "Log clothes worn or washed",
+    description:
+      "Keep the closet up to date when Nikita says he did it. action wore: he wore these pieces today. washing: they're in the laundry, so they stay off outfits. clean: they're back; pieces \"everything\" when the laundry is done. pieces: the clothes in his words, several separated by semicolons.",
+    input: { type: "object", properties: { action: { type: "string", enum: ["wore", "washing", "clean"] }, pieces: { type: "string", maxLength: 400 } }, required: ["action", "pieces"], additionalProperties: false },
+    effect: "write",
+  },
   // The plant cabinet and the office pair (#1352): their water routine, by the calendar.
   {
     name: "plants_read",

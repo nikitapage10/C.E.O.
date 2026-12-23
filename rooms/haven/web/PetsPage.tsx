@@ -48,6 +48,9 @@ function Level({ k, v, warn }: { k: string; v: number | null | undefined; warn: 
   );
 }
 
+/** What each number is about, under it. */
+const WORD: Record<Booth, string> = { dry: "Dry", wet: "Wet", fountain: "Water", litter: "Litter" };
+
 export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReading[] | null; petlibro: string; whisker: string }) {
   const act = useHome((s) => s.act);
   const busy = useHome((s) => s.busy);
@@ -222,6 +225,7 @@ export function PetsPage({ devices, petlibro, whisker }: { devices: DeviceReadin
             {BOOTHS.map((b) => (
               <button key={b.id} type="button" aria-pressed={b.id === at} aria-label={`${b.name}${posters[b.id].warn ? ", needs a look" : ""}`} data-warn={posters[b.id].warn || undefined} onClick={() => setPick(b.id)}>
                 <span>{posters[b.id].big || "–"}</span>
+                <small>{WORD[b.id]}</small>
               </button>
             ))}
           </nav>

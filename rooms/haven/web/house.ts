@@ -10,6 +10,7 @@ import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
 import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
 import { contactShadows, floorLook, mergeStill, roomLight, shinyOnly, surfaces } from "./finish.ts";
+export { finishReady } from "./finish.ts";
 import { disposeMats, GYM_MODELS, GymGeo, gymMats, gymModel } from "./gymKit.ts";
 import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";

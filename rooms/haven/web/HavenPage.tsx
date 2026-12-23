@@ -402,7 +402,8 @@ export function Haven() {
         setGl("none");
       }
     };
-    void import("./house.ts").then(({ House, canDraw3D }) => {
+    void import("./house.ts").then(async ({ House, canDraw3D, finishReady }) => {
+      await finishReady();
       if (gone || !houseHost.current || !labelHost.current) return;
       if (!canDraw3D()) return setGl("none");
       build(House);

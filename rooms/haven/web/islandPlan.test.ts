@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HavenPlan, PlanItem, Seg } from "./data.ts";
-import { clearOfRig, rigSpot } from "./islandPlan.ts";
+import { clearOfRig, fourStools, rigSpot } from "./islandPlan.ts";
 
 // A made-up kitchen: cabinets along the top wall, the island below them, a plain wall below that.
 const island: PlanItem = { k: "island", x: 200, y: 200, w: 200, h: 70 } as PlanItem;
@@ -44,5 +44,20 @@ describe("the canvases on that wall", () => {
     const mine = plan([island, range, art(270)]);
     clearOfRig(mine, () => [top, wall]);
     expect(mine.items[2]!.x).toBe(270);
+  });
+});
+
+describe("the island's bar stools", () => {
+  const stool = (x: number, y = 290): PlanItem => ({ k: "stool", x, y, w: 20, h: 20, round: true }) as PlanItem;
+  const at = (p: HavenPlan) => p.items.filter((i) => i.k === "stool").map((i) => [i.x, i.y]);
+
+  it("are four, evenly along the side they already stand on, however many the plan has", () => {
+    const four = [[215, 290], [265, 290], [315, 290], [365, 290]];
+    expect(at(fourStools(plan([island, stool(220), stool(290), stool(360)])))).toEqual(four);
+    expect(at(fourStools(plan([island, ...four.map(([x]) => stool(x!)), stool(300)])))).toEqual(four);
+  });
+
+  it("are not made up for an island without any", () => {
+    expect(at(fourStools(plan([island, stool(290, 900)])))).toEqual([[290, 900]]);
   });
 });

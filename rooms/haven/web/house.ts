@@ -26,7 +26,7 @@ import { deviceModel, disposeHomeMats, DOCKED_AT, HOME_MODELS, homeMats, homeMod
 import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel, type SeatMats } from "./seatKit.ts";
 import type { HouseCat } from "./myshkaHouse.ts";
 import { islandRig, type IslandRig } from "./islandKit.ts";
-import { clearOfRig, rigSpot } from "./islandPlan.ts";
+import { clearOfRig, fourStools, rigSpot } from "./islandPlan.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { isLite } from "@ceo/engine/web/lite.ts";
@@ -471,7 +471,7 @@ export class House {
     // The Gym drawn filled out (#718): whatever of the kit the plan doesn't place, placed in its free floor.
     // Drawn beyond the home (#729), at the top of the default view, not in front of it.
     // The main rooms dressed from their own walls (#747, furnish.ts), before the Gym is moved out back.
-    this.plan = withPackageRoom(withGym(gymBeyond(clearOfRig(furnish(plan), wallsOf))));
+    this.plan = withPackageRoom(withGym(gymBeyond(clearOfRig(fourStools(furnish(plan)), wallsOf))));
     const main = plan.rooms.find((r) => !r.detached), drawn = main && this.plan.rooms.find((r) => r.id === main.id);
     if (main && drawn) this.shift = [main.parts[0]![0] - drawn.parts[0]![0], main.parts[0]![1] - drawn.parts[0]![1]];
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -1018,21 +1018,13 @@ export class House {
     return { rot, along, into };
   }
 
-  /** The projector, the mirror and the Kinect over the kitchen island, and the picture on it (#1367, islandKit.ts). */
+  /** The projector, the mirror and the Kinect over the kitchen island, whose top stays bare (#1367, islandKit.ts). */
   private table: IslandRig | null = null;
   private overIsland(G: GymGeo, M: HomeMats) {
     const spot = rigSpot(this.plan, this.walls);
     if (!spot) return;
-    const rig = (this.table = islandRig(this.renderer, G, M, spot, (x, y) => [this.wx(x), this.wz(y)], U, KIND_STYLE.island.height / U, this.rich));
-    this.disposers.push(() => rig.dispose());
+    const rig = (this.table = islandRig(G, M, spot, (x, y) => [this.wx(x), this.wz(y)], U, KIND_STYLE.island.height / U));
     this.still.add(rig.group);
-  }
-
-  /** Whether the picture lies on the island: the Island page's own switch. */
-  setTable(on: boolean) {
-    this.table?.show(on);
-    this.host.dataset.island = this.table ? (on ? "on" : "off") : "none";
-    this.dirty = true;
   }
 
   private mats: HomeMats | null = null;
@@ -2048,7 +2040,6 @@ export class House {
     if (this.opts.reduce && !this.dirty && !moving) return;
     const t = this.opts.reduce ? 2.5 : (now - this.t0) / 1000;
     this.updateLights(t, dt, now);
-    this.table?.step(t, Math.max(0, this.dayNow));
     // On a phone the nanites drift at half the frames: they move too slowly for it to show.
     if (this.desk || this.dirty || (this.odd = !this.odd)) this.step(t);
     if (!this.opts.reduce) this.poseCat(t, dt);

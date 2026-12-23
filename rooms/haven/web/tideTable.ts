@@ -90,11 +90,11 @@ export function chart(renderer: THREE.WebGLRenderer, aspect: number, tall: numbe
 /** Pieces the picture can answer to at once: his spec asks for two to five. */
 export const PIECES = 5;
 
-const TABLE = `varying vec2 vUv; uniform sampler2D map, waves; uniform vec2 cell; uniform float aspect, t, fog, dim, wet; uniform vec3 pieces[${PIECES}];
+const TABLE = `varying vec2 vUv; uniform sampler2D map, waves; uniform vec2 cell; uniform float aspect, t, fog, dim; uniform vec3 pieces[${PIECES}];
 ${NOISE}
 void main(){
   vec4 c = texture2D(waves, vUv);
-  vec2 g = wet * vec2(texture2D(waves, vUv + vec2(cell.x, 0.)).r - texture2D(waves, vUv - vec2(cell.x, 0.)).r, texture2D(waves, vUv + vec2(0., cell.y)).r - texture2D(waves, vUv - vec2(0., cell.y)).r);
+  vec2 g = vec2(texture2D(waves, vUv + vec2(cell.x, 0.)).r - texture2D(waves, vUv - vec2(cell.x, 0.)).r, texture2D(waves, vUv + vec2(0., cell.y)).r - texture2D(waves, vUv - vec2(0., cell.y)).r);
   vec2 p = vec2(vUv.x * aspect, vUv.y);
   // A slow swell of its own, so still water is never dead.
   vec2 swell = vec2(vn(p * 7. + t * .16) - .5, vn(p * 7. - t * .13 + 9.) - .5);
@@ -106,7 +106,7 @@ void main(){
   float v = m.r + m.g * (.42 + .95 * run) + glint * .16;
   // The waves catch the light on the side that faces it, on water and, fainter, over the land.
   float face = dot(g, vec2(-.62, .78));
-  v += (max(0., face) * 1.5 + abs(c.r) * .16) * (.35 + .65 * sea) * wet;
+  v += (max(0., face) * 1.5 + abs(c.r) * .16) * (.35 + .65 * sea);
   v *= 1. - .35 * clamp(-face * 2., 0., 1.);
   // Every piece stands in a ring of its own light.
   float near = 0.;
@@ -137,18 +137,8 @@ export interface TableUniforms {
   pieces: { value: THREE.Vector3[] };
 }
 
-let still: THREE.DataTexture | null = null;
-/** Water nobody touches. */
-function calm(): THREE.DataTexture {
-  if (!still) {
-    still = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-    still.needsUpdate = true;
-  }
-  return still;
-}
-
 /** The lit surface: the chart with the water, the pieces' light and the fog over it. `pieces` are (u, v, ring). */
-export function tableMaterial(map: THREE.Texture, aspect: number, waves: Waves | null): THREE.ShaderMaterial & { uniforms: TableUniforms } {
+export function tableMaterial(map: THREE.Texture, aspect: number, waves: Waves): THREE.ShaderMaterial & { uniforms: TableUniforms } {
   return new THREE.ShaderMaterial({
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: TABLE,
@@ -156,9 +146,8 @@ export function tableMaterial(map: THREE.Texture, aspect: number, waves: Waves |
     depthWrite: false,
     uniforms: {
       map: { value: map },
-      waves: { value: waves?.texture ?? calm() },
-      wet: { value: waves ? 1 : 0 },
-      cell: { value: new THREE.Vector2(waves ? 1 / waves.w : 1, waves ? 1 / waves.h : 1) },
+      waves: { value: waves.texture },
+      cell: { value: new THREE.Vector2(1 / waves.w, 1 / waves.h) },
       aspect: { value: aspect },
       t: { value: 0 },
       fog: { value: 0 },

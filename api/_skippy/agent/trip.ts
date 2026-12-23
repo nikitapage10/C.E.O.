@@ -217,6 +217,8 @@ export interface TripDeps {
   move: (title: string, was: string, start: string, travel: number) => Promise<boolean>;
   /** One line to his phone. */
   ping: (body: string) => Promise<void>;
+  /** Adds the entry with its drive blocked; the words are the calendar's own answer. */
+  add?: (ev: { title: string; start: string; minutes?: number; where?: string; who?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>;
 }
 
 const clock = (local: string) => {
@@ -225,7 +227,11 @@ const clock = (local: string) => {
 };
 
 /** A watch begun (the trip_watch tool): timed once now, so what he hears is already the real number. */
-export async function startWatch(deps: TripDeps, ask: { title: string; start: string; from: string; to: string; flight?: string; travel?: number }): Promise<{ ok: boolean; text: string }> {
+export async function startWatch(
+  deps: TripDeps,
+  ask: { title: string; start: string; from: string; to: string; flight?: string; travel?: number },
+  known?: { flight: Flight | null; drive: Drive | null },
+): Promise<{ ok: boolean; text: string }> {
   if (!placeOk(ask.from) || !placeOk(ask.to)) return { ok: false, text: "Not watched: name each end as a town, airport or landmark, never a street address." };
   const z = await deps.zone();
   if (!z) return { ok: false, text: "Not watched: his calendar can't be read just now." };
@@ -233,9 +239,9 @@ export async function startWatch(deps: TripDeps, ask: { title: string; start: st
   if (Number.isNaN(startAt) || startAt <= deps.now) return { ok: false, text: "Not watched: the start must be a local time still ahead, like 2026-12-31T13:00." };
   const ident = ask.flight ? flightIdent(ask.flight) : "";
   if (ask.flight && !FLIGHT.test(ident)) return { ok: false, text: "Not watched: the flight should be its number, like UA1234. Ask him for it." };
-  const flight = ident ? await deps.flight(ident, startAt) : null;
+  const flight = known ? known.flight : ident ? await deps.flight(ident, startAt) : null;
   const guess = Math.max(ROOM_MIN, Math.round(ask.travel ?? 60));
-  const drive = await deps.drive(ask.from, ask.to, startAt - guess * 60_000);
+  const drive = known ? known.drive : await deps.drive(ask.from, ask.to, startAt - guess * 60_000);
   const travel = drive ? drive.minutes + ROOM_MIN : guess;
   const watch: Watch = {
     id: `t${deps.now.toString(36)}`,
@@ -254,7 +260,7 @@ export async function startWatch(deps: TripDeps, ask: { title: string; start: st
     const list = (Array.isArray(cur) ? cur.filter(isWatch) : []).filter((w) => w.title.toLowerCase() !== watch.title.toLowerCase() && w.startAt > deps.now);
     return { next: [...list, watch].slice(-WATCH_MAX), result: undefined };
   });
-  const moved = travel !== guess || !ask.travel ? await deps.move(watch.title, ask.start, ask.start, travel) : true;
+  const moved = known ? true : travel !== guess || !ask.travel ? await deps.move(watch.title, ask.start, ask.start, travel) : true;
   const leave = z.local(startAt - travel * 60_000);
   const said = [
     `Watching "${watch.title}".`,
@@ -317,4 +323,31 @@ export async function tickWatches(deps: TripDeps): Promise<{ looked: number; mov
     return { next: list, result: list.length };
   });
   return { looked: due.length, moved, open };
+}
+
+/**
+ * The whole trip in one step (the trip_add tool): the flight checked, the drive looked up for the hour he leaves, the
+ * entry added with the drive blocked, and the watch set. One call, so a spoken ask is one answer, not five rounds.
+ */
+export async function addTrip(deps: TripDeps, ask: { title: string; start: string; minutes?: number; from: string; to: string; flight?: string; who?: string }): Promise<{ ok: boolean; text: string }> {
+  if (!deps.add) return { ok: false, text: "Nothing was added: his calendar isn't set up on this copy." };
+  if (!placeOk(ask.from) || !placeOk(ask.to)) return { ok: false, text: "Nothing was added: name each end as a town, airport or landmark, never a street address (for his own places, the town)." };
+  const z = await deps.zone();
+  if (!z) return { ok: false, text: "Nothing was added: his calendar can't be read just now. He connects it on the plain page /connect." };
+  const asked = z.abs(ask.start);
+  if (Number.isNaN(asked) || asked <= deps.now) return { ok: false, text: "Nothing was added: start must be a local time still ahead, like 2026-12-31T13:00. calendar_read says what day it is." };
+  const ident = ask.flight ? flightIdent(ask.flight) : "";
+  if (ask.flight && !FLIGHT.test(ident)) return { ok: false, text: "Nothing was added: the flight should be its number, like UA1234. Ask him for it." };
+  // Both at once: the wait is the longer of the two, not their sum.
+  const [flight, drive] = await Promise.all([ident ? deps.flight(ident, asked) : Promise.resolve(null), deps.drive(ask.from, ask.to, asked - 60 * 60_000)]);
+  if (flight?.state === "cancelled") return { ok: false, text: `Nothing was added: flight ${ident} shows as CANCELLED. Tell him that first.` };
+  // The live arrival sets the time when it is the same trip (within three hours of what he said).
+  const startAt = flight && Math.abs(flight.arrives - asked) <= 3 * 3_600_000 ? flight.arrives : asked;
+  const start = z.local(startAt);
+  const travel = drive ? drive.minutes + ROOM_MIN : 0;
+  const added = await deps.add({ title: ask.title, start, ...(ask.minutes && { minutes: ask.minutes }), where: ask.to, ...(ask.who && { who: ask.who }), ...(travel && { travel }) });
+  if (!added.ok) return added;
+  const watched = await startWatch(deps, { title: ask.title, start, from: ask.from, to: ask.to, ...(ident && { flight: ident }), travel: travel || 60 }, { flight, drive });
+  const moved = flight && Math.abs(startAt - asked) >= MOVE_MIN * 60_000 ? ` The flight's live arrival is ${clock(start)}, not ${clock(ask.start)} as he said: tell him.` : "";
+  return { ok: true, text: `${added.text}${moved} ${watched.text}` };
 }

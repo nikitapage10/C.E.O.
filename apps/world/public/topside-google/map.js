@@ -35,8 +35,19 @@ const GROUND = 1590;
   const G = await google.maps.importLibrary("maps3d");
   const view = () => ({ center: shift(TOP, phone() ? 5200 : 3900, 325), range: phone() ? 5200 : 3900, tilt: 63, heading: 325 });
   let map = null;
-  map = new G.Map3DElement({ ...view(), mode: "HYBRID", defaultUIHidden: true, gestureHandling: "GREEDY" });
+  map = new G.Map3DElement({
+    ...view(),
+    ...(calm ? {} : { range: view().range * 1.7, tilt: 48 }),
+    mode: "HYBRID",
+    defaultUIHidden: true,
+    gestureHandling: "GREEDY",
+  });
   $("#map").replaceChildren(map);
+  // Google's city can take several seconds to appear, so the page says so until it settles
+  const drawn = new Promise((r) => {
+    map.addEventListener("gmp-steadychange", (e) => e.isSteady && r());
+    setTimeout(r, 14000);
+  });
   map.addEventListener("gmp-error", () => say("Google could not start its 3D map on this device."));
 
   // Google centres on the whole screen, so the middle is moved to keep the subject clear of the panel
@@ -168,7 +179,7 @@ const GROUND = 1590;
         },
         way = (a, b) => (Math.atan2((b.lng - a.lng) * 85600, (b.lat - a.lat) * 110950) * 180) / Math.PI;
       let bear = way(at(0), at(Math.min(200, tot)));
-      const cam = (d) => ({ center: shift({ ...at(d), altitude: GROUND + 12 }, 520, bear), range: 520, tilt: 66, heading: (bear + 360) % 360 });
+      const cam = (d) => ({ center: shift({ ...at(d), altitude: GROUND + 12 }, 520, bear), range: 520, tilt: 56, heading: (bear + 360) % 360 });
       await go(cam(0), 1700);
       const mine = going,
         secs = Math.min(28, Math.max(10, tot / 120));
@@ -279,6 +290,9 @@ const GROUND = 1590;
   };
   startUI(M);
   window.TOPSIDE = { map, M };
+  $("#wait").textContent = "Google is drawing the city";
+  if (!calm) setTimeout(() => !going && M.all(), 1500);
+  await drawn;
   $("#wait").classList.add("go");
   setTimeout(() => $("#wait").remove(), 700);
 })().catch((e) => {

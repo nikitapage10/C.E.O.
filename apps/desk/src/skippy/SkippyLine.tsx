@@ -10,7 +10,8 @@ import { CREDITS_OUT, TALK_NOTE, clock, creditsLine, talkLevel, useTalk } from "
 
 const DOTS = 28;
 
-function Strand() {
+/** `ink` is a submind's colour while it has the mic (the call's stage); Skippy's gold otherwise. */
+export function Strand({ ink: theirs }: { ink?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const mode = useTalk((s) => s.mode);
   const modeRef = useRef(mode);
@@ -32,7 +33,7 @@ function Strand() {
       ctx.clearRect(0, 0, w, h);
       level += ((still ? 0 : talkLevel()) - level) * 0.25;
       const gold = modeRef.current === "speaking";
-      const ink = gold ? "232, 184, 74" : "143, 232, 255";
+      const ink = gold ? (theirs ?? "#f2cf8a") : "#dfe6f2";
       const amp = (h / 2 - 6) * Math.min(1, 0.08 + level * 1.6);
       const pts: [number, number][] = [];
       for (let i = 0; i < DOTS; i++) {
@@ -42,12 +43,14 @@ function Strand() {
         pts.push([x, y]);
       }
       ctx.lineWidth = 1;
-      ctx.strokeStyle = `rgba(${ink}, 0.35)`;
+      ctx.strokeStyle = ink;
+      ctx.globalAlpha = 0.3;
       ctx.beginPath();
       pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.stroke();
       for (const [x, y] of pts) {
-        ctx.fillStyle = `rgba(${ink}, 0.9)`;
+        ctx.fillStyle = ink;
+        ctx.globalAlpha = 0.9;
         ctx.beginPath();
         ctx.arc(x, y, 1.6, 0, Math.PI * 2);
         ctx.fill();
@@ -57,7 +60,7 @@ function Strand() {
     raf = requestAnimationFrame(draw);
     // Reduced motion draws once, flat; a colour change redraws it.
     return () => cancelAnimationFrame(raf);
-  }, [mode]);
+  }, [mode, theirs]);
   return <canvas ref={canvas} className="skp-line__strand" aria-hidden="true" />;
 }
 

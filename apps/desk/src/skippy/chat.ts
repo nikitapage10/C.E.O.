@@ -42,6 +42,8 @@ export interface Turn {
   pending?: Pending;
   /** The submind (or "skippy") whose answer this is, once it came back in place of the pending bubble. */
   from?: string;
+  /** The submind that said this line on a call, by room; Skippy's own lines carry nothing. */
+  voice?: string;
   /** The answer's card: the numbers side by side, the verdict, what decided it, the sources. */
   card?: AskedCard;
   /** The kept turn a voice call handed to the Kernel (#479), so it is waited on once and its answer can be told to the call. */
@@ -312,7 +314,7 @@ interface SkippyStore {
   /** Sends a message, never refused while another is out (#952): queued and answered in order; resolves with its reply turn, or null when it failed (a note says why). */
   send: (text: string, doFetch?: typeof fetch) => Promise<Turn | null>;
   /** Adds a line said on a voice call (#434), or a note from the Desk about it, to the conversation. */
-  say: (who: Turn["who"], text: string, note?: boolean) => void;
+  say: (who: Turn["who"], text: string, note?: boolean, voice?: string) => void;
   /**
    * Waits on a hand-off a voice call made (#479: Skippy's hand_to_kernel), like a typed one: a pending bubble the round
    * trip's timer settles with the answer. Resolves with the bubble's id, or null when it was already waiting or failed.
@@ -414,9 +416,9 @@ export const useSkippy = create<SkippyStore>((set, get) => {
         void drain();
       });
     },
-    say: (who, text, note = false) => {
+    say: (who, text, note = false, voice) => {
       const words = clip(text, 700);
-      if (words) set((s) => ({ turns: [...s.turns, { id: nextId++, who, text: words, ...(note && { note: true }) }].slice(-KEEP_TURNS) }));
+      if (words) set((s) => ({ turns: [...s.turns, { id: nextId++, who, text: words, ...(note && { note: true }), ...(voice && { voice }) }].slice(-KEEP_TURNS) }));
     },
     wait: async (turn, room, needs, doFetch) => {
       if (!/^[0-9a-f]{16}$/.test(turn) || get().turns.some((t) => t.pending?.turn === turn || t.handed === turn)) return null;

@@ -227,6 +227,15 @@ export async function capture(request: Request, deps: HavenDeps): Promise<Respon
   // Which way it went, never what was said.
   deps.log(`capture: ${sorted.kind}`);
   await convo.add(check.phone.id, text, say, sorted.kind, now).catch(() => undefined);
+  // One conversation across his devices (api/_skippy/thread.ts): what the rules settled here is part of it too, and is
+  // kept with the chats, so "cancel that" on the Desk a minute later knows what was just added. Skippy's own turns
+  // keep themselves (api/skippy.ts skippyTurn).
+  if (sorted.kind !== "skippy" && sorted.kind !== "device") {
+    const { BlobThread } = await import("../_skippy/thread.js");
+    const { BlobChatLog } = await import("../_skippy/chatlog.js");
+    await new BlobThread(deps.blob).add(text, say, "phone", now).catch(() => undefined);
+    await new BlobChatLog(deps.blob).add([{ at: new Date(now).toISOString(), via: "phone", q: text, a: say }], now).catch(() => 0);
+  }
   // A quiet ack makes no ElevenLabs call and carries no audio link; the shortcut shows `say` as a notification.
   if (quiet) return json({ say, quiet: true });
   if (body?.voice !== true || !deps.voice) return json({ say, quiet: false });

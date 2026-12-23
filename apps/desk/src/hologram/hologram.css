@@ -1,289 +1,44 @@
-/* Skippy's hologram call (#481, #490, #538): the chat box dimming and booting him up, the projection rising from its
-   foot to take it over, its beam, scanlines and emitter, his name, his caption and the call's pill beside it, and the
-   channel switch when a submind takes the mic. Loaded with the projection only, after Talk is tapped. --holo is
-   whoever has the mic: Skippy's cyan or the submind's room colour. Only transform and opacity move. */
+/*
+ * Skippy's call (#481, #490, #538), inside the chat box (skippy/chat.css): him under the header, the conversation under
+ * him, the controls along the foot. The region lays nothing out itself (`display: contents`): its two pieces sit in the
+ * chat's own column, so the box keeps its single edge. --holo is whoever has the mic: Skippy's gold or the submind's
+ * room colour. Loaded only once Talk is tapped.
+ */
 .holo {
   --holo: #ffcf7a;
-  --holo-gold: #e8b84a;
-  position: fixed;
-  inset: 0;
-  /* Over the dock (40): he takes the chat box over. Nothing of his catches the pointer but the pill. */
-  z-index: 41;
-  pointer-events: none;
-  font-family: var(--sans, "IBM Plex Sans", system-ui, sans-serif);
-  color: var(--text, #eef1f7);
+  display: contents;
 }
 
-.holo__veil {
-  position: absolute;
-  inset: 0;
-  bottom: auto;
-  height: var(--pt);
-  opacity: 0;
-  transition: opacity 0.6s var(--ease, ease);
-}
-/* Stacked (a phone, a narrow window): the page above the dock darkens so he and his words read. */
-.holo--stack .holo__veil,
-.holo--phone .holo__veil {
-  opacity: 1;
-  background: linear-gradient(180deg, rgba(5, 7, 12, 0.9), rgba(5, 7, 12, 0.82) 60%, rgba(5, 7, 12, 0.55));
-}
-
-/* The chat box he takes over, laid exactly on the dock: everything of his below is clipped to it. */
-.holo__panel {
-  position: absolute;
-  left: var(--pl);
-  top: var(--pt);
-  width: var(--pw);
-  height: var(--ph);
+/* ── Him ── */
+.holo__stage {
+  position: relative;
+  order: 1;
+  flex: none;
+  height: var(--stage-h);
   overflow: hidden;
-  border-radius: 8px;
-  contain: layout paint;
-  transition: opacity 0.45s var(--ease, ease);
+  --stage-h: clamp(170px, 42dvh, 360px);
+  animation: holo-open 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition:
+    height 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.35s;
 }
-/* Hidden, the call carries on and the chat comes back. */
-.holo--hidden .holo__panel {
+@keyframes holo-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+}
+/* Tucked away for this call, or the call is over: the room he took goes back to the conversation. */
+.holo--hidden .holo__stage,
+.holo--leaving .holo__stage {
+  height: 0;
   opacity: 0;
 }
-/* The chat dims, a little of --holo welling up from where he'll stand. */
-.holo__dim {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 90% 55% at 50% 100%, color-mix(in srgb, var(--holo) 16%, transparent), transparent 70%),
-    rgba(3, 5, 10, 0.88);
-  animation: holo-dim 0.4s var(--ease, ease) both;
-}
-@keyframes holo-dim {
-  from {
-    opacity: 0;
-  }
-}
-
-/* The boot: scanlines rolling down the box, bands of glitch tearing across it, and a line saying so. */
-.holo__boot {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  animation: holo-boot-settle 0.5s ease-out 1s both;
-}
-@keyframes holo-boot-settle {
-  to {
-    opacity: 0.32;
-  }
-}
-.holo__lines {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -50%;
-  height: 200%;
-  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--holo) 20%, transparent) 0 1px, transparent 1px 3px);
-  mix-blend-mode: screen;
-  will-change: transform;
-  animation: holo-roll 4s linear infinite;
-}
-@keyframes holo-roll {
-  to {
-    transform: translateY(25%);
-  }
-}
-.holo__boot::before,
-.holo__boot::after {
-  content: "";
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  height: 14%;
-  top: 30%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--holo) 45%, transparent) 20%, rgba(255, 255, 255, 0.5) 50%, color-mix(in srgb, var(--holo) 45%, transparent) 80%, transparent);
-  mix-blend-mode: screen;
-  opacity: 0;
-  animation: holo-glitch 1s steps(1) both;
-}
-.holo__boot::after {
-  top: 62%;
-  height: 6%;
-  animation-delay: 0.12s;
-  animation-duration: 0.9s;
-}
-@keyframes holo-glitch {
-  0% {
-    opacity: 0.9;
-    transform: translate(-6%, 0) scaleY(1);
-  }
-  12% {
-    opacity: 0.2;
-    transform: translate(8%, -180%) scaleY(0.4);
-  }
-  24% {
-    opacity: 0.8;
-    transform: translate(-3%, 120%) scaleY(1.6);
-  }
-  36% {
-    opacity: 0;
-  }
-  48% {
-    opacity: 0.7;
-    transform: translate(5%, -60%) scaleY(0.3);
-  }
-  62% {
-    opacity: 0.35;
-    transform: translate(-8%, 240%) scaleY(1);
-  }
-  76% {
-    opacity: 0.6;
-    transform: translate(2%, -260%) scaleY(0.25);
-  }
-  88%,
-  100% {
-    opacity: 0;
-    transform: none;
-  }
-}
-.holo__booting {
-  position: absolute;
-  left: 50%;
-  top: 22%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  color: var(--holo);
-  font-family: var(--mono, "IBM Plex Mono", monospace);
-  font-size: 11px;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  text-shadow: 0 0 10px color-mix(in srgb, var(--holo) 70%, transparent);
-  animation: holo-booting 1.15s steps(1) both;
-}
-/* The progress bar under it, filling as he boots. */
-.holo__booting i {
-  display: block;
-  width: 120px;
-  height: 2px;
-  background: var(--holo);
-  box-shadow: 0 0 8px var(--holo);
-  transform-origin: left;
-  animation: holo-fill 0.95s cubic-bezier(0.6, 0, 0.3, 1) both;
-}
-@keyframes holo-booting {
-  0% {
-    opacity: 0;
-  }
-  8%,
-  20% {
-    opacity: 1;
-    transform: translateX(calc(-50% + 3px));
-  }
-  14% {
-    opacity: 0.3;
-  }
-  26%,
-  86% {
-    opacity: 1;
-    transform: translateX(-50%);
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes holo-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-/* The emitter: the dock's foot lights up in --holo, the projection's source. */
-.holo__edge {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--holo) 22%, #fff 50%, var(--holo) 78%, transparent);
-  box-shadow:
-    0 0 14px var(--holo),
-    0 -6px 26px color-mix(in srgb, var(--holo) 55%, transparent);
-  opacity: 0.95;
-  animation: holo-dim 0.3s ease-out 0.5s both;
-}
-
-/* He rises from the box's foot once it has booted; the riser moves him, the figure itself glitches on a switch. */
-.holo__riser {
-  position: absolute;
-  left: calc(50% - var(--hw) / 2);
-  bottom: 4px;
-  width: var(--hw);
-  height: var(--hh);
-  will-change: transform;
-  animation: holo-rise 0.8s cubic-bezier(0.16, 0.84, 0.3, 1) 0.75s both;
-}
-@keyframes holo-rise {
-  from {
-    transform: translateY(104%);
-  }
-}
+/* A fixed height inside, so the picture is never redrawn or squashed while the stage opens and closes. */
 .holo__fig {
   position: absolute;
-  inset: 0;
-}
-
-/* The call ends: he sinks back down, the boot lines go, and the chat comes back. */
-.holo--leaving .holo__riser {
-  animation: holo-sink 0.45s cubic-bezier(0.5, 0, 0.8, 0.4) both;
-}
-@keyframes holo-sink {
-  to {
-    transform: translateY(104%);
-  }
-}
-.holo--leaving .holo__dim,
-.holo--leaving .holo__edge {
-  animation: holo-out 0.3s ease-in 0.38s both;
-}
-.holo--leaving .holo__boot,
-.holo--leaving .holo__veil,
-.holo--leaving .holo__under {
-  animation: holo-out 0.3s ease-in both;
-}
-.holo--leaving .holo__pill {
-  pointer-events: none;
-}
-@keyframes holo-out {
-  to {
-    opacity: 0;
-  }
-}
-/* A pool of dark behind him so the page doesn't show through. */
-.holo__fig::before {
-  content: "";
-  position: absolute;
-  inset: -6% -24% 2%;
-  border-radius: 50% 50% 0 0 / 60% 60% 0 0;
-  background: radial-gradient(ellipse at 50% 70%, rgba(5, 7, 12, 0.84), rgba(5, 7, 12, 0.5) 55%, transparent 72%);
-}
-.holo--stack .holo__fig::before,
-.holo--phone .holo__fig::before {
-  display: none;
-}
-/* Scanlines in --holo over the beam and him, drifting up. */
-.holo__scan {
-  position: absolute;
-  inset: 0 6% 2%;
-  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--holo) 22%, transparent) 0 1px, transparent 1px 4px);
-  mask-image: linear-gradient(0deg, #000 10%, rgba(0, 0, 0, 0.5) 70%, transparent);
-  clip-path: polygon(38% 100%, 62% 100%, 100% 0, 0 0);
-  mix-blend-mode: screen;
-  animation: holo-scan 3s linear infinite;
-  pointer-events: none;
-}
-@keyframes holo-scan {
-  to {
-    background-position: 0 -40px;
-  }
+  inset: 0 0 auto;
+  height: var(--stage-h);
 }
 .holo__cv {
   position: absolute;
@@ -291,165 +46,55 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 0.5s var(--ease, ease);
-  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--holo) 45%, transparent));
+  transition: opacity 0.5s;
 }
 .holo--ready .holo__cv {
   opacity: 1;
-  animation: holo-in 0.7s var(--ease, ease) both;
 }
 .holo--failed .holo__cv {
-  display: none;
+  visibility: hidden;
 }
-@keyframes holo-in {
-  0% {
-    clip-path: inset(100% 0 0 0);
-    filter: brightness(2.4);
-  }
-  100% {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-/* The beam: a cone of light from the pad up through him, fading as it rises. */
-.holo__beam {
+/* Where the picture can't be drawn, his portrait stands in. */
+.holo__still {
   position: absolute;
-  left: -12%;
-  right: -12%;
-  top: 4%;
-  bottom: 5%;
-  background:
-    repeating-linear-gradient(90deg, color-mix(in srgb, var(--holo) 9%, transparent) 0 2px, transparent 2px 18px),
-    linear-gradient(0deg, color-mix(in srgb, var(--holo) 32%, transparent), transparent 85%);
-  clip-path: polygon(41% 100%, 59% 100%, 98% 0, 2% 0);
-  mask-image: linear-gradient(0deg, #000 35%, transparent);
-  filter: blur(1.5px);
-}
-.holo__pad {
-  position: absolute;
+  top: 50%;
   left: 50%;
-  bottom: 1%;
-  width: 78%;
-  height: 9%;
-  translate: -50% 50%;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--holo) 60%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--holo) 40%, transparent);
-  background: radial-gradient(ellipse, #fff 0, color-mix(in srgb, var(--holo) 80%, transparent) 16%, transparent 52%);
+  width: min(72%, 260px);
+  mask-image: radial-gradient(closest-side, #000 70%, transparent);
+  opacity: 0;
+  translate: -50% -50%;
 }
-.holo__wait {
+.holo--failed .holo__still {
+  opacity: 1;
+}
+.holo__wait,
+.holo__name,
+.holo__hold {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 18%;
-  text-align: center;
-  font-family: var(--mono, "IBM Plex Mono", monospace);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--holo);
-  animation: holo-blink 1.4s steps(2) infinite;
-}
-@keyframes holo-blink {
-  50% {
-    opacity: 0.45;
-  }
-}
-
-/* His words: beside the dock on its left, level with his foot; or stacked above the dock. */
-.holo__under {
-  position: absolute;
-  left: var(--ux);
-  width: var(--uw);
-  bottom: var(--ub);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  animation: holo-dim 0.4s ease-out 0.35s both;
-}
-/* A pool of dark behind his words, so the page under them doesn't read through. */
-.holo__under::before {
-  content: "";
-  position: absolute;
-  inset: -36px -28px -24px -60px;
-  z-index: -1;
-  background: radial-gradient(ellipse at 70% 60%, rgba(5, 7, 12, 0.88), rgba(5, 7, 12, 0.6) 55%, transparent 75%);
-  pointer-events: none;
-}
-.holo--stack .holo__under,
-.holo--phone .holo__under {
-  align-items: center;
-}
-.holo--stack .holo__under::before,
-.holo--phone .holo__under::before {
-  display: none;
-}
-/* Who has the mic, in their colour: the label changes with the speaker. */
-.holo__name {
+  bottom: 10px;
+  left: 50%;
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--holo) 70%, transparent);
-  background: color-mix(in srgb, var(--holo) 16%, rgba(5, 7, 12, 0.86));
-  box-shadow: 0 0 18px color-mix(in srgb, var(--holo) 35%, transparent);
   color: var(--holo);
-  font-family: var(--mono, "IBM Plex Mono", monospace);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 400 15px/1.3 "Jost Variable", "Jost", sans-serif;
+  text-align: center;
+  text-shadow: 0 0 12px #08090e, 0 0 4px #08090e;
+  translate: -50% 0;
   white-space: nowrap;
 }
-.holo__name-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--holo);
-  box-shadow: 0 0 10px var(--holo);
+.holo__wait {
+  bottom: 45%;
+  color: #a8a094;
 }
-.holo__cap {
-  margin: 0;
-  padding: 4px 14px 6px;
-  border-radius: 12px;
-  background: rgba(5, 7, 12, 0.62);
-  backdrop-filter: blur(6px);
-  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
-  font-style: italic;
-  font-size: 21px;
-  line-height: 1.22;
-  text-align: right;
-  color: var(--text, #eef1f7);
-  text-shadow:
-    0 2px 14px #000,
-    0 0 2px #000;
-  /* Two lines in view; a longer line scrolls with the speech (#952, captions.ts), never cut with an ellipsis. */
-  max-height: calc(2 * 1.22em + 10px);
-  overflow: hidden;
-  scroll-behavior: smooth;
-}
-/* Hold music (#546): a small note and "On hold", or his rare aside, while the loop plays under the call. */
 .holo__hold {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: rgba(5, 7, 12, 0.62);
-  backdrop-filter: blur(6px);
-  color: color-mix(in srgb, var(--holo) 70%, var(--text, #eef1f7));
-  font-family: var(--serif, "Cormorant Garamond", Georgia, serif);
-  font-style: italic;
-  font-size: 16px;
-  line-height: 1.25;
+  max-width: 88%;
+  white-space: normal;
+}
+.holo__name:not(.skp-sr) ~ .holo__hold {
+  bottom: 32px;
 }
 .holo__hold-note {
-  font-style: normal;
-  color: var(--holo);
+  display: inline-block;
+  margin-right: 6px;
   animation: holo-hold 1.07s ease-in-out infinite alternate;
 }
 @keyframes holo-hold {
@@ -457,468 +102,136 @@
     transform: translateY(-3px) rotate(-8deg);
   }
 }
-.holo__pill {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 5px 6px 5px 14px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--holo) 38%, transparent);
-  background: rgba(6, 12, 22, 0.82);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-  font-family: var(--mono, "IBM Plex Mono", monospace);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+
+/* ── The controls ── */
+.holo__bar {
+  order: 3;
+  flex: none;
+  padding: 0 16px 16px;
+  transition: opacity 0.3s;
 }
-.holo__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--bad, #f07a8f);
-  box-shadow: 0 0 8px var(--bad, #f07a8f);
+.holo--leaving .holo__bar {
+  display: none;
+}
+.holo__bar .skp-line__strand {
+  height: 34px;
+  margin-bottom: 6px;
+}
+.holo__pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.holo__state {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: #f0e9dc;
+  font: 400 15px/1.3 "Jost Variable", "Jost", sans-serif;
 }
 .holo__live {
-  color: var(--bad, #f07a8f);
+  color: var(--holo);
 }
 .holo__clock {
-  color: var(--holo);
   font-variant-numeric: tabular-nums;
-}
-.holo__who {
-  color: var(--muted, #b2bbcb);
-  letter-spacing: 0.08em;
-  text-transform: none;
-  white-space: nowrap;
-}
-.holo__lvl {
-  --lvl: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 18px;
-}
-.holo__lvl i {
-  display: block;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--holo);
-  height: calc(3px + var(--lvl) * 15px * var(--k, 1));
-  transition: height 0.08s linear;
-}
-.holo__lvl i:nth-child(1),
-.holo__lvl i:nth-child(5) {
-  --k: 0.45;
-}
-.holo__lvl i:nth-child(2),
-.holo__lvl i:nth-child(4) {
-  --k: 0.8;
 }
 .holo__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-width: 36px;
-  height: 36px;
-  padding: 0 10px;
+  gap: 7px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  border: 1px solid var(--hair-strong, rgba(255, 255, 255, 0.24));
-  background: rgba(14, 18, 28, 0.7);
-  color: var(--text, #eef1f7);
-  font: 500 13px var(--sans, "IBM Plex Sans", sans-serif);
-  letter-spacing: 0;
-  text-transform: none;
+  background: rgba(255, 240, 214, 0.09);
+  color: #f0e9dc;
+  font: 500 15px/1 "Jost Variable", "Jost", sans-serif;
   cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 .holo__btn:hover:not(:disabled) {
-  border-color: var(--holo);
-  color: var(--holo);
+  background: rgba(255, 240, 214, 0.17);
 }
 .holo__btn:focus-visible {
   outline: 2px solid var(--holo);
   outline-offset: 2px;
 }
 .holo__btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
 }
 .holo__btn.is-on {
-  color: var(--holo-gold);
-  border-color: var(--holo-gold);
+  background: #f0e9dc;
+  color: #17130a;
 }
-.holo__end,
-.holo__end:hover:not(:disabled) {
+.holo__end {
+  width: auto;
+  padding: 0 18px;
   background: #c2485c;
-  border-color: #e06a7d;
   color: #fff;
-  padding: 0 14px;
+}
+.holo__end:hover:not(:disabled) {
+  background: #d4576c;
 }
 
-.holo--stack .holo__cap,
-.holo--phone .holo__cap {
-  font-size: 18px;
-  text-align: center;
+/* The chat closed mid-call: only the controls stay, in the corner. */
+.holo--closed .holo__bar {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 41;
+  padding: 7px 7px 7px 18px;
+  border: 1px solid rgba(231, 201, 141, 0.24);
+  border-radius: 999px;
+  background: #08090e;
+  box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.9);
 }
-/* The pill names no one: the label above it does. */
-.holo__who {
-  display: none;
+.holo--closed .holo__state {
+  margin-right: 8px;
 }
 
-/* The channel switch (#490): when a submind takes the mic (or Skippy takes it back) the projection tears, flares and
-   settles in the new colour, and the label flickers over. */
-.holo--switch .holo__fig {
-  animation: holo-tear 0.7s steps(1) both;
-}
+/* A new voice takes the mic (#490): its name lands as the picture glitches over (holoScene.ts). */
 .holo--switch .holo__name {
-  animation: holo-flick 0.7s steps(1) both;
+  animation: holo-land 0.5s ease-out;
 }
-.holo--switch .holo__edge {
-  animation: holo-flare 0.7s ease-out both;
-}
-.holo__switch {
-  position: absolute;
-  left: 50%;
-  top: 38%;
-  translate: -50% 0;
-  padding: 3px 10px;
-  border: 1px solid var(--holo);
-  background: rgba(5, 7, 12, 0.78);
-  color: var(--holo);
-  font-family: var(--mono, "IBM Plex Mono", monospace);
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  animation: holo-blink 0.18s steps(2) infinite;
-}
-@keyframes holo-tear {
-  0% {
-    translate: 6px 0;
-    filter: hue-rotate(90deg) brightness(1.8);
-    clip-path: inset(0 0 52% 0);
-  }
-  14% {
-    translate: -8px 0;
-    filter: hue-rotate(-60deg) brightness(2.2) saturate(2);
-    clip-path: inset(30% 0 0 0);
-  }
-  28% {
-    translate: 3px 0;
-    filter: brightness(0.4);
-    clip-path: inset(12% 0 40% 0);
-  }
-  42% {
-    translate: -4px 0;
-    filter: brightness(1.9);
-    clip-path: inset(0 0 0 0);
-  }
-  60% {
-    translate: 2px 0;
-    filter: none;
-  }
-  100% {
-    translate: 0 0;
-    filter: none;
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes holo-flick {
-  0%,
-  30% {
-    opacity: 0.2;
-    translate: 4px 0;
-  }
-  15%,
-  45% {
-    opacity: 1;
-    translate: -3px 0;
-  }
-  60%,
-  100% {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-@keyframes holo-flare {
-  0% {
-    height: 8px;
-    box-shadow: 0 0 40px var(--holo), 0 -20px 60px var(--holo);
-  }
-  100% {
-    height: 2px;
-  }
-}
-
-/* The call connecting (#1053): until it's live the projection comes through garbled, the whole figure (beam, pad and
-   him) jittering, splitting into red and cyan, rows of it dropping out, the emitter stuttering. holoScene.ts garbles
-   the figure itself the same way. Connected, it glitches into clarity over 0.8 s; a call that drops glitches out, a
-   flare and a collapse to a line, instead of sinking. */
-.holo--connecting .holo__fig {
-  animation: holo-garble 1.3s steps(1) infinite;
-}
-.holo--connecting .holo__edge {
-  animation: holo-dim 0.3s ease-out 0.5s both, holo-stutter 0.9s steps(1) 0.8s infinite;
-}
-.holo--connecting .holo__wait {
-  animation: holo-blink 0.32s steps(2) infinite;
-}
-@keyframes holo-garble {
-  0% {
-    translate: 3px 0;
-    opacity: 0.75;
-    filter: drop-shadow(3px 0 0 rgba(255, 60, 110, 0.55)) drop-shadow(-3px 0 0 rgba(60, 230, 255, 0.55));
-    clip-path: inset(0 0 0 0);
-  }
-  9% {
-    translate: -5px 1px;
-    opacity: 0.35;
-    clip-path: inset(18% 0 46% 0);
-  }
-  17% {
-    translate: 1px -2px;
-    opacity: 0.85;
-    filter: drop-shadow(-4px 0 0 rgba(255, 60, 110, 0.6)) drop-shadow(4px 0 0 rgba(60, 230, 255, 0.6)) brightness(1.5);
-    clip-path: inset(0 0 22% 0);
-  }
-  26% {
-    translate: 0 0;
-    opacity: 0.15;
-  }
-  31% {
-    translate: -2px 0;
-    opacity: 0.7;
-    filter: drop-shadow(2px 0 0 rgba(255, 60, 110, 0.5)) drop-shadow(-2px 0 0 rgba(60, 230, 255, 0.5));
-    clip-path: inset(40% 0 0 0);
-  }
-  44% {
-    translate: 6px 0;
-    opacity: 0.6;
-    clip-path: inset(0 0 60% 0);
-  }
-  52% {
-    translate: -1px 1px;
-    opacity: 0.8;
-    filter: drop-shadow(5px 0 0 rgba(255, 60, 110, 0.5)) drop-shadow(-5px 0 0 rgba(60, 230, 255, 0.5)) brightness(1.8);
-    clip-path: inset(8% 0 12% 0);
-  }
-  63% {
-    translate: 2px 0;
-    opacity: 0.25;
-    clip-path: inset(55% 0 10% 0);
-  }
-  71% {
-    translate: -4px -1px;
-    opacity: 0.8;
-    filter: drop-shadow(-2px 0 0 rgba(255, 60, 110, 0.55)) drop-shadow(2px 0 0 rgba(60, 230, 255, 0.55));
-    clip-path: inset(0 0 0 0);
-  }
-  84% {
-    translate: 1px 0;
-    opacity: 0.5;
-    clip-path: inset(26% 0 30% 0);
-  }
-  92% {
-    translate: -3px 0;
-    opacity: 0.9;
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes holo-stutter {
-  0%,
-  40%,
-  70% {
-    opacity: 0.95;
-  }
-  20%,
-  55% {
-    opacity: 0.3;
-  }
-  85% {
-    opacity: 0.6;
-  }
-}
-.holo--clear .holo__fig {
-  animation: holo-resolve 0.8s linear both;
-}
-@keyframes holo-resolve {
-  0% {
-    translate: -4px 0;
-    opacity: 0.6;
-    filter: drop-shadow(4px 0 0 rgba(255, 60, 110, 0.5)) drop-shadow(-4px 0 0 rgba(60, 230, 255, 0.5)) brightness(1.6);
-    clip-path: inset(12% 0 30% 0);
-  }
-  12% {
-    translate: 3px 0;
-    opacity: 0.85;
-    clip-path: inset(0 0 14% 0);
-  }
-  24% {
-    translate: -2px 0;
-    opacity: 0.5;
-    filter: drop-shadow(-2px 0 0 rgba(255, 60, 110, 0.4)) drop-shadow(2px 0 0 rgba(60, 230, 255, 0.4)) brightness(1.3);
-    clip-path: inset(30% 0 0 0);
-  }
-  38% {
-    translate: 1px 0;
-    opacity: 0.95;
-    clip-path: inset(0 0 0 0);
-  }
-  52% {
-    translate: -1px 0;
-    opacity: 0.8;
-    filter: drop-shadow(1px 0 0 rgba(255, 60, 110, 0.3)) drop-shadow(-1px 0 0 rgba(60, 230, 255, 0.3)) brightness(1.4);
-  }
-  70% {
-    translate: 0 0;
-    opacity: 1;
-    filter: brightness(1.15);
-  }
-  100% {
-    translate: 0 0;
-    opacity: 1;
-    filter: none;
-    clip-path: inset(0 0 0 0);
-  }
-}
-/* Dropped: no sink, he stays where he is and glitches out. */
-.holo--leaving.holo--lost .holo__riser {
-  animation: holo-rise 0.8s cubic-bezier(0.16, 0.84, 0.3, 1) 0.75s both;
-}
-.holo--lost .holo__fig {
-  transform-origin: 50% 60%;
-  animation: holo-lost 0.6s ease-in both;
-}
-.holo--lost .holo__edge {
-  animation: holo-stutter 0.25s steps(1) infinite, holo-out 0.2s ease-in 0.4s both;
-}
-@keyframes holo-lost {
-  0% {
-    translate: 5px 0;
-    filter: drop-shadow(5px 0 0 rgba(255, 60, 110, 0.6)) drop-shadow(-5px 0 0 rgba(60, 230, 255, 0.6)) brightness(1.8);
-    clip-path: inset(0 0 40% 0);
-  }
-  12% {
-    translate: -7px 0;
-    opacity: 0.4;
-    clip-path: inset(35% 0 0 0);
-  }
-  24% {
-    translate: 3px 0;
-    opacity: 1;
-    filter: brightness(2.4);
-    clip-path: inset(10% 0 20% 0);
-  }
-  36% {
-    translate: -2px 0;
-    opacity: 0.2;
-  }
-  50% {
-    translate: 0 0;
-    opacity: 1;
-    transform: scale(1, 1);
-    filter: brightness(2.6);
-    clip-path: inset(0 0 0 0);
-  }
-  78% {
-    opacity: 1;
-    transform: scale(1.04, 0.015);
-    filter: brightness(3);
-  }
-  100% {
+@keyframes holo-land {
+  from {
     opacity: 0;
-    transform: scale(0, 0.01);
-    filter: brightness(3);
+    transform: translateY(6px);
   }
 }
+/* The call dropped (#1053): the picture tears (holoScene.ts) and goes out, instead of folding away. */
+.holo--lost .holo__cv {
+  opacity: 0;
+  transition-duration: 0.6s;
+}
 
-/* The dock during a call: its edge in whoever has the mic. With his words above it (a phone, a narrow window), it
-   leaves them room. */
-body.holo-call .skp-chat--dock {
-  border-color: color-mix(in srgb, var(--holo-call, #6fe3ff) 55%, transparent);
-  transition: border-color 0.3s;
-}
-body.holo-call--above .skp-chat--dock {
-  height: clamp(300px, calc(100dvh - 230px), 600px);
-}
 @media (max-width: 640px) {
-  body.holo-call--above .skp-chat--dock {
-    height: max(300px, calc(100dvh - 210px));
+  .holo__bar {
+    padding-bottom: 20px;
   }
-  .holo__panel {
-    border-radius: 12px 12px 0 0;
+  .holo__btn {
+    height: 48px;
+    min-width: 48px;
+  }
+  .holo--closed .holo__bar {
+    right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
   }
 }
-
-/* Less motion: no boot, no rise; the box dims and he fades in over it, and out again on End. */
 @media (prefers-reduced-motion: reduce) {
-  .holo--ready .holo__cv,
-  .holo__wait,
-  .holo__scan,
-  .holo__switch,
-  .holo--switch .holo__fig,
-  .holo--switch .holo__name,
-  .holo--switch .holo__edge {
+  .holo__stage,
+  .holo__hold-note,
+  .holo--switch .holo__name {
     animation: none;
   }
-  .holo__boot {
-    display: none;
-  }
-  .holo__riser,
-  .holo__dim,
-  .holo__edge,
-  .holo__under {
-    animation: holo-dim 0.3s ease both;
-  }
-  .holo--leaving .holo__riser,
-  .holo--leaving .holo__dim,
-  .holo--leaving .holo__edge,
-  .holo--leaving .holo__veil,
-  .holo--leaving .holo__under {
-    animation: holo-out 0.25s ease both;
-  }
-  .holo__lvl i {
-    transition: none;
-  }
-  .holo__hold-note {
-    animation: none;
-  }
-  /* Connecting (#1053): a gentle breathing flicker until it's live, a short fade into clarity, and a plain fade out
-     when the call drops. */
-  .holo--connecting .holo__fig {
-    animation: holo-breathe 1.6s ease-in-out infinite alternate;
-  }
-  .holo--connecting .holo__edge,
-  .holo--lost .holo__edge {
-    animation: holo-dim 0.3s ease both;
-  }
-  .holo--clear .holo__fig {
-    animation: holo-settle 0.6s ease-out both;
-  }
-  .holo--leaving.holo--lost .holo__riser {
-    animation: none;
-  }
-  .holo--lost .holo__fig {
-    animation: holo-out 0.3s ease both;
+  .holo__stage {
+    transition: opacity 0.25s;
   }
 }
-@keyframes holo-breathe {
-  from {
-    opacity: 0.45;
-  }
-  to {
-    opacity: 0.8;
-  }
-}
-@keyframes holo-settle {
-  from {
-    opacity: 0.6;
-  }
-}
-
-/* concept round 5: the projection's scanlines become a drifting field of neurons; its type in Jost */
-.holo__scan{background:radial-gradient(circle,color-mix(in srgb,var(--holo) 35%,transparent) 0.8px,transparent 1.4px) 0 0/6px 6px !important;opacity:.5}
-.holo__name,.holo__cap,.holo__who,.holo__clock,.holo__btn{font-family:"Jost Variable","Jost",system-ui,sans-serif !important}
-.holo__cv{-webkit-mask:radial-gradient(circle,#000 1.05px,rgba(0,0,0,.28) 1.5px) 0 0/3px 3px;mask:radial-gradient(circle,#000 1.05px,rgba(0,0,0,.28) 1.5px) 0 0/3px 3px}

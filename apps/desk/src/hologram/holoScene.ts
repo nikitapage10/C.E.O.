@@ -1,26 +1,30 @@
 import {
-  AmbientLight,
+  ACESFilmicToneMapping,
+  AdditiveBlending,
   Bone,
+  BufferGeometry,
   CanvasTexture,
   Color,
   DirectionalLight,
   Euler,
+  Float32BufferAttribute,
+  FramebufferTexture,
   Group,
   HemisphereLight,
+  LineSegments,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
-  OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
+  Points,
   Quaternion,
   SRGBColorSpace,
   Scene,
   ShaderMaterial,
   SkinnedMesh,
   SphereGeometry,
-  Vector2,
   Vector3,
-  WebGLRenderTarget,
   WebGLRenderer,
   type Object3D,
   type Texture,
@@ -29,19 +33,20 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { recolor } from "../../../world/src/agents/bodies/recolor.ts";
 import { modelUrl } from "../../../world/src/modelUrl.ts";
-import { FACE_H, FACE_W, drawFace } from "./face.ts";
+import { naniteBody } from "../rotunda/neural.ts";
+import { ANIMATED, STYLE_OF, drawStyled } from "./faceStyles.ts";
 import type { Persona } from "./persona.ts";
 import type { Expression } from "./signal.ts";
 
 /**
- * Skippy as a hologram (#481): his own Lattice model (the admiral can, lib/custom/Skippy.glb), posed per expression,
- * with a face that moves, drawn through a hologram pass (cyan, scanlines, a soft edge glow, the odd glitch band).
- * Loaded only once Talk is tapped (HologramStage.tsx), so none of three.js is in the Desk's first load.
+ * Skippy on a call (#481), as the Senate has him: his own Lattice model (lib/custom/Skippy.glb) in glass and nanites
+ * with the Admiral's face of light, standing in a small web of neurons. A submind on the mic keeps its own face and
+ * colour. Loaded only once Talk is tapped (HologramStage.tsx), so none of three.js is in the Desk's first load, and
+ * gone with the call.
  *
- * The model has no face rig: his eyes and mouth are painted into the texture and the head carries only a Head bone.
- * So a thin cap is fitted over the front of his head once, by casting from the head's centre onto the real surface
- * (smoothed so the modelled brow ridges don't print through), and parented to the Head bone; it carries the face from
- * face.ts on a canvas, redrawn when his expression or his mouth changes.
+ * The model has no face rig: a thin cap is fitted over the front of his head once (rig.ts, fitCap), parented to the
+ * Head bone, and carries the face from faceStyles.ts, redrawn only when it changes. The picture is painted on the
+ * dock's own ground and fades into it, so the stage never shows an edge.
  */
 
 export interface HoloFrame {
@@ -59,17 +64,20 @@ export interface HoloFrame {
 
 export interface Holo {
   frame: (dt: number, f: HoloFrame) => void;
-  /** The hologram's colour and the can's navy: Skippy's own (null) or a submind's. */
-  setColour: (colour: string | null) => void;
+  /** Whoever has the mic: its face, its light and its can's band. Null is Skippy himself. */
+  setSpeaker: (who: string | null, colour: string | null) => void;
   resize: (w: number, h: number, dpr: number) => void;
   dispose: () => void;
 }
 
+/** The nanites' glyphs, the Senate's own set. */
+const GLYPHS = [..."ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ{}<>/=;∴"];
+
 const MODEL = "lib/custom/Skippy.glb";
 export { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1, type Aims } from "./rig.ts";
 import { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1 } from "./rig.ts";
-/** Skippy's own hologram cyan. */
-export const SKIPPY_HOLO = "#ffcf7a"; // concept: gold light, the network's, not a sci-fi cyan
+/** Skippy's own light: the network's gold. */
+export const SKIPPY_HOLO = "#ffcf7a";
 
 const HEAD_TURN: Record<Expression, [number, number, number]> = {
   listening: [0.02, 0, 0.04],
@@ -79,76 +87,127 @@ const HEAD_TURN: Record<Expression, [number, number, number]> = {
   annoyed: [0.08, -0.05, 0],
 };
 
+/** The dock's own ground (skippy.css --skp-ground): the stage is painted on it, so its picture has no edge of its own. */
+const GROUND = "vec3(0.0314, 0.0353, 0.0549)";
+/** The model is drawn at the Senate's scale, so the nanites (rotunda/neural.ts) come out the size they are there. */
+const SCALE = 8.5;
+
 const VERT = "varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }";
-const FRAG = `
-uniform sampler2D t; uniform vec2 res; uniform float time; uniform float still; uniform vec3 tint; uniform float gl; uniform float cn; varying vec2 v;
+/** Behind him: the dock's ground with a low pool of light in whoever has the mic, gone well before the edges. */
+const BACK = `
+uniform vec3 tint; uniform float lift; varying vec2 v;
+void main(){
+  vec2 d = (v - vec2(0.5, 0.42)) / vec2(0.42, 0.5);
+  float pool = exp(-dot(d, d) * 2.6);
+  gl_FragColor = vec4(${GROUND} + tint * pool * (0.085 + 0.06 * lift), 1.0);
+}`;
+/** In front of everything: the picture sinks into the dock's ground at its foot and sides. */
+const EDGE = `
+varying vec2 v;
+void main(){
+  float k = smoothstep(0.0, 0.3, v.y) * smoothstep(0.0, 0.1, v.x) * smoothstep(1.0, 0.9, v.x) * smoothstep(1.0, 0.94, v.y);
+  gl_FragColor = vec4(${GROUND}, 1.0 - k);
+}`;
+/** The glitch (#490, #1053), only while there is one: the finished picture torn sideways, its colours split, rows lost. */
+const GLITCH = `
+uniform sampler2D t; uniform float time, gl, cn; varying vec2 v;
 float h(float n){ return fract(sin(n * 91.345) * 43758.5453); }
-float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-vec4 S(vec2 p){ return texture2D(t, p); }
 void main(){
   vec2 p = v;
-  float y = p.y * res.y;
-  // Connecting (#1053): cn garbles him on top of the switch glitch, a jitter, a tear rolling up and rows dropping out.
-  float cg = cn * (1.0 - still);
-  float ct = floor(time * 18.0);
-  p.y += (h(ct * 3.7) - 0.5) * 0.03 * cg * step(0.6, h(ct + 0.3));
-  float tearY = fract(time * 0.55 + h(floor(time * 0.55)) * 0.5);
-  float tear = smoothstep(0.05, 0.0, abs(v.y - tearY)) * cg;
-  p.x += tear * (h(ct + v.y * 40.0) - 0.5) * 0.22;
-  float g = max(gl, cg * 0.85) * (1.0 - still);
-  float tick = floor(time * mix(7.0, 34.0, g)) * (1.0 - still);
-  float band = floor(p.y * mix(60.0, 22.0, g));
-  p.x += step(0.965 - g * 0.6, h(band + tick * 13.1)) * (h(band + 1.7 + tick) - 0.5) * (0.04 + g * 0.3) * (1.0 - still);
-  vec4 c = S(p);
-  float sp = 0.002 + g * 0.024;
-  c.r = S(p + vec2(sp, 0.0)).r; c.b = S(p - vec2(sp, 0.0)).b;
-  float a = c.a, glow = 0.0, ring = 0.0;
-  for (int i = 0; i < 12; i++) {
-    float an = float(i) * 0.5236; vec2 o = vec2(cos(an), sin(an));
-    glow += S(p + o * 0.012).a + S(p + o * 0.026).a * 0.6;
-    ring += S(p + o * 0.004).a;
-  }
-  glow /= 19.2; ring = clamp(1.0 - ring / 12.0, 0.0, 1.0) * a;
-  float l = dot(c.rgb, vec3(0.3, 0.55, 0.15));
-  vec3 bright = mix(tint, vec3(1.0), 0.6), dark = tint * 0.42;
-  vec3 col = mix(dark, bright, pow(clamp(l * 1.35, 0.0, 1.0), 0.65)) * 1.3;
-  col = mix(col, c.rgb * mix(vec3(1.0), tint, 0.5), 0.12);
-  float sl = 0.72 + 0.28 * sin((y + time * 40.0 * (1.0 - still)) * 1.15);
-  col *= sl;
-  col += bright * ring * 1.1;
-  col += (h2(p * res + time) - 0.5) * (0.1 + g * 0.5);
-  col *= 1.0 + g * 0.7;
-  float flick = 1.0 - (1.0 - still) * (0.08 + g * 0.5) * step(0.9 - g * 0.5, h(floor(time * 12.0 + g * 40.0)));
-  float alpha = a * 0.8 * (0.82 + 0.18 * sl) * flick;
-  alpha *= mix(0.25, 1.0, smoothstep(0.06, 0.3, v.y));
-  float rows = floor(v.y * mix(14.0, 40.0, h(ct * 0.13)));
-  alpha *= 1.0 - step(1.0 - cg * 0.42, h(rows * 1.31 + ct * 7.7));
-  alpha *= mix(1.0, 0.45 + 0.55 * h(ct * 5.1 + 2.0), cg);
-  alpha *= 1.0 - cn * still * 0.55;
-  float ga = glow * (1.0 - a) * 0.7;
-  vec3 outc = (col * alpha + mix(tint, vec3(1.0), 0.2) * ga) / max(alpha + ga, 1e-4);
-  gl_FragColor = vec4(outc, clamp(alpha + ga, 0.0, 1.0));
+  float g = max(gl, cn * 0.8);
+  float ct = floor(time * 16.0);
+  float mid = smoothstep(0.0, 0.12, v.x) * smoothstep(1.0, 0.88, v.x);
+  float tearY = fract(time * 0.5);
+  p.x += smoothstep(0.05, 0.0, abs(v.y - tearY)) * cn * (h(ct + floor(v.y * 40.0)) - 0.5) * 0.12 * mid;
+  float band = floor(v.y * mix(46.0, 20.0, g));
+  p.x += step(1.0 - g * 0.5, h(band + ct * 13.1)) * (h(band + 1.7 + ct) - 0.5) * g * 0.16 * mid;
+  float sp = g * 0.012 * mid;
+  vec3 c = vec3(texture2D(t, p + vec2(sp, 0.0)).r, texture2D(t, p).g, texture2D(t, p - vec2(sp, 0.0)).b);
+  float rows = floor(v.y * 34.0);
+  float gone = step(1.0 - cn * 0.3, h(rows * 1.31 + ct * 7.7)) + cn * 0.35 * h(ct * 5.1);
+  gl_FragColor = vec4(mix(c, ${GROUND}, clamp(gone, 0.0, 0.9)), 1.0);
 }`;
 
+/** The web of neurons he stands in, the Senate floor's in small: points and the filaments between them, slowly lit. */
+function floorWeb(uni: { time: { value: number }; tint: { value: Color }; pr: { value: number }; lift: { value: number } }): Group {
+  let seed = 41;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647), (seed - 1) / 2147483646);
+  const pts: Vector3[] = [];
+  for (let i = 0; i < 420; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 1.1 + Math.pow(rnd(), 0.8) * 5.6;
+    pts.push(new Vector3(Math.cos(a) * r, 0.12 * Math.sin(r * 1.7 + a * 3), Math.sin(a) * r));
+  }
+  const line: number[] = [];
+  const phase: number[] = [];
+  pts.forEach((p, i) => {
+    const near = pts
+      .map((q, j) => [j, p.distanceToSquared(q)] as const)
+      .filter(([j, d]) => j > i && d < 1.4)
+      .sort((x, y) => x[1] - y[1])
+      .slice(0, 3);
+    for (const [j] of near) {
+      const q = pts[j]!;
+      line.push(p.x, p.y, p.z, q.x, q.y, q.z);
+      const ph = rnd();
+      phase.push(ph, ph);
+    }
+  });
+  const material = (dots: boolean) =>
+    new ShaderMaterial({
+      uniforms: uni,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      vertexShader: `attribute float ph; uniform float time, pr; varying float vA;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * 0.9 + ph * 40.0), 3.0)) * smoothstep(7.0, 2.0, length(position.xz));
+          gl_PointSize = pr * (2.0 + ph * 3.0); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 tint; uniform float lift; varying float vA;
+        void main(){ float a = vA * ${dots ? "exp(-dot(gl_PointCoord - 0.5, gl_PointCoord - 0.5) * 14.0) * 1.6" : "0.6"} * (0.7 + 0.8 * lift); gl_FragColor = vec4(tint * a, a); }`,
+    });
+  const dots = new BufferGeometry().setFromPoints(pts);
+  dots.setAttribute("ph", new Float32BufferAttribute(pts.map(() => rnd()), 1));
+  const lines = new BufferGeometry();
+  lines.setAttribute("position", new Float32BufferAttribute(line, 3));
+  lines.setAttribute("ph", new Float32BufferAttribute(phase, 1));
+  const web = new Group();
+  web.add(new Points(dots, material(true)), new LineSegments(lines, material(false)));
+  return web;
+}
+
+/** The nanites' glyphs, 8 to a row (as rotunda/rotundaScene.ts draws them). */
+function glyphAtlas(): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = `44px "Noto Sans Runic","Geist Mono Variable",monospace`;
+  GLYPHS.slice(0, 64).forEach((ch, i) => g.fillText(ch, (i % 8) * 64 + 32, Math.floor(i / 8) * 64 + 34));
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
 
 export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync(modelUrl(MODEL));
 
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: "low-power" });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.setClearColor(0x000000, 0);
-  const rt = new WebGLRenderTarget(2, 2, { samples: 4, colorSpace: SRGBColorSpace });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.autoClear = false;
 
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xffffff, 0x445066, 2.2));
-  scene.add(new AmbientLight(0xffffff, 0.2));
-  const key = new DirectionalLight(0xffffff, 2.4);
-  key.position.set(1.2, 2, 3);
+  scene.add(new HemisphereLight(0xfff1d8, 0x2a3350, 1.5));
+  const key = new DirectionalLight(0xffe6bd, 2.6);
+  key.position.set(1.5, 3, 3);
   scene.add(key);
-  const rim = new DirectionalLight(0xbfe6ff, 1.5);
-  rim.position.set(-2, 1, -2);
+  const rim = new DirectionalLight(0xffcf8a, 2.2);
+  rim.position.set(-2.5, 2, -2);
   scene.add(rim);
 
   const root = new Group();
@@ -178,19 +237,34 @@ export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
   const capGeo = new SphereGeometry(HEAD.r, W_SEG, H_SEG, Math.PI / 2 - PHI / 2, PHI, TH0, TH1 - TH0);
   fitCap(capGeo, body, W_SEG, H_SEG, `holo:${modelUrl(MODEL)}`);
   const faceCanvas = document.createElement("canvas");
-  faceCanvas.width = FACE_W;
-  faceCanvas.height = FACE_H;
+  faceCanvas.width = 1024;
+  faceCanvas.height = 512;
   const faceCtx = faceCanvas.getContext("2d")!;
   const faceTex = new CanvasTexture(faceCanvas);
   faceTex.colorSpace = SRGBColorSpace;
-  const capMat = new MeshStandardMaterial({ map: faceTex, transparent: true, roughness: 0.35, metalness: 0, depthWrite: false });
+  // The Senate's face (senateActor.ts): light added onto a glass head, over a smoked core that gives it a dark ground.
+  const capMat = new MeshBasicMaterial({ map: faceTex, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
   const cap = new Mesh(capGeo, capMat);
-  cap.renderOrder = 2;
+  cap.renderOrder = 40;
   cap.position.copy(HEAD.c);
-  cap.updateMatrixWorld(true);
+  const smoke = new Mesh(
+    new SphereGeometry(HEAD.r * 0.93, 24, 16),
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(vec3(.006, .006, .012), min(1., 1.05 * pow(f, .7))); }`,
+    }),
+  );
+  smoke.renderOrder = 39;
+  smoke.position.copy(HEAD.c);
+  smoke.position.z -= HEAD.r * 0.08;
   const head = bone("Head");
-  if (head) head.attach(cap);
-  else root.add(cap);
+  for (const m of [cap, smoke]) {
+    m.updateMatrixWorld(true);
+    if (head) head.attach(m);
+    else root.add(m);
+  }
 
   // Each pose's bone rotations, worked out once from the bind pose.
   const bind = new Map<string, Quaternion>();
@@ -220,17 +294,29 @@ export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
     if (p) bone(n)?.quaternion.copy(p);
   }
 
-  const camera = new PerspectiveCamera(26, 1, 0.01, 50);
-  const quadMat = new ShaderMaterial({
-    transparent: true,
-    uniforms: { t: { value: rt.texture }, res: { value: new Vector2(2, 2) }, time: { value: 0 }, still: { value: 0 }, tint: { value: new Color(SKIPPY_HOLO) }, gl: { value: 0 }, cn: { value: 0 } },
-    vertexShader: VERT,
-    fragmentShader: FRAG,
-  });
-  const quad = new Mesh(new PlaneGeometry(2, 2), quadMat);
+  // His body in nanites, glass between them (the Senate's own skin, #1343).
+  root.scale.setScalar(SCALE);
+  const atlas = glyphAtlas();
+  const nanites = naniteBody(body, ownMat, null, atlas, scene, 900, false);
+  const tint = new Color(SKIPPY_HOLO);
+  const uni = { time: { value: 0 }, tint: { value: tint }, pr: { value: 1 }, lift: { value: 0 } };
+  const web = floorWeb(uni);
+  web.position.y = 0.05 * SCALE;
+  scene.add(web);
+
+  const camera = new PerspectiveCamera(23.5, 1, 0.1, 200);
+  const full = (fragmentShader: string, uniforms: ShaderMaterial["uniforms"], order: number, transparent: boolean) => {
+    const q = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, transparent, depthTest: false, depthWrite: false }));
+    q.frustumCulled = false;
+    q.renderOrder = order;
+    return q;
+  };
+  scene.add(full(BACK, uni, -10, false), full(EDGE, {}, 100, true));
+  // The glitch reads the picture back off the canvas, and only while there is a glitch to draw.
+  let shot = new FramebufferTexture(2, 2);
+  const glitchU = { t: { value: shot as Texture }, time: { value: 0 }, gl: { value: 0 }, cn: { value: 0 } };
   const post = new Scene();
-  post.add(quad);
-  const postCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  post.add(full(GLITCH, glitchU, 0, false));
 
   let time = 0;
   /** The channel-switch glitch (#490): 1 the moment the colour changes, gone in about half a second. */
@@ -244,19 +330,21 @@ export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
   const euler = new Euler();
   const tmpQ = new Quaternion();
   const beat = new Quaternion();
+  let light = SKIPPY_HOLO;
+  let style: string = STYLE_OF.kernel!;
+  let nextBlink = 2;
 
   const resize = (w: number, h: number, dpr: number) => {
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    rt.setSize(Math.round(w * dpr), Math.round(h * dpr));
-    (quadMat.uniforms.res!.value as Vector2).set(w * dpr, h * dpr);
+    uni.pr.value = dpr;
+    shot.dispose();
+    shot = new FramebufferTexture(Math.floor(w * dpr), Math.floor(h * dpr));
+    glitchU.t.value = shot;
+    // Framed like a video call: him from the waist up, whatever the stage's shape.
     camera.aspect = w / h;
-    // Keep his whole height in frame whatever the aspect: the can is about 0.8 tall with the hat.
-    const look = new Vector3(0, 0.42, 0);
-    const dist = 2.05;
-    camera.fov = 26;
-    camera.position.set(0, look.y + 0.06, dist);
-    camera.lookAt(look);
+    camera.position.set(0, 0.5 * SCALE, 2.05 * SCALE);
+    camera.lookAt(0, 0.455 * SCALE, 0);
     camera.updateProjectionMatrix();
   };
 
@@ -264,18 +352,20 @@ export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
     frame: (dt, f) => {
       time += dt;
       glitch = Math.max(0, glitch - dt * 1.8);
-      quadMat.uniforms.gl!.value = glitch * glitch;
       const k = 1 - Math.exp(-dt * 7);
       // The mouth follows his voice, opening fast and closing a touch slower.
       const want = f.speaking ? Math.min(1, Math.max(0, (f.level - 0.03) * 2.6)) : 0;
       open += (want - open) * (want > open ? Math.min(1, dt * 22) : Math.min(1, dt * 12));
-      const q = Math.round(open * 8);
+      const q = Math.round(open * 5);
       const p = f.persona;
       const m = p.motion;
       const face = p.faces[f.expr];
-      const key2 = `${face}:${q}`;
+      if (time > nextBlink + 0.16) nextBlink = time + 2.2 + Math.random() * 3.5;
+      const blink = !f.still && time > nextBlink ? 1 : 0;
+      const alive = ANIMATED.has(style) && !f.still ? Math.floor(time * 6) : 0;
+      const key2 = `${style}:${light}:${face}:${q}:${blink}:${alive}`;
       if (key2 !== drawn) {
-        drawFace(faceCtx, face, q / 8);
+        drawStyled(faceCtx, faceCtx, style, face, q / 5, blink, 0, 0, light, time, true);
         faceTex.needsUpdate = true;
         drawn = key2;
       }
@@ -326,37 +416,42 @@ export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
         ? Math.sin(pt * 1.3) * m.bob - sigh * 0.01 + (f.speaking ? Math.abs(Math.sin(pt * 6)) * m.bounce : Math.abs(Math.sin(pt * 3)) * m.bounce * 0.4) + (face === "laughing" ? Math.abs(Math.sin(time * 9)) * 0.012 : 0)
         : 0;
 
-      renderer.setRenderTarget(rt);
+      root.position.y *= SCALE;
+      uni.time.value = f.still ? 0 : time;
+      uni.lift.value = open;
+      nanites.step(f.still ? 0 : time);
       renderer.clear();
       renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      quadMat.uniforms.time!.value = time;
-      quadMat.uniforms.still!.value = f.still ? 1 : 0;
-      quadMat.uniforms.cn!.value = f.garble ?? 0;
-      renderer.clear();
-      renderer.render(post, postCam);
+      const garble = f.garble ?? 0;
+      if (!f.still && (glitch > 0 || garble > 0)) {
+        glitchU.time.value = time;
+        glitchU.gl.value = glitch * glitch;
+        glitchU.cn.value = garble;
+        renderer.copyFramebufferToTexture(shot);
+        renderer.render(post, camera);
+      }
     },
-    setColour: (colour) => {
+    setSpeaker: (who, colour) => {
       if (colour !== colourNow) glitch = 1;
       colourNow = colour;
-      (quadMat.uniforms.tint!.value as Color).set(colour ? new Color(colour).lerp(new Color(SKIPPY_HOLO), 0.08) : new Color(SKIPPY_HOLO));
+      style = STYLE_OF[who ?? "kernel"] ?? STYLE_OF.kernel!;
+      light = `#${new Color(colour ?? SKIPPY_HOLO).lerp(new Color("#fff4dc"), 0.15).getHexString()}`;
+      tint.set(colour ?? SKIPPY_HOLO);
+      nanites.tint(colour);
       if (!ownMap) return;
       ownMat.map = colour ? recolor("skippy-holo", ownMap, [{ band: NAVY, color: colour }]) : ownMap;
       ownMat.needsUpdate = true;
     },
     resize,
     dispose: () => {
+      for (const from of [scene, post])
+        from.traverse((o) => {
+          const m = o as Mesh;
+          m.geometry?.dispose();
+          for (const mat of [m.material].flat()) mat?.dispose();
+        });
+      for (const t of [faceTex, atlas, shot]) t.dispose();
       renderer.dispose();
-      rt.dispose();
-      faceTex.dispose();
-      capGeo.dispose();
-      capMat.dispose();
-      quadMat.dispose();
-      ownMat.dispose();
-      model.traverse((o) => {
-        const m = o as Mesh;
-        if (m.isMesh) m.geometry.dispose();
-      });
       renderer.forceContextLoss();
     },
   };

@@ -78,6 +78,8 @@ export interface AccountStatus {
   state: AccountState;
   checkedAt: number | null;
   okAt: number | null;
+  /** What the last good read listed: waiting now, and collected in the 30 days before it. */
+  found?: { waiting: number; collected: number };
 }
 
 export interface Shelf {
@@ -181,6 +183,9 @@ export function prune(packages: readonly Package[], now: number): Package[] {
     .sort((a, b) => a.deliveredAt - b.deliveredAt)
     .slice(-MAX_PACKAGES);
 }
+
+/** The account's own counts, for the page to show that it reads. */
+export const foundOf = (parcels: readonly AccountParcel[], now: number) => ({ waiting: parcels.filter((p) => p.leftAt === null).length, collected: parcels.filter((p) => p.leftAt !== null && !p.returned && now - p.leftAt < 30 * DAY).length });
 
 /** A parcel as the account lists it. */
 export interface AccountParcel {

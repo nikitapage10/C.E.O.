@@ -360,7 +360,7 @@ export const NEURAL_ATLAS_FILTER = LinearMipmapLinearFilter;
  * own mesh in gold, a skin of sigil nanites and points sampled from its surface, and a web of filaments joining each point
  * to its nearest neighbours. All of it rides the skeleton, so every gesture, bob and turn the member makes, the nanites make.
  */
-export interface NaniteBody { step: (T: number) => void }
+export interface NaniteBody { step: (T: number) => void; /** Its light, for a can that changes hands (the call's stage). */ tint: (colour: string | null) => void }
 export function naniteBody(sk: SkinnedMesh, mat: import("three").MeshStandardMaterial, colour: string | null, atlas: CanvasTexture, scene: Scene, n: number, reduce: boolean, salt = 0): NaniteBody {
   let seed = 101 + n + salt * 977;
   const rnd = () => ((seed = (seed * 16807) % 2147483647), (seed - 1) / 2147483646);
@@ -402,7 +402,8 @@ export function naniteBody(sk: SkinnedMesh, mat: import("three").MeshStandardMat
   for (let a = 0; a < N; a++) { let b1 = -1, b2 = -1, d1 = 1e9, d2 = 1e9; for (let b = 0; b < N; b++) { if (b === a) continue; const d = bindP[a]!.distanceToSquared(bindP[b]!); if (d < d1) { d2 = d1; b2 = b1; d1 = d; b1 = b; } else if (d < d2) { d2 = d; b2 = b; } } if (b1 > a) pairs.push(a, b1); if (b2 > a) pairs.push(a, b2); }
   const LPos = new Float32Array(pairs.length * 3);
   const g = new BufferGeometry(); const pa = new BufferAttribute(P, 3); g.setAttribute("position", pa); g.setAttribute("g", new BufferAttribute(G, 1)); g.setAttribute("rnd", new BufferAttribute(Rr, 1)); g.setAttribute("kind", new BufferAttribute(K, 1));
-  const tint = new Color(colour ?? "#f2cf8a").lerp(new Color("#f2cf8a"), 0.45);
+  const lit = (c: string | null) => new Color(c ?? "#f2cf8a").lerp(new Color("#f2cf8a"), 0.45);
+  const tint = lit(colour);
   const uni = { time: { value: 0 }, atlas: { value: atlas }, tint: { value: tint }, pr: { value: Math.min(devicePixelRatio, 2) } };
   const pts = new Points(g, new ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: `attribute float g, rnd, kind; uniform float time, pr; varying float vA, vG, vK;
@@ -422,6 +423,10 @@ export function naniteBody(sk: SkinnedMesh, mat: import("three").MeshStandardMat
   const v = new Vector3();
   let tick = 0;
   return {
+    tint(c) {
+      tint.copy(lit(c));
+      links.material.color.copy(tint);
+    },
     step(T) {
       uni.time.value = reduce ? 0 : T;
       if (!sk.visible || !sk.parent?.visible) { pts.visible = links.visible = false; return; }

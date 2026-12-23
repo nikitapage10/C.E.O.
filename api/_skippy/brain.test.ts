@@ -12,7 +12,10 @@ import { MemoryStoryStore } from "../_world/story.ts";
 import { callAnswer, chat, deepAnswer, phoneAnswer, roomAnswer, type Ask, type ChatDeps } from "../skippy.ts";
 import { FAST_MODEL, HARD_MODEL, TALK_MODEL, runAgent, type CallModel } from "./agent/loop.ts";
 import { MemoryPending } from "./agent/pending.ts";
-import type { HomeAsk, ToolHost } from "./agent/tools.ts";
+import { chatRefusal } from "./agent/memory.ts";
+import { callTool, setPointOf, type HomeAsk, type ToolHost } from "./agent/tools.ts";
+import { BlobChatLog } from "./chatlog.ts";
+import { BlobThread, THREAD_IDLE_MS } from "./thread.ts";
 import { MemoryChatLedger } from "./budget.ts";
 import { deskContext } from "./context.ts";
 import { forgetTaken, respond, type AgentDeps } from "./kernelagent.ts";
@@ -29,7 +32,7 @@ import { MemoryCrewStore, TOOL_HEADER, issueToolToken } from "./voicetoken.ts";
  *
  * The latency targets, per tier (the model's time mocked, the rest measured):
  *   rules  (thermostat, a device by plain words): no model call; under 2 s on a Talk call, the live read included.
- *   fast   (Haiku, one direct tool): at most 2 Haiku calls; under 2 s at 700 ms a call.
+ *   fast   (one mind, 2026-12-23: Sonnet answers first; one direct tool): 2 calls; under 4 s at 1.5 s a call.
  *   deeper (Sonnet, or Opus for judgment): starts from what the fast tier found; its answer is pushed into the call
  *          the moment it lands, with one waiting line before it at most.
  */
@@ -38,7 +41,7 @@ const DESK = "a test desk key, not a real one";
 const ORIGIN = "https://ceo.test";
 const NOW = Date.parse("2026-11-06T01:30:00Z");
 /** What each tier's call is taken to cost in time (ms), for the latency table. */
-const MODEL_MS: Record<string, number> = { [FAST_MODEL]: 700, [TALK_MODEL]: 2_500, [HARD_MODEL]: 6_000 };
+const MODEL_MS: Record<string, number> = { [TALK_MODEL]: 1_500, [HARD_MODEL]: 6_000 };
 
 const THERMOSTAT: DeviceReading = { id: "t-sample", vendor: "nest", kind: "thermostat", model: "Sample", place: "Sample", online: true, state: "heating", alerts: [], tempF: 71, humidity: 40, mode: "heat", heatF: 70, hvac: "heating" } as DeviceReading;
 const HOME: HomeLook = { vendors: { nest: "live" }, devices: [THERMOSTAT] };
@@ -381,12 +384,12 @@ describe("the tiers' latency (#926), the model's time mocked", () => {
     expect(w.modelMs()).toBe(0);
   });
 
-  it("fast: one direct tool in at most two Haiku calls, under 2 s, and no Sonnet", async () => {
+  it("fast: one direct tool in two calls of the first pass, under 4 s, and no deeper run", async () => {
     const w = await world({ steps: [uses("home_status", { about: "climate" }), said({ reply: "71 in here, toasty.", deeper: "no" })] });
     const turn = await phoneAnswer("is the apartment comfy for the cat right now", "phone-sample", [], w.chatDeps);
     expect(turn.reply).toBe("71 in here, toasty.");
     expect(w.models()).toEqual([FAST_MODEL, FAST_MODEL]);
-    expect(w.modelMs()).toBeLessThan(2_000);
+    expect(w.modelMs()).toBeLessThan(4_000);
   });
 
   it("deeper: Sonnet carries on from what the fast tier read, and a plan goes to Opus", async () => {
@@ -396,11 +399,11 @@ describe("the tiers' latency (#926), the model's time mocked", () => {
     expect(w.models()).toEqual([FAST_MODEL, FAST_MODEL, TALK_MODEL]);
     // The deeper tier starts with the fast tier's read in hand, not from scratch.
     expect(JSON.stringify(w.calls[2]!.messages)).toContain("71°F");
-    expect(w.modelMs()).toBe(2 * 700 + 2_500);
+    expect(w.modelMs()).toBe(3 * 1_500);
 
     const call = await world({ steps: [said({ reply: "", deeper: "hard" })] });
     expect(await callAnswer("plan the cat's feeding for next week", TEST_PASSKEY.id, call.chatDeps)).toEqual({ deeper: "hard" });
-    expect(call.modelMs()).toBe(700);
+    expect(call.modelMs()).toBe(1_500);
     const deep = await world({ steps: [said({ reply: "Three meals a day, bowl two at noon.", needs: "none" })] });
     expect(await deepAnswer("plan the cat's feeding for next week", "hard", deep.chatDeps)).toBe("Three meals a day, bowl two at noon.");
     expect(deep.models()).toEqual([HARD_MODEL]);
@@ -517,5 +520,57 @@ describe("the Desk's chat runs a plain device order at once, with no Yes tap (#1
     expect((await typed(w, "open the wet food feeder", null)).status).toBe(401);
     expect(w.switched).toEqual([]);
     expect(w.acts).toEqual([]);
+  });
+});
+
+describe("one mind (2026-12-23): the thermostat, one conversation across devices, chats kept for good", () => {
+  it("raises the temperature in one turn: the set point read, the change made, never a promise to check", async () => {
+    const w = await world({ steps: [uses("home_device", { action: "thermostat.set", changeF: 2 }), said({ reply: "It was 70, it's 72 now.", deeper: "no" })], act: () => ({ ok: true, say: "The thermostat is set to heat to 72°F." }) });
+    const turn = await phoneAnswer("yeah raise the temperature like one or two degrees", "phone-sample", [], w.chatDeps);
+    expect(w.acts).toEqual([expect.objectContaining({ action: "thermostat.set", tempF: 72 })]);
+    expect(turn.reply).toBe("It was 70, it's 72 now.");
+    // The tool's own line carries what it was and what it is, for the model to say.
+    expect(JSON.stringify(w.calls[1]!.messages)).toContain("It was set to 70°F. The thermostat is set to heat to 72°F.");
+    // A number he said goes straight through; words that never asked for the thermostat run nothing.
+    const h = w.chatDeps.host!();
+    expect(await callTool("home_device", { action: "thermostat.set", tempF: 68 }, h, { pending: null, surface: "spoken", said: "set the thermostat to 68" })).toMatchObject({ ok: true, did: "Set the thermostat to 68°F" });
+    expect(await callTool("home_device", { action: "thermostat.set", tempF: 75 }, h, { pending: null, surface: "spoken", said: "what's the weather like" })).toMatchObject({ ok: false });
+    expect(setPointOf(CLIMATE)).toBe(70);
+    expect(setPointOf("It's 71°F inside; the thermostat keeps it between 66 and 74°F.")).toBeNull();
+  });
+
+  it("carries one conversation from the phone to a room's mic, and forgets it after half an hour of quiet", async () => {
+    const w = await world({ steps: [said({ reply: "Oat milk's the cheap one this week.", deeper: "no" }), said({ reply: "Swapped it.", deeper: "no" }), said({ reply: "Swap what, monkey?", deeper: "no" })] });
+    const thread = new BlobThread(w.blob);
+    const deps = { ...w.chatDeps, thread };
+    await phoneAnswer("which milk is cheaper this week", "phone-sample", [], deps);
+    await roomAnswer("okay swap that one in", [], TEST_PASSKEY.id, { rules: "", log: null, by: null }, { ...deps, now: NOW + 60_000 });
+    const second = JSON.stringify(w.calls[1]!.messages);
+    expect(second).toContain("which milk is cheaper this week");
+    expect(second).toContain("Oat milk's the cheap one this week.");
+    expect((await thread.read(NOW + 120_000)).map((l) => l.via)).toEqual(["phone", "phone", "room", "room"]);
+    // Quiet for longer than the idle time: the next words start a new conversation.
+    expect(await thread.read(NOW + 60_000 + THREAD_IDLE_MS + 1)).toEqual([]);
+    await roomAnswer("swap it", [], TEST_PASSKEY.id, { rules: "", log: null, by: null }, { ...deps, now: NOW + 2 * THREAD_IDLE_MS });
+    expect(JSON.stringify(w.calls[2]!.messages)).not.toContain("which milk is cheaper");
+    // A line that looks private is never written to it.
+    await thread.add("my test pal's number is 555-010-4477", "Noted.", "desk", NOW);
+    expect((await thread.read(NOW)).some((l) => l.text.includes("555"))).toBe(false);
+  });
+
+  it("keeps every chat for good in the archive, a plain price included, and still leaves bills and legal matters out", async () => {
+    const blob = memoryBlob();
+    const log = new BlobChatLog(blob);
+    const old = Date.parse("2026-10-02T10:00:00Z");
+    await log.add([{ at: new Date(old).toISOString(), via: "phone", q: "is there a cheaper oat milk", a: "The store brand is $3.49 against $5.29." }], old);
+    await log.add([{ at: new Date(NOW).toISOString(), via: "desk", q: "what's on the list", a: "Eggs and coffee." }], NOW);
+    await log.add([{ at: new Date(NOW).toISOString(), via: "desk", q: "the lawyer called about the lawsuit", a: "Hm." }], NOW);
+    // The recent file has dropped October by now; the archive never does.
+    expect((await log.read(0, NOW)).map((t) => t.q)).toEqual(["what's on the list"]);
+    expect(await log.months()).toEqual(["2026-10", "2026-11"]);
+    expect((await log.month("2026-10")).map((t) => t.a)).toEqual(["The store brand is $3.49 against $5.29."]);
+    expect((await log.month("2026-11")).map((t) => t.q)).toEqual(["what's on the list"]);
+    expect(chatRefusal("The store brand is $3.49")).toBeNull();
+    expect(chatRefusal("The lawyer called about the lawsuit")).toBe("legal");
   });
 });

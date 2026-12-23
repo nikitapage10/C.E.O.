@@ -103,6 +103,28 @@ export function memoryRefusal(text: string, skipTerms: readonly string[] = []): 
   return null;
 }
 
+/**
+ * Why a whole conversation turn can't be kept in the chats, or null when it can (one mind, Nikita 2026-12-23). The
+ * memory's rules but for one: a plain amount no longer drops the turn, so the price of oat milk or a cheaper swap is
+ * remembered. Bills, debts, statements and bank matters (the email filter's own rules), legal matters, private details,
+ * the skip list and the priority list still leave it out whole.
+ */
+/** Talk that is his money, not a price in a shop: accounts, bills, debts, pay, taxes, investments. */
+const MONEY_TALK =
+  /\b(?:bank(?:ing|s)?|checking|savings|account (?:balance|number)|bank balance|statement|invoice|bills?|billing|autopay|past due|overdue|amount due|owe[ds]?|debts?|collections?|loans?|mortgage|rent|credit (?:card|limit|score|report)|debit card|card number|payments?|paycheck|payroll|salary|income|net worth|tax(?:es)?|1099|w-?2|refund|deposits?|withdrawals?|wire transfers?|venmo|paypal|zelle|invest(?:ment|ments|ing)?|stocks?|portfolio|dividends?|brokerage|401k|ira|crypto|bitcoin|wallet|insurance premium)\b/i;
+/** Talk that is a legal matter. */
+const LEGAL_TALK = /\b(?:contract|lawsuit|legal notice|subpoena|summons|court|attorney|lawyer|settlement|sued?|suing|jury|lease agreement)\b/i;
+
+export function chatRefusal(text: string, skipTerms: readonly string[] = []): Refusal | null {
+  if (privateParts(text).length) return "private";
+  if (LISTS.test(text)) return "lists";
+  if (LEGAL.test(text) || LEGAL_TALK.test(text)) return "legal";
+  if (MONEY_TALK.test(text)) return "money";
+  const low = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  if (skipTerms.some((t) => t.trim() && low.includes(` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `))) return "skip";
+  return null;
+}
+
 /** How Skippy says no to keeping something, by reason. Safe to say aloud: it never repeats the words. */
 export const REFUSAL_SAY: Record<Refusal, string> = {
   private: "That has private details in it (a number, an address, a name or a key), so I won't keep it.",

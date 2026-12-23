@@ -7,6 +7,8 @@
  *   Pages       knowledge pages by topic, each with its source and date: a title and summary for the index, and a body.
  *   Facts       single facts Nikita confirmed ("remember that…" waits for his Yes tap), or mirrored from the project's
  *               memory (source "project"); looked up, never all loaded.
+ *   Recent      a short summary of the last few days (at most RECENT_MAX), rewritten by the upkeep pass and loaded with
+ *               the card, so he knows what they were just talking about without looking anything up.
  *   Journal     the Desk's and the phone's turns, trimmed, the last JOURNAL_DAYS days, read each night by the distiller
  *               (#1126, ./distill.ts), which keeps new facts, refreshes the core card and notes what to ask him next.
  *
@@ -40,6 +42,13 @@ export const JOURNAL_DAYS = 30;
 export const JOURNAL_MAX = 600;
 export const CURIOUS_MAX = 5;
 export const CURIOUS_LEN = 200;
+export const RECENT_MAX = 1_200;
+/** The most of the notebook's index that rides along with the card. */
+export const INDEX_MAX = 1_500;
+/** The most of the goals pages that rides along with the card. */
+export const GOALS_MAX = 700;
+/** The topic whose pages are his goals: loaded with the card, so every answer can lean on them. */
+export const GOALS_TOPIC = "goals";
 const JOURNAL_Q = 240;
 const JOURNAL_A = 360;
 
@@ -75,8 +84,10 @@ export interface Memory {
   facts: Fact[];
   /** What Skippy would like to learn about Nikita (#1126), from the nightly pass: he may ask one when it fits. */
   curious?: string[];
-  /** When the nightly pass last read the journal (#1126). */
+  /** When the upkeep pass last read the journal (#1126). */
   distilledAt?: string;
+  /** The last few days in a few sentences, from the upkeep pass (./distill.ts). */
+  recent?: string;
 }
 
 export interface JournalTurn {
@@ -147,6 +158,9 @@ const cleanTopic = (v: unknown) => (typeof v === "string" ? plainLine(v, TOPIC_M
 const cleanSource = (v: unknown): MemorySource => (SOURCES.includes(v as MemorySource) ? (v as MemorySource) : "import");
 const iso = (v: unknown, fallback: string) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : fallback);
 
+/** The recent-days summary as kept: plain text, a few lines at most. */
+const cleanRecent = (v: string) => v.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n]/gu, "").replace(/\p{Cf}/gu, "").replace(/\n{2,}/g, "\n").trim().slice(0, RECENT_MAX);
+
 function cleanMemory(raw: unknown): Memory {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Memory>;
   const now = new Date(0).toISOString();
@@ -166,6 +180,7 @@ function cleanMemory(raw: unknown): Memory {
     facts,
     ...(curious.length && { curious }),
     ...(typeof r.distilledAt === "string" && !Number.isNaN(Date.parse(r.distilledAt)) && { distilledAt: new Date(r.distilledAt).toISOString() }),
+    ...(typeof r.recent === "string" && r.recent.trim() && { recent: cleanRecent(r.recent) }),
   };
 }
 
@@ -175,7 +190,8 @@ function cleanMemory(raw: unknown): Memory {
 const sourceWords = (f: Fact) => (isSure(f) ? (f.source === "distiller" ? "confirmed" : f.source) : "worked out from talks, not confirmed");
 
 const STOP = new Set("a an and are as at be by did do does for from had has have he her his i in is it its me my of on or our she that the their them they this to was we what when where which who why will with you your about tell know like".split(" "));
-const words = (s: string) =>
+/** The words a search goes by: lower-cased, no accents or marks, the small words left out. */
+export const words = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFKD")
@@ -238,8 +254,11 @@ export interface MemoryStore {
   /** Nikita's word on a fact: right as it stands, or in his own words. */
   settleFact(id: string, text?: string): Promise<Saved<Fact>>;
   setCore(text: string): Promise<Saved<string>>;
-  /** The nightly pass's bookkeeping (#1126): what to ask about next, and when it last ran. Each question through the rules. */
-  setCurious(curious: string[], distilledAt: string): Promise<void>;
+  /**
+   * The upkeep pass's bookkeeping (#1126): what to ask about next, when it last ran, and the last few days in a few
+   * sentences (kept as it was when left out or when it trips the rules). Each question through the rules.
+   */
+  setCurious(curious: string[], distilledAt: string, recent?: string): Promise<void>;
   journal(turn: JournalTurn, now: number): Promise<boolean>;
   readJournal(now: number): Promise<JournalTurn[]>;
 }
@@ -319,12 +338,14 @@ abstract class Checked implements MemoryStore {
     return this.change<Saved<string>>((raw) => ({ next: { ...cleanMemory(raw), core }, result: { ok: true as const, value: core } }));
   }
 
-  async setCurious(curious: string[], distilledAt: string): Promise<void> {
+  async setCurious(curious: string[], distilledAt: string, recent?: string): Promise<void> {
     const kept = curious.map((c) => plainLine(c, CURIOUS_LEN)).filter((c) => c && !memoryRefusal(c, this.skipTerms)).slice(0, CURIOUS_MAX);
+    const lately = recent === undefined ? "" : cleanRecent(recent);
+    const fresh = lately && !memoryRefusal(lately, this.skipTerms) ? lately : "";
     await this.change((raw) => {
       const cur = cleanMemory(raw);
       const { curious: _c, ...rest } = cur;
-      return { next: { ...rest, ...(kept.length && { curious: kept }), distilledAt }, result: null };
+      return { next: { ...rest, ...(kept.length && { curious: kept }), distilledAt, ...(fresh && { recent: fresh }) }, result: null };
     });
   }
 
@@ -387,9 +408,44 @@ export class MemoryMemory extends Checked {
   }
 }
 
-/** The core card as the agent's always-loaded block, with the rules he gave Skippy (./notes.ts rulesBlock) under it. */
+/** The notebook's index as it rides with the card: every page's title and id under its subject, newest pages first. */
+export function notebookIndex(m: Memory, max = INDEX_MAX): string {
+  const by = new Map<string, string[]>();
+  for (const p of [...m.pages].sort((a, b) => b.at.localeCompare(a.at))) by.set(p.topic, [...(by.get(p.topic) ?? []), `${p.title} [${p.id}]`]);
+  let out = "";
+  for (const [topic, titles] of by) {
+    const line = `${topic}: ${titles.join("; ")}`;
+    if (out.length + line.length + 1 > max) break;
+    out += `${out ? "\n" : ""}${line}`;
+  }
+  return out;
+}
+
+/** His goals as the card carries them: the goals pages' own words, newest first, cut to fit. */
+export function goalsBlock(m: Memory, max = GOALS_MAX): string {
+  return m.pages
+    .filter((p) => p.topic === GOALS_TOPIC)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((p) => `${p.title}: ${(p.body.trim() || p.summary).replace(/\s*\n\s*/g, " / ")}`)
+    .join("\n")
+    .slice(0, max);
+}
+
+/**
+ * What the agent always has loaded: the core card, the rules he gave Skippy (./notes.ts rulesBlock), his goals, the
+ * last few days, the notebook's index (so a page is one memory_read away) and what Skippy would like to learn.
+ */
 export function coreBlock(m: Memory, rules = ""): string {
   const card = m.core.trim() || "(No core card yet. Learn what Nikita tells you, and look things up in memory when it matters.)";
-  const core = rules ? `${card}\n${rules}` : card;
-  return m.curious?.length ? `${core}\nThings you'd like to learn about him (ask one only when it fits: small talk or a relaxed chat, never mid-task, on a quick lookup or more than once a conversation): ${m.curious.join(" | ")}` : core;
+  const goals = goalsBlock(m);
+  const index = notebookIndex(m);
+  const parts = [
+    card,
+    rules,
+    goals && `His goals (your notebook's goals pages):\n${goals}`,
+    m.recent && `The last few days, from your notebook (a summary, not his exact words):\n${m.recent}`,
+    index && `Your notebook's pages by subject (memory_read with the id in brackets for a whole page):\n${index}`,
+    m.curious?.length && `Things you'd like to learn about him (ask one only when it fits: small talk or a relaxed chat, never mid-task, on a quick lookup or more than once a conversation): ${m.curious.join(" | ")}`,
+  ];
+  return parts.filter(Boolean).join("\n");
 }

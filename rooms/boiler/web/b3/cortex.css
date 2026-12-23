@@ -42,6 +42,9 @@
 .desk .b3d .cx-find { width: 170px; padding: 7px 0; font: 300 14px var(--b3-f); color: #f3ede2; background: none; border: 0; border-bottom: 1px solid rgba(255, 236, 205, 0.16); }
 .desk .b3d .cx-edit { display: flex; gap: 8px; align-items: center; padding: 10px 0; } .desk .b3d .cx-edit input { flex: 1; min-width: 0; padding: 8px 10px; font: 300 15px var(--b3-f); color: #f3ede2; background: rgba(255, 255, 255, 0.05); border: 0; border-radius: 5px; }
 .desk .b3d .cx-card { display: block; width: 100%; padding: 12px 14px; margin-bottom: 10px; font: 300 14.5px/1.55 var(--b3-f); color: #ece4d6; background: rgba(255, 255, 255, 0.035); border: 0; border-radius: 5px; resize: vertical; }
+.desk .b3d .cx-lately { margin-top: 14px; padding: 12px 14px; border-left: 2px solid color-mix(in srgb, var(--a) 60%, transparent); background: rgba(255, 236, 205, 0.035); border-radius: 0 10px 10px 0; }
+.desk .b3d .cx-lately b { display: block; font: 400 11px var(--b3-mono); letter-spacing: 0.08em; text-transform: uppercase; color: #8d867a; } .desk .b3d .cx-lately p { margin: 6px 0 0; font: 300 14px/1.6 var(--b3-f); color: #cfc6b6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.desk .b3d .cx-pages b i { margin-left: 6px; font: 400 10px var(--b3-mono); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; color: #8d867a; }
 .desk .b3d .cx-pages { margin-top: 12px; }
 .desk .b3d .cx-pages button { display: block; width: 100%; padding: 10px 0; text-align: left; background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.045); cursor: pointer; }
 .desk .b3d .cx-pages b { display: block; font: 300 15px var(--b3-f); color: #ece4d6; } .desk .b3d .cx-pages small { display: block; margin-top: 2px; font: 300 13px/1.45 var(--b3-f); color: #8d867a; }

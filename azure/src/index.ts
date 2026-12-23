@@ -55,7 +55,7 @@ import * as senaterecord from "../../api/senate-record.js";
 import * as sitelogin from "../../api/_site/login.js";
 import * as sitepassword from "../../api/_site/control.js";
 import * as skippy from "../../api/skippy.js";
-import { DISTILL_SCHEDULE, runDistill } from "../../api/_skippy/agent/distill.js";
+import { DISTILL_SCHEDULE, UPKEEP_SCHEDULE, runDistill, runUpkeep } from "../../api/_skippy/agent/distill.js";
 import * as todaytodos from "../../api/_today/route.js";
 import * as skippyvoice from "../../api/skippy-voice.js";
 import * as skippyroom from "../../api/_skippy/roomroute.js";
@@ -383,7 +383,23 @@ timer("skippy_distill", {
     const got = await runDistill().catch(() => ({ state: "failed" as const }));
     if (got === "not-set-up") return;
     if (got.state === "failed") context.warn("skippy distill: failed");
-    else if (got.state === "learned") context.log(`skippy distill: ${got.facts} facts kept, ${got.refused} refused, core ${got.core ? "updated" : "kept"}, ${got.curious} to ask`);
+    else if (got.state === "learned") context.log(`skippy distill: ${got.facts} facts kept, ${got.pages} pages written, ${got.refused} refused, core ${got.core ? "updated" : "kept"}, ${got.curious} to ask`);
+  },
+});
+
+// Skippy's notebook, kept up after each conversation (one Skippy, 2026-12-23): every 15 minutes, and only once his
+// last turn is 20 minutes old, the same pass reads what was said since it last looked. Nothing new: two private-store
+// reads and no model. Counts only.
+timer("skippy_upkeep", {
+  schedule: UPKEEP_SCHEDULE,
+  runOnStartup: false,
+  useMonitor: false,
+  handler: async (_timer, context) => {
+    await keysFresh();
+    const got = await runUpkeep().catch(() => ({ state: "failed" as const }));
+    if (got === "not-set-up") return;
+    if (got.state === "failed") context.warn("skippy upkeep: failed");
+    else if (got.state === "learned") context.log(`skippy upkeep: ${got.facts} facts kept, ${got.pages} pages written, ${got.refused} refused`);
   },
 });
 

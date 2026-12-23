@@ -58,6 +58,10 @@ export interface Mind {
   core: string;
   facts: MindFact[];
   pages: MindPage[];
+  /** The last few days in a few sentences, as his notebook keeps them. */
+  recent: string;
+  /** When the notebook was last tidied after a conversation, or null before the first time. */
+  tidiedAt: string | null;
   notes: MindNote[];
   traces: MindTrace[];
   tools: MindTool[];
@@ -102,6 +106,8 @@ export async function loadCortex(): Promise<void> {
         core: typeof memory.body.core === "string" ? memory.body.core : "",
         facts: list(memory.body.facts),
         pages: list(memory.body.pages),
+        recent: typeof memory.body.recent === "string" ? memory.body.recent : "",
+        tidiedAt: typeof memory.body.tidiedAt === "string" ? memory.body.tidiedAt : null,
         notes: list(cortex.body.notes),
         traces: list(cortex.body.traces),
         tools: list(cortex.body.tools),

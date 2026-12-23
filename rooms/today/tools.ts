@@ -41,6 +41,23 @@ export const TOOLS: readonly RoomTool[] = [
     input: { type: "object", properties: { id: { type: "string", maxLength: 24 } }, required: ["id"], additionalProperties: false },
     effect: "read",
   },
+  {
+    name: "conversation_search",
+    room: "today",
+    title: "Looked back through our conversations",
+    description:
+      "Search every conversation you and Nikita have had, kept for good, when he asks what was said, asked or decided before (\"what did we say about…\", \"when did I ask you…\", \"that thing from last month\") and the conversation so far, <core> and your notebook don't already answer it. Returns the best matching turns with their dates. Not for who he is or what he likes (memory_lookup).",
+    input: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 120, description: "A few words that would have been said." },
+        month: { type: "string", maxLength: 7, description: "Optional: only this month, as YYYY-MM." },
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
+    effect: "read",
+  },
   // The Desk's own library (#1141): the repo's public docs, lore, room manifests and dossiers, and the Foundry's open issues.
   {
     name: "desk_lookup",

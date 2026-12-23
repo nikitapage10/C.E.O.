@@ -2687,11 +2687,11 @@
 }
 
 
-/* ── on a phone (#1045): the controls first, the house behind them ──
-   The lights, the tabs and the house-wide gauges stand in one column at the top, in reach without a sideways scroll;
-   the house lies behind them one screen tall, dimmed and fading out, and takes no touch (`ph-scene`, @ceo/engine
-   phone.css), so a finger on it scrolls the page. "Explore the house" brings it forward to turn, zoom and tap
-   ([data-explore]); the controls step aside until "Back to the controls". */
+/* ── on a phone (#1045): the house at the top of the page, the controls under it ──
+   The house shows in full light between the title and the lights, and takes no touch (`ph-scene`, @ceo/engine
+   phone.css), so a finger on it scrolls the page. The lights and the house-wide console follow in one column. A tap
+   on the house ("Explore the house") brings it forward to turn, zoom and tap ([data-explore]); the controls step
+   aside until "Back to the controls". */
 @media (max-width: 760px) {
   [data-room="haven"] .hv-stage {
     height: auto;
@@ -2708,17 +2708,25 @@
     gap: 14px;
     min-height: 0;
   }
+  /* The house shows between the title and the lights, and fades out under the lights' own glass. */
   [data-room="haven"] .hv-house,
   [data-room="haven"] .hv-labs {
     inset: -14px calc(-1 * var(--fl-pad, 16px)) auto;
-    height: calc(100svh - var(--ph-top) - var(--ph-bot));
-    opacity: 0.62;
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-    transition: opacity 0.35s ease;
+    height: min(74svh, 620px);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
   }
-  [data-room="haven"] .hv-labs {
-    opacity: 0.4;
+  /* The rooms' names are too much at this size: they come with Explore. */
+  [data-room="haven"]:not([data-explore]) .hv-labs {
+    opacity: 0;
+  }
+  [data-room="haven"] .hv-head > .hv-sum {
+    line-height: 1.35;
+    color: var(--hv-ink);
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.7), 0 1px 10px rgba(0, 0, 0, 0.9);
+  }
+  [data-room="haven"] .hv-head > .hv-out-now {
+    margin-top: 2px;
   }
   [data-room="haven"] .hv-head {
     max-width: none;
@@ -2731,35 +2739,36 @@
     align-self: flex-start;
   }
   [data-room="haven"] .hv-h1 {
-    font-size: 40px;
+    font-size: 36px;
   }
   [data-room="haven"] .hv-lt,
   [data-room="haven"] .hv-lt-scene,
   [data-room="haven"] .hv-lt-pow {
     min-height: 44px;
   }
+  /* The clear part of the page, where the house shows: a tap anywhere on it is Explore. */
   [data-room="haven"] .hv-explore {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 40px;
-    margin-top: 10px;
-    padding: 0 16px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    height: clamp(190px, 31svh, 290px);
+    padding: 0 0 8px;
+    border: 0;
+    background: none;
+    touch-action: pan-y;
+  }
+  [data-room="haven"] .hv-explore span {
+    padding: 9px 14px;
     border: 1px solid rgba(var(--hv-gold), 0.4);
     border-radius: 999px;
-    background: rgba(6, 7, 10, 0.55);
+    background: rgba(6, 7, 10, 0.72);
     color: rgb(var(--hv-gold));
     font: 500 13px var(--hv-text);
-    letter-spacing: 0.02em;
   }
-  [data-room="haven"] .hv-explore::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: rgb(var(--hv-gold));
-    box-shadow: 0 0 10px rgba(var(--hv-gold), 0.8);
+  [data-room="haven"] .hv-explore:focus-visible {
+    outline: 2px solid rgb(var(--hv-gold));
+    outline-offset: 2px;
+    border-radius: 14px;
   }
   /* Exploring: the house forward, one screen tall; the controls aside. */
   [data-room="haven"][data-explore] .hv-stage {

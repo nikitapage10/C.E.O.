@@ -485,6 +485,7 @@ export class House {
   private lightEnds = new Map<string, THREE.Vector3>();
   /** The control cards' pictures waiting to be taken, one a frame. */
   private shots: string[] = [];
+  private shotAt = 0;
   private shotTimer = 0;
   private shotDay = -1;
   private dot: HTMLCanvasElement | null = null;
@@ -1575,7 +1576,7 @@ export class House {
     const narrow = this.W < 600;
     const top = narrow ? Math.max(this.H * 0.04, (this.opts.clearTop?.() ?? 0) + 6) : this.H * 0.05;
     // Snug (#671): the rooms' own corners fill the box, with only a sliver of margin.
-    const m0 = narrow ? { l: this.W * 0.02, r: this.W * 0.02, t: top, b: this.H * 0.04 } : { l: this.W * 0.015, r: this.W * 0.02, t: top, b: this.H * 0.03 + (this.opts.clearFoot?.() ?? 0) };
+    const m0 = narrow ? { l: this.W * 0.02, r: this.W * 0.02, t: top, b: this.H * 0.02 + (this.opts.clearFoot?.() ?? 0) } : { l: this.W * 0.015, r: this.W * 0.02, t: top, b: this.H * 0.03 + (this.opts.clearFoot?.() ?? 0) };
     const corners: [number, number][] = [];
     for (const r of this.plan.rooms) for (const [px, py, pw, ph] of r.parts) for (const [cx, cy] of [[px, py], [px + pw, py], [px, py + ph], [px + pw, py + ph]] as const) corners.push([this.wx(cx) - tx, this.wz(cy) - tz]);
     const fitWith = (m: typeof m0) => {
@@ -2107,7 +2108,11 @@ export class House {
       if (Math.abs(nowL - was) > 0.001) moving = true;
       this.litNow.set(r.id, nowL);
     }
-    if (this.shots.length && !this.tween && !this.backdrop) this.takePicture(this.shots.shift()!);
+    // Each picture draws the whole house once more: one at a time, with room between them for the page to breathe.
+    if (this.shots.length && !this.tween && !this.backdrop && now - this.shotAt > 150) {
+      this.shotAt = now;
+      this.takePicture(this.shots.shift()!);
+    }
     if (this.opts.reduce && !this.dirty && !moving) return;
     const t = this.opts.reduce ? 2.5 : (now - this.t0) / 1000;
     this.updateLights(t, dt, now);

@@ -47,19 +47,19 @@ describe("a machine's card", () => {
 
   it("says what the vacuum is doing and its battery, or its alert instead", () => {
     const v = dev({ vendor: "roborock", kind: "vacuum", state: "docked", battery: 81 });
-    expect(cardOf("roborock", [v])).toEqual({ value: "Docked", line: "Battery 81%", needs: false });
-    expect(cardOf("roborock", [{ ...v, alerts: ["clean water tank empty"] }])).toEqual({ value: "Docked", line: "Clean water tank empty", needs: true });
+    expect(cardOf("roborock", [v])).toEqual({ value: "Docked", line: "Battery 81%", needs: false, level: 81, busy: false });
+    expect(cardOf("roborock", [{ ...v, alerts: ["clean water tank empty"] }])).toEqual({ value: "Docked", line: "Clean water tank empty", needs: true, level: 81, busy: false });
   });
 
   it("says the next meal and the water, and food running low before either", () => {
-    expect(cardOf("petlibro", [dry, water])).toEqual({ value: "6:30 PM", line: "Next meal · Water 58%", needs: false });
-    expect(cardOf("petlibro", [{ ...dry, foodLow: true }, water])).toEqual({ value: "Food low", line: "Water 58%", needs: true });
+    expect(cardOf("petlibro", [dry, water])).toEqual({ value: "6:30 PM", line: "Next meal · Water 58%", needs: false, level: 58, busy: false });
+    expect(cardOf("petlibro", [{ ...dry, foodLow: true }, water])).toEqual({ value: "Food low", line: "Water 58%", needs: true, level: 58, busy: false });
     expect(cardOf("petlibro", [dry, { ...water, water: 12 }])).toMatchObject({ needs: true });
   });
 
   it("says when the litter box's drawer is full", () => {
     const box = dev({ vendor: "whisker", kind: "litter", drawer: 30, litter: 80 });
-    expect(cardOf("whisker", [box])).toEqual({ value: "Ready", line: "Drawer 30% · litter 80%", needs: false });
+    expect(cardOf("whisker", [box])).toEqual({ value: "Ready", line: "Drawer 30% · litter 80%", needs: false, level: 80, busy: false });
     expect(cardOf("whisker", [{ ...box, drawer: 92 }])).toMatchObject({ value: "Drawer full", needs: true });
   });
 

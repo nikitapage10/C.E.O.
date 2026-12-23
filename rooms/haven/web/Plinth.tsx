@@ -235,7 +235,7 @@ export const pointAt = (id: string, onPoint?: OnPoint) => ({
   onFocus: (e: FocusEvent<HTMLElement>) => e.currentTarget.matches(":focus-visible") && onPoint?.(id, e.currentTarget),
   onBlur: () => onPoint?.(null),
 });
-type PointProps = ReturnType<typeof pointAt>;
+export type PointProps = ReturnType<typeof pointAt>;
 
 /** Each machine's own picture (our renders, `/desk/haven/`) and what he calls it. */
 const MACHINE: Partial<Record<GaugeId, { title: string; art: Render }>> = {
@@ -274,7 +274,13 @@ function Machine({ g, devices, open, onPop, point }: { g: Gauge; devices: Device
   const value = says?.value ?? g.value, line = says?.line ?? g.state;
   const inner = (
     <>
-      <span className="hv-mArt">
+      <span className="hv-mArt" data-busy={says?.busy ? "" : undefined}>
+        {typeof says?.level === "number" && (
+          <svg className="hv-mRing" viewBox="0 0 76 76" aria-hidden="true">
+            <circle cx="38" cy="38" r="36" pathLength="100" />
+            <circle cx="38" cy="38" r="36" pathLength="100" className="is-level" strokeDasharray={`${says.level} 100`} />
+          </svg>
+        )}
         <img src={renderUrl(art)} alt="" loading="lazy" decoding="async" draggable={false} />
       </span>
       <span className="hv-gTxt">

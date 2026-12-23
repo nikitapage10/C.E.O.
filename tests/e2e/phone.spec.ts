@@ -9,8 +9,8 @@ import { FAKE_PLAN } from "../../api/_haven/plan.fixture.ts";
 /**
  * The Desk on a phone (#1045) on the built site: its own frame, not the desktop bar made small. A slim fixed bar at the
  * top with the room's name, the main rooms in a fixed bar at the bottom, every room and the room's tabs in a sheet,
- * and a finger dragged on either bar moves nothing. The desktop bar is never drawn there. The Haven puts its controls
- * first with the house behind them, still to the touch, until Explore the house. The plan is the made-up fixture.
+ * and a finger dragged on either bar moves nothing. The desktop bar is never drawn there. The Haven shows the
+ * house over its controls, still to the touch, until Explore the house. The plan is the made-up fixture.
  */
 
 const PORT = Number(process.env.E2E_PHONE_PORT ?? 5193);
@@ -112,7 +112,7 @@ test("the phone frame: fixed bars, the Rooms sheet with the room's tabs, and bar
   await expect(page.getByRole("dialog", { name: "Skippy, the Magnificent" })).toBeVisible();
 });
 
-test("the Haven on a phone: controls first, the house behind them and still to the touch until Explore the house", async ({ page }) => {
+test("the Haven on a phone: the house over its controls, and still to the touch until Explore the house", async ({ page }) => {
   const now = Date.now();
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * 3_600_000, device: "Test device", devices: [] } }));
@@ -128,7 +128,12 @@ test("the Haven on a phone: controls first, the house behind them and still to t
   await expect(strip).toBeVisible();
   expect(await strip.locator(".hv-plate").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await expect(house.locator("canvas.hv-gl")).toHaveCSS("pointer-events", "none");
-  await page.getByRole("button", { name: "Explore the house" }).tap();
+  // The page keeps its side margins, and the house has a clear stretch of its own above the lights.
+  const explore = page.getByRole("button", { name: "Explore the house" });
+  const gap = (await explore.boundingBox())!;
+  expect(gap.x).toBeGreaterThanOrEqual(12);
+  expect(gap.height).toBeGreaterThan(180);
+  await explore.tap();
   await expect(house.locator("canvas.hv-gl")).toHaveCSS("pointer-events", "auto");
   await expect(strip).toBeHidden();
   // A finger on the house lands on the house itself, not on an overlay drawn over it (#1051).

@@ -1,8 +1,9 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { KitchenItem } from "@ceo/desk/haven.ts";
+import { addOn, type KitchenItem } from "@ceo/desk/haven.ts";
 import { ShopWeek } from "../shopWeek.ts";
 import { needsOf, shopLine, statusOf, type MealsFile, type Need, type StockLevel } from "../meals.ts";
+import { inPlace, needKey, useBasket } from "./basket.ts";
 import { amount, low } from "./cooking.js";
 import { useHandheld } from "./handheld.ts";
 import { isStill, Plate, useStone } from "./Plate.tsx";
@@ -14,8 +15,22 @@ const DoorDashShop = lazy(() => import("../DoorDashShop.tsx"));
 
 /** The week's needs from today on, and whatever else is waiting on the Kitchen list. */
 export function toBuy(f: MealsFile, items: KitchenItem[] | null, today: number): { needs: Need[]; others: KitchenItem[] } {
-  return { needs: needsOf(f, Math.max(0, today)), others: (items ?? []).filter((i) => !i.done && i.source !== "meals") };
+  const needs = needsOf(f, Math.max(0, today));
+  // Garlic for Thursday and garlic he added himself is one thing to pick up.
+  const has = new Set(needs.map((n) => n.item.toLowerCase()));
+  return { needs, others: (items ?? []).filter((i) => !i.done && i.source !== "meals" && !has.has(i.name.toLowerCase())) };
 }
+
+/** The lines on the Kitchen list that a need stands for: the week's own, and one he wrote himself. */
+const linesOf = (items: KitchenItem[] | null, n: Need): KitchenItem[] =>
+  (items ?? []).filter((i) => !i.done && (i.name.toLowerCase() === n.item.toLowerCase() || (i.source === "meals" && i.name.toLowerCase().startsWith(n.item.toLowerCase()))));
+
+/** As a shop sells it: garlic comes by the head, about ten cloves each. */
+export const toPick = (n: Need): string => {
+  if (!/^garlic$/i.test(n.item) || !/^cloves?$/i.test(n.unit)) return amount(n.qty, n.unit);
+  const heads = Math.max(1, Math.ceil(n.qty / 10));
+  return `${heads} ${heads === 1 ? "head" : "heads"}`;
+};
 
 const Level = ({ l }: { l: StockLevel }) => (
   <svg viewBox="0 0 8 24" aria-hidden="true">
@@ -25,7 +40,7 @@ const Level = ({ l }: { l: StockLevel }) => (
 );
 
 /** Shopping: what the rest of the week needs, what's in the house, and what could be cooked with it right now. */
-export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { f: MealsFile; meals: Meals; items: KitchenItem[] | null; today: number; onTick: (i: KitchenItem) => void; onLook: (meal: string, from?: DOMRect) => void; kingSoopers: ReactNode }) {
+export function Shop({ f, meals, items, today, onTick, onReread, onLook, kingSoopers }: { f: MealsFile; meals: Meals; items: KitchenItem[] | null; today: number; onTick: (i: KitchenItem) => void; onReread: () => void; onLook: (meal: string, from?: DOMRect) => void; kingSoopers: ReactNode }) {
   const { needs, others } = useMemo(() => toBuy(f, items, today), [f, items, today]);
   const house = useMemo(() => houseOf(f), [f]);
   const now = useMemo(
@@ -42,6 +57,47 @@ export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { 
   const [busy, setBusy] = useState(false);
   const total = needs.length + others.length;
 
+  /* ── on a phone, in the shop: a ticked thing keeps its place ── */
+  const phone = useHandheld();
+  const basket = useBasket();
+  const [seen] = useState<string[]>([]);
+  const inIt = phone ? basket.picked : [];
+  const needRows = inPlace(seen, needs, inIt.flatMap((p) => ("need" in p ? [p.need] : [])), needKey);
+  const otherRows = inPlace(seen, others, inIt.flatMap((p) => ("item" in p ? [p.item] : [])), (i) => i.id);
+  const have = [...needRows, ...otherRows].filter((r) => r.got).length;
+  const again = (key: string) => {
+    const p = basket.picked.find((x) => x.key === key);
+    basket.back(key);
+    if (!p) return;
+    if ("item" in p) return onTick({ ...p.item, done: true });
+    for (const i of items ?? []) if (p.lines.includes(i.id) && i.done) onTick(i);
+    meals.edit({ op: "stock", set: { [p.need.item.toLowerCase()]: p.need.low ? 1 : 0 } });
+  };
+  const tap = (i: KitchenItem, got: boolean) => {
+    if (got) return again(i.id);
+    if (!phone) return leave(i.id, () => onTick(i));
+    basket.pick({ key: i.id, at: Date.now(), item: i });
+    onTick(i);
+  };
+
+  /* ── adding by hand ── */
+  const [adding, setAdding] = useState(false);
+  const add = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const box = e.currentTarget.elements.namedItem("thing") as HTMLInputElement;
+    const text = box.value.trim();
+    if (!text || adding) return;
+    setAdding(true);
+    const r = await addOn("kitchen", text);
+    setAdding(false);
+    if (!r.ok) return meals.say("That didn't go through. Try again.");
+    // What he wrote stays if it failed. Now it's on the list, the line is ready for the next thing.
+    box.value = "";
+    onReread();
+    const { added, already } = r.data;
+    meals.say(added.length ? `${added.join(", ")} added` : `${already.join(", ")} ${already.length === 1 ? "is" : "are"} already on the list`);
+  };
+
   const leave = (key: string, then: () => void) => {
     setGoing((g) => new Set([...g, key]));
     window.setTimeout(
@@ -52,13 +108,18 @@ export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { 
       isStill() ? 0 : 320,
     );
   };
-  const got = (n: Need) =>
-    leave(n.item + n.unit, () => {
+  const got = (n: Need) => {
+    const go = () => {
       // Its line on the Kitchen list goes with it, so the phone and the store's cart agree.
-      const line = (items ?? []).find((i) => !i.done && i.source === "meals" && i.name.toLowerCase().startsWith(n.item.toLowerCase()));
-      if (line) onTick(line);
-      meals.edit({ op: "stock", set: { [n.item.toLowerCase()]: 2 } }, `${n.item} is in the ${roomFor(n.item).toLowerCase()}`);
-    });
+      const lines = linesOf(items, n);
+      lines.forEach(onTick);
+      if (phone) basket.pick({ key: needKey(n), at: Date.now(), need: n, lines: lines.map((i) => i.id) });
+      // On a phone the line through it says so, right where he tapped.
+      meals.edit({ op: "stock", set: { [n.item.toLowerCase()]: 2 } }, phone ? null : `${n.item} is in the ${roomFor(n.item).toLowerCase()}`);
+    };
+    if (phone) go();
+    else leave(n.item + n.unit, go);
+  };
   const order = async () => {
     setBusy(true);
     const ok = await meals.send();
@@ -70,23 +131,29 @@ export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { 
       <div className="sh">
         <div>
           <div className="hd">
-            <h2>{total ? `${total} ${total === 1 ? "thing" : "things"} to buy` : "Nothing to buy"}</h2>
+            <h2>{total ? `${total} ${total === 1 ? "thing" : "things"} ${have ? "to go" : "to buy"}` : have ? "That's everything" : "Nothing to buy"}</h2>
             {total ? (
               <button type="button" className="dd" disabled={busy} onClick={() => void order()}>
                 {busy ? "Getting the list ready…" : "Order it on DoorDash"}
               </button>
             ) : null}
           </div>
-          <p className="hint">{total ? "Everything the rest of the week needs, less what's in the house. Tap a thing once you have it." : "Plan a dinner and what it needs shows up here."}</p>
+          <p className="hint">{total ? (have ? `${have} in the basket. Tap one again to put it back.` : "Everything the rest of the week needs, less what's in the house. Tap a thing once you have it.") : have ? "It's all in the house now, and the plan knows." : "Plan a dinner and what it needs shows up here."}</p>
+          <form className="ask addit" onSubmit={(e) => void add(e)}>
+            <input name="thing" autoComplete="off" enterKeyHint="done" aria-label="Add something to the list" placeholder="Add paper towels, coffee…" />
+            <button type="submit" disabled={adding}>
+              Add
+            </button>
+          </form>
           {AISLE_ORDER.map((a) => {
-            const rows = needs.filter((x) => aisleOf(x.item) === a);
+            const rows = needRows.filter(({ x }) => aisleOf(x.item) === a);
             return rows.length ? (
               <div key={a}>
                 <h3>{a}</h3>
-                {rows.map((x) => (
-                  <button key={x.item + x.unit} type="button" className={`it${going.has(x.item + x.unit) ? " gone" : ""}`} aria-label={`Got ${shopLine(x)}`} onClick={() => got(x)}>
+                {rows.map(({ x, got: on }) => (
+                  <button key={x.item + x.unit} type="button" className={`it${on ? " in" : ""}${going.has(x.item + x.unit) ? " gone" : ""}`} aria-label={on ? `Put ${x.item} back` : `Got ${shopLine(x)}`} onClick={() => (on ? again(needKey(x)) : got(x))}>
                     <i />
-                    <span>{amount(x.qty, x.unit)}</span>
+                    <span>{toPick(x)}</span>
                     <span>
                       {x.item}
                       {x.low ? <small> running low</small> : null}
@@ -102,11 +169,11 @@ export function Shop({ f, meals, items, today, onTick, onLook, kingSoopers }: { 
               </div>
             ) : null;
           })}
-          {others.length ? (
+          {otherRows.length ? (
             <div>
               <h3>Also on the list</h3>
-              {others.map((i) => (
-                <button key={i.id} type="button" className={`it is-plain${going.has(i.id) ? " gone" : ""}`} aria-label={`Got ${i.name}`} onClick={() => leave(i.id, () => onTick(i))}>
+              {otherRows.map(({ x: i, got: on }) => (
+                <button key={i.id} type="button" className={`it is-plain${on ? " in" : ""}${going.has(i.id) ? " gone" : ""}`} aria-label={on ? `Put ${i.name} back` : `Got ${i.name}`} onClick={() => tap(i, on)}>
                   <i />
                   <span>{i.name}</span>
                 </button>

@@ -33,9 +33,11 @@ export function PhoneKitchen({ f, meals, today, title, weeks, buy, foot, hold, o
   const later = w.slots.map((s, i) => ({ s, i })).filter(({ i }) => i > today);
   // An empty stretch ahead: filling it comes before the list of empty plates.
   const bare = later.filter(({ s }) => plateOf(f, s, "dinner").kind === "open").length > 1;
-  const fill = (
+  // Nothing open, nothing to fill: the buttons only stand here when they can do something.
+  const gaps = useMemo(() => fillOf(f, from), [f, from]);
+  const fill = !gaps.length ? null : (
     <div className="kph-fill">
-      <button type="button" className={bare ? "gold" : "line"} onClick={() => deal(fillOf(f, from), "added, leaning on what's in the house", "Every meal is already planned")}>
+      <button type="button" className={bare ? "gold" : "line"} onClick={() => deal(gaps, "added, leaning on what's in the house", "Every meal is already planned")}>
         Fill my week
       </button>
       {f.last?.some((d) => d.dinner || d.lunch) ? (

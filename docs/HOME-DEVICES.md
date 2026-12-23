@@ -720,6 +720,8 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
   - *Wet hands*: a second tap on Next within a third of a second does nothing, a step's timer button is its countdown, a
     stopped timer can be brought back for 7 seconds, and a ringing one stops with a tap anywhere on its bar. After Done,
     Tonight says "Cooked and eaten." (`EATEN` in `places.ts`, kept on that phone for half a day).
+  - *In the shop* (`basket.ts`): on a phone a ticked thing keeps its place with a line through it for the length of a trip
+    (4 hours, on that phone), and a second tap puts it back. "Add" writes to the Kitchen list, several things by comma.
   - *Shopping* (`Shop.tsx`). What the rest of the week still needs, less what's in the house (`needsOf`, `stock`: plenty,
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.

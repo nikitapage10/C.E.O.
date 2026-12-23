@@ -1107,7 +1107,7 @@ export function RelayThread({ now }: { now: number }) {
 
   // Keys (#904, Nikita: WASD): W and S the person before and after, A later, D done; R or Enter into the reply box,
   // Enter there sends and Esc leaves it. Y sends a draft on screen, Z undoes; J and K move too; ? the list. Holding
-  // Space talks into the box (./holdSpace.ts). Never while typing in a field, and only while Relay is on screen (#934).
+  // L talks into the box (./holdSpace.ts). Never while typing in a field, and only while Relay is on screen (#934).
   useEffect(() => {
     if (!onScreen) return;
     const down = (e: KeyboardEvent) => {

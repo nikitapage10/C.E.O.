@@ -188,13 +188,16 @@ const say = async (page: Page, words: string) => {
 /**
  * Hands-free is switched on the Boiler Room's Controls since the Iris (#666): turn it on there, then walk into Relay
  * from the bar (the switch holds page to page, and the bar shows it while it listens). On a phone the bar is the
- * phone frame's own (#1045, PhoneNav.tsx): the top bar shows Hands-free, the bottom bar leads into Relay.
+ * phone frame's own (#1045, PhoneNav.tsx): the top bar shows Hands-free, Rooms leads into Relay.
  */
 const relayHandsFree = async (page: Page) => {
   await page.goto(`${BASE}/boiler/controls`);
   await page.getByRole("switch", { name: "Hands-free" }).click();
   await expect(page.locator("header.wv-nav").getByRole("button", { name: /Listening|Hands-free/ })).toBeVisible();
-  await page.getByRole("navigation", { name: "Desk" }).getByRole("link", { name: "Relay" }).click();
+  // On a phone Relay is in Rooms (#1378): the page's name in the top bar opens them.
+  const rooms = page.locator(".ph-title");
+  if (await rooms.isVisible()) await rooms.click();
+  await page.getByRole("navigation", { name: (await rooms.isVisible()) ? "Every room" : "Desk" }).getByRole("link", { name: "Relay" }).click();
   await expect(page.getByRole("region", { name: "Relay at a glance" })).toBeVisible();
 };
 /** Hands-free on from Settings, then back in Relay with `name` in focus (the walk round reorders who arrives first). */
@@ -207,13 +210,28 @@ const handsFreeOn = async (page: Page, name: string) => {
 const sends = (posts: Record<string, unknown>[]) => posts.filter((p) => p.action === "send");
 const focused = (page: Page) => page.locator(".cx-entry[data-focus]");
 const undoLine = (page: Page) => page.locator(".cx-undo");
-/** Scrolls the codex's pages to the entry for `name`. */
-const scrollTo = (page: Page, name: string) =>
-  page.evaluate((n) => {
+/**
+ * The entry in focus has stopped sliding in. A click before that makes Playwright scroll the codex to reach a moving
+ * button, which turns the page to somebody else; a finger never scrolls anything by tapping.
+ */
+const arrived = (page: Page) =>
+  page.waitForFunction(() => {
+    const at = () => {
+      const el = document.querySelector(".cx-entry[data-focus] textarea, .cx-entry[data-focus] button")?.getBoundingClientRect();
+      return el ? `${el.x} ${el.y}` : null;
+    };
+    const first = at();
+    return first !== null && new Promise<boolean>((done) => setTimeout(() => done(at() === first), 250));
+  });
+/** Scrolls the codex's pages to the entry for `name`, and waits for it to arrive. */
+const scrollTo = async (page: Page, name: string) => {
+  await page.evaluate((n) => {
     const el = [...document.querySelectorAll<HTMLElement>(".cx-entry")].find((e) => e.textContent?.includes(n));
     const root = document.querySelector<HTMLElement>(".cx-pages");
     if (el && root) root.scrollTo({ top: el.offsetTop });
   }, name);
+  await arrived(page);
+};
 
 for (const width of [1440, 400]) {
   test(`the codex: words make a draft, yes waits out the undo, and only then sends (${width} wide)`, async ({ page }) => {
@@ -341,14 +359,14 @@ for (const width of [1440, 400]) {
     await expect(box).not.toBeFocused();
     await page.waitForTimeout(300);
     expect(sends(posts)).toEqual([]);
-    // Hold Space (outside a text field) talks into the box; letting go ends it. Still nothing sends.
+    // Hold L (#1233; outside a text field) talks into the box; letting go ends it. Still nothing sends.
     await box.fill("");
     await box.press("Escape");
-    await page.keyboard.down("Space");
+    await page.keyboard.down("l");
     await expect(focused(page).locator(".cx-listen")).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __say: (t: string) => boolean }).__say("on my way"))).toBe(true);
     await expect(box).toHaveValue("on my way");
-    await page.keyboard.up("Space");
+    await page.keyboard.up("l");
     await expect(focused(page).locator(".cx-listen")).toHaveCount(0);
     // Enter in the box sends it, after the undo window; Z inside the window takes it back.
     await box.press("Enter");
@@ -519,6 +537,7 @@ test("Done sticks (#914): a reload inside the Undo window still sends it, and it
   // card's Done" could land on whichever card took the focus as a line came in (#1073).
   await expect(page.locator(".cx-count")).toContainText("3 waiting");
   await expect(focused(page)).toContainText("Sam Test");
+  await arrived(page);
   await page.locator(".cx-entry[data-focus]", { hasText: "Sam Test" }).getByRole("button", { name: /^Done/ }).click();
   await expect(page.locator(".cx-entry", { hasText: "Sam Test" })).toHaveCount(0);
   // Reloaded at once, before the five seconds are up: the Done goes as the page leaves, and Sam doesn't come back.
@@ -534,7 +553,7 @@ test("Done sticks (#914): a reload inside the Undo window still sends it, and it
   await expect(page.locator(".cx-rows li", { hasText: "Sam Test" })).toHaveCount(0);
 });
 
-test("a rule from a sentence, said with Space held (#950: no type box): \"invites can wait\" says what changed, with Undo", async ({ page }) => {
+test("a rule from a sentence, said with L held (#950: no type box): \"invites can wait\" says what changed, with Undo", async ({ page }) => {
   await page.addInitScript(FAKE_SPEECH);
   const posts = await stub(page);
   await page.goto(`${BASE}/relay`);
@@ -546,12 +565,12 @@ test("a rule from a sentence, said with Space held (#950: no type box): \"invite
   await expect(page.locator(".cx-dock").getByRole("button", { name: "Keys" })).toHaveCount(0);
   // #950: the "hold Space to talk, or type" row is gone too; the dock only names the mic while it is live.
   await expect(page.locator(".cx-dock")).not.toContainText(/hold Space/i);
-  // Holding Space (outside a field or a button) hands the open email's words to the Thread.
+  // Holding L (#1233; outside a field or a button) hands the open email's words to the Thread.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.down("Space");
+  await page.keyboard.down("l");
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __rec: unknown }).__rec), { timeout: 8_000 }).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __say: (t: string) => boolean }).__say("invites can wait"))).toBe(true);
-  await page.keyboard.up("Space");
+  await page.keyboard.up("l");
   await expect(undoLine(page)).toContainText("From now on, invites can wait.");
   await undoLine(page).getByRole("button", { name: /Undo/ }).click();
   await expect.poll(() => posts.filter((p) => p.action === "unblock")).toEqual([{ line: "email", action: "unblock", rule: "abcdefabcde1" }]);
@@ -702,6 +721,7 @@ test("#950: any of their earlier bubbles takes a tapback, and Reply answers it i
   await expect(page.locator(".cx-rows button", { hasText: "Jordan Test" })).toBeVisible();
   await page.locator(".cx-rows button", { hasText: "Jordan Test" }).click();
   await expect(focused(page)).toContainText("Jordan Test");
+  await arrived(page);
   // Their latest by default; a tap on an earlier bubble of theirs picks it.
   await expect(focused(page).locator(".cx-tbwhich")).toHaveText("on their latest");
   const earlier = focused(page).locator(".cx-ctx .cx-bub[data-pick]", { hasText: "did you see what I sent" });

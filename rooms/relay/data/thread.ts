@@ -231,10 +231,10 @@ export function offered(phase: Phase, ex: Exchange | null): Command[] {
   return all.filter((c) => allowed(c, phase, ex));
 }
 
-/** Keys: Y yes, N no, R reply (draft it), D done, L later, S skip, Z undo. On the page (#904) W and S move and A is Later first. */
+/** Keys: Y yes, N no, R reply (draft it), D done, S skip, Z undo. On the page (#904) W and S move and A is Later first. L is never one: held, it talks (#1233). */
 export function keyCommand(key: string): Command | null {
   const k = key.toLowerCase();
-  return k === "y" ? "yes" : k === "n" ? "no" : k === "s" ? "skip" : k === "z" ? "undo" : k === "l" ? "later" : k === "d" ? "done" : k === "r" ? "draft" : null;
+  return k === "y" ? "yes" : k === "n" ? "no" : k === "s" ? "skip" : k === "z" ? "undo" : k === "d" ? "done" : k === "r" ? "draft" : null;
 }
 
 /** "Send to Sam?" */

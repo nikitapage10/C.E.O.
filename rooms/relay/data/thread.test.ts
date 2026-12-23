@@ -96,7 +96,7 @@ describe("commands", () => {
   });
 
   it("maps the keys", () => {
-    expect(["y", "N", "s", "z", "l", "r", "d", "q"].map(keyCommand)).toEqual(["yes", "no", "skip", "undo", "later", "draft", "done", null]);
+    expect(["y", "N", "s", "z", "l", "r", "d", "q"].map(keyCommand)).toEqual(["yes", "no", "skip", "undo", null, "draft", "done", null]);
   });
 });
 

@@ -46,6 +46,8 @@ describe("a question never runs a home device (2026-11-06)", () => {
     expect(spokenAsked("Yeah, I didn't want that. Send the vacuum back.", { action: "vacuum.dock" })).toBe(true);
     expect(directAsk("what's in the wet feeder?")).toEqual({ tool: "home_status", input: { about: "wet-feeder" } });
     expect(directAsk("what's the temperature in the apartment?")?.tool).toBe("home_status");
+    // The days ahead and a chart are the forecast's, for the model to answer.
+    for (const ask of ["show me how the temperature changes over the next few days", "chart the temperature", "what's the temperature on Friday", "how cold does it get in the next 12 hours"]) expect(directAsk(ask)).toBeNull();
   });
 });
 

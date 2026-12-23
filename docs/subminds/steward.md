@@ -26,10 +26,17 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   one slim header and DoorDash as one feed with a floating cart (#1212).
 - **Device rails:** the feed cap, the litter gate and named rooms always apply. The Petlibro schedule lives on the
   feeder, read by serial number.
+- **The closet** (`/haven/closet`, #1348): one rail, and every garment a real thing hanging from it. Pieces are always
+  transparent cutouts, and the wall takes its colour from the piece in front. Clothing photos and tags stay in private
+  storage, never in the repo; the 22 samples in `apps/world/public/closet` are generic and leave once Nikita adds his
+  own. Cutouts share the $10 a month image budget. A new view should move the same garments, not open a new page.
 - **Mobile first:** design every Haven change for the phone too.
 
 ## Where things live
 
+- Closet: `api/_haven/closetShape.ts` (the outfit, packing and gap rules, shared with the browser), `closet.ts` (storage,
+  tagging, cutouts), `rooms/haven/web/closetScene.ts` (the 3D stage), `closetMotion.ts` (springs and rail layout).
+  Class names there start `cl-`, which `desk.css` also uses, so check for a clash before adding one.
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
 

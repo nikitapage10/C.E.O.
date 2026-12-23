@@ -14,7 +14,7 @@ export const PLAN_MAX = 5000;
 export const FLOORS = ["wood", "tile", "rubber", "stone", "carpet"] as const;
 export type Floor = (typeof FLOORS)[number];
 /** The Haven's content tabs a room can open. */
-export const TABS = ["kitchen", "hall", "pets", "gym"] as const;
+export const TABS = ["kitchen", "hall", "pets", "gym", "closet"] as const;
 export type Tab = (typeof TABS)[number];
 /** Where a device stands. `thermostat` is the climate's wall unit; `lights` names the room its climate lights. */
 export const SPOTS = ["vacuum", "dry-feeder", "wet-feeder", "fountain", "litter", "thermostat"] as const;

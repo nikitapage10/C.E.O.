@@ -87,6 +87,8 @@ const PET_SPOTS: readonly Spot[] = ["dry-feeder", "wet-feeder", "fountain", "lit
 /** The tab a room opens: its own, or Pets where the cat's things stand, or the Hall where the vacuum docks. */
 export function tabOf(plan: HavenPlan, room: PlanRoom): Tab | null {
   if (room.tab) return room.tab;
+  // The closet (#1348): a room the plan calls a closet opens it, unless the plan says otherwise.
+  if (/\bcloset\b/i.test(room.name)) return "closet";
   const here = plan.devices.filter((d) => roomAt(plan, d.x, d.y)?.id === room.id).map((d) => d.kind);
   if (here.some((k) => PET_SPOTS.includes(k))) return "pets";
   if (here.includes("vacuum")) return "hall";

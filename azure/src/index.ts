@@ -30,6 +30,7 @@ import * as talktiming from "../../api/_boot/talkTiming.js";
 import * as desktiming from "../../api/_boot/deskTiming.js";
 import * as haven from "../../api/_haven/route.js";
 import * as havenphotos from "../../api/_haven/photos.js";
+import * as havencloset from "../../api/_haven/closet.js";
 import * as homedevices from "../../api/_haven/devices/live.js";
 import * as havenlights from "../../api/_haven/lights/live.js";
 import * as havengoogle from "../../api/_haven/google/live.js";
@@ -110,6 +111,10 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // and made only for a passkey session (confirm-week queues the customized meals' photos, made after the answer on
   // OpenAI under the $10 a month images cap); the feed key may PUT one upload, answered with counts only.
   ["haven-photos", havenphotos.photosRoute, { settleMs: 2_500 }],
+  // The Haven's closet (#1348, api/_haven/closet.ts): phone photos of each piece in the private `haven-meals` container
+  // under closet/, tagged and redrawn as a clean flat-lay on OpenAI (the same $10 a month images cap), a passkey
+  // session only. An upload waits for its flat-lay (about 5-10 s) so the work never outlives the instance.
+  ["haven-closet", havencloset.closetRoute, { settleMs: 90_000 }],
   // Nikita's home devices (#632, docs/HOME-DEVICES.md): the Roborock vacuum, the Petlibro feeders and fountain and the
   // Litter-Robot, read and run from here with their logins in this Key Vault (or sealed in the private store). A
   // passkey session or a phone key; ?view=status is the public counts and states; connect is Connect Roborock, Desk only.

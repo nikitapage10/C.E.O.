@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { startHome, useHome, type Vendor, type VendorState } from "@ceo/desk/homeDevices.ts";
 import { loadCounts, loadKitchen, tickItem, type KitchenItem } from "@ceo/desk/haven.ts";
@@ -41,6 +41,9 @@ import "./sheetdeck.css";
  * out the Haven shows counts and states only, with no map. Health, pantry and device details stay behind the passkey.
  * The 3D chunk (three, from the Lattice's own chunk) loads only when there is a plan to draw.
  */
+
+/** The closet (#1348) loads only when opened, so the house keeps its first-load size. */
+const ClosetTab = lazy(() => import("./ClosetTab.tsx").then((m) => ({ default: m.ClosetTab })));
 
 const ACCENT = "240,201,135";
 /** The tabs, from the sub-menu past the house (`../sections.ts`), so the bar and the page list the same ones. */
@@ -629,7 +632,7 @@ export function Haven() {
 
 
       {open && signedIn && (
-        <div className={`hv-sheet${pathTab ? " is-tab" : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
+        <div className={`hv-sheet${pathTab ? " is-tab" : ""}${openTab === "closet" ? " is-closet" : ""}`} role="dialog" aria-modal="false" aria-label={sheetTitle} style={{ ["--hv-top" as string]: `${top}px` }}>
           <SheetSigils />
           <div className="hv-sheetIn">
             <div className="hv-sheetBar">
@@ -660,6 +663,10 @@ export function Haven() {
               <PetsTab devices={devices} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
             ) : openTab === "gym" ? (
               <GymTab onCounts={(gym) => setCounts((c) => (c ? { ...c, gym } : c))} />
+            ) : openTab === "closet" ? (
+              <Suspense fallback={<p className="hv-note">Opening the closet…</p>}>
+                <ClosetTab />
+              </Suspense>
             ) : openRoom && thePlan ? (
               <RoomTab room={openRoom} lit={lit[openRoom.id]} plan={thePlan} devices={devices} />
             ) : null}

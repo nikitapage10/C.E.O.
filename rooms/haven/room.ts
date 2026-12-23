@@ -22,6 +22,8 @@ export default defineRoom({
     "haven-meals": ["passkey"],
     // The meal photo library (#687): passkey session; the feed key may PUT one upload.
     "haven-photos": ["passkey", "token"],
+    // The closet (#1348): phone photos of his clothes, a passkey session only.
+    "haven-closet": ["passkey"],
   },
   keys: [],
   usesClaude: false,

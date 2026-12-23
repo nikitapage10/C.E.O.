@@ -1,0 +1,704 @@
+/*
+ * The Haven's closet (#1348): words over a 3D stage (closetScene.ts). The wall's colour changes with the piece, so
+ * nothing here owns a background: ink is light or dark by [data-ink], set as the wall crosses over. One family,
+ * Archivo, used for its width: names are set wide and stretch with the rail's speed (--run, -1 to 1).
+ */
+[data-room="haven"] .hv-sheet.is-closet {
+  overflow: hidden;
+  background: #17130f;
+  border-top: 0;
+}
+[data-room="haven"] .hv-sheet.is-closet::before,
+[data-room="haven"] .hv-sheet.is-closet .hv-sheet-sig,
+[data-room="haven"] .hv-sheet.is-closet .hv-sheetBar,
+[data-room="haven"] .hv-sheet.is-closet .hv-eyb,
+[data-room="haven"] .hv-sheet.is-closet .hv-sheetHead {
+  display: none;
+}
+[data-room="haven"] .hv-sheet.is-closet .hv-sheetIn {
+  max-width: none;
+  height: calc(100% - var(--ph-bot, 0px));
+  padding: 0;
+}
+[data-room="haven"] .cl {
+  --ink: 246, 238, 226;
+  --paper: 24, 19, 15;
+  --run: 0;
+  --pop: cubic-bezier(0.2, 1.1, 0.3, 1);
+  position: relative;
+  height: 100%;
+  min-height: 420px;
+  overflow: hidden;
+  color: rgb(var(--ink));
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  transition: color 0.45s;
+}
+[data-room="haven"] .cl[data-ink="dark"] {
+  --ink: 29, 22, 17;
+  --paper: 250, 243, 232;
+}
+[data-room="haven"] .cl.is-word {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+[data-room="haven"] .cl :where(button, input) {
+  color: inherit;
+  font: inherit;
+}
+[data-room="haven"] .cl button {
+  cursor: pointer;
+}
+[data-room="haven"] .cl :where(button, input):focus-visible {
+  outline: 2px solid rgb(var(--ink));
+  outline-offset: 3px;
+}
+[data-room="haven"] .cl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-room="haven"] .cl-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.9s;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+[data-room="haven"] .cl-stage:active {
+  cursor: grabbing;
+}
+[data-room="haven"] .cl[data-gl="on"] .cl-stage {
+  opacity: 1;
+}
+
+/* ── the views, and adding ── */
+[data-room="haven"] .cl-top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 18px clamp(16px, 3vw, 40px) 0;
+  pointer-events: none;
+}
+[data-room="haven"] .cl-top > * {
+  pointer-events: auto;
+}
+[data-room="haven"] .cl-views,
+[data-room="haven"] .cl-kinds {
+  display: flex;
+  gap: clamp(14px, 2vw, 26px);
+  width: fit-content;
+  max-width: 100%;
+}
+[data-room="haven"] .cl-views button {
+  position: relative;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: clamp(19px, 2vw, 24px);
+  font-variation-settings: "wght" 420, "wdth" 92;
+  opacity: 0.62;
+  transition: font-variation-settings 0.5s var(--pop), opacity 0.3s;
+}
+[data-room="haven"] .cl-views button[aria-pressed="true"] {
+  font-variation-settings: "wght" 640, "wdth" 125;
+  opacity: 1;
+}
+[data-room="haven"] .cl-views button:hover {
+  opacity: 1;
+}
+[data-room="haven"] .cl-kinds {
+  grid-column: 1 / -1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+[data-room="haven"] .cl-kinds button {
+  flex: none;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 9px) / 0 1.5px no-repeat;
+  font-size: 14px;
+  opacity: 0.72;
+  transition: background-size 0.4s var(--pop), opacity 0.3s;
+}
+[data-room="haven"] .cl-kinds button[aria-pressed="true"] {
+  background-size: 100% 1.5px;
+  opacity: 1;
+}
+
+/* ── buttons and chips ── */
+[data-room="haven"] .cl-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid rgba(var(--ink), 0.4);
+  border-radius: 22px;
+  background: none;
+  font-size: 15px;
+  font-weight: 560;
+  white-space: nowrap;
+  transition: background-color 0.25s, border-color 0.25s, transform 0.35s var(--pop);
+}
+[data-room="haven"] .cl-btn:hover {
+  border-color: rgb(var(--ink));
+}
+[data-room="haven"] .cl-btn:active {
+  transform: scale(0.95);
+}
+[data-room="haven"] .cl-btn.is-pri,
+[data-room="haven"] .cl-add {
+  border-color: rgb(var(--ink));
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+}
+[data-room="haven"] .cl-btn.is-quiet {
+  border-color: transparent;
+  padding: 0 8px;
+}
+[data-room="haven"] .cl-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+[data-room="haven"] .cl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+[data-room="haven"] .cl-chips button {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1.5px solid rgba(var(--ink), 0.24);
+  border-radius: 18px;
+  background: none;
+  font-size: 14px;
+  transition: background-color 0.25s, color 0.25s, transform 0.35s var(--pop);
+}
+[data-room="haven"] .cl-chips button:active {
+  transform: scale(0.93);
+}
+[data-room="haven"] .cl-chips button[aria-pressed="true"] {
+  border-color: rgb(var(--ink));
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+}
+
+/* ── the piece in front: its name, and the rail in small ── */
+[data-room="haven"] .cl-foot {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 clamp(16px, 3vw, 40px) clamp(14px, 2.4vh, 26px);
+  text-align: center;
+  pointer-events: none;
+}
+[data-room="haven"] .cl-foot > :where(.cl-index, .cl-demo) {
+  pointer-events: auto;
+}
+[data-room="haven"] .cl-name {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: clamp(30px, 5.4vw, 72px);
+  font-variation-settings: "wght" calc(560 - 160 * max(var(--run), -1 * var(--run))), "wdth" calc(104 + 21 * max(var(--run), -1 * var(--run)));
+  line-height: 1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  transform: skewX(calc(var(--run) * -9deg));
+}
+[data-room="haven"] .cl-word {
+  display: inline-block;
+  white-space: pre;
+}
+[data-room="haven"] .cl-letters i {
+  display: inline-block;
+  font-style: normal;
+  animation: cl-letter 0.62s calc(var(--n) * 14ms) var(--pop) both;
+}
+@keyframes cl-letter {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em) rotate(7deg);
+  }
+}
+[data-room="haven"] .cl-line {
+  margin: 8px 0 0;
+  font-size: 15px;
+  opacity: 0.86;
+}
+[data-room="haven"] .cl-line.is-long {
+  max-width: 46ch;
+  margin-inline: auto;
+}
+[data-room="haven"] .cl-index {
+  position: relative;
+  width: min(560px, 100%);
+  height: 44px;
+  margin: 8px auto 0;
+}
+[data-room="haven"] .cl-ticks {
+  position: absolute;
+  inset: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+[data-room="haven"] .cl-ticks i {
+  flex: 0 1 4px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(var(--ink), 0.22);
+  transition: height 0.45s var(--pop);
+}
+[data-room="haven"] .cl-ticks i.is-on {
+  height: 24px;
+}
+[data-room="haven"] .cl-bead {
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: rgb(var(--ink));
+}
+[data-room="haven"] .cl-index input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+[data-room="haven"] .cl-index:focus-within {
+  outline: 2px solid rgb(var(--ink));
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+[data-room="haven"] .cl-demo {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.78;
+}
+[data-room="haven"] .cl-demo button {
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+/* ── the swing tag: real card, on its string, swinging in from the hole ── */
+[data-room="haven"] .cl-tag {
+  --ink: 38, 29, 22;
+  --paper: 246, 239, 226;
+  position: absolute;
+  top: 50%;
+  right: clamp(24px, 7vw, 120px);
+  display: grid;
+  gap: 14px;
+  width: min(360px, 40vw);
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  padding: 58px 26px 22px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 27px, transparent 7px, rgb(var(--paper)) 7.6px);
+  color: rgb(var(--ink));
+  filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.3));
+  transform: translateY(-46%);
+  transform-origin: 50% 27px;
+  animation: cl-swing 1.5s cubic-bezier(0.3, 0.5, 0.3, 1) both;
+  scrollbar-width: none;
+}
+@keyframes cl-swing {
+  0% {
+    opacity: 0;
+    transform: translateY(-46%) translateX(70px) rotate(-15deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(-46%) rotate(7deg);
+  }
+  44% {
+    transform: translateY(-46%) rotate(-4deg);
+  }
+  66% {
+    transform: translateY(-46%) rotate(1.8deg);
+  }
+  84% {
+    transform: translateY(-46%) rotate(-0.7deg);
+  }
+}
+[data-room="haven"] .cl-close {
+  justify-self: start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-room="haven"] .cl-tagName {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 27px;
+  font-variation-settings: "wght" 620, "wdth" 108;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+}
+[data-room="haven"] .cl-wornRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -6px;
+}
+[data-room="haven"] .cl-acts:empty {
+  display: none;
+}
+[data-room="haven"] .cl-worn {
+  margin: 0;
+  opacity: 0.75;
+}
+[data-room="haven"] .cl-row {
+  display: grid;
+  grid-template-columns: 66px auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+[data-room="haven"] .cl-row em {
+  font-style: normal;
+  opacity: 0.75;
+}
+[data-room="haven"] .cl-row input {
+  width: 100%;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1.5px solid rgba(var(--ink), 0.24);
+  border-radius: 0;
+  background: none;
+}
+[data-room="haven"] .cl-pips {
+  display: flex;
+}
+[data-room="haven"] .cl-pips button {
+  width: 24px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[data-room="haven"] .cl-pips button::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  border: 1.5px solid rgb(var(--ink));
+  border-radius: 50%;
+  transition: background-color 0.2s, transform 0.4s var(--pop);
+}
+[data-room="haven"] .cl-pips button.is-on::before {
+  background: rgb(var(--ink));
+  transform: scale(1.12);
+}
+[data-room="haven"] .cl-dots {
+  display: flex;
+  gap: 4px;
+}
+[data-room="haven"] .cl-dots i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(var(--ink), 0.25);
+}
+[data-room="haven"] .cl-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-room="haven"] .cl-note {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* ── today, and the case ── */
+[data-room="haven"] .cl-panel {
+  position: absolute;
+  top: 50%;
+  right: clamp(24px, 6vw, 110px);
+  display: grid;
+  gap: 18px;
+  width: min(360px, 38vw);
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  transform: translateY(-46%);
+  scrollbar-width: none;
+}
+[data-room="haven"] .cl-panel > * {
+  animation: cl-rise 0.7s var(--pop) both;
+}
+[data-room="haven"] .cl-panel > :nth-child(2) {
+  animation-delay: 0.06s;
+}
+[data-room="haven"] .cl-panel > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+[data-room="haven"] .cl-panel > :nth-child(n + 4) {
+  animation-delay: 0.18s;
+}
+@keyframes cl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+[data-room="haven"] .cl-temp {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+}
+[data-room="haven"] .cl-temp b {
+  font-size: 76px;
+  font-variation-settings: "wght" 300, "wdth" 120;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+[data-room="haven"] .cl-why {
+  min-height: 2.8em;
+  margin: 0;
+}
+[data-room="haven"] .cl-hint {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.75;
+}
+[data-room="haven"] .cl-trip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+}
+[data-room="haven"] .cl-trip input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1.5px solid rgba(var(--ink), 0.3);
+  border-radius: 0;
+  background: none;
+  font-size: 16px;
+  color-scheme: dark;
+}
+[data-room="haven"] .cl-trip input::placeholder {
+  color: rgba(var(--ink), 0.65);
+}
+[data-room="haven"] .cl-trip label span {
+  display: block;
+  font-size: 13px;
+  opacity: 0.75;
+}
+[data-room="haven"] .cl-count {
+  margin: 0;
+}
+[data-room="haven"] .cl-count b {
+  font-size: 30px;
+  font-variation-settings: "wght" 420, "wdth" 118;
+}
+[data-room="haven"] .cl-items {
+  display: grid;
+  margin: -8px 0 0;
+  padding: 0 0 0 2px;
+  list-style: none;
+}
+[data-room="haven"] .cl-items button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+[data-room="haven"] .cl-items i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(var(--ink), 0.5);
+  transition: transform 0.4s var(--pop);
+}
+[data-room="haven"] .cl-items span {
+  background: linear-gradient(currentColor, currentColor) 0 54% / 0 1.5px no-repeat;
+  transition: background-size 0.45s, opacity 0.3s;
+}
+[data-room="haven"] .cl-items button[aria-pressed="true"] span {
+  background-size: 100% 1.5px;
+  opacity: 0.65;
+}
+[data-room="haven"] .cl-items button[aria-pressed="true"] i {
+  transform: scale(0.6);
+}
+[data-room="haven"] .cl-toast {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 8px 8px 18px;
+  border-radius: 26px;
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+  transform: translateX(-50%);
+}
+[data-room="haven"] .cl-toast button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  font-weight: 640;
+}
+
+/* ── no 3D here: the pieces laid out ── */
+[data-room="haven"] .cl-flat {
+  position: absolute;
+  inset: 110px 0 180px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 0 16px;
+}
+[data-room="haven"] .cl-flat button {
+  aspect-ratio: 1;
+  padding: 10%;
+  border: 0;
+  border-radius: 4px;
+}
+[data-room="haven"] .cl-flat img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ── the phone: controls under the thumb, the clothes above ── */
+@media (max-width: 760px) {
+  [data-room="haven"] .cl-top {
+    padding-top: 6px;
+  }
+  [data-room="haven"] .cl-views {
+    gap: 14px;
+  }
+  [data-room="haven"] .cl-views button {
+    font-size: 18px;
+  }
+  [data-room="haven"] .cl-add {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  [data-room="haven"] .cl-name {
+    font-size: clamp(30px, 10.4vw, 46px);
+  }
+  [data-room="haven"] .cl-tag {
+    top: auto;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    gap: 10px;
+    width: auto;
+    max-height: 56%;
+    padding: 46px 18px 62px;
+    background: radial-gradient(circle at 50% 22px, transparent 6px, rgb(var(--paper)) 6.6px);
+    transform: none;
+    transform-origin: 50% 22px;
+    animation-name: cl-swingUp;
+  }
+  @keyframes cl-swingUp {
+    0% {
+      opacity: 0;
+      transform: translateY(60%) rotate(-7deg);
+    }
+    24% {
+      opacity: 1;
+      transform: translateY(0) rotate(2.6deg);
+    }
+    46% {
+      transform: rotate(-1.5deg);
+    }
+    68% {
+      transform: rotate(0.7deg);
+    }
+  }
+  [data-room="haven"] .cl-panel {
+    inset: auto 0 0;
+    gap: 12px;
+    width: auto;
+    max-height: 47%;
+    padding: 0 16px 14px;
+    transform: none;
+  }
+  /* One line of chips that slides, so the piece keeps the screen. */
+  [data-room="haven"] .cl-tag .cl-chips {
+    flex-wrap: nowrap;
+    margin: 0 -18px;
+    padding: 0 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  [data-room="haven"] .cl-tag .cl-chips button {
+    flex: none;
+  }
+  [data-room="haven"] .cl-tag .cl-close {
+    position: absolute;
+    top: 6px;
+    left: 18px;
+  }
+  [data-room="haven"] .cl-tag .cl-row {
+    min-height: 36px;
+  }
+  [data-room="haven"] .cl-index {
+    width: calc(100% - 116px);
+  }
+  [data-room="haven"] .cl-temp b {
+    font-size: 52px;
+  }
+  [data-room="haven"] .cl-why {
+    font-size: 14px;
+  }
+  [data-room="haven"] .cl-trip {
+    gap: 8px 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-room="haven"] .cl *,
+  [data-room="haven"] .cl *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

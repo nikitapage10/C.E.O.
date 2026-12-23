@@ -588,14 +588,15 @@ export class House {
         const L = (hz ? Math.abs(s[2] - s[0]) : Math.abs(s[3] - s[1])) / U + t;
         return { x: this.wx((s[0] + s[2]) / 2), y: y0 + h / 2, z: this.wz((s[1] + s[3]) / 2), sx: hz ? L : t, sy: h, sz: hz ? t : L };
       });
-    const glass = new THREE.MeshStandardMaterial({ color: 0xe6ecf5, roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
+    // Plain shading: the walls cover much of the picture, and a sheen on glass this faint never showed.
+    const glass = new THREE.MeshLambertMaterial({ color: 0xe6ecf5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), glass, boxes(this.walls, WH, T, 0), 5));
     const cap = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0.7, depthWrite: false });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), cap, boxes(this.walls, 0.012, T + 0.006, WH), 6));
     // One set of shapes and materials for everything the kits build.
     const G = new GymGeo(gymMats());
     const M = (this.mats = homeMats());
-    const wear = surfaces();
+    const wear = surfaces(!this.desk);
     wear.wood(M.wood);
     wear.stone(M.stone);
     wear.stone(M.marble);
@@ -763,7 +764,7 @@ export class House {
       return m;
     };
     for (const kind of new Set(P.rooms.map((r) => r.floor))) {
-      const look = floorLook(kind);
+      const look = floorLook(kind, !this.desk);
       this.disposers.push(() => look.dispose());
       flat(P.rooms.filter((r) => r.floor === kind).flatMap((r) => r.parts), look.mat);
     }

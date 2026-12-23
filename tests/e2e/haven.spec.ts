@@ -86,6 +86,13 @@ async function stub(page: Page, opts: { signedIn: boolean; plan: unknown }) {
   await page.route(`${BASE}/api/haven-plan`, (r) => (opts.signedIn ? r.fulfill({ json: { plan: opts.plan } }) : r.fulfill({ status: 401, json: { error: "signed-out" } })));
 }
 
+/** To a room by the room bar: on a phone, half of them are under More. */
+async function toRoom(page: Page, name: string) {
+  const bar = page.getByRole("navigation", { name: "Haven rooms" }), room = bar.getByRole("button", { name });
+  await expect(bar).toBeVisible();
+  if ((await room.count()) === 0) await bar.getByRole("button", { name: "More rooms" }).click();
+  await room.click();
+}
 const shoot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/haven-616-${name}.png` });
 };
@@ -202,7 +209,7 @@ for (const [label, size] of [
     await shoot(page, `utilities-${label}`);
     await page.evaluate(() => window.scrollTo(0, 0));
 
-    await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Pets" }).click();
+    await toRoom(page, "Pets");
     const sheet = page.getByRole("dialog", { name: "Pets" });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText(/^Dry food is low/)).toBeVisible();
@@ -218,7 +225,7 @@ for (const [label, size] of [
     await shoot(page, `pets-day-${label}`);
 
     // The room bar is in the same place over a room's page as over the house.
-    await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Kitchen" }).click();
+    await toRoom(page, "Kitchen");
     await expect(page.getByRole("dialog", { name: "Kitchen" }).getByText("Lemons")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -303,7 +310,7 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
     await expect(page.locator("canvas.hv-gl")).toHaveCount(0);
     const boxes = () => bar.getByRole("button").evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
     const at = await boxes();
-    expect(at).toHaveLength(8);
+    expect(at).toHaveLength(label === "phone" ? 5 : 8);
     // Along the bottom, never a second menu under the Desk's own (Nikita, 2026-12-23), and clear of Skippy's corner.
     const inner = (await page.locator(".hv-roomsIn").boundingBox())!;
     expect(inner.y).toBeGreaterThan(viewport.height * 0.8);
@@ -311,14 +318,24 @@ for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["ph
     for (const [l, t, r, b] of dock) expect(l >= inner.x + inner.width || r <= inner.x || t >= inner.y + inner.height || b <= inner.y).toBe(true);
     if (label === "phone") for (const [, , w, h] of at) expect(Math.min(w!, h!)).toBeGreaterThanOrEqual(44);
     for (const name of ["Kitchen", "Pets", "Gym", "Closet", "Plants", "Packages", "House"]) {
-      await bar.getByRole("button", { name }).click();
+      await toRoom(page, name);
+      // A room under More lights More itself, and is lit in there.
+      const inMore = (await bar.getByRole("button", { name }).count()) === 0;
+      if (inMore) {
+        await expect(bar.getByRole("button", { name: "More rooms" })).toHaveClass(/is-at/);
+        expect(await boxes()).toEqual(at);
+        await bar.getByRole("button", { name: "More rooms" }).click();
+      }
       await expect(bar.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+      // Escape puts More away and leaves the room open.
+      if (inMore) await page.keyboard.press("Escape");
+      await expect(page.locator(".hv-roomsMore")).toHaveCount(0);
       expect(await boxes()).toEqual(at);
     }
     await expect(page).toHaveURL(/\/haven$/);
     await expect.poll(draws.house, { timeout: 60_000 }).toBeGreaterThan(0);
     // Behind the Pets it settles, then draws nothing at all.
-    await bar.getByRole("button", { name: "Pets" }).click();
+    await toRoom(page, "Pets");
     let was = -1;
     await expect.poll(async () => { const n = await draws.house(), same = n === was; was = n; return same; }, { intervals: [1500], timeout: 60_000 }).toBe(true);
     await page.waitForTimeout(1500);
@@ -354,7 +371,7 @@ for (const [label, size] of [
       return r.fulfill({ json: { photos: meals.map((m) => ({ meal: m.meal, key: "0000000000000000", id: `${m.meal}-00000000`, status: "queued" })), budget: null } });
     });
     await page.goto(`${BASE}/haven`);
-    await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Gym" }).click();
+    await toRoom(page, "Gym");
     const sheet = page.getByRole("dialog", { name: "Gym" });
     await expect(sheet.getByText("2 sessions a week", { exact: false })).toBeVisible();
     // The week: day A is done (from the phone), day B is still to do.
@@ -525,7 +542,7 @@ test("signed in: the wet tray says when it closes itself, and Close shuts it now
     return r.fulfill({ json: { ok: true, say: "The wet food feeder's lid is closing." } });
   });
   await page.goto(`${BASE}/haven`);
-  await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Pets" }).click();
+  await toRoom(page, "Pets");
   const sheet = page.getByRole("dialog", { name: "Pets" });
   await expect(sheet.getByTestId("wet-state")).toHaveText("Open, closes at 6:15pm");
   await expect(sheet.getByRole("button", { name: "Two more hours" })).toBeEnabled();
@@ -543,7 +560,7 @@ test("signed in: the wet tray says when it closes itself, and Close shuts it now
 test("signed in: each device on its own plate, its reading drawn on the render (#766)", async ({ page }) => {
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
   await page.goto(`${BASE}/haven`);
-  await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Pets" }).click();
+  await toRoom(page, "Pets");
   const sheet = page.getByRole("dialog", { name: "Pets" });
   for (const name of ["Dry feeder", "Wet feeder", "Water fountain", "Litter-Robot"]) await expect(sheet.getByRole("region", { name })).toBeVisible();
   // The made-up readings, drawn where they live: food low in the hopper, bowl 2 in front of the tray, 58% in the tank.
@@ -565,7 +582,7 @@ test("signed in: each device on its own plate, its reading drawn on the render (
     await sheet.locator(".hv-plates").screenshot({ path: `${SHOTS}/devices-a1-plates.png` });
   }
   await page.keyboard.press("Escape");
-  await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Hall" }).click();
+  await toRoom(page, "Hall");
   const hall = page.getByRole("dialog", { name: "Hall" });
   const vac = hall.getByRole("region", { name: "Vacuum" });
   await expect(vac.locator(".hv-plOv")).toHaveAttribute("data-dock", "away");
@@ -575,7 +592,7 @@ test("signed in: each device on its own plate, its reading drawn on the render (
     await vac.screenshot({ path: `${SHOTS}/devices-a1-vacuum.png` });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.keyboard.press("Escape");
-    await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Pets" }).click();
+    await toRoom(page, "Pets");
     await page.getByRole("dialog", { name: "Pets" }).getByRole("region", { name: "Wet feeder" }).scrollIntoViewIfNeeded();
     await page.waitForTimeout(2000);
     await page.screenshot({ path: `${SHOTS}/devices-a1-phone.png` });
@@ -628,7 +645,7 @@ test("signed in: each device gauge opens its controls, and they send the existin
   expect(sent[4]).toMatchObject({ action: "litter.clean", device: "a00000000004" });
   await page.keyboard.press("Escape");
   // The Hall page picks rooms on the same floor plan, with the vacuum drawn beside it.
-  await page.getByRole("navigation", { name: "Haven rooms" }).getByRole("button", { name: "Hall" }).click();
+  await toRoom(page, "Hall");
   const hall = page.getByRole("dialog", { name: "Hall" });
   await hall.getByRole("checkbox", { name: "Clean Living room" }).click();
   await hall.getByRole("button", { name: "Max" }).click();

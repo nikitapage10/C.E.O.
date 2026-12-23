@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { live, mergeStill } from "./finish.ts";
+import { live, mergeStill, skipDarkLights } from "./finish.ts";
 import { GymGeo, gymMats } from "./gymKit.ts";
 import { nearestOn } from "./house.ts";
 import { headOf } from "./seatKit.ts";
@@ -54,6 +54,16 @@ describe("joining the house's still pieces", () => {
     const door = live(G.b(g, m, 1, 1, 1, 2, 0, 0));
     mergeStill(g);
     expect(g.children).toEqual([door]);
+  });
+});
+
+describe("the light loop", () => {
+  it("still finds three's point light loop, and changes it once", () => {
+    const chunk = THREE.ShaderChunk.lights_fragment_begin;
+    expect(chunk.match(/if \( directLight\.visible \) RE_Direct/g)).toHaveLength(1);
+    expect(chunk.indexOf("if ( directLight.visible ) RE_Direct")).toBeLessThan(chunk.indexOf("getSpotLightInfo("));
+    expect(skipDarkLights(chunk)).toBe(chunk);
+    expect(skipDarkLights("something else")).toBe("something else");
   });
 });
 

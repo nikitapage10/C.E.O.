@@ -15,6 +15,20 @@ import { FLOOR_PAINT } from "./style.ts";
  * No photographs and no downloads: every texture is drawn on a canvas when the house is built.
  */
 
+/*
+ * Every material works out every point light for every pixel, though most lamps are off or out of reach of it. Skip the
+ * ones that give that pixel nothing: the same picture, for much less work. (A shader three writes differently one day is
+ * simply left as it is; finish.test.ts says so.)
+ */
+const DARK = "RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );";
+/** three's light loop, with a point light that doesn't reach a pixel left out of it. */
+export function skipDarkLights(chunk: string): string {
+  if (chunk.includes("if ( directLight.visible ) RE_Direct")) return chunk;
+  const from = chunk.indexOf("getPointLightInfo("), at = chunk.indexOf(DARK, from);
+  return from < 0 || at < 0 ? chunk : `${chunk.slice(0, at)}if ( directLight.visible ) ${chunk.slice(at)}`;
+}
+THREE.ShaderChunk.lights_fragment_begin = skipDarkLights(THREE.ShaderChunk.lights_fragment_begin);
+
 /** Marks a piece mergeStill must leave alone, because something moves or hides it later. */
 export function live<T extends THREE.Object3D>(o: T): T {
   o.userData.live = true;
@@ -316,12 +330,13 @@ export interface Surfaces {
   dispose(): void;
 }
 
-/** The surfaces the house's own materials wear. */
-export function surfaces(): Surfaces {
+/** The surfaces the house's own materials wear. `plain`: no relief (a phone, where it is too fine to see and costs a frame). */
+export function surfaces(plain = false): Surfaces {
   const w = tiling(grain(), 1.4, 0.35, true), s = tiling(marble(), 1.3, 1.3, true), k = tiling(cloth(), 0.17, 0.17, false);
   return {
     wood: (m) => {
-      m.map = m.bumpMap = w;
+      m.map = w;
+      if (!plain) m.bumpMap = w;
       m.bumpScale = 0.5;
       m.userData.world = true;
     },
@@ -330,7 +345,7 @@ export function surfaces(): Surfaces {
       m.userData.world = true;
     },
     cloth: (m, soft, bump = 1.2) => {
-      m.bumpMap = k;
+      if (!plain) m.bumpMap = k;
       m.bumpScale = bump;
       m.userData.world = true;
       m.userData.soft = soft;
@@ -444,7 +459,7 @@ const FLOORS: Record<(typeof FLOOR_PAINT)[Floor]["grain"], { w: number; h: numbe
 };
 
 /** A floor finish's material; lay it with a `uv` in plan units. */
-export function floorLook(floor: Floor): { mat: THREE.MeshStandardMaterial; dispose(): void } {
+export function floorLook(floor: Floor, plain = false): { mat: THREE.MeshStandardMaterial; dispose(): void } {
   const paint = FLOOR_PAINT[floor], f = FLOORS[paint.grain];
   const cv = sheet(f.w * PX, f.h * PX, (c) => {
     c.scale(PX, PX);
@@ -459,7 +474,7 @@ export function floorLook(floor: Floor): { mat: THREE.MeshStandardMaterial; disp
   });
   const map = tiling(cv, f.w, f.h, true);
   // The same picture as height: a gap is dark, so it is low.
-  const mat = new THREE.MeshStandardMaterial({ map, roughness: f.rough, metalness: 0, ...(f.bump ? { bumpMap: map, bumpScale: f.bump } : {}) });
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: f.rough, metalness: 0, ...(f.bump && !plain ? { bumpMap: map, bumpScale: f.bump } : {}) });
   return { mat, dispose: () => (map.dispose(), mat.dispose()) };
 }
 

@@ -15,6 +15,7 @@
  */
 
 import { create } from "zustand";
+import { readShow, type Show } from "../skippy/show.ts";
 import { hush, play, unlock, wake } from "./player.ts";
 import { listen, micSupported, waitLine, type Heard, type Listener } from "../roomvoice/roomVoice.ts";
 
@@ -47,23 +48,6 @@ export interface Line {
   failed?: boolean;
   /** The answer's card (api/_skippy/show.ts): a list, options, states or a note, shown under the line. */
   show?: Show;
-}
-
-export interface Show {
-  kind: "list" | "compare" | "status" | "note";
-  title: string;
-  rows: { label: string; value: string }[];
-}
-/** The card as the server sent it, read again here so nothing unexpected is drawn. */
-export function readShow(v: unknown): Show | undefined {
-  const o = (v ?? {}) as { kind?: unknown; title?: unknown; rows?: unknown };
-  if (!["list", "compare", "status", "note"].includes(o.kind as string) || !Array.isArray(o.rows)) return undefined;
-  const rows = o.rows
-    .slice(0, 8)
-    .map((r) => r as { label?: unknown; value?: unknown })
-    .filter((r) => typeof r?.label === "string" && r.label)
-    .map((r) => ({ label: String(r.label).slice(0, 80), value: typeof r.value === "string" ? r.value.slice(0, 120) : "" }));
-  return rows.length ? { kind: o.kind as Show["kind"], title: typeof o.title === "string" ? o.title.slice(0, 60) : "", rows } : undefined;
 }
 
 export interface ListenStore {

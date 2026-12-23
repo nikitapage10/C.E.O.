@@ -962,4 +962,5 @@ An answer may carry a card (`api/_skippy/show.ts`): a list, options side by side
 note, at most eight plain rows. The model fills `card` in its closed answer (kind "none" for most), the chat reads it
 (`readShow`: capped, no links, dropped whole if the privacy check trips) and sends it as `show` beside `reply`
 (`/api/skippy`) or `say` (`/api/skippy-room`). He says the short version; the card holds the rest. The Listen page
-draws it under his line. It is never kept in a log.
+and the Desk's chat (`apps/desk/src/skippy/ShowCard.tsx`) draw it under his line. It is never kept in a log. A live
+call's spoken answers don't carry one yet: the call's own mind answers those, not `/api/skippy`.

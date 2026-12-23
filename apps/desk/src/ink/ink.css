@@ -87,7 +87,7 @@
 }
 
 @media (prefers-reduced-motion:reduce){
-  .desk [data-room] :is(.an-stats,.wt-ledger,.fo-stats,.st-stats,.ws-stats)>div,.desk [data-room] :is(.sp-agenda,.wt-sheet){animation:none}
+  .desk [data-room] :is(.an-stats,.wt-ledger,.fo-stats,.st-stats,.ws-stats)>div,.desk [data-room] .wt-sheet{animation:none}
 }
 
 /* ---------- the edge light (glow.ts): one overlay per lit panel, drawn outside it, never over its text ---------- */

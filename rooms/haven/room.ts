@@ -31,7 +31,7 @@ export default defineRoom({
     // A guest's signed link: the workout running now, and nothing else.
     "train-guest": ["token"],
   },
-  keys: [],
+  keys: ["ECOWITT_CAMERA"],
   usesClaude: false,
   threat: ["TB1", "TB10", "TB11", "TB12", "TB13"],
   budgetKb: 120,

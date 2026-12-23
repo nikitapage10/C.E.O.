@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HomeVault } from "../devices/vault.ts";
-import { addText, localIn, readEvents, readText, sayLocal, shift, type CalendarDeps } from "./calendar.ts";
+import { addText, localIn, readEvents, readText, removeText, sayLocal, shift, type CalendarDeps } from "./calendar.ts";
 import { forgetTokens, type HavenClient } from "./oauth.ts";
 
 /** His calendar, for Skippy. Google is mocked; every event, token and key here is made up. */
@@ -12,6 +12,7 @@ const ev = (id: string, summary: string, start: string, end: string, extra: obje
 function world(items: unknown[] = [], grant: object | null = { refresh: "test-refresh", connectedAt: 1 }) {
   const posted: Record<string, unknown>[] = [];
   const asked: URL[] = [];
+  const deleted: string[] = [];
   let stored = grant;
   const deps: CalendarDeps = {
     now: NOW,
@@ -20,6 +21,10 @@ function world(items: unknown[] = [], grant: object | null = { refresh: "test-re
     fetch: async (url, init) => {
       const u = new URL(String(url));
       if (u.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "test-access", expires_in: 3599 });
+      if (init?.method === "DELETE") {
+        deleted.push(decodeURIComponent(u.pathname.split("/").pop()!));
+        return new Response(null, { status: 204 });
+      }
       if (init?.method === "POST") {
         posted.push(JSON.parse(String(init.body)) as Record<string, unknown>);
         return Response.json({ id: `new${posted.length}` });
@@ -28,7 +33,7 @@ function world(items: unknown[] = [], grant: object | null = { refresh: "test-re
       return Response.json({ timeZone: "America/Denver", items });
     },
   };
-  return { deps, posted, asked };
+  return { deps, posted, asked, deleted };
 }
 
 beforeEach(() => forgetTokens());
@@ -94,5 +99,27 @@ describe("Skippy adds an appointment", () => {
     expect((await addText(w.deps, { title: "Haircut", start: "next Thursday" })).text).toMatch(/Nothing was added: start must be a local time/);
     expect((await addText(w.deps, { title: "Meet the lawyer about the lawsuit", start: "2026-12-31T13:00" })).text).toMatch(/Nothing was added: money and legal matters/);
     expect(w.posted).toEqual([]);
+  });
+});
+
+describe("Skippy takes one off the calendar", () => {
+  it("removes the one named, with its own drive blocks, and never guesses between two", async () => {
+    const day = (h: number) => `2026-12-24T${String(h).padStart(2, "0")}:00:00Z`;
+    const w = world([ev("d1", "Drive to Haircut", day(18), day(19)), ev("h", "Haircut", day(19), day(20)), ev("d2", "Drive back from Haircut", day(20), day(21)), ev("x", "Lunch with a friend", day(21), day(22)), ev("y", "Lunch at the office", day(23), day(24).replace("T24", "T23"))]);
+    const got = await removeText(w.deps, "the haircut");
+    expect(got).toMatchObject({ ok: true });
+    expect(got.text).toMatch(/^Removed "Haircut" \(Thursday Dec 24, 12:00 PM\) from his calendar, and its 2 drive blocks\./);
+    expect(w.deleted).toEqual(["h", "d1", "d2"]);
+    const two = await removeText(w.deps, "lunch");
+    expect(two.ok).toBe(false);
+    expect(two.text).toMatch(/more than one fits/);
+    expect((await removeText(w.deps, "dentist")).text).toMatch(/no appointment by that name/);
+    expect(w.deleted).toHaveLength(3);
+  });
+
+  it("can't name a money or legal entry, so it can't remove one", async () => {
+    const w = world([ev("m", "Meet the lawyer about the lawsuit", "2026-12-24T19:00:00Z", "2026-12-24T20:00:00Z")]);
+    expect((await removeText(w.deps, "lawyer")).ok).toBe(false);
+    expect(w.deleted).toEqual([]);
   });
 });

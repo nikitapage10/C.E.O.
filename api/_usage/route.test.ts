@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MemoryAuthStore } from "../_desk/store.ts";
 import { signedInCookie } from "../_desk/testing.ts";
 import type { UsageLine } from "./meter.ts";
-import { daysOf, spanOf, usageGet, type UsageReader } from "./route.ts";
+import { daysOf, spanOf, usageGet, usagePost, type UsageReader } from "./route.ts";
 
 /** GET /api/boiler-usage (#1142): the passkey session only. Every figure is made up. */
 
@@ -14,7 +14,7 @@ const LINE: UsageLine = { at: NOW - 3_600_000, provider: "anthropic", model: "cl
 
 function reader(): UsageReader & { asked: string[] } {
   const asked: string[] = [];
-  return { asked, day: async (d) => (asked.push(d), d === "2026-11-13" ? [LINE] : []), truth: async () => ({}), outside: async () => ({ studioLines: [], studio: null, claude: null, eleven: null }) };
+  return { asked, day: async (d) => (asked.push(d), d === "2026-11-13" ? [LINE] : []), truth: async () => ({}), outside: async () => ({ studioLines: [], studio: null, claude: null, eleven: null }), week: async (s) => void asked.push(`week ${s.used}`) };
 }
 
 describe("GET /api/boiler-usage (#1142)", () => {
@@ -59,6 +59,22 @@ describe("GET /api/boiler-usage (#1142)", () => {
     expect(unset.status).toBe(503);
     const noStore = await usageGet(new Request(`${ORIGIN}/api/boiler-usage`, { headers: { Cookie: cookie } }), { ...deps, reader: null });
     expect(noStore.status).toBe(503);
+  });
+
+  it("keeps what he typed about Claude's week, in his session and that shape only", async () => {
+    const store = new MemoryAuthStore();
+    const r = reader();
+    const deps = { desk: { deskKey: DESK, store, now: NOW }, reader: r, env: {} };
+    const cookie = await signedInCookie(DESK, NOW, store);
+    const post = (body: unknown, headers: Record<string, string> = { Cookie: cookie }) => usagePost(new Request(`${ORIGIN}/api/boiler-usage`, { method: "POST", headers, body: JSON.stringify(body) }), deps);
+    const said = { claudeWeek: { used: 40, resetsAt: NOW + 86_400_000 } };
+    expect((await post(said, {})).status).toBe(401);
+    expect((await post(said, { Cookie: cookie, Origin: "https://elsewhere.test" })).status).toBe(403);
+    expect((await post({ ...said, more: 1 })).status).toBe(400);
+    expect((await post({ claudeWeek: { used: 400, resetsAt: NOW + 1 } })).status).toBe(400);
+    expect(r.asked).toEqual([]);
+    expect((await post(said)).status).toBe(200);
+    expect(r.asked).toEqual(["week 40"]);
   });
 
   it("takes a window of 1 to 90 days, 30 otherwise", () => {

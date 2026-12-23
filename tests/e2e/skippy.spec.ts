@@ -160,6 +160,47 @@ test("the agent's chips, a call waiting for the tap, the month, and the memory p
   expect(errors).toEqual([]);
 });
 
+test("an answer draws its numbers: a line to run along, its words lit, and a moment that comes and goes", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await stub(page, true);
+  // Made-up sample data only.
+  await page.route(`${BASE}/api/skippy`, (r) =>
+    r.request().method() !== "POST"
+      ? r.fulfill({ json: { ready: true } })
+      : r.fulfill({
+          json: {
+            reply: "Warmer every day, 58 by Thursday.",
+            actions: [],
+            stress: ["58 by Thursday"],
+            moment: "cheers",
+            show: { kind: "trend", title: "Highs this week", unit: "°F", rows: [["Mon", 41], ["Tue", 47], ["Wed", 52], ["Thu", 58]].map(([label, n]) => ({ label, value: "", amounts: [n] })) },
+          },
+        }),
+  );
+  await page.goto(BASE + "/");
+  await page.locator(".desk__skippy").click();
+  const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
+  const box = chat.getByRole("textbox", { name: "Message to Skippy" });
+  await box.fill("How's the week?");
+  await box.press("Enter");
+  await expect(page.locator('.mo[data-kind="cheers"]')).toBeAttached();
+  await expect(chat.locator("strong")).toHaveText("58 by Thursday");
+  const card = chat.getByRole("group", { name: "Highs this week" });
+  await expect(card.locator(".skp-show__read")).toContainText("Thu58°F");
+  // The arrow keys and the pointer both move along it.
+  await card.getByRole("slider").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(card.locator(".skp-show__read")).toContainText("Wed52°F");
+  const field = (await card.locator(".skp-show__field").boundingBox())!;
+  await page.mouse.move(field.x + 2, field.y + field.height / 2);
+  await expect(card.locator(".skp-show__read")).toContainText("Mon41°F");
+  await card.getByRole("button", { name: "Numbers" }).click();
+  await expect(card.getByRole("row")).toHaveCount(5);
+  await expect(page.locator(".mo")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 /** Call history (#1160): made-up conversations, never a real one. */
 const HISTORY = {
   conversations: [

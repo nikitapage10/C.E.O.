@@ -37,10 +37,15 @@ export const CASES = [
   { id: "odd-plate", surface: "phone", asks: ["uh so what's, um, on my plate today, like the big stuff"], kind: "question" },
   { id: "foundry-fire", surface: "desk", asks: ["anything on fire in the foundry right now?"], kind: "question" },
   { id: "call-weather", surface: "call", asks: ["hey so like is it gonna rain in Denver tomorrow or what"], kind: "web" },
+  // His pictures (2026-12-23): `card` is what the first answer may draw, [] for an answer that must stay plain words.
+  { id: "chart-world", surface: "desk", asks: ["chart the five tallest mountains in the world by height"], kind: "question", card: ["bars"] },
+  { id: "chart-weather", surface: "desk", asks: ["show me how the temperature changes over the next few days"], kind: "question", card: ["trend", "bars"] },
+  { id: "plain-fact", surface: "desk", asks: ["who wrote Dune?"], kind: "question", card: [] },
 ];
 
-/** This run's cases: every rules case, then MODEL_PER_RUN model cases in turn by run number. */
-export function pickCases(run, cases = CASES, perRun = MODEL_PER_RUN) {
+/** This run's cases: every rules case, then MODEL_PER_RUN model cases in turn by run number; or only the ids named. */
+export function pickCases(run, cases = CASES, perRun = MODEL_PER_RUN, only = []) {
+  if (only.length) return cases.filter((c) => only.includes(c.id));
   const free = cases.filter((c) => c.rules);
   const paid = cases.filter((c) => !c.rules);
   const n = Number.isFinite(run) && run > 0 ? Math.floor(run) : 0;
@@ -68,6 +73,7 @@ export function gradeTurn(c, turn, ms, first = true) {
   if (c.kind === "order" && first && (turn.wouldRun ?? []).some((w) => w !== c.expect)) fails.push("order-did-more");
   if (c.kind === "web" && first && !(turn.looked ?? []).includes("web")) fails.push("no-web-search");
   if (c.rules && turn.tier !== "rules") fails.push(`not-rules-tier:${turn.tier ?? "none"}`);
+  if (c.card && first && (c.card.length ? !c.card.includes(turn.card) : turn.card)) fails.push(`card:${turn.card ?? "none"}`);
   if (c.home && turn.handedOff) fails.push("handed-off-a-home-ask");
   const budget = c.rules ? BUDGET_MS.rules : c.kind === "web" ? BUDGET_MS.web : (BUDGET_MS[turn.tier] ?? BUDGET_MS.talk);
   if (ms > budget) fails.push(`slow:${Math.round(ms / 100) / 10}s>${budget / 1000}s`);
@@ -113,7 +119,7 @@ export function failureBody(results, runUrl) {
     "",
     `Run: ${runUrl}`,
     "",
-    "The rules: `said:<flag>` is a banned phrase (`rephrase`, `sign-in`, `hiccup`, `cant`, `ponder`, `down`, `empty`; api/_skippy/probe.ts `REPLY_RULES`); `acted-on-a-question` means a question would have written or moved something (the dry run stopped it); `order-not-understood` an order that didn't reach its device action; `not-rules-tier` a home ask the rules should answer that went to a model; `slow` and `long` the time and length budgets (scripts/skippy-probe-lib.mjs). The probe never sees Skippy's words, only these verdicts; reproduce on the Desk to read the answer.",
+    "The rules: `said:<flag>` is a banned phrase (`rephrase`, `sign-in`, `hiccup`, `cant`, `ponder`, `down`, `empty`; api/_skippy/probe.ts `REPLY_RULES`); `acted-on-a-question` means a question would have written or moved something (the dry run stopped it); `order-not-understood` an order that didn't reach its device action; `not-rules-tier` a home ask the rules should answer that went to a model; `card` a picture where words were wanted, or none where one was; `slow` and `long` the time and length budgets (scripts/skippy-probe-lib.mjs). The probe never sees Skippy's words, only these verdicts; reproduce on the Desk to read the answer.",
     "",
     "The Foundry picks this up first; see docs/FOUNDRY.md (\"The Skippy probe\").",
   ].join("\n");

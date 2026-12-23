@@ -116,7 +116,8 @@ export const TOOLS: readonly RoomTool[] = [
       type: "object",
       properties: {
         title: { type: "string", maxLength: 120, description: "The entry's title, e.g. \"Pick up Sam at the airport\"." },
-        start: { type: "string", maxLength: 16, description: "Local start, as YYYY-MM-DDTHH:MM. For a flight: when it is expected to land." },
+        start: { type: "string", maxLength: 16, description: "Local start, as YYYY-MM-DDTHH:MM. For a flight: when it is expected to land. When he gave a flight but no landing time: the day at 12:00, with findTime true." },
+        findTime: { type: "boolean", description: "True when he named a flight and did NOT say when it lands: the landing time is then the flight's own, looked up now or dug out in the background. Never ask him for the time first." },
         minutes: { type: "integer", minimum: 5, maximum: 720, description: "How long he is there. Left out: an hour." },
         from: { type: "string", maxLength: 80, description: "Where he drives from: a town with its state. No street address." },
         to: { type: "string", maxLength: 80, description: "Where he drives to: a town, airport or landmark." },

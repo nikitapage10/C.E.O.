@@ -75,18 +75,21 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           }
         : null,
     flightStatus: blob
-      ? async (flight, near) => {
+      ? async (flight, near, send = true) => {
           const live = await import("./tripLive.js");
           const z = await live.tripDeps(env)?.zone();
           if (!z) return { ok: false, text: "His calendar's clock can't be read just now, so the flight's day can't be placed." };
           const got = await live.flightFor(env)(flight, z.abs(near));
-          if (!got) return { ok: false, text: "That flight's status could not be found. Check the number with him, and say you don't know its status: never guess." };
+          if (!got) {
+            const dug = send ? await live.digFlight(env, flight, z.abs(near)).catch(() => null) : null;
+            return dug ? { ok: true, text: dug } : { ok: false, text: "That flight's status could not be found. Check the number with him, and say you don't know its status: never guess." };
+          }
           const { sayLocal } = await import("../../_haven/google/calendar.js");
           const say = (at: number) => sayLocal(z.local(at));
           return { ok: true, text: `Flight ${flight.toUpperCase()}: ${got.state}, due at the gate ${say(got.arrives)}${got.scheduled !== undefined && Math.abs(got.arrives - got.scheduled) >= 5 * 60_000 ? ` (timetable: ${say(got.scheduled)})` : ""}, in his calendar's time.${got.live ? "" : " From a web lookup, not a live feed."}` };
         }
       : null,
-    tripAdd: blob ? async (ask) => (await import("./tripLive.js")).addTripLive(env, ask) : null,
+    tripAdd: blob ? async (ask, send = true) => (await import("./tripLive.js")).addTripLive(env, ask, send) : null,
     tripList: blob ? async () => (await import("./tripLive.js")).watchedTrips(env) : null,
     tripWatch: blob ? async (ask) => (await import("./tripLive.js")).watchTrip(env, ask) : null,
     todos: blob

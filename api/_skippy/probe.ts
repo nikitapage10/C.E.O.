@@ -26,6 +26,7 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
+import { DIGGING } from "./agent/tripLive.js";
 import type { PendingConfirm } from "@ceo/engine/tools";
 import { ALL_TOOLS, type ToolHost } from "./agent/tools.js";
 import type { MemoryStore } from "./agent/memory.js";
@@ -133,15 +134,22 @@ export function dryHost(live: ToolHost, rec: DryRecord): ToolHost {
       ? async (ask) => {
           note("trip.add");
           // What the lookups found is recorded by fixed name, so a run shows whether each source answered.
-          const [drive, flight] = await Promise.all([live.driveTime?.(ask.from, ask.to, ask.start).catch(() => null), ask.flight && live.flightStatus ? live.flightStatus(ask.flight, ask.start).catch(() => null) : null]);
+          const [drive, flight] = await Promise.all([live.driveTime?.(ask.from, ask.to, ask.start).catch(() => null), ask.flight && live.flightStatus ? live.flightStatus(ask.flight, ask.start, false).catch(() => null) : null]);
           note(drive ? (drive.live ? "drive.live" : "drive.usual") : "drive.none");
           if (ask.flight) note(flight?.ok ? "flight.found" : "flight.none");
+          // No landing time said and none found at once: live, it would be dug out in the background. Nothing is kept here.
+          if (ask.flight && ask.findTime && !flight?.ok) {
+            note("errand.out");
+            return { ok: true, text: `Dry run: ${DIGGING(ask.flight.toUpperCase(), true)}` };
+          }
           return {
             ok: true,
             text: `Dry run: the trip would be added and watched. ${drive ? `The drive is ${drive.minutes} minutes${drive.live ? " with traffic" : " in usual traffic (no live traffic source yet)"}.` : "The drive time isn't known yet: say so."} ${flight?.ok ? flight.text : ask.flight ? "The flight isn't showing a live status yet, so the time he gave is used; say you keep checking and the entry moves when it shows." : ""}`,
           };
         }
       : null,
+    // A status ask is a read, but one that finds nothing must not be kept to be dug out (it would ping his phone).
+    flightStatus: live.flightStatus ? (flight, near) => live.flightStatus!(flight, near, false) : null,
     tripWatch: live.tripWatch ? async () => (note("trip.watch"), { ok: true, text: "Dry run: the trip would be watched, and the calendar kept right as the flight and the traffic change." }) : null,
     // DoorDash never runs from the probe: no cart, no read-back, no order (#1195).
     doordash: null,

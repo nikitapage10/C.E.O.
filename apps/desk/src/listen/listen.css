@@ -202,6 +202,107 @@
   color: #aaa294;
 }
 
+/* ── What he is still digging out ── */
+.ls__digs {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ls__dig {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(212, 175, 95, 0.35);
+  background: rgba(20, 18, 14, 0.82);
+  color: #e9e2d2;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.ls__digtext {
+  flex: 1;
+  min-width: 0;
+}
+.ls__digtext a {
+  color: #e8c877;
+}
+.ls__digtime {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: #aaa294;
+  font-size: 14px;
+}
+.ls__digmark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e8c877;
+  box-shadow: 0 0 0 0 rgba(232, 200, 119, 0.6);
+  animation: ls-dig-pulse 1.4s ease-out infinite;
+}
+.ls__digsweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #e8c877 45%, #fff3cf 50%, #e8c877 55%, transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: ls-dig-sweep 1.6s linear infinite;
+}
+.ls__dig[data-state="late"] {
+  border-color: rgba(214, 142, 74, 0.5);
+}
+.ls__dig[data-state="late"] .ls__digmark {
+  background: #d68e4a;
+  animation-duration: 2.6s;
+}
+.ls__dig[data-state="late"] .ls__digsweep {
+  animation-duration: 3.2s;
+  opacity: 0.7;
+}
+.ls__dig[data-state="back"] .ls__digmark {
+  background: #7fd69a;
+  animation: none;
+}
+.ls__dig[data-state="empty"] {
+  border-color: rgba(200, 110, 100, 0.5);
+}
+.ls__dig[data-state="empty"] .ls__digmark {
+  background: #c86e64;
+  animation: none;
+}
+@keyframes ls-dig-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(232, 200, 119, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgba(232, 200, 119, 0);
+  }
+}
+@keyframes ls-dig-sweep {
+  0% {
+    background-position: -50% 0;
+  }
+  100% {
+    background-position: 150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls__digmark,
+  .ls__digsweep {
+    animation: none;
+  }
+}
+
 /* ── The dock ── */
 .ls__foot {
   position: relative;

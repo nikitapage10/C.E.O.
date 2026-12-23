@@ -413,6 +413,17 @@ export const VOICE_ROOMS = Object.keys(ROOM_VOICES);
 
 /* ── The handler Azure registers ── */
 
+/**
+ * GET /api/skippy-room: what Skippy is still digging out and what came back in the last half hour (./agent/errand.ts),
+ * for the Listen page's moving line. Passkey session only. → 200 { errands: [{ id, state, what, since, line?, link? }] }.
+ */
+export async function roomErrandsGet(request: Request, deps: Pick<RoomRouteDeps, "desk">, shown: () => Promise<unknown[]>): Promise<Response> {
+  const signed = await requireSession(request, deps.desk);
+  if (!signed.ok) return signed.response;
+  return withCookie(json({ errands: await shown().catch(() => []) }), signed);
+}
+
 export const route = {
+  GET: (request: Request) => roomErrandsGet(request, liveDeps(), async () => (await import("./agent/tripLive.js")).errandsShown()),
   POST: (request: Request) => roomVoicePost(request, liveDeps()),
 };

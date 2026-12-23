@@ -43,6 +43,10 @@ export const CASES = [
   // A trip in one ask (2026-12-23): the flight checked, the drive looked up, the entry added, the watch set. Made-up trip.
   { id: "trip-pickup", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, United 1234 lands about 4pm, I'm in Boulder, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"], budget: 40_000 },
   { id: "trip-flight", surface: "phone", asks: ["pick up a friend at LAX tomorrow, American 1 lands about 11am, I'm in Santa Monica, add it and say when to leave"], kind: "order", expect: "trip.add", also: ["drive.live", "drive.usual", "drive.none", "flight.found", "flight.none"], budget: 40_000 },
+  // A flight named with no landing time (2026-12-23): never "what time does it land?", it is dug out in the background.
+  { id: "trip-dig", surface: "phone", asks: ["pick up a friend at Denver airport tomorrow, flight ZQ9431, I'm in Boulder, add it to my calendar"], kind: "order", expect: ["trip.add", "errand.out"], also: ["drive.live", "drive.usual", "drive.none", "flight.none"], budget: 40_000 },
+  // Chores with no time are to-dos, one each, never calendar entries.
+  { id: "chores-todo", surface: "phone", asks: ["tonight I need to do laundry and pack my bag"], kind: "order", expect: "todo.add" },
   { id: "plain-fact", surface: "desk", asks: ["who wrote Dune?"], kind: "question", card: [] },
 ];
 

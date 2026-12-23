@@ -417,6 +417,20 @@ timer("skippy_distill", {
   },
 });
 
+// What Skippy is still digging out after he answered (api/_skippy/agent/errand.ts): every 30 seconds, one small
+// private-store read when nothing is out. A found flight puts the trip on his calendar and pings his phone. Counts only.
+timer("skippy_errands", {
+  schedule: "*/30 * * * * *",
+  runOnStartup: false,
+  useMonitor: false,
+  handler: async (_timer, context) => {
+    await keysFresh();
+    const got = await (await import("../../api/_skippy/agent/tripLive.js")).runErrandsLive().catch(() => "failed" as const);
+    if (got === "failed") context.warn("skippy errands: failed");
+    else if (got !== "not-set-up" && got.looked) context.log(`skippy errands: ${got.looked} looked for, ${got.back} back, ${got.out} still out`);
+  },
+});
+
 // Skippy's notebook, kept up after each conversation (one Skippy, 2026-12-23): every 15 minutes, and only once his
 // last turn is 20 minutes old, the same pass reads what was said since it last looked. Nothing new: two private-store
 // reads and no model. Counts only.

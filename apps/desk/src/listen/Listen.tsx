@@ -8,6 +8,7 @@ import {
 import { Figure } from "./Figure.tsx";
 import { unlock } from "./player.ts";
 import {
+  checkDigs,
   hear,
   press,
   setVoice,
@@ -15,6 +16,7 @@ import {
   start,
   stop,
   useListen,
+  type Dig,
   type ListenPhase,
 } from "./session.ts";
 import { Moment } from "../skippy/Moment.tsx";
@@ -57,6 +59,51 @@ const Speaker = ({ on }: { on: boolean }) => (
   </svg>
 );
 
+const DIG_SAYS: Record<Dig["state"], (what: string) => string> = {
+  out: (what) => `Digging out ${what}`,
+  late: (what) => `Still digging out ${what}. It's taking longer than usual`,
+  back: () => "Found",
+  empty: () => "Not found",
+};
+const sinceOf = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** What Skippy is still digging out, moving while it is really out: a sweep, the time so far, then what came back. */
+function Digs({ digs }: { digs: Dig[] }) {
+  const moving = digs.some((d) => d.state === "out" || d.state === "late");
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!moving) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [moving]);
+  if (!digs.length) return null;
+  return (
+    <ul className="ls__digs" aria-live="polite" aria-label="What Skippy is digging out">
+      {digs.map((d) => (
+        <li key={d.id} className="ls__dig" data-state={d.state}>
+          <span className="ls__digmark" aria-hidden="true" />
+          <span className="ls__digtext">
+            {d.state === "back" || d.state === "empty" ? (d.line ?? DIG_SAYS[d.state](d.what)) : DIG_SAYS[d.state](d.what)}
+            {d.link && (
+              <>
+                {" "}
+                <a href={d.link} target="_blank" rel="noreferrer">
+                  See it here
+                </a>
+              </>
+            )}
+          </span>
+          {(d.state === "out" || d.state === "late") && <span className="ls__digtime">{sinceOf(now - d.since)}</span>}
+          {(d.state === "out" || d.state === "late") && <span className="ls__digsweep" aria-hidden="true" />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The Listen page (/listen): Skippy, already listening, from the iPhone's Action Button (session.ts). */
 export function Listen() {
   const s = useListen();
@@ -70,7 +117,8 @@ export function Listen() {
   useEffect(() => {
     start();
     void check();
-    const seen = () => (document.hidden ? stop() : start());
+    void checkDigs();
+    const seen = () => (document.hidden ? stop() : (start(), void checkDigs()));
     // Any touch on the page frees the sound, so an answer never waits for a tap of its own.
     window.addEventListener("pointerup", unlock, { once: true });
     document.addEventListener("visibilitychange", seen);
@@ -213,6 +261,7 @@ export function Listen() {
                 Hear that answer
               </button>
             )}
+            <Digs digs={s.digs} />
             {s.note && <p className="ls__note">{s.note}</p>}
             <div className="ls__dock">
               <button

@@ -264,6 +264,8 @@ export interface ChatDeps {
   traces?: Pick<TraceLog, "add"> | null;
   /** The world's lane (#1124): Gemini with Google Search, when the Function App has its key. */
   worldAsk?: WorldAsk | null;
+  /** What is being dug out in the background and what came back, for the turn's context; each return is told once. */
+  dug?: (() => Promise<string>) | null;
   /** Desk chats kept whole (#1097, api/_skippy/chatlog.ts): every typed, phone and room turn. A call's come from its transcript. */
   chats?: ChatLog | null;
   /** The one conversation across his devices (api/_skippy/thread.ts): every surface reads it as its prior turns and adds to it. */
@@ -311,6 +313,7 @@ function defaultDeps(): ChatDeps {
     notes: blob ? new SkippyNotes(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     traces: blob ? new BlobTraces(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     worldAsk: geminiWorld(geminiKey(env), fetch, "skippy.world", true),
+    dug: blob ? async () => (await import("./_skippy/agent/tripLive.js")).errandsTold(env) : null,
     chats: blob ? new BlobChatLog(blob, skipTermsFrom(env.EMAIL_SKIP_TERMS)) : null,
     thread: blob ? new BlobThread(blob) : null,
     host: () => liveHost(env),
@@ -644,7 +647,9 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
     : [EMPTY_CONTEXT, "", "", ""];
   // The agent's turn (#646): the core card of Nikita's memory, the rooms' tools and the taps' store.
   const [memory, notes] = await Promise.all([deps.memory ? deps.memory.load().catch(() => ({ core: "", pages: [], facts: [] })) : null, deps.notes ? deps.notes.list().catch(() => []) : []]);
-  const core = memory ? coreBlock(memory, rulesBlock(notes)) : rulesBlock(notes);
+  // What he is still digging out in the background, and what came back since his last turn (./_skippy/agent/errand.ts).
+  const dug = deps.dug ? await deps.dug().catch(() => "") : "";
+  const core = (memory ? coreBlock(memory, rulesBlock(notes)) : rulesBlock(notes)) + dug;
   // What Nikita is looking at (#1027): the metadata always; the screenshot only once Skippy asked to look (look_at_screen)
   // and the browser sent it back. An issue the turn files carries the shot's id and the metadata scrubbed of its private fields.
   const shot = said.shot && deps.shots ? await deps.shots.read(said.shot).catch(() => null) : null;
@@ -823,7 +828,7 @@ export async function probe(request: Request, deps: ChatDeps): Promise<Response>
       turns.push({ status: 200, skipped: "budget", ms: 0, chars: 0, flags: [], looked: [], wrote: [], wouldRun: [], taps: 0 });
       break;
     }
-    const dry: ChatDeps = { ...deps, now, host: () => dryHost(live(), rec), pending: dryPending(rec), log: null, chats: null, memory: deps.memory ? dryMemory(deps.memory, () => undefined) : null };
+    const dry: ChatDeps = { ...deps, now, host: () => dryHost(live(), rec), pending: dryPending(rec), log: null, chats: null, dug: null, memory: deps.memory ? dryMemory(deps.memory, () => undefined) : null };
     const said = { message: message.slice(0, 600), history: history.slice(-8), page: "", screen: null, shot: "", look: false };
     const started = performance.now();
     let res: Response;

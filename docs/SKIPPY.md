@@ -1014,6 +1014,22 @@ The Drive API must be enabled once in the Google Cloud project.
 - **Cortex**: three numbered parts (He needs you, Teach him, What he did), the notebook and abilities folded under
   "Under the hood", and the notebook's pages scroll in their own box.
 
+## What Skippy digs out after he has answered
+
+A spoken ask must answer inside the site's 45 seconds, and a flight's time often doesn't come up that fast. So Skippy
+never asks Nikita for a landing time and never says he can't: the ask is kept (`api/_skippy/agent/errand.ts`, private
+store `skippy/errands.json`), he says in one line that he is digging it out, and the Function App's `skippy_errands`
+timer (every 30 seconds) looks again with minutes to spend and every source: FlightAware when its key is set, the web
+read deeply (searches and opened pages, a stronger model every other try), then Google's search through Gemini. It
+tries again after 1, 2, 4, 8, 15, 30 and then every 60 minutes, and gives up only when the day is long over, with a
+link to where the answer can be seen.
+
+When it is found: the trip goes on his calendar with the drive blocked and watched (when that was the ask), his phone
+is pinged, the Listen page says it aloud, and Skippy is told on his next turn (`errandNews`, once). The Listen page
+shows each one while it is out (`GET /api/skippy-room`, session only): a moving line with the time so far, amber when
+it is late (past three minutes), then what came back. Lookups stay in a room of their own: only a status word and
+times come out of them. The Skippy probe never keeps one (`send` false).
+
 ## Trips Skippy times and watches (2026-12-23)
 
 Anything Nikita drives to at a set time is done in one turn: `flight_status` (when a flight is being met), `drive_time`

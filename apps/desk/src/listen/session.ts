@@ -55,7 +55,22 @@ export interface Line {
   moment?: MomentKind;
 }
 
+/** Something Skippy is still digging out after he answered, or that just came back (api/_skippy/agent/errand.ts). */
+export interface Dig {
+  id: string;
+  /** out: being looked for. late: still out past three minutes. back: found. empty: never found. */
+  state: "out" | "late" | "back" | "empty";
+  what: string;
+  since: number;
+  line?: string;
+  link?: string;
+}
+/** How often the page asks while something is out. */
+export const DIG_EVERY_MS = 5_000;
+
 export interface ListenStore {
+  /** What is being dug out in the background, and what came back lately. */
+  digs: Dig[];
   phase: ListenPhase;
   lines: Line[];
   /** The words as they come. */
@@ -93,7 +108,7 @@ const quietPhone = (): boolean => {
 /** A microphone that never says it opened is taken as open after this long, so the page can't sit getting ready. */
 export const READY_MAX_MS = 4_000;
 
-export const useListen = create<ListenStore>(() => ({ ready: false, voice: savedVoice(), phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
+export const useListen = create<ListenStore>(() => ({ digs: [], ready: false, voice: savedVoice(), phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
 const patch = (p: Partial<ListenStore>) => useListen.setState(p);
 
 /** What the page runs on: the browser's own, or fakes in the tests. */
@@ -293,6 +308,8 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
     }
     if (turn !== n) return;
   }
+  // Anything he set off digging shows now, and is asked after until it lands.
+  if (ok) void checkDigs();
   // Straight on to the follow-up.
   start({ empty: NEXT_EMPTY_MS });
 }
@@ -328,6 +345,66 @@ function overhear(saying: string, n: number): boolean {
     listener = null;
     return false;
   }
+}
+
+const DIG_STATES: readonly string[] = ["out", "late", "back", "empty"];
+/** The server's list, read with care: anything that isn't the shape is dropped. */
+export function readDigs(v: unknown): Dig[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((d): Dig[] => {
+    const o = (d ?? {}) as Record<string, unknown>;
+    if (typeof o.id !== "string" || typeof o.state !== "string" || !DIG_STATES.includes(o.state) || typeof o.what !== "string" || typeof o.since !== "number") return [];
+    return [{ id: o.id, state: o.state as Dig["state"], what: o.what.slice(0, 80), since: o.since, ...(typeof o.line === "string" && { line: o.line.slice(0, 400) }), ...(typeof o.link === "string" && /^https:\/\//.test(o.link) && { link: o.link }) }];
+  }).slice(-6);
+}
+
+let digTimer: ReturnType<typeof setTimeout> | null = null;
+/** The ones already said on this page. */
+const digSaid = new Set<string>();
+
+/** Asks what is out and what came back; keeps asking while something is out, and says each return once as it lands. */
+export async function checkDigs(): Promise<void> {
+  if (digTimer) clearTimeout(digTimer);
+  digTimer = null;
+  let digs: Dig[];
+  try {
+    const res = await deps.fetch("/api/skippy-room", { credentials: "same-origin" });
+    if (!res.ok) return;
+    digs = readDigs(((await res.json().catch(() => ({}))) as { errands?: unknown }).errands);
+  } catch {
+    return;
+  }
+  const was = useListen.getState().digs;
+  patch({ digs });
+  for (const d of digs) {
+    if ((d.state !== "back" && d.state !== "empty") || !d.line || digSaid.has(d.id)) continue;
+    digSaid.add(d.id);
+    // Only what this page watched go out is said aloud: one that was already back when the page opened just shows.
+    if (was.some((w) => w.id === d.id && (w.state === "out" || w.state === "late"))) void landed(d.line);
+  }
+  if (digs.some((d) => d.state === "out" || d.state === "late")) digTimer = setTimeout(() => void checkDigs(), DIG_EVERY_MS);
+}
+
+/** What came back, as Skippy's own line, spoken when he isn't in the middle of something. */
+async function landed(line: string): Promise<void> {
+  add({ who: "skippy", text: line });
+  const { phase, heard, voice } = useListen.getState();
+  if (!voice || !(phase === "idle" || (phase === "listening" && !heard))) return;
+  const resume = phase === "listening";
+  stop();
+  const n = turn;
+  patch({ phase: "speaking" });
+  try {
+    const res = await deps.fetch("/api/skippy-room", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room: "listen", speak: line }) });
+    const body = (await res.json().catch(() => ({}))) as { audio?: unknown };
+    if (turn !== n) return;
+    if (typeof body.audio === "string" && /^[A-Za-z0-9+/=]{100,}$/.test(body.audio) && (await within(deps.play(body.audio, quietPhone()), SPEAK_MAX_MS)) === "late") deps.hush();
+  } catch {
+    /* the line is on the page either way */
+  }
+  if (turn !== n) return;
+  if (resume) start({ empty: NEXT_EMPTY_MS });
+  else patch({ phase: "idle" });
 }
 
 /** The big button: talk, send what's been said, or cut in on the answer. */
@@ -373,5 +450,8 @@ export function signedIn(): void {
 export function reset(): void {
   stop();
   held = null;
-  patch({ lines: [], soundTap: false, signedOut: false, note: "" });
+  if (digTimer) clearTimeout(digTimer);
+  digTimer = null;
+  digSaid.clear();
+  patch({ lines: [], digs: [], soundTap: false, signedOut: false, note: "" });
 }

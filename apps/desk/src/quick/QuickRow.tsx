@@ -8,15 +8,15 @@ import "./quick.css";
 
 /**
  * The quick views as a row of tiles, on the phone's Home and at the top of its menu: what waits in each, and one tap to
- * it. Groceries goes to Home's lists, which are as quick. A tile with something waiting is lit, and the four keep their
+ * it. Groceries goes to Home's lists and Cuts to the Studio, which on a phone are as quick. A tile with something waiting is lit, and the four keep their
  * places, so a thumb learns them.
  */
 
-const TILES: { id: TileId; t: string; say: (n: number) => string; icon: ReactNode }[] = [
+const TILES: { id: TileId; to?: string; t: string; say: (n: number) => string; icon: ReactNode }[] = [
   { id: "packages", t: "Packages", say: (n) => (n ? `${n} waiting` : "None"), icon: <path d="M4.5 8 12 4.2 19.5 8v8L12 19.8 4.5 16zM4.5 8 12 11.8 19.5 8M12 11.8v8M8.2 6.1l7.5 3.8" /> },
-  { id: "groceries", t: "Groceries", say: (n) => (n ? `${n} to get` : "All got"), icon: <path d="M4 9.5h16l-1.7 9.2a1.5 1.5 0 0 1-1.5 1.3H7.2a1.5 1.5 0 0 1-1.5-1.3zM8 9.5l2.8-5.5M16 9.5l-2.8-5.5M9.5 13v3.5M14.5 13v3.5" /> },
+  { id: "groceries", to: "/home/lists", t: "Groceries", say: (n) => (n ? `${n} to get` : "All got"), icon: <path d="M4 9.5h16l-1.7 9.2a1.5 1.5 0 0 1-1.5 1.3H7.2a1.5 1.5 0 0 1-1.5-1.3zM8 9.5l2.8-5.5M16 9.5l-2.8-5.5M9.5 13v3.5M14.5 13v3.5" /> },
   { id: "lights", t: "Lights", say: (n) => (n ? `${n} on` : "All off"), icon: <path d="M9 17.5h6M10 20.2h4M8.8 14.6A5.8 5.8 0 1 1 15.2 14.6c-.7.6-.9 1.3-.9 2.9H9.7c0-1.6-.2-2.3-.9-2.9z" /> },
-  { id: "review", t: "Cuts", say: (n) => (n ? `${n} ready` : "None"), icon: <path d="M8 3.8h8a1.6 1.6 0 0 1 1.6 1.6v13.2a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6V5.4A1.6 1.6 0 0 1 8 3.8zM10.4 9l4.4 3-4.4 3z" /> },
+  { id: "review", to: "/studio", t: "Cuts", say: (n) => (n ? `${n} ready` : "None"), icon: <path d="M8 3.8h8a1.6 1.6 0 0 1 1.6 1.6v13.2a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6V5.4A1.6 1.6 0 0 1 8 3.8zM10.4 9l4.4 3-4.4 3z" /> },
 ];
 
 export function QuickRow({ onPick }: { onPick?: () => void }) {
@@ -70,12 +70,12 @@ export function QuickRow({ onPick }: { onPick?: () => void }) {
             key={id}
             className="qk-tile"
             data-on={on}
-            href="/home/lists"
+            href={t.to}
             onClick={(e) => {
               if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
               onPick?.();
-              navigateTo("/home/lists");
+              navigateTo(t.to!);
             }}
           >
             {face}

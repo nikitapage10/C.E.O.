@@ -412,6 +412,10 @@ timer("skippy_upkeep", {
   useMonitor: false,
   handler: async (_timer, context) => {
     await keysFresh();
+    // The trips he asked to have watched (api/_skippy/agent/trip.ts): the drive and the flight looked at again.
+    const trips = await (await import("../../api/_skippy/agent/tripLive.js")).runTripWatch().catch(() => "failed" as const);
+    if (trips === "failed") context.warn("skippy trips: failed");
+    else if (trips !== "not-set-up" && trips.looked) context.log(`skippy trips: ${trips.looked} looked at, ${trips.moved} moved, ${trips.open} open`);
     const got = await runUpkeep().catch(() => ({ state: "failed" as const }));
     if (got === "not-set-up") return;
     if (got.state === "failed") context.warn("skippy upkeep: failed");

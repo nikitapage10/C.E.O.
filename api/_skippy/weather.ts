@@ -7,7 +7,7 @@
  *
  *   1. Where: the home's ZIP as the Haven keeps it privately (the King Soopers picker's ZIP, `haven/kroger.json`), read
  *      at run time and turned into a town by Open-Meteo's geocoder (city level; the ZIP itself is never said, logged
- *      or kept here). No ZIP, or no answer: Denver, the city (rooms/haven/web/daylight.ts). Nothing about the home
+ *      or kept here). No ZIP, or no answer: Denver, the city (packages/engine/src/web/home/daylight.ts). Nothing about the home
  *      is in the code.
  *   2. The forecast: api.weather.gov (`/points` once a day per place, then the forecast and the hourly forecast), the
  *      National Weather Service's free API, which asks only for a User-Agent. Open-Meteo's forecast when it fails.
@@ -18,7 +18,7 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
-import { DENVER } from "../../rooms/haven/web/daylight.js";
+import { DENVER } from "../../packages/engine/src/web/home/daylight.js";
 import { clockLine, HOME_TZ } from "./clock.js";
 import { capLines, said } from "./voicereads.js";
 

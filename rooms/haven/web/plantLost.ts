@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Leaves, V, clamp, leafGeo, lerp, picture, rnd, veins, type Ctx, type LeafShape } from "./plantLeaves.ts";
+import { Leaves, V, clamp, leafGeo, lerp, picture, rnd, veins, type Ctx, type LeafShape } from "@ceo/engine/web/home/leaves.ts";
 
 /**
  * The plants who aren't in the apartment (#1352), drawn from their species alone: a white bird of paradise and a young

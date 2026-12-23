@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { HomeVault } from "../devices/vault.ts";
-import { addText, localIn, readEvents, readText, removeText, sayLocal, shift, type CalendarDeps } from "./calendar.ts";
+import { addText, localIn, readEvents, readText, moveEvent, removeText, sayLocal, shift, type CalendarDeps } from "./calendar.ts";
 import { forgetTokens, type HavenClient } from "./oauth.ts";
 
 /** His calendar, for Skippy. Google is mocked; every event, token and key here is made up. */
@@ -13,6 +13,7 @@ function world(items: unknown[] = [], grant: object | null = { refresh: "test-re
   const posted: Record<string, unknown>[] = [];
   const asked: URL[] = [];
   const deleted: string[] = [];
+  const patched: Record<string, unknown>[] = [];
   let stored = grant;
   const deps: CalendarDeps = {
     now: NOW,
@@ -25,6 +26,10 @@ function world(items: unknown[] = [], grant: object | null = { refresh: "test-re
         deleted.push(decodeURIComponent(u.pathname.split("/").pop()!));
         return new Response(null, { status: 204 });
       }
+      if (init?.method === "PATCH") {
+        patched.push({ id: decodeURIComponent(u.pathname.split("/").pop()!), ...(JSON.parse(String(init.body)) as Record<string, unknown>) });
+        return Response.json({ id: "moved" });
+      }
       if (init?.method === "POST") {
         posted.push(JSON.parse(String(init.body)) as Record<string, unknown>);
         return Response.json({ id: `new${posted.length}` });
@@ -33,7 +38,7 @@ function world(items: unknown[] = [], grant: object | null = { refresh: "test-re
       return Response.json({ timeZone: "America/Denver", items });
     },
   };
-  return { deps, posted, asked, deleted };
+  return { deps, posted, asked, deleted, patched };
 }
 
 beforeEach(() => forgetTokens());
@@ -88,7 +93,7 @@ describe("Skippy adds an appointment", () => {
     const got = await addText(w.deps, { title: "Haircut", start: "2026-12-31T13:00", minutes: 45, where: "The barber", travel: 30 });
     expect(w.posted).toEqual([
       { summary: "Haircut", start: { dateTime: "2026-12-31T13:00:00", timeZone: "America/Denver" }, end: { dateTime: "2026-12-31T13:45:00", timeZone: "America/Denver" }, location: "The barber" },
-      { summary: "Drive to Haircut", start: { dateTime: "2026-12-31T12:30:00", timeZone: "America/Denver" }, end: { dateTime: "2026-12-31T13:00:00", timeZone: "America/Denver" } },
+      { summary: "Drive to Haircut", start: { dateTime: "2026-12-31T12:30:00", timeZone: "America/Denver" }, end: { dateTime: "2026-12-31T13:00:00", timeZone: "America/Denver" }, reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } },
       { summary: "Drive back from Haircut", start: { dateTime: "2026-12-31T13:45:00", timeZone: "America/Denver" }, end: { dateTime: "2026-12-31T14:15:00", timeZone: "America/Denver" } },
     ]);
     expect(got).toEqual({ ok: true, text: 'Added "Haircut" on Thursday Dec 31, 1:00 PM to 1:45 PM. The drive is blocked from 12:30 PM and until 2:15 PM. It overlaps: Lunch (12:45 PM to 1:30 PM).' });
@@ -99,6 +104,22 @@ describe("Skippy adds an appointment", () => {
     expect((await addText(w.deps, { title: "Haircut", start: "next Thursday" })).text).toMatch(/Nothing was added: start must be a local time/);
     expect((await addText(w.deps, { title: "Meet the lawyer about the lawsuit", start: "2026-12-31T13:00" })).text).toMatch(/Nothing was added: money and legal matters/);
     expect(w.posted).toEqual([]);
+  });
+});
+
+describe("a watched trip moves in place", () => {
+  it("changes the entry and its drive blocks, and deletes nothing", async () => {
+    const day = (h: number, m = 0) => `2026-12-24T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00Z`;
+    const w = world([ev("d1", "Drive to Haircut", day(18), day(19)), ev("h", "Haircut", day(19), day(20)), ev("d2", "Drive back from Haircut", day(20), day(21))]);
+    const got = await moveEvent(w.deps, "Haircut", "2026-12-24T12:00", "2026-12-24T12:40", 75);
+    expect(got).toEqual({ ok: true, start: "2026-12-24T12:40", end: "2026-12-24T13:40", leave: "2026-12-24T11:25" });
+    expect(w.deleted).toEqual([]);
+    expect(w.patched.map((p) => [p.id, (p.start as { dateTime: string }).dateTime, (p.end as { dateTime: string }).dateTime])).toEqual([
+      ["h", "2026-12-24T12:40:00", "2026-12-24T13:40:00"],
+      ["d1", "2026-12-24T11:25:00", "2026-12-24T12:40:00"],
+      ["d2", "2026-12-24T13:40:00", "2026-12-24T14:40:00"],
+    ]);
+    expect((await moveEvent(w.deps, "Dentist", "2026-12-24T12:00", "2026-12-24T12:40", 30)).ok).toBe(false);
   });
 });
 

@@ -55,15 +55,15 @@ function parts(id: ScreenId, desk: DeskView, ep: Episode | undefined): { k: stri
 export function Glance({ id, name, desk, ep, onOpen }: { id: ScreenId; name: string; desk: DeskView | null; ep: Episode | undefined; onOpen: () => void }) {
   const g = desk ? parts(id, desk, ep) : { k: name, big: "" };
   return (
-    <button type="button" className="gl" data-screen={id} onClick={onOpen} aria-label={`Open the ${name} screen`}>
+    <button type="button" className="stg" data-screen={id} onClick={onOpen} aria-label={`Open the ${name} screen`}>
       {g.pics?.some(Boolean) && (
-        <span className="gl-pics">
+        <span className="stg-pics">
           {g.pics.map((p, i) => (
             <Pic key={i} src={p} />
           ))}
         </span>
       )}
-      <span className="gl-text">
+      <span className="stg-text">
         <small>{g.k}</small>
         <b data-num={g.num || undefined}>{g.big}</b>
         {g.foot && <em>{g.foot}</em>}

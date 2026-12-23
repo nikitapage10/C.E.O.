@@ -18,7 +18,7 @@ export function Schedule({ desk, openEp }: { desk: DeskView; openEp: (id: string
   const shown = days.flatMap((d) => d.items).find((o) => o.id === open && o.images);
   if (shown)
     return (
-      <section className="sch-car" aria-label="Carousel">
+      <section className="st-sch-car" aria-label="Carousel">
         <header>
           <button type="button" onClick={() => setOpen(null)}>
             ← The schedule
@@ -27,7 +27,7 @@ export function Schedule({ desk, openEp }: { desk: DeskView; openEp: (id: string
             {shown.images!.length} slides · {timeOf(shown.at)}
           </span>
         </header>
-        <div className="sch-strip" tabIndex={0} aria-label="Slides">
+        <div className="st-sch-strip" tabIndex={0} aria-label="Slides">
           {shown.images!.map((s, i) => (
             <Pic key={s} src={s} alt={`Slide ${i + 1}`} />
           ))}
@@ -36,18 +36,18 @@ export function Schedule({ desk, openEp }: { desk: DeskView; openEp: (id: string
       </section>
     );
   return (
-    <ol className="sch">
+    <ol className="st-sch">
       {days.map((d) => (
         <li key={d.day}>
           <h4>{d.day}</h4>
           <ul>
             {d.items.map((o) => (
               <li key={o.id}>
-                <button type="button" className="sch-post" data-state={o.state} onClick={() => (o.images ? setOpen(o.id) : openEp(o.id))}>
-                  <span className="sch-face">
+                <button type="button" className="st-sch-post" data-state={o.state} onClick={() => (o.images ? setOpen(o.id) : openEp(o.id))}>
+                  <span className="st-sch-face">
                     <Pic src={faceOf(o)} />
                   </span>
-                  <span className="sch-text">
+                  <span className="st-sch-text">
                     <small>
                       {timeOf(o.at)} · {o.n ? `Ch ${o.n}` : KIND[o.kind]}
                     </small>

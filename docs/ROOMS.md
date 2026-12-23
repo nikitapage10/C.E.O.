@@ -60,7 +60,7 @@ not its flat stand-in), up to 7 s. Switching is kept warm (#759):
 
 - **Prefetched:** in idle time after first paint, every page's chunk, then the scenes and the shared three.js chunk.
 - **Quick views (phone only, `desk/quick/`):** opened on a phone, the Desk is for something quick (Nikita, 2026-12-23). `<QuickRow>`
-  is one row of tiles with live counts (Packages, Groceries, Lights, Cuts), at the top of the phone's menu; each opens a sheet over
+  is one row of tiles with live counts (Packages, Groceries, Lights, Cuts), at the top of the phone's menu; Groceries and Cuts go to their page, the others open a sheet over
   whatever page he is on, kept in `history.state.quick`, so a swipe back shuts it. A sheet shows only what is pending and its few
   actions, loads no three.js, and links to the full page. A new one is an id in `quick.ts`, a count in `counts.ts` and a lazy part
   in `QuickSheet.tsx`; its room owns the part. Checked in `tests/e2e/phone-quick.spec.ts`.

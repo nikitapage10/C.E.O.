@@ -71,7 +71,7 @@ describe("world-moving markets for the Bookie's asides (#345)", () => {
     await expect(readWorld(down, NOW)).rejects.toThrow();
     const some: Fetcher = async (url) => {
       const u = new URL(url);
-      if (u.hostname === "clob.polymarket.com") return Response.json({ history: [{ p: 0.2 }, { p: 0.3 }] });
+      if (u.hostname === "data-api.polymarket.com") return Response.json({ data: [{ price: 0.2 }, { price: 0.3 }] });
       if (u.searchParams.get("tag_id") === "2") return Response.json([raw(11)]);
       return new Response("no", { status: 500 });
     };
@@ -86,7 +86,7 @@ describe("world-moving markets for the Bookie's asides (#345)", () => {
     const deps = (fetcher: Fetcher): ExchangeDeps => ({ fetcher, watch: new MemoryWatchStore(), desk: { deskKey: "k".repeat(40), store: new MemoryAuthStore(), now: NOW }, now: NOW });
     const ok: Fetcher = async (url) => {
       const u = new URL(url);
-      if (u.hostname === "clob.polymarket.com") return Response.json({ history: [] });
+      if (u.hostname === "data-api.polymarket.com") return Response.json({ data: [] });
       if (u.searchParams.has("tag_id")) return Response.json(u.searchParams.get("tag_id") === "100265" ? [raw(21, { tags: [{ slug: "geopolitics" }] })] : []);
       return Response.json([raw(31)]);
     };

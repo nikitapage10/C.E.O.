@@ -66,6 +66,7 @@ import type { SetupStatus } from "./_desk/setup.js";
 import { memo } from "./_feedcache.js";
 import { githubToken } from "./_github.js";
 import { PRIVATE_LABEL, privateParts } from "./_privacy.js";
+import { readShow, type Show } from "./_skippy/show.js";
 import { costOf, setupList, type Usage } from "./foundry.js";
 import { AGENT_CEILING_USD, BlobChatLedger, CHAT_MAX_TOKENS, KERNEL_LEDGER_PATH, LOOKUP_MAX_TOKENS, OPUS_PRICE, SEARCH_MAX, SEARCH_USD, SONNET_PRICE, canChat, chatMonth, skippyBudget, skippySpent, skippyWarn, type ChatLedger } from "./_skippy/budget.js";
 import { contextLines, deskContext, EMPTY_CONTEXT, type ContextIssue, type DeskContext } from "./_skippy/context.js";
@@ -740,15 +741,18 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   // A texting ask isn't kept in the room log: who and what to say stay out of every log (docs/RELAY-PRIVACY.md).
   if (asked) await traced("", "relay");
   if (asked) return json({ reply: reply.reply, actions: reply.actions, room: "relay", ...extra });
+  // The answer's card (./_skippy/show.ts): shown beside the line, never kept in a log.
+  const show = readShow((got.answer as { card?: unknown } | null)?.card);
+  const shown = { ...extra, ...(show && !reply.needs && { show }) };
   // Kept under its room for the room's Desk page (#273): the question (already through the privacy check), the answer,
   // the room, the time and the model. A failed write never costs Nikita the answer.
   // A call's deeper run answers a turn already kept (#926): nothing new is kept for it.
   // Which brain answered goes back with it (#1140), so the call's kept answer can say so.
   await Promise.all([thread(reply.reply), traced(said.message, reply.room)]);
-  if (opts?.keep === false) return json({ ...reply, ...extra, ...(got.model && { model: got.model }) });
+  if (opts?.keep === false) return json({ ...reply, ...shown, ...(got.model && { model: got.model }) });
   const { kept, id } = await keepTurn(reply.reply, reply.room, reply.needs);
   // A hand-off that was kept carries its turn's id (#341), so the Desk's chat can wait for the answer in place.
-  return json({ ...(reply.needs && kept ? { ...reply, turn: id } : reply), ...extra });
+  return json({ ...(reply.needs && kept ? { ...reply, turn: id } : reply), ...shown });
 
   /**
    * The turn kept: in the room log under its room, in the journal of his memory (trimmed; one that trips the memory's
@@ -874,6 +878,8 @@ export interface PhoneTurn {
   quiet?: boolean;
   /** Which tier answered (#926): "rules", "fast", "talk" or "hard". */
   tier?: string;
+  /** The answer's card (./_skippy/show.ts), for a page that can show one. */
+  show?: Show;
   /** On the Senate's floor: the words were a remark on the debate, for the members to answer. */
   floor?: boolean;
   /** Skippy asked to look at the screen (#1027): the browser captures the page and asks again with the shot. */
@@ -912,7 +918,7 @@ export async function roomAnswer(message: string, history: { who: "nikita" | "sk
 
 /** A turn's answer as the phone and a room's voice read it. */
 async function turnOf(res: Response): Promise<PhoneTurn> {
-  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
+  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; show?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
   if (res.ok && body.deeper === "floor") return { reply: "", handedOff: false, floor: true };
   if (res.ok && body.needScreen === true) return { reply: "", handedOff: false, needScreen: true };
   if (res.status === 422) return { reply: "", handedOff: false, error: "private" };
@@ -930,6 +936,7 @@ async function turnOf(res: Response): Promise<PhoneTurn> {
     ...(wrote.length && { wrote, did: words(body.did) }),
     ...(body.quiet === true && { quiet: true }),
     ...(typeof body.tier === "string" && { tier: body.tier }),
+    ...(readShow(body.show) && { show: readShow(body.show)! }),
     ...(typeof body.needs !== "string" && CHIMES.has(body.room as LogRoom) && { room: body.room as LogRoom }),
   };
 }

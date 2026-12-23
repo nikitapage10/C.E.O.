@@ -955,3 +955,11 @@ up and he filed nothing, the chat files his words for him and adds the line (`sa
 The plain page `/connect` (in the Listen page's small build) holds only the passkey sign-in and Connect Google
 Calendar, for when the Boiler Room is too slow to reach. On `/listen` he can talk over an answer: words that aren't
 Skippy's own coming back from the speaker stop it and become the next ask (`cutsIn` in `apps/desk/src/listen/session.ts`).
+
+## Answer cards (2026-12-23)
+
+An answer may carry a card (`api/_skippy/show.ts`): a list, options side by side, the state of a few things, or a
+note, at most eight plain rows. The model fills `card` in its closed answer (kind "none" for most), the chat reads it
+(`readShow`: capped, no links, dropped whole if the privacy check trips) and sends it as `show` beside `reply`
+(`/api/skippy`) or `say` (`/api/skippy-room`). He says the short version; the card holds the rest. The Listen page
+draws it under his line. It is never kept in a log.

@@ -45,6 +45,25 @@ export interface Line {
   /** The room whose submind said it; Skippy himself carries none. */
   voice?: string;
   failed?: boolean;
+  /** The answer's card (api/_skippy/show.ts): a list, options, states or a note, shown under the line. */
+  show?: Show;
+}
+
+export interface Show {
+  kind: "list" | "compare" | "status" | "note";
+  title: string;
+  rows: { label: string; value: string }[];
+}
+/** The card as the server sent it, read again here so nothing unexpected is drawn. */
+export function readShow(v: unknown): Show | undefined {
+  const o = (v ?? {}) as { kind?: unknown; title?: unknown; rows?: unknown };
+  if (!["list", "compare", "status", "note"].includes(o.kind as string) || !Array.isArray(o.rows)) return undefined;
+  const rows = o.rows
+    .slice(0, 8)
+    .map((r) => r as { label?: unknown; value?: unknown })
+    .filter((r) => typeof r?.label === "string" && r.label)
+    .map((r) => ({ label: String(r.label).slice(0, 80), value: typeof r.value === "string" ? r.value.slice(0, 120) : "" }));
+  return rows.length ? { kind: o.kind as Show["kind"], title: typeof o.title === "string" ? o.title.slice(0, 60) : "", rows } : undefined;
 }
 
 export interface ListenStore {
@@ -206,6 +225,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   let ok = false;
   let voice: string | undefined;
   let sound: string | undefined;
+  let show: Show | undefined;
   const gone = typeof AbortController === "undefined" ? null : new AbortController();
   const late = setTimeout(() => gone?.abort(), ANSWER_MAX_MS);
   try {
@@ -216,7 +236,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       headers: { "Content-Type": "clip" in got ? got.clip.type || "audio/webm" : "application/json" },
       body: "clip" in got ? got.clip : JSON.stringify({ room: "listen", text, history, ...(!aloud && { mute: true }) }),
     });
-    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown };
+    const body = (await res.json().catch(() => ({}))) as { say?: unknown; voice?: unknown; audio?: unknown; show?: unknown };
     if (turn !== n) return;
     if (res.status === 401) {
       clear();
@@ -227,6 +247,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
       ok = res.ok;
     }
     if (typeof body.voice === "string") voice = body.voice;
+    if (res.ok) show = readShow(body.show);
     if (typeof body.audio === "string" && /^[A-Za-z0-9+/=]{100,}$/.test(body.audio)) sound = body.audio;
   } catch {
     /* the line above says it */
@@ -235,7 +256,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
   }
   if (turn !== n) return;
   clear();
-  add({ who: "skippy", text: say, ...(voice && { voice }), ...(!ok && { failed: true }) });
+  add({ who: "skippy", text: say, ...(voice && { voice }), ...(show && { show }), ...(!ok && { failed: true }) });
   patch({ waiting: null });
   if (sound && useListen.getState().voice) {
     patch({ phase: "speaking" });

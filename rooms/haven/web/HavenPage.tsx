@@ -37,6 +37,8 @@ import { navigateTo, routeOf, usePathname } from "../../../apps/world/src/route.
 import { SECTIONS } from "../sections.ts";
 import { SheetSigils } from "./SheetSigils.tsx";
 import { BAR_H, RoomBar } from "./RoomBar.tsx";
+// The page's frame (its margins, the small heading): asked for here, so it is there whichever page he opens first.
+import "@ceo/desk/flow/index.ts";
 import "./haven.css";
 import "./controls.css";
 import "./sheetdeck.css";

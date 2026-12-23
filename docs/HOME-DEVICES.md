@@ -910,7 +910,8 @@ the light version), `PetsPage.tsx` has the controls. The fountain runs only whil
 it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
 niche says "waiting" and nothing else is put up.
 
-Myshka is the Lattice's own model with its own clips (`myshkaHouse.ts`), 13.4 times his size in the house, which is his true size
+Myshka is the Lattice's own model on the Lattice's own rig (`myshkaHouse.ts`, `apps/world/src/pets/myshkaPose.ts`: his walk, trot and run
+are worked out paw by paw, one fix for every page that has him), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
 stand, slower in the bends. The rig is always given the speed he is really doing, which is what keeps his paws on the floor.
 `catRounds.ts` (pure, tested) is what he does with himself: sits, washes, naps and stretches, now and then a dash. What really happens comes

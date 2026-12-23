@@ -1,69 +1,202 @@
-import { googleNote, useGoogleCalendar, type Ev } from "./calendar.ts";
-import { logHabit, place, useHome } from "./data.ts";
+import { useMemo, useState, type ReactNode } from "react";
+import { Private } from "@ceo/engine/web/Private.tsx";
+import { useTodos } from "@ceo/desk/todos/todos.ts";
+import { googleNote, useGoogleCalendar } from "./calendar.ts";
+import { finish, logHabit, noteUse, setDue, useHome } from "./data.ts";
 import { Icon } from "./icons.tsx";
-import { colorOf, logged, type Habit, type Task } from "./model.ts";
-import { Card, css, Go, Head } from "./parts.tsx";
-import { addDays, clock, dateOf, DAYS, DAYS_LONG, dayWord, weekday } from "./time.ts";
-import { open, pathOf } from "./ui.ts";
+import { useHomeItems } from "./homeStore.ts";
+import { colorOf, logged, sortTasks, type Habit, type Task } from "./model.ts";
+import { dueWord, useNeeds } from "./panels.tsx";
+import { Card, css, Go } from "./parts.tsx";
+import { threadOf, titleOf, type Stop } from "./thread.ts";
+import { useSea } from "./Tide.tsx";
+import { addDays, clock, DAYS_LONG, dayWord, longDate, momentOf, weekday } from "./time.ts";
+import { open, pathOf, pick, say } from "./ui.ts";
 
 /**
- * Home's panels as a phone draws them (#1360). A phone has a thumb's width and a moment's look, so the tall grids of a
- * computer become short lists: the week in one row, what comes next under it, and water as one line.
+ * Home as a phone opens it (#1360, Nikita, 2026-12-23: "the home page on the phone still looks really bad"): one line of
+ * light from now down to what comes next. The to-dos hang on it where they fit, today's plans and the next days stand on
+ * it, and a slim band of the Tide at the top falls into it at now. Nothing empty is drawn, no title takes more than two
+ * lines, and a tap on a to-do opens all it says.
  */
 
-export function PhoneDay({ cls, start, offers }: { cls: string; start: string; offers: ReadonlyArray<{ t: Task; a: number }> }) {
+/** Where the line of light stands across the screen: the sea's own "now" falls into it (phone.css, .hm-th). */
+const NOW_AT = 0.205;
+
+/** `children` stand between today and the days after it: what he reaches for most is on the first screen. */
+export function PhoneHome({ children }: { children: ReactNode }) {
   const h = useHome();
-  const google = googleNote(useGoogleCalendar((s) => s.state));
-  const live = start === h.today;
-  const coming = h.cal.day(start).filter((e) => !live || e.b > h.hour);
-  // Nothing left today: the next day with something on it, this week.
-  const later = coming.length ? null : (Array.from({ length: 6 }, (_, i) => h.cal.day(addDays(start, i + 1))[0]).find(Boolean) ?? null);
-  const row = (e: Ev, day?: string) => (
-    <button key={e.id} type="button" className={`ag ${live && !day && e.a <= h.hour ? "on" : ""}`} style={css({ "--c": colorOf(e.c) })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
-      <em>{day ?? clock(e.a)}</em>
-      <b>{e.n}</b>
-      <span>{day ? clock(e.a) : live && e.a <= h.hour ? `until ${clock(e.b)}` : ""}</span>
-    </button>
-  );
-  const offer = offers[0];
-  const plan = offer && (
-    <button key="offer" type="button" className="ag of" style={css({ "--c": colorOf(offer.t.a) })} onClick={() => place(offer.t, start, offer.a)}>
-      <em>{clock(offer.a)}</em>
-      <b>{offer.t.t}</b>
-      <span>
-        <Icon n="plus" />
-        Plan it
-      </span>
-    </button>
-  );
-  const before = offer ? coming.slice(0, 3).filter((e) => e.a <= offer.a).length : 0;
+  const google = useGoogleCalendar((s) => s.state);
+  const [items, todos] = [useHomeItems((s) => s.status), useTodos((s) => s.status)];
+  const reading = items === "idle" || todos === "idle";
+  const by = (w: Task["w"]) => sortTasks(h.tasks.filter((t) => t.w === w), "smart", h.facts.energy);
+  const line = threadOf({ today: h.today, hour: h.hour, now: by("now"), eve: by("eve"), cal: h.cal, due: (t) => (t.due ? dueWord(t, h.today) : "") });
+  const [today, ...later] = line;
+  const note = googleNote(google);
+  const booked = line.some((s) => s.stops.some((x) => x.k === "ev" || x.k === "all"));
+  const quiet = reading ? "One moment" : today!.stops.length ? null : h.done.length ? "All done for today" : "Nothing waiting on you";
+
+  const ahead = line.flatMap((s) => s.stops.flatMap((x) => (x.k === "ev" && !x.on ? [colorOf(x.e.c)] : []))).slice(0, 3).join();
+  const sea = useMemo(() => ({ now: NOW_AT, next: 0.47, swells: (ahead ? ahead.split(",") : ["#e8c480", "#e8c480"]).map((color, i) => ({ x: [0.47, 0.72, 0.92][i]!, size: [0.68, 0.45, 0.36][i]!, color })) }), [ahead]);
+  const { canvas, tries } = useSea(sea);
+
+  const row = (s: Stop, i: number) => <Row key={s.k === "ev" ? s.e.id : s.k === "todo" ? s.t.id : s.k === "all" ? s.b.id : `more-${i}`} s={s} />;
   return (
-    <Card k="day" cls={`${cls} pday`}>
-      <Head t={live ? "Today" : DAYS_LONG[weekday(start)]}>
-        <Go to={pathOf("calendar")}>Calendar</Go>
-      </Head>
-      <div className="wks">
-        {Array.from({ length: 7 }, (_, i) => {
-          const d = addDays(start, i), n = h.cal.day(d).length + h.cal.bars(d).length;
-          return (
-            <button key={d} type="button" className={d === h.today ? "t" : ""} aria-label={`${DAYS_LONG[weekday(d)]} ${dateOf(d).getDate()}, ${n || "nothing"} planned`} onClick={() => open("calendar", { calView: "day", calDay: d })}>
-              <span>{DAYS[weekday(d)]}</span>
-              <b>{dateOf(d).getDate()}</b>
-              <i>
-                {Array.from({ length: Math.min(3, n) }, (_, k) => (
-                  <u key={k} />
-                ))}
-              </i>
+    <section className="hm-th s12" aria-label="Your day">
+      {tries < 3 && <canvas key={tries} ref={canvas} aria-hidden="true" />}
+      <header>
+        <h1>{DAYS_LONG[weekday(h.today)]}</h1>
+        <p>{longDate(h.today)}</p>
+        <button type="button" aria-label="Quick add" onClick={() => pick({ quick: true })}>
+          <Icon n="plus" />
+        </button>
+        <button type="button" aria-label="Edit Home" onClick={() => pick({ edit: true })}>
+          <Icon n="tune" />
+        </button>
+      </header>
+      <ol>
+        <li className="nw1">
+          <time>{clock(h.hour)}</time>
+          <i />
+          <b>{quiet ?? "Now"}</b>
+        </li>
+        {today!.stops.map(row)}
+      </ol>
+      <Needs />
+      {children}
+      <ol className="ltr">
+        {later.map((s) => [
+          <li key={s.day} className="dy1">
+            <b>{dayWord(s.day, h.today)}</b>
+          </li>,
+          ...s.stops.map(row),
+        ])}
+        <li className="end1">
+          <span>
+            {google === "idle" ? "Reading your calendar" : (note ?? (booked ? "" : "Nothing booked this week"))}
+            {google === "failed" && (
+              <button type="button" onClick={() => void useGoogleCalendar.getState().read()}>
+                Try again
+              </button>
+            )}
+            {(google === "not-connected" || google === "refused") && <a href="/connect">Connect</a>}
+          </span>
+          <Go to={pathOf("calendar")}>Calendar</Go>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+function Row({ s }: { s: Stop }) {
+  const h = useHome();
+  if (s.k === "todo") return <TodoStop t={s.t} n={s.n} s={s.s} />;
+  if (s.k === "more")
+    return (
+      <li className="mr1">
+        <button type="button" onClick={() => open("todos")}>
+          {`${s.n} more to do`}
+          <Icon n="go" />
+        </button>
+      </li>
+    );
+  if (s.k === "all")
+    return (
+      <li style={css({ "--c": colorOf(s.b.c) })} className="al1">
+        <time>All day</time>
+        <i />
+        <button type="button" onClick={() => open("calendar", { calView: "day", calDay: s.b.from < h.today ? h.today : s.b.from })}>
+          <b>
+            <Private>{s.n}</Private>
+          </b>
+        </button>
+      </li>
+    );
+  return (
+    <li style={css({ "--c": colorOf(s.e.c) })} className={s.on ? "on" : s.next ? "nx1" : ""}>
+      <time>{clock(s.e.a)}</time>
+      <i />
+      <button type="button" onClick={() => open("calendar", { calView: "day", calDay: s.e.d, event: s.e.id })}>
+        <b>
+          <Private>{s.n}</Private>
+        </b>
+        {s.s && <small>{s.s}</small>}
+      </button>
+    </li>
+  );
+}
+
+/** A to-do on the line: a tap on the ring finishes it, a tap on its words opens everything it says. */
+function TodoStop({ t, n, s }: { t: Task; n: string; s: string }) {
+  const h = useHome();
+  const [full, show] = useState(false), [going, go] = useState(false);
+  const tomorrow = () => {
+    const due = t.due;
+    setDue(t.id, momentOf(addDays(h.today, 1), 9));
+    say("Moved to tomorrow", due ? () => setDue(t.id, due) : undefined);
+  };
+  return (
+    <li className={`td1 ${going ? "done" : ""}`} style={css({ "--c": colorOf(t.a) })}>
+      <div>
+        <button
+          type="button"
+          className="ck1"
+          aria-label={`Done: ${n}`}
+          onClick={() => {
+            if (going) return;
+            go(true);
+            noteUse("todo");
+            window.setTimeout(() => finish(t), 320);
+          }}
+        >
+          <i>
+            <Icon n="check" />
+          </i>
+        </button>
+        <button type="button" className="wd1" aria-expanded={full} onClick={() => show(!full)}>
+          <b>
+            <Private>{n}</Private>
+          </b>
+          {s && <small>{s}</small>}
+        </button>
+        {full && (
+          <div className="fu1">
+            {t.t !== n && (
+              <p>
+                <Private>{t.t}</Private>
+              </p>
+            )}
+            <button type="button" onClick={tomorrow}>
+              Tomorrow
             </button>
-          );
-        })}
+            <button type="button" onClick={() => open("todos", { todo: t.id })}>
+              Change it
+            </button>
+          </div>
+        )}
       </div>
-      {coming.slice(0, before).map((e) => row(e))}
-      {plan}
-      {coming.slice(before, 3).map((e) => row(e))}
-      {later && row(later, dayWord(later.d, h.today))}
-      {!coming.length && !later && <p className="mu">{google ?? "Nothing booked this week."}</p>}
-    </Card>
+    </li>
+  );
+}
+
+/** Mail and decisions waiting on him, a line each; nothing when there are none. */
+function Needs() {
+  const needs = useNeeds();
+  if (!needs.length) return null;
+  return (
+    <div className="nds">
+      {needs.map((x) => (
+        <Go key={x.t} to={x.to} cls="nd1">
+          <span style={css({ "--c": x.c })}>
+            <Icon n={x.i} />
+          </span>
+          <b>{`${x.n} ${x.t.toLowerCase()}`}</b>
+          <small>
+            <Private>{titleOf(x.s)}</Private>
+          </small>
+        </Go>
+      ))}
+    </div>
   );
 }
 

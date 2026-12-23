@@ -36,7 +36,7 @@ export function at(b: Booth): Spot {
   const x = boothX(BOOTHS.findIndex((k) => k.id === b));
   if (b === "litter") return { x: x - 4.6, z: 4.6, heading: 1.25 };
   // He is a long cat: his nose is about three and a half units ahead of where he stands.
-  return { x: x + (b === "dry" ? 3.3 : 3.6), z: b === "dry" ? 3.4 : 4.7, heading: b === "dry" ? -1.75 : -2.15 };
+  return { x: x + (b === "dry" ? 3.3 : 2.35), z: b === "dry" ? 3.4 : 3.7, heading: b === "dry" ? -1.75 : -2.15 };
 }
 
 export class CatRounds {

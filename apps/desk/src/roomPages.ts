@@ -47,3 +47,6 @@ export const PAGE_LOADERS: Partial<Record<DeskPage, PageLoader>> = Object.fromEn
     return page ? [[id, page as PageLoader]] : [];
   }),
 );
+
+/** Fetch a page's code ahead of its opening, at the first touch on its button. A failure is ignored: opening it retries. */
+export const warmPage = (id: DeskPage): void => void PAGE_LOADERS[id]?.().catch(() => {});

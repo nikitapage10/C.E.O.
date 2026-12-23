@@ -302,6 +302,22 @@ export function workoutAsk(raw: string, text: string): Extract<Capture, { kind: 
  * Sorts one dictated line. Never calls anything. `last` is which way this phone's previous capture went, in the last
  * ten minutes (api/_haven/convo.ts): after shopping, "and milk too" is more shopping.
  */
+/** Words that mean he is talking TO Skippy, changing something, or thinking aloud: not a to-do to file as said. */
+const TALK = /\b(?:you|your|skippy|instead|actually|sorry|it|that|this|these|those|why|still|doesn'?t|don'?t|isn'?t|won'?t|can'?t|ideas?)\b/i;
+/** How long a to-do the rules may file by themselves: with its opening words ("remind me to"), and without. */
+export const TODO_WORDS = { said: 18, guessed: 9 };
+
+/**
+ * Whether the rules may file these words as a to-do with no model (Nikita, 2026-12-23: a meal-plan change and a note
+ * for the builder landed on his list word for word). A short, plain line is a to-do. Anything long, said to Skippy,
+ * or about changing something goes to Skippy himself, who does it, asks, or files a clean to-do.
+ */
+export function plainTodo(text: string, guessed = false): boolean {
+  const n = text.trim().split(/\s+/).length;
+  if (n > (guessed ? TODO_WORDS.guessed : TODO_WORDS.said)) return false;
+  return !guessed || !TALK.test(text);
+}
+
 export function classify(raw: string, last: Capture["kind"] | null = null): Capture {
   const text = uncorrected(tidy(raw));
   if (!text) return { kind: "skippy", text };
@@ -331,12 +347,12 @@ export function classify(raw: string, last: Capture["kind"] | null = null): Capt
   }
   // A to-do says so, starts with a to-do verb, or says when. A home-device ask comes before the to-do verbs, so
   // "clean the kitchen" runs the vacuum, while "remind me to clean the kitchen" stays a to-do.
-  if (TODO_START.test(text)) return { kind: "todo", text: todoText(text) };
+  if (TODO_START.test(text)) return plainTodo(text) ? { kind: "todo", text: todoText(text) } : { kind: "skippy", text };
   const device = deviceAsk(text);
   if (device) return device;
   // The meal plan (#698): Skippy's tools, before the to-do verbs ("send the week to King Soopers") and the days.
   if (mealTalk(text)) return { kind: "skippy", text };
-  if (TODO_VERB.test(text)) return { kind: "todo", text: todoText(text) };
+  if (TODO_VERB.test(text)) return plainTodo(text, true) ? { kind: "todo", text: todoText(text) } : { kind: "skippy", text };
   // Shopping: "add …", "we need …", "out of …", with or without "to the list".
   const shop = SHOP_START.exec(text);
   if (!asking && (shop || LIST_TAIL.test(text))) {
@@ -344,7 +360,7 @@ export function classify(raw: string, last: Capture["kind"] | null = null): Capt
     const items = itemsOf(rest);
     if (items.length && items.length <= ITEMS_MAX && items.every(looksLikeItem)) return shopping(items, listFor(items, text));
   }
-  if (TIME.test(text) && !NOT_A_LIST.test(text)) return { kind: "todo", text: todoText(text) };
+  if (TIME.test(text) && !NOT_A_LIST.test(text) && plainTodo(text, true)) return { kind: "todo", text: todoText(text) };
   // A bare list of two or more nouns, nothing else ("garlic and lemons").
   if (!asking && !NOT_A_LIST.test(text)) {
     const items = itemsOf(text);

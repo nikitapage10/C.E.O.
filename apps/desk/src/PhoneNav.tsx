@@ -6,8 +6,8 @@ import { sigilOf, sigilPath } from "@ceo/engine/sigils/roomSigils.ts";
 import { AccountMenu, KEY_ORDER, LatticeMark, pathOf } from "./DeskNav.tsx";
 import { link } from "./nav.ts";
 import { phoneShelf } from "./phoneShelf.ts";
-import { handsViews, pageName, pageSections, type DeskPage } from "./roomPages.ts";
-import { HandsFreeLive } from "./roomvoice/RoomMic.tsx";
+import { handsViews, pageName, pageSections, warmPage, type DeskPage } from "./roomPages.ts";
+import { BarMic, HandsFreeLive } from "./roomvoice/RoomMic.tsx";
 import { TabFan, type FanItem } from "./TabFan.tsx";
 import { askSkippy } from "./skippy/callFirst.ts";
 import "./phonenav.css";
@@ -15,7 +15,7 @@ import "./phonenav.css";
 /**
  * The Desk on a phone (#1045, Nikita 2026-11-12: "it should look different on mobile than it does on desktop"): its own
  * frame, not the desktop bar made small. At the top a slim fixed bar: the mark (to Home), the room you're in with
- * its tab, which opens the Rooms sheet, and the account and the Lattice on the right. At the bottom a fixed bar of the
+ * its tab, which opens the Rooms sheet, and the room's mic, the account and the Lattice on the right. At the bottom a fixed bar of the
  * pages used most, thumb height: Home, the Senate, Skippy in the middle (Nikita, 2026-12-23: "I like the middle"; the bottom
  * right is a computer's), the Haven, and Rooms (or the room you're in, when it's another), which opens every
  * room in a sheet (shut by the scrim, the X, Escape or a swipe down). Tapping a room with tabs (the Haven) fans its tabs out over its slot instead of going in (#1118, TabFan.tsx); Home goes in first, and fans out when you are on it. A room with
@@ -100,7 +100,7 @@ function RoomsSheet({ route, onClose }: { route: DeskPage; onClose: () => void }
         </div>
         <nav className="ph-rooms" aria-label="Every room">
           {KEY_ORDER.map((id) => (
-            <a key={id} href={pathOf(id)} aria-current={route === id ? "page" : undefined} onClick={go(pathOf(id))} style={{ ["--rc" as string]: accentOf(id) }}>
+            <a key={id} href={pathOf(id)} aria-current={route === id ? "page" : undefined} onPointerDown={() => warmPage(id)} onClick={go(pathOf(id))} style={{ ["--rc" as string]: accentOf(id) }}>
               <i>
                 <Sigil id={id} />
               </i>
@@ -185,14 +185,17 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
           <LatticeMark />
         </a>
         <button type="button" className="ph-title" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet} style={{ ["--rc" as string]: accentOf(route) }}>
-          <b>{route === "today" ? "The Senate" : pageName(route)}</b>
-          {viewName && <small>{viewName}</small>}
+          <span>
+            <b>{route === "today" ? "The Senate" : pageName(route)}</b>
+            {viewName && <small>{viewName}</small>}
+          </span>
           <svg viewBox="0 0 10 10" aria-hidden="true">
             <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
         <div className="ph-r">
           <HandsFreeLive />
+          <BarMic route={route} />
           <AccountMenu />
           <a className="wv-navbtn ph-latb" href="/lattice" onClick={link("lattice")} aria-label="Enter the Lattice">
             <svg viewBox="0 0 16 16" aria-hidden="true">

@@ -822,15 +822,9 @@
     height: 52%;
     mask-image: linear-gradient(#000 84%, transparent);
   }
-  /* The talk button sits over the hall, clear of the list and the stations; over a full panel, in its corner. */
-  .desk[data-phone]:has(.fh-hall) .vdock {
-    bottom: calc(var(--ph-bot) + (100svh - var(--ph-top) - var(--ph-bot)) * 0.56 + 6px);
-  }
-  .desk[data-phone]:has(.fh-hall:is([data-panel="log"], [data-panel="usage"], [data-panel="ideas"], [data-panel="signin"])) .vdock {
-    bottom: calc(var(--ph-bot) + 76px);
-  }
   .desk .fh-hall::before {
-    height: 130px;
+    height: 170px;
+    background: linear-gradient(rgb(var(--fh-deep) / 0.88) 30%, transparent);
   }
   .desk .fh-hall::after {
     display: none;
@@ -852,8 +846,9 @@
     line-height: 1.25;
   }
   .desk .fh-hall .fh-used {
-    top: 16px;
+    top: 10px;
     right: 18px;
+    min-height: 44px;
   }
   .desk .fh-used strong {
     font-size: 31px;
@@ -877,28 +872,29 @@
     border-top: 1px solid var(--fh-line);
     background: #080b12;
   }
-  .desk .fh-stations {
-    margin: 0;
+  /* The station in view, over its jobs, with the ones either side a tap away. */
+  .desk .fh-at {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 -14px;
   }
-  .desk .fh-hall .fh-stations button {
+  .desk .fh-hall .fh-at h2 {
     flex: 1;
-    min-width: 0;
-    min-height: 64px;
-    padding: 5px 0 14px;
-    font-size: 14px;
-    line-height: 1.15;
-    text-align: center;
-  }
-  .desk .fh-stations b {
-    display: block;
     margin: 0;
     font-size: 25px;
-    line-height: 1.1;
+    text-align: center;
   }
-  .desk .fh-foot button::after {
-    bottom: 9px;
-    right: 24%;
-    left: 24%;
+  .desk .fh-at b {
+    margin-left: 6px;
+    color: var(--fh-hot);
+    font: 300 25px var(--ink-sans);
+  }
+  .desk .fh-hall .fh-at button {
+    width: 48px;
+    min-height: 48px;
+    color: var(--fh-mut);
+    font-size: 28px;
   }
   .desk .fh-acts {
     display: none;
@@ -907,15 +903,15 @@
     gap: 12px;
     padding: 0 18px;
   }
+  /* The time is over the hall, so the track can have the width. */
   .desk .fh-clock {
-    min-width: 0;
-    font-size: 14px;
+    display: none;
   }
   .desk .fh-list {
     position: absolute;
     top: 52%;
     right: 0;
-    bottom: 65px;
+    bottom: 0;
     left: 0;
     z-index: 3;
     display: block;
@@ -923,8 +919,15 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  /* With no 3D there is nothing over the list to leave room for. */
+  .desk .fh-hall[data-gl="none"] .fh-cv {
+    display: none;
+  }
+  .desk .fh-hall[data-gl="none"] .fh-list {
+    top: 118px;
+  }
   .desk .fh-hall:has(.fh-replay) .fh-list {
-    bottom: 113px;
+    bottom: 56px;
   }
   .desk .fh-more {
     display: flex;
@@ -939,7 +942,7 @@
   .desk .fh-panel,
   .desk .fh-panel[data-kind="log"] {
     top: 0;
-    bottom: 65px;
+    bottom: 0;
     left: 0;
     width: auto;
     padding: 8px 0 0 18px;

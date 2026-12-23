@@ -7,7 +7,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
 import { sceneDpr } from "@ceo/engine/web/phone.ts";
 import { wasdPan } from "@ceo/engine/web/wasdPan.ts";
-import { AIR, along, armMaker, at, BELT, DEEP, finish, free, glow, hall, LEN, light, OUT, painted, scanner, SHELF, shelf, studio, type Shared } from "./hall.ts";
+import { AIR, AIRY, along, armMaker, at, BELT, cartMaker, DEEP, droneMaker, finish, free, glow, hall, LEN, light, OUT, painted, scanner, SHELF, shelf, studio, type Drone, type Shared } from "./hall.ts";
 import { modelMaker, NANITES, parts, type Art, type Model } from "./models.ts";
 
 /**
@@ -51,6 +51,8 @@ export interface Anchor { x: number; y: number; under: boolean }
 /** Cubbies on the shelf. */
 export const SHELF_ROOM = 9;
 const STREAMS = 16;
+/** How much line a carrier lets out to take hold. */
+const LINE = 1.1;
 const GOLD = new THREE.Color("#ffb04d").multiplyScalar(3), VIOLET = new THREE.Color("#a77dff").multiplyScalar(3.4);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -102,6 +104,13 @@ vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=ma
   };
 }
 
+interface Carrier extends Drone {
+  /** Where it hangs between jobs. */
+  rest: THREE.Vector3;
+  busy: boolean;
+  /** How much line is out. */
+  out: number;
+}
 interface Rider {
   job: SceneJob;
   model: Model;
@@ -129,6 +138,9 @@ interface Rider {
   done: number;
   /** Its flight from the belt to the shelf, 0 to 1; 1 once it stands there. */
   flight: number;
+  /** The carrier that takes it there, and how long it has waited for one. */
+  drone: Carrier | null;
+  held: number;
   cell: number;
   gone: boolean;
 }
@@ -155,18 +167,23 @@ export function createHall(canvas: HTMLCanvasElement, hooks: Hooks): HallScene {
   R.toneMappingExposure = 1.05;
   R.shadowMap.enabled = true;
   R.shadowMap.type = THREE.PCFShadowMap;
+  R.shadowMap.autoUpdate = false;
   const S = new THREE.Scene();
   S.background = DEEP;
   S.fog = new THREE.FogExp2(DEEP, 0.0165);
   S.environment = studio(R);
   S.environmentIntensity = 0.42;
   const cam = new THREE.PerspectiveCamera(40, 1, 0.3, 120);
+  cam.layers.enable(AIRY);
   const U: Shared = { time: { value: still ? 2 : 0 }, px: { value: 1 } };
   const H = hall(S, U), scan = scanner(S, U), models = modelMaker();
   shelf(S);
 
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
   const fx = new EffectComposer(R, target), bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.55, 1.05);
+  // One pixel that is no number would be blurred over the whole picture and turn it black, as it did in Safari.
+  const high = bloom.materialHighPassFilter;
+  high.fragmentShader = high.fragmentShader.replace("float v = luminance", "if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0);\n\t\t\ttexel = min(texel, vec4(40.0));\n\t\t\tfloat v = luminance");
   // Last, the corners fall away and a breath of grain keeps the dark from banding.
   const grade = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, time: U.time },
@@ -187,10 +204,10 @@ void main(){vec2 e=v-.5;float far=dot(e,e);vec2 s=e*far*.0032;vec3 c=vec3(textur
   const pedM = painted();
   const ringG = new THREE.TorusGeometry(1.03, 0.02, 8, 80).rotateX(Math.PI / 2);
   const coneG = new THREE.CylinderGeometry(1.25, 0.86, 2.9, 48, 1, true).translate(0, 1.45, 0);
-  const coneM = light(
-    { uniforms: { time: U.time }, vertexShader: AIR },
-    `varying vec2 v;varying vec3 n,p;uniform float time;void main(){float r=.5+.5*sin(v.x*251.3),e=.4+.6*pow(1.-abs(dot(normalize(n),normalize(p))),1.5);gl_FragColor=vec4(vec3(.22,.45,1.)*pow(1.-v.y,1.7)*(.16+.10*r)*e,1.);${OUT}}`,
-  );
+  const coneOf = (k: number) => light(
+    { uniforms: { time: U.time, k: { value: k } }, vertexShader: AIR },
+    `varying vec2 v;varying vec3 n,p;uniform float time,k;void main(){float r=.5+.5*sin(v.x*251.3),e=.4+.6*pow(max(0.,1.-abs(dot(normalize(n),normalize(p)))),1.5);gl_FragColor=vec4(vec3(.22,.45,1.)*pow(clamp(1.-v.y,0.,1.),1.7)*(.16+.10*r)*e*k,1.);${OUT}}`,
+  ), coneM = coneOf(1), faintM = coneOf(0.36);
   const planeG = new THREE.RingGeometry(0.02, 1.12, 64).rotateX(-Math.PI / 2);
   const planeM = light(
     { vertexShader: "varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}" },
@@ -214,10 +231,12 @@ void main(){vec2 e=v-.5;float far=dot(e,e);vec2 s=e*far*.0032;vec3 c=vec3(textur
     for (const [n, a] of Object.entries(model.points.attributes)) cloud.setAttribute(n, a);
     const edge = new THREE.LineSegments(model.edges, skin.edge), sand = new THREE.Points(cloud, skin.sand);
     sand.frustumCulled = false;
+    // The floor mirrors the solid thing, not its light.
+    edge.layers.set(AIRY);
     body.add(solid, edge, sand);
     if (lit) body.add(lit);
     const plane = new THREE.Mesh(planeG, planeM);
-    holo.add(new THREE.Mesh(coneG, coneM), plane);
+    holo.add(new THREE.Mesh(coneG, job.stage === 0 ? faintM : coneM), plane);
     holo.position.y = 0.17;
     const hit = new THREE.Mesh(hitG, hitM);
     hit.position.y = 1.25;
@@ -225,9 +244,11 @@ void main(){vec2 e=v-.5;float far=dot(e,e);vec2 s=e*far*.0032;vec3 c=vec3(textur
     hits.push(hit);
     g.add(ped, body, holo, hit);
     S.add(g);
-    return { job, model, skin, g, body, ped, ring, holo, plane, solid, lit, edge, sand, want: 0, d: 0, home: V(-20, 5, -12), pos: V(), goal: V(), size: 0, sizeTo: 1, turn: 0, turnTo: 0, done: job.progress, flight: job.stage === 4 ? 1 : 0, cell: -1, gone: false };
+    return { job, model, skin, g, body, ped, ring, holo, plane, solid, lit, edge, sand, want: 0, d: 0, home: V(-20, 5, -12), pos: V(), goal: V(), size: 0, sizeTo: 1, turn: 0, turnTo: 0, done: job.progress, flight: job.stage === 4 ? 1 : 0, drone: null, held: 0, cell: -1, gone: false };
   };
   const leave = (r: Rider) => {
+    if (r.drone) r.drone.busy = false;
+    r.drone = null;
     S.remove(r.g);
     hits.splice(hits.findIndex((h) => h.userData.id === r.job.id), 1);
     r.sand.geometry.dispose();
@@ -247,6 +268,21 @@ void main(){vec2 e=v-.5;float far=dot(e,e);vec2 s=e*far*.0032;vec3 c=vec3(textur
   });
   const weld = new THREE.PointLight("#ffb070", 0, 6, 1.8);
   S.add(weld);
+
+  // Three carriers wait over the shelf; a cart feeds the arms of each job someone is on.
+  const drone = droneMaker(U), carriers: Carrier[] = [-1, 0, 1].map((x) => {
+    const rest = V(x * 2.5, 8.95 + Math.abs(x) * 0.25, 0.3).applyMatrix4(new THREE.Matrix4().makeRotationY(SHELF.turn).setPosition(SHELF.x, 0, SHELF.z)), d = drone();
+    d.g.position.copy(rest);
+    d.g.rotation.y = SHELF.turn;
+    S.add(d.g);
+    return { ...d, rest, busy: false, out: 0.3 };
+  });
+  const cart = cartMaker(), carts = cells.map(() => {
+    const c = cart();
+    c.g.visible = false;
+    S.add(c.g);
+    return c;
+  });
 
   /* sparks off the tools */
   const tips = Array.from({ length: 8 }, () => new THREE.Vector4(0, -9, 0, 0));
@@ -323,6 +359,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
         // New here: it comes in where it belongs rather than from the start of the line.
         r.d = -1;
       } else if (job.stage !== 4) r.flight = 0;
+      if (r.job.stage !== job.stage) (r.holo.children[0] as THREE.Mesh).material = job.stage === 0 ? faintM : coneM;
       r.job = job;
       r.gone = false;
     }
@@ -449,6 +486,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
 
   /* ── a frame ── */
   const tip = V(), nowOn = V();
+  let gateD = -1, drawn = 0;
   let clock = still ? 2 : 0;
   const draw = (dt: number, snap: boolean) => {
     measure();
@@ -466,10 +504,23 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
       const flying = s === 4 && r.d > LEN - 1.2 && r.flight < 1;
       if (flying && !snap) {
         const end = at(LEN - 1.2);
-        r.flight = Math.min(1, r.flight + dt / 3.4);
-        const f = r.flight * r.flight * (3 - 2 * r.flight);
-        r.pos.copy(end.p).setY(BELT).lerp(r.home, f);
+        // It waits a moment for a carrier to come and take hold; with none free it goes by itself.
+        if (!r.drone && r.flight === 0) {
+          r.drone = carriers.find((c) => !c.busy) ?? null;
+          if (r.drone) r.drone.busy = true;
+          r.held = 0;
+        }
+        r.held += dt;
+        const ready = !r.drone || r.held > 5 || (Math.hypot(r.drone.g.position.x - end.p.x, r.drone.g.position.z - end.p.z) < 0.12 && r.drone.out > LINE - 0.05);
+        if (ready) r.flight = Math.min(1, r.flight + dt / 4.2);
+        // Carried to just in front of its cubby, let go of, and then it slides in.
+        const smooth = (a: number) => a * a * (3 - 2 * a), f = smooth(Math.min(1, r.flight / 0.82)), slide = smooth(clamp((r.flight - 0.82) / 0.18, 0, 1));
+        r.pos.copy(end.p).setY(BELT).lerp(a1.copy(r.home).addScaledVector(a2.set(Math.sin(SHELF.turn), 0, Math.cos(SHELF.turn)), 2.3 * (1 - slide)), f);
         r.pos.y += Math.sin(f * Math.PI) * 2.1;
+        if (r.flight > 0.84 && r.drone) {
+          r.drone.busy = false;
+          r.drone = null;
+        }
       } else {
         if (s === 4 && snap) r.flight = 1;
         r.pos.lerp(r.goal, snap ? 1 : belt && Math.abs(left) > 0.02 ? 1 - Math.exp(-dt * 7) : k);
@@ -482,28 +533,34 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
         riders.delete(job.id);
         continue;
       }
+      // Drawn small, its points would pile into one white dot.
+      const big = r.size > 0.35;
       r.g.visible = r.size > 0.02;
       r.g.position.copy(r.pos);
       if (s === 0) r.g.position.y += Math.sin(t * 0.35 + r.home.x) * 0.22;
       r.g.scale.setScalar(Math.max(0.001, r.size));
       r.g.rotation.y = r.turn;
-      r.ped.visible = belt;
-      r.holo.visible = s === 1;
+      // An idea hangs over a small projector, drawn in its light.
+      r.ped.visible = belt || (s === 0 && big);
+      r.ped.scale.setScalar(s === 0 ? 0.42 : 1);
+      r.ped.position.y = s === 0 ? -0.62 : 0;
+      r.holo.visible = s === 1 || (s === 0 && big);
+      r.holo.position.y = s === 0 ? -0.55 : 0.17;
+      r.holo.scale.set(s === 0 ? 0.62 : 1, 1, s === 0 ? 0.62 : 1);
+      r.plane.visible = s === 1;
       r.plane.position.y = (0.5 + 0.5 * Math.sin(t * 0.8 + r.want)) * h;
       const u = r.skin.u;
       u.cut.value = s < 2 ? -1 : s === 4 ? 99 : Math.max(0.02, r.done * h);
-      u.ghost.value = s === 1 ? 1.25 : s === 4 ? 0 : s === 0 ? 0.1 : 0.35;
-      u.sand.value = s === 0 || flying ? 1 : 0;
+      u.ghost.value = s === 1 ? 1.25 : s === 4 ? 0 : s === 0 ? 0.75 : 0.35;
+      u.sand.value = flying ? 1 : s === 0 ? 0.3 : 0;
       r.solid.visible = s > 1;
       if (r.lit) r.lit.visible = s > 1 && r.size > 0.35;
-      // Drawn small, its points would pile into one white dot.
-      const big = r.size > 0.35;
       r.edge.visible = big && s < 4;
       r.sand.visible = big && (s < 4 || flying);
       if (flying) u.cut.value = 99 * r.flight ** 3 + h * 0.98 * Math.min(1, 1.2 - r.flight);
       r.sand.geometry.setDrawRange(0, s === 0 ? NANITES : s === 1 ? 1300 : 2300);
       const held = job.id === look.open || job.id === hover;
-      const spin = held ? Math.sin(t * 0.5) * 0.7 : s === 1 ? (t * 0.16) % 6.2832 : s === 0 ? Math.sin(t * 0.2 + r.home.x) * 0.5 : -0.3;
+      const spin = held ? Math.sin(t * 0.5) * 0.45 - 0.2 : s === 1 ? (t * 0.16) % 6.2832 : s === 0 ? Math.sin(t * 0.2 + r.home.x) * 0.5 : -0.3;
       r.body.rotation.y += (spin - r.body.rotation.y) * (snap || (s === 1 && !held) ? 1 : k);
       r.body.position.y = s === 1 ? 0.42 : s === 4 ? 0 : 0.17;
       r.ring.color.set(job.color).multiplyScalar(job.on ? 1.5 + 0.5 * Math.sin(t * 1.1 + r.want) : 0.3);
@@ -516,6 +573,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
       }
     }
     H.load.value += (0.18 + 0.06 * Math.min(12, busy) - H.load.value) * k;
+    H.hush.value += ((look.station === 0 || riders.get(look.open ?? "")?.job.stage === 0 ? 0.28 : 1) - H.hush.value) * k;
 
     let welding = false;
     cells.forEach((c, x) => {
@@ -537,20 +595,53 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
         spark.set(tip.x, tip.y, tip.z, on && !still ? 1 : 0);
         if (on && !welding) {
           welding = true;
-          weld.position.copy(tip).y += 0.25;
-          weld.intensity = still ? 3 : 3.2 + 1.8 * Math.sin(t * 13) * Math.sin(t * 7);
+          weld.position.copy(tip).addScaledVector(p.n, 0.5).y += 0.45;
+          weld.intensity = still ? 2 : 2.2 + 1.2 * Math.sin(t * 13) * Math.sin(t * 7);
         }
       });
       if (r) c.shaft.position.copy(r.g.position).setY(5.3);
+      // Its cart: over from the computers with parts, a pause at the arms, and back for more.
+      const v = carts[x]!;
+      v.g.visible = !!r && r.job.on && !still;
+      if (!r || !v.g.visible) return;
+      const p = at(r.d), f = (t * 0.045 + x * 0.29) % 1, ease = (a: number) => a * a * (3 - 2 * a), go = f < 0.36 ? ease(f / 0.36) : f < 0.5 ? 1 : f < 0.86 ? 1 - ease((f - 0.5) / 0.36) : 0;
+      a1.copy(p.p).addScaledVector(p.n, -3.7);
+      v.g.position.set(a1.x + (1 - go) * 1.2, 0.01, a1.z + (-16.6 - a1.z) * (1 - go));
+      v.g.rotation.y = Math.atan2(a1.x - (a1.x + 1.2), a1.z + 16.6);
+      const full = f < 0.4 ? 1 : f < 0.48 ? 1 - (f - 0.4) / 0.08 : f > 0.92 ? (f - 0.92) / 0.08 : 0;
+      v.load.children[1]!.visible = full > 0.02;
+      v.load.children[1]!.scale.setScalar(Math.max(0.01, full));
+      v.glow.color.set(r.job.color).multiplyScalar(1.6);
     });
     if (!welding) weld.intensity = 0;
-    H.warm.intensity += ((by[2]!.length ? 46 : 0) - H.warm.intensity) * k;
+    H.warm.intensity += ((by[2]!.length ? 30 : 0) - H.warm.intensity) * k;
     H.warm.position.x += (at(mid[2]!).p.x - H.warm.position.x) * k;
+
+    for (const c of carriers) {
+      let r: Rider | undefined;
+      for (const o of riders.values()) if (o.drone === c) r = o;
+      if (r) a1.copy(r.g.position).y += r.model.h * r.size + LINE + 0.45;
+      else a1.copy(c.rest).y += Math.sin(t * 0.7 + c.rest.x) * 0.09;
+      const held = !!r && r.flight > 0;
+      a2.copy(a1).sub(c.g.position);
+      if (held || snap) c.g.position.copy(a1);
+      else c.g.position.addScaledVector(a2, Math.min(1, (dt * Math.min(7, 1.2 + a2.length() * 1.6)) / Math.max(0.001, a2.length())));
+      // It leans the way it is going.
+      c.g.rotation.x += (clamp(a2.z * 0.12, -0.22, 0.22) - c.g.rotation.x) * k;
+      c.g.rotation.z += (clamp(a2.x * -0.12, -0.22, 0.22) - c.g.rotation.z) * k;
+      c.out += (((r && a2.length() < 1) || held ? LINE : 0.3) - c.out) * k;
+      c.line.scale.y = c.out;
+      c.claw.position.y = -c.out - 0.05;
+    }
 
     // The scanner walks up and down what is being checked.
     scan.visible = by[3]!.length > 0;
     if (scan.visible) {
-      const a = at(mid[3]! + Math.sin(t * 0.17) * wide[3]! * 0.48);
+      // It keeps out of the way of the one job you are looking at, and of the shelf.
+      const o = look.open ? riders.get(look.open) : undefined, sweep = mid[3]! + Math.sin(t * 0.17) * wide[3]! * 0.48;
+      const wantAt = o?.job.stage === 3 ? o.d + 2 + Math.sin(t * 0.4) * 0.12 : look.station === 4 || o?.job.stage === 4 ? mid[3]! - wide[3]! * 0.48 : sweep;
+      gateD = snap || gateD < 0 ? wantAt : gateD + clamp(wantAt - gateD, -dt * 2.4, dt * 2.4);
+      const a = at(gateD);
       scan.position.copy(a.p);
       scan.rotation.y = along(a);
       gate.at.value.copy(a.p).setY(1.6);
@@ -585,6 +676,10 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
     shown.y += ((inset.b - inset.t) / 2 - shown.y) * (snap || jump ? 1 : k);
     cam.setViewOffset(cw, ch, shown.x, shown.y, cw, ch);
     cam.updateMatrixWorld();
+    // Up close the lamps fill the picture, so they glow less.
+    bloom.strength = 0.16 + 0.18 * clamp((far * own.zoom - 5) / 13, 0, 1);
+    // On a lighter setting the shadows are drawn every other frame.
+    R.shadowMap.needsUpdate = level === 0 || snap || drawn++ % 2 === 0;
     fx.render(dt);
     hooks.onFrame();
   };
@@ -716,7 +811,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
       models.dispose();
       free(S);
       for (const g of [pedestal, ringG, coneG, planeG, hitG]) g.dispose();
-      for (const m of [pedM, coneM, planeM, hitM]) m.dispose();
+      for (const m of [pedM, coneM, faintM, planeM, hitM]) m.dispose();
       S.environment?.dispose();
       for (const p of fx.passes) p.dispose();
       fx.dispose();

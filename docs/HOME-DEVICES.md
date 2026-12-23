@@ -714,6 +714,9 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.
   - *A recipe of his own* for a dish is kept with `keep` (`Meal.mine`), and the rack opens the dish that way.
+  - *Straight to cooking.* A Cook button opens the first step, or the one he'd reached; tapping the plate opens what's in
+    it. While a dish is underway (`stove` in `places.ts`, four hours, gone on Close or Done), opening the kitchen lands on
+    its step.
   - *Hands-free* (`useEar.ts`, `order.ts`): the round button by Next. It listens until it's turned off or cooking closes.
     "Next", "back", "read it", "start the timer", "10 minute timer", "how long left" and "stop" count on their own, read on
     the device. Anything else needs his name first ("Skippy, no garlic"): a plain change is made at once, the rest goes to
@@ -907,7 +910,8 @@ the light version), `PetsPage.tsx` has the controls. The fountain runs only whil
 it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
 niche says "waiting" and nothing else is put up.
 
-Myshka is the Lattice's own model with its own clips (`myshkaHouse.ts`), 13.4 times his size in the house, which is his true size
+Myshka is the Lattice's own model on the Lattice's own rig (`myshkaHouse.ts`, `apps/world/src/pets/myshkaPose.ts`: his walk, trot and run
+are worked out paw by paw, one fix for every page that has him), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
 stand, slower in the bends. The rig is always given the speed he is really doing, which is what keeps his paws on the floor.
 `catRounds.ts` (pure, tested) is what he does with himself: sits, washes, naps and stretches, now and then a dash. What really happens comes

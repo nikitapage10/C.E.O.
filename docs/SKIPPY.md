@@ -114,7 +114,7 @@ and no greeting. Three pieces, one listener (shared chrome, `apps/desk/src/roomv
 
 - **Ask Skippy**, the large button at the bottom right of every page (02:05Z: "more prominent… in the bottom right"):
   his chat, and Talk from there.
-- **The room mic**, beside it on every room's page but Today, in the submind's colour: press it (or hold L) and it
+- **The room mic**, beside it on every room's page but Today (on a phone in the top bar, so nothing floats over the page), in the submind's colour: press it (or hold L) and it
   listens at once; release, or tap and pause, and the words go.
 - **Hold L ("listen"), on any page (#905; L since #1233, when Space kept pressing the Studio's player).** Held for a
   quarter of a second, L listens for the page's lead (Skippy himself where a page has none); let go and the words go,
@@ -1019,7 +1019,8 @@ The Drive API must be enabled once in the Google Cloud project.
 Anything Nikita drives to at a set time is done in one turn: `flight_status` (when a flight is being met), `drive_time`
 with the hour he leaves, `calendar_add`, then `trip_watch` (`api/_skippy/agent/trip.ts`).
 
-- **Drive:** Google's Routes API with traffic (`GOOGLE_ROUTES_KEY`, vault `google-routes-key`). Without the key, the
+- **Drive:** TomTom's Routing API (`TOMTOM_API_KEY`, vault `tomtom-key`: free, no card) or Google's Routes API
+  with traffic (`GOOGLE_ROUTES_KEY`, vault `google-routes-key`); TomTom is tried first. Without the key, the
   usual time off the web, and Skippy says it is not live traffic. With neither, he says he doesn't know: a guessed
   drive is never booked as known.
 - **Flight:** FlightAware's AeroAPI (`FLIGHTAWARE_KEY`, vault `flightaware-key`), else a web lookup.

@@ -12,7 +12,8 @@
  * memory.ts chatRefusal), so those never reach the model at all.
  *
  *   GET /api/haven/calendar?days=7   passkey session: { connected, zone, events: [{ id, title, start, end, allDay,
- *                                    where }] } from now, for the Desk's pages. 503 until connected.
+ *                                    where }] } from now, for the Desk's pages; `&back=1` a day earlier too, so today
+ *                                    is whole. 503 until connected.
  *
  * Underscore folder: Vercel never serves it as a function.
  */
@@ -27,6 +28,8 @@ import { accessToken, GrantRefusedError, type HavenClient, type StoredGrant } fr
 export const CALENDAR_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 /** The most events one read gives back. */
 export const EVENTS_MAX = 40;
+/** The most the Desk's own pages get: two full months. */
+export const PAGE_EVENTS_MAX = 250;
 /** The longest stretch one read covers. */
 export const RANGE_DAYS_MAX = 62;
 export const TITLE_MAX = 120;
@@ -154,11 +157,11 @@ function eventOf(raw: unknown, zone: string, skipTerms: readonly string[]): CalE
 }
 
 /** What is on between two moments (epoch ms), oldest first. */
-export async function readEvents(deps: CalendarDeps, from: number, to: number): Promise<Read> {
+export async function readEvents(deps: CalendarDeps, from: number, to: number, most = EVENTS_MAX): Promise<Read> {
   const t = await token(deps);
   if (!t.ok) return t;
   const until = Math.min(to, from + RANGE_DAYS_MAX * 86_400_000);
-  const q = new URLSearchParams({ timeMin: new Date(from).toISOString(), timeMax: new Date(Math.max(until, from + 60_000)).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(EVENTS_MAX) });
+  const q = new URLSearchParams({ timeMin: new Date(from).toISOString(), timeMax: new Date(Math.max(until, from + 60_000)).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(most) });
   const got = await call(deps, t.token, `${CALENDAR_API}?${q.toString()}`).catch(() => null);
   if (!got || got.status !== 200) return { ok: false, why: refusal(got) };
   const zone = isZone(str(got.body.timeZone)) ? str(got.body.timeZone) : "America/Denver";
@@ -369,8 +372,10 @@ export async function calendarGet(request: Request, deps: CalendarDeps & { desk:
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
-  const days = Math.min(RANGE_DAYS_MAX, Math.max(1, Math.round(Number(new URL(request.url).searchParams.get("days")) || 7)));
-  const got = await readEvents(deps, deps.now, deps.now + days * 86_400_000);
+  const asked = new URL(request.url).searchParams;
+  const days = Math.min(RANGE_DAYS_MAX, Math.max(1, Math.round(Number(asked.get("days")) || 7)));
+  const back = asked.get("back") === "1" ? 86_400_000 : 0;
+  const got = await readEvents(deps, deps.now - back, deps.now + days * 86_400_000 - back, PAGE_EVENTS_MAX);
   if (!got.ok) return withCookie(json({ connected: got.why !== "not-connected", error: got.why }, got.why === "failed" ? 502 : 503), signed);
   return withCookie(json({ connected: true, zone: got.zone, events: got.events }), signed);
 }

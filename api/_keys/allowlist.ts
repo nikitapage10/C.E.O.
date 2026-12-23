@@ -80,6 +80,7 @@ export const NEVER_SETTABLE: readonly (string | RegExp)[] = [
   // The Topside test page's Google demo key: set in Cloud Shell; the Function's identity has no write role on it.
   "google-maps-demo-key",
   // Skippy's trips (live traffic, flight status): set in Cloud Shell; the Function's identity has no write role on them.
+  "tomtom-key",
   "google-routes-key",
   "flightaware-key",
   // The Tokenomics tab's admin keys (#1142): each can do more than read usage, so they stay with the Cloud Shell paste.

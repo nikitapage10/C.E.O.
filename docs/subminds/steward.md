@@ -61,9 +61,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   anything for a page that isn't on screen. A 3D page opened inside the Haven covers the house, so the house stops
   drawing (`House.setBackdrop`); a new full-screen page joins `covers` in `HavenPage.tsx`. Check it by counting WebGL
   draws, as `tests/e2e/haven.spec.ts` does, not by eye.
-- **The room bar** (`RoomBar.tsx`) sits in the same spot in every Haven room: a new room adds a line in `sections.ts` and
+- **The room bar** (`RoomBar.tsx`) runs along the bottom, in the same spot in every Haven room: a new room adds a line in `sections.ts` and
+  an icon there, and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second
+  menu bar under the Desk's own at the top, anywhere on the site** (Nikita, 2026-12-23): a room's own menu goes at the bottom.
 - **The house's finish (#1356, `finish.ts`).** The kits (`homeKit`, `gymKit`, `seatKit`, `packageBlock`) build from `GymGeo`'s unit boxes and cylinders into `this.still`; `mergeStill` joins them into one mesh a material and rounds their edges at real size. Anything that moves or hides later is marked `live()`, or it will be joined and stay put (a live vacuum, an opening door). No new point lights: every light is worked out for every pixel. The one sky light throws the shadows, and its map is redrawn only when `shadowMap.needsUpdate` is set, so set it when something changes place. Textures are drawn on canvases, never downloaded. What the windows show is `paneMat` and `glintMat` in `updateLights`: weather goes there.
-  an icon there, and nothing else puts room tabs on a page. Sheets start below it (`--hv-top` counts it in).
 - **Mobile first:** design every Haven change for the phone too.
 
 ## Where things live

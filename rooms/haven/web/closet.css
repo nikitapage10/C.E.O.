@@ -5,6 +5,8 @@
  * The chips, the index and the name are the shop's too, so nothing here may depend on .cl.
  */
 [data-room="haven"] .hv-sheet.is-closet {
+  /* Ends where the room bar begins: nothing on this page passes behind it. */
+  bottom: calc(var(--ph-bot, 0px) + var(--hv-bar, 0px));
   overflow: hidden;
   background: #fff;
   border-top: 0;
@@ -21,7 +23,7 @@
   --serif: "Bodoni Moda Variable", "Bodoni Moda", Didot, serif;
   position: relative;
   max-width: none;
-  height: calc(100% - var(--ph-bot, 0px));
+  height: 100%;
   padding: 0;
 }
 [data-room="haven"] .cl {

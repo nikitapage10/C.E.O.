@@ -1093,7 +1093,7 @@
 [data-room="haven"] .dd-busy {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--ph-bot, 0px) + 22px);
+  bottom: calc(var(--ph-bot, 0px) + var(--hv-bar, 0px) + 22px);
   z-index: 70;
   display: inline-flex;
   align-items: center;
@@ -1334,7 +1334,7 @@
     animation: dd-rise 0.22s ease both;
   }
   [data-room="haven"] .dd-cartBar {
-    bottom: calc(var(--ph-bot, 0px) + 12px);
+    bottom: calc(var(--ph-bot, 0px) + var(--hv-bar, 0px) + 12px);
   }
   [data-room="haven"] .dd-panel {
     padding: 16px 14px;

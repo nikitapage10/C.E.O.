@@ -3,9 +3,8 @@ import { formation, yardAt, type Tok, type TokState } from "./stadium.ts";
 
 /**
  * What the bowl shows (#824), worked out from the league board alone, with no three.js: both lineups standing on the
- * turf in formation (each a pillar of what he has scored, and the wire of what FantasyPros still has him for), the
- * ball on the yard line of the win chance, the names on the end zones and the jumbotron, and the calls set over the
- * scene. Everything here is the board's: an empty board is an empty field, never a made-up one.
+ * turf in formation (each a helmet on a column of what he has scored and what FantasyPros still has him for), the ball on
+ * the yard line of the win chance, the names on the end zones, the week on the jumbotron, and what to do this week. Everything here is the board's: an empty board is an empty field, never a made-up one.
  */
 
 /** The FantasyPros figure to show: its own number as published (#340), else the board's projection (form, or an older board). */
@@ -50,6 +49,8 @@ export function lineups(board: GreenBoard | null): { mine: Man[]; theirs: Man[] 
 export interface BowlMan {
   id: string;
   mine: boolean;
+  /** His NFL team, for the helmet's colours. */
+  team: string | null;
   along: number;
   across: number;
   banked: number;
@@ -94,7 +95,7 @@ export function bowlView(board: GreenBoard | null, ups = lineups(board)): BowlVi
   const men: BowlMan[] = [
     ...ups.mine.map((x, i) => ({ x, s: spotsMine[i]! })),
     ...ups.theirs.map((x, i) => ({ x, s: spotsTheirs[i]! })),
-  ].map(({ x, s }) => ({ id: manId(x), mine: x.mine, along: s.along, across: s.across, banked: x.tok.banked, proj: x.tok.proj, state: x.tok.state }));
+  ].map(({ x, s }) => ({ id: manId(x), mine: x.mine, team: x.p ? (x.p.team ?? (x.p.pos === "DEF" ? x.p.id : null)) : null, along: s.along, across: s.across, banked: x.tok.banked, proj: x.tok.proj, state: x.tok.state }));
   return {
     week: m?.week ?? board?.week ?? 0,
     league: board?.league.name ?? "",
@@ -112,7 +113,8 @@ export interface BowlCall {
   key: string;
   tag: "Start" | "Set" | "Watch" | "Claim";
   text: string;
-  go: "calls" | "wire";
+  /** The view it opens. */
+  go: "lineup" | "moves";
 }
 
 /**
@@ -125,14 +127,14 @@ export function bowlCalls(board: GreenBoard | null): BowlCall[] {
   const calls = board.calls ?? [];
   const out: BowlCall[] = [];
   const changes = calls.filter((c) => c.change);
-  for (const c of changes.slice(0, 2)) out.push({ key: `s-${c.slot}-${c.start.id}`, tag: "Start", text: `${c.start.name}, ${c.start.pos} · over ${surname(c.sit.name)}`, go: "calls" });
-  if (!changes.length) out.push({ key: "set", tag: "Set", text: calls.length ? `Lineup's set · ${calls.length} close call${calls.length === 1 ? "" : "s"} kept` : "Lineup's set", go: "calls" });
+  for (const c of changes.slice(0, 2)) out.push({ key: `s-${c.slot}-${c.start.id}`, tag: "Start", text: `${c.start.name}, ${c.start.pos} · over ${surname(c.sit.name)}`, go: "lineup" });
+  if (!changes.length) out.push({ key: "set", tag: "Set", text: calls.length ? `Your lineup · ${calls.length} close call${calls.length === 1 ? "" : "s"} kept` : "Your lineup", go: "lineup" });
   const risk = calls.find((c) => !c.change && c.lateRisk);
-  if (risk) out.push({ key: `r-${risk.start.id}`, tag: "Watch", text: `${risk.start.name} · late-game risk`, go: "calls" });
+  if (risk) out.push({ key: `r-${risk.start.id}`, tag: "Watch", text: `${risk.start.name} · late-game risk`, go: "lineup" });
   const bid = board.bids?.[0];
   if (bid) {
     const faab = board.league.faab !== null && bid.bid > 0;
-    out.push({ key: `c-${bid.player.id}`, tag: "Claim", text: `${bid.player.name}, ${bid.player.pos}${faab ? ` · bid ${bid.bid}` : ""}`, go: "wire" });
+    out.push({ key: `c-${bid.player.id}`, tag: "Claim", text: `${bid.player.name}, ${bid.player.pos}${faab ? ` · bid ${bid.bid}` : ""}`, go: "moves" });
   }
   return out;
 }

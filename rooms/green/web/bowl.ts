@@ -41,6 +41,7 @@ import { edgeFactor, SOFT, wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import type { BowlMan, BowlView } from "./bowlView.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
+import { facemask, helmetGeometry, helmetMaterial, nightEnv, TEAM_COLORS } from "./helmet.ts";
 
 /**
  * The Green as the bowl (#824, concept 01, picked by Nikita 2026-11-05): a football stadium at night, seen from high on
@@ -50,10 +51,13 @@ import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
  * nanites streaming up off the ground into it. The crowd in the stands is sigils.
  *
  * Everything that moves is the league's own (bowlView.ts): both lineups stand on the turf in formation, each starter a
- * pillar, solid gold for what he has scored and wire for what FantasyPros still has him for (yours gold, theirs
- * steel); the ball sits on the yard line of the win chance with the line of scrimmage across the field; the team names
- * are painted in the end zones and run on the ribbon; the jumbotron carries the score. An empty board is an empty
- * field.
+ * helmet in his NFL team's colours (helmet.ts) on a column of light, solid for what he has scored and light alone for what
+ * FantasyPros still has him for (yours gold, theirs steel); the ball sits on the yard line of the win chance with the
+ * line of scrimmage across the field; the team names are painted in the end zones and run on the ribbon; the jumbotron
+ * carries the week. An empty board is an empty field.
+ *
+ * The calmer pass (Nikita, 2026-12-23: "a little bit overwhelming"): a darker field under pools of light, the wire and
+ * the nanites turned well down so the lineups are what shines, and a shot for each of the page's views (`shot`).
  *
  * The Senate's look (#856, #878): solid models with a gold wire skin and the frame's edges coming undone into gold wire
  * and code (`@ceo/engine/sigils/undone.ts`). The second pass (#987) keeps the design and fills it in: denser wire on
@@ -68,12 +72,21 @@ export interface BowlOpts {
   phone: boolean;
   reduce: boolean;
   view: BowlView;
-  /** Where each anchor is on screen (host CSS pixels): each starter by his id, and `ball`. */
+  shot: BowlShot;
+  shift: number;
+  /** Where each anchor is on screen (host CSS pixels): each starter by his id. */
   onPlace: (id: string, x: number, y: number, on: boolean) => void;
 }
 
+/** The page's views, each with its own place to watch from. */
+export type BowlShot = "game" | "lineup" | "moves" | "league" | "booth";
+
 export interface Bowl {
   set: (view: BowlView) => void;
+  /** Fly to a view's shot. `shift` slides the picture sideways (a share of the width, + to the left) clear of what the page lays over it. */
+  shot: (to: BowlShot, shift: number) => void;
+  /** The starter pointed at: his helmet lifts. */
+  hover: (id: string | null) => void;
   dispose: () => void;
 }
 
@@ -112,6 +125,29 @@ const ZOOM_ARC = 0.16;
 const PER_PT = 0.13;
 const TALL = 4.2;
 const MAX_MEN = 24;
+/** A helmet's size, and how far it floats over its column. */
+const HEAD = 0.46;
+const LIFT = 0.52;
+/**
+ * Where each view watches from: the angle round the field (0 the near sideline), how far, how high, and the point looked
+ * at (x along the field, y up). The game from the sideline; your lineup from low beside your half; the moves from the
+ * other corner; the league from the blimp; the booth from the press box, across the field.
+ */
+const SHOTS: Record<BowlShot, { th: number; D: number; y: number; lx: number; ly: number }> = {
+  game: { th: -0.14, D: 23.5, y: 9.2, lx: 0, ly: 3.1 },
+  lineup: { th: -0.5, D: 17, y: 6.6, lx: -3.4, ly: 1.5 },
+  moves: { th: 0.62, D: 20, y: 8.4, lx: 1.5, ly: 1.6 },
+  league: { th: -0.3, D: 25, y: 27, lx: 0, ly: 0 },
+  booth: { th: Math.PI, D: 15.5, y: 10.4, lx: 0, ly: 0.8 },
+};
+/** The same from behind your end zone, for a phone's tall screen. */
+const PHONE_SHOTS: Record<BowlShot, { th: number; D: number; y: number; lx: number; ly: number }> = {
+  game: { th: -Math.PI / 2, D: 30, y: 15, lx: 2, ly: -0.6 },
+  lineup: { th: -Math.PI / 2, D: 25, y: 10, lx: 0, ly: 1 },
+  moves: { th: -1.1, D: 28, y: 8, lx: 2, ly: 2 },
+  league: { th: -Math.PI / 2, D: 30, y: 30, lx: 0, ly: 0 },
+  booth: { th: Math.PI, D: 17, y: 12, lx: 0, ly: 0.8 },
+};
 
 function swing(v: number, d: number, lim: number): number {
   const out = d !== 0 && Math.sign(d) === Math.sign(v);
@@ -147,8 +183,6 @@ const inArcs = (th: number, arcs: [number, number][]) => {
   return arcs.some(([a, l]) => t >= a && t <= a + l);
 };
 
-const short = (team: string, n = 22) => (team.length > n ? `${team.slice(0, n - 1)}…` : team);
-const fmt = (n: number) => n.toFixed(1);
 
 /* ── painted textures: the turf, the seats, the ribbon, the jumbotron ── */
 
@@ -161,46 +195,61 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
 
 const SANS = `"Barlow Condensed","Oswald","Jost Variable",system-ui,sans-serif`;
 
-/** The field: mown stripes, white lines every five yards, numbers, hash marks, the end zones with each team's name. */
+/** The field at night: mown stripes with the grain of the grass, soft white lines, the end zones in each team's metal, all under four pools of light that fall away to the sidelines. */
 function paintField(g: CanvasRenderingContext2D, W: number, H: number, view: BowlView) {
   const px = W / 120;
   g.clearRect(0, 0, W, H);
   for (let i = 0; i < 24; i++) {
-    g.fillStyle = i % 2 ? "#1f4a1c" : "#24531f";
+    g.fillStyle = i % 2 ? "#1a3a20" : "#224a28";
     g.fillRect(i * 5 * px, 0, 5 * px + 1, H);
+  }
+  // The grain: short blades, lighter and darker, denser than the eye counts.
+  const r = rng(1206);
+  for (let i = 0; i < 26000; i++) {
+    g.fillStyle = r() < 0.5 ? "rgba(150,190,130,.07)" : "rgba(4,12,6,.13)";
+    g.fillRect(r() * W, r() * H, 1 + r() * 3, 1 + r() * 1.6);
   }
   // End zones: yours in gold, theirs in steel, each with its team's name.
   const zone = (x0: number, tint: string, name: string, flip: boolean) => {
-    g.fillStyle = "#173a16";
+    g.fillStyle = "rgba(6,12,8,.62)";
     g.fillRect(x0, 0, 10 * px, H);
-    g.fillStyle = tint;
-    g.globalAlpha = 0.16;
-    g.fillRect(x0, 0, 10 * px, H);
-    g.globalAlpha = 1;
+    g.save();
+    g.beginPath();
+    g.rect(x0, 0, 10 * px, H);
+    g.clip();
+    g.strokeStyle = tint;
+    g.globalAlpha = 0.13;
+    g.lineWidth = px * 0.5;
+    for (let y = -10 * px; y < H + 10 * px; y += px * 2.2) {
+      g.beginPath();
+      g.moveTo(x0, y);
+      g.lineTo(x0 + 10 * px, y + 10 * px);
+      g.stroke();
+    }
+    g.restore();
     if (!name) return;
     g.save();
     g.translate(x0 + 5 * px, H / 2);
     g.rotate(flip ? Math.PI / 2 : -Math.PI / 2);
     g.textAlign = "center";
     g.textBaseline = "middle";
-    let size = 6.2 * px;
+    let size = 5.6 * px;
     g.font = `800 ${size}px ${SANS}`;
-    const max = H * 0.86;
+    const max = H * 0.84;
     const w = g.measureText(name.toUpperCase()).width;
     if (w > max) {
       size *= max / w;
       g.font = `800 ${size}px ${SANS}`;
     }
     g.fillStyle = tint;
-    g.globalAlpha = 0.85;
+    g.globalAlpha = 0.9;
     g.fillText(name.toUpperCase(), 0, 0);
-    g.globalAlpha = 1;
     g.restore();
   };
   zone(0, "#e8c77a", view.me?.team ?? "", false);
   zone(110 * px, "#c8d0de", view.them?.team ?? "", true);
-  g.strokeStyle = "rgba(245,245,240,.9)";
-  g.lineWidth = Math.max(2, px * 0.35);
+  g.strokeStyle = "rgba(238,240,232,.6)";
+  g.lineWidth = Math.max(2, px * 0.3);
   for (let yd = 0; yd <= 100; yd += 5) {
     const x = (10 + yd) * px;
     g.beginPath();
@@ -211,7 +260,8 @@ function paintField(g: CanvasRenderingContext2D, W: number, H: number, view: Bow
   g.lineWidth = Math.max(3, px * 0.6);
   g.strokeRect(1, 1, W - 2, H - 2);
   // Hash marks every yard: along both sidelines and at the hashes.
-  g.lineWidth = Math.max(1.5, px * 0.22);
+  g.strokeStyle = "rgba(238,240,232,.42)";
+  g.lineWidth = Math.max(1.5, px * 0.2);
   const hashes = [0.012, 0.36, 0.64, 0.988];
   for (let yd = 1; yd < 100; yd++) {
     if (yd % 5 === 0) continue;
@@ -224,7 +274,7 @@ function paintField(g: CanvasRenderingContext2D, W: number, H: number, view: Bow
     }
   }
   // Numbers every ten, both sidelines, facing their own sideline.
-  g.fillStyle = "rgba(245,245,240,.88)";
+  g.fillStyle = "rgba(238,240,232,.62)";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.font = `700 ${3.2 * px}px ${SANS}`;
@@ -232,26 +282,38 @@ function paintField(g: CanvasRenderingContext2D, W: number, H: number, view: Bow
     const n = String(yd <= 50 ? yd : 100 - yd);
     const x = (10 + yd) * px;
     g.save();
-    g.translate(x, H * 0.84);
+    g.translate(x, H * 0.86);
     g.fillText(n, 0, 0);
     g.restore();
     g.save();
-    g.translate(x, H * 0.16);
+    g.translate(x, H * 0.14);
     g.rotate(Math.PI);
     g.fillText(n, 0, 0);
     g.restore();
   }
-  // Midfield: a gold ring with the league's name.
-  g.strokeStyle = "rgba(232,199,122,.75)";
-  g.lineWidth = px * 0.4;
-  g.beginPath();
-  g.ellipse(60 * px, H / 2, 6 * px, 6 * px, 0, 0, TAU);
-  g.stroke();
-  if (view.league) {
-    g.fillStyle = "rgba(232,199,122,.85)";
-    g.font = `700 ${1.7 * px}px ${SANS}`;
-    g.fillText(short(view.league.toUpperCase(), 18), 60 * px, H / 2);
+  // The light: the floodlights' four pools, and the dark between them and the sidelines.
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  const fall = g.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, W * 0.56);
+  fall.addColorStop(0, "#ffffff");
+  fall.addColorStop(0.55, "#b9c4bd");
+  fall.addColorStop(1, "#3f4a48");
+  g.fillStyle = fall;
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "screen";
+  for (const [x, y] of [
+    [0.3, 0.3],
+    [0.7, 0.3],
+    [0.3, 0.72],
+    [0.7, 0.72],
+  ] as const) {
+    const p = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, H * 0.62);
+    p.addColorStop(0, "rgba(255,240,205,.15)");
+    p.addColorStop(1, "rgba(255,240,205,0)");
+    g.fillStyle = p;
+    g.fillRect(0, 0, W, H);
   }
+  g.restore();
 }
 
 /** The seats: rows of seat backs over treads, an aisle at the left of each tile. */
@@ -278,97 +340,64 @@ function seatTexture(): CanvasTexture {
   return t;
 }
 
-/** The ribbon board's line: the score, the chance, the week, the league; it scrolls round the fascia. */
+/** The ribbon board's line: both teams, the week, the league; it scrolls round the fascia. The score is the page's, said once. */
 function paintRibbon(g: CanvasRenderingContext2D, W: number, H: number, view: BowlView) {
   g.fillStyle = "#07070a";
   g.fillRect(0, 0, W, H);
   const bits: string[] = [];
-  if (view.me) bits.push(`${view.me.team.toUpperCase()} ${fmt(view.me.score)}`);
-  if (view.them) bits.push(`${view.them.team.toUpperCase()} ${fmt(view.them.score)}`);
+  if (view.me) bits.push(view.me.team.toUpperCase());
+  if (view.them) bits.push(view.them.team.toUpperCase());
   else if (view.me) bits.push("BYE WEEK");
-  if (view.win !== null) bits.push(`WIN ${Math.round(view.win * 100)}%`);
   if (view.week) bits.push(`WEEK ${view.week}${view.live ? " · LIVE" : ""}`);
   if (view.league) bits.push(view.league.toUpperCase());
   const line = bits.length ? bits.join("   ◆   ") + "   ◆   " : "THE GREEN   ◆   ";
   g.font = `700 ${H * 0.62}px ${SANS}`;
   g.textBaseline = "middle";
-  g.fillStyle = "#f2d38e";
+  g.fillStyle = "#c9a560";
   const w = Math.max(1, g.measureText(line).width);
-  for (let x = 0; x < W; x += w) g.fillText(line, x, H * 0.54);
+  // Fitted to a whole number of turns, so the ends meet.
+  const n = Math.max(1, Math.round(W / w));
+  g.save();
+  g.scale(W / n / w, 1);
+  for (let i = 0; i < n; i++) g.fillText(line, i * w, H * 0.54);
+  g.restore();
 }
 
-/** The jumbotron: the week, both teams, the score, and the win chance as a bar. */
+/** The jumbotron: the week, the league and whether it is on. The score is on the page, said once. */
 function paintBoard(g: CanvasRenderingContext2D, W: number, H: number, view: BowlView) {
-  const grd = g.createLinearGradient(0, 0, 0, H);
-  grd.addColorStop(0, "#0d0c0a");
-  grd.addColorStop(1, "#050506");
+  const grd = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H / 2, W * 0.6);
+  grd.addColorStop(0, "#1d1810");
+  grd.addColorStop(1, "#070708");
   g.fillStyle = grd;
   g.fillRect(0, 0, W, H);
-  g.strokeStyle = "rgba(232,199,122,.55)";
-  g.lineWidth = 4;
-  g.strokeRect(6, 6, W - 12, H - 12);
   g.textBaseline = "middle";
   g.textAlign = "center";
-  g.fillStyle = "#e8c77a";
-  g.font = `600 ${H * 0.09}px ${SANS}`;
-  const head = view.me ? `WEEK ${view.week || "–"} · ${view.live ? "LIVE" : view.them ? "PROJECTED" : "BYE WEEK"}` : "THE GREEN";
-  g.fillText(head, W / 2, H * 0.13);
-  if (!view.me) {
-    g.fillStyle = "rgba(242,234,214,.6)";
-    g.font = `600 ${H * 0.12}px ${SANS}`;
-    g.fillText("NO GAME ON THE BOARD", W / 2, H * 0.5);
-    return;
-  }
-  const side = (x: number, name: string, score: string, tint: string) => {
-    g.fillStyle = "rgba(242,234,214,.86)";
-    let size = H * 0.1;
-    g.font = `700 ${size}px ${SANS}`;
-    const w = g.measureText(name).width;
-    if (w > W * 0.42) {
-      size *= (W * 0.42) / w;
-      g.font = `700 ${size}px ${SANS}`;
-    }
-    g.fillText(name, x, H * 0.3);
-    g.fillStyle = tint;
-    g.font = `800 ${H * 0.34}px ${SANS}`;
-    g.fillText(score, x, H * 0.56);
-  };
-  side(W * 0.26, view.me.team.toUpperCase(), fmt(view.me.score), "#f6e2ae");
-  side(W * 0.74, view.them ? view.them.team.toUpperCase() : "BYE", view.them ? fmt(view.them.score) : "–", "#dfe4ee");
-  g.fillStyle = "rgba(232,199,122,.6)";
-  g.font = `600 ${H * 0.08}px ${SANS}`;
-  g.fillText(view.live ? "SO FAR" : "PROJ", W / 2, H * 0.56);
-  if (view.win !== null) {
-    const x0 = W * 0.08;
-    const bw = W * 0.84;
-    const y = H * 0.82;
-    const bh = H * 0.075;
-    g.fillStyle = "#2b2e36";
-    g.fillRect(x0, y, bw, bh);
-    g.fillStyle = "#e8c77a";
-    g.fillRect(x0, y, bw * view.win, bh);
-    g.fillStyle = "#f6e2ae";
-    g.textAlign = "left";
-    g.font = `700 ${H * 0.07}px ${SANS}`;
-    g.fillText(`WIN ${Math.round(view.win * 100)}%`, x0, y - H * 0.06);
-    g.textAlign = "right";
-    g.fillStyle = "rgba(223,228,238,.75)";
-    g.fillText(`${Math.round((1 - view.win) * 100)}%`, x0 + bw, y - H * 0.06);
-  }
+  g.fillStyle = "#f6e2ae";
+  g.font = `700 ${H * 0.42}px ${SANS}`;
+  g.fillText(view.week ? `WEEK ${view.week}` : "THE GREEN", W / 2, H * 0.43);
+  g.font = `600 ${H * 0.12}px ${SANS}`;
+  g.fillStyle = "rgba(242,234,214,.7)";
+  g.fillText([view.league.toUpperCase(), view.live ? "LIVE" : view.them ? "KICKOFF TO COME" : view.me ? "BYE WEEK" : "NO GAME"].filter(Boolean).join("   ·   "), W / 2, H * 0.77);
+  // The LED mesh, fine enough to read as a screen up close and vanish from afar.
+  g.fillStyle = "rgba(0,0,0,.22)";
+  for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
 }
 
 /* ── the scene ── */
 
 interface Pillar {
   g: Group;
-  disc: Mesh<CircleGeometry, MeshBasicMaterial>;
+  disc: Mesh<PlaneGeometry, ShaderMaterial>;
   core: Mesh<CylinderGeometry, MeshStandardMaterial>;
-  wire: LineSegments<EdgesGeometry, LineBasicMaterial>;
-  cap: Mesh<OctahedronGeometry, MeshBasicMaterial>;
+  beam: Mesh<CylinderGeometry, ShaderMaterial>;
+  head: Group;
+  shell: ReturnType<typeof helmetMaterial>;
+  mask: MeshStandardMaterial;
   /** Shown heights, eased toward the man's. */
   hb: number;
   hp: number;
   man: BowlMan | null;
+  hot: number;
 }
 
 export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts: BowlOpts): Promise<Bowl> {
@@ -402,7 +431,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   };
 
   // ---- light: the floodlights' warm white over a cold night ------------------------------------------------------
-  scene.add(new HemisphereLight(0x9aa6c4, 0x0a0a0c, 0.8));
+  scene.add(new HemisphereLight(0x8f9cc0, 0x0a0a0c, 0.6));
   const key1 = new DirectionalLight(0xfff1d8, 1.6);
   key1.position.set(-20, 26, 14);
   scene.add(key1);
@@ -454,7 +483,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   const fieldTex = keep(new CanvasTexture(fc));
   fieldTex.colorSpace = SRGBColorSpace;
   fieldTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const field = new Mesh(keep(new PlaneGeometry(FL, FW)), keep(new MeshStandardMaterial({ map: fieldTex, roughness: 0.9, emissive: 0xffffff, emissiveMap: fieldTex, emissiveIntensity: 0.32 })));
+  const field = new Mesh(keep(new PlaneGeometry(FL, FW)), keep(new MeshStandardMaterial({ map: fieldTex, roughness: 0.9, emissive: 0xffffff, emissiveMap: fieldTex, emissiveIntensity: 0.26 })));
   field.rotation.x = -Math.PI / 2;
   scene.add(field);
   let paintedField = "";
@@ -543,7 +572,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   }
   let paintedRibbon = "";
   const repaintRibbon = () => {
-    const sig = JSON.stringify([view.me, view.them, view.win, view.week, view.live, view.league]);
+    const sig = JSON.stringify([view.me?.team, view.them?.team, view.week, view.live, view.league]);
     if (sig === paintedRibbon || !rg) return;
     paintedRibbon = sig;
     paintRibbon(rg, rc.width, rc.height, view);
@@ -594,10 +623,10 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   ring(UPPER.r0 - 0.006, UPPER.y0 - 0.51, UPPER_ARCS, rims);
   for (const [a, l] of UPPER_ARCS)
     for (const th of [a, a + l]) {
-      rims.push(...ell(UPPER.r0, UPPER.y0, th), ...ell(UPPER.r1, UPPER.y1, th));
-      rims.push(...ell(UPPER.r1 + 0.012, UPPER.y1 + 0.35, th), ...ell(UPPER.r1 + 0.012, 0.03, th));
-      rims.push(...ell(UPPER.r0, UPPER.y0, th), ...ell(UPPER.r0, LOWER.y1, th));
-      rims.push(...ell(UPPER.r1, UPPER.y1, th), ...ell(UPPER.r1 + 0.012, UPPER.y1 + 0.35, th));
+      rims.push(...ell(UPPER.r0, th, UPPER.y0), ...ell(UPPER.r1, th, UPPER.y1));
+      rims.push(...ell(UPPER.r1 + 0.012, th, UPPER.y1 + 0.35), ...ell(UPPER.r1 + 0.012, th, 0.03));
+      rims.push(...ell(UPPER.r0, th, UPPER.y0), ...ell(UPPER.r0, th, LOWER.y1));
+      rims.push(...ell(UPPER.r1, th, UPPER.y1), ...ell(UPPER.r1 + 0.012, th, UPPER.y1 + 0.35));
     }
   rims.push(-FL / 2, 0.035, -FW / 2, FL / 2, 0.035, -FW / 2, FL / 2, 0.035, -FW / 2, FL / 2, 0.035, FW / 2);
   rims.push(FL / 2, 0.035, FW / 2, -FL / 2, 0.035, FW / 2, -FL / 2, 0.035, FW / 2, -FL / 2, 0.035, -FW / 2);
@@ -665,10 +694,10 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     scene.add(l);
     return l;
   };
-  shimmer(skin, ".79, .66, .36", 0.3, 0.4);
-  shimmer(truss, ".79, .66, .36", 0.2, 0.35);
-  shimmer(rims, ".91, .78, .48", 0.55, 0.45);
-  const raisedLines = lines(raised, GOLD_HI, 0.55);
+  shimmer(skin, ".79, .66, .36", 0.1, 0.26);
+  shimmer(truss, ".79, .66, .36", 0.07, 0.2);
+  shimmer(rims, ".91, .78, .48", 0.4, 0.4);
+  const raisedLines = lines(raised, GOLD_HI, 0.4);
 
   // ---- floodlight towers at the corners, their beams on the field ---------------------------------------------------
   {
@@ -681,7 +710,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
         side: DoubleSide,
         blending: AdditiveBlending,
         vertexShader: `varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-        fragmentShader: `varying float vY; void main(){ gl_FragColor = vec4(1., .93, .78, .055 * pow(vY, 1.6)); }`,
+        fragmentShader: `varying float vY; void main(){ gl_FragColor = vec4(1., .93, .78, .075 * pow(vY, 1.6)); }`,
       }),
     );
     const mast = keep(new CylinderGeometry(0.22, 0.38, 1, 8));
@@ -743,7 +772,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   boardTex.colorSpace = SRGBColorSpace;
   {
     const g = new Group();
-    const W = 6.2;
+    const W = 5;
     const H = W * (416 / 1024);
     const frame = new Mesh(keep(new BoxGeometry(W + 0.4, H + 0.5, W + 0.4)), keep(new MeshStandardMaterial({ color: 0x1a1b20, roughness: 0.5, metalness: 0.7 })));
     g.add(frame);
@@ -762,8 +791,10 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     g.add(halo);
     const edges = new LineSegments(keep(new EdgesGeometry(keep(new BoxGeometry(W + 0.45, H + 0.55, W + 0.45)))), keep(new LineBasicMaterial({ color: GOLD_HI, transparent: true, opacity: 0.6 })));
     g.add(edges);
-    const Y = 9.4;
+    const Y = 9;
     g.position.set(0, Y, 0);
+    // On a phone the week is written where it would hang.
+    g.visible = !PH;
     scene.add(g);
     // The cables, from its top corners to the towers' heads.
     const cab: number[] = [];
@@ -778,11 +809,11 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
       const cz = (Math.sign(z) * (W + 0.4)) / 2;
       cab.push(cx, top, cz, x, 21.6, z);
     }
-    lines(cab, GOLD, 0.4);
+    if (!PH) lines(cab, GOLD, 0.4);
   }
   let paintedBoard = "";
   const repaintBoard = () => {
-    const sig = JSON.stringify([view.me, view.them, view.win, view.week, view.live]);
+    const sig = JSON.stringify([!!view.me, !!view.them, view.week, view.live, view.league]);
     if (sig === paintedBoard || !jg) return;
     paintedBoard = sig;
     paintBoard(jg, jc.width, jc.height, view);
@@ -825,46 +856,93 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   scene.add(losGlow);
   let ballX = fieldX(view.ball);
 
-  // ---- the starters: a pillar each, solid for what he has scored, wire for what is still projected ----------------
-  const discGeo = keep(new CircleGeometry(0.36, 28));
-  const coreGeo = keep(new CylinderGeometry(0.1, 0.1, 1, 12));
+  // ---- the starters: a helmet each in his NFL team's colours, on a column of light as tall as his points -------------
+  // The column is solid for what he has scored and light alone for what FantasyPros still has him for; gold under
+  // yours, steel under theirs.
+  const env = keep(nightEnv(renderer));
+  const shellGeo = keep(helmetGeometry());
+  const maskGeo = keep(facemask());
+  const discGeo = keep(new PlaneGeometry(2.1, 2.1));
+  const coreGeo = keep(new CylinderGeometry(0.13, 0.13, 1, 24));
   coreGeo.translate(0, 0.5, 0);
-  const wireGeo = keep(new EdgesGeometry(keep(new CylinderGeometry(0.17, 0.17, 1, 6, 1, true))));
-  wireGeo.translate(0, 0.5, 0);
-  const capGeo = keep(new OctahedronGeometry(0.11, 0));
+  const beamGeo = keep(new CylinderGeometry(0.26, 0.26, 1, 32, 1, true));
+  beamGeo.translate(0, 0.5, 0);
   const pillars: Pillar[] = [];
   for (let i = 0; i < MAX_MEN; i++) {
     const g = new Group();
-    const disc = new Mesh(discGeo, keep(new MeshBasicMaterial({ color: GOLD_HI, transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, toneMapped: false })));
+    const disc = new Mesh(
+      discGeo,
+      keep(
+        new ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          uniforms: { c: { value: new Color(GOLD_HI) }, o: { value: 0.5 }, f: { value: 0 } },
+          vertexShader: `varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+          // A ring on the turf that fills round with the share of his points he has scored, and a soft glow inside it.
+          fragmentShader: `uniform vec3 c; uniform float o, f; varying vec2 vU;
+            void main(){ float r = length(vU); float w = fwidth(r) * 1.4; float a = atan(vU.x, -vU.y) / 6.28318 + .5;
+              float ring = smoothstep(.045 + w, .02, abs(r - .56)); float done = step(a, f);
+              float glow = exp(-r * r * 9.) * .7 + smoothstep(1., .1, r) * .08;
+              gl_FragColor = vec4(c, (ring * mix(.38, 1., done) + glow) * o); }`,
+        }),
+      ),
+    );
     disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.025;
+    disc.position.y = 0.03;
     g.add(disc);
-    const core = new Mesh(coreGeo, keep(new MeshStandardMaterial({ color: GOLD_HI, emissive: GOLD_HI, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.4 })));
+    const core = new Mesh(coreGeo, keep(new MeshStandardMaterial({ color: GOLD_HI, emissive: GOLD_HI, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.6, envMap: env })));
     g.add(core);
-    const wire = new LineSegments(wireGeo, keep(new LineBasicMaterial({ color: GOLD_HI, transparent: true, opacity: 0.7, depthWrite: false, blending: AdditiveBlending })));
-    g.add(wire);
-    const cap = new Mesh(capGeo, keep(new MeshBasicMaterial({ color: GOLD_HI, toneMapped: false })));
-    g.add(cap);
+    const beam = new Mesh(
+      beamGeo,
+      keep(
+        new ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: DoubleSide,
+          blending: AdditiveBlending,
+          uniforms: { c: { value: new Color(GOLD_HI) }, o: { value: 0.5 } },
+          vertexShader: `varying float vY; varying float vE; void main(){ vY = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.); vec3 n = normalize(normalMatrix * normal);
+            vE = 1. - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`,
+          fragmentShader: `uniform vec3 c; uniform float o; varying float vY; varying float vE;
+            void main(){ float lip = smoothstep(.96, 1., vY); gl_FragColor = vec4(c, (.07 + pow(vE, 2.5) * .5 + (1. - vY) * .12 + lip * .6) * o); }`,
+        }),
+      ),
+    );
+    g.add(beam);
+    const head = new Group();
+    const shell = helmetMaterial(env);
+    keep(shell);
+    const mask = keep(new MeshStandardMaterial({ color: GOLD_HI, metalness: 0.85, roughness: 0.28, envMap: env, envMapIntensity: 1.3 }));
+    head.add(new Mesh(shellGeo, shell), new Mesh(maskGeo, mask));
+    head.scale.setScalar(HEAD);
+    g.add(head);
     g.visible = false;
     scene.add(g);
-    pillars.push({ g, disc, core, wire, cap, hb: 0, hp: 0, man: null });
+    pillars.push({ g, disc, core, beam, head, shell, mask, hb: 0, hp: 0, man: null, hot: 0 });
   }
   const height = (pts: number) => Math.min(TALL, Math.max(0, pts) * PER_PT);
   const dress = (p: Pillar, m: BowlMan) => {
     const off = m.state === "bye" || m.state === "out" || m.state === "empty";
     const c = m.state === "sit" ? AMBER : m.mine ? GOLD_HI : STEEL;
-    p.disc.material.color.setHex(c);
-    p.disc.material.opacity = off ? 0.18 : m.mine ? 0.55 : 0.35;
+    // Light over green reads yellow, so yours is a warmer gold on the turf than on the metal.
+    const lit = m.mine && m.state !== "sit" ? 0xf2ae58 : c;
+    p.disc.material.uniforms.c!.value.setHex(lit);
+    p.disc.material.uniforms.o!.value = off ? 0.25 : m.mine ? 0.7 : 0.55;
+    p.disc.material.uniforms.f!.value = m.proj > 0 ? clamp(m.banked / m.proj) : 0;
     p.core.material.color.setHex(c);
     p.core.material.emissive.setHex(c);
-    p.wire.material.color.setHex(c);
-    p.wire.material.opacity = off ? 0.2 : m.mine ? 0.75 : 0.5;
-    p.cap.material.color.setHex(c);
+    p.beam.material.uniforms.c!.value.setHex(lit);
+    p.beam.material.uniforms.o!.value = off ? 0.25 : m.mine ? 0.75 : 0.6;
+    const [a, b] = (m.team && TEAM_COLORS[m.team]) || [0x3a3d46, 0x8a8f9c];
+    p.shell.paint(m.state === "empty" ? 0x23252b : a, b, off ? 0.35 : 1);
+    p.mask.color.setHex(m.state === "sit" ? AMBER : m.mine ? GOLD_HI : 0xc6ccd8);
+    p.head.rotation.y = m.mine ? 0 : Math.PI;
     p.g.position.set(fieldX(m.along), 0, fieldZ(m.across));
   };
 
   // ---- the crowd: sigils in the stands; the section going up streams nanites off the ground --------------------------
-  const crowdN = LITE ? 1300 : 4200;
+  const crowdN = LITE ? 1100 : 3400;
   const cPos = new Float32Array(crowdN * 3);
   const cTint = new Float32Array(crowdN * 3);
   const cAlpha = new Float32Array(crowdN);
@@ -889,7 +967,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
       cTint.set([c.r, c.g, c.b], i * 3);
       cGlyph[i] = Math.floor(rnd() * NG);
       cSz[i] = 0.75 + rnd() * 0.5;
-      cBase[i] = 0.3 + rnd() * 0.45;
+      cBase[i] = 0.12 + rnd() * rnd() * 0.5;
       cPh[i] = rnd() * TAU;
       cEnd[i] = Math.abs(Math.sin(th)) > 0.75 ? Math.sign(x) : 0;
       i++;
@@ -994,7 +1072,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     { r: [0.8, 0.97], y: [0.25, 1.3], v: 0.06, share: 0.2, over: null },
   ];
   flow(
-    LITE ? 520 : 1700,
+    LITE ? 160 : 460,
     26,
     (i, a) => {
       let u = rnd();
@@ -1012,7 +1090,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   {
     const segs = rims.length / 6;
     flow(
-      LITE ? 380 : 1200,
+      LITE ? 130 : 380,
       24,
       (i, a, d) => {
         const k = Math.floor(rnd() * segs) * 6;
@@ -1029,22 +1107,9 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
        al = smoothstep(0., .1, ph) * (1. - smoothstep(.45, 1., ph)) * .95; sz = (.5 + rnd * .45) * (1. - ph * .4);`,
     );
   }
-  // The field's own stream: sigils skimming round the boundary, two lanes the opposite way round.
-  flow(
-    LITE ? 260 : 760,
-    28,
-    (i, a) => {
-      const lane = rnd() < 0.5 ? 0 : 1;
-      a.set([rnd(), 0.08 + rnd() * 0.5, (lane ? 1 : -1) * (0.012 + rnd() * 0.012), 0.35 + lane * 0.45 + rnd() * 0.2], i * 4);
-    },
-    `float L = ${FL.toFixed(2)} + a.w * 2.; float W = ${FW.toFixed(3)} + a.w * 2.; float s = fract(a.x + t * a.z) * (L + W) * 2.; vec2 q;
-     if (s < L) q = vec2(-L * .5 + s, W * .5); else if (s < L + W) q = vec2(L * .5, W * .5 - (s - L));
-     else if (s < L * 2. + W) q = vec2(L * .5 - (s - L - W), -W * .5); else q = vec2(-L * .5, -W * .5 + (s - L * 2. - W));
-     p = vec3(q.x, a.y + sin(t * 1.3 + rnd * 30.) * .06, q.y); al = .8 + .2 * sin(t * 2.6 + rnd * 50.); sz = .5 + rnd * .45;`,
-  );
   // Motes: soft warm specks drifting up through the floodlights over the field.
   {
-    const n = LITE ? 300 : 950;
+    const n = LITE ? 160 : 420;
     const base = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) base.set([(rnd() - 0.5) * (FL + 8), rnd() * 9, (rnd() - 0.5) * (FW + 7), rnd()], i * 4);
     const g = keep(new BufferGeometry());
@@ -1086,7 +1151,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
           fragmentShader: `uniform float t; varying vec2 vU;
             void main(){ float s = fract(t * .045); float d = vU.x - (s * 1.4 - .2); float band = exp(-d * d * 260.);
               float edge = smoothstep(.04, 0., min(min(vU.x, 1. - vU.x), min(vU.y, 1. - vU.y)));
-              gl_FragColor = vec4(.91, .78, .48, band * .07 + edge * (.08 + .05 * sin(t * 1.5))); }`,
+              gl_FragColor = vec4(.91, .78, .48, band * .05 + edge * .05); }`,
         }),
       ),
     );
@@ -1171,7 +1236,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     // The ground outside the bowl: rings and spokes out into the dark.
     for (let r = UPPER.r1 + 0.2; r < 4.4; r += 0.32) for (let i = 0; i < 96; i++) wire.push(...ell(r, (i / 96) * TAU, 0.03), ...ell(r, ((i + 1) / 96) * TAU, 0.03));
     for (let i = 0; i < 64; i++) wire.push(...ell(UPPER.r1 + 0.1, (i / 64) * TAU, 0.03), ...ell(4.4, (i / 64) * TAU, 0.03));
-    const ND = LITE ? 600 : 2000;
+    const ND = LITE ? 300 : 800;
     const dust = new Float32Array(ND * 3);
     for (let i = 0; i < ND; i++) {
       const th = rnd() * TAU;
@@ -1186,7 +1251,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
       dust,
       atlas,
       px,
-      peel: LITE ? 200 : 700,
+      peel: LITE ? 120 : 380,
       keep,
       drift: (x, y, z) => {
         const r = Math.hypot(x, z) || 1;
@@ -1220,6 +1285,11 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   let yawTo = 0;
   let zoom = 1;
   let zoomTo = 1;
+  let shotTo = opts.shot;
+  let slideTo = opts.shift;
+  let slide = opts.shift;
+  const shotNow = { ...SHOTS[shotTo] };
+  let settled = false;
   // WASD swivels the view round the field within a set arc (a locked swivel, not free roam): A/D and the arrows orbit,
   // W/S dolly in and out within tight bounds, both resisted past the soft edge and eased back inside it when the keys
   // let go; Escape snaps home. Ignored while typing (the shared helper's rules). Dragging swivels the same arc.
@@ -1278,8 +1348,9 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
       if (!m) return;
       dress(p, m);
       if (snap) {
-        p.hb = height(m.banked);
-        p.hp = height(m.proj);
+        // The columns rise once as the page opens (they stand at once under reduced motion).
+        p.hb = reduce ? height(m.banked) : 0;
+        p.hp = reduce ? height(m.proj) : 0;
       }
     });
     const hasLine = view.win !== null && !!view.them;
@@ -1310,26 +1381,26 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   };
   const tA = new Vector3();
   let T = 0;
+  let hot = "";
 
   const draw = (dt: number) => {
     if (!reduce) T += dt;
-    const ek = reduce ? 1 : 1 - Math.exp(-dt * 3);
+    const ek = reduce ? 1 : 1 - Math.exp(-dt * 2.4);
     // The pillars grow toward their numbers.
-    for (const p of pillars) {
+    for (let i = 0; i < pillars.length; i++) {
+      const p = pillars[i]!;
       const m = p.man;
       if (!m) continue;
       p.hb += (height(m.banked) - p.hb) * ek;
       p.hp += (height(m.proj) - p.hp) * ek;
-      const b = Math.max(0.001, p.hb);
-      const rest = Math.max(0.001, p.hp - p.hb);
-      p.core.scale.y = b;
+      p.core.scale.y = Math.max(0.001, p.hb);
       p.core.visible = p.hb > 0.02;
-      p.wire.position.y = p.hb;
-      p.wire.scale.y = rest;
-      p.wire.visible = p.hp - p.hb > 0.02;
       const top = Math.max(p.hb, p.hp);
-      p.cap.position.y = top + 0.18 + (reduce ? 0 : Math.sin(T * 1.6 + p.g.position.x) * 0.04);
-      p.cap.rotation.y = T * 0.8;
+      p.beam.scale.y = Math.max(0.001, top);
+      p.hot += ((m.id === hot ? 1 : 0) - p.hot) * (reduce ? 1 : 1 - Math.exp(-dt * 9));
+      p.head.position.y = top + LIFT + p.hot * 0.18 + (reduce ? 0 : Math.sin(T * 1.1 + i * 1.7) * 0.03);
+      p.head.scale.setScalar(HEAD * (1 + p.hot * 0.22));
+      p.head.rotation.y = (m.mine ? 0 : Math.PI) + (reduce ? 0 : Math.sin(T * 0.45 + i * 2.3) * 0.16);
     }
     // The ball rolls to the line of the win chance.
     ballX += (fieldX(view.ball) - ballX) * ek;
@@ -1338,7 +1409,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     losGlow.position.x = ballX;
     // The ribbon scrolls.
     if (!reduce) ribbonTex.offset.x = (T * 0.012) % 1;
-    raisedLines.material.opacity = 0.45 + (reduce ? 0 : 0.15 * Math.sin(T * 1.3));
+    raisedLines.material.opacity = 0.32 + (reduce ? 0 : 0.1 * Math.sin(T * 1.3));
     // The crowd: your end brightens with your chance, theirs with theirs.
     const w = view.win ?? 0.5;
     for (let i = 0; i < crowdN; i++) {
@@ -1374,27 +1445,31 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     const ck = reduce ? 1 : 1 - Math.exp(-dt * 4);
     yaw += (yawTo - yaw) * ck;
     zoom += (zoomTo - zoom) * ck;
-    const ph = phone();
-    const home = ph ? -Math.PI / 2 : 0;
-    const th = home + yaw + (reduce ? 0 : Math.sin(T * 0.05) * 0.06);
-    const D = (ph ? (cam.aspect < 0.7 ? 33 : 29) : 24) * zoom;
-    const camY = (ph ? 18 : 11) * (0.65 + 0.35 * zoom);
-    cam.position.set(Math.sin(th) * D, camY, Math.cos(th) * D);
-    const lk = ph ? 3 : 1;
-    cam.lookAt(Math.sin(th) * -lk, ph ? 1.2 : 3, Math.cos(th) * -lk);
+    const S = shotNow;
+    const go = (phone() ? PHONE_SHOTS : SHOTS)[shotTo];
+    const sk = reduce || !settled ? 1 : 1 - Math.exp(-dt * 2.2);
+    for (const k of ["th", "D", "y", "lx", "ly"] as const) S[k] += (go[k] - S[k]) * sk;
+    slide += (slideTo - slide) * sk;
+    settled = true;
+    const th = S.th + yaw + (reduce ? 0 : Math.sin(T * 0.05) * 0.05);
+    const D = S.D * zoom * (phone() && cam.aspect < 0.6 ? 1.1 : 1);
+    cam.position.set(S.lx * 0.5 + Math.sin(th) * D, S.y * (0.65 + 0.35 * zoom), Math.cos(th) * D);
+    cam.lookAt(S.lx, S.ly, 0);
+    const vw = host.clientWidth;
+    const vh = host.clientHeight;
+    if (Math.abs(slide) > 1e-3) cam.setViewOffset(vw, vh, slide * vw, 0, vw, vh);
+    else cam.clearViewOffset();
     sky.position.copy(cam.position);
     clock.value = T;
     stepSparks(dt);
     stepUndone?.(T, renderer);
     renderer.render(scene, cam);
-    // The anchors: each starter's pillar top, and the ball.
+    // The anchors: over each starter's helmet.
     for (const p of pillars) {
       if (!p.man) continue;
-      report(p.man.id, p.g.localToWorld(tA.set(0, Math.max(p.hb, p.hp) + 0.42, 0)));
+      report(p.man.id, p.g.localToWorld(tA.set(0, Math.max(p.hb, p.hp) + LIFT + HEAD * 1.15, 0)));
     }
-    for (const id of placed.keys()) if (id !== "ball" && !view.men.some((m) => m.id === id)) hide(id);
-    if (ball.visible) report("ball", tA.set(ballX, 0.5, 0));
-    else hide("ball");
+    for (const id of placed.keys()) if (!view.men.some((m) => m.id === id)) hide(id);
   };
 
   // ---- the loop -------------------------------------------------------------------------------------------------------
@@ -1432,6 +1507,14 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     set: (next) => {
       view = next;
       apply(false);
+    },
+    shot: (to, shift) => {
+      if (to !== shotTo) yawTo = 0;
+      shotTo = to;
+      slideTo = shift;
+    },
+    hover: (id) => {
+      hot = id ?? "";
     },
     dispose: () => {
       cancelAnimationFrame(raf);

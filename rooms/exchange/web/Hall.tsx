@@ -1,129 +1,104 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import "@fontsource-variable/big-shoulders-display";
-import "@fontsource-variable/geist-mono";
-import "./hall.css";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
-import { useHide } from "@ceo/engine/web/hide.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
-import { asideLine, byMove } from "../data/asides.ts";
-import { biggestMove, floorWord } from "../data/floor.ts";
-import { bookWord, hallView, shareWord, type HallSoon } from "../data/hall.ts";
-import { money, startPolymarket, usePolymarket } from "../data/polymarket.ts";
-import { usePositions } from "../data/positions.ts";
-import { ago, MarketRow, usePinToggle } from "./Markets.tsx";
-import { Marquee } from "./Marquee.tsx";
-import type { Hall as Scene } from "./hallScene.ts";
+import type { HallView } from "../data/hall.ts";
+import type { Frame, Hall as Scene } from "./hallScene.ts";
 
 /**
- * The trade floor, the top of the Exchange (#823): the whole screen under the bar is a futuristic exchange floor in 3D
- * (hallScene.ts, lazy loaded with three.js). The busiest Polymarket markets each stand on the floor as a trading post
- * with their odds on its screens, the marquee over the back wall runs the live tape, the book's kiosk at the front says
- * how many positions are open (a count, never a figure), and the posts still being assembled at the edges are the
- * room's real "still to come". Over the scene: the floor's word and the day's figures at the top left, a tag riding each
- * post, and on the right the busiest markets as a list, each opening to its chart, volumes, link and pin. Picking a
- * post opens its row. Until the 3D is up, and without WebGL, the tags sit in a row with the marquee over them, so the
- * floor is whole and usable at once. Public odds only, but for the book's ring (#988): signed in, Nikita's open
- * positions stand on it as pillars, each tagged with its market, side and share of the book (never a figure), every
- * tag marked private for Hide; signed out the ring stands empty.
+ * The Exchange's stage (#823): the hall in 3D (hallScene.ts, lazy loaded with three.js) filling the screen under the
+ * bar, and over it what the page lays there (the floor's words, or the open view) as children. Every column carries its
+ * figure and its name as a tag you can press; the scene is told which part of the stage is free, so the columns always
+ * stand clear of the words. Until the 3D is up, and without WebGL, the same tags stand as a plain row of filled bars,
+ * so the floor is whole and usable at once. A position's name, side and share are private, for Hide.
  */
 
 type GL = "idle" | "loading" | "on" | "off";
 const PHONE_Q = "(max-width: 760px)";
-const isPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE_Q).matches;
-const LIMIT = 10;
+export const isPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE_Q).matches;
+/** Room over the columns for their tags, and under them for the bar and their reflections. */
+const TAGS = 112;
+const PHONE_TAGS = 100;
+/** On a phone's open view only the figures ride the columns: the open market is named right under them. */
+const PHONE_FIGURES = 46;
 
-export function Hall({ soon, onBook }: { soon: readonly HallSoon[]; onBook: () => void }) {
-  const status = usePolymarket((s) => s.status);
-  const board = usePolymarket((s) => s.board);
-  const busy = usePolymarket((s) => s.busy);
-  const posStatus = usePositions((s) => s.status);
-  const open = usePositions((s) => s.data?.totals.open ?? null);
-  const positions = usePositions((s) => s.data?.positions ?? null);
-  const hide = useHide((s) => s.on);
-  const { pinned, toggle } = usePinToggle();
-  const [now, setNow] = useState(() => Date.now());
-  const [openRow, setOpenRow] = useState<string | null>(null);
+export interface HallProps {
+  view: HallView;
+  /** The column open in the page, kept lit. */
+  sel: string | null;
+  /** Which of the page's views is on, so the free part of the stage is measured again when it changes. */
+  at: string;
+  label: string;
+  onPick: (id: string) => void;
+  children: ReactNode;
+}
+
+export function Hall({ view, sel, at, label, onPick, children }: HallProps) {
+  const stage = useRef<HTMLElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<Scene | null>(null);
+  const els = useRef(new Map<string, HTMLElement>());
+  const spots = useRef(new Map<string, [number, number, number, number]>());
+  const live = useRef(view);
+  live.current = view;
   const [hot, setHot] = useState<string | null>(null);
   const [gl, setGl] = useState<GL>("idle");
   useSceneReady(gl === "on" || gl === "off");
 
+  // ---- the free part of the stage: beside the words or the sheet; on a phone, between the words and the list ----
+  const frame = useRef<Frame>({ left: 40, right: 40, top: TAGS, bottom: 120 });
   useEffect(() => {
-    startPolymarket();
-    const t = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(t);
-  }, []);
-
-  const view = useMemo(() => hallView({ status, board, posStatus, open, soon, positions: posStatus === "live" ? positions : null, hide }), [status, board, posStatus, open, soon, positions, hide]);
-  const holds = view.book.holds ?? [];
-  const top = useMemo(() => (board?.top ?? []).slice(0, LIMIT), [board]);
-  const dayMoney = top.reduce((x, m) => x + m.volume24h, 0);
-  const lead = useMemo(() => byMove(board?.world ?? [])[0] ?? null, [board]);
-  const word = floorWord(board);
-  const big = biggestMove(board);
-  const say = lead ? asideLine(lead) : board ? "Polymarket's busiest markets, read every minute. Nothing here trades." : "The Bookie is reading the odds. No feed, no figures: he won't make one up.";
-  const book = posStatus === "live" && open !== null ? open : null;
-
-  // ---- the scene ----
-  const host = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const panel = useRef<HTMLElement>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const scene = useRef<Scene | null>(null);
-  const live = useRef(view);
-  live.current = view;
-  const pick = useRef<(id: string) => void>(() => {});
-  pick.current = (id: string) => {
-    if (id === "book" || id.startsWith("hold-")) return onBook();
-    setOpenRow(id);
-    window.requestAnimationFrame(() => list.current?.querySelector(`[data-xc-line="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" }));
-  };
-
-  // ---- the tags: each rides its anchor; one that would cover a tag already placed is lifted above it ----
-  const tags = useRef(new Map<string, HTMLElement>());
-  const at = useRef(new Map<string, [number, number, boolean]>());
-  const settle = useRef(0);
-  const spread = () => {
-    settle.current = 0;
-    const boxes: { l: number; r: number; t: number; b: number }[] = [];
-    // The busiest first, then the book, then the posts still being built.
-    const order = [...tags.current.keys()].sort((a, b) => rank(a) - rank(b));
-    for (const id of order) {
-      const el = tags.current.get(id)!;
-      const p = at.current.get(id);
-      if (!p || !p[2]) {
-        el.classList.add("is-away");
-        continue;
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => {
+      const box = host.current!.getBoundingClientRect();
+      const words = el.querySelector(".xc-hud");
+      const sheet = el.querySelector(".xc-sheet");
+      if (isPhone()) {
+        const head = el.querySelector(".xc-hud-head");
+        const foot = el.querySelector(".xc-hud-foot");
+        // The words scroll with the page and the hall stands still, so they are measured from the page's own top.
+        const top = el.getBoundingClientRect().top;
+        const from = head ? head.getBoundingClientRect().bottom - top : 0;
+        const to = foot ? foot.getBoundingClientRect().top - top : 224;
+        frame.current = { left: 8, right: 8, top: head ? from + PHONE_TAGS : PHONE_FIGURES, bottom: Math.max(0, box.height - to + 26) };
+        return;
       }
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
-      const x = p[0];
-      let y = p[1];
-      let ok = false;
-      for (let k = 0; k < 6; k++) {
-        const box = { l: x - w / 2 - 4, r: x + w / 2 + 4, t: y - h - 4, b: y + 4 };
-        const hit = boxes.find((o) => o.l < box.r && box.l < o.r && o.t < box.b && box.t < o.b);
-        if (!hit) {
-          boxes.push(box);
-          ok = true;
-          break;
-        }
-        y = hit.t - 4;
-      }
-      el.classList.toggle("is-away", !ok || y - h < 0);
-      el.style.setProperty("--gx", `${Math.round(x)}px`);
-      el.style.setProperty("--gy", `${Math.round(y)}px`);
-    }
+      frame.current = {
+        left: words ? words.getBoundingClientRect().right - box.left + 48 : 24,
+        right: sheet ? box.right - sheet.getBoundingClientRect().left + 24 : 32,
+        top: TAGS + 44,
+        bottom: 158,
+      };
+    };
+    // The sheet slides in; its place is what it settles to.
+    const settled = window.setTimeout(measure, 700);
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    for (const x of el.querySelectorAll(".xc-hud, .xc-hud-head, .xc-hud-foot")) ro?.observe(x);
+    return () => {
+      window.clearTimeout(settled);
+      ro?.disconnect();
+    };
+  }, [at]);
+
+  // ---- the tags ride their columns ----
+  const place = (id: string) => {
+    const el = els.current.get(id);
+    const p = spots.current.get(id);
+    if (!el || !p) return;
+    el.style.setProperty("--gx", `${p[0].toFixed(1)}px`);
+    el.style.setProperty("--gy", `${p[1].toFixed(1)}px`);
+    el.style.setProperty("--gh", `${Math.max(0, p[2] - p[1]).toFixed(0)}px`);
+    el.style.setProperty("--gw", `${Math.max(64, p[3] - 10).toFixed(0)}px`);
   };
-  const respread = useRef(() => {});
-  respread.current = () => {
-    if (!settle.current) settle.current = requestAnimationFrame(spread);
-  };
-  const tagRef = (id: string) => (el: HTMLElement | null) => {
-    if (!el) tags.current.delete(id);
+  const ref = (id: string) => (el: HTMLElement | null) => {
+    if (!el) els.current.delete(id);
     else {
-      tags.current.set(id, el);
-      if (at.current.size) respread.current();
+      els.current.set(id, el);
+      place(id);
     }
   };
 
@@ -142,16 +117,11 @@ export function Hall({ soon, onBook }: { soon: readonly HallSoon[]; onBook: () =
             phone: isPhone(),
             reduce: reducedMotion(),
             view: live.current,
-            inset: () => {
-              const p = panel.current;
-              return p && getComputedStyle(p).position === "absolute" ? p.offsetWidth + 24 : 0;
+            frame: () => frame.current,
+            onPlace: (id, x, y, foot, room) => {
+              spots.current.set(id, [x, y, foot, room]);
+              place(id);
             },
-            onPlace: (id, x, y, on) => {
-              at.current.set(id, [x, y, on]);
-              respread.current();
-            },
-            onPick: (id) => pick.current(id),
-            onHover: (id) => setHot(id === "book" ? null : id),
           });
         })
         .then((s) => {
@@ -166,7 +136,6 @@ export function Hall({ soon, onBook }: { soon: readonly HallSoon[]; onBook: () =
     const idle = viaIdle ? w.requestIdleCallback!(start, { timeout: 600 }) : window.setTimeout(start, 120);
     return () => {
       dead = true;
-      cancelAnimationFrame(settle.current);
       if (viaIdle) w.cancelIdleCallback?.(idle);
       else window.clearTimeout(idle);
       scene.current?.dispose();
@@ -174,129 +143,44 @@ export function Hall({ soon, onBook }: { soon: readonly HallSoon[]; onBook: () =
     };
   }, []);
 
-  const sig = JSON.stringify(view);
+  const sig = useMemo(() => JSON.stringify(view), [view]);
   useEffect(() => {
     scene.current?.set(live.current);
   }, [sig, gl]);
   useEffect(() => {
-    scene.current?.focus(hot ?? openRow);
-  }, [hot, openRow, gl]);
-
-  const [bookBig, bookSmall] = bookWord(view.book);
-  const flat = gl === "off";
+    scene.current?.focus(hot ?? sel);
+  }, [hot, sel, gl]);
 
   return (
-    <section className={`xc-hall${flat ? " is-flat" : ""}`} data-gl={gl} aria-label="The trade floor: Polymarket's busiest markets on their posts, the live tape on the marquee">
-      <div className="xc-hall-stage">
+    <section ref={stage} className="xc-hall" data-gl={gl} data-view={at} aria-label={label}>
       <div ref={host} className="xc-hall-host">
         <canvas ref={canvas} className="xc-hall-gl" aria-hidden="true" />
       </div>
-      <div className="xc-hall-veil" aria-hidden="true" />
-      {flat && <Marquee board={board} status={status} />}
-
-      <header className="xc-hud">
-        <p className="xc-eyb">
-          <span>The Exchange</span>
-          <i aria-hidden="true" />
-          Polymarket · read-only
-        </p>
-        <h1 className="xc-h1 desk__title">
-          The floor is <em>{word}</em>.
-        </h1>
-        <p className="xc-say">{say}</p>
-      </header>
-      <div className="xc-foot-hud">
-          <dl className="xc-ledger">
-            <div>
-              <dt>Markets</dt>
-              <dd>{top.length || "–"}</dd>
-            </div>
-            <div className="is-hot">
-              <dt>Traded today</dt>
-              <dd>{dayMoney ? money(dayMoney) : "–"}</dd>
-            </div>
-            <div>
-              <dt>Biggest move</dt>
-              <dd>
-                {big ?? "–"}
-                {big !== null && <small> pts</small>}
-              </dd>
-            </div>
-            <div>
-              <dt>Your book</dt>
-              <dd>{book !== null ? <>{book}<small> open</small></> : <small className="xc-dd-word">{posStatus === "signed-out" ? "behind your passkey" : posStatus === "waiting" ? "waiting for the key" : "not read here"}</small>}</dd>
-            </div>
-          </dl>
-      </div>
-
       <ul className="xc-tags" aria-label="On the floor">
-        {view.posts.map((p) => (
-          <li key={p.id}>
-            <button type="button" ref={tagRef(p.id)} className={`xc-tag is-${p.tone}${hot === p.id || openRow === p.id ? " is-hot" : ""}`} title={p.question} onClick={() => pick.current(p.id)} onMouseEnter={() => setHot(p.id)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(p.id)} onBlur={() => setHot(null)}>
-              <b>{p.name}</b>
-              <span>
-                <em className="fl-num">{p.odds}</em>
-                {p.move && <i>{p.move}</i>}
-              </span>
-            </button>
-          </li>
-        ))}
-        {holds.map((h, i) => (
-          <li key={h.id}>
-            <button type="button" ref={tagRef(h.id)} className={`xc-tag is-hold is-${h.tone}${i > 2 ? " is-minor" : ""}${hot === h.id ? " is-hot" : ""}`} onClick={onBook} onMouseEnter={() => setHot(h.id)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(h.id)} onBlur={() => setHot(null)} aria-label={hide ? "One of your positions (hidden)" : `Your position: ${h.name}, ${h.side}, ${shareWord(h.share)} of your book`}>
-              <Private as="b" label="position hidden">{h.name}</Private>
-              <span>
-                <Private>
-                  <em className="fl-num">{shareWord(h.share)}</em> of book · <i>{h.side}</i>
-                </Private>
-              </span>
-            </button>
-          </li>
-        ))}
-        {holds.length === 0 && (
-          <li>
-            <button type="button" ref={tagRef("book")} className="xc-tag is-book" onClick={onBook}>
-              <b>Your book</b>
-              <span>{view.book.state === "live" && view.book.open !== null ? `${bookBig} ${bookSmall}` : bookSmall}</span>
-            </button>
-          </li>
-        )}
-        {view.soon.map((s, i) => (
-          <li key={s.id} aria-hidden="true">
-            <span ref={tagRef(`soon-${i}`)} className="xc-tag is-soon">
-              <b>{s.name}</b>
-              <span>Being built · {s.on.replace(/^Waiting on /i, "waits on ")}</span>
-            </span>
-          </li>
-        ))}
+        {view.cols.map((c) => {
+          const on = { ref: ref(c.id), className: "xc-tag", "data-tone": c.tone, "data-on": hot === c.id || sel === c.id || undefined, style: { "--fill": c.fill } as React.CSSProperties, onClick: () => onPick(c.id), onMouseEnter: () => setHot(c.id), onMouseLeave: () => setHot(null), onFocus: () => setHot(c.id), onBlur: () => setHot(null) };
+          return (
+            <li key={c.id}>
+              {c.side !== undefined ? (
+                <button type="button" {...on}>
+                  <Private as="b">{c.odds}</Private>
+                  <Private label="position hidden">{c.name}</Private>
+                </button>
+              ) : (
+                <button type="button" {...on} title={c.question}>
+                  <b>
+                    {c.odds}
+                    {c.move && <i>{c.move}</i>}
+                  </b>
+                  <span>{c.name}</span>
+                  {c.note && <small>{c.note}</small>}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      </div>
-
-      <aside ref={panel} className="xc-panel" aria-label="Where the money is: the busiest markets by 24-hour volume, no sports">
-        <header className="xc-panel-h">
-          <p className="xc-k">
-            <span>Where the money is</span> · today · no sports
-          </p>
-          <p className="xc-state" data-state={board?.stale ? "stale" : status}>
-            <i aria-hidden="true" />
-            {status === "ready" && board ? (board.stale ? `Polymarket isn't answering. Last good read ${ago(board.at, now)}.` : `Read ${ago(board.at, now)} · every minute`) : status === "failed" ? "Polymarket isn't answering. Trying again every minute." : status === "off" ? "Not connected here" : "Reading the odds…"}
-          </p>
-        </header>
-        {top.length > 0 ? (
-          <ol ref={list} className="xc-mks">
-            {top.map((m) => (
-              <MarketRow key={m.id} m={m} open={openRow === m.id} hot={hot === m.id} onToggle={() => setOpenRow(openRow === m.id ? null : m.id)} pinned={pinned.has(m.id)} onPin={toggle} busy={busy !== null} onHot={setHot} />
-            ))}
-          </ol>
-        ) : (
-          <p className="xc-empty">{status === "idle" ? "Reading Polymarket…" : status === "ready" ? "No open markets came back." : "No odds to show yet. Waiting on Polymarket."}</p>
-        )}
-      </aside>
+      {children}
     </section>
   );
 }
-
-const rank = (id: string) => (id.startsWith("hold-") ? 0 : id.startsWith("soon-") ? 3 : id === "book" ? 2 : 1);
-
-/** The page's accent while on the floor: gold (#823). */
-export const HALL_ACCENT = { "--fl-accent": "201,168,92" } as CSSProperties;

@@ -1,83 +1,50 @@
 import { shortName } from "./asides.ts";
 import { tapeItems, type TapeItem } from "./floor.ts";
-import { moveTone, pct, type PmBoard, type PmStatus } from "./polymarket.ts";
+import { moveTone, pct, type PmBoard, type PmMarket, type PmStatus } from "./polymarket.ts";
 import type { PmPosition, PosStatus } from "./positions.ts";
 
 /**
- * The trade floor (#823): what the Exchange's 3D hall is built from, worked out from the real reads with no DOM and no
- * three.js, so it is unit tested (hall.test.ts). The busiest markets each take a trading post on the floor, their odds
- * on the post's screens; the marquee over the back wall runs the tape; the book's kiosk shows how many positions are
- * open and nothing else (a count, never a figure); and the posts still being assembled at the floor's edges are the
- * room's real "still to come", each saying what it waits on. Public odds only; nothing here is made up.
- *
- * Nikita's open positions stand in the ring at the floor's centre (#988), one lit pillar each, as tall as its share of
- * the book. Only a signed-in Desk ever has them (the positions store reads them behind the passkey); the pillars carry
- * the market, the side and the share, never a dollar figure, and signed out the ring stands empty in wire.
+ * The Exchange's hall (#823, glass columns since #1370): what the 3D floor is built from, worked out from the real reads
+ * with no DOM and no three.js, so it is unit tested (hall.test.ts). Every market in the open view is a glass column on
+ * the floor, filled to its chance, with a ring where it stood yesterday; the marquee behind them runs the markets that
+ * aren't on the floor, so nothing is said twice. In the book's view the columns are Nikita's open positions, each filled
+ * to its share of the book. Only a signed-in Desk ever has those (the positions store reads them behind the passkey);
+ * they carry the market, the side and the share, never a dollar figure.
  */
 
-/** How many trading posts stand on the floor: the busiest markets, in order. */
-export const POSTS = 5;
+/** How many columns the floor holds, and how many a phone's width does. */
+export const COLUMNS = 7;
+export const PHONE_COLUMNS = 4;
 
-export interface HallPost {
-  id: string;
-  /** The market's short name, for the post's screens and its tag. */
-  name: string;
-  /** The full question, for the tag's title. */
-  question: string;
-  odds: string;
-  prob: number;
-  /** "▲7", "▼3", "" when it held or Polymarket didn't say. */
-  move: string;
-  tone: "up" | "down" | "flat";
-  /** Its share of the floor's day's money, 0..1 (the busiest is 1). */
-  share: number;
-}
+export type Tone = "up" | "down" | "flat";
 
-export interface HallSoon {
-  id: string;
-  /** What it will be ("The research desk"). */
-  name: string;
-  /** What it waits on ("Waiting on a price source"). */
-  on: string;
-}
-
-/** How many positions stand in the ring at the floor's centre; the rest are counted on the kiosk. */
-export const HOLDINGS = 5;
-
-/** One open position as a pillar in the ring (#988): what it is on and how much of the book it is, never a dollar figure. */
-export interface HallHolding {
+export interface HallCol {
   id: string;
   /** The market's short name. */
   name: string;
-  /** "Yes", "Short Brewers". */
-  side: string;
-  /** Its share of the open book by current value, 0..1. */
+  /** Its deadline ("by Dec 31"), where another market in the view has the same name; else "". */
+  note: string;
+  /** The full question, for the tag's title. */
+  question: string;
+  /** The figure over the column: the chance ("42%"), or a position's share of the book. */
+  odds: string;
+  /** How full the column stands, 0..1. */
+  fill: number;
+  /** Where it stood a day ago, 0..1; null when Polymarket didn't say, and for a position. */
+  was: number | null;
+  /** "▲7", "▼3", "" when it held or Polymarket didn't say. */
+  move: string;
+  tone: Tone;
+  /** Its day's money against the busiest beside it, 0..1: how wide the column is. */
   share: number;
-  /** Against the biggest holding, 0..1 (the biggest is 1): how tall its pillar stands. */
-  rel: number;
-  /** Which way it has gone since it was bought; flat while Hide is on. */
-  tone: "up" | "down" | "flat";
-}
-
-export interface HallBook {
-  /** live: signed in with the key set; locked: behind the passkey; waiting: the key isn't set; off: not read here. */
-  state: "live" | "locked" | "waiting" | "off";
-  /** How many positions are open, only when live. Never a dollar figure. */
-  open: number | null;
-  /** The biggest open positions, for the ring's pillars; empty unless live. */
-  holds?: HallHolding[];
-  /** Open positions past the ring's pillars. */
-  more?: number;
-  /** The Desk's Hide is on: the pillars keep their size, their screens and tags are veiled. */
-  hide?: boolean;
+  /** The side held ("Yes", "Short Brewers"), for a position only: private, veiled by Hide. */
+  side?: string;
 }
 
 export interface HallView {
   status: "reading" | "live" | "stale" | "failed" | "off";
-  posts: HallPost[];
+  cols: HallCol[];
   tape: TapeItem[];
-  book: HallBook;
-  soon: HallSoon[];
 }
 
 /** The hall's state word from Polymarket's read. */
@@ -88,77 +55,94 @@ export function hallStatus(status: PmStatus, board: Pick<PmBoard, "stale"> | nul
   return "reading";
 }
 
-/** The book's kiosk: a state, and a count only when it is live. */
-export function hallBook(status: PosStatus, open: number | null): HallBook {
-  if (status === "live") return { state: "live", open };
-  if (status === "signed-out") return { state: "locked", open: null };
-  if (status === "waiting") return { state: "waiting", open: null };
-  return { state: "off", open: null };
+/** The markets that stand on the floor: the first few, and the chosen one in the last place when it isn't among them. */
+export function standing(markets: readonly PmMarket[], sel: string | null, n = COLUMNS): PmMarket[] {
+  const list = markets.slice(0, n);
+  const m = sel === null || list.some((x) => x.id === sel) ? null : markets.find((x) => x.id === sel);
+  return m ? [...list.slice(0, n - 1), m] : list;
+}
+
+const unit = (x: number) => Math.min(1, Math.max(0, x));
+
+/** A question's deadline, short: "by Dec 31", "through Dec 25"; "" when it names none. */
+export function deadline(q: string): string {
+  const m = /\s(by|before|through|in|on)\s+(?:the end of\s+)?([A-Z][a-z]+)(?:\s+(\d{1,2}))?(?:,?\s+\d{4})?\?*$/.exec(q.trim());
+  return m ? `${m[1]} ${m[2]!.slice(0, 3)}${m[3] ? ` ${m[3]}` : ""}` : "";
 }
 
 /**
- * The ring's pillars (#988): the open positions (not expired) by their share of the book's current value, biggest first,
- * at most `n`. Shares only, never the dollars they came from; the tone is the sign of the open profit or loss.
+ * What each market in a view is called: its short name without the "Will", and its deadline where two would read alike
+ * ("US x Iran effective ceasefire continues", through Dec 25 and through Dec 31).
  */
-export function hallHoldings(positions: readonly PmPosition[] | null | undefined, n = HOLDINGS): { holds: HallHolding[]; more: number } {
-  const open = (positions ?? []).filter((p) => !p.expired);
-  const size = (p: PmPosition) => (Number.isFinite(p.value) ? Math.abs(p.value) : 0);
-  const total = open.reduce((x, p) => x + size(p), 0);
-  const sorted = open.map((p, i) => ({ p, i })).sort((a, b) => size(b.p) - size(a.p) || a.i - b.i);
-  const top = sorted.slice(0, n);
-  const max = top.length ? size(top[0]!.p) : 0;
-  const holds = top.map(({ p, i }): HallHolding => {
-    const t = Math.abs(p.pnl) < 0.005 ? "flat" : p.pnl > 0 ? "up" : "down";
+export function labels(markets: readonly Pick<PmMarket, "id" | "question">[]): Map<string, { name: string; note: string }> {
+  const names = markets.map((m) => {
+    const n = shortName(m.question).replace(/^Will\s+(the\s+)?/, "");
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  });
+  return new Map(markets.map((m, i) => [m.id, { name: names[i]!, note: names.some((n, k) => k !== i && n === names[i]) ? deadline(m.question) : "" }]));
+}
+
+/** Markets as columns, in the order given, each as wide as its share of the day's money among them. */
+export function marketCols(markets: readonly PmMarket[], n = COLUMNS): HallCol[] {
+  const list = markets.slice(0, n);
+  const called = labels(list);
+  const max = list.reduce((x, m) => Math.max(x, m.volume24h), 0);
+  return list.map((m) => {
+    const pts = Math.abs(Math.round((m.change24h ?? 0) * 100));
+    const t = pts === 0 ? "flat" : moveTone(m.change24h);
     return {
-      id: `hold-${i}`,
-      name: shortName(p.market),
-      side: `${p.short ? "Short " : ""}${p.outcome}`,
-      share: total > 0 ? size(p) / total : 1 / Math.max(1, open.length),
-      rel: max > 0 ? size(p) / max : 1,
+      id: m.id,
+      ...called.get(m.id)!,
+      question: m.question,
+      odds: pct(m.prob),
+      fill: unit(m.prob),
+      was: m.change24h === null ? null : unit(m.prob - m.change24h),
+      move: t === "flat" ? "" : `${t === "up" ? "▲" : "▼"}${pts}`,
       tone: t,
+      share: max > 0 ? unit(m.volume24h / max) : 0,
     };
   });
-  return { holds, more: Math.max(0, open.length - holds.length) };
 }
 
 /** "38%" of the book; "<1%" for a sliver. */
 export const shareWord = (s: number): string => (s > 0 && s < 0.005 ? "<1%" : `${Math.round(s * 100)}%`);
 
-/** The book with its pillars: only when live, and veiled (tone flat) while Hide is on. */
-export function withHoldings(b: HallBook, positions: readonly PmPosition[] | null | undefined, hide: boolean): HallBook {
-  if (b.state !== "live") return { ...b, holds: [], more: 0, hide };
-  const { holds, more } = hallHoldings(positions);
-  return { ...b, holds: hide ? holds.map((h) => ({ ...h, tone: "flat" as const })) : holds, more, hide };
+/**
+ * The open positions (not expired) as columns, filled to their share of the book's current value, biggest first. Shares
+ * only, never the dollars they came from; the tone is the sign of the open profit or loss, flat while Hide is on. None
+ * at all unless the book is live.
+ */
+export function bookCols(status: PosStatus, positions: readonly PmPosition[] | null | undefined, hide: boolean, n = COLUMNS): HallCol[] {
+  if (status !== "live") return [];
+  const open = (positions ?? []).map((p, i) => ({ p, i })).filter(({ p }) => !p.expired);
+  const size = (p: PmPosition) => (Number.isFinite(p.value) ? Math.abs(p.value) : 0);
+  const total = open.reduce((x, { p }) => x + size(p), 0);
+  return open
+    .sort((a, b) => size(b.p) - size(a.p) || a.i - b.i)
+    .slice(0, n)
+    .map(({ p, i }) => {
+      const share = total > 0 ? size(p) / total : 1 / open.length;
+      return {
+        id: `hold-${i}`,
+        name: shortName(p.market),
+        note: "",
+        question: p.market,
+        odds: shareWord(share),
+        fill: unit(share),
+        was: null,
+        move: "",
+        tone: hide || Math.abs(p.pnl) < 0.005 ? "flat" : p.pnl > 0 ? "up" : "down",
+        share: 0.4,
+        side: `${p.short ? "Short " : ""}${p.outcome}`,
+      };
+    });
 }
 
-/** The busiest open markets, one per post, each with its share of the day's money among them. */
-export function hallPosts(board: Pick<PmBoard, "top"> | null, n = POSTS): HallPost[] {
-  const top = (board?.top ?? []).filter((m) => !m.closed).slice(0, n);
-  const max = top.reduce((x, m) => Math.max(x, m.volume24h), 0);
-  return top.map((m) => {
-    const t = moveTone(m.change24h);
-    const pts = Math.abs(Math.round((m.change24h ?? 0) * 100));
-    return {
-      id: m.id,
-      name: shortName(m.question),
-      question: m.question,
-      odds: pct(m.prob),
-      prob: m.prob,
-      move: t === "flat" || pts === 0 ? "" : `${t === "up" ? "▲" : "▼"}${pts}`,
-      tone: pts === 0 ? "flat" : t,
-      share: max > 0 ? Math.min(1, m.volume24h / max) : 0,
-    };
-  });
-}
+/** The floor's own markets: the busiest still open. */
+export const floorMarkets = (board: Pick<PmBoard, "top"> | null): PmMarket[] => (board?.top ?? []).filter((m) => !m.closed);
 
-export function hallView(o: { status: PmStatus; board: PmBoard | null; posStatus: PosStatus; open: number | null; soon: readonly HallSoon[]; positions?: readonly PmPosition[] | null; hide?: boolean }): HallView {
-  return { status: hallStatus(o.status, o.board), posts: hallPosts(o.board), tape: tapeItems(o.board, 20), book: withHoldings(hallBook(o.posStatus, o.open), o.positions, o.hide ?? false), soon: [...o.soon] };
-}
-
-/** The book kiosk's screen: a count or a state, never a figure. */
-export function bookWord(b: HallBook): [string, string] {
-  if (b.state === "live") return b.open === null ? ["Your book", "reading"] : [`${b.open}`, b.open === 1 ? "position open" : "positions open"];
-  if (b.state === "locked") return ["Your book", "behind your passkey"];
-  if (b.state === "waiting") return ["Your book", "waiting for the key"];
-  return ["Your book", "not read here"];
+/** The hall for a view: its columns, and the marquee with whatever isn't standing on the floor. */
+export function hallView(status: PmStatus, board: PmBoard | null, cols: HallCol[]): HallView {
+  const on = new Set(cols.map((c) => c.id));
+  return { status: hallStatus(status, board), cols, tape: tapeItems(board, 40).filter((t) => !on.has(t.id)).slice(0, 14) };
 }

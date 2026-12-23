@@ -5,7 +5,8 @@ import { centreOf, roomAt, type HavenPlan, type Lit, type PlanItem, type PlanRoo
 import { makeNight, type Night, type SkyState } from "./night.ts";
 import { makeSurroundings, nearFor, STOREY, type Box2 } from "./surroundings.ts";
 import { THREAD_TO, threadPoint, type GaugeId, type Tone } from "./plinth.ts";
-import { KEEP_SHAPE, KIND_STYLE, LIGHT, RISE } from "./style.ts";
+import { KEEP_SHAPE, KIND_STYLE, LIGHT, RISE, WALL_WHITE } from "./style.ts";
+import { plaster } from "./plaster.ts";
 import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
 import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
@@ -653,8 +654,26 @@ export class House {
         const L = (hz ? Math.abs(s[2] - s[0]) : Math.abs(s[3] - s[1])) / U + t;
         return { x: this.wx((s[0] + s[2]) / 2), y: y0 + h / 2, z: this.wz((s[1] + s[3]) / 2), sx: hz ? L : t, sy: h, sz: hz ? t : L };
       });
+    // White on the room side of the outside walls (plaster.ts).
+    const paint = new THREE.MeshLambertMaterial({ color: WALL_WHITE });
+    const tall = this.plan.tall ?? [];
+    const faces = plaster(this.plan, this.walls, { wall: WH, top: WIN_TOP, sill: (w) => (tall.some((t) => t.every((v, i) => v === w[i])) ? WH * 0.04 : SILL) });
+    const white = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), paint, Math.max(1, faces.length));
+    const o = new THREE.Object3D();
+    faces.forEach(({ seg: s, into, y0, y1 }, i) => {
+      o.position.set(this.wx((s[0] + s[2]) / 2) + into[0] * 0.004, (y0 + y1) / 2, this.wz((s[1] + s[3]) / 2) + into[1] * 0.004);
+      o.rotation.y = Math.atan2(into[0], into[1]);
+      o.scale.set((Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1])) / U, y1 - y0, 1);
+      o.updateMatrix();
+      white.setMatrixAt(i, o.matrix);
+    });
+    white.count = faces.length;
+    white.receiveShadow = true;
+    white.name = "white walls";
+    this.disposers.push(() => (white.geometry.dispose(), paint.dispose()));
+    this.world.add(white);
     // Plain shading: the walls cover much of the picture, and a sheen on glass this faint never showed.
-    const glass = new THREE.MeshLambertMaterial({ color: 0xe6ecf5, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
+    const glass = new THREE.MeshLambertMaterial({ color: WALL_WHITE, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), glass, boxes(this.walls, WH, T, 0), 5));
     const cap = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0.7, depthWrite: false });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), cap, boxes(this.walls, 0.012, T + 0.006, WH), 6));
@@ -1689,7 +1708,7 @@ export class House {
     // The kitchen (#747) as it is seen walking out of the bedroom: from the bedroom's side, lower and closer, looking
     // across the island to the fridge and the cabinet run.
     const from = kitchenFrom(this.plan, r);
-    if (from) return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2), th: from, ph: 0.76, r: Math.max(3.1, r0 * 0.85), ly: 0.3 };
+    if (from) return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2), th: from, ph: 0.62, r: Math.max(3.1, r0 * 0.85), ly: 0.3 };
     return { tx: this.wx((x0 + x1) / 2), tz: this.wz((y0 + y1) / 2) + 0.1, th: HOME_TH + turn * 0.5, ph: 0.55, r: Math.max(3.8, r0 * 1.08), ly: 0.4 };
   }
 

@@ -10,6 +10,7 @@ import { isHouse } from "./plantCrest.ts";
 import { buildLost, swiss, lostKind, type Lost, type LostKind } from "./plantLost.ts";
 import { createAct, type Act } from "./plantActs.ts";
 import { wither, type Skin } from "./plantProps.ts";
+import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
 import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
@@ -106,7 +107,7 @@ export type TaleClock = () => { t: number; on: boolean };
 export interface Telling { key: string; clock: TaleClock; cues?: Readonly<Record<string, number>>; secs: number }
 export type PlantScene = ReturnType<typeof createPlants>;
 
-export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
+export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows: OfficeWall | null = null) {
   reseed();
   const canvas = document.createElement("canvas");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -154,7 +155,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
 
   /* ── the room: a plaster wall and a grey wood floor, seen by the cabinet's own light ── */
   const { plaster, boards } = finishes();
-  const rooms = buildRooms({ add, rod, black: M.black }, { plaster, boards });
+  const rooms = buildRooms({ add, rod, black: M.black }, { plaster, boards, windows });
   scene.add(rooms.cabinet, rooms.office);
 
   const wind = { value: 0 }, leafMat = leafMaker(wind);

@@ -93,7 +93,7 @@ test("packages: the count on the tile, the parcel with no 3D, the pass, Got it, 
   const row = await openRow(page);
   await expect(row.getByRole("button", { name: /Packages/ })).toContainText("2 waiting");
   await expect(row.getByRole("button", { name: /Lights/ })).toContainText("2 on");
-  await expect(row.getByRole("button", { name: /Cuts/ })).toContainText("2 ready");
+  await expect(row.getByRole("link", { name: /Cuts/ })).toContainText("2 ready");
   await shot(page, "row");
   await row.getByRole("button", { name: /Packages/ }).tap();
   const sheet = page.getByRole("dialog", { name: "Packages" });
@@ -153,29 +153,51 @@ test("lights: a tap switches one, a scene sets them, and the full page is a link
   await expect(sheet).toHaveCount(0);
 });
 
-test("a cut: a note on its moment, sent to the Director, and approving asks once", async ({ page }) => {
+test("Cuts opens the phone's Studio: the video, one comment box, and nothing else until asked", async ({ page }) => {
   const posts = await stub(page);
-  await (await openRow(page)).getByRole("button", { name: /Cuts/ }).tap();
-  const sheet = page.getByRole("dialog", { name: "Review a cut" });
-  await expect(sheet.getByRole("heading", { name: /A made-up chapter/ })).toBeVisible();
-  await sheet.getByLabel("Note", { exact: true }).fill("Hold on the lantern longer");
-  await sheet.getByRole("button", { name: "Note at 0:00" }).tap();
-  await expect(sheet.locator(".qr-notes li")).toContainText("Hold on the lantern longer");
+  const scenes: string[] = [];
+  page.on("request", (r) => /soundstage/i.test(r.url()) && scenes.push(r.url()));
+  await (await openRow(page)).getByRole("link", { name: /Cuts/ }).tap();
+  await expect(page).toHaveURL(`${BASE}/studio`);
+  const pr = page.locator(".pr");
+  await expect(pr.getByRole("button", { name: /A made-up chapter/ })).toBeVisible();
+  // One screen: the page doesn't scroll, and the comment box is in sight.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+  await expect(pr.getByLabel(/^Comment at/)).toBeInViewport({ ratio: 1 });
   await shot(page, "review");
-  await sheet.getByRole("button", { name: "Send 1 note" }).tap();
-  await expect(sheet.locator(".qr-said")).toHaveText("Sent. The Director takes it from here.");
-  await sheet.getByRole("button", { name: "Looks good" }).tap();
+  await pr.getByLabel(/^Comment at/).fill("Hold on the lantern longer");
+  await pr.getByRole("button", { name: "Add" }).tap();
+  await expect(pr.getByRole("button", { name: "1 comment", exact: true })).toBeVisible();
+  await shot(page, "review-comment");
+  await pr.getByRole("button", { name: "1 comment", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Comments" })).toContainText("Hold on the lantern longer");
+  await page.getByRole("dialog", { name: "Comments" }).getByRole("button", { name: "Close" }).tap();
+  await pr.getByRole("button", { name: "Send 1 comment to the Director" }).tap();
+  // Another cut, and every other tool, are a tap away.
+  await pr.getByRole("button", { name: /Choose another cut/ }).tap();
+  await shot(page, "review-cuts");
+  await page.getByRole("dialog", { name: "Choose a cut" }).getByRole("button", { name: /Another one/ }).tap();
+  await expect(pr.getByRole("button", { name: /Another one/ })).toBeVisible();
+  await pr.getByRole("button", { name: "More" }).tap();
+  await shot(page, "review-more");
+  await page.getByRole("button", { name: /All the edit tools/ }).tap();
+  await expect(page.getByRole("tablist", { name: "Stages" })).toBeVisible();
+  await page.getByRole("button", { name: /Back to the video/ }).tap();
+  // Approving asks once.
+  await pr.getByRole("button", { name: "Looks good" }).tap();
   expect(posts.some((p) => p.body.action === "approve")).toBe(false);
-  await sheet.getByRole("button", { name: "Yes, approve this cut" }).tap();
-  await expect(sheet).toContainText("No cut is waiting on you");
-  expect(posts.map((p) => p.body.action)).toEqual(["note", "send", "approve"]);
+  const small = await pr.locator("button, input, select").evaluateAll((els) => els.filter((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 43.5).map((e) => e.outerHTML.slice(0, 90)));
+  expect(small).toEqual([]);
+  await pr.getByRole("button", { name: "Yes, approve it" }).tap();
+  await expect.poll(() => posts.map((p) => p.body.action)).toEqual(["note", "send", "approve"]);
   expect(posts[0]!.body).toMatchObject({ episode: "ep91", stage: "render", version: 2, t: 0 });
   expect(await wide(page)).toBe(true);
+  expect(scenes).toEqual([]);
 });
 
 test("every tap target is at least 44px, and signed out it asks for the passkey and shows no counts", async ({ page }) => {
   await stub(page);
-  for (const [tile, name] of [["Packages", "Packages"], ["Lights", "Lights"], ["Cuts", "Review a cut"]] as const) {
+  for (const [tile, name] of [["Packages", "Packages"], ["Lights", "Lights"]] as const) {
     await (await openRow(page)).getByRole("button", { name: new RegExp(tile) }).tap();
     const sheet = page.getByRole("dialog", { name, exact: true });
     await expect(sheet.locator("button:not(.qk-x)").first()).toBeVisible();

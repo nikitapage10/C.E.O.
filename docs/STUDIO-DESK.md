@@ -54,3 +54,9 @@ Moved out of the Builder's rule set (docs/subminds/builder.md) by the weekly rul
   (`Glance.tsx`); its real page mounts on the first visit and is hidden, not painted, when he leaves. A new station needs a
   glance as well as a screen. The stage's frame shows the cut's cover until it plays (`api.setPoster`), and the reference
   player runs only while its monitor is the one he's at, so its sound never covers the program's.
+- **The phone's Studio is one screen (Nikita, 2026-12-23, #1376):** on a phone he reviews cuts and comments, quickly.
+  `/studio` opens on the cut (`PhoneReview.tsx`): video, scrub bar, one comment box, at most one big button. No 3D is
+  loaded there. Other cuts and comments are sheets; the full tools (`PhoneEdit.tsx`), schedule, Writer's desk and Mix
+  board sit behind the dots. New phone features go behind the dots, never on that screen. The phone menu's Cuts tile
+  goes to this page; `tests/e2e/phone-quick.spec.ts` covers it. A sheet is drawn on `.desk` itself, or the phone's bars
+  cover its bottom.

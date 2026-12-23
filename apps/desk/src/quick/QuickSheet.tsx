@@ -23,9 +23,8 @@ interface View {
 const VIEWS: Record<QuickId, View> = {
   packages: { title: "Packages", full: { label: "Package room", path: "/haven/packages" }, room: "haven", tall: true, load: () => import("../../../../rooms/haven/web/PackagesTab.tsx").then((m) => ({ default: m.PackagesTab as ComponentType })) },
   lights: { title: "Lights", full: { label: "The Haven", path: "/haven" }, room: "haven", load: () => import("../../../../rooms/haven/web/quick/LightsQuick.tsx").then((m) => ({ default: m.LightsQuick })) },
-  review: { title: "Review a cut", full: { label: "The Studio", path: "/studio" }, room: "studio", tall: true, load: () => import("../../../../rooms/studio/web/QuickReview.tsx").then((m) => ({ default: m.QuickReview })) },
 };
-const PARTS: Record<QuickId, ComponentType> = { packages: lazy(VIEWS.packages.load), lights: lazy(VIEWS.lights.load), review: lazy(VIEWS.review.load) };
+const PARTS: Record<QuickId, ComponentType> = { packages: lazy(VIEWS.packages.load), lights: lazy(VIEWS.lights.load) };
 
 /** Fetches a view's code ahead of the tap. */
 export const warmQuick = (id: QuickId) => void VIEWS[id].load().catch(() => undefined);

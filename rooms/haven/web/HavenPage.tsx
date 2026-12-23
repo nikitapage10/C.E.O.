@@ -9,7 +9,7 @@ import { doordashMoved, KITCHEN_DOORDASH, kitchenModeOf } from "./orderIn.ts";
 import { GymTab } from "./GymTab.tsx";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, type Look } from "./LightsPanel.tsx";
-import { afterScene, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type LightsLoad } from "./lights.ts";
+import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type LightsLoad } from "./lights.ts";
 import { lightKey, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { isRun, kindOf } from "./fixtures.ts";
 import { ClimatePop } from "./ClimatePop.tsx";
@@ -277,10 +277,13 @@ export function Haven() {
     // reads that still say on don't turn them back on; one that agrees, or the hold's end, hands back to the reads.
     setLights((cur) => {
       if (cur.state !== "ready") return cur;
+      // A house scene (#1351) says what it set each light to; its button turns to its end with the next read.
+      if (r.set) return { state: "ready", view: afterSet(cur.view, r.set, holds.current, Date.now()) };
       const name = cur.view.scenes.find((x) => x.id === id)?.name ?? "";
       holdScene(cur.view, name, holds.current, Date.now());
       return { state: "ready", view: afterScene(cur.view, name) };
     });
+    if (r.set) void refresh();
     for (const ms of [2_500, 8_000, 20_000, HOLD_MS + 2_000]) window.setTimeout(() => void refresh(), ms);
   }, [refresh]);
   // A Govee light's colour, white, brightness or mood (#974): Skippy's line back when it didn't take.

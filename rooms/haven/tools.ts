@@ -249,7 +249,7 @@ export const TOOLS: readonly RoomTool[] = [
     name: "lights_scene",
     room: "haven",
     title: "Run a lights scene",
-    description: "Run one of the SwitchBot app's manual scenes by its name from lights_list (e.g. 'Turn off lights').",
+    description: "Run a house scene, or one of the SwitchBot app's manual scenes, by its name. The house scene is 'Movie night' (the kitchen light and the island's glow on, the TV on if it has a remote, every other light off) and 'Movie over' puts the lights back as they were. The SwitchBot ones are in lights_list (e.g. 'Turn off lights'). Say what the answer says happened.",
     input: {
       type: "object",
       properties: { name: { type: "string", maxLength: 60, description: "The scene's name, as lights_list gives it." } },

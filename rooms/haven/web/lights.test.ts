@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FAKE_PLAN } from "../../../api/_haven/plan.fixture.ts";
 import { readPlan } from "../../../api/_haven/planShape.ts";
 import { gymBeyond } from "./gymFill.ts";
-import { afterScene, deskRoom, downNote, fixtureOf, held, HIDDEN_LIGHTS, HOLD_MS, holdScene, isOffScene, loadLights, type Holds, placeLights, roomLightOf, shownLights, type Light, type LightsView } from "./lights.ts";
+import { afterScene, afterSet, deskRoom, downNote, fixtureOf, held, HIDDEN_LIGHTS, HOLD_MS, holdScene, isOffScene, loadLights, type Holds, placeLights, roomLightOf, shownLights, type Light, type LightsView } from "./lights.ts";
 import { boxOf, colourOf, drawList, roomReach } from "./realLights.ts";
 import { dayLevel, sunAt } from "./daylight.ts";
 
@@ -189,5 +189,16 @@ describe("the panel's note when a vendor isn't answering (#1077)", () => {
     expect(downNote({ vendors: { switchbot: "live", govee: "down" }, until: { govee: 1 } }, at)).toBe("Govee's daily limit is used up: its lamps show as unreachable until 5:00 PM, then come back by themselves.");
     expect(downNote({ vendors: { switchbot: "live", govee: "down" } }, at)).toBe("Govee didn't answer just now: its lamps show as unreachable until it does.");
     expect(downNote({ vendors: { switchbot: "down", govee: "live" } }, at)).toBe("SwitchBot didn't answer just now.");
+  });
+});
+
+describe("a house scene as shown (#1351)", () => {
+  it("shows what it set at once, and holds it against reads that lag", () => {
+    const l = (name: string, on: boolean): Light => ({ id: name, vendor: "switchbot", name, type: "Bot", on, online: true });
+    const v = { vendors: { switchbot: "live" as const, govee: "live" as const }, lights: [l("Kitchen", false), l("Hall", true), l("Porch", true)], scenes: [], remotes: [] };
+    const holds: Holds = new Map();
+    const got = afterSet(v, { Kitchen: true, Hall: false }, holds, 0);
+    expect(got.lights.map((x) => x.on)).toEqual([true, false, true]);
+    expect(held(v, holds, 1000).lights.map((x) => x.on)).toEqual([true, false, true]);
   });
 });

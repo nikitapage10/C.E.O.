@@ -10,6 +10,7 @@
  *   set(id, on)        one light, group or remote on or off
  *   look(id, change)   a Govee light's colour, white, brightness or mood (#974)
  *   scene(id)          runs one SwitchBot manual scene
+ *                      or one of the Haven's own scenes (#1351, ./houseScenes.ts): movie night, or its end
  *   byName(words)      a light, group, remote or scene by its name, for Skippy ("the kitchen light", "Turn off lights")
  *
  * The device list is kept ten minutes (Govee's half an hour), SwitchBot's states 18 seconds (#1020, STATE_MS) and a Govee
@@ -27,6 +28,7 @@ import { createHmac } from "node:crypto";
 import type { VendorState } from "../devices/home.js";
 import { VendorError } from "../devices/http.js";
 import type { Govee, GoveeLight, GoveeScene, GoveeState } from "./govee.js";
+import { beforeOf, endScene, HOUSE_SCENES, sceneSaid, startScene, type Before } from "./houseScenes.js";
 import { isShown } from "./hidden.js";
 import { SwitchBot, type SwitchBotThing } from "./switchbot.js";
 
@@ -84,6 +86,11 @@ export interface LightsView {
   vendors: Record<LightVendor, VendorState>;
   lights: Light[];
   scenes: Scene[];
+  /**
+   * The Haven's own scenes (#1351), each as what a tap does next: "Movie night", or "Movie over" while it is running.
+   * Absent from an older copy's answer: read as none.
+   */
+  house?: (Scene & { running: boolean })[];
   /** Absent from an older copy's answer: read as none. */
   groups?: Group[];
   remotes: Remote[];
@@ -94,9 +101,10 @@ export interface LightsView {
 /** One change to a Govee light's look (#974): exactly one of these. */
 export type LookChange = { rgb: number } | { kelvin: number } | { brightness: number } | { mood: string };
 
-export type LightsResult = { ok: true; say: string } | { ok: false; code: "unknown" | "vendor" | "not-set-up"; say: string };
+/** `set` (#1351): what a house scene set each light to, by its opaque id. */
+export type LightsResult = { ok: true; say: string; set?: Record<string, boolean> } | { ok: false; code: "unknown" | "vendor" | "not-set-up"; say: string };
 
-type Ref = { vendor: "switchbot"; thing: SwitchBotThing } | { vendor: "govee"; light: GoveeLight } | { vendor: "scene"; scene: string };
+type Ref = { vendor: "switchbot"; thing: SwitchBotThing } | { vendor: "govee"; light: GoveeLight } | { vendor: "scene"; scene: string } | { vendor: "house"; scene: string; end: boolean };
 
 const LIST_MS = 10 * 60_000;
 /**
@@ -163,6 +171,8 @@ export interface LightsDeps {
   now: () => number;
   log: (line: string) => void;
   keep?: LightsKeep | null;
+  /** What the lights were before a house scene (#1351), in the private store; in memory without one. */
+  before?: LightsKeep | null;
 }
 
 export interface ViewOpts {
@@ -216,6 +226,8 @@ export class Lights {
   private gvUntil = 0;
   private moods = new Map<string, { at: number; list: GoveeScene[] }>();
   private restored: Promise<void> | null = null;
+  /** The lights before a house scene (#1351), when there is no store to keep them in. */
+  private memBefore: unknown = null;
 
   constructor(private readonly deps: LightsDeps) {}
 
@@ -334,6 +346,7 @@ export class Lights {
     }
     const refs = new Map<string, Ref>();
     const scenes: Scene[] = [];
+    for (const s of HOUSE_SCENES) for (const end of [false, true]) refs.set(this.houseId(s.key, end), { vendor: "house", scene: s.key, end });
     if (sb && this.sbList) {
       for (const x of this.sbList.scenes) {
         const id = lightId(this.deps.idKey, "scene", x.id);
@@ -345,6 +358,50 @@ export class Lights {
     if (gv && this.gvList) for (const l of this.gvList.lights) refs.set(lightId(this.deps.idKey, "govee", l.id), { vendor: "govee", light: l });
     this.list = { sb: this.sbList, gv: this.gvList, refs, scenes, down };
     return this.list;
+  }
+
+  private houseId(key: string, end: boolean) {
+    return lightId(this.deps.idKey, "house", end ? `${key}:end` : key);
+  }
+
+  /** Where the lights before a house scene are kept (#1351): the store, else this instance's memory. */
+  private get beforeKeep(): LightsKeep {
+    return this.deps.before ?? { read: async () => this.memBefore, write: async (v) => void (this.memBefore = v) };
+  }
+
+  /** The running house scene and the lights before it, or null. */
+  private async before(): Promise<Before | null> {
+    return beforeOf(await this.beforeKeep.read(), this.deps.now());
+  }
+
+  private houseOf(running: string | null): NonNullable<LightsView["house"]> {
+    return HOUSE_SCENES.map((s) => ({ id: this.houseId(s.key, s.key === running), name: s.key === running ? s.end : s.name, running: s.key === running }));
+  }
+
+  /** Starts or ends a house scene (#1351, ./houseScenes.ts). */
+  private async house(key: string, end: boolean): Promise<LightsResult> {
+    const scene = HOUSE_SCENES.find((s) => s.key === key)!;
+    const lights = {
+      view: () => this.view({ fresh: true, live: true }),
+      set: (id: string, on: boolean) => this.set(id, on),
+      look: (id: string, change: LookChange) => this.look(id, change),
+      rawLook: (id: string) => {
+        const ref = this.list?.refs.get(id);
+        const s = ref?.vendor === "govee" ? this.gvState.get(ref.light.id) : undefined;
+        return { ...(s?.rgb != null && { rgb: s.rgb }), ...(s?.kelvin != null && { kelvin: s.kelvin }), ...(s?.brightness != null && s.brightness > 0 && { brightness: s.brightness }) };
+      },
+    };
+    let r: LightsResult;
+    try {
+      const before = await this.before();
+      r = end ? await endScene(lights, scene, before, this.beforeKeep) : await startScene(lights, scene, before, this.beforeKeep, this.deps.now());
+      if (this.state) this.state.view.house = this.houseOf((await this.before())?.scene ?? null);
+    } catch {
+      this.deps.log("lights: house scene failed (store)");
+      return { ok: false, code: "vendor", say: `I couldn't ${end ? "read" : "save"} how the lights were, so I stopped there. Try again in a moment.` };
+    }
+    this.deps.log(`lights: house scene ${end ? "ended" : "started"}${r.ok ? "" : " (refused)"}`);
+    return r;
   }
 
   /** A Govee light's moods, kept a day; none when Govee won't say. */
@@ -410,6 +467,8 @@ export class Lights {
         );
     }
     if (!l.down.has("govee")) for (const gl of lamps) reads.push(this.moodsOf(gl));
+    let running: string | null = null;
+    reads.push(this.before().then((b) => void (running = b?.scene ?? null), () => undefined));
     await Promise.all(reads);
     // Down or paused (#1077): every Govee lamp still listed, unreachable, so it keeps its spot on the house.
     const gvDown = this.configured("govee") && (l.down.has("govee") || this.paused(now));
@@ -431,7 +490,7 @@ export class Lights {
     }
     const state = (v: LightVendor): VendorState => (!this.configured(v) ? "waiting" : (v === "govee" ? gvDown : l.down.has(v)) ? "down" : "live");
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-    const view: LightsView = { vendors: { switchbot: state("switchbot"), govee: state("govee") }, lights: lights.sort(byName), scenes: [...l.scenes].sort(byName), groups: groups.sort(byName), remotes: remotes.sort(byName), ...(this.configured("govee") && this.paused(now) && { until: { govee: this.gvUntil } }) };
+    const view: LightsView = { vendors: { switchbot: state("switchbot"), govee: state("govee") }, lights: lights.sort(byName), scenes: [...l.scenes].sort(byName), house: this.houseOf(running), groups: groups.sort(byName), remotes: remotes.sort(byName), ...(this.configured("govee") && this.paused(now) && { until: { govee: this.gvUntil } }) };
     this.state = { at: now, view };
     return view;
   }
@@ -450,7 +509,7 @@ export class Lights {
   /** One light or remote on or off. */
   async set(id: string, on: boolean): Promise<LightsResult> {
     const ref = (await this.lists()).refs.get(id);
-    if (!ref || ref.vendor === "scene" || (ref.vendor === "switchbot" && !ref.thing.ir && !SwitchBot.switchable(ref.thing))) return { ok: false, code: "unknown", say: "I don't know that light." };
+    if (!ref || ref.vendor === "scene" || ref.vendor === "house" || (ref.vendor === "switchbot" && !ref.thing.ir && !SwitchBot.switchable(ref.thing))) return { ok: false, code: "unknown", say: "I don't know that light." };
     const name = ref.vendor === "switchbot" ? ref.thing.name : ref.light.name;
     if (ref.vendor === "govee" && this.paused()) return { ok: false, code: "vendor", say: this.pausedSay() };
     try {
@@ -519,9 +578,10 @@ export class Lights {
     return { ok: true, say };
   }
 
-  /** Runs one SwitchBot manual scene. */
+  /** Runs one SwitchBot manual scene, or one of the Haven's own (#1351). */
   async scene(id: string): Promise<LightsResult> {
     const ref = (await this.lists()).refs.get(id);
+    if (ref?.vendor === "house") return this.house(ref.scene, ref.end);
     if (!ref || ref.vendor !== "scene") return { ok: false, code: "unknown", say: "I don't know that scene." };
     try {
       await this.deps.switchbot!.runScene(ref.scene);
@@ -538,6 +598,9 @@ export class Lights {
 
   /** A light, remote or scene by its name as said: exact first, then the one whose name holds the words (or is held by them). */
   async byName(words: string): Promise<{ kind: "light" | "group" | "remote" | "scene"; id: string; name: string } | null> {
+    // The Haven's own scenes first (#1351): "movie's over" is the end of movie night, never a near match for its start.
+    const house = sceneSaid(words);
+    if (house) return { kind: "scene", id: this.houseId(house.scene.key, house.end), name: house.name };
     const v = await this.view();
     const want = norm(words);
     if (!want) return null;

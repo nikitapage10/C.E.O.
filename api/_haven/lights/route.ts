@@ -8,6 +8,7 @@
  *                                                Lights panel is on screen, so Govee's lamps are read every 18 s (#1077)
  *   POST /api/haven/lights { op: "set", id, on }  one light or IR remote on or off      → { ok, say }
  *   POST /api/haven/lights { op: "scene", id }    runs one SwitchBot manual scene         → { ok, say }
+ *                                                or a house scene, movie night or its end (#1351) → { ok, say, set }
  *   POST /api/haven/lights { op: "look", id, rgb | kelvin | brightness | mood }
  *                                                a Govee light's colour ("#rrggbb"), white (kelvin), brightness (1 to
  *                                                100) or mood by its name (#974)              → { ok, say }

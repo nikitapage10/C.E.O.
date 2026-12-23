@@ -75,6 +75,12 @@ export function afterScene(view: LightsView, scene: string): LightsView {
   return { ...view, lights: view.lights.map((l) => (l.vendor === "switchbot" && l.online ? { ...l, on: false } : l)) };
 }
 
+/** What a house scene set (#1351), shown at once and held while the real switches follow, as an off scene's is. */
+export function afterSet(view: LightsView, set: Readonly<Record<string, boolean>>, holds: Holds, now: number): LightsView {
+  for (const [id, on] of Object.entries(set)) holds.set(id, { on, until: now + HOLD_MS });
+  return { ...view, lights: view.lights.map((l) => (l.id in set ? { ...l, on: set[l.id]! } : l)) };
+}
+
 /** How long a switch or a scene's target holds against reads that still say otherwise (#1022). */
 export const HOLD_MS = 40_000;
 /** The targets held: a light's id, what it was set to, until when. */
@@ -108,12 +114,12 @@ export function held(view: LightsView, holds: Holds, now: number): LightsView {
 /** A switch (`on`) or a scene: Skippy's line back, and whether it went through. */
 export type LightsPost = { op: "set"; id: string; on: boolean } | { op: "scene"; id: string } | ({ op: "look"; id: string } & ({ rgb: string } | { kelvin: number } | { brightness: number } | { mood: string }));
 
-export async function postLights(body: LightsPost, f: typeof fetch = fetch): Promise<{ ok: boolean; say: string }> {
+export async function postLights(body: LightsPost, f: typeof fetch = fetch): Promise<{ ok: boolean; say: string; set?: Record<string, boolean> }> {
   try {
     const res = await f(PATH, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
-    const got = (isJson(res) ? await res.json().catch(() => ({})) : {}) as { ok?: boolean; say?: string };
+    const got = (isJson(res) ? await res.json().catch(() => ({})) : {}) as { ok?: boolean; say?: string; set?: Record<string, boolean> };
     if (res.status === 401) return { ok: false, say: "Your session ended. Sign in again." };
-    return { ok: res.ok && got.ok === true, say: typeof got.say === "string" ? got.say : res.ok ? "Done." : "That didn't go through. Try again." };
+    return { ...(got.set && typeof got.set === "object" && { set: got.set }), ok: res.ok && got.ok === true, say: typeof got.say === "string" ? got.say : res.ok ? "Done." : "That didn't go through. Try again." };
   } catch {
     return { ok: false, say: "That didn't go through. Try again." };
   }

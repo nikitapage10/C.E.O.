@@ -14,6 +14,7 @@
  *
  *   house     "how's the house?", "everything OK at home?" (#1067): the Haven's house_check line, the temperature, the
  *             lights on, the to-dos and tonight's dinner in one sentence.
+ *   scenes    a house scene by its name (#1351): "movie night", "start movie night", "the movie's over".
  *   lights    a plain order to switch the lights (#1011): "turn on the lights", "lights off", "switch the study lamp
  *             on". "The lights" means every light at once (`ALL_LIGHTS`); a name goes to the lights' own name match.
  *
@@ -24,11 +25,12 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
+import { sceneSaid } from "../../_haven/lights/houseScenes.js";
 import { DD_CUE, LIST_CUE, deviceAsk } from "../../_haven/classify.js";
 
 /** A tool call the rules settled, with exactly the input the tool's schema takes. */
 export interface DirectAsk {
-  tool: "home_status" | "home_device" | "lights_set" | "house_check";
+  tool: "home_status" | "home_device" | "lights_set" | "lights_scene" | "house_check";
   input: Record<string, unknown>;
 }
 
@@ -135,6 +137,8 @@ export function homeAsk(text: string): boolean {
 export function directAsk(text: string): DirectAsk | null {
   const t = smooth(text).replace(FILLER, "").replace(/[.!?]+$/, "").trim();
   if (!t || t.length > DIRECT_MAX) return null;
+  const scene = infoQuestion(text) ? null : sceneSaid(t);
+  if (scene) return { tool: "lights_scene", input: { name: scene.name } };
   if (houseAsk(t)) return { tool: "house_check", input: {} };
   if (climateAsk(t)) return { tool: "home_status", input: { about: "climate" } };
   const when = scheduleAsk(t);
@@ -244,7 +248,11 @@ export function spokenLights(said: string | undefined, tool: string, input: Reco
   if (!said || infoQuestion(said)) return false;
   const t = smooth(said).replace(FILLER, "").trim();
   const name = typeof input.name === "string" ? input.name : "";
-  if (tool === "lights_scene") return nameSaid(t, name);
+  if (tool === "lights_scene") {
+    // A house scene (#1351): his order's own end of it, so "movie's over" never starts one.
+    const house = sceneSaid(name), ordered = house && sceneSaid(t);
+    return ordered ? ordered.name === house.name : nameSaid(t, name);
+  }
   if (tool !== "lights_set") return false;
   const way = input.on === true ? ON_WORD.test(t) && !OFF_WORD.test(t) && !KILL_WORD.test(t) : (OFF_WORD.test(t) || KILL_WORD.test(t)) && !ON_WORD.test(t);
   return way && (LIGHT_THING.test(t) || (!allLightsName(name) && nameSaid(t, name)));

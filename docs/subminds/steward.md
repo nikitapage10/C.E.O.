@@ -21,6 +21,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   not photos.
 - **Lights:** Govee is exactly the 4 floor lamps (bedroom warm pair, Studio green pair), at most 10k calls a day.
   Everything else, including the green island underlights, is SwitchBot.
+- **House scenes** (#1351, `api/_haven/lights/houseScenes.ts`): movie night is the first; add more as entries there. A
+  scene never leaves the room dark, always has an end that puts the lights back, and leaves the projector out. The room
+  switches are on and off only: never promise a dim or a fade for them. Never test on the real lights without asking.
 - **Kitchen:** the week opens on Cook once it has started (Shop only before the week begins). Recipes have full steps
   (5 to 8, with cues). DoorDash lives inside the Kitchen behind a Meal prep / DoorDash switch (#1208); on the phone,
   one slim header and DoorDash as one feed with a floating cart (#1212).

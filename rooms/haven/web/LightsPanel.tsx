@@ -4,7 +4,7 @@ import { downNote, type Light, type LightsView } from "./lights.ts";
 /**
  * The Lights panel (#931, #974, #1002), under the Haven's lists. Plain by default (#1002, Nikita: "overly
  * complicated"): the Rooms (SwitchBot's switches, each a room's own lights) and the Lamps (Govee's lights) as one tap
- * each, then the Scenes row (SwitchBot's one-tap scenes and the projector's infrared power). "Edit" opens the rest:
+ * each, then the Scenes row (the house's own first, #1351: Movie night, which reads Movie over while it runs; SwitchBot's one-tap scenes and the projector's infrared power). "Edit" opens the rest:
  * a Govee light's colour, white, brightness and moods behind "Colour", Place (or Move once it's on the map: tap it,
  * then its spot on the house; the spot goes in the private plan), and the apps' groups ("Same-Model": on or off,
  * never placed). The lights Nikita doesn't use never reach it (lights.ts HIDDEN_LIGHTS). Passkey only; it shows
@@ -61,6 +61,7 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
     };
   }, []);
   const groups = view.groups ?? [];
+  const house = view.house ?? [];
   const down = downNote(view);
   if (!view.lights.length && !view.scenes.length && !groups.length && !view.remotes.length && !down) return null;
   // #1077: a lamp whose vendor isn't answering stays listed, unreachable.
@@ -161,9 +162,18 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
           <ul className="hv-lt-list">{lamps.map(row)}</ul>
         </div>
       )}
-      {(view.scenes.length > 0 || view.remotes.length > 0 || (editing && groups.length > 0)) && (
+      {(house.length > 0 || view.scenes.length > 0 || view.remotes.length > 0 || (editing && groups.length > 0)) && (
         <div className="hv-lt-sec" role="group" aria-label="Scenes">
           <h4 className="hv-lt-sh">Scenes</h4>
+          {house.length > 0 && (
+            <div className="hv-lt-row">
+              {house.map((s) => (
+                <button key={s.id} type="button" className="hv-lt-scene hv-lt-house" data-running={s.running ? "" : undefined} disabled={busy !== null} onClick={() => onScene(s.id)}>
+                  {busy === s.id ? (s.running ? "Putting the lights back…" : "Setting the lights…") : s.name}
+                </button>
+              ))}
+            </div>
+          )}
           {view.scenes.length > 0 && (
             <div className="hv-lt-row">
               {view.scenes.map((s) => (

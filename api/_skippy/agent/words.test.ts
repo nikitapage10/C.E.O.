@@ -72,6 +72,13 @@ describe("a plain order switches the lights, said anywhere (#1011)", () => {
     expect(spokenLights("switch the beamer on", "lights_set", { name: "Beamer", on: true })).toBe(true);
     expect(spokenLights("what's for dinner", "lights_set", { name: "Porch", on: true })).toBe(false);
     expect(spokenLights("movie night", "lights_scene", { name: "Movie night" })).toBe(true);
+    // A house scene (#1351) runs at once, and its end never starts it.
+    expect(directAsk("Hey Skippy, movie night")).toEqual({ tool: "lights_scene", input: { name: "Movie night" } });
+    expect(directAsk("the movie's over")).toEqual({ tool: "lights_scene", input: { name: "Movie over" } });
+    expect(directAsk("is the movie over?")).toBeNull();
+    expect(directAsk("what should I cook for movie night?")).toBeNull();
+    expect(spokenLights("the movie's over", "lights_scene", { name: "Movie over" })).toBe(true);
+    expect(spokenLights("end movie night", "lights_scene", { name: "Movie night" })).toBe(false);
     expect(spokenLights("turn on the lights", "lights_scene", { name: "Turn off lights" })).toBe(false);
     expect(spokenLights(undefined, "lights_set", { name: "all", on: true })).toBe(false);
   });

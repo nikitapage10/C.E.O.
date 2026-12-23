@@ -186,6 +186,7 @@ async function lightsText(host: ToolHost): Promise<string> {
   const lines = [
     v.lights.length ? `Lights: ${v.lights.map((l) => `${l.name || "unnamed"} (${l.vendor === "govee" ? "Govee" : "SwitchBot"} ${l.type || "device"}) ${!l.online ? "offline" : l.on === null ? "state unknown" : l.on ? "on" : "off"}`).join("; ")}.` : "No lights found.",
     v.scenes.length ? `Scenes: ${v.scenes.map((s) => s.name).join("; ")}.` : "",
+    v.house?.length ? `House scenes (movie night; "Movie over" puts the lights back): ${v.house.map((s) => `${s.name}${s.running ? " (movie night is running)" : ""}`).join("; ")}.` : "",
     v.groups?.length ? `Groups (on or off for all of them; never placed): ${v.groups.map((g) => g.name).join("; ")}.` : "",
     v.remotes.length ? `Remotes (power on or off, no state): ${v.remotes.map((r) => `${r.name} (${r.type || "IR remote"})`).join("; ")}.` : "",
     down.length ? `${down.join(" and ")} didn't answer just now.` : "",
@@ -200,7 +201,7 @@ async function lightNamed(host: ToolHost, i: Record<string, unknown>, scene: boo
   if (!got || (got.kind === "scene") !== scene) {
     // The names it does know, so a spoken answer (#1011) and the model alike can say which one he meant.
     const v = await host.lights.view().catch(() => null);
-    const names = v ? (scene ? v.scenes : [...v.lights, ...(v.groups ?? []), ...v.remotes]).map((x) => x.name).filter(Boolean).slice(0, 12) : [];
+    const names = v ? (scene ? [...(v.house ?? []), ...v.scenes] : [...v.lights, ...(v.groups ?? []), ...v.remotes]).map((x) => x.name).filter(Boolean).slice(0, 12) : [];
     return { ok: false, text: `I don't know ${scene ? "a scene" : "a light"} called ${plainLine(str(i.name), 60)}.${names.length ? ` ${scene ? "The scenes are" : "The lights are"}: ${names.join(", ")}.` : ""}` };
   }
   return { ok: true, id: got.id, name: got.name };

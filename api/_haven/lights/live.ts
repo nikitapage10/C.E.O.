@@ -25,16 +25,18 @@ import { SwitchBot } from "./switchbot.js";
 type Env = Record<string, string | undefined>;
 
 export const GOVEE_KEEP_PATH = "haven/lights-govee.json";
+/** What the lights were before a house scene (#1351, ./houseScenes.ts). */
+export const SCENE_BEFORE_PATH = "haven/scene-before.json";
 
-/** The kept Govee file in the Haven's private store (#1077). */
-export function blobKeep(blob: BlobBackend): LightsKeep {
+/** A kept file in the Haven's private store: Govee's (#1077), or the lights before a scene (#1351). */
+export function blobKeep(blob: BlobBackend, path: string = GOVEE_KEEP_PATH): LightsKeep {
   return {
     read: async () => {
-      const found = await blob.get(GOVEE_KEEP_PATH);
+      const found = await blob.get(path);
       return found ? await new Response(found.stream).json().catch(() => null) : null;
     },
     write: async (value) => {
-      await blob.put(GOVEE_KEEP_PATH, JSON.stringify(value), { contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+      await blob.put(path, JSON.stringify(value), { contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
     },
   };
 }
@@ -49,14 +51,15 @@ export function lightsFromEnv(env: Env = process.env): Lights | null {
   const sig = [env.HOME_TOKEN_KEY, sbToken, sbSecret, govKey].join("\u0000");
   if (kept?.sig === sig) return kept.lights;
   const f = (url: string, init?: RequestInit) => fetch(url, init);
-  const blob = govKey ? pickBlob(env) : null;
+  const blob = pickBlob(env);
   const lights = new Lights({
     switchbot: sbToken && sbSecret ? new SwitchBot(f, sbToken, sbSecret) : null,
     govee: govKey ? new Govee(f, govKey) : null,
     idKey,
     now: () => Date.now(),
     log: (line) => console.log(line),
-    keep: blob ? blobKeep(blob) : null,
+    keep: blob && govKey ? blobKeep(blob) : null,
+    before: blob ? blobKeep(blob, SCENE_BEFORE_PATH) : null,
   });
   kept = { sig, lights };
   return lights;

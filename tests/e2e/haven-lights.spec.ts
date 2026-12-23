@@ -158,3 +158,31 @@ test("the off scene shows every room switch off at once, then reads them again f
   await expect.poll(() => reads.some((u) => u.endsWith("?fresh=1")), { timeout: 6_000 }).toBe(true);
   await expect(panel.getByRole("button", { name: /^Kitchen, off/ })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("movie night is one tap in the panel, on the computer and the phone, then reads Movie over (#1351)", async ({ page }) => {
+  const posts: unknown[] = [];
+  let running = false;
+  await stub(page, posts, () => ({ ...VIEW, house: [running ? { id: "a00000000021", name: "Movie over", running: true } : { id: "a00000000020", name: "Movie night", running: false }] }));
+  await page.route(/\/api\/haven\/lights(\?.*)?$/, async (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    posts.push(r.request().postDataJSON());
+    running = true;
+    return r.fulfill({ json: { ok: true, say: "Movie night: the kitchen light and the island glow on, the rest off.", set: { a0000000000a: true, a0000000000e: false } } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/haven`);
+  const panel = page.getByRole("region", { name: "Lights" });
+  await panel.getByRole("button", { name: "Movie night" }).click({ timeout: 20_000 });
+  await expect(panel.getByRole("button", { name: "Movie over" })).toBeVisible();
+  expect(posts).toEqual([{ op: "scene", id: "a00000000020" }]);
+  await expect(panel.getByRole("button", { name: /^Test Floor Lamp, off/ })).toBeVisible();
+  await expect(panel).toContainText("the rest off");
+  if (SHOTS) await panel.screenshot({ path: `${SHOTS}/movie-desktop.png` });
+  running = false;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  const tap = panel.getByRole("button", { name: "Movie night" });
+  await tap.scrollIntoViewIfNeeded({ timeout: 20_000 });
+  expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(43);
+  if (SHOTS) await panel.screenshot({ path: `${SHOTS}/movie-phone.png` });
+});

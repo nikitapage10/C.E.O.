@@ -558,6 +558,13 @@ only (`api/_haven/lights/`).
   living room is never dark while the kitchen's lights are on: their spill lights it dimly and its lamp glows with it,
   unless a light of its own lights it. The house's element carries `data-lights` / `data-lights-on` (how many lights
   are drawn, how many on) for the tests.
+- **House scenes (#1351, `api/_haven/lights/houseScenes.ts`)**: the Haven's own, first in the Scenes row. **Movie
+  night** keeps the kitchen light and the island glow on (deep, dim green when that light takes a colour), turns every
+  other light the Haven shows off, and turns the TV on once the SwitchBot app has exactly one infrared remote of type
+  TV. If neither kept light answers, nothing goes off. While it runs the button reads **Movie over**, which puts each
+  light back as it was (never the TV); that is kept in the private store (`haven/scene-before.json`) for 12 hours, so
+  any device can end it. It runs through the same `{ op: "scene", id }`, whose answer adds `set` (what each light was
+  set to). To Skippy: "movie night", "the movie's over". A new scene is one more entry in `HOUSE_SCENES`.
 - **Skippy**: `lights_list` (any surface), `lights_set` (a light or a remote, by name) and `lights_scene` (by name),
   the last two on the Desk after Nikita's Yes.
 - **The API**: `GET /api/haven/lights` (`?fresh=1` for a read no older than 4 s) and `POST /api/haven/lights`

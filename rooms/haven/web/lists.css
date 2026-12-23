@@ -63,6 +63,8 @@
 [data-room="haven"] .hv-lt-row,[data-room="haven"] .hv-lt-list{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;list-style:none}
 [data-room="haven"] .hv-lt-scene,[data-room="haven"] .hv-lt,[data-room="haven"] .hv-lt-pow{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border:1px solid var(--hv-line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--hv-soft);font:500 13px var(--hv-text);cursor:pointer}
 [data-room="haven"] .hv-lt-scene{border-color:rgba(var(--hv-gold),.45);color:rgb(var(--hv-gold))}
+[data-room="haven"] .hv-lt-house{flex:1;justify-content:center;min-height:40px;background:rgba(var(--hv-gold),.1)}
+[data-room="haven"] .hv-lt-house[data-running]{background:rgba(var(--hv-gold),.22);border-color:rgb(var(--hv-gold))}
 [data-room="haven"] .hv-lt i{width:9px;height:9px;border-radius:50%;border:1px solid var(--hv-mute)}
 [data-room="haven"] .hv-lt[data-on="on"]{color:var(--hv-ink);border-color:rgba(var(--hv-gold),.5)}
 [data-room="haven"] .hv-lt[data-on="on"] i{border-color:rgb(var(--hv-gold));background:rgb(var(--hv-gold));box-shadow:0 0 8px rgb(var(--hv-gold))}

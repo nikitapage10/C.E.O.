@@ -169,6 +169,38 @@ describe("the lights (#931)", () => {
     expect(lines.join("\n")).not.toMatch(/Study|Shelf|Beamer|SB-|AA:BB/);
   });
 
+  it("lists movie night, runs it by name, and lists its end while it's running (#1351)", async () => {
+    const { lights, calls } = lightsWith();
+    const first = await lights.view();
+    expect(first.house).toMatchObject([{ name: "Movie night", running: false }]);
+    expect(await lights.byName("start movie night")).toEqual({ kind: "scene", id: first.house![0]!.id, name: "Movie night" });
+    expect(await lights.byName("the movie's over")).toMatchObject({ kind: "scene", name: "Movie over" });
+    // This made-up home has neither a kitchen light nor an island glow: nothing is switched.
+    const posts = () => calls.filter((c) => /commands$|control$/.test(c.url)).length;
+    expect(await lights.scene(first.house![0]!.id)).toMatchObject({ ok: false });
+    expect(posts()).toBe(0);
+    expect(await lights.set(first.house![0]!.id, true)).toMatchObject({ ok: false, code: "unknown" });
+
+    const v = vendors();
+    const f: typeof v.f = async (url, init) => {
+      const res = await v.f(url, init);
+      return new Response((await res.text()).replace('"Porch"', '"Kitchen"'), { status: res.status, headers: res.headers });
+    };
+    let stored: unknown = null;
+    const mk = () => new Lights({ switchbot: new SwitchBot(f, "t", "s"), govee: null, idKey: ID_KEY, now: () => NOW, log: () => undefined, before: { read: async () => stored, write: async (x) => void (stored = x) } });
+    const one = mk();
+    const states = async (l: Lights) => (await l.view()).lights.map((x) => [x.name, x.on]);
+    expect(await one.scene((await one.view()).house![0]!.id)).toMatchObject({ ok: true, say: "Movie night: the kitchen light on, the rest off. The island glow didn't answer." });
+    expect(await states(one)).toEqual([["Kitchen", true], ["Study", false]]);
+    // Another copy, from the store, can end it.
+    const two = mk();
+    const now = (await two.view()).house![0]!;
+    expect(now).toMatchObject({ name: "Movie over", running: true });
+    expect(await two.scene(now.id)).toMatchObject({ ok: true });
+    expect(await states(two)).toEqual([["Kitchen", false], ["Study", true]]);
+    expect((await two.view()).house).toMatchObject([{ name: "Movie night", running: false }]);
+  });
+
   it("runs a scene and reads the states fresh afterwards", async () => {
     const { lights, calls } = lightsWith();
     const v = await lights.view();

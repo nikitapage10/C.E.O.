@@ -31,6 +31,27 @@ function write(next: Kept): void {
 
 export const placeKey = (week: string | undefined, at: { i: number; course: Course } | null, meal: string): string => `${week}|${at ? `${at.i}${at.course}` : "loose"}|${meal}`;
 
+/** What is on the stove right now: set while the cook view is past "What's in it", gone once he closes it or eats. */
+const STOVE = "haven-kitchen-stove";
+export const stove = {
+  get: (week: string): { i: number; course: Course } | null => {
+    try {
+      const got = JSON.parse(localStorage.getItem(STOVE) ?? "null") as { week: string; i: number; course: Course; at: number } | null;
+      return got && got.week === week && got.at > Date.now() - KEEP / 3 && Number.isInteger(got.i) && (got.course === "dinner" || got.course === "lunch") ? { i: got.i, course: got.course } : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (now: { week: string; i: number; course: Course } | null): void => {
+    try {
+      if (now) localStorage.setItem(STOVE, JSON.stringify({ ...now, at: Date.now() }));
+      else localStorage.removeItem(STOVE);
+    } catch {
+      // Private browsing: the kitchen opens on tonight.
+    }
+  },
+};
+
 export const places = {
   get: (key: string): number | undefined => {
     const got = read()[key];

@@ -88,11 +88,15 @@ for (const [name, size] of [
     await expect(hall).toHaveAttribute("data-gl", /on|none/, { timeout: 30_000 });
     await expect(hall.getByRole("heading", { level: 1 })).toHaveText("Six in the works");
     const stations = hall.getByRole("navigation", { name: "Stations" });
-    await expect(stations.getByRole("button")).toHaveText([/^2\s*Asked/, /^0\s*Designing/, /^5\s*Building/, /^1\s*Checking/, /^1\s*Live/]);
+    // On a phone the stations are in the Desk's own bar, and the one in view heads its list.
+    if (name === "phone") {
+      await expect(stations).toHaveCount(0);
+      await expect(hall.locator(".fh-at h2")).toHaveText(/Building\s*5/);
+    } else await expect(stations.getByRole("button")).toHaveText([/^2\s*Asked/, /^0\s*Designing/, /^5\s*Building/, /^1\s*Checking/, /^1\s*Live/]);
     await expect(hall.getByRole("button", { name: "Sign in for steps and usage" })).toBeVisible();
 
     // The job with a pull request open and checks running is at Checking; its panel has GitHub's milestones and the link.
-    await stations.getByRole("button", { name: /Checking/ }).click();
+    await (name === "phone" ? hall.getByRole("button", { name: "On to Checking" }) : stations.getByRole("button", { name: /Checking/ })).click();
     const job = name === "phone" ? hall.locator(".fh-list > button") : hall.locator('.fh-tags [data-id="i61"]');
     await expect(job).toContainText("The loom shows every job in flight");
     await job.evaluate((b: HTMLElement) => b.click());

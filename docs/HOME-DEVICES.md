@@ -714,6 +714,9 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     low or gone, moved by ticking the list and by cooking). "Order it on DoorDash" finalizes the week, puts it on the
     Kitchen list and opens the DoorDash shop; King Soopers is the second choice.
   - *A recipe of his own* for a dish is kept with `keep` (`Meal.mine`), and the rack opens the dish that way.
+  - *Straight to cooking.* A Cook button opens the first step, or the one he'd reached; tapping the plate opens what's in
+    it. While a dish is underway (`stove` in `places.ts`, four hours, gone on Close or Done), opening the kitchen lands on
+    its step.
   - *Hands-free* (`useEar.ts`, `order.ts`): the round button by Next. It listens until it's turned off or cooking closes.
     "Next", "back", "read it", "start the timer", "10 minute timer", "how long left" and "stop" count on their own, read on
     the device. Anything else needs his name first ("Skippy, no garlic"): a plain change is made at once, the rest goes to

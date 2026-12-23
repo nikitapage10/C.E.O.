@@ -199,6 +199,13 @@ Light pours to it from the wall of computers, thicker the more it has used, gold
 with no word for a week leaves the belt and is listed under Asked as left open. Nothing in the hall is made up: what isn't
 known isn't shown.
 
+Working parts, all tied to a real job: a pair of robot arms and a parts cart for each job someone is on at Building, a
+scanner walking what is at Checking (it stands clear of the job you open), and a drone that carries a job from the end of
+the belt to the shelf when it ships. On a phone the stations open from the Foundry's button in the Desk's bar
+(`useRoomViews`). The scene steps down by itself when a machine can't keep up; what is far, fine or overhead is on its own
+layer (`AIRY`), so the floor doesn't draw it twice. In its shaders never take `pow` of a value that can dip under zero:
+Safari answers "not a number", and the glow then spreads it over the whole picture as black.
+
 ## Decisions go through Skippy
 
 The Builder, the Foundry's submind, picks the model for each job (the fix ladder below). When a decision isn't settled by

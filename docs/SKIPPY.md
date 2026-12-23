@@ -446,7 +446,7 @@ Skippy, who works out from the context whether the ask is about this page, anoth
 - **On a call, one answer per question (#952).** A slow call web search is passed on once (no polling) and a repeat of
   it is silence (`PASSED_ON`); an answer that lands while one of the call's tools is out is held and put in the moment
   it comes back, never twice, and only its first sentence or two is said (`apps/desk/src/skippy/landing.ts`); the
-  whole answer stays in the chat. The call's captions scroll with the speech (`apps/desk/src/hologram/captions.ts`),
+  whole answer stays in the chat. On a call the chat scrolls with the speech (`apps/desk/src/hologram/captions.ts`),
   and the rest of the site (the Senate, the rooms' voices, the Lattice's sounds and music) is muted for the call and
   brought back after (`@ceo/engine/web/siteSound.ts`).
 - **A call's slow question always lands (#1054).** Nikita, 2026-11-12: a plain web question sat two minutes on filler

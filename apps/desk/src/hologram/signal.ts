@@ -68,13 +68,17 @@ interface HoloStore {
   hidden: boolean;
   /** The chat's last turn before this call: his caption is his latest line after it. */
   fromTurn: number;
+  /** Where the open chat makes room for him (SkippyDialog.tsx); null while the chat is closed. */
+  slot: HTMLElement | null;
+  /** The stage is up with the call's controls, so the chat drops its own plain line. */
+  staged: boolean;
   /** The call's crew (#479): ElevenLabs agent id to submind id, from the call's start answer. */
   crew: Record<string, string>;
 }
 
 const FRESH = { speaker: null, tools: 0, thinking: false, swappedAt: 0, interruptedAt: 0, muted: false, hidden: false, fromTurn: 0, crew: {} } as const;
 
-export const useHolo = create<HoloStore>(() => ({ ...FRESH, crew: {} }));
+export const useHolo = create<HoloStore>(() => ({ ...FRESH, crew: {}, slot: null, staged: false }));
 
 /** Who a speaker reference names: a room, null for Skippy, or undefined when it names no one we know. */
 export type Speaker = RoomId | null | undefined;

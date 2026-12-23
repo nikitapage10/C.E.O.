@@ -402,10 +402,11 @@ const VEIL = "#646a75";
  * Draws one member's face in its style into two canvases the same size as the face cap's: `base` (the cap's map: a
  * veil in the head's own tone that hides the painted face and fades at its edge, with the features' shapes) and `glow`
  * (its emissive map: the features as light, on black). `open` is the mouth (0 to 1), `blink` 0 open to 1 shut, and
- * `lx`/`ly` where the eyes slide to, in the face's 1024 × 512 pixels.
+ * `lx`/`ly` where the eyes slide to, in the face's 1024 × 512 pixels. `near` is for a head that fills the view (a call):
+ * its lines are drawn fine, without the thickening a small head in the chamber needs.
  */
 const work: { c?: HTMLCanvasElement } = {};
-export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, open: number, blink: number, lx: number, ly: number, colour: string, t: number) {
+export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, open: number, blink: number, lx: number, ly: number, colour: string, t: number, near = false) {
   const W2 = base.canvas.width, H2 = base.canvas.height;
   const c = (work.c ??= document.createElement("canvas"));
   if (c.width !== W) { c.width = W; c.height = H; }
@@ -433,12 +434,12 @@ export function drawStyled(base: Ctx, glow: Ctx, style: string, face: string, op
   // the Senate sees these faces small (a head is ~100px across), so the thin lines of light would average away to grey
   // in the texture's mipmaps: a wide soft bloom under them keeps the face reading as light at any size
   glow.globalCompositeOperation = "lighter";
-  glow.filter = `blur(${Math.max(2, Math.round(W2 / 70))}px)`; glow.globalAlpha = 0.5; glow.drawImage(c, 0, 0, W2, H2);
-  glow.filter = `blur(${Math.max(1, Math.round(W2 / 200))}px)`; glow.globalAlpha = 1; glow.drawImage(c, 0, 0, W2, H2);
+  glow.filter = `blur(${Math.max(2, Math.round(W2 / 70))}px)`; glow.globalAlpha = near ? 0.3 : 0.5; glow.drawImage(c, 0, 0, W2, H2);
+  glow.filter = `blur(${Math.max(1, Math.round(W2 / 200))}px)`; glow.globalAlpha = near ? 0.25 : 1; glow.drawImage(c, 0, 0, W2, H2);
   // round 11: bolder features. A head is ~40px across in the chamber, so thin strokes vanish: the features are laid
   // down again at a ring of small offsets, which thickens every line evenly before the sharp pass on top.
   glow.filter = "none";
-  { const d = Math.max(1, W2 / 150); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; glow.globalAlpha = 0.6; glow.drawImage(c, Math.cos(a) * d, Math.sin(a) * d, W2, H2); } }
+  if (!near) { const d = Math.max(1, W2 / 150); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; glow.globalAlpha = 0.6; glow.drawImage(c, Math.cos(a) * d, Math.sin(a) * d, W2, H2); } }
   glow.globalAlpha = 1; glow.drawImage(c, 0, 0, W2, H2); glow.restore();
   if (base === glow) return;
   base.save(); base.setTransform(1, 0, 0, 1, 0, 0); base.clearRect(0, 0, W2, H2);

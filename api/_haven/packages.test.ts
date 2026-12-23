@@ -237,6 +237,7 @@ describe("the shelf's store and pings", () => {
     expect(await runShelf({ store, vault, ping, fetch, now: T0 + 2 * DAY - 2 * HOUR })).toBe("checked");
     expect(pings).toEqual([]);
     expect(waiting(await store.read())).toEqual([]);
+    expect((await store.read()).account.found).toEqual({ waiting: 0, collected: 1 });
     expect(calls.every((u) => u.startsWith(`${PARCEL_HOST}/api/consumer/tracking-parcel/parcels?`))).toBe(true);
     calls.length = 0;
     // Nothing waiting: the account is left alone.

@@ -4,6 +4,8 @@ import "./skippy.css";
 
 /** Skippy's portrait: his own model, photographed in the portrait studio (scripts/portraits.mjs, `--only=skippy`). */
 export const SKIPPY_PORTRAIT = "/desk/skippy.webp";
+/** As the Senate and his calls have him: glass, nanites and the Admiral's face of light (hologram/holoScene.ts, a still). */
+export const SKIPPY_CALL_PORTRAIT = "/desk/skippy-call.webp";
 
 export interface SkippyAvatarProps {
   /** sm 40px, md 64px, lg 96px. */

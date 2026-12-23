@@ -61,7 +61,7 @@ export interface SkippyReply {
 export const HANDOFFS = ["none", "skippy", "submind"] as const;
 
 /** Caps on what Nikita sends and on what Skippy says. */
-export const MESSAGE_MAX = 600;
+export const MESSAGE_MAX = 1_500;
 export const HISTORY_TURNS = 8;
 export const REPLY_MAX = 700;
 export const ACTIONS_MAX = 3;

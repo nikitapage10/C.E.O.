@@ -37,7 +37,7 @@ export const NEXT_EMPTY_MS = 8_000;
 /** The waiting line shows only when the answer takes longer than this. */
 export const WAIT_LINE_MS = 1_500;
 /** The longest words sent (api/_skippy/roomroute.ts LISTEN_TEXT_MAX). */
-export const TEXT_MAX = 600;
+export const TEXT_MAX = 1_500;
 const LINES_KEEP = 40;
 const HISTORY = 6;
 

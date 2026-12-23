@@ -215,6 +215,17 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
   const b = (mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number) => G.b(g, mat, sx, sy, sz, x, y, z);
   const c = (mat: THREE.Material, r: number, len: number, x: number, y: number, z: number, axis: "x" | "y" | "z" = "y") => G.c(g, mat, r, len, x, y, z, axis);
   const fz = -D / 2;
+  // Shapes made for this one piece, not shared: let go of with it.
+  const made: THREE.BufferGeometry[] = [];
+  g.userData.dispose = () => made.forEach((x) => x.dispose());
+  /** A turned shape squeezed to an oval: `rx` by `rz`, its profile as [how far out of 1, height]. */
+  const oval = (mat: THREE.Material, rx: number, rz: number, profile: readonly (readonly [number, number])[], x: number, y: number, z: number) => {
+    const geo = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), 28), o = new THREE.Mesh(geo, mat);
+    made.push(geo);
+    o.scale.set(rx, 1, rz);
+    o.position.set(x, y, z);
+    g.add(o);
+  };
   // Flat doors across a cabinet's front, a dark gap round each: from `y0` to `y1`, about `wide` each.
   const doors = (y0: number, y1: number, wide: number, z = fz, gap = 0.013) => {
     const n = Math.max(1, Math.round(L / wide));
@@ -427,13 +438,21 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "shower": {
-      // A frameless glass walk-in shower: marble-look tile behind, a glass front with a steel handle, a head.
+      // A frameless glass walk-in shower: marble-look tile behind, a low tray with a steel drain along the back, a glass
+      // front with a steel handle, a rain head on its arm over a mixer.
       b(M.marble, L, 1.08, 0.02, 0, 0.54, D / 2 - 0.01);
-      b(M.white, L, 0.03, D, 0, 0.015, 0);
+      b(M.stone, L, 0.02, D, 0, 0.01, 0);
+      for (const sx of [-1, 1]) b(M.white, 0.035, 0.034, D, sx * (L / 2 - 0.0175), 0.017, 0);
+      b(M.white, L, 0.034, 0.035, 0, 0.017, fz + 0.0175);
+      b(M.steel, L * 0.55, 0.004, 0.05, 0, 0.022, D / 2 - 0.1);
       b(M.glass, L, 1.0, 0.012, 0, 0.52, fz);
       b(M.glass, 0.012, 1.0, D, L / 2, 0.52, 0);
       c(M.steel, 0.008, 0.18, L * 0.1, 0.55, fz - 0.03);
-      c(M.chrome, 0.05, 0.01, 0, 0.92, D / 2 - 0.12);
+      const reach = Math.min(0.26, D * 0.4);
+      c(M.chrome, 0.009, reach, 0, 0.88, D / 2 - reach / 2, "z");
+      c(M.chrome, 0.085, 0.012, 0, 0.862, D / 2 - reach);
+      b(M.chrome, 0.07, 0.07, 0.014, 0, 0.44, D / 2 - 0.026);
+      b(M.steel, 0.012, 0.012, 0.06, 0, 0.44, D / 2 - 0.06);
       return g;
     }
     case "tub": {
@@ -455,23 +474,33 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "wc": {
-      // A white toilet: the tank at the wall, the bowl and seat, a paper holder beside it.
-      const w = Math.min(L, 0.42);
-      b(M.white, w, 0.34, 0.16, 0, 0.32, D / 2 - 0.1);
-      c(M.white, w * 0.42, 0.3, 0, 0.15, -D * 0.05);
-      c(M.white, w * 0.46, 0.03, 0, 0.31, -D * 0.05);
-      c(M.chrome, 0.02, 0.1, L / 2 + 0.06, 0.4, D / 2 - 0.05, "x");
+      // A white two-piece toilet: an oval bowl narrowing to its foot, the closed lid, the tank and its button. Drawn in
+      // true inches (its kind keeps its shape), and standing off the wall by the tank's depth.
+      const q = RISE / 100, back = D / 2 - 0.5 * q, mid = back - 17.5 * q;
+      oval(M.white, 7.2 * q, 9.6 * q, [[0.68, 0], [0.7, 0.02], [0.62, 0.1], [0.69, 0.17], [0.93, 0.235], [1, 0.262], [0.98, 0.268], [0, 0.268]], 0, 0, mid);
+      oval(M.white, 7.6 * q, 10 * q, [[0.96, 0], [1, 0.006], [1, 0.016], [0.95, 0.024], [0, 0.026]], 0, 0.274, mid);
+      b(M.white, 9 * q, 0.262, 9 * q, 0, 0.131, back - 5 * q);
+      b(M.white, 16 * q, 0.24, 7.5 * q, 0, 0.385, back - 3.75 * q);
+      b(M.white, 17 * q, 0.022, 8.3 * q, 0, 0.516, back - 3.9 * q);
+      c(M.chrome, 0.8 * q, 0.006, 0, 0.53, back - 3.9 * q);
+      c(M.chrome, 0.01, 0.1, 14 * q, 0.4, back - 2 * q, "x");
       return g;
     }
     case "vanity": {
       // A long black vanity with steel bar pulls, a white top and an undermount sink, a chrome faucet, a black soap
       // pump; a wide frameless mirror over it with a bar light above.
-      b(M.black, L, H - 0.03, D - 0.02, 0, (H - 0.03) / 2, 0.01);
+      b(M.dark, L - 0.004, H - 0.03, D - 0.03, 0, (H - 0.03) / 2, 0.015);
       b(M.stone, L + 0.01, 0.03, D + 0.01, 0, H - 0.015, 0);
       const n = Math.max(2, Math.round(L / 0.45));
+      for (let i = 0; i < n; i++) b(M.black, L / n - 0.01, H - 0.07, 0.016, -L / 2 + (L / n) * (i + 0.5), 0.03 + (H - 0.07) / 2, fz + 0.008);
       for (let i = 0; i < n; i++) b(M.steel, Math.min(0.18, L / n - 0.08), 0.012, 0.012, -L / 2 + (L / n) * (i + 0.5), H * 0.72, fz - 0.012);
-      b(M.dark, 0.36, 0.006, D * 0.5, 0, H + 0.002, 0);
+      // The basin under its cut edge, its drain, and a tall tap reaching over it.
+      b(M.dark, 0.37, 0.003, D * 0.52, 0, H + 0.0015, -0.01);
+      b(M.white, 0.35, 0.004, D * 0.48, 0, H + 0.002, -0.014);
+      c(M.chrome, 0.016, 0.003, 0, H + 0.005, -0.01);
       c(M.chrome, 0.012, 0.12, 0, H + 0.06, D / 2 - 0.08);
+      c(M.chrome, 0.009, 0.13, 0, H + 0.114, D / 2 - 0.145, "z");
+      c(M.chrome, 0.009, 0.018, 0, H + 0.105, D / 2 - 0.205);
       c(M.black, 0.014, 0.08, 0.26, H + 0.04, D / 2 - 0.08);
       b(M.chrome, Math.min(L, L * 0.92), 0.4, 0.01, 0, H + 0.38, D / 2 - 0.005);
       b(M.warm, Math.min(L * 0.6, 1.0), 0.03, 0.04, 0, H + 0.62, D / 2 - 0.03);
@@ -484,10 +513,13 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "litterbox": {
-      // A small grey covered litter box.
-      b(M.grey, L, H * 0.6, D, 0, H * 0.3, 0);
-      b(M.grey, L * 0.96, H * 0.4, D * 0.9, 0, H * 0.8, 0.01);
-      b(M.dark, L * 0.4, H * 0.45, 0.004, 0, H * 0.45, fz - 0.002);
+      // A small grey covered litter box: the tub, a domed lid over its rim with a grip, the way in at the front.
+      b(M.grey, L * 0.94, H * 0.5, D * 0.94, 0, H * 0.25, 0);
+      b(M.dark, L * 0.97, 0.008, D * 0.97, 0, H * 0.5, 0);
+      b(M.grey, L, H * 0.3, D, 0, H * 0.66, 0);
+      b(M.grey, L * 0.84, H * 0.16, D * 0.84, 0, H * 0.88, 0);
+      b(M.dark, L * 0.3, 0.014, 0.035, 0, H * 0.96 + 0.007, 0);
+      b(M.dark, L * 0.5, H * 0.42, 0.006, 0, H * 0.5, fz - 0.002);
       return g;
     }
     case "coatrack": {
@@ -599,11 +631,23 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       for (const sx of [-1, 1]) b(M.chrome, 0.02, top, 0.02, sx * (L / 2 - 0.02), top / 2, 0);
       c(M.chrome, 0.008, L, 0, top * 0.86, 0, "x");
       b(M.black, L, 0.02, D, 0, top + 0.01, 0);
-      const n = Math.max(3, Math.floor(L / 0.06));
-      const tones = [M.dark, M.grey, M.white, M.soft, M.black];
+      // Each piece is cut to a shirt's or a coat's outline seen end on: sloped shoulders, sleeves hanging clear of the
+      // body, its own length; long things together at one end, as anyone hangs them.
+      const n = Math.max(3, Math.floor(L / 0.06)), step = (L - 0.1) / n, half = Math.min(D * 0.42, 0.19);
+      const tones = [M.dark, M.grey, M.white, M.soft, M.black, M.door];
       for (let i = 0; i < n; i++) {
-        const len = top * (0.4 + ((i * 7) % 5) * 0.06);
-        b(tones[(i * 3) % tones.length]!, 0.035, len, D * 0.8, -L / 2 + 0.05 + (i + 0.5) * ((L - 0.1) / n), top * 0.85 - len / 2, 0);
+        const long = i > n * 0.7, len = top * (long ? 0.56 + (i % 3) * 0.03 : 0.38 + ((i * 7) % 4) * 0.02), w = half * (0.9 + ((i * 5) % 3) * 0.05);
+        const cuff = Math.min(len * 0.86, top * 0.36), right: [number, number][] = [[0.16, 0], [0.66, 0.035], [1, cuff], [0.8, cuff + 0.01], [0.62, 0.13], [0.66, len]];
+        const cut = new THREE.Shape();
+        right.forEach(([x, y], k) => (k ? cut.lineTo(x * w, -y) : cut.moveTo(x * w, -y)));
+        [...right].reverse().forEach(([x, y]) => cut.lineTo(-x * w, -y));
+        const geo = new THREE.ExtrudeGeometry(cut, { depth: 0.026, bevelEnabled: false }), piece = new THREE.Mesh(geo, tones[(i * 5 + (i >> 2)) % tones.length]!);
+        made.push(geo);
+        const x = -L / 2 + 0.05 + (i + 0.5) * step;
+        piece.rotation.y = Math.PI / 2;
+        piece.position.set(x - 0.013, top * 0.835, 0);
+        g.add(piece);
+        b(M.chrome, 0.004, 0.035, 0.004, x, top * 0.848, 0);
       }
       return g;
     }

@@ -680,8 +680,9 @@ export class House {
     white.name = "white walls";
     this.disposers.push(() => (white.geometry.dispose(), paint.dispose()));
     this.world.add(white);
-    // Plain shading: the walls cover much of the picture, and a sheen on glass this faint never showed.
-    const glass = new THREE.MeshLambertMaterial({ color: WALL_WHITE, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
+    // Plain shading, and only the near face of each wall: they cover much of the picture, a sheen on glass this faint never
+    // showed, and one face at this strength reads as the two at 0.16 it replaced, for half the work.
+    const glass = new THREE.MeshLambertMaterial({ color: WALL_WHITE, transparent: true, opacity: 0.29, depthWrite: false, emissive: 0x1a2030, emissiveIntensity: 0.4 });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), glass, boxes(this.walls, WH, T, 0), 5));
     const cap = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0.7, depthWrite: false });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), cap, boxes(this.walls, 0.012, T + 0.006, WH), 6));

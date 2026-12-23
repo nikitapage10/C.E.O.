@@ -122,6 +122,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - The plants' two rooms (`plantRooms.ts`; the office is `@ceo/engine/web/home/office.ts`, shared with the Workshop; Nikita 2026-12-23) are generic sets he described: the cabinet between a door and a glazed wall, a black cat bed in front, and
   the 3D printer's wood-topped bench under the office windows. Keep them that way: no plan, address or photo of the home in the code. The windows follow the real hour. Myshka
   walks in, looks, paws a leaf now and then and naps (`catRounds`). Under the pointer a plant gets the light to itself, softly, never to full dark.
+- Every tale has a showpiece (`plantShows.ts`, effects in `plantSpectacle.ts`): Nikita found the first acts "a little too safe and simple" and likes them funny, so go big: a
+  living sky, real light, things that land with weight, and one joke. Effects are shaders driven by the tale's time, so they stay cheap and hold on a pause.
 - A told tale is acted out around the pedestal (`plantActs.ts`, toys in `plantProps.ts`; Nikita, 2026-12-23): the room dims, the plant stays put, and there are
   no cuts or moving scenes. Everything is a function of the recording's own time, so pausing holds the scene. The cues that start each scene, the retimed pauses and
   the soft sound effects are made privately and filed as one mix (`PUT /api/haven { tale: { id, audio, starts, secs, cues } }`). He likes the narrator: fix pauses in the

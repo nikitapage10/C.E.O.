@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FIRST_EMPTY_MS, QUIET_MS, hear, isGoodbye, press, reset, start, stop, setDeps, useListen, type ListenDeps } from "./session.ts";
+import type { Heard } from "../roomvoice/roomVoice.ts";
+
+/** A fake browser: words come from the test, answers from `answers`. Everything said is made up. */
+function world() {
+  const listens: { say: (words: string) => void; over: () => void; end: Heard; cancelled: boolean }[] = [];
+  const sent: Record<string, unknown>[] = [];
+  const played: string[] = [];
+  const w = {
+    listens,
+    sent,
+    played,
+    blockSound: false,
+    status: 200,
+    answer: { say: "Two eggs left.", voice: "haven", audio: "A".repeat(120) } as Record<string, unknown>,
+    deps: {
+      listen: (onWords, onOver) => {
+        const l = { say: (t: string) => ((l.end = { text: t }), onWords(t)), over: onOver, end: { none: true } as Heard, cancelled: false };
+        listens.push(l);
+        return { finish: async () => l.end, cancel: () => void (l.cancelled = true) };
+      },
+      fetch: (async (_u: unknown, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return new Response(JSON.stringify(w.answer), { status: w.status });
+      }) as typeof fetch,
+      play: async (a) => {
+        if (w.blockSound) throw new Error("NotAllowedError");
+        played.push(a);
+      },
+      unlock: () => undefined,
+      hush: () => undefined,
+    } satisfies ListenDeps as ListenDeps,
+  };
+  setDeps(w.deps);
+  return w;
+}
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => (reset(), vi.useRealTimers()));
+
+describe("the Listen page", () => {
+  it("opens listening, sends on a pause, says the answer, and listens again with the talk so far", async () => {
+    const w = world();
+    start();
+    expect(useListen.getState().phase).toBe("listening");
+    w.listens[0]!.say("how many eggs");
+    w.listens[0]!.say("how many eggs are left");
+    await vi.advanceTimersByTimeAsync(QUIET_MS - 1);
+    expect(w.sent).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(w.sent[0]).toEqual({ room: "listen", text: "how many eggs are left", history: [] });
+    expect(useListen.getState().lines.map((l) => [l.who, l.text, l.voice])).toEqual([
+      ["nikita", "how many eggs are left", undefined],
+      ["skippy", "Two eggs left.", "haven"],
+    ]);
+    expect(w.played).toHaveLength(1);
+    expect(useListen.getState().phase).toBe("listening");
+    w.listens[1]!.say("add a dozen");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(w.sent[1]!.history).toEqual([
+      { who: "nikita", text: "how many eggs are left" },
+      { who: "skippy", text: "Two eggs left." },
+    ]);
+  });
+
+  it("goes quiet after a stretch of nothing, and on a goodbye, without asking anything", async () => {
+    const w = world();
+    start();
+    await vi.advanceTimersByTimeAsync(FIRST_EMPTY_MS);
+    expect(useListen.getState().phase).toBe("idle");
+    press();
+    w.listens[1]!.say("okay that's all, Skippy");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(useListen.getState().phase).toBe("idle");
+    expect(w.sent).toHaveLength(0);
+    expect(isGoodbye("stop the vacuum")).toBe(false);
+    expect(isGoodbye("never mind the milk, get oat")).toBe(false);
+  });
+
+  it("asks for one tap when the browser refuses the mic without one, and says how to allow it after one", async () => {
+    const w = world();
+    start();
+    w.listens[0]!.end = { error: "The browser blocked the microphone." };
+    w.listens[0]!.over();
+    await flush();
+    expect(useListen.getState()).toMatchObject({ phase: "idle", note: "Tap to talk." });
+    press();
+    w.listens[1]!.end = { error: "The browser blocked the microphone." };
+    w.listens[1]!.over();
+    await flush();
+    expect(useListen.getState().note).toMatch(/Allow it for this site/);
+  });
+
+  it("shows the answer when the sound is held back, and plays it on one tap", async () => {
+    const w = world();
+    w.blockSound = true;
+    start();
+    w.listens[0]!.say("how many eggs");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(useListen.getState()).toMatchObject({ soundTap: true, phase: "listening" });
+    w.blockSound = false;
+    await hear();
+    expect(w.played).toHaveLength(1);
+    expect(useListen.getState().soundTap).toBe(false);
+  });
+
+  it("drops an answer still on its way when the page is left, and says so when signed out", async () => {
+    const w = world();
+    start();
+    w.listens[0]!.say("how many eggs");
+    vi.advanceTimersByTime(QUIET_MS);
+    stop();
+    await flush();
+    expect(useListen.getState().lines.filter((l) => l.who === "skippy")).toEqual([]);
+    w.status = 401;
+    start();
+    w.listens.at(-1)!.say("hello");
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(useListen.getState().signedOut).toBe(true);
+  });
+});

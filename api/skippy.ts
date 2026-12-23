@@ -839,6 +839,8 @@ export interface PhoneTurn {
   floor?: boolean;
   /** Skippy asked to look at the screen (#1027): the browser captures the page and asks again with the shot. */
   needScreen?: boolean;
+  /** Which room the answer is about, for the submind that chimes in (2026-12-23); left out for Skippy himself. */
+  room?: LogRoom;
 }
 
 /**
@@ -871,7 +873,7 @@ export async function roomAnswer(message: string, history: { who: "nikita" | "sk
 
 /** A turn's answer as the phone and a room's voice read it. */
 async function turnOf(res: Response): Promise<PhoneTurn> {
-  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; deeper?: unknown; needScreen?: unknown };
+  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
   if (res.ok && body.deeper === "floor") return { reply: "", handedOff: false, floor: true };
   if (res.ok && body.needScreen === true) return { reply: "", handedOff: false, needScreen: true };
   if (res.status === 422) return { reply: "", handedOff: false, error: "private" };
@@ -889,8 +891,12 @@ async function turnOf(res: Response): Promise<PhoneTurn> {
     ...(wrote.length && { wrote, did: words(body.did) }),
     ...(body.quiet === true && { quiet: true }),
     ...(typeof body.tier === "string" && { tier: body.tier }),
+    ...(typeof body.needs !== "string" && CHIMES.has(body.room as LogRoom) && { room: body.room as LogRoom }),
   };
 }
+
+/** The rooms whose submind can chime in on an answer; the Kernel and "none" are Skippy himself. */
+const CHIMES: ReadonlySet<LogRoom> = new Set<LogRoom>(["green", "exchange", "boiler", "foundry", "relay", "haven", "studio"]);
 
 /* ── A Talk call's asks (#926): the same brain, quick on the call, deeper on its own ── */
 

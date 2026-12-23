@@ -140,7 +140,7 @@ function Account({ view, now, send }: { view: ShelfView; now: number; send: (b: 
         </button>
       ) : open ? (
         <form onSubmit={(e) => void submit(e)}>
-          <p>Your Parcel Pending login, so packages clear within about 10 minutes of pickup. It is encrypted, and only ever used to read your package list.</p>
+          <p>Your Parcel Pending login, so packages clear by themselves after pickup. It is encrypted, only ever used to read your package list, and only about twice a day while something waits.</p>
           <label>
             Email
             <input name="login" type="email" autoComplete="off" required maxLength={200} />

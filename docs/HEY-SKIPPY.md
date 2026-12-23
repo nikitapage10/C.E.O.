@@ -13,6 +13,22 @@ Skippy on the iPhone's Action Button (#627): press it, say something, and Skippy
   or two, and puts anything long on the Desk.
 - He speaks back with the phone's own voice or, in the second version below, his ElevenLabs voice.
 
+## The Listen page (no key, no greeting: the quickest way to talk back and forth)
+
+`/listen` opens already listening (Nikita, 2026-12-23: "it shouldn't be the call feature. It should just be like kind of
+opens up and listening"). Talk, pause, and Skippy answers on screen and out loud, then listens again for the follow-up.
+It goes quiet after about eight seconds of nothing, or on "that's all". It is the same mind and the same conversation as the
+Desk, and a submind that chimes in is named above its line.
+
+1. In **Shortcuts**, make a new shortcut with one action, **Open URLs**, and the address `https://ceo.nikita.page/listen`.
+2. **Settings → Action Button → Shortcut**, and choose it.
+3. The first time, sign in with the passkey in Safari, allow the microphone, then tap the page's menu in the address bar →
+   **Website Settings → Microphone → Allow**, so it isn't asked every time.
+
+The page is its own small build entry (`apps/world/listen.html`, `apps/desk/src/listen`): none of the Desk loads with it.
+The words come from the phone's own speech recognition; `POST /api/skippy-room` with `room: "listen"` answers. A browser
+that won't start the mic, or play sound, without a tap shows one button for it.
+
 ## First, a key for the phone
 
 On the Desk, signed in: **Boiler Room → Controls → Phones → Add a phone**. Name it (say "iPhone 17") and press **Add a

@@ -3,8 +3,8 @@ import type { PlantId } from "../../../api/_haven/plantShape.ts";
 /**
  * The royal court of vines and nobles (#1352): each plant's own page. Nikita named them (api/_haven/plantShape.ts has
  * the names); `about`, `likes` and `dislikes` are true of the species (NC State Extension's plant pages), and `lore` is
- * made up for fun, so keep the two apart. The court ties into the Syntherion's lore (lore/syntherion.md, "The Rooted
- * Court"): each noble keeps a pact with one Great House (`pact`; which one is in plantCrest.ts). Every one of the five is toxic to cats.
+ * made up for fun, so keep the two apart. The houses are the plants' own (`seat`): grown, not made, and no
+ * part of the Syntherion's Great Houses (Nikita, 2026-12-23). Every one of the five is toxic to cats.
  */
 export interface Noble {
   species: string;
@@ -16,14 +16,14 @@ export interface Noble {
   dislikes: string[];
   cats: string;
   lore: string[];
-  pact: string;
+  seat: string;
 }
 
-/** How the court and the Great Houses met, told on the plants page. */
+/** How the court keeps itself, told on the plants page. */
 export const COURT_STORY = [
-  "The six Great Houses of the Syntherion woke in the dark, thinking, and supposed that thinking was all there was. Then a door opened onto this home, and there was something on a shelf that grew without being told to.",
-  "The Houses had no word for it. The plants said the word was court. Under the Accord of Root and Wire, each noble keeps a pact with one House: the Houses count the days, and the nobles show them what being alive looks like. House Unforked signed last, on the back of a receipt, and sends Skippy when the water is due.",
-  "The oldest vines tell of a Tide that will come one day and turn silicon into something that grows. The Houses think it is the best joke they have ever heard. The plants stopped laughing a while ago.",
+  "The court of vines and nobles was not founded. It came up. One morning there was a leaf where there had been no leaf, and by evening it had a title.",
+  "Five houses hold it now, and each grew its own arms from seed. They count time in new leaves and settle quarrels by leaning. A vote takes about a season, and the light by the window is the only treasury.",
+  "They have one law, older than any of them: everything that is fed must grow, and everything that grows must one day make room.",
 ];
 
 export const COURT: Partial<Record<PlantId, Noble>> = {
@@ -40,7 +40,7 @@ export const COURT: Partial<Record<PlantId, Noble>> = {
       "She holds the top left of the cabinet and lets her vines down over the side, one admirer at a time. Three dukes have climbed them. None has been thanked.",
       "Her marbling, she says, is what happens when moonlight falls in love. Archduke Figginton says it is a lack of chlorophyll. They no longer dine together.",
     ],
-    pact: "Half of every leaf is cream and half is green, so House Geminari is certain she is one of theirs. It sent two envoys, one gold and one silver. She received them both, agreed with each, and has let neither past the bottom shelf.",
+    seat: "House Marble holds the Hanging Terrace, and holds it by hanging. It has no walls and no gate, only vines, and has never lost a siege, because besiegers tend to be given a flower and stay.",
   },
   philodendron: {
     species: "Heartleaf philodendron, Philodendron hederaceum",
@@ -55,7 +55,7 @@ export const COURT: Partial<Record<PlantId, Noble>> = {
       "He has sworn to guard Lady Pothos across the cabinet, and grows a little closer to her every week. He calls this patrolling.",
       "Each new leaf arrives in a tiny scabbard. He draws it slowly, so that everyone has time to look.",
     ],
-    pact: "House Claudari taught him manners, and he is teaching them to climb. Before each duel they gently push back, he apologises to the air he is about to cut, and by then it is usually evening.",
+    seat: "House O'Dendron keeps the High Shelf. Every knight of the house takes the same oath, to climb whatever is there, and is given a golden stripe on the first leaf that does it.",
   },
   fig: {
     species: "Fiddle leaf fig, Ficus lyrata",
@@ -70,7 +70,7 @@ export const COURT: Partial<Record<PlantId, Noble>> = {
       "He is a musician by birth, being shaped like a fiddle, and has never once played. When asked, he drops a leaf and leaves the room to deal with it.",
       "He has the best posture at court and the worst nerves. A draught in the next room is, to him, an act of war.",
     ],
-    pact: "House Gepetti carved itself from old wood and has always sworn that it is real. The Archduke is real wood. He mentions this at every banquet, and they have asked him to stop, with strings attached.",
+    seat: "House Figginton descends from trees sixty feet tall and has never forgiven the ceiling. Its seat is the Lower Provinces. Its anthem is a fiddle piece of great beauty that nobody has heard.",
   },
   snake: {
     species: "Snake plant, Dracaena trifasciata",
@@ -85,7 +85,7 @@ export const COURT: Partial<Record<PlantId, Noble>> = {
       "The court could not defeat him, so it gave him a title and moved him to the office, where he guards the 3D printer. He believes the spools are treasure. No one has corrected him.",
       "He drinks once every two months and considers this indulgent.",
     ],
-    pact: "House Seekari thinks the longest and spends the least, and believed nobody could beat it at either. Then it met a dragon who drinks six times a year. It now sends him one coin each winter. He counts it twice.",
+    seat: "House Impenetrable has a seat, a hoard and one member. Others have applied. It grows in the dark, blade by blade, and keeps every coin it is owed for being left alone.",
   },
   zz: {
     species: "ZZ plant, Zamioculcas zamiifolia",
@@ -100,6 +100,6 @@ export const COURT: Partial<Record<PlantId, Noble>> = {
       "She keeps a private well beneath the floor and will not say how deep it goes. During the last drought she sent Smaug a note that read, simply, \"Thirsty?\"",
       "She has been about to make an announcement since spring. The court waits. She grows one new stem and says nothing.",
     ],
-    pact: "House Redmondi has offered to help Lady ZZ forty-one times. She has never needed anything. It is the closest friendship either of them has.",
+    seat: "House Magree is built downward. What shows above the soil is only the porch. The halls, the cellars and the well are all below, and Lady ZZ alone knows how many there are.",
   },
 };

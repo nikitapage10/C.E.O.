@@ -42,15 +42,18 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts
   (`plantCourt.ts`) must be true of the species; the lore is made up, so keep the two apart. Lore that names
   a real person goes in the private store (`absent` in `haven/plants.json`), never the repo. All five are toxic to cats, and each page says so. Opening a plant is its portrait: blackout, one
-  spotlight, its regalia, its own painted banner (`plantCrest.ts`) and across from it the glowing sigil of the Great House it
-  keeps a pact with (Nikita: he loves organic against AI). A new plant needs a house, arms, regalia and a pact, plus its row
-  in lore/syntherion.md, "The Rooted Court". Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
+  spotlight, its regalia, its house's painted banners (`plantCrest.ts`)
+  and living roots on the plinth. The plant houses are organic and their own: no Syntherion, Great Houses or Tide in them
+  (Nikita, 2026-12-23). A new plant needs a house, arms, regalia and a seat. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
   (Nikita, 2026-12-23): its tank level can't be read, so don't promise it.
 - **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
   with black locks, standing in the building's lobby (`packageLobby.ts`: charcoal panels, patterned paper, oak parquet, pressed tin,
   wire globes, plants; plain white walls were "lame and boring"). Kiosk A is the big bank, Kiosk B a shorter one round the corner, the package room a little
   room of its own full of parcels. Nikita found a flat card list "boring and lame" and a green and brass mailroom "a little too
-  fancy" (2026-12-23): when a real place exists, ask for or find a photo first and draw that. Each waiting parcel comes out of
+  fancy" (2026-12-23): when a real place exists, ask for or find a photo first and draw that. With nothing waiting the camera
+  stands back so the package room, both kiosks and the lounge are in one view (his ask); WASD or a drag swings it a little. The
+  parcel account is read twice a day at most, plus once when it settles a question (Nikita: a "low pull").
+  Each waiting parcel comes out of
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
   the drawing, never in the stored plan. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.

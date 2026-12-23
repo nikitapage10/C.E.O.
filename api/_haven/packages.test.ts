@@ -8,7 +8,7 @@ import { sealKey } from "../_email/seal.js";
 import { parcelOf } from "../_email/tick.js";
 import { HomeVault, homeKey, vaultPath } from "./devices/vault.js";
 import { isParcelMail, readParcelMail } from "./packageMail.js";
-import { ACCOUNT_FRESH_MS, addMail, clearQuiet, DAY, feeAt, feeClock, HOUR, MINUTE, prune, settleAccount, waiting, type Package, type ParcelMail } from "./packageShape.js";
+import { addMail, clearQuiet, DAY, feeAt, feeClock, HOUR, MINUTE, prune, settleAccount, waiting, type Package, type ParcelMail } from "./packageShape.js";
 import { arrivedPing, askAt, endingPing, mailShelf, markPicked, packagesGet, packagesPost, runShelf, SHELF_PATH, shelfText, ShelfStore, viewOf, type ShelfView } from "./packages.js";
 import { readParcels, PARCEL_HOST, type StoredAccount } from "./parcelAccount.js";
 
@@ -161,11 +161,11 @@ describe("what the parcel account proves", () => {
     expect(got[2]).toMatchObject({ cleared: null, seenAt: null });
   });
 
-  it("outranks a missing reminder while it is fresh", () => {
+  it("outranks a missing reminder once it was read after the reminder was due", () => {
     const [p] = shelve(mail(T0));
     const now = T0 + DAY + 2 * HOUR;
-    expect(clearQuiet([{ ...p!, seenAt: now - MINUTE }], now)[0]!.cleared).toBeNull();
-    expect(clearQuiet([{ ...p!, seenAt: now - ACCOUNT_FRESH_MS }], now)[0]!.cleared).not.toBeNull();
+    expect(clearQuiet([{ ...p!, seenAt: T0 + DAY + 21 * MINUTE }], now)[0]!.cleared).toBeNull();
+    expect(clearQuiet([{ ...p!, seenAt: T0 + DAY - HOUR }], now)[0]!.cleared).not.toBeNull();
   });
 });
 
@@ -265,11 +265,23 @@ describe("the shelf's store and pings", () => {
     expect((await vault.read<StoredAccount>("parcel-account"))!.token).toBe("new");
     expect((await store.read()).packages[0]!.seenAt).toBe(T0 + HOUR);
     refuse = true;
-    expect(await runShelf({ store, vault, ping, fetch, now: T0 + 2 * HOUR })).toBe("refused");
-    expect(await runShelf({ store, vault, ping, fetch, now: T0 + 3 * HOUR })).toBe("idle");
+    expect(await runShelf({ store, vault, ping, fetch, now: T0 + 13 * HOUR })).toBe("refused");
+    expect(await runShelf({ store, vault, ping, fetch, now: T0 + 14 * HOUR })).toBe("idle");
     expect(logins).toBe(2);
     expect(await vault.read("parcel-account")).toBeNull();
     expect((await store.read()).account.state).toBe("refused");
+  });
+
+  it("reads the account twice a day, and once more when a reminder is late", async () => {
+    const { store, vault, ping, shelf } = setup();
+    await shelf.add(mail(T0), true);
+    await vault.write("parcel-account", { login: "someone@example.com", password: "made-up-1", token: "t1" } satisfies StoredAccount);
+    await store.update((s) => ({ ...s, account: { state: "ok", checkedAt: T0, okAt: T0, found: { waiting: 1, collected: 0 } } }));
+    const fetch = async () => Response.json({ data: [] });
+    const read: number[] = [];
+    for (let now = T0; now < T0 + DAY + 2 * HOUR; now += 5 * MINUTE) if ((await runShelf({ store, vault, ping, fetch, now })) === "checked") read.push(now - T0);
+    // Two on the clock, then one for the reminder that never came.
+    expect(read).toEqual([12 * HOUR - 5 * MINUTE, DAY - 10 * MINUTE, DAY + 20 * MINUTE]);
   });
 
   it("asks once, 20 minutes after the code was up at the kiosk", async () => {

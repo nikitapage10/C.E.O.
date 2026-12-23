@@ -12,6 +12,7 @@
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
     { "route": "/relay", "rewrite": "/index.html" },
     { "route": "/relay/*", "headers": { "Cache-Control": "no-cache" } },
+    { "route": "/listen", "rewrite": "/listen.html" },
     { "route": "/hey-skippy/hello.mp3", "rewrite": "/api/hey-skippy" }
   ],
   "navigationFallback": {

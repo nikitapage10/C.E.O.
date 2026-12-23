@@ -237,7 +237,7 @@ export function lobby(s: Stage, p: Plan) {
 
   /* the floor, and the tile border at the lockers' feet */
   const oak = wrap(parquet(), 18, 18);
-  plane(44, 44, s.mat({ map: oak, bumpMap: oak, bumpScale: 0.25, roughness: 0.42, envMapIntensity: 0.9 }), -2, 0, 0, UP);
+  plane(44, 44, s.mat({ map: oak, bumpMap: oak, bumpScale: 0.25, roughness: 0.6, envMapIntensity: 0.8 }), -2, 0, 0, UP);
   const edge = (len: number) => s.mat({ map: wrap(diamonds(), Math.round(len / 0.36), 1), roughness: 0.35 });
   const aLen = p.side + 0.45 - p.aEnd, bLen = p.bStart + 1.45 - p.bEnd;
   plane(aLen, 0.36, edge(aLen), p.aEnd + aLen / 2, 0.006, 0.3, UP);
@@ -245,7 +245,7 @@ export function lobby(s: Stage, p: Plan) {
   run.rotation.set(UP, 0, DOWN);
 
   /* the ceiling: a plain drop round the edge, a lit cove, pressed tin in the tray */
-  const tinMat = s.mat({ map: wrap(tin(false), 24, 24), bumpMap: wrap(tin(true), 24, 24), bumpScale: 2.2, metalness: 0.75, roughness: 0.3, envMapIntensity: 2.2 });
+  const tinMat = s.mat({ map: wrap(tin(false), 20, 20), bumpMap: wrap(tin(true), 20, 20), bumpScale: 1.4, metalness: 0.7, roughness: 0.42, envMapIntensity: 1.9 });
   plane(30, 30, tinMat, -4, H + 0.3, 4, DOWN);
   const x1 = p.side + 1.3, z1 = 1.1, x2 = 9.5, z2 = endZ + 1.3;
   for (const [a, b, c, d] of [[-24, x1, room.d * -1 - 2, z1], [wallX, x1, endZ - 1, -room.d - 2], [x1, x2, endZ - 1, z2], [x2, 24, endZ - 1, 20], [-24, x2, 7.5, 20]] as const) s.box(b - a, 0.3, d - c, soffit, (a + b) / 2, H + 0.15, (c + d) / 2).castShadow = false;
@@ -380,7 +380,7 @@ export function lobby(s: Stage, p: Plan) {
   const milk = s.mat({ color: 0xfff6e6, emissive: 0xffedd0, emissiveIntensity: 0.95, roughness: 0.5 });
   const wires = s.geo(new THREE.EdgesGeometry(new THREE.SphereGeometry(1.012, 22, 16), 1));
   const wire = new THREE.LineBasicMaterial({ color: 0x2a2520, transparent: true, opacity: 0.75 });
-  for (const [x, y, z, k] of [[-2.2, 3.62, 2.1, 0.36], [-2.95, 3.86, 1.75, 0.27], [-6.6, 3.7, 1.9, 0.34], [-11.9, 3.9, 0.9, 0.24], [3.3, 3.55, -2.6, 0.36], [3.9, 3.85, -3.3, 0.27], [4.2, 3.5, -6.6, 0.38], [5.1, 3.8, -7.1, 0.3], [5, 3.3, -6, 0.27]] as const) {
+  for (const [x, y, z, k] of [[-0.1, 3.62, 2.1, 0.36], [-0.9, 3.86, 1.75, 0.27], [-5, 3.7, 1.9, 0.34], [-13.2, 3.75, 1.5, 0.3], [3.3, 3.55, -2.6, 0.36], [3.9, 3.85, -3.3, 0.27], [4.2, 3.5, -6.6, 0.38], [5.1, 3.8, -7.1, 0.3], [5, 3.3, -6, 0.27]] as const) {
     const b = new THREE.Mesh(ball, milk), w = new THREE.LineSegments(wires, wire);
     for (const m of [b, w]) {
       m.position.set(x, y, z);
@@ -392,7 +392,7 @@ export function lobby(s: Stage, p: Plan) {
 
   /* plants */
   const leaf = s.mat({ color: 0x3c5a34, roughness: 0.6, side: THREE.DoubleSide }), pot = s.mat({ color: 0x1c1d1f, roughness: 0.5 }), gold = s.mat({ color: 0xa88a55, roughness: 0.35, metalness: 0.7 });
-  plant(s, pot, leaf, (p.aEnd + rx1) / 2 + 0.05, 0, wallZ + 0.62, 1.25, 3);
+  plant(s, pot, leaf, rx0 - 2.6, 0, wallZ + 0.7, 1.35, 3);
   plant(s, gold, leaf, ax - 0.75, 0, endZ + 0.75, 1.4, 8);
   plant(s, pot, leaf, sx + 2.9, 0, endZ + 0.7, 1.3, 21);
   plant(s, gold, leaf, rx0 - 0.75, 0, wallZ + 0.65, 1.15, 34);

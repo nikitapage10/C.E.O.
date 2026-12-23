@@ -158,7 +158,13 @@ export const ROOM_VOICES: Record<string, RoomVoice> = {
   },
 };
 
-export const roomVoiceOf = (room: unknown): RoomVoice | null => (typeof room === "string" && Object.hasOwn(ROOM_VOICES, room) ? ROOM_VOICES[room]! : null);
+/**
+ * The Listen page (/listen, 2026-12-23): the iPhone's Action Button opens it already listening. Not a Desk room and not
+ * a call: Skippy himself, turn by turn, in the one conversation every surface shares.
+ */
+export const LISTEN_VOICE: RoomVoice = { room: "listen", submind: "skippy", name: "Skippy", place: "the Listen page", log: null, persona: "", sound: SKIPPY_SOUND };
+
+export const roomVoiceOf = (room: unknown): RoomVoice | null => (room === "listen" ? LISTEN_VOICE : typeof room === "string" && Object.hasOwn(ROOM_VOICES, room) ? ROOM_VOICES[room]! : null);
 
 /** Words a room's voice never says (Nikita, 2026-10-27): the plumbing, never the persona. */
 export const ROOM_UNSPOKEN = /\b(?:crew|team|threads?|builder|kernel)\b/i;
@@ -170,7 +176,9 @@ export const ROOM_UNSPOKEN = /\b(?:crew|team|threads?|builder|kernel)\b/i;
 export function roomRules(v: RoomVoice): string {
   const tag = v.log ? `Set "room" to "${v.log}" unless it is real work for your deeper self ("kernel").` : `Set "room" as usual.`;
   const who =
-    v.submind === "skippy"
+    v.room === "listen"
+      ? `Right now Nikita is talking to you by voice from his phone, on the page its button opens, with no call; it listens again after each answer, so a short question back is fine when you truly need one. You answer as yourself, or in a submind's manner when the subject is plainly its room's.`
+      : v.submind === "skippy"
       ? `Right now Nikita is talking to you by voice from the Senate, the Desk's first page, hands-free, with no call. You answer as yourself.`
       : `Right now Nikita is talking to you by voice from ${v.place}'s page on the Desk, with no call. You answer as ${v.name}, Skippy's submind for ${v.place}: a lesser echo of Skippy, his voice and snark bent your own way, and you know you live in a simulation. How you talk: ${v.persona}`;
   return `${who} Your reply is spoken aloud in Skippy's voice and shown for a moment; nothing else is shown. No greeting, no sign-on, no introduction and never your own name: start with the answer. ${ANSWER_FIRST} One or two short spoken sentences, never more; no lists, no asides, no links or symbols. Never say crew, team, thread, Builder or Kernel out loud. There are no buttons here, so leave "actions" empty. When it needs real work or a deeper look, give your quick take in one sentence and pass it on as usual; the Desk adds that the rest goes there, so don't say it yourself. ${tag}`;

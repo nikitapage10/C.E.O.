@@ -1,11 +1,10 @@
 import * as THREE from "three";
-import { HOUSE_LOOK, PACT, SIGILS, drawArms, drawSigil, type House } from "./plantCrest.ts";
+import { HOUSE_LOOK, drawArms, type House } from "./plantCrest.ts";
 
 /**
  * A noble's portrait (#1352): the dark stage a plant is shown on when it is opened. A plinth, a velvet curtain and the
- * house's painted banner in its colours, one beam from above with dust in it, and the noble's own regalia. Across from the
- * cloth hangs a pane of light with the sigil of the Great House it keeps a pact with, and that House's wires run over
- * the floor and climb the plinth the way a vine would: the grown and the made. All drawn in code.
+ * house's painted banners in its colours, one beam from above with dust in it, and the noble's own regalia. Living roots
+ * creep over the floor and climb the plinth, putting out leaves and the house's blossom. All drawn in code.
  * An absent noble (`away`, `gone`) gets the bare plinth, and one who is gone leaves a crown on it.
  */
 export type StageId = House | "away" | "gone";
@@ -32,7 +31,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: number; h: number }): Stage {
   const group = new THREE.Group(), set = SET[id];
-  const look = id === "away" || id === "gone" ? { cloth: "#23202c", trim: "#efe6ff" } : HOUSE_LOOK[id];
+  const look = id === "away" || id === "gone" ? { cloth: "#23202c", trim: "#efe6ff", bloom: "#efe6ff" } : HOUSE_LOOK[id];
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
   const gold = std({ color: 0xf0bd5a, metalness: 1, roughness: 0.24, envMap: env, envMapIntensity: 0.9 });
   const steel = std({ color: 0xdfe6ec, metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 0.9, flatShading: true });
@@ -77,8 +76,8 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   floor.rotation.x = -Math.PI / 2;
   floor.castShadow = false;
 
-  /* ── the curtain, the banner and the pane across from it ── */
-  let wires: THREE.ShaderMaterial | null = null;
+  /* ── the curtain, the banners and the roots ── */
+  const roots: { body: THREE.Mesh; tips: { o: THREE.Object3D; at: number; size: number }[] }[] = [];
   const drape = new THREE.PlaneGeometry(4.4, 2.9, 260, 1), dp = drape.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < dp.count; i++) {
     const x = dp.getX(i);
@@ -124,69 +123,66 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
       group.add(b);
       return b;
     };
-    const left = hang(-1);
-    add(left, cg, cloth, 0, -bh / 2, 0);
-    add(left, new THREE.CylinderGeometry(0.007, 0.007, bw + 0.07, 14), gold).rotation.z = Math.PI / 2;
-    for (const e of [-1, 1]) add(left, new THREE.SphereGeometry(0.014, 16, 12), gold, (e * (bw + 0.07)) / 2, 0, 0);
-
-    // The Great House's pane: smoked glass with its sigil in light.
-    const ally = PACT[id], glow = SIGILS[ally].glow, pc = document.createElement("canvas");
-    pc.width = 384;
-    pc.height = 768;
-    const y = pc.getContext("2d")!;
-    y.fillStyle = "rgba(10,14,22,.62)";
-    y.fillRect(0, 0, 384, 768);
-    y.strokeStyle = glow;
-    y.globalAlpha = 0.13;
-    y.lineWidth = 1;
-    for (let i = 0; i < 768; i += 6) y.strokeRect(-2, i, 390, 0.01);
-    y.globalAlpha = 0.8;
-    y.lineWidth = 3;
-    y.strokeRect(14, 14, 356, 740);
-    // Its border runs on as traces, with a pad at each end.
-    y.globalAlpha = 0.6;
-    y.fillStyle = glow;
-    for (let i = 0; i < 9; i++) {
-      const px = 60 + i * 33, len = 60 + ((i * 53) % 90);
-      y.beginPath();
-      y.moveTo(px, 754);
-      y.lineTo(px, 754 - len);
-      y.lineTo(px + (i % 2 ? 14 : -14), 740 - len);
-      y.stroke();
-      y.beginPath();
-      y.arc(px + (i % 2 ? 14 : -14), 734 - len, 6, 0, 7);
-      y.fill();
+    for (const side of [-1, 1]) {
+      const b = hang(side);
+      add(b, cg, cloth, 0, -bh / 2, 0);
+      add(b, new THREE.CylinderGeometry(0.007, 0.007, bw + 0.07, 14), gold).rotation.z = Math.PI / 2;
+      for (const e of [-1, 1]) add(b, new THREE.SphereGeometry(0.014, 16, 12), gold, (e * (bw + 0.07)) / 2, 0, 0);
     }
-    y.globalAlpha = 1;
-    drawSigil(y, ally, 192, 150, 300);
-    const light = new THREE.CanvasTexture(pc);
-    light.colorSpace = THREE.SRGBColorSpace;
-    light.anisotropy = 8;
-    const right = hang(1);
-    const pane = add(right, new THREE.PlaneGeometry(bw, bh * 0.98), new THREE.MeshBasicMaterial({ map: light, transparent: true, side: THREE.DoubleSide, toneMapped: false }), 0, -bh / 2, 0);
-    pane.castShadow = false;
-    add(right, new THREE.BoxGeometry(bw + 0.02, 0.008, 0.012), iron);
 
-    // Its wires: square turns over the floor, then up the plinth and round the pot's foot.
-    wires = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Color(glow) } },
-      vertexShader: "attribute float aS; varying float vU,vS; void main(){vU=uv.x;vS=aS;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: "uniform float uT,uK; uniform vec3 uC; varying float vU,vS; void main(){if(vU>uK)discard;float p=fract(vU-uT*.16+vS);float run=pow(p,14.);gl_FragColor=vec4(uC*(.34+1.5*run),1.);\n#include <colorspace_fragment>\n}",
-    });
-    for (let i = 0; i < 7; i++) {
-      const a = -0.35 + i * 0.42, c = Math.cos(a), n = Math.sin(a), F = -T + 0.004, x0 = 0.36 + i * 0.045, zMid = -0.3 + i * 0.085, rr = R * 1.19, col = R * 0.875;
-      const at = [V(x0, F, -0.46), V(x0, F, zMid), V(Math.max(c * rr + 0.05, 0.02), F, zMid + 0.02), V(c * rr, F, n * rr), V(c * rr, -T + 0.045, n * rr), V(c * col, -T + 0.075, n * col)];
-      const path = new THREE.CurvePath<THREE.Vector3>();
-      for (let k = 1; k < at.length; k++) path.add(new THREE.LineCurve3(at[k - 1]!, at[k]!));
-      // Off the floor it stops being a circuit and starts to grow: a curl up the column.
-      const grow = Array.from({ length: 14 }, (_, k) => {
-        const t = k / 13, w = a + Math.sin(t * 5 + i) * 0.28 * t;
-        return V(Math.cos(w) * col * 1.012, -T + 0.075 + (T - 0.135) * t * (0.72 + 0.28 * Math.sin(i * 2.3) ** 2), Math.sin(w) * col * 1.012);
-      });
-      path.add(new THREE.CatmullRomCurve3(grow));
-      const tube = new THREE.TubeGeometry(path, 150, 0.0022, 6);
-      tube.setAttribute("aS", new THREE.BufferAttribute(new Float32Array(tube.attributes.position!.count).fill(i * 0.37), 1));
-      group.add(new THREE.Mesh(tube, wires));
+    // Roots from under the curtain and out of the dark: they wander in over the floor, find the plinth and climb it.
+    const bark = std({ color: 0x6a4a2e, roughness: 0.85 }), green = std({ color: 0x4f8f3c, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x1d4a18, emissiveIntensity: 0.35 });
+    const bloom = std({ color: look.bloom, roughness: 0.6, side: THREE.DoubleSide, emissive: look.bloom, emissiveIntensity: 0.25 }), heart = std({ color: 0xffd56a, roughness: 0.6, emissive: 0xffb030, emissiveIntensity: 0.4 });
+    const leaf = new THREE.PlaneGeometry(1, 1, 4, 8), lp = leaf.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < lp.count; i++) {
+      const u = lp.getX(i) * 2, v = lp.getY(i) + 0.5;
+      lp.setXYZ(i, u * 0.34 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + v * 0.94)), 0.8), v, Math.abs(u) * 0.12 - v * v * 0.3);
+    }
+    leaf.computeVertexNormals();
+    let seed = 5 + id.length * 97;
+    const rnd = (a: number, b: number) => a + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (b - a);
+    const col = R * 0.875, F = -T + 0.006;
+    for (let i = 0; i < 11; i++) {
+      // Most of them come round the sides, where the light falls; the front stays open for the regalia.
+      const a = -0.55 + (i / 10) * (Math.PI + 1.1), way = a + rnd(-0.35, 0.35), far = rnd(0.7, 1.05), bend = rnd(-0.16, 0.16), out = (r: number, w: number, y: number) => V(Math.cos(w) * r, y, Math.sin(w) * r * 0.8);
+      const pts = [0, 0.25, 0.5, 0.75].map((t) => out(far + (R * 1.3 - far) * t, way + (a - way) * t + bend * Math.sin(t * 7 + i), F + rnd(0, 0.008)));
+      pts.push(V(Math.cos(a) * R * 1.17, -T + 0.012, Math.sin(a) * R * 1.17), V(Math.cos(a) * R * 1.12, -T + 0.046, Math.sin(a) * R * 1.12), V(Math.cos(a) * R * 0.96, -T + 0.062, Math.sin(a) * R * 0.96));
+      const climb = (T - 0.14) * rnd(0.55, 1), turn = rnd(-0.9, 0.9);
+      for (let k = 1; k <= 6; k++) {
+        const t = k / 6, w = a + turn * t + Math.sin(t * 6 + i) * 0.14;
+        pts.push(V(Math.cos(w) * col * 1.03, -T + 0.075 + climb * t, Math.sin(w) * col * 1.03));
+      }
+      const c = new THREE.CatmullRomCurve3(pts, false, "centripetal"), n = 150, thick = rnd(0.0055, 0.0095), g = new THREE.TubeGeometry(c, n, 1, 7), gp = g.attributes.position as THREE.BufferAttribute;
+      // Thick where it comes from, thin at the tip, and never quite round.
+      for (let k = 0; k < gp.count; k++) {
+        const t = Math.floor(k / 8) / n, q = c.getPointAt(t), r = thick * (1 - 0.78 * t) * (1 + 0.16 * Math.sin(t * 60 + i));
+        gp.setXYZ(k, q.x + (gp.getX(k) - q.x) * r, q.y + (gp.getY(k) - q.y) * r, q.z + (gp.getZ(k) - q.z) * r);
+      }
+      g.computeVertexNormals();
+      const tips: { o: THREE.Object3D; at: number; size: number }[] = [];
+      for (let k = 0; k < 13; k++) {
+        const t = 0.3 + (k / 12) * 0.69, q = c.getPointAt(t), along = c.getTangentAt(t), up = q.y > -T + 0.07, away = up ? V(q.x, 0, q.z).normalize() : V(0, 1, 0);
+        const o = new THREE.Group();
+        o.position.copy(q).addScaledVector(away, 0.003);
+        const flower = k % 6 === 4;
+        if (flower) {
+          o.quaternion.setFromUnitVectors(V(0, 0, 1), away.clone().add(V(0, up ? 0.25 : 0, 0.3)).normalize());
+          for (let m = 0; m < 5; m++) {
+            const petal = add(o, leaf, bloom);
+            petal.scale.set(0.95, 0.72, 0.8);
+            petal.rotation.z = (m / 5) * Math.PI * 2;
+          }
+          add(o, new THREE.SphereGeometry(0.16, 10, 8), heart, 0, 0, 0.06);
+        } else {
+          const side = along.clone().cross(away).normalize().multiplyScalar(k % 2 ? 1 : -1), y = side.add(along.clone().multiplyScalar(0.7)).addScaledVector(away, 0.45).normalize(), z = away.clone().addScaledVector(y, -away.dot(y)).normalize();
+          o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));
+          add(o, leaf, green);
+        }
+        for (const m of o.children) m.castShadow = false;
+        group.add(o);
+        tips.push({ o, at: t, size: flower ? rnd(0.017, 0.022) : rnd(0.026, 0.042) });
+      }
+      roots.push({ body: add(group, g, bark), tips });
     }
   }
 
@@ -381,9 +377,11 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
       crown.rotation.set(0.1, (1 - ease) * 2.4, set.tilt - droop * 0.3);
       beamMat.uniforms.uK!.value = dustMat.uniforms.uK!.value = Math.min(1, t / 0.9);
       dustMat.uniforms.uT!.value = time;
-      if (wires) {
-        wires.uniforms.uT!.value = time;
-        wires.uniforms.uK!.value = Math.min(1, Math.max(0, (t - 0.3) / 1.8));
+      // The roots grow in along their length, and each leaf opens as the tip goes by.
+      const grown = Math.min(1, Math.max(0, (t - 0.2) / 2.6));
+      for (const { body, tips } of roots) {
+        body.geometry.setDrawRange(0, Math.floor(grown * 150) * 42);
+        for (const { o, at: when, size } of tips) o.scale.setScalar(Math.max(0.0001, size * Math.min(1, Math.max(0, (grown - when) * 7 + (grown === 1 ? 1 : 0)))));
       }
     },
   };

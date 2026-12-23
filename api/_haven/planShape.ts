@@ -41,8 +41,8 @@ export const KINDS = [
   "potplant",
   // #1060: the coffee things on a mat beside the espresso machine, and a balcony's patio chair and table.
   "coffeekit", "patiochair", "patiotable",
-  // A stacked washer and dryer, and a water heater.
-  "washer", "heater",
+  // A stacked washer and dryer, a water heater, the kitchen run's tall cabinet, a toaster oven on the counter.
+  "washer", "heater", "pantry", "toaster",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 

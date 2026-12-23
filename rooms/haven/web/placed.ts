@@ -36,6 +36,9 @@ export function backing(plan: HavenPlan, x0: number, y0: number, x1: number, y1:
     [open("w") ? Infinity : x0 - px, -Math.PI / 2, h, w], // west
     [open("e") ? Infinity : px + pw - x1, Math.PI / 2, h, w], // east
   ];
-  const [, rot, along, into] = gaps.reduce((a, b) => (b[0] < a[0] ? b : a));
+  // A side the footprint runs well past is no wall either: a kitchen run that carries on beyond its own room backs onto
+  // the wall behind it, not onto its end (its doors were on that end, 2026-12-23).
+  const inside = gaps.filter((g) => g[0] >= -10);
+  const [, rot, along, into] = (inside.length ? inside : gaps).reduce((a, b) => (b[0] < a[0] ? b : a));
   return { rot, along, into };
 }

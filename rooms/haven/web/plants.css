@@ -471,6 +471,41 @@
   font-weight: 500;
   line-height: 1.15;
 }
+[data-room="haven"] .pl-noble {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+[data-room="haven"] .pl-arms {
+  flex: none;
+  width: 76px;
+}
+[data-room="haven"] .pl .pl-about .pl-motto {
+  color: var(--pl-gold);
+  font-style: italic;
+}
+[data-room="haven"] .pl-pact {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 8px 14px;
+}
+[data-room="haven"] .pl-pact svg {
+  width: 44px;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+[data-room="haven"] .pl .pl-pact h4 {
+  margin: 0;
+}
+[data-room="haven"] .pl-pact small {
+  display: block;
+  color: var(--pl-mute);
+  font-size: 13px;
+  font-weight: 400;
+}
+[data-room="haven"] .pl-pact p {
+  grid-column: 1 / -1;
+}
 [data-room="haven"] .pl-about {
   margin-top: 20px;
   padding-top: 16px;

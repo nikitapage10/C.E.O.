@@ -41,7 +41,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts
   (`plantCourt.ts`) must be true of the species; the lore is made up, so keep the two apart. Lore that names
-  a real person goes in the private store (`absent` in `haven/plants.json`), never the repo. All five are toxic to cats, and each page says so. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
+  a real person goes in the private store (`absent` in `haven/plants.json`), never the repo. All five are toxic to cats, and each page says so. Opening a plant is its portrait: blackout, one
+  spotlight, its regalia, its own painted banner (`plantCrest.ts`) and across from it the glowing sigil of the Great House it
+  keeps a pact with (Nikita: he loves organic against AI). A new plant needs a house, arms, regalia and a pact, plus its row
+  in lore/syntherion.md, "The Rooted Court". Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer
   (Nikita, 2026-12-23): its tank level can't be read, so don't promise it.
 - **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
   with black locks, a concrete floor; Kiosk A is the big bank, Kiosk B a small one round the corner, the package room a little

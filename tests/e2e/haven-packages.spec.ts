@@ -91,6 +91,43 @@ test("the shelf: the most urgent first, the code at the kiosk, Got it and Undo (
   expect(errors).toEqual([]);
 });
 
+test("two codes at one kiosk, one after the other (#1353)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = errorsOf(page);
+  await stub(page, true);
+  await page.goto(`${BASE}/haven/packages`);
+  const pk = page.locator(".pk"), pass = page.getByRole("dialog", { name: "Pickup code" });
+  await pk.getByRole("button", { name: /Box 14/ }).click({ timeout: 20_000 });
+  await pk.getByRole("button", { name: "Show at the kiosk" }).click();
+  await expect(pass).toContainText("1 of 2 at this kiosk");
+  await expect(pass).toContainText("1020 3040");
+  await pass.getByRole("button", { name: "Next code" }).click();
+  await expect(pass).toContainText("1122 3344");
+  await pass.getByRole("button", { name: "Got it" }).click();
+  await expect(pass).toContainText("1020 3040");
+  await pass.getByRole("button", { name: "Got it" }).click();
+  await expect(pass).toHaveCount(0);
+  await expect(pk.getByRole("heading", { name: "One package waiting" })).toBeVisible();
+  await expect(pk.locator(".pk-note")).toContainText("2 off the shelf.");
+  expect(errors).toEqual([]);
+});
+
+test("on a phone the lobby is a picture until it is asked for in 3D (#1353)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = errorsOf(page);
+  await stub(page, false);
+  await page.goto(`${BASE}/haven/packages`);
+  const pk = page.locator(".pk");
+  await expect(pk.locator('.pl-place[data-of="lobby"][data-in]')).toBeVisible({ timeout: 20_000 });
+  await expect(pk.locator("canvas")).toHaveCount(0);
+  await settle(page, "lobby-picture", 600);
+  await pk.getByRole("button", { name: "See the lobby" }).click();
+  await expect(pk).toHaveAttribute("data-gl", "on", { timeout: 40_000 });
+  await expect(pk.locator(".pk-stage")).toHaveCount(0);
+  await settle(page, "lobby-3d", 500);
+  expect(errors).toEqual([]);
+});
+
 test("nothing waiting, and the parcel account signed in (#1353)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = errorsOf(page);

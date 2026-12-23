@@ -71,8 +71,12 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   parcel account is read twice a day at most, plus once when it settles a question (Nikita: a "low pull").
   Each waiting parcel comes out of
   its locker with the real barcode on its label. On the house it is a block of its own by the Gym (`packageBlock.ts`), added by
-  the drawing, never in the stored plan. On a phone the page opens on a light locker and parcel (`Parcel.tsx`, no three.js) and
-  loads the 3D only for "See the lobby": he likes the animation, it took too long to load (2026-12-23). **Never say a package is still there without proof:** a
+  the drawing, never in the stored plan. On a phone, and in the light version, the page opens on
+  pictures of the 3D scene with one CSS door and parcel (`Parcel.tsx`, no three.js) and loads the 3D only for "See the lobby", which fades in
+  over the picture from the same view: he likes the animation, it took too long to load (2026-12-23). So a change to the scene's look
+  or its phone view means `node scripts/package-stills.mjs`, and one to a drawn surface (`packageSheets.ts`) `node scripts/haven-surfaces.mjs pk-`.
+  `join` makes one mesh a material of everything still (356 draws to 83), a frame where nothing moved isn't drawn, and the open locker's
+  light is one that is always there: a light more or less, or a shadow type three.js has dropped, compiles every shader twice. **Never say a package is still there without proof:** a
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
 - **Monkey Bars** (#1379, `/train`): the workout app, plain modules in `apps/world/public/train/` with its own look, on purpose
   outside the Desk's bundle so a guest's phone loads only it. The workout two people share is one place in time kept by the server
@@ -174,7 +178,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   log, and `syncPlants`, which keeps Today's to-dos in step), `rooms/haven/web/plantScene.ts` (the 3D), `PlantsTab.tsx`.
 - Packages: `api/_haven/packageShape.ts` (the rules, shared with the browser), `packageMail.ts` (reading the notices),
   `parcelAccount.ts` (Parcel Pending's unofficial API, reads only), `packages.ts` (store, pings, endpoint);
-  `rooms/haven/web/packageScene.ts` (the 3D), `PackagesTab.tsx`, `barcode.ts` (Code 128 C from the digits).
+  `rooms/haven/web/packageScene.ts` (the 3D), `packageSheets.ts` (its surfaces), `PackagesTab.tsx`, `packageParts.tsx` (the pass, the weeks), `barcode.ts` (Code 128 C from the digits).
 - The cat's machines and the vacuum: `rooms/haven/web/machines/` (the 3D devices), `petBooths.ts`, `petStage.ts`, `catWalk.ts`, `sheen.ts` and
   `PetsPage.tsx` (Pets), `floorPlace.ts`, `floorStage.ts`, `maquette.ts`,
   `lidar.ts` and `HallPage.tsx` (Hall), `sheetfull.css` (both pages' frame).

@@ -7,15 +7,26 @@ import "./parcel.css";
 
 /**
  * The package room's light picture (Nikita, 2026-12-23: he likes the package animation on his phone, "but it takes a
- * while to load... so maybe a simplified animation"): one gray locker whose door swings open and the parcel slides out,
- * with the pickup label on its face. A finger turns the box. Plain CSS, so it is there with the page's first paint; the
- * lobby in 3D (packageScene.ts) stays one tap away. With nothing waiting, the doors are shut.
+ * while to load... so maybe a simplified animation"). The place is a photograph of our own 3D lobby (packageScene.ts, taken by
+ * scripts/package-stills.mjs) and only the parcel and its locker's door are CSS: the door springs, swings, and the parcel
+ * slides out with the pickup label on its face. A finger turns the box. With nothing waiting it is the lobby itself, seen
+ * from where the 3D starts. The 3D stays one tap away.
  */
+
+/** A picture of the place, its middle on the stage's middle; it fades in once it is whole. */
+function Place({ of, wide }: { of: "lobby" | "locker" | "shelf"; wide?: boolean }) {
+  return (
+    <picture>
+      {wide && <source media="(min-width: 900px)" srcSet="/desk/packages-lobby-wide.webp" />}
+      <img className="pl-place" data-of={of} src={`/desk/packages-${of}.webp`} alt="" draggable={false} decoding="async" ref={(i) => void (i?.complete && i.setAttribute("data-in", ""))} onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />
+    </picture>
+  );
+}
 
 const REST = { x: -9, y: 20 };
 const clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
 
-export function Parcel({ p }: { p: ShelfPackage | null }) {
+export function Parcel({ p, going }: { p: ShelfPackage | null; going?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const turn = (x: number, y: number) => {
@@ -26,9 +37,7 @@ export function Parcel({ p }: { p: ShelfPackage | null }) {
   if (!p)
     return (
       <div className="pl pl-shut" aria-hidden="true">
-        {["L", "M", "S", "M", "L", "S"].map((s, i) => (
-          <i key={i} data-size={s} />
-        ))}
+        <Place of="lobby" wide />
       </div>
     );
   const down = (e: PointerEvent<HTMLDivElement>) => {
@@ -48,9 +57,9 @@ export function Parcel({ p }: { p: ShelfPackage | null }) {
   };
   const code = p.code && barsOf(p.code).width > 0 ? p.code : null;
   return (
-    <div className="pl" data-spot={p.spot?.kind ?? "box"} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div className="pl" data-spot={p.spot?.kind ?? "box"} data-going={going || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <Place of={p.spot?.kind === "room" ? "shelf" : "locker"} />
       <div className="pl-bay" key={p.id}>
-        <span className="pl-in" aria-hidden="true" />
         <div className="pl-out">
           <div className="pl-box" ref={box}>
             <span className="pl-side is-top" aria-hidden="true" />

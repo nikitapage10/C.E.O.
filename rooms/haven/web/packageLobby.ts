@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { softSheet } from "./finish.ts";
+import { blank, sheet } from "./packageSheets.ts";
 
 /**
  * The lobby the package lockers stand in (#1353), after the building's own (Nikita, 2026-12-23: white walls were "lame and
@@ -10,7 +12,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 
 export interface Stage {
   scene: THREE.Scene;
-  tex: (c: HTMLCanvasElement) => THREE.CanvasTexture;
+  tex: (c: HTMLCanvasElement | HTMLImageElement) => THREE.Texture;
   mat: (o: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
   geo: <T extends THREE.BufferGeometry>(g: T) => T;
   box: (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, into?: THREE.Object3D) => THREE.Mesh;
@@ -32,149 +34,6 @@ export interface Plan {
 }
 
 const rand = (seed: number) => () => ((seed = (seed * 16807) % 2147483647), seed / 2147483647);
-
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext("2d")!];
-}
-
-/** One strip of oak: its polygon filled, streaked along its own grain, with a dark hairline round it. */
-function strip(x: CanvasRenderingContext2D, r: () => number, pts: readonly (readonly [number, number])[], angle: number, tone: number) {
-  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, R = Math.hypot(Math.max(...xs) - cx, Math.max(...ys) - cy) + 4;
-  x.save();
-  x.beginPath();
-  pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
-  x.closePath();
-  x.fillStyle = `hsl(${27 + r() * 5} ${20 + r() * 6}% ${tone - 9 + r() * 6}%)`;
-  x.fill();
-  x.strokeStyle = "rgba(40,24,12,.55)";
-  x.lineWidth = 2;
-  x.stroke();
-  x.clip();
-  x.translate(cx, cy);
-  x.rotate(angle);
-  for (let i = 0; i < R * 1.1; i++) {
-    x.fillStyle = r() < 0.6 ? `rgba(58,34,16,${0.05 + r() * 0.13})` : `rgba(240,206,160,${0.04 + r() * 0.1})`;
-    x.fillRect(-R + r() * R, -R + r() * 2 * R, R * (0.4 + r() * 1.4), 0.6 + r() * 1.6);
-  }
-  x.restore();
-}
-
-/** Oak parquet: framed squares, crossed corner to corner, with a triangle set in each quarter. Two by two, to repeat. */
-function parquet(): HTMLCanvasElement {
-  const [c, x] = canvas(1024, 1024);
-  const r = rand(77), S = 512, F = 40, D = 26;
-  for (let py = 0; py < 2; py++)
-    for (let px = 0; px < 2; px++) {
-      x.save();
-      x.translate(px * S + S / 2, py * S + S / 2);
-      const h = S / 2, i = h - F;
-      for (let q = 0; q < 4; q++) {
-        x.save();
-        x.rotate((q * Math.PI) / 2);
-        strip(x, r, [[-h, -h], [h, -h], [i, -i], [-i, -i]], 0, 40);
-        // The quarter: boards along the edge, then the smaller triangle turned against them.
-        strip(x, r, [[-i, -i], [i, -i], [i / 2, -i / 2], [-i / 2, -i / 2]], 0, 53);
-        strip(x, r, [[-i / 2, -i / 2], [i / 2, -i / 2], [0, 0]], Math.PI / 2, 47);
-        x.restore();
-      }
-      for (const s of [1, -1]) strip(x, r, [[-i, -s * i - D / 2], [-i, -s * i + D / 2], [i, s * i + D / 2], [i, s * i - D / 2]], (s * Math.PI) / 4, 37);
-      x.restore();
-    }
-  return c;
-}
-
-/** The black and white diamond border that edges the tile. */
-function diamonds(): HTMLCanvasElement {
-  const [c, x] = canvas(256, 256);
-  x.fillStyle = "#1c1d1f";
-  x.fillRect(0, 0, 256, 256);
-  const d = (w: number, fill: string) => {
-    x.fillStyle = fill;
-    x.beginPath();
-    x.moveTo(128, 128 - w);
-    x.lineTo(128 + w, 128);
-    x.lineTo(128, 128 + w);
-    x.lineTo(128 - w, 128);
-    x.fill();
-  };
-  d(112, "#e8e3d8");
-  d(66, "#1c1d1f");
-  d(24, "#e8e3d8");
-  x.fillStyle = "#e8e3d8";
-  x.fillRect(0, 0, 256, 7);
-  x.fillRect(0, 249, 256, 7);
-  return c;
-}
-
-/** Pressed tin: square coffers in steps, as heights (for the bump) and as tarnished bronze. */
-function tin(height: boolean): HTMLCanvasElement {
-  const [c, x] = canvas(256, 256);
-  x.fillStyle = height ? "#000" : "#5a4636";
-  x.fillRect(0, 0, 256, 256);
-  const steps = height ? ["#fff", "#444", "#ddd", "#333", "#bbb", "#222", "#fff"] : ["#8a6d53", "#4c3a2d", "#80654e", "#45352a", "#765c47", "#3d2f26", "#9a7b5e"];
-  steps.forEach((s, i) => {
-    const m = 8 + i * 16;
-    x.fillStyle = s;
-    x.fillRect(m, m, 256 - 2 * m, 256 - 2 * m);
-  });
-  return c;
-}
-
-/** The paper over the lockers: ogee lattice, bronze on near-black, quiet. */
-function paper(): HTMLCanvasElement {
-  const [c, x] = canvas(256, 384);
-  x.fillStyle = "#292829";
-  x.fillRect(0, 0, 256, 384);
-  const leaf = (cx: number, cy: number, w: number, h: number, stroke: string, lw: number, fill?: string) => {
-    x.beginPath();
-    x.moveTo(cx, cy - h);
-    x.bezierCurveTo(cx + w * 0.2, cy - h * 0.5, cx + w, cy - h * 0.45, cx + w, cy);
-    x.bezierCurveTo(cx + w, cy + h * 0.45, cx + w * 0.2, cy + h * 0.5, cx, cy + h);
-    x.bezierCurveTo(cx - w * 0.2, cy + h * 0.5, cx - w, cy + h * 0.45, cx - w, cy);
-    x.bezierCurveTo(cx - w, cy - h * 0.45, cx - w * 0.2, cy - h * 0.5, cx, cy - h);
-    if (fill) {
-      x.fillStyle = fill;
-      x.fill();
-    }
-    x.strokeStyle = stroke;
-    x.lineWidth = lw;
-    x.stroke();
-  };
-  for (const [cx, cy] of [[128, 192], [0, 0], [256, 0], [0, 384], [256, 384]] as const) {
-    leaf(cx, cy, 124, 188, "#5f503e", 5);
-    leaf(cx, cy, 82, 124, "#463c31", 3, "#2e2c2b");
-    leaf(cx, cy, 44, 70, "#6d5b45", 3, "#38322d");
-  }
-  return c;
-}
-
-/** The planks' picture, ink on oak: long strands of hair in a wind, drawn fresh. */
-function ink(): HTMLCanvasElement {
-  const [c, x] = canvas(1400, 900);
-  const r = rand(63);
-  x.fillStyle = "#b08a62";
-  x.fillRect(0, 0, 1400, 900);
-  for (let i = 0; i < 1500; i++) {
-    x.fillStyle = r() < 0.5 ? `rgba(84,54,28,${r() * 0.14})` : `rgba(236,204,160,${r() * 0.14})`;
-    x.fillRect(r() * 1400, r() * 900 - 100, 1 + r() * 2, 100 + r() * 400);
-  }
-  x.lineCap = "round";
-  for (let i = 0; i < 420; i++) {
-    const t = i / 420, w = r();
-    x.strokeStyle = w < 0.72 ? `rgba(26,18,14,${0.25 + r() * 0.5})` : `rgba(222,188,146,${0.2 + r() * 0.4})`;
-    x.lineWidth = 1.5 + r() * 9 * (1 - Math.abs(t - 0.5));
-    const y = 60 + t * 620 + r() * 60;
-    x.beginPath();
-    x.moveTo(330 + Math.sin(t * 3.1) * -120 + r() * 60, y * 0.7 + 90);
-    x.bezierCurveTo(620 + r() * 90, y * 0.45 - 60 + r() * 60, 760 + t * 260 + r() * 80, y * 1.15 + 130, 1080 + r() * 420, 180 + t * 760 + Math.sin(t * 9 + r()) * 130);
-    x.stroke();
-  }
-  return c;
-}
 
 /** A round leafy plant in a pot. */
 function plant(s: Stage, pot: THREE.Material, leaf: THREE.Material, x: number, y: number, z: number, k: number, seed: number) {
@@ -214,7 +73,7 @@ function plant(s: Stage, pot: THREE.Material, leaf: THREE.Material, x: number, y
 /** Builds the lobby round the lockers. Returns what the caller must dispose of; the rest goes through the stage. */
 export function lobby(s: Stage, p: Plan) {
   const { ceil: H, wallZ, wallX, endZ, room } = p;
-  const wrap = (c: HTMLCanvasElement, u: number, v: number) => {
+  const wrap = (c: HTMLCanvasElement | HTMLImageElement, u: number, v: number) => {
     const t = s.tex(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(u, v);
@@ -236,16 +95,23 @@ export function lobby(s: Stage, p: Plan) {
   const DOWN = Math.PI / 2, UP = -Math.PI / 2;
 
   /* the floor, and the tile border at the lockers' feet */
-  const oak = wrap(parquet(), 18, 18);
+  const oak = wrap(sheet("pk-oak"), 18, 18);
   plane(44, 44, s.mat({ map: oak, bumpMap: oak, bumpScale: 0.25, roughness: 0.6, envMapIntensity: 0.8 }), -2, 0, 0, UP);
-  const edge = (len: number) => s.mat({ map: wrap(diamonds(), Math.round(len / 0.36), 1), roughness: 0.35 });
+  const edge = (len: number) => s.mat({ map: wrap(sheet("pk-edge"), Math.round(len / 0.36), 1), roughness: 0.35 });
   const aLen = p.side + 0.45 - p.aEnd, bLen = p.bStart + 1.45 - p.bEnd;
   plane(aLen, 0.36, edge(aLen), p.aEnd + aLen / 2, 0.006, 0.3, UP);
   const run = plane(bLen, 0.36, edge(bLen), p.side + 0.27, 0.006, p.bEnd + bLen / 2 - 0.35);
   run.rotation.set(UP, 0, DOWN);
 
+  /* the dark at the lockers' feet, where the room's light doesn't reach */
+  const foot = softSheet(4, 32, (_, v) => (1 - v) ** 2 * 0.62, 0);
+  const shade = new THREE.MeshBasicMaterial({ map: foot, transparent: true, depthWrite: false });
+  plane(p.side - p.aEnd, 0.9, shade, (p.side + p.aEnd) / 2, 0.012, 0.45, UP);
+  plane(p.bStart - p.bEnd + 1, 0.9, shade, p.side + 0.45, 0.012, (p.bStart + p.bEnd + 1) / 2).rotation.set(UP, 0, DOWN);
+  plane(24, 0.9, shade, wallX + 11.8, 0.012, endZ + 0.45, UP);
+
   /* the ceiling: a plain drop round the edge, a lit cove, pressed tin in the tray */
-  const tinMat = s.mat({ map: wrap(tin(false), 20, 20), bumpMap: wrap(tin(true), 20, 20), bumpScale: 1.4, metalness: 0.7, roughness: 0.42, envMapIntensity: 1.9 });
+  const tinMat = s.mat({ map: wrap(sheet("pk-tin"), 20, 20), bumpMap: wrap(sheet("pk-tinUp"), 20, 20), bumpScale: 1.4, metalness: 0.7, roughness: 0.42, envMapIntensity: 1.9 });
   plane(30, 30, tinMat, -4, H + 0.3, 4, DOWN);
   const x1 = p.side + 1.3, z1 = 1.1, x2 = 9.5, z2 = endZ + 1.3;
   for (const [a, b, c, d] of [[-24, x1, room.d * -1 - 2, z1], [wallX, x1, endZ - 1, -room.d - 2], [x1, x2, endZ - 1, z2], [x2, 24, endZ - 1, 20], [-24, x2, 7.5, 20]] as const) s.box(b - a, 0.3, d - c, soffit, (a + b) / 2, H + 0.15, (c + d) / 2).castShadow = false;
@@ -287,13 +153,13 @@ export function lobby(s: Stage, p: Plan) {
   panels(p.aEnd - rx1 - 0.3, (p.aEnd + rx1) / 2, wallZ, 0);
   panels(9, rx0 - 4.7, wallZ, 0);
   const band = 3.2;
-  const damask = (w: number) => s.mat({ map: wrap(paper(), w / 0.42, (H - band) / 0.63), roughness: 0.6, metalness: 0.15 });
+  const damask = (w: number) => s.mat({ map: wrap(sheet("pk-paper"), w / 0.42, (H - band) / 0.63), roughness: 0.6, metalness: 0.15 });
   plane(wallX - p.aEnd, H - band, damask(wallX - p.aEnd), (wallX + p.aEnd) / 2, (H + band) / 2, wallZ + 0.004);
   plane(wallZ - p.bEnd, H - band, damask(wallZ - p.bEnd), wallX + 0.004, (H + band) / 2, (wallZ + p.bEnd) / 2, 0, DOWN);
 
   /* black steel glass */
   const glow = (() => {
-    const [c, x] = canvas(256, 256);
+    const [c, x] = blank(256, 256);
     const g = x.createLinearGradient(0, 0, 256, 256);
     g.addColorStop(0, "#20262b");
     g.addColorStop(0.45, "#3a3f42");
@@ -321,17 +187,15 @@ export function lobby(s: Stage, p: Plan) {
   grid(6.4, 0, 3.7, 11.2, endZ + 0.02, 9, 7, glow);
 
   /* the painted planks, a velvet sofa before them, a rug, a barrel chair */
-  const art = s.tex(ink());
+  const art = s.tex(sheet("pk-ink"));
   const planks = 10, pw = 0.48, ax = 2.5;
   const artMat = s.mat({ map: art, roughness: 0.7 }), side = s.mat({ color: 0xa67e55, roughness: 0.8 });
   for (let i = 0; i < planks; i++) {
-    const g = s.geo(new THREE.BoxGeometry(pw - 0.05, 3.2, 0.07));
-    const uv = g.attributes.uv!;
-    for (let v = 16; v < 20; v++) uv.setX(v, (i + 0.05 + uv.getX(v) * 0.9) / planks);
-    const m = new THREE.Mesh(g, [side, side, side, side, artMat, side]);
-    m.position.set(ax + pw * (i + 0.5), 2.3, endZ + 0.12);
-    m.castShadow = m.receiveShadow = true;
-    s.scene.add(m);
+    const x = ax + pw * (i + 0.5);
+    s.box(pw - 0.05, 3.2, 0.07, side, x, 2.3, endZ + 0.12);
+    const f = plane(pw - 0.05, 3.2, artMat, x, 2.3, endZ + 0.157);
+    const uv = f.geometry.attributes.uv!;
+    for (let v = 0; v < 4; v++) uv.setX(v, (i + 0.05 + uv.getX(v) * 0.9) / planks);
   }
   const velvet = s.mat({ color: 0x1d4650, roughness: 0.75 }), rust = s.mat({ color: 0xa3472a, roughness: 0.75 }), walnut = s.mat({ color: 0x4a3324, roughness: 0.5 });
   const soft = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
@@ -348,7 +212,7 @@ export function lobby(s: Stage, p: Plan) {
   soft(0.44, 0.34, 0.16, rust, sx - 1.25, 0.76, sz - 0.12);
   soft(0.44, 0.34, 0.16, side, sx + 1.2, 0.76, sz - 0.12);
   const rug = (() => {
-    const [c, x] = canvas(512, 340);
+    const [c, x] = blank(512, 340);
     const r = rand(9);
     x.fillStyle = "#8f5a4a";
     x.fillRect(0, 0, 512, 340);
@@ -396,5 +260,5 @@ export function lobby(s: Stage, p: Plan) {
   plant(s, gold, leaf, ax - 0.75, 0, endZ + 0.75, 1.4, 8);
   plant(s, pot, leaf, sx + 2.9, 0, endZ + 0.7, 1.3, 21);
   plant(s, gold, leaf, rx0 - 0.75, 0, wallZ + 0.65, 1.15, 34);
-  return { dispose: () => [lit, wire].forEach((m) => m.dispose()) };
+  return { dispose: () => [lit, wire, shade, foot].forEach((m) => m.dispose()) };
 }

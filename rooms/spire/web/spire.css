@@ -494,3 +494,56 @@
 .desk .sp-bar[data-hot] i {
   background: var(--sp-alarm);
 }
+.desk .sp-days {
+  margin: 0;
+}
+.desk .sp-days > div {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 64px;
+  border-bottom: 1px solid var(--sp-line);
+}
+.desk .sp-days i {
+  flex: 1;
+  min-width: 1px;
+  min-height: 1px;
+  background: var(--sp-gold);
+}
+.desk .sp-days i:hover {
+  background: var(--sp-ink);
+}
+.desk .sp-days figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--sp-dim);
+  font-size: 13px;
+}
+
+/* What the pointer is on, in the tower. */
+.desk .sp-tip {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  max-width: 260px;
+  padding: 8px 12px 9px;
+  border-top: 1px solid var(--sp-gold);
+  background: rgb(15 13 18 / 0.95);
+  pointer-events: none;
+}
+.desk .sp-tip[hidden] {
+  display: none;
+}
+.desk .sp-tip :is(b, span) {
+  display: block;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.desk .sp-tip b {
+  font-weight: 540;
+}
+.desk .sp-tip span {
+  color: var(--sp-gold);
+}

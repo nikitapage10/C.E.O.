@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { canvas, rand, type Kit } from "@ceo/engine/web/kit3d.ts";
+import { STOPS, type Sky } from "./towerSky.ts";
 
 /**
  * The Spire itself (#1374), built in code: a gilded deco tower standing out of a sea of cloud, its front cut away over
@@ -121,6 +122,8 @@ export interface Shell {
   /** The light at the very top. */
   beacon: THREE.Sprite;
   clouds: THREE.Sprite[];
+  /** Puts the hour on the sky, the clouds and the stone. */
+  paint: (q: Sky) => void;
   /** What rises round the unfinished crown. */
   motes: THREE.Points;
 }
@@ -217,7 +220,7 @@ export function buildShell(k: Kit, s: Stuff, into: THREE.Object3D): Shell {
     k.box(W + 0.1, SLAB, D + 0.35, s.black, 0, at, -D / 2 + 0.1, into);
     for (const d of [-1, 1]) k.box(W + 0.1, 0.05, 0.06, s.gold, 0, at + d * (SLAB / 2 - 0.05), 0.3, into, false);
   }
-  return { cab, beacon, clouds: sky(k, into), motes: rising(k, into, y - 9, mid) };
+  return { cab, beacon, ...sky(k, into, front), motes: rising(k, into, y - 9, mid) };
 }
 
 function halo(): HTMLCanvasElement {
@@ -232,13 +235,10 @@ function halo(): HTMLCanvasElement {
 }
 
 export const HAZE = 0x2b2438;
-/** Dusk over a sea of cloud: the sky, the stars, other towers' tops, the cloud banks. */
-function sky(k: Kit, into: THREE.Object3D): THREE.Sprite[] {
-  const [c, x] = canvas(4, 1024), g = x.createLinearGradient(0, 0, 0, 1024);
-  for (const [at, col] of [[0, "#04050d"], [0.28, "#0a1024"], [0.42, "#232247"], [0.475, "#5a3a52"], [0.505, "#b46b4c"], [0.525, "#8a5550"], [0.56, "#2b2438"], [1, "#171526"]] as const) g.addColorStop(at, col);
-  x.fillStyle = g;
-  x.fillRect(0, 0, 4, 1024);
-  const dome = k.mesh(new THREE.SphereGeometry(230, 32, 40), k.keep(new THREE.MeshBasicMaterial({ map: k.tex(c), side: THREE.BackSide, fog: false, depthWrite: false })), 0, 0, 0, into, false);
+/** Over a sea of cloud: the sky, the stars, other towers' tops, the cloud banks. Its colours come from towerSky.ts. */
+function sky(k: Kit, into: THREE.Object3D, front: THREE.MeshStandardMaterial): Pick<Shell, "clouds" | "paint"> {
+  const [c, x] = canvas(4, 1024), air = k.tex(c);
+  const dome = k.mesh(new THREE.SphereGeometry(230, 32, 40), k.keep(new THREE.MeshBasicMaterial({ map: air, side: THREE.BackSide, fog: false, depthWrite: false })), 0, 0, 0, into, false);
   dome.renderOrder = -10;
 
   const r = rand(5), n = 700, p = new Float32Array(n * 3);
@@ -248,7 +248,8 @@ function sky(k: Kit, into: THREE.Object3D): THREE.Sprite[] {
   }
   const sg = k.keep(new THREE.BufferGeometry());
   sg.setAttribute("position", new THREE.BufferAttribute(p, 3));
-  into.add(new THREE.Points(sg, k.keep(new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0.7, fog: false, depthWrite: false }))));
+  const stars = k.keep(new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0.7, fog: false, depthWrite: false }));
+  into.add(new THREE.Points(sg, stars));
 
   // Other towers, a long way off, only their tops clear of the cloud.
   const [wf, wg] = windows(0.3, 29);
@@ -284,20 +285,33 @@ function sky(k: Kit, into: THREE.Object3D): THREE.Sprite[] {
     return k.tex(cc);
   });
   const clouds: THREE.Sprite[] = [];
-  const bank = (x0: number, y0: number, z0: number, w: number, tint: number, o: number, i: number) => {
-    const s = new THREE.Sprite(k.keep(new THREE.SpriteMaterial({ map: maps[i % 3]!, color: tint, transparent: true, opacity: o, depthWrite: false, fog: false })));
+  const bank = (x0: number, y0: number, z0: number, w: number, layer: number, o: number, i: number) => {
+    const s = new THREE.Sprite(k.keep(new THREE.SpriteMaterial({ map: maps[i % 3]!, transparent: true, opacity: o, depthWrite: false, fog: false })));
     s.position.set(x0, y0, z0);
     s.scale.set(w, w * 0.5, 1);
-    s.userData = { x: x0, go: 0.12 + r() * 0.25 };
+    s.userData = { x: x0, go: 0.12 + r() * 0.25, layer };
     into.add(s);
     clouds.push(s);
   };
-  for (let i = 0; i < 9; i++) bank(-190 + i * 47, -9 + r() * 6, -150 + r() * 10, 130, 0xc98878, 0.95, i);
-  for (let i = 0; i < 9; i++) bank(-150 + i * 38, -13 + r() * 5, -84 + r() * 10, 100, 0x8f7490, 1, i);
-  for (let i = 0; i < 8; i++) bank(-84 + i * 24, -13 + r() * 4, -30 + r() * 8, 66, 0x6d668f, 1, i);
-  for (let i = 0; i < 8; i++) bank(-58 + i * 16.5, -12.5 + r() * 3, 8 + r() * 6, 46, 0x5d5a86, 1, i);
-  for (let i = 0; i < 6; i++) bank(-40 + i * 16, -20 + r() * 2, 20, 46, 0x3f3d66, 1, i);
-  return clouds;
+  for (let i = 0; i < 9; i++) bank(-190 + i * 47, -9 + r() * 6, -150 + r() * 10, 130, 0, 0.95, i);
+  for (let i = 0; i < 9; i++) bank(-150 + i * 38, -13 + r() * 5, -84 + r() * 10, 100, 1, 1, i);
+  for (let i = 0; i < 8; i++) bank(-84 + i * 24, -13 + r() * 4, -30 + r() * 8, 66, 2, 1, i);
+  for (let i = 0; i < 8; i++) bank(-58 + i * 16.5, -12.5 + r() * 3, 8 + r() * 6, 46, 3, 1, i);
+  for (let i = 0; i < 6; i++) bank(-40 + i * 16, -20 + r() * 2, 20, 46, 4, 1, i);
+  const paint = (q: Sky) => {
+    const g = x.createLinearGradient(0, 0, 0, 1024);
+    STOPS.forEach((at, i) => g.addColorStop(at, q.dome[i]!));
+    x.fillStyle = g;
+    x.fillRect(0, 0, 4, 1024);
+    air.needsUpdate = true;
+    stars.opacity = q.stars;
+    far.color.set(q.far);
+    far.emissiveIntensity = q.windows * 1.15;
+    front.color.set(q.stone);
+    front.emissiveIntensity = q.windows;
+    for (const s of clouds) s.material.color.set(q.clouds[s.userData.layer as number]!);
+  };
+  return { clouds, paint };
 }
 
 /** Gold sigils climbing to the tiers that are still being built. */

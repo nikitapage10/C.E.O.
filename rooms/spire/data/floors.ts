@@ -93,6 +93,14 @@ export const typical = (posts: readonly PostStat[]): number | null => {
   return v.length ? Math.round(v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2) : null;
 };
 
+/** The post that did best lately, when it did at least twice a usual one's views. */
+export function standout(posts: readonly PostStat[]): { post: PostStat; times: number } | null {
+  const mid = typical(posts), post = [...posts].sort((a, b) => b.views - a.views)[0];
+  return post && mid && posts.length >= 5 && post.views >= mid * 2 ? { post, times: Math.round(post.views / mid) } : null;
+}
+/** Dollars a day, every provider together, oldest first. */
+export const byDay = (r: Pick<UsageReport, "byDay">) => r.byDay.map((d) => ({ day: d.day, usd: Object.values(d.usd).reduce((a, b) => a + b, 0) })).sort((a, b) => a.day.localeCompare(b.day));
+
 export interface Gauge {
   id: string;
   label: string;

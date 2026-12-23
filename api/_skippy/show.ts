@@ -20,9 +20,25 @@ export interface Show {
   title: string;
   /** One line each: what it is, and what there is to say about it (a quantity, a state, a reason); `value` may be "". */
   rows: { label: string; value: string }[];
+  /** One thing to tap: a page of the Desk ("/connect") or a page on a host in LINK_HOSTS. */
+  link?: { label: string; url: string };
 }
 
-export const SHOW_LIMITS = { title: 60, label: 80, value: 120, rows: 8 } as const;
+/** The only places a card's link may lead: the Desk's own pages (a path) and these hosts, over https. */
+export const LINK_HOSTS = ["ceo.nikita.page", "console.cloud.google.com", "calendar.google.com", "myaccount.google.com", "drive.google.com", "mail.google.com", "maps.google.com", "maps.apple.com"] as const;
+/** A link a card may carry, or null. */
+export function safeLink(url: unknown): string | null {
+  if (typeof url !== "string" || url.length > 300 || /[\s<>"'`\\]/.test(url)) return null;
+  if (/^\/[A-Za-z0-9][A-Za-z0-9/_-]{0,80}$/.test(url)) return url;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && !u.username && !u.password && !u.port && (LINK_HOSTS as readonly string[]).includes(u.hostname) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export const SHOW_LIMITS = { title: 60, label: 80, value: 120, rows: 8, link: 40 } as const;
 
 /** The answer schema's `card` (strict: every key required, nothing optional). */
 export const SHOW_SCHEMA = {
@@ -34,13 +50,14 @@ export const SHOW_SCHEMA = {
       type: "array",
       items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" } }, required: ["label", "value"], additionalProperties: false },
     },
+    link: { type: "object", properties: { label: { type: "string" }, url: { type: "string" } }, required: ["label", "url"], additionalProperties: false },
   },
-  required: ["kind", "title", "rows"],
+  required: ["kind", "title", "rows", "link"],
   additionalProperties: false,
 } as const;
 
 /** How Skippy uses it, for his prompt. */
-export const SHOW_RULES = `Your answer's "card" is what he sees beside your line; most answers need none: kind "none", title "", rows []. Fill it only when the answer has more than you should say aloud: "list" for three or more items (what's on a list, the steps, the events of a day), "compare" for options side by side (label the option, value what sets it apart), "status" for the state of several things (label the thing, value its state), "note" for a few facts worth keeping in view. Then "reply" stays one or two sentences that give the point ("Six things, mostly dairy.") and never reads the rows out. At most eight rows, each a few words, plain text, only what a tool or your notes gave you this turn. Never put on a card what you wouldn't say: nothing private, no links.`;
+export const SHOW_RULES = `Your answer's "card" is what he sees beside your line; most answers need none: kind "none", title "", rows [], link { label: "", url: "" }. Fill it only when the answer has more than you should say aloud: "list" for three or more items (what's on a list, the steps, the events of a day), "compare" for options side by side (label the option, value what sets it apart), "status" for the state of several things (label the thing, value its state), "note" for a few facts worth keeping in view. Then "reply" stays one or two sentences that give the point ("Six things, mostly dairy.") and never reads the rows out. At most eight rows, each a few words, plain text, only what a tool or your notes gave you this turn. Never put on a card what you wouldn't say: nothing private, and no links in the rows. The card's "link" is the one thing he can tap: when he asks for a link, or the next step is a page he has to open, give it there with a short label ("Open the console") and a card of kind "note" saying what to do on it. Only a page of his Desk as a path ("/connect", "/boiler/cortex", "/haven/closet") or an https page a tool or your notes gave you this turn on Google's console, Calendar, Drive, Mail or Maps; any other is dropped. Never say you can't give a link: put it on the card.`;
 
 const NO_LINK = /\b(?:https?:\/\/|www\.)|[<>]/i;
 const NO_LINK_RAW = /\b(?:https?:\/\/|www\.)/i;
@@ -63,5 +80,8 @@ export function readShow(v: unknown): Show | null {
   const title = plainLine(typeof o.title === "string" ? o.title : "", SHOW_LIMITS.title);
   const all = [title, ...rows.flatMap((r) => [r.label, r.value])];
   if (all.some((t) => NO_LINK.test(t) || privateParts(t).length)) return null;
-  return { kind: o.kind as ShowKind, title, rows };
+  const l = (o as { link?: { label?: unknown; url?: unknown } }).link;
+  const url = safeLink(l?.url);
+  const label = plainLine(typeof l?.label === "string" ? l.label : "", SHOW_LIMITS.link) || "Open";
+  return { kind: o.kind as ShowKind, title, rows, ...(url && !privateParts(label).length && { link: { label, url } }) };
 }

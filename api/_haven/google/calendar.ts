@@ -221,9 +221,9 @@ export async function addEvent(deps: CalendarDeps, ev: NewEvent): Promise<Added>
 }
 
 const FAIL_SAY: Record<CalendarFail, string> = {
-  "not-connected": "His Google Calendar isn't connected yet. He connects it once on the Boiler Room's Controls page, under the house setup: Connect Google Calendar.",
-  refused: "Google no longer accepts the calendar's connection. He reconnects it on the Boiler Room's Controls page: Reconnect Google Calendar.",
-  "api-off": "The Google Calendar API isn't switched on for C.E.O.'s Google Cloud project yet. He enables it once in the Google Cloud console (APIs and services, Google Calendar API, Enable).",
+  "not-connected": "His Google Calendar isn't connected yet. He connects it once on the plain page /connect: put that on your card as the link.",
+  refused: "Google no longer accepts the calendar's connection. He reconnects it on the plain page /connect: put that on your card as the link.",
+  "api-off": "The Google Calendar API isn't switched on for C.E.O.'s Google Cloud project yet. He enables it once in the Google Cloud console: put this link on your card, https://console.cloud.google.com/apis/library/calendar-json.googleapis.com , and tell him to pick the C.E.O. project and press Enable.",
   failed: "Google Calendar didn't answer just now. Nothing was read or changed.",
 };
 

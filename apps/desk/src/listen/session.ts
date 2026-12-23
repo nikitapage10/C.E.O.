@@ -64,6 +64,8 @@ export interface ListenStore {
   voice: boolean;
   /** The server says nobody is signed in on this browser. */
   signedOut: boolean;
+  /** Talking over an answer cuts it. Off, only a tap does, and the microphone stays shut while he talks. */
+  cutIn: boolean;
 }
 
 const VOICE_KEY = "skippy.listen.voice";
@@ -75,7 +77,22 @@ const savedVoice = (): boolean => {
   }
 };
 
-export const useListen = create<ListenStore>(() => ({ voice: savedVoice(), phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
+const CUTIN_KEY = "skippy.listen.cutin";
+/**
+ * An iPhone turns the sound down whenever the microphone is open (Nikita, 2026-12-23: "it's kind of quiet most of the
+ * time"), so there the ear stays shut while Skippy talks unless he asks for it; elsewhere it is on.
+ */
+const savedCutIn = (): boolean => {
+  try {
+    const kept = localStorage.getItem(CUTIN_KEY);
+    if (kept) return kept === "on";
+    return !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  } catch {
+    return false;
+  }
+};
+
+export const useListen = create<ListenStore>(() => ({ cutIn: savedCutIn(), voice: savedVoice(), phase: "idle", lines: [], heard: "", waiting: null, note: "", soundTap: false, signedOut: false }));
 const patch = (p: Partial<ListenStore>) => useListen.setState(p);
 
 /** What the page runs on: the browser's own, or fakes in the tests. */
@@ -264,7 +281,7 @@ async function ask(got: { text: string } | { clip: Blob }, n: number): Promise<v
  * carries on as his next ask, so the words that cut in aren't lost.
  */
 function overhear(saying: string, n: number): void {
-  if (!deps.overhear || (deps === browserDeps && !hasWords())) return;
+  if (!useListen.getState().cutIn || !deps.overhear || (deps === browserDeps && !hasWords())) return;
   let cut = false;
   let mine = 0;
   const end = () => cut && turn === mine && void finish(false);
@@ -322,6 +339,16 @@ export function setVoice(on: boolean): void {
   if (on) return deps.unlock();
   held = null;
   deps.hush();
+}
+
+/** The talk-over switch, remembered in this browser. */
+export function setCutIn(on: boolean): void {
+  try {
+    localStorage.setItem(CUTIN_KEY, on ? "on" : "off");
+  } catch {
+    /* it holds for this visit */
+  }
+  patch({ cutIn: on });
 }
 
 export function signedIn(): void {

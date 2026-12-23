@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { HavenPlan, PlanRoom } from "./data.ts";
+import { live } from "./finish.ts";
 import type { GymGeo } from "./gymKit.ts";
 import { gymRoom } from "./gymFill.ts";
 import { PACKAGE_ROOM } from "./packageRoomId.ts";
@@ -67,7 +68,8 @@ export function packageBlock(G: GymGeo, w: number, d: number, tall: number): Pac
         if (c === screen && r === 1) return void G.b(b, mats.screen, cw * 0.62, 0.14, 0.02, x, mid, deep + 0.02);
         G.b(b, mats.frame, 0.018, 0.06, 0.012, x - cw / 2 + 0.035, mid, deep + 0.026);
         if (r !== 2 || !can.includes(c)) return;
-        open.push({ shut: door, lit: [G.b(b, mats.glow, cw - 0.02, h - 0.02, 0.01, x, mid, deep + 0.004), G.b(b, mats.door, 0.02, h - 0.012, cw - 0.03, x + cw / 2 - 0.01, mid, deep + cw / 2)] });
+        live(door);
+        open.push({ shut: door, lit: [G.b(b, mats.glow, cw - 0.02, h - 0.02, 0.01, x, mid, deep + 0.004), G.b(b, mats.door, 0.02, h - 0.012, cw - 0.03, x + cw / 2 - 0.01, mid, deep + cw / 2)].map(live) });
       });
     }
     g.add(b);
@@ -98,7 +100,7 @@ export function packageBlock(G: GymGeo, w: number, d: number, tall: number): Pac
   for (const y of [0.3, 0.68]) G.b(g, mats.steel, room - 0.12, 0.02, 0.3, left + room / 2, y, back + 0.17);
   for (const [x, y, z, pw, ph, t] of [[0.2, 0.31, 0.17, 0.24, 0.2, 0.1], [0.52, 0.31, 0.17, 0.3, 0.26, -0.06], [0.83, 0.31, 0.17, 0.2, 0.16, 0.12], [0.24, 0.69, 0.17, 0.3, 0.18, -0.08], [0.62, 0.69, 0.17, 0.22, 0.26, 0.1], [0.86, 0.69, 0.17, 0.2, 0.14, 0], [0.2, 0, 0.55, 0.28, 0.3, 0.2], [0.2, 0.3, 0.55, 0.2, 0.14, -0.2]] as const) parcel(left + x, y, back + z, pw, ph, t, false);
   // His own, out on the floor before the lockers.
-  const parcels = ([[-0.25, 0.34, 0.26], [0.22, 0.42, 0.34], [0.68, 0.3, 0.2], [0.26, 0.26, 0.16]] as const).map(([x, pw, ph], i) => parcel(x, i === 3 ? 0.34 : 0, d * 0.2, pw, ph, [0.16, -0.1, 0.22, 0.3][i]!, true));
+  const parcels = ([[-0.25, 0.34, 0.26], [0.22, 0.42, 0.34], [0.68, 0.3, 0.2], [0.26, 0.26, 0.16]] as const).map(([x, pw, ph], i) => parcel(x, i === 3 ? 0.34 : 0, d * 0.2, pw, ph, [0.16, -0.1, 0.22, 0.3][i]!, true)).map(live);
   const lamp = new THREE.PointLight(0xfff4e4, 1, 4.6, 1.4);
   lamp.position.set(0, tall * 0.94, 0.3);
   g.add(lamp);

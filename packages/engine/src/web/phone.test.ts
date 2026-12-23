@@ -92,4 +92,11 @@ describe("the frame guard (#1070)", () => {
     expect(apply).not.toHaveBeenCalled();
     expect(sceneDpr()).toBe(1.75);
   });
+  it("steps one scene down on a desktop that can't keep up, when the scene asks", () => {
+    screen(1440, 2);
+    const apply = vi.fn();
+    run(dprGuard(apply, 2, undefined, true), 1000, 20_000, 50);
+    expect(apply.mock.calls.map(([d]) => d as number)).toEqual([1.5, 1.25, 1]);
+    expect(sceneDpr(2)).toBe(2);
+  });
 });

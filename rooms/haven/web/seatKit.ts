@@ -1,0 +1,156 @@
+import * as THREE from "three";
+import type { Kind, PlanItem } from "./data.ts";
+import type { GymGeo } from "./gymKit.ts";
+import type { HomeMats } from "./homeKit.ts";
+
+/**
+ * The bed, the tables and the seats round them, modelled (Nikita, 2026-12-23: the house "more high fidelity"): they were
+ * the last plain blocks. Built like homeKit.ts: L along the wall, D into the room with the back at local +Z, H the
+ * height its kind stands at, so Myshka still sits on top of what he jumps on.
+ */
+export const SEAT_MODELS = new Set<Kind>(["bed", "night", "stool", "chair", "ochair", "table", "ctable", "console", "loveseat", "armchair", "tubchair"]);
+
+/** Kinds that turn to the nearest table instead of the wall behind them. */
+export const FACES_TABLE: Partial<Record<Kind, readonly Kind[]>> = { chair: ["table"], ochair: ["desk"], stool: ["island", "counter"] };
+
+export interface SeatMats {
+  duvet: THREE.MeshStandardMaterial;
+  linen: THREE.MeshStandardMaterial;
+  gloss: THREE.MeshStandardMaterial;
+}
+
+export const seatMats = (): SeatMats => ({
+  duvet: new THREE.MeshStandardMaterial({ color: 0x4a4b54, roughness: 0.95 }),
+  linen: new THREE.MeshStandardMaterial({ color: 0xc9c8c6, roughness: 0.95 }),
+  gloss: new THREE.MeshStandardMaterial({ color: 0x141417, roughness: 0.16 }),
+});
+
+/** The way a bed's head points: toward its nightstands, else none to say. */
+export function headOf(bed: PlanItem, items: readonly PlanItem[]): number | null {
+  const cx = bed.x + bed.w / 2, cy = bed.y + bed.h / 2, near = Math.max(bed.w, bed.h);
+  let dx = 0, dy = 0, n = 0;
+  for (const it of items) {
+    if (it.k !== "night") continue;
+    const x = it.round ? it.x : it.x + it.w / 2, y = it.round ? it.y : it.y + it.h / 2;
+    if (Math.hypot(x - cx, y - cy) > near) continue;
+    dx += x - cx;
+    dy += y - cy;
+    n++;
+  }
+  // Two stands either side cancel out across the bed and add up along it.
+  if (!n || Math.max(Math.abs(dx), Math.abs(dy)) / n < near * 0.15) return null;
+  if (n === 1) return bed.w > bed.h ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : dy > 0 ? 0 : Math.PI;
+  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : dy > 0 ? 0 : Math.PI;
+}
+
+export function seatModel(G: GymGeo, M: HomeMats, S: SeatMats, k: Kind, L: number, D: number, H: number): THREE.Group | null {
+  const g = new THREE.Group();
+  const b = (mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number) => G.b(g, mat, sx, sy, sz, x, y, z);
+  const c = (mat: THREE.Material, r: number, len: number, x: number, y: number, z: number, axis: "x" | "y" | "z" = "y") => G.c(g, mat, r, len, x, y, z, axis);
+  /** A padded back curved round the rear of a round seat. */
+  const wrapBack = (r: number, y0: number, y1: number, thick: number) => {
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI * (0.24 + (0.52 * i) / 5);
+      b(M.soft, r * 0.44, y1 - y0, thick, Math.cos(a) * (r - thick / 2), (y0 + y1) / 2, Math.sin(a) * (r - thick / 2)).rotation.y = -a + Math.PI / 2;
+    }
+  };
+  switch (k) {
+    case "bed": {
+      // A low black platform and headboard, the mattress, the duvet turned back at the top, two pairs of pillows.
+      const base = H * 0.42, top = H;
+      b(M.black, L, base, D - 0.05, 0, base / 2, -0.025);
+      b(M.soft, L + 0.04, H * 2.3, 0.07, 0, H * 1.15, D / 2 - 0.035);
+      b(S.linen, L - 0.05, top - base, D - 0.13, 0, base + (top - base) / 2 - 0.01, -0.03);
+      const long = (D - 0.1) * 0.66;
+      b(S.duvet, L, top - base * 0.9, long, 0, base * 0.9 + (top - base * 0.9) / 2 + 0.018, -D / 2 + long / 2 + 0.005);
+      b(S.linen, L + 0.004, 0.05, 0.24, 0, top + 0.012, -D / 2 + long + 0.02);
+      for (const s of [-1, 1]) {
+        b(S.duvet, L * 0.4, 0.1, 0.24, s * L * 0.235, top + 0.075, D / 2 - 0.17).rotation.x = 0.5;
+        b(S.linen, L * 0.38, 0.09, 0.26, s * L * 0.235, top + 0.045, D / 2 - 0.34).rotation.x = 0.24;
+      }
+      return g;
+    }
+    case "night": {
+      const r = Math.min(L, D) / 2;
+      c(M.black, r, H - 0.05, 0, (H - 0.05) / 2 + 0.03, 0);
+      c(S.gloss, r + 0.008, 0.018, 0, H - 0.009, 0);
+      return g;
+    }
+    case "stool": {
+      // A round padded seat with a low back on a black stem.
+      const r = Math.min(L, D) / 2;
+      c(M.black, r * 0.85, 0.014, 0, 0.007, 0);
+      c(M.black, 0.018, H - 0.06, 0, (H - 0.06) / 2, 0);
+      c(M.steel, r * 0.6, 0.01, 0, H * 0.36, 0);
+      c(M.soft, r, 0.07, 0, H - 0.035, 0);
+      wrapBack(r, H - 0.02, H + 0.08, 0.026);
+      return g;
+    }
+    case "chair": {
+      const r = Math.min(L, D) / 2 + 0.03, seat = H * 0.62;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) c(M.black, 0.01, seat, sx * r * 0.66, seat / 2, sz * r * 0.66);
+      b(M.soft, r * 2, 0.06, r * 2, 0, seat, 0);
+      b(M.soft, r * 2, H * 1.25 - seat, 0.05, 0, (seat + H * 1.25) / 2, r - 0.025);
+      return g;
+    }
+    case "ochair": {
+      // An office chair: a five-star foot, the stem, a padded seat, arms and a tall back.
+      const r = Math.min(L, D) / 2, seat = H * 0.55;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const arm = b(M.black, r * 0.9, 0.018, 0.03, Math.cos(a) * r * 0.45, 0.035, Math.sin(a) * r * 0.45);
+        arm.rotation.y = -a;
+        G.s(g, M.dark, 0.017, Math.cos(a) * r * 0.9, 0.017, Math.sin(a) * r * 0.9);
+      }
+      c(M.steel, 0.014, seat - 0.05, 0, seat / 2, 0);
+      b(M.soft, r * 1.7, 0.07, r * 1.6, 0, seat, 0);
+      b(M.soft, r * 1.5, H * 1.15, 0.06, 0, seat + 0.06 + H * 0.57, r * 0.78);
+      for (const s of [-1, 1]) {
+        b(M.black, 0.035, 0.018, r * 1.1, s * r * 0.92, seat + 0.16, 0.02);
+        b(M.black, 0.018, 0.16, 0.03, s * r * 0.92, seat + 0.08, 0.05);
+      }
+      return g;
+    }
+    case "table": {
+      // A black glass top on two black frames.
+      b(S.gloss, L, 0.025, D, 0, H - 0.0125, 0);
+      for (const s of [-1, 1]) {
+        b(M.black, 0.04, H - 0.025, 0.04, s * (L / 2 - 0.09), (H - 0.025) / 2, -D / 2 + 0.08);
+        b(M.black, 0.04, H - 0.025, 0.04, s * (L / 2 - 0.09), (H - 0.025) / 2, D / 2 - 0.08);
+        b(M.black, 0.04, 0.03, D - 0.12, s * (L / 2 - 0.09), 0.015, 0);
+      }
+      return g;
+    }
+    case "ctable": {
+      // A low square coffee table: a dark plinth, its top held off it by a shadow line.
+      b(M.dark, L * 0.9, H * 0.55, D * 0.9, 0, H * 0.275, 0);
+      b(M.black, L, H * 0.4, D, 0, H * 0.8 - 0.004, 0);
+      b(S.gloss, L - 0.03, 0.006, D - 0.03, 0, H - 0.001, 0);
+      return g;
+    }
+    case "console": {
+      // The low media console: a black top, flat doors with thin gaps, set back at the foot.
+      b(M.dark, L - 0.08, 0.03, D - 0.05, 0, 0.015, 0.01);
+      b(M.black, L, H - 0.03, D, 0, 0.03 + (H - 0.03) / 2, 0);
+      const n = Math.max(2, Math.round(L / 0.55));
+      for (let i = 1; i < n; i++) b(M.dark, 0.005, H - 0.06, 0.004, -L / 2 + (L * i) / n, 0.03 + (H - 0.03) / 2, -D / 2 - 0.001);
+      return g;
+    }
+    case "loveseat":
+    case "armchair":
+    case "tubchair": {
+      const arm = Math.min(0.13, L * 0.16), back = Math.min(0.18, D * 0.28), seat = H * 0.62;
+      b(M.soft, L, seat - 0.06, D, 0, (seat - 0.06) / 2 + 0.02, 0);
+      b(M.soft, L, H * 1.2, back, 0, H * 0.6, D / 2 - back / 2);
+      for (const s of [-1, 1]) b(M.soft, arm, H * 0.92, D, s * (L / 2 - arm / 2), H * 0.46, 0);
+      const inner = L - arm * 2, n = Math.max(1, Math.round(inner / 0.65));
+      for (let i = 0; i < n; i++) {
+        const x = -inner / 2 + (inner / n) * (i + 0.5);
+        b(M.soft, inner / n - 0.012, 0.09, D - back - 0.02, x, seat - 0.02, -back / 2);
+        b(M.soft, inner / n - 0.02, H * 0.6, 0.1, x, seat + H * 0.28, D / 2 - back - 0.03).rotation.x = 0.16;
+      }
+      return g;
+    }
+  }
+  return null;
+}

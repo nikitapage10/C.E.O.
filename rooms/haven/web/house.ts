@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SIGILS } from "@ceo/engine/sigils/sigils.ts";
 import { islandGlowOn, studioGreenOf } from "./fixtures.ts";
-import { centreOf, roomAt, type HavenPlan, type Lit, type PlanRoom, type Seg, type Spot } from "./data.ts";
+import { centreOf, roomAt, type HavenPlan, type Lit, type PlanItem, type PlanRoom, type Seg, type Spot } from "./data.ts";
 import { makeNight, type Night } from "./night.ts";
 import { makeSurroundings, nearFor, STOREY, type Box2 } from "./surroundings.ts";
 import { THREAD_TO, threadPoint, type GaugeId, type Tone } from "./plinth.ts";
-import { FLOOR_PAINT, KIND_STYLE, LIGHT } from "./style.ts";
+import { KIND_STYLE, LIGHT } from "./style.ts";
 import { gymBeyond, gymRoom, withGym } from "./gymFill.ts";
 import { PACKAGE_ROOM, packageBlock, withPackageRoom, type PackageBlock } from "./packageBlock.ts";
 import { emittersOf, type EmitterIn } from "./emitters.ts";
+import { contactShadows, floorLook, mergeStill, roomLight, shinyOnly, surfaces } from "./finish.ts";
 import { disposeMats, GYM_MODELS, GymGeo, gymMats, gymModel } from "./gymKit.ts";
 import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { BALCONY_DOOR, furnish } from "./furnish.ts";
@@ -18,9 +18,11 @@ import { drawList, RealLights } from "./realLights.ts";
 import { dayLevel, sunAt } from "./daylight.ts";
 import { SURROUND_LABELS, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { deviceModel, disposeHomeMats, HOME_MODELS, homeMats, homeModel, STUDIO_GREEN, type HomeMats } from "./homeKit.ts";
+import { FACES_TABLE, headOf, SEAT_MODELS, seatMats, seatModel, type SeatMats } from "./seatKit.ts";
 import type { HouseCat } from "./myshkaHouse.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
+import { isLite } from "@ceo/engine/web/lite.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 
 /**
@@ -46,6 +48,8 @@ import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
  */
 
 export interface HouseOpts {
+  /** The house is about to draw its first frame: the loader may go. */
+  onReady?: () => void;
   reduce: boolean;
   onPick: (room: string | null) => void;
   onHover?: (room: string | null) => void;
@@ -88,6 +92,13 @@ const U = 100; // plan units per world unit
 const LAMPS = 8;
 const DAY_SKY = new THREE.Color(0xe6eefa);
 const DAY_GROUND = new THREE.Color(0x4a4540);
+const MOON = 0x9fb2ff;
+const SUN = new THREE.Color(0xfff1dc);
+const MOON_AT = new THREE.Vector3(-4, 9, 3).normalize();
+/** What the windows show: the night's deep blue, the day's sky. */
+const PANE_NIGHT = 0x24335a;
+const PANE_DAY = new THREE.Color(0x8fb0dc);
+const RUG = 0.007; // how thick a rug or a mat lies
 const WH = 1.4; // wall height, in step with the furniture (#806): a little taller than #671's 1.15 for the 12 ft ceilings
 const SILL = WH * 0.25, WIN_TOP = WH * 0.92; // windows run from a 3 ft sill to a foot below the wall top, never past it
 const DOOR_H = WH * 0.71; // a balcony door: floor to ~8.5 ft of a 12 ft wall
@@ -273,6 +284,24 @@ export function kitchenFrom(plan: HavenPlan, room: PlanRoom): number | null {
   // The camera sits at the target plus (sin th, cos th) in world x and z, which run with the plan's x and y.
   return Math.atan2(bx - kx, by - ky);
 }
+/** Where a seat at (x, y) looks: the nearest point of the nearest piece, or its middle (`middle`); pushed in under one, straight in. */
+export function nearestOn(items: readonly PlanItem[], x: number, y: number, middle = false): [number, number] | null {
+  let best: [number, number] | null = null, d = 220;
+  for (const t of items) {
+    const [x0, y0] = t.round ? [t.x - t.w / 2, t.y - t.w / 2] : [t.x, t.y], h = t.round ? t.w : t.h;
+    const px = Math.max(x0, Math.min(x0 + t.w, x)), py = Math.max(y0, Math.min(y0 + h, y)), away = Math.hypot(px - x, py - y);
+    if (away >= d) continue;
+    d = away;
+    if (middle) best = [x0 + t.w / 2, y0 + h / 2];
+    else if (away >= 1) best = [px, py];
+    else {
+      const l = x - x0, r = x0 + t.w - x, u = y - y0, b = y0 + h - y, m = Math.min(l, r, u, b);
+      best = m === u ? [x, y + 1] : m === b ? [x, y - 1] : m === l ? [x + 1, y] : [x - 1, y];
+    }
+  }
+  return best;
+}
+
 const sub = (a: [number, number], b: [number, number]): [number, number] => [a[0] - b[0], a[1] - b[1]];
 
 /** The glyph atlas: each sigil drawn once, white, into an 8 x 8 grid. Redrawn when the arcane fonts arrive. */
@@ -328,6 +357,9 @@ export class House {
   private raf = 0;
   private guard: { frame: (now: number) => void };
   private dirty = true;
+  private odd = false;
+  /** The shaders are in: nothing is drawn before. */
+  private ready = false;
   /**
    * On screen, as the IntersectionObserver last said. False until its first report (#1173): a first frame drawn out of
    * sight links every program at once on the main thread, seconds of a frozen page on a desktop GPU.
@@ -348,8 +380,20 @@ export class House {
   private real: RealLights | null = null;
   private realOn = false;
   private hemi!: THREE.HemisphereLight;
-  private moon!: THREE.DirectionalLight;
-  private sun!: THREE.DirectionalLight;
+  /** On a phone, the few materials that mirror the room; on a desktop the whole scene does (`scene.environment`). */
+  private shiny: THREE.MeshStandardMaterial[] = [];
+  /** The one light from the sky: the moon by night, swinging to the sun by day. It casts the house's shadows. */
+  private sky!: THREE.DirectionalLight;
+  private sunAtNow = new THREE.Vector3(0, 10, 0);
+  private skyDir = new THREE.Vector3();
+  private middle = new THREE.Vector3();
+  /** Everything that never moves, gathered here while the house is built, then joined (finish.ts). */
+  private still = new THREE.Group();
+  private paneMat: THREE.MeshBasicMaterial | null = null;
+  private glintMat: THREE.MeshBasicMaterial | null = null;
+  /** A soft round patch, white fading out: the lamps' pools and the cat's shadow. */
+  private softTex: THREE.Texture | null = null;
+  private catShade: THREE.Mesh | null = null;
   /** Daylight now (eased) and wanted, 0 night to 1 day, and when the sun was last looked up. */
   private dayNow = -1;
   private dayWant = 0;
@@ -360,7 +404,9 @@ export class House {
   private shift: [number, number] = [0, 0];
   /** On a desktop, not a phone: the Studio's light is taken as on (#974). */
   private desk = false;
-  private gymLights: THREE.PointLight[] = [];
+  /** The full finish: relief, reflections on everything, finer shadows. A computer, unless it is on the light version (lite.ts). */
+  private rich: boolean;
+  private gymLight: THREE.PointLight | null = null;
   private pools: THREE.Mesh[] = [];
   private poolMat: THREE.MeshBasicMaterial[] = [];
   private lit: Record<string, Lit> = {};
@@ -407,6 +453,7 @@ export class House {
     if (main && drawn) this.shift = [main.parts[0]![0] - drawn.parts[0]![0], main.parts[0]![1] - drawn.parts[0]![1]];
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
     this.desk = !phone && !(typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+    this.rich = this.desk && !isLite();
     this.N = phone ? 700 : 1400;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     // At most 2x on a phone, stepped down while frames run slow (the engine's sceneDpr and dprGuard, #1070), 1.75x on
@@ -417,7 +464,7 @@ export class House {
       this.thr.width = Math.round(this.W * d);
       this.thr.height = Math.round(this.H * d);
       this.dirty = true;
-    }, phone ? 1.75 : 2);
+    }, phone ? 1.75 : 2, undefined, true);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setClearColor(0x000000, 0);
@@ -482,6 +529,17 @@ export class House {
     });
     io.observe(host);
     this.disposers.push(() => io.disconnect());
+    // The shaders are made ready off to the side where the graphics card can (compileAsync), so the page answers taps
+    // while the house gets ready; the first frame waits for them, though never for long.
+    const go = () => {
+      if (this.ready || this.gone) return;
+      this.ready = true;
+      this.opts.onReady?.();
+      this.run();
+    };
+    const late = window.setTimeout(go, 4000);
+    this.disposers.push(() => window.clearTimeout(late));
+    this.renderer.compileAsync(this.scene, this.camera).then(go, go);
   }
 
   /** The nanites' glyph atlas, painted once, before the first draw that samples it. */
@@ -501,11 +559,12 @@ export class House {
     // the sun comes up; both lights are always there, only their strength changes (no shader rebuild at dusk).
     this.hemi = new THREE.HemisphereLight(0x8890b0, 0x0a0a0c, 0.55);
     this.scene.add(this.hemi);
-    this.moon = new THREE.DirectionalLight(0x9fb2ff, 0.35);
-    this.moon.position.set(-4, 9, 3);
-    this.scene.add(this.moon);
-    this.sun = new THREE.DirectionalLight(0xfff1dc, 0);
-    this.scene.add(this.sun);
+    this.sky = new THREE.DirectionalLight(MOON, 0.35);
+    this.scene.add(this.sky, this.sky.target);
+    this.shadows();
+    const env = roomLight(this.renderer);
+    if (this.rich) this.scene.environment = env.texture;
+    this.disposers.push(() => env.dispose());
     // A few lamps, moved to whichever rooms (or real lights) are lit: a fixed count, so no shader rebuilds.
     for (let i = 0; i < LAMPS; i++) {
       const l = new THREE.PointLight(LIGHT.lamp, 0, 4.2, 1.6);
@@ -535,19 +594,44 @@ export class House {
         const L = (hz ? Math.abs(s[2] - s[0]) : Math.abs(s[3] - s[1])) / U + t;
         return { x: this.wx((s[0] + s[2]) / 2), y: y0 + h / 2, z: this.wz((s[1] + s[3]) / 2), sx: hz ? L : t, sy: h, sz: hz ? t : L };
       });
-    const glass = new THREE.MeshStandardMaterial({ color: 0xe6ecf5, roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, emissive: 0x1a2030, emissiveIntensity: 0.4 });
+    // Plain shading: the walls cover much of the picture, and a sheen on glass this faint never showed.
+    const glass = new THREE.MeshLambertMaterial({ color: 0xe6ecf5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x1a2030, emissiveIntensity: 0.4 });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), glass, boxes(this.walls, WH, T, 0), 5));
     const cap = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0.7, depthWrite: false });
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), cap, boxes(this.walls, 0.012, T + 0.006, WH), 6));
-    this.windows();
-    this.balconies();
-    this.furniture();
-    this.devices();
+    // One set of shapes and materials for everything the kits build.
+    const G = new GymGeo(gymMats());
+    const M = (this.mats = homeMats());
+    const wear = surfaces(!this.rich);
+    wear.wood(M.wood);
+    wear.stone(M.stone);
+    wear.stone(M.marble);
+    const S = seatMats();
+    // A shade lighter than the kits' own black, with a little sheen: at night it still has a shape.
+    M.black.color.setHex(0x1b1b1f);
+    M.black.roughness = 0.34;
+    M.soft.color.setHex(0x26262b);
+    M.stone.color.setHex(0xe2e0dc);
+    wear.cloth(S.duvet, 0.05, 0.8);
+    wear.cloth(S.linen, 0.045, 0.5);
+    wear.cloth(M.soft, 0.045);
+    wear.cloth(M.cushion, 0.035);
+    wear.cloth(G.mats.pad, 0.02, 0.4);
+    this.disposers.push(() => (G.dispose(), disposeMats(G.mats), disposeHomeMats(M), Object.values(S).forEach((m) => m.dispose()), wear.dispose()));
+    this.windows(G);
+    this.balconies(G);
+    this.rugs(G, wear.cloth);
+    this.furniture(G, M, S);
+    this.devices(G, M);
+    const joined = mergeStill(this.still);
+    this.disposers.push(() => joined.dispose());
+    this.world.add(joined.group, this.still);
     this.lightPools();
     this.real = new RealLights(this.wx, this.wz);
     this.world.add(this.real.group);
     this.nanites();
     this.buildLabels();
+    if (!this.rich) this.shiny = shinyOnly(this.scene, env.texture);
   }
 
   /**
@@ -591,6 +675,14 @@ export class House {
         if (this.gone) return cat.dispose();
         this.cat = cat;
         this.world.add(cat.group);
+        // The soft dark under him: he moves, so the house's own shadows leave him out.
+        const geo = new THREE.PlaneGeometry(0.5, 0.36);
+        const mat = new THREE.MeshBasicMaterial({ map: this.softTex, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false });
+        this.disposers.push(() => (geo.dispose(), mat.dispose()));
+        this.catShade = new THREE.Mesh(geo, mat);
+        this.catShade.rotation.order = "YXZ";
+        this.catShade.renderOrder = 2;
+        this.world.add(this.catShade);
         this.host.dataset.cat = "on";
         // Reduced motion: settle him into his loaf once, then he stays as drawn.
         if (this.opts.reduce) for (let i = 0; i < 90; i++) this.poseCat(2.5, 1 / 30);
@@ -602,6 +694,9 @@ export class House {
   private poseCat(t: number, dt: number) {
     if (!this.cat || !this.catBrain) return;
     this.cat.update(this.catBrain.update(performance.now(), dt), t, dt, (x, y) => [this.wx(x), this.wz(y)], U);
+    const at = this.cat.group;
+    this.catShade?.position.set(at.position.x, RUG + 0.004, at.position.z);
+    this.catShade?.rotation.set(-Math.PI / 2, at.rotation.y + Math.PI / 2, 0);
   }
 
   /** What the pets' devices say (#729): a feed sends Myshka to the feeders, a Litter-Robot cycle to the litter. */
@@ -624,156 +719,181 @@ export class House {
     return m;
   }
 
-  private floor(): THREE.Mesh {
-    const P = this.plan;
-    const S = Math.min(2, 2048 / Math.max(P.w, P.h));
-    const cv = document.createElement("canvas");
-    cv.width = Math.round(P.w * S);
-    cv.height = Math.round(P.h * S);
-    const c = cv.getContext("2d")!;
-    c.scale(S, S);
-    // The walk to a detached block.
-    if (P.path.length > 1) {
-      c.strokeStyle = "#26282d";
-      c.lineWidth = 14;
-      c.lineJoin = "round";
-      c.beginPath();
-      P.path.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-      c.stroke();
-    }
-    let seed = 11;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647), seed / 2147483647);
-    for (const r of P.rooms) {
-      const paint = FLOOR_PAINT[r.floor];
-      for (const [x, y, w, h] of r.parts) {
-        c.save();
-        c.beginPath();
-        c.rect(x, y, w, h);
-        c.clip();
-        c.fillStyle = paint.base;
-        c.fillRect(x, y, w, h);
-        if (paint.grain === "planks") {
-          for (let yy = y; yy < y + h; yy += 10) {
-            const off = rnd() * 80;
-            for (let xx = x - off; xx < x + w; xx += 70 + rnd() * 50) {
-              c.fillStyle = `hsl(${28 + rnd() * 8},${4 + rnd() * 6}%,${40 + rnd() * 12}%)`;
-              c.fillRect(xx, yy, 118, 9.2);
-            }
-          }
-        } else if (paint.grain === "tiles") {
-          c.strokeStyle = "rgba(0,0,0,.18)";
-          c.lineWidth = 0.8;
-          for (let xx = x; xx < x + w; xx += 30) c.strokeRect(xx, y, 30, h);
-          for (let yy = y; yy < y + h; yy += 15) c.strokeRect(x, yy, w, 15);
-        } else if (paint.grain === "rubber") {
-          // Gym tiles (#718): metre squares with fine seams and a fleck of colour.
-          for (let k = 0; k < (w * h) / 40; k++) {
-            c.fillStyle = rnd() < 0.15 ? `rgba(120,140,170,${0.25 + rnd() * 0.2})` : `rgba(255,255,255,${0.02 + rnd() * 0.05})`;
-            c.fillRect(x + rnd() * w, y + rnd() * h, 1.6, 1.6);
-          }
-          c.strokeStyle = "rgba(0,0,0,.45)";
-          c.lineWidth = 1.2;
-          for (let xx = x; xx < x + w; xx += 100) c.strokeRect(xx, y, 100, h);
-          for (let yy = y; yy < y + h; yy += 100) c.strokeRect(x, yy, w, 100);
-        } else if (paint.grain === "weave") {
-          for (let k = 0; k < (w * h) / 60; k++) {
-            c.fillStyle = `rgba(255,255,255,${rnd() * 0.04})`;
-            c.fillRect(x + rnd() * w, y + rnd() * h, 2, 2);
-          }
-        }
-        c.restore();
-      }
-    }
-    // Rugs and mats are paint, not furniture.
-    for (const it of P.items) {
-      const st = KIND_STYLE[it.k];
-      if (st.height > 2) continue;
-      c.fillStyle = `#${st.colour.toString(16).padStart(6, "0")}`;
-      if (it.k === "lrug") {
-        // White with a soft grey border and a faint grey weave (#1057).
-        c.fillRect(it.x, it.y, it.w, it.h);
-        const b = Math.min(it.w, it.h) * 0.06;
-        c.strokeStyle = "#9c9da1";
-        c.lineWidth = b * 0.5;
-        c.strokeRect(it.x + b, it.y + b, it.w - 2 * b, it.h - 2 * b);
-        c.fillStyle = "rgba(120,122,128,0.10)";
-        for (let gx = it.x + 2 * b; gx < it.x + it.w - 2 * b; gx += 10) c.fillRect(gx, it.y + 2 * b, 1.2, it.h - 4 * b);
-        continue;
-      }
-      if (it.round) {
-        c.beginPath();
-        c.arc(it.x, it.y, it.w / 2, 0, 7);
-        c.fill();
-      } else c.fillRect(it.x, it.y, it.w, it.h);
-    }
-    // Contact shadows under the furniture and along the walls, blurred.
-    const sh = document.createElement("canvas");
-    sh.width = cv.width;
-    sh.height = cv.height;
-    const s = sh.getContext("2d")!;
-    s.scale(S, S);
-    s.fillStyle = "rgba(0,0,0,.55)";
-    for (const it of P.items) {
-      const st = KIND_STYLE[it.k];
-      if (st.height <= 2 || st.lift > 20) continue;
-      if (it.round) {
-        s.beginPath();
-        s.arc(it.x + 2, it.y + 3, it.w / 2 + 2, 0, 7);
-        s.fill();
-      } else s.fillRect(it.x - 1, it.y + 1, it.w + 3, it.h + 4);
-    }
-    s.strokeStyle = "rgba(0,0,0,.45)";
-    s.lineWidth = 10;
-    for (const w of this.walls) {
-      s.beginPath();
-      s.moveTo(w[0], w[1]);
-      s.lineTo(w[2], w[3]);
-      s.stroke();
-    }
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.filter = `blur(${6 * S}px)`;
-    c.globalCompositeOperation = "source-atop";
-    c.drawImage(sh, 0, 0);
-    c.restore();
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    const geo = new THREE.PlaneGeometry(P.w / U, P.h / U);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, metalness: 0, alphaTest: 0.5, transparent: false });
-    this.disposers.push(() => (geo.dispose(), mat.dispose(), tex.dispose()));
-    const floor = new THREE.Mesh(geo, mat);
-    floor.rotation.x = -Math.PI / 2;
-    return floor;
+  /**
+   * The sky's shadows: one map over the home, drawn when the sun has moved or something in the house has changed place,
+   * not every frame. Glass throws none.
+   */
+  private shadows() {
+    const [x0, y0, x1, y1] = this.roomBounds();
+    this.middle.set(this.wx((x0 + x1) / 2), 0, this.wz((y0 + y1) / 2));
+    this.sky.target.position.copy(this.middle);
+    const reach = Math.hypot(x1 - x0, y1 - y0) / U / 2 + 0.6;
+    const cam = this.sky.shadow.camera;
+    cam.left = cam.bottom = -reach;
+    cam.right = cam.top = reach;
+    cam.near = 1;
+    cam.far = 24 + reach;
+    const size = this.rich ? 2048 : 1024;
+    this.sky.shadow.mapSize.set(size, size);
+    this.sky.shadow.radius = 2.5;
+    this.sky.shadow.normalBias = 0.02;
+    this.sky.shadow.bias = -0.0004;
+    this.sky.castShadow = true;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
   }
 
-  private windows() {
-    const wc = document.createElement("canvas");
-    wc.width = wc.height = 128;
-    const x = wc.getContext("2d")!;
-    const g = x.createLinearGradient(0, 0, 0, 128);
-    g.addColorStop(0, "#2a3b5c");
-    g.addColorStop(1, "#16203a");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 24; i++) {
-      x.fillStyle = `rgba(255,${190 + ((i * 37) % 50)},140,${0.15 + ((i * 13) % 35) / 100})`;
-      x.beginPath();
-      x.arc((i * 53) % 128, 60 + ((i * 29) % 66), 1 + (i % 3) * 0.8, 0, 7);
-      x.fill();
+  /** The floors, a tiling finish each (finish.ts), the rugs on them, and the soft dark where things stand. */
+  private floor(): THREE.Group {
+    const P = this.plan;
+    const out = new THREE.Group();
+    const flat = (rects: readonly (readonly [number, number, number, number])[], mat: THREE.Material, y = 0) => {
+      const p: number[] = [], n: number[] = [], uv: number[] = [], ix: number[] = [];
+      for (const [x, z, w, h] of rects) {
+        const k = p.length / 3;
+        for (const [a, b] of [[x, z], [x + w, z], [x + w, z + h], [x, z + h]] as const) {
+          p.push(this.wx(a), y, this.wz(b));
+          n.push(0, 1, 0);
+          uv.push(a, -b);
+        }
+        ix.push(k, k + 2, k + 1, k, k + 3, k + 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(ix);
+      this.disposers.push(() => geo.dispose());
+      const m = new THREE.Mesh(geo, mat);
+      m.receiveShadow = true;
+      out.add(m);
+      return m;
+    };
+    for (const kind of new Set(P.rooms.map((r) => r.floor))) {
+      const look = floorLook(kind, !this.rich);
+      this.disposers.push(() => look.dispose());
+      flat(P.rooms.filter((r) => r.floor === kind).flatMap((r) => r.parts), look.mat);
     }
-    x.strokeStyle = "#050505";
-    x.lineWidth = 8;
-    x.strokeRect(0, 0, 128, 128);
-    x.beginPath();
-    x.moveTo(0, 36);
-    x.lineTo(128, 36);
-    x.moveTo(64, 36);
-    x.lineTo(64, 128);
-    x.stroke();
-    const tex = new THREE.CanvasTexture(wc);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xb8c4dd, transparent: true, opacity: 0.85 });
+    // The walk to a detached block.
+    if (P.path.length > 1) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x26282d, roughness: 0.9 });
+      this.disposers.push(() => mat.dispose());
+      const legs = P.path.slice(1).map(([x, y], i): [number, number, number, number] => {
+        const [a, b] = P.path[i]!;
+        return [Math.min(a, x) - 7, Math.min(b, y) - 7, Math.abs(a - x) + 14, Math.abs(b - y) + 14];
+      });
+      flat(legs, mat, -0.002);
+    }
+    // Contact shadows under the furniture and along the walls.
+    const tex = contactShadows(P.w, P.h, P.rooms.flatMap((r) => r.parts), (s) => {
+      s.fillStyle = "rgba(0,0,0,.8)";
+      for (const it of P.items) {
+        const st = KIND_STYLE[it.k];
+        if (st.height <= 2 || st.lift > 20) continue;
+        if (it.round) {
+          s.beginPath();
+          s.arc(it.x + 1, it.y + 2, it.w / 2 + 2, 0, 7);
+          s.fill();
+        } else s.fillRect(it.x - 1, it.y, it.w + 3, it.h + 3);
+      }
+      s.strokeStyle = "rgba(0,0,0,.55)";
+      s.lineWidth = 9;
+      for (const w of this.walls) {
+        s.beginPath();
+        s.moveTo(w[0], w[1]);
+        s.lineTo(w[2], w[3]);
+        s.stroke();
+      }
+    });
+    if (tex) {
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+      const geo = new THREE.PlaneGeometry(P.w / U, P.h / U);
+      this.disposers.push(() => (tex.dispose(), mat.dispose(), geo.dispose()));
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = RUG + 0.001;
+      m.renderOrder = 1;
+      out.add(m);
+    }
+    return out;
+  }
+
+  /** Rugs and mats: thin cloth on the floor, each in its colour; the living room's white one with its grey border. */
+  private rugs(G: GymGeo, cloth: (m: THREE.MeshStandardMaterial, soft: number, bump?: number) => void) {
+    const mats = new Map<number, THREE.MeshStandardMaterial>();
+    const wear = (colour: number) => {
+      let m = mats.get(colour);
+      if (!m) {
+        mats.set(colour, (m = new THREE.MeshStandardMaterial({ color: colour, roughness: 1 })));
+        cloth(m, 0.004, 3);
+        const made = m;
+        this.disposers.push(() => made.dispose());
+      }
+      return m;
+    };
+    for (const it of this.plan.items) {
+      const st = KIND_STYLE[it.k];
+      if (st.height > 2 || st.lift > 0) continue;
+      if (it.round) {
+        G.c(this.still, wear(st.colour), it.w / U / 2, RUG, this.wx(it.x), RUG / 2, this.wz(it.y));
+        continue;
+      }
+      const x = this.wx(it.x + it.w / 2), z = this.wz(it.y + it.h / 2), w = it.w / U, h = it.h / U;
+      if (it.k === "lrug") {
+        // White with a soft grey border (#1057): the border's four sides laid between the edge and the middle.
+        const b = Math.min(w, h) * 0.06, t = b * 0.5;
+        const white = wear(st.colour), grey = wear(0x9c9da1);
+        G.b(this.still, white, w, RUG - 0.001, h, x, (RUG - 0.001) / 2, z);
+        for (const s of [-1, 1]) {
+          G.b(this.still, grey, w - 2 * b + t, 0.002, t, x, RUG - 0.001, z + s * (h / 2 - b));
+          G.b(this.still, grey, t, 0.002, h - 2 * b - t, x + s * (w / 2 - b), RUG - 0.001, z);
+        }
+        continue;
+      }
+      G.b(this.still, wear(st.colour), w, RUG, h, x, RUG / 2, z);
+    }
+  }
+
+  /**
+   * The windows: panes that show the sky outside (deep blue at night, bright by day; updateLights), the city's lights in
+   * them after dark, and black frames standing proud of the glass.
+   */
+  private windows(G: GymGeo) {
+    const pane = (draw: (x: CanvasRenderingContext2D) => void) => {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 256;
+      const x = cv.getContext("2d");
+      if (x) draw(x);
+      const t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      this.disposers.push(() => t.dispose());
+      return t;
+    };
+    const sky = pane((x) => {
+      const g = x.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.6, "#c3cbdd");
+      g.addColorStop(1, "#8d97b4");
+      x.fillStyle = g;
+      x.fillRect(0, 0, 256, 256);
+    });
+    const city = pane((x) => {
+      for (let i = 0; i < 46; i++) {
+        const px = (i * 53 + 17) % 256, py = 122 + ((i * 29) % 126), r = 1.2 + (i % 3) * 0.9;
+        const g = x.createRadialGradient(px, py, 0, px, py, r * 3);
+        const c = `255,${190 + ((i * 37) % 50)},140`;
+        g.addColorStop(0, `rgba(${c},${0.45 + ((i * 13) % 40) / 100})`);
+        g.addColorStop(0.35, `rgba(${c},.18)`);
+        g.addColorStop(1, `rgba(${c},0)`);
+        x.fillStyle = g;
+        x.fillRect(px - r * 3, py - r * 3, r * 6, r * 6);
+      }
+    });
+    const mat = (this.paneMat = new THREE.MeshBasicMaterial({ map: sky, color: PANE_NIGHT, transparent: true, opacity: 0.88 }));
+    const lights = (this.glintMat = new THREE.MeshBasicMaterial({ map: city, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const frame = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.42 });
+    frame.userData.sharp = true;
     const list: { x: number; y: number; z: number; sx: number; sy: number; sz: number }[] = [];
     const tall = this.plan.tall ?? [];
     for (const w of this.plan.windows) {
@@ -785,42 +905,44 @@ export class House {
       const n = high ? 1 : Math.max(1, Math.round(L / 0.5)), seg = L / n;
       for (let k = 0; k < n; k++) {
         const f = (k + 0.5) / n;
-        list.push({ x: this.wx(w[0] + (w[2] - w[0]) * f), y: (sill + WIN_TOP) / 2, z: this.wz(w[1] + (w[3] - w[1]) * f), sx: hz ? seg - 0.02 : T + 0.012, sy: WIN_TOP - sill, sz: hz ? T + 0.012 : seg - 0.02 });
+        const x = this.wx(w[0] + (w[2] - w[0]) * f), z = this.wz(w[1] + (w[3] - w[1]) * f), y = (sill + WIN_TOP) / 2, tallness = WIN_TOP - sill, wide = seg - 0.02;
+        list.push({ x, y, z, sx: hz ? wide : T + 0.012, sy: tallness, sz: hz ? T + 0.012 : wide });
+        // Its frame: the four sides, the bar across under the top light, and the one down the middle below it.
+        const deep = T + 0.034, bar = 0.022, cross = WIN_TOP - tallness * 0.28;
+        const put = (len: number, high: number, along: number, up: number) => G.b(this.still, frame, hz ? len : deep, high, hz ? deep : len, x + (hz ? along : 0), up, z + (hz ? 0 : along));
+        for (const up of [sill + bar / 2, WIN_TOP - bar / 2, cross]) put(wide, bar, 0, up);
+        for (const s of [-1, 1]) put(bar, tallness, s * (wide / 2 - bar / 2), y);
+        put(bar * 0.8, cross - sill, 0, (cross + sill) / 2);
       }
     }
-    this.disposers.push(() => (mat.dispose(), tex.dispose()));
-    if (list.length) this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), mat, list, 2));
+    this.disposers.push(() => (mat.dispose(), lights.dispose(), frame.dispose()));
+    if (!list.length) return;
+    this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), mat, list, 2));
+    this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), lights, list.map((b) => ({ ...b, sx: b.sx + 0.002, sz: b.sz + 0.002 })), 3));
   }
 
-  private furniture() {
-    const groups = new Map<string, { x: number; y: number; z: number; sx: number; sy: number; sz: number }[]>();
-    this.gymKit();
-    this.packageRoom();
-    this.homeKit();
+  private furniture(G: GymGeo, M: HomeMats, S: SeatMats) {
+    this.gymKit(G);
+    this.packageRoom(G);
+    this.homeKit(G, M, S);
+    // Whatever has no model of its own: a plain shape of its size, in its kind's colour.
+    const plain = new Map<string, THREE.MeshStandardMaterial>();
     for (const it of this.plan.items) {
       const st = KIND_STYLE[it.k];
-      if (st.height <= 2 || GYM_MODELS.has(it.k) || HOME_MODELS.has(it.k)) continue;
-      const h = st.height / U;
-      const key = `${it.k}:${it.round ? "c" : "b"}`;
-      const list = groups.get(key) ?? [];
-      list.push(
-        it.round
-          ? { x: this.wx(it.x), y: st.lift / U + h / 2, z: this.wz(it.y), sx: it.w / U, sy: h, sz: it.w / U }
-          : { x: this.wx(it.x + it.w / 2), y: st.lift / U + h / 2, z: this.wz(it.y + it.h / 2), sx: it.w / U, sy: h, sz: it.h / U },
-      );
-      groups.set(key, list);
-    }
-    for (const [key, list] of groups) {
-      const [k, shape] = key.split(":") as [keyof typeof KIND_STYLE, string];
-      const st = KIND_STYLE[k];
-      const mat = new THREE.MeshStandardMaterial({ color: st.colour, roughness: st.rough, metalness: st.metal ?? 0 });
-      if (st.glow) {
-        mat.emissive = new THREE.Color(st.glow[0]);
-        mat.emissiveIntensity = st.glow[1] * 1.6;
+      if (st.height <= 2 || GYM_MODELS.has(it.k) || HOME_MODELS.has(it.k) || SEAT_MODELS.has(it.k)) continue;
+      let mat = plain.get(it.k);
+      if (!mat) {
+        const made = (mat = new THREE.MeshStandardMaterial({ color: st.colour, roughness: st.rough, metalness: st.metal ?? 0 }));
+        if (st.glow) {
+          mat.emissive = new THREE.Color(st.glow[0]);
+          mat.emissiveIntensity = st.glow[1] * 1.6;
+        }
+        plain.set(it.k, mat);
+        this.disposers.push(() => made.dispose());
       }
-      this.disposers.push(() => mat.dispose());
-      const geo = shape === "c" ? new THREE.CylinderGeometry(0.5, 0.5, 1, 20) : new THREE.BoxGeometry(1, 1, 1);
-      this.world.add(this.instanced(geo, mat, list, 1));
+      const h = st.height / U, y = st.lift / U + h / 2;
+      if (it.round) G.c(this.still, mat, it.w / U / 2, h, this.wx(it.x), y, this.wz(it.y));
+      else G.b(this.still, mat, it.w / U, h, it.h / U, this.wx(it.x + it.w / 2), y, this.wz(it.y + it.h / 2));
     }
   }
 
@@ -869,23 +991,25 @@ export class House {
   private plantBoxes: { at: "cabinet" | "office"; box: THREE.Box3 }[] = [];
 
   /** The home's furniture, modelled (#747, homeKit.ts): cabinets and tops, appliances, sofas, baths, the cat's things. */
-  private homeKit() {
-    const M = (this.mats = homeMats());
-    const G = new GymGeo(gymMats());
-    this.disposers.push(() => (G.dispose(), disposeMats(G.mats), disposeHomeMats(M)));
-    const all = new THREE.Group();
+  private homeKit(G: GymGeo, M: HomeMats, S: SeatMats) {
     for (const it of this.plan.items) {
-      if (!HOME_MODELS.has(it.k)) continue;
+      const seat = SEAT_MODELS.has(it.k);
+      if (!seat && !HOME_MODELS.has(it.k)) continue;
       const st = KIND_STYLE[it.k];
       const [x0, y0, x1, y1] = it.round ? [it.x - it.w / 2, it.y - it.w / 2, it.x + it.w / 2, it.y + it.w / 2] : [it.x, it.y, it.x + it.w, it.y + it.h];
-      const { rot, along, into } = this.backing(x0, y0, x1, y1);
-      const m = homeModel(G, M, it.k, along / U, into / U, st.height / U, st.lift / U);
+      let { rot, along, into } = this.backing(x0, y0, x1, y1);
+      // A bed's head is where its nightstands are, whichever wall is nearer.
+      const head = it.k === "bed" ? headOf(it, this.plan.items) : null;
+      if (head !== null) [rot, along, into] = Math.abs(Math.sin(head)) > 0.5 ? [head, it.h, it.w] : [head, it.w, it.h];
+      const m = seat ? seatModel(G, M, S, it.k, along / U, into / U, st.height / U) : homeModel(G, M, it.k, along / U, into / U, st.height / U, st.lift / U);
       if (!m) continue;
       m.position.set(this.wx((x0 + x1) / 2), 0, this.wz((y0 + y1) / 2));
       m.rotation.y = rot;
-      // A round accent chair faces the coffee table it stands by (#1022), not the wall behind it.
-      const table = it.k === "accent" ? this.plan.items.filter((t) => t.k === "ctable").sort((a, b) => Math.hypot(a.x - it.x, a.y - it.y) - Math.hypot(b.x - it.x, b.y - it.y))[0] : undefined;
-      if (table) m.rotation.y = Math.atan2(-(this.wx(table.x + table.w / 2) - m.position.x), -(this.wz(table.y + table.h / 2) - m.position.z));
+      // A round accent chair faces the coffee table it stands by (#1022), not the wall behind it; a dining chair its
+      // table, a stool the island, the office chair its desk.
+      const to: readonly string[] | undefined = it.k === "accent" ? ["ctable"] : FACES_TABLE[it.k];
+      const face = to ? nearestOn(this.plan.items.filter((t) => to.includes(t.k)), (x0 + x1) / 2, (y0 + y1) / 2, it.k === "accent") : null;
+      if (face) m.rotation.y = Math.atan2(-(this.wx(face[0]) - m.position.x), -(this.wz(face[1]) - m.position.z));
       if (m.userData.dispose) this.disposers.push(m.userData.dispose as () => void);
       if (it.k === "greenhouse" || it.k === "potplant") {
         const box = new THREE.Box3().setFromObject(m);
@@ -893,27 +1017,7 @@ export class House {
         if (it.k === "potplant") box.expandByScalar(0.1);
         this.plantBoxes.push({ at: it.k === "greenhouse" ? "cabinet" : "office", box });
       }
-      all.add(m);
-    }
-    // One mesh a material: a few draw calls for the whole home's furniture, however many pieces it has.
-    all.updateMatrixWorld(true);
-    const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-    all.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld);
-      const list = byMat.get(o.material as THREE.Material) ?? [];
-      list.push(g.index ? g.toNonIndexed() : g);
-      if (g.index) g.dispose();
-      byMat.set(o.material as THREE.Material, list);
-    });
-    for (const [mat, list] of byMat) {
-      const merged = mergeGeometries(list, false);
-      for (const g of list) g.dispose();
-      if (!merged) continue;
-      this.disposers.push(() => merged.dispose());
-      const mesh = new THREE.Mesh(merged, mat);
-      mesh.renderOrder = (mat as THREE.MeshStandardMaterial).transparent ? 3 : 1;
-      this.world.add(mesh);
+      this.still.add(m);
     }
   }
 
@@ -922,22 +1026,14 @@ export class House {
    * slab on the side away from the rooms with a low glass rail round it. A wide balcony's wall is glazed like the other
    * rooms' (#860): its windows are drawn with theirs, the door is one of these, and its slab (`decks`) runs its width.
    */
-  private balconies() {
+  private balconies(G: GymGeo) {
     const list = this.plan.balconies ?? [];
     if (!list.length) return;
     const frame = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.5 });
-    const pane = new THREE.MeshStandardMaterial({ color: 0xb8c4dd, roughness: 0.05, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, emissive: 0x16203a, emissiveIntensity: 0.6 });
+    const pane = new THREE.MeshStandardMaterial({ color: 0xb8c4dd, roughness: 0.05, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: 0x16203a, emissiveIntensity: 0.6 });
     const slab = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.9 });
-    const rail = new THREE.MeshStandardMaterial({ color: 0xd8e6f0, roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    this.disposers.push(() => (frame.dispose(), pane.dispose(), slab.dispose(), rail.dispose(), geo.dispose()));
-    const box = (mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number, order = 0) => {
-      const o = new THREE.Mesh(geo, mat);
-      o.scale.set(sx, sy, sz);
-      o.position.set(x, y, z);
-      o.renderOrder = order;
-      this.world.add(o);
-    };
+    const rail = new THREE.MeshStandardMaterial({ color: 0xd8e6f0, roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+    this.disposers.push(() => (frame.dispose(), pane.dispose(), slab.dispose(), rail.dispose()));
     const decks = this.plan.decks ?? [];
     // A door no deck holds (a plan drawn before #860) gets a balcony just wider than itself.
     const holds = (d: Seg, s: Seg) => (s[1] === s[3] ? d[1] === s[1] && d[3] === s[1] && Math.min(d[0], d[2]) >= Math.min(s[0], s[2]) && Math.max(d[0], d[2]) <= Math.max(s[0], s[2]) : d[0] === s[0] && d[2] === s[0] && Math.min(d[1], d[3]) >= Math.min(s[1], s[3]) && Math.max(d[1], d[3]) <= Math.max(s[1], s[3]));
@@ -949,9 +1045,9 @@ export class House {
       const probe = (d: number) => (hz ? roomAt(this.plan, mid, line + d) : roomAt(this.plan, line + d, mid));
       const out = probe(30) ? -1 : probe(-30) ? 1 : 1;
       const at = (t: number, off: number): [number, number] => (hz ? [this.wx(t), this.wz(line + off)] : [this.wx(line + off), this.wz(t)]);
-      const put = (mat: THREE.Material, len: number, sy: number, dep: number, t: number, off: number, y: number, order = 0) => {
+      const put = (mat: THREE.Material, len: number, sy: number, dep: number, t: number, off: number, y: number) => {
         const [x, z] = at(t, off);
-        box(mat, hz ? len : dep, sy, hz ? dep : len, x, y, z, order);
+        G.b(this.still, mat, hz ? len : dep, sy, hz ? dep : len, x, y, z);
       };
       return { a, b, mid, out, put };
     };
@@ -962,7 +1058,7 @@ export class House {
       // One single door (Nikita 2026-11-05, #935: single doors, never a pair, and one door wide): glass, a frame round
       // it, the transom bar. furnish.ts draws every balcony door that wide; an opening wider still gets a fixed glass
       // sidelight beside it, split off by a full-height mullion.
-      put(pane, L, H, 0.012, mid, 0, H / 2, 3);
+      put(pane, L, H, 0.012, mid, 0, H / 2);
       for (const e of [a + 2, b - 2]) put(frame, 0.035, H, T + 0.02, e, 0, H / 2);
       put(frame, L, 0.035, T + 0.02, mid, 0, H);
       put(frame, L, 0.025, T + 0.02, mid, 0, tr);
@@ -977,17 +1073,14 @@ export class House {
       const dep = 120, wide = b - a + (b - a > 140 ? 24 : 80);
       put(slab, wide / U, 0.04, dep / U, mid, out * (dep / 2 + 3), -0.015);
       const RH = WH * 0.3; // the balcony rail: about waist height against the wall
-      put(rail, wide / U, RH, 0.01, mid, out * (dep + 3), RH / 2, 3);
+      put(rail, wide / U, RH, 0.01, mid, out * (dep + 3), RH / 2);
       put(frame, wide / U, 0.02, 0.025, mid, out * (dep + 3), RH);
-      for (const e of [mid - wide / 2, mid + wide / 2]) put(rail, 0.01, RH, dep / U, e, out * (dep / 2 + 3), RH / 2, 3);
+      for (const e of [mid - wide / 2, mid + wide / 2]) put(rail, 0.01, RH, dep / U, e, out * (dep / 2 + 3), RH / 2);
     }
   }
 
   /** The Gym's equipment, modelled (#718, gymKit.ts), and its own lights: a cool white overhead, always on. */
-  private gymKit() {
-    const mats = gymMats();
-    const G = new GymGeo(mats);
-    this.disposers.push(() => (G.dispose(), disposeMats(mats)));
+  private gymKit(G: GymGeo) {
     const bar = !this.plan.items.some((i) => i.k === "barbell");
     for (const it of this.plan.items) {
       if (!GYM_MODELS.has(it.k)) continue;
@@ -1002,13 +1095,18 @@ export class House {
       const part = this.plan.rooms.flatMap((r) => r.parts).find(([x, y, pw, ph]) => cx >= x && cx < x + pw && cy >= y && cy < y + ph);
       const flip = part ? (along ? cy - part[1] < part[1] + part[3] - cy : cx - part[0] < part[0] + part[2] - cx) : false;
       m.rotation.y = (along ? 0 : Math.PI / 2) + (flip ? Math.PI : 0);
-      this.world.add(m);
+      this.still.add(m);
     }
     const room = gymRoom(this.plan);
     if (!room) return;
+    // One light for the whole room, reaching its far corners: every light in the scene is worked out for every pixel.
+    const [cx, cy] = centreOf(room);
+    const wide = Math.max(...room.parts.map((p) => Math.hypot(p[2], p[3]))) / U;
+    this.gymLight = new THREE.PointLight(LIGHT.gym, 1.6, Math.max(4.5, wide * 0.8), 1.1);
+    this.gymLight.position.set(this.wx(cx), WH * 0.95, this.wz(cy));
+    this.scene.add(this.gymLight);
     const bar0 = new THREE.MeshBasicMaterial({ color: 0xf4f7ff });
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    this.disposers.push(() => (bar0.dispose(), geo.dispose()));
+    this.disposers.push(() => bar0.dispose());
     for (const [x, y, w, h] of room.parts) {
       const along = w >= h;
       const n = Math.max(1, Math.round((along ? w : h) / 220));
@@ -1017,16 +1115,8 @@ export class House {
         const px = along ? x + w * f : x + w / 2, py = along ? y + h / 2 : y + h * f;
         // A linear ceiling light, drawn bright, and a point light under it.
         for (const off of [-0.25, 0.25]) {
-          const strip = new THREE.Mesh(geo, bar0);
-          strip.scale.set(along ? 0.5 : 0.04, 0.015, along ? 0.04 : 0.5);
-          strip.position.set(this.wx(px) + (along ? 0 : (off * h) / U), WH - 0.02, this.wz(py) + (along ? (off * h) / U : 0));
-          strip.renderOrder = 4;
-          this.world.add(strip);
+          G.b(this.still, bar0, along ? 0.5 : 0.04, 0.015, along ? 0.04 : 0.5, this.wx(px) + (along ? 0 : (off * w) / U), WH - 0.02, this.wz(py) + (along ? (off * h) / U : 0));
         }
-        const l = new THREE.PointLight(LIGHT.gym, 1.6, 4.5, 1.4);
-        l.position.set(this.wx(px), WH * 0.9, this.wz(py));
-        this.scene.add(l);
-        this.gymLights.push(l);
       }
     }
   }
@@ -1035,36 +1125,34 @@ export class House {
   private waiting = 0;
 
   /** The building's package room beside the Gym (#1353, packageBlock.ts). */
-  private packageRoom() {
+  private packageRoom(G: GymGeo) {
     const part = this.plan.rooms.find((r) => r.id === PACKAGE_ROOM)?.parts[0];
     if (!part) return;
-    const G = new GymGeo(gymMats());
     const block = (this.mailroom = packageBlock(G, part[2] / U, part[3] / U, WH));
-    this.disposers.push(() => (block.dispose(), G.dispose(), disposeMats(G.mats)));
+    this.disposers.push(() => block.dispose());
     block.group.position.set(this.wx(part[0] + part[2] / 2), 0, this.wz(part[1] + part[3] / 2));
-    this.world.add(block.group);
+    this.still.add(block.group);
   }
 
   /** How many packages wait: its lamp, its open lockers and the parcels on its bench. */
   setPackages(n: number) {
     this.waiting = n;
+    this.renderer.shadowMap.needsUpdate = true;
     this.dirty = true;
   }
 
-  private devices() {
+  private devices(G: GymGeo, M: HomeMats) {
     const body = new THREE.MeshStandardMaterial({ color: 0xf2f2ef, roughness: 0.35 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: 0.4, emissive: 0x4fd6ff, emissiveIntensity: 0.25 });
     this.disposers.push(() => (body.dispose(), dark.dispose()));
     const s = 1 / U;
-    const G = new GymGeo(gymMats());
-    this.disposers.push(() => (G.dispose(), disposeMats(G.mats)));
     for (const d of this.plan.devices) {
       // The pets' devices as they are (#747): modelled, their front to the room.
-      const model = this.mats ? deviceModel(G, this.mats, d.kind, s) : null;
+      const model = deviceModel(G, M, d.kind, s);
       if (model) {
         model.position.set(this.wx(d.x), d.lift / U, this.wz(d.y));
         model.rotation.y = this.backing(d.x - 10, d.y - 10, d.x + 10, d.y + 10).rot;
-        this.world.add(model);
+        this.still.add(model);
         continue;
       }
       let geo: THREE.BufferGeometry;
@@ -1079,7 +1167,7 @@ export class House {
       if (d.kind === "thermostat") mesh.rotation.x = Math.PI / 2;
       if (d.kind === "litter") mesh.scale.y = 1.25;
       this.disposers.push(() => geo.dispose());
-      this.world.add(mesh);
+      this.still.add(mesh);
     }
   }
 
@@ -1094,7 +1182,7 @@ export class House {
     g.addColorStop(1, "rgba(255,255,255,0)");
     x.fillStyle = g;
     x.fillRect(0, 0, 128, 128);
-    const tex = new THREE.CanvasTexture(c);
+    const tex = (this.softTex = new THREE.CanvasTexture(c));
     this.disposers.push(() => tex.dispose());
     for (const r of this.plan.rooms) {
       const [cx, cy] = centreOf(r);
@@ -1730,7 +1818,7 @@ export class House {
    * landed and settled: the page in front gets the whole machine, over the house's last frame.
    */
   private awake(now: number): boolean {
-    return this.visible && (!this.backdrop || this.tween !== null || this.dirty || now < this.stillAt);
+    return this.ready && this.visible && (!this.backdrop || this.tween !== null || this.dirty || now < this.stillAt);
   }
 
   /** The strip's box changed: fit the default view round it again (#680). */
@@ -1835,7 +1923,8 @@ export class House {
     if (this.opts.reduce && !this.dirty && !moving) return;
     const t = this.opts.reduce ? 2.5 : (now - this.t0) / 1000;
     this.updateLights(t, dt, now);
-    this.step(t);
+    // On a phone the nanites drift at half the frames: they move too slowly for it to show.
+    if (this.desk || this.dirty || (this.odd = !this.odd)) this.step(t);
     if (!this.opts.reduce) this.poseCat(t, dt);
     if (this.night) {
       // The sky is there day and night (#1002); by day it turns blue and the city lights give way (night.ts).
@@ -1948,19 +2037,31 @@ export class House {
       this.dayWant = dayLevel(sun.alt);
       // North is the top of the plan (-z), east its right (+x).
       const c = Math.cos(sun.alt);
-      this.sun.position.set(Math.sin(sun.az) * c * 10, Math.max(0.5, Math.sin(sun.alt) * 10), -Math.cos(sun.az) * c * 10);
+      // Never lower than about 25°: a truer dawn would lay one long shadow over the whole home.
+      this.sunAtNow.set(Math.sin(sun.az) * c * 10, Math.max(4.5, Math.sin(sun.alt) * 10), -Math.cos(sun.az) * c * 10).normalize();
     }
     this.dayNow = this.dayNow < 0 || this.opts.reduce ? this.dayWant : this.dayNow + (this.dayWant - this.dayNow) * Math.min(1, dt * 0.5);
     const day = this.dayNow;
-    this.hemi.intensity = 0.55 + day * 1.25;
+    this.hemi.intensity = 0.42 + day * 0.85 + (this.rich ? 0 : 0.2);
     this.hemi.color.setHex(0x8890b0).lerp(DAY_SKY, day);
     this.hemi.groundColor.setHex(0x0a0a0c).lerp(DAY_GROUND, day);
-    this.moon.intensity = 0.35 * (1 - day);
-    this.sun.intensity = 1.9 * day;
+    this.scene.environmentIntensity = 0.5 + 0.25 * day;
+    for (const m of this.shiny) m.envMapIntensity = this.scene.environmentIntensity;
+    this.sky.color.setHex(MOON).lerp(SUN, day);
+    this.sky.intensity = 0.55 + 1.6 * day;
+    this.v.copy(MOON_AT).lerp(this.sunAtNow, day).normalize();
+    // The shadows are drawn again only once the light has really moved.
+    if (this.v.distanceToSquared(this.skyDir) > 0.0004) {
+      this.skyDir.copy(this.v);
+      this.sky.position.copy(this.middle).addScaledVector(this.v, 14);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.paneMat?.color.setHex(PANE_NIGHT).lerp(PANE_DAY, day);
+    if (this.glintMat) this.glintMat.opacity = 1 - day;
     // The Gym's overhead (#718): on whatever the readings say, brighter while its week has sessions to do.
     const gym = gymRoom(this.plan);
     const gv = gym ? (this.litNow.get(gym.id) ?? 0) : 0;
-    for (const l of this.gymLights) l.intensity = (1.5 + gv * 1.4) * (1 - 0.6 * day);
+    if (this.gymLight) this.gymLight.intensity = (3.4 + gv * 2.6) * (1 - 0.6 * day);
     this.mailroom?.set(this.waiting, day);
     if (this.realOn && this.real) {
       // Real light (#974): only the lights that are on, each in its own colour; the rooms' activity glow is off.

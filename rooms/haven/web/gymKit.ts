@@ -50,7 +50,11 @@ export class GymGeo {
   private cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
   private sph = new THREE.SphereGeometry(0.5, 20, 14);
   private tor = new THREE.TorusGeometry(0.5, 0.09, 10, 24, Math.PI);
-  constructor(private m: GymMats) {}
+  constructor(private m: GymMats) {
+    // What finish.ts may round off as it joins the pieces.
+    this.box.userData.shape = "box";
+    this.cyl.userData.shape = "cylinder";
+  }
   dispose() {
     this.box.dispose();
     this.cyl.dispose();

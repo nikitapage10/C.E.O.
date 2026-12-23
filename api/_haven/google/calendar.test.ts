@@ -66,10 +66,10 @@ describe("Skippy reads the calendar", () => {
   });
 
   it("says how to connect when it isn't, and marks a refused grant", async () => {
-    expect((await readText(world([], null).deps)).text).toMatch(/isn't connected yet.*Connect Google Calendar/);
+    expect((await readText(world([], null).deps)).text).toMatch(/isn't connected yet.*\/connect/);
     const w = world();
     w.deps.fetch = async () => Response.json({ error: "invalid_grant" }, { status: 400 });
-    expect((await readText(w.deps)).text).toMatch(/Reconnect Google Calendar/);
+    expect((await readText(w.deps)).text).toMatch(/reconnects it on the plain page/);
     const off = world();
     const real = off.deps.fetch;
     off.deps.fetch = async (url, init) => (String(url).includes("/calendar/") ? Response.json({ error: { code: 403, status: "PERMISSION_DENIED", message: "Google Calendar API has not been used in project 1 before or it is disabled." } }, { status: 403 }) : real(url, init));

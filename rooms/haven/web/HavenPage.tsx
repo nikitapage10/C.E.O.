@@ -145,6 +145,8 @@ export function Haven() {
     if (moved) navigateTo(moved, true);
   }, [pathname]);
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
+  /** The house's first frame is on its way (its shaders are in), so the loader can go without a blank behind it. */
+  const [drawn, setDrawn] = useState(false);
   // On a phone (#1045) the controls come first and the house lies behind them, dimmed and still to the touch; "Explore
   // the house" brings it forward to turn, zoom and tap, with the controls set aside until "Back to the controls".
   const phone = useIsPhone();
@@ -306,7 +308,7 @@ export function Haven() {
   const openList = useMemo(() => (signedIn ? openTodos(todos, Date.now()) : []), [todos, signedIn]);
   const todoCount = signedIn ? openList.length : (counts?.todos ?? null);
   const thePlan = plan.state === "ready" ? plan.plan : null;
-  useSceneReady(homeLoad !== "idle" && (thePlan ? gl !== "idle" || pathTab !== null : auth !== "checking" && (!signedIn || plan.state !== "idle")));
+  useSceneReady(homeLoad !== "idle" && (thePlan ? drawn || gl === "none" || pathTab !== null : auth !== "checking" && (!signedIn || plan.state !== "idle")));
   const hasGym = !!counts?.gym;
   const lit = useMemo(() => (thePlan ? litRooms(thePlan, { devices, kitchenOpen, climate, gym: hasGym, now: Date.now() }) : {}), [thePlan, devices, kitchenOpen, climate, hasGym]);
   // The thermostat control (#671): from the plinth's Climate dial or the Nest's marker, passkey only.
@@ -364,7 +366,7 @@ export function Haven() {
           return [x - h.left, y - h.top];
         };
         const rail = () => strip.current?.dataset.rail === "side";
-        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onPlants, onAway: setAway, clearTop, keepClear, lampAt, rail, onOrder: setOrder, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current });
+        house.current = new House(host, labelHost.current, thePlan, { reduce: reduce(), onPick, onPlants, onAway: setAway, clearTop, keepClear, lampAt, rail, onOrder: setOrder, onSpot: (spot) => spot === "thermostat" && setPop("climate"), intro: !flown.current, onReady: () => setDrawn(true) });
         flown.current = true;
         setGl("on");
       } catch {

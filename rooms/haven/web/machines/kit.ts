@@ -141,7 +141,8 @@ export interface Mats {
   dispose(): void;
 }
 
-export function makeMats(): Mats {
+/** `white`: the same plastics in white, for a machine that is (the vacuum and its dock). */
+export function makeMats(white = false): Mats {
   const kept: (THREE.Material | THREE.Texture)[] = [];
   const keep = <T extends THREE.Material | THREE.Texture>(m: T): T => (kept.push(m), m);
   const phys = (o: THREE.MeshPhysicalMaterialParameters) => keep(new THREE.MeshPhysicalMaterial(o));
@@ -160,14 +161,14 @@ export function makeMats(): Mats {
   );
   sand.wrapS = sand.wrapT = THREE.RepeatWrapping;
   return {
-    shell: phys({ color: 0x303236, roughness: 0.46, clearcoat: 0.18, clearcoatRoughness: 0.55 }),
-    satin: phys({ color: 0x222427, roughness: 0.34, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
-    gloss: phys({ color: 0x121315, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 }),
-    rubber: std({ color: 0x141517, roughness: 0.82 }),
+    shell: phys({ color: white ? 0xefeeeb : 0x303236, roughness: 0.46, clearcoat: 0.18, clearcoatRoughness: 0.55 }),
+    satin: phys({ color: white ? 0xd9d8d5 : 0x222427, roughness: 0.34, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
+    gloss: phys({ color: white ? 0xf4f3f1 : 0x121315, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 }),
+    rubber: std({ color: white ? 0x2b2c2f : 0x141517, roughness: 0.82 }),
     inside: std({ color: 0x5a5d62, roughness: 0.6, side: THREE.DoubleSide }),
     steel: std({ color: 0xcfd2d4, metalness: 1, roughness: 0.24, side: THREE.DoubleSide }),
     cream: phys({ color: 0xe9e3d3, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, side: THREE.DoubleSide }),
-    bronze: std({ color: 0xb98a63, metalness: 0.85, roughness: 0.34 }),
+    bronze: std({ color: white ? 0xb4b6b9 : 0xb98a63, metalness: 0.85, roughness: 0.34 }),
     clear: phys({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.16, clearcoat: 1, depthWrite: false }),
     water: phys({ color: 0x9fd3e6, roughness: 0.03, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false }),
     kibble: std({ color: 0xffffff, roughness: 0.82 }),

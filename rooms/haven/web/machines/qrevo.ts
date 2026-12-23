@@ -3,7 +3,7 @@ import { add, dice, freeShapes, loft, plate, roundRect, rr, TAU, turned, type Ma
 
 /**
  * Roborock's Qrevo and its dock. The robot is 35 cm across and just under 10 high: a flat lid, the laser turret with a
- * bronze crescent beside it, the bumper round its nose, a side brush, and two round mops under its tail. The dock is a
+ * bright crescent beside it, the bumper round its nose, a side brush, and two round mops under its tail. The dock is a
  * tower 34 cm wide and 52 high: fluted front, two lift-out tanks, a glossy apron, and a ribbed ramp. +z is forward for
  * both, so a docked robot faces out.
  */
@@ -27,7 +27,7 @@ export function qrevo(M: Mats): Robot {
   add(g, nose, M.shell);
   // Its eye, and the vents on the flanks.
   const eye = new THREE.LatheGeometry([[R + 0.03, 0.42], [R + 0.036, 0.44], [R + 0.036, 0.57], [R + 0.03, 0.59]].map(([x, y]) => new THREE.Vector2(x, y)), 24, -0.2, 0.4);
-  add(g, eye, M.gloss);
+  add(g, eye, M.rubber);
   const vents = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.022, 0.3), M.rubber, 12);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
   let n = 0;
@@ -43,7 +43,7 @@ export function qrevo(M: Mats): Robot {
   g.add(turret);
   add(turret, turned([[0.6, -0.004], [0.56, 0.012], [0.5, 0.016]], 64), M.satin);
   add(turret, turned([[0.4, 0], [0.4, 0.05]], 48), M.rubber);
-  const laser = add(turret, new THREE.BoxGeometry(0.34, 0.07, 0.3), M.gloss, 0, 0.06, 0.12);
+  const laser = add(turret, new THREE.BoxGeometry(0.34, 0.07, 0.3), M.rubber, 0, 0.06, 0.12);
   add(turret, turned([[0.38, 0.1], [0.45, 0.1], [0.462, 0.115], [0.462, 0.2], [0.44, 0.226], [0.4, 0.232], [0, 0.234]], 64), M.shell);
   for (let i = 0; i < 6; i++) add(turret, new THREE.CylinderGeometry(0.016, 0.016, 0.1, 8), M.satin, Math.cos((i / 6) * TAU) * 0.42, 0.055, Math.sin((i / 6) * TAU) * 0.42);
   const moon = new THREE.Shape();
@@ -135,8 +135,8 @@ export function qrevoDock(M: Mats): Dock {
   for (const s of [-1, 1]) {
     const x = s * (W / 4 - 0.02);
     add(g, loft([{ pts: rr(W / 2 - 0.12, D - 0.36, 0.14), y: H - 0.24 }, { pts: rr(W / 2 - 0.1, D - 0.34, 0.15), y: H - 0.2 }, { pts: rr(W / 2 - 0.1, D - 0.34, 0.15), y: H - 0.04 }, { pts: rr(W / 2 - 0.15, D - 0.39, 0.13), y: H }], { top: true }), M.satin, x, 0, D / 2);
-    add(g, turned([[0.6, 0.008], [0.57, 0.02], [0.53, 0.006], [0.45, -0.0]], 56), M.gloss, x, H, D / 2);
-    add(g, dished(0.56), M.gloss, x, H + 0.004, D / 2);
+    add(g, turned([[0.6, 0.008], [0.57, 0.02], [0.53, 0.006], [0.45, -0.0]], 56), M.satin, x, H, D / 2);
+    add(g, dished(0.56), M.inside, x, H + 0.004, D / 2);
     add(g, plate(roundRect(0.26, 1.04, 0.08), 0.07, 0.03).rotateX(-Math.PI / 2), M.satin, x, H + 0.004, D / 2);
   }
   /* the glossy apron, and the garage under it */

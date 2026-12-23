@@ -885,7 +885,7 @@ from the same models; `plates.ts` says where a reading sits on each.
 
 ## The Pets page
 
-`/haven/pets` is the cat's own dining room at night: a fluted walnut wall with four brass-trimmed niches, a machine in each and its
+`/haven/pets` is the cat's own dining room at night: a white fluted wall (his walls are white) with four brass-trimmed niches, a machine in each and its
 main reading over it in brass. A niche's lamp is lit while its machine answers. Tapping one walks the camera to it, opens the
 machine and puts its day and buttons beside it. A phone starts on the first machine that needs a look. `petBooths.ts` holds the
 words, the niches and the camera (pure, tested), `petStage.ts` draws, `sheen.ts` is the polished floor's reflection (left out in
@@ -900,7 +900,7 @@ stand, slower in the bends. The rig is always given the speed he is really doing
 ## The Hall page
 
 `/haven/hall` is the apartment as an architect would model it, from the private plan, in the last light of the day: its own floors,
-walls capped in brass, and its real furniture (`maquette.ts`, the 3D house's models in one bronze material, nothing taller than the
+white walls capped in brass, and its real furniture (`maquette.ts`, the 3D house's models in one bronze material, nothing taller than the
 floor behind it can bear). The Qrevo on its dock is drawn larger than life so it can be found. Tapping rooms lights and polishes
 their floor and they are cleaned together. The vacuum's turret sweeps a line of light: `lidar.ts` works out how far it sees from
 the home's own walls (tested), so it goes out through doorways and stops at walls; brisk on a run, slow on the dock, dark while

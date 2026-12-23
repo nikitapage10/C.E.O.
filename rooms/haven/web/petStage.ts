@@ -77,7 +77,7 @@ function plaster(): THREE.CanvasTexture {
 
 interface Rig {
   root: THREE.Group;
-  /** The brass over the niche, and the glow it throws on the wall. */
+  /** The brass over the niche, and the shadow it throws on the wall. */
   brass: THREE.MeshStandardMaterial;
   halo: THREE.MeshBasicMaterial;
   sign: THREE.CanvasTexture;
@@ -152,7 +152,7 @@ export class PetStage {
     this.scene.add(this.world);
     this.mats = makeMats();
     this.mats.reflect(this.env.texture, 0.85);
-    this.sun = new THREE.DirectionalLight(0xffe2c0, 0.62);
+    this.sun = new THREE.DirectionalLight(0xfff0e0, 0.7);
     this.sun.castShadow = true;
     const small = isLite() || el.clientWidth < 760;
     this.sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
@@ -284,16 +284,16 @@ export class PetStage {
     if (id === "dry") m.children.forEach((c) => (c.position.z -= 0.9));
     m.rotation.y = s.yaw;
     root.add(m);
-    /* its reading, in brass, standing off the wall with its own glow behind it */
+    /* its reading, in brass, standing off the wall with its shadow behind it */
     const sign = this.keep(drawn(1024, 512, () => undefined, false)), glow = this.keep(drawn(256, 128, () => undefined, false));
     sign.generateMipmaps = true;
     sign.minFilter = THREE.LinearMipmapLinearFilter;
     sign.anisotropy = 4;
-    const brass = this.keep(new THREE.MeshStandardMaterial({ color: 0xf2cd8c, metalness: 0.85, roughness: 0.34, alphaMap: sign, alphaTest: 0.5, alphaToCoverage: true, envMapIntensity: 1.6, emissive: 0xf0b45e }));
-    const halo = this.keep(new THREE.MeshBasicMaterial({ color: 0xffa550, alphaMap: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    const small = this.keep(drawn(1024, 96, () => undefined));
+    const brass = this.keep(new THREE.MeshStandardMaterial({ color: 0xc98f3c, metalness: 0.8, roughness: 0.34, alphaMap: sign, alphaTest: 0.5, alphaToCoverage: true, envMapIntensity: 1.6, emissive: 0xf0b45e }));
+    const halo = this.keep(new THREE.MeshBasicMaterial({ color: 0x3a2008, alphaMap: glow, transparent: true, depthWrite: false }));
+    const small = this.keep(drawn(1024, 96, () => undefined, false));
     small.generateMipmaps = true;
-    const line = this.keep(new THREE.MeshBasicMaterial({ map: small, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const line = this.keep(new THREE.MeshBasicMaterial({ color: 0x24160b, alphaMap: small, transparent: true, depthWrite: false }));
     const y = spring + R + 2.2, layers = 9, solid = new THREE.InstancedMesh(this.keep(new THREE.PlaneGeometry(7.4, 3.7)), brass, layers), at = new THREE.Matrix4(), tone = new THREE.Color();
     // Solid letters: the same cut-out stacked to a thickness, its sides darker than its face.
     for (let k = 0; k < layers; k++) {
@@ -305,10 +305,10 @@ export class PetStage {
     this.keep(solid);
     solid.position.set(0, y, WALL_Z + 0.42);
     root.add(solid);
-    add(root, this.keep(new THREE.PlaneGeometry(11, 5.5)), halo, 0, y, WALL_Z + 0.3).castShadow = false;
+    add(root, this.keep(new THREE.PlaneGeometry(11, 5.5)), halo, 0.12, y - 0.14, WALL_Z + 0.3).castShadow = false;
     const above = add(root, this.keep(new THREE.PlaneGeometry(7.4, 0.694)), line, 0, y, WALL_Z + 0.4);
     above.castShadow = false;
-    const lamp = new THREE.PointLight(0xffdcb4, 0, 16, 1.6);
+    const lamp = new THREE.PointLight(0xffe9d2, 0, 16, 1.6);
     lamp.position.set(0, spring + 1.9, 2.4);
     root.add(lamp);
     root.traverse((o) => void (o.userData.booth = id));
@@ -360,14 +360,14 @@ export class PetStage {
       size = Math.min(size, (size * 900) / Math.max(1, c.measureText(q.big).width));
       c.font = `600 ${size}px ${FONT}`;
       if (q.big) c.fillText(q.big, 512, 450);
-      const over = (r.line.map!.image as HTMLCanvasElement).getContext("2d")!;
+      const over = (r.line.alphaMap!.image as HTMLCanvasElement).getContext("2d")!;
       over.fillStyle = "#000";
       over.fillRect(0, 0, 1024, 96);
-      over.fillStyle = "#ffe9c6";
+      over.fillStyle = "#fff";
       over.textAlign = "center";
-      over.font = `450 58px ${SMALL}`;
+      over.font = `500 60px ${SMALL}`;
       over.fillText([q.name, q.small].filter(Boolean).join("  ·  "), 512, 66, 1000);
-      r.line.map!.needsUpdate = true;
+      r.line.alphaMap!.needsUpdate = true;
       // It sits just over the letters, however tall they came out.
       r.above.position.y = r.word.position.y - 1.4 + (q.big ? (size * 0.72 * 3.7) / 512 + 0.52 : 0.6);
       r.sign.needsUpdate = true;
@@ -551,9 +551,9 @@ export class PetStage {
       if (out > 0.002 && out < 0.998) moving = true;
       r.word.position.z = WALL_Z - 0.4 + 0.82 * out;
       r.word.visible = out > 0.02;
-      r.line.color.setScalar(out * (0.35 + k * 0.6));
-      r.halo.opacity = k * 0.42 * out;
-      r.brass.emissiveIntensity = 0.1 + k * 0.62;
+      r.line.opacity = out;
+      r.halo.opacity = 0.3 * out;
+      r.brass.emissiveIntensity = 0.04 + k * 0.2;
       r.lamp.intensity = k * 30;
       const to = SET[b.id].yaw * (this.focus === b.id ? 0.8 : 1) + r.turn, yaw = r.spin.to(to, dt, still);
       this.machines[b.id].group.rotation.y = yaw;

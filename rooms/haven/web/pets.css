@@ -1,5 +1,5 @@
 /*
- * The Pets page: a dark walnut room, lamplight and brass. The canvas is the page; the open machine's words stand on the
+ * The Pets page: a white fluted wall, lamplight and brass. The canvas is the page; the open machine's words stand on the
  * dark beside it, with no box round them.
  */
 [data-room="haven"] .hv-sheet.is-pets {
@@ -50,9 +50,9 @@
 }
 .pt-say {
   font-size: 17px;
-  font-weight: 450;
+  font-weight: 500;
   line-height: 1.3;
-  color: var(--ink);
+  color: #24160b;
   text-wrap: balance;
 }
 

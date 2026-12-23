@@ -69,9 +69,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   mail only proves it arrived, so a ping asks. Codes stay behind the passkey: no ping, log, test, issue or Skippy tool has one.
 - **The device pages** (#1369; Nikita, 2026-12-23: the old ones were "super basic", the pages "shouldn't all just look the
   same"): the machines are drawn from what the real ones look like, so look a new device up before drawing it. Pets is a row of
-  lamp-lit walnut and brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
+  lamp-lit niches trimmed in brass, the Hall is the real plan in evening light with the vacuum's sweep, and any new page gets a look of
   its own, dark and gold and rich in detail (Nikita, 2026-12-23: no colored backgrounds). Myshka moves only through `catWalk.ts`,
-  at his real speed: never slid, never turned on the spot. Every movement is a
+  at his real speed: never slid, never turned on the spot. The home's walls are white in every 3D view (`WALL_WHITE`, style.ts). Every movement is a
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. All the machines are drawn black, a guess he can change.
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never

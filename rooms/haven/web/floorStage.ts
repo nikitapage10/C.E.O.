@@ -9,12 +9,13 @@ import { Lidar, type Wall } from "./lidar.ts";
 import { maquette } from "./maquette.ts";
 import { clamp, dice, Ease, makeMats, studioLight, type Mats } from "./machines/kit.ts";
 import { DOCKED_Z, qrevo, qrevoDock, type Dock, type Robot } from "./machines/qrevo.ts";
+import { WALL_WHITE } from "./style.ts";
 import { along, DRIVE_MS, wayTo } from "./vacuumLive.ts";
 import type { Pt, VacuumRun } from "./vacuumPlace.ts";
 
 /**
  * The Hall page's stage: the home at the end of the day, as an architect would model it: its own floors in low
- * golden light, walls capped in brass, its furniture cast in bronze, and the vacuum's turret sweeping a line of light as
+ * golden light, white walls capped in brass, its furniture cast in bronze, and the vacuum's turret sweeping a line of light as
  * far as its walls really let it see. A picked room rises, lit and polished; on a run the robot goes where its own map
  * puts it and leaves a shining lane. docs/HOME-DEVICES.md, "The Hall page".
  */
@@ -205,7 +206,7 @@ export class FloorStage {
     }
     if (!this.plan) return;
     const box1 = this.keep(new THREE.BoxGeometry(1, 1, 1));
-    const walls = new THREE.InstancedMesh(box1, this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color: 0x40342b, roughness: 0.62 })), 1.3), segs.length);
+    const walls = new THREE.InstancedMesh(box1, this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color: WALL_WHITE, roughness: 0.82 })), 1.3), segs.length);
     // The plan drawn in brass along their tops.
     const caps = new THREE.InstancedMesh(box1, this.lidar.catch_(this.keep(new THREE.MeshStandardMaterial({ color: 0xf0c987, metalness: 0.9, roughness: 0.32, envMapIntensity: 2.4, emissive: 0xc08a40, emissiveIntensity: 0.62 })), 0.9), segs.length);
     const m = new THREE.Matrix4();

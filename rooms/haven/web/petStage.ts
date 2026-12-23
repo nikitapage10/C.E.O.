@@ -9,12 +9,13 @@ import { litterRobot, type LitterState } from "./machines/litterRobot.ts";
 import { polar, type PolarState } from "./machines/polar.ts";
 import { BOOTHS, boothX, CAT_SIDE, frameBooth, NICHE, SPAN, type Booth, type Poster } from "./petBooths.ts";
 import { floorLook } from "./finish.ts";
+import { WALL_WHITE } from "./style.ts";
 import { Sheen } from "./sheen.ts";
 import type { HouseCat } from "./myshkaHouse.ts";
 import type { CatPose } from "./catBrain.ts";
 
 /**
- * The Pets page's stage: Myshka's own dining room at night. A fluted walnut wall with four lamp-lit niches in it, a
+ * The Pets page's stage: Myshka's own dining room at night. A white fluted wall, as his own walls are white, with four lamp-lit niches in it, a
  * machine in each and its reading over it in brass, on a floor polished enough to see them in. A niche's lamp is on
  * while its machine answers. Picked, the camera walks up to one, the others go down, and the machine opens to show what
  * it holds. Myshka does his rounds in front. Everything drawn comes from a real reading; what a machine didn't say is
@@ -205,12 +206,12 @@ export class PetStage {
     return f;
   }
 
-  /** The fluted walnut, cut round the four arches. */
+  /** The fluted plaster, cut round the four arches. */
   private wall() {
-    const wood = this.keep(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.4 }));
+    const wood = this.keep(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.8 }));
     const n = Math.ceil(150 / FLUTE), round = this.keep(new THREE.CylinderGeometry(FLUTE * 0.47, FLUTE * 0.47, 1, 14, 1, true, -Math.PI / 2, Math.PI));
     const flutes = new THREE.InstancedMesh(round, wood, n), m = new THREE.Matrix4(), tone = new THREE.Color(), roll = dice(31), high = 46;
-    // Cut to the arches in the shader, so the wood meets the brass in a true curve.
+    // Cut to the arches in the shader, so the wall meets the brass in a true curve.
     wood.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vWall;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWall = (instanceMatrix * vec4(position, 1.)).xy;");
       const inside = BOOTHS.map((_, i) => `vec2(vWall.x - ${boothX(i).toFixed(3)}, max(0., vWall.y - ${NICHE.spring.toFixed(3)}))`).map((v) => `length(${v}) < ${(NICHE.r + 0.36).toFixed(3)}`).join(" || ");
@@ -219,7 +220,7 @@ export class PetStage {
     for (let i = 0; i < n; i++) {
       m.makeScale(1, high, 1).setPosition((i - n / 2 + 0.5) * FLUTE, high / 2, WALL_Z);
       flutes.setMatrixAt(i, m);
-      flutes.setColorAt(i, tone.setRGB(0.13, 0.062, 0.032).multiplyScalar(roll(0.72, 1.18)));
+      flutes.setColorAt(i, tone.set(WALL_WHITE).multiplyScalar(roll(0.93, 1)));
     }
     flutes.receiveShadow = true;
     this.keep(flutes);
@@ -234,7 +235,7 @@ export class PetStage {
       h.lineTo(x + NICHE.r, 0.001);
       back.holes.push(h);
     });
-    const dark = new THREE.Mesh(this.keep(new THREE.ShapeGeometry(back, 40)), this.keep(new THREE.MeshStandardMaterial({ color: 0x120805, roughness: 0.8 })));
+    const dark = new THREE.Mesh(this.keep(new THREE.ShapeGeometry(back, 40)), this.keep(new THREE.MeshStandardMaterial({ color: WALL_WHITE, roughness: 0.9 })));
     dark.position.z = WALL_Z - 0.02;
     this.world.add(dark);
   }

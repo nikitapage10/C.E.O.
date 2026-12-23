@@ -412,6 +412,8 @@ test("the Island: the table draws, answers a touch, and holds still under reduce
   await still();
   await page.getByRole("button", { name: "Fog", exact: true }).click();
   await expect(page.getByRole("button", { name: "Fog", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(page.locator(".isl-far.is-roll[data-on='1']")).toHaveText(/^([1-9]|1\d|20)$/);
 });
 
 test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }) => {

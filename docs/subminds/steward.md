@@ -98,7 +98,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   never stored, and so is the island's: `islandSize.ts` holds its size once,
   for the house and the page. The Tide's picture, black and silver and drawn in code, is only on the page. `/haven/island` is a stand-in to touch and says so:
   it stays marked that way until the real countertop sends something. The page moves nothing at home.
-  Moving a piece shows its path and the distance as a game counts it (an inch is 5 ft, `islandView.ts`). If the table ever looks
+  Moving a piece shows its path and the distance as a game counts it (an inch is 5 ft, `islandView.ts`). The d20 (`islandDie.ts`) draws its number
+  first and rolls to it, never the other way round. If the table ever looks
   too thin, check the camera first: `setViewOffset` was given 1 by 1 and squashed it on a phone (2026-12-23).
 - **One scale, off the real floor plan** (Nikita, 2026-12-23): an inch is `RISE` (1.76) plan units everywhere, walls,
   furniture and island alike; nothing gets a scale of its own. The stored plan is marked `measured`, so `furnish.ts` keeps its

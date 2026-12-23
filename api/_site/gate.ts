@@ -13,7 +13,7 @@
  *                                             key, removing a device a Desk session; its GET says only whether this
  *                                             browser is signed in. ?site=password (the lock's control) stays gated.
  *   3. Static files built from the public repo pass on GET or HEAD: the hashed bundles (/assets/), the models
- *      (/models/), the Desk's and the Lattice's images (/desk/, /tide/), the PWA manifest and the service worker. They
+ *      (/models/), the Desk's and the Lattice's images (/desk/, /tide/), the workout page (/train, #1379), the PWA manifest and the service worker. They
  *      hold nothing that isn't already public on GitHub, the manifest and its icons are fetched without cookies by
  *      the browser, and keeping them out of the gate saves a check per model.
  *   4. Machine callers with their own key:
@@ -57,6 +57,10 @@
  *        GET /api/haven/devices, POST /api/haven/devices/action + x-ceo-phone-key (or Bearer)   the home devices
  *                                             (#632): the same phone-key shape check; api/_haven/devices/route.ts checks
  *                                             it against the stored hashes and paces it with the captures
+ *        GET or POST /api/train-guest + x-train-guest: <a guest's link token>   a gym guest following a shared workout
+ *                                             (#1379, api/_haven/trainLinks.ts): signed by this Desk key and unexpired,
+ *                                             checked here with the environment alone; api/_haven/train.ts checks the
+ *                                             link wasn't turned off. That one path: moves, sets and the timer
  *        GET /api/hey-skippy, /hey-skippy/hello.mp3   the shortcut's greeting clips (#627): a few spoken words, public
  *   5. A good site session cookie (api/_site/session.ts) for the current version, renewed once a day of use.
  *   6. Anything else: an API route gets 401 { error: "site-locked" }; a page gets the login page, with 401. When the
@@ -78,6 +82,7 @@ import { builderReads } from "./builderkey.js";
 import { TOOL_HEADER, toolTokenSigned } from "../_skippy/voicetoken.js";
 import { hubTokenPair } from "../_relay/tokens.js";
 import { audioIdOf, KEY_SHAPE, phoneKeyOf } from "../_haven/links.js";
+import { isTrainGuest } from "../_haven/trainLinks.js";
 import { kitSigned } from "../_studio/kit.js";
 import { PROBE_PATH, probeToken } from "../_skippy/probekey.js";
 import { currentState, siteKeys, type SiteKeys, type SiteState, type SiteStore } from "./state.js";
@@ -92,11 +97,11 @@ export const MIN_BYPASS = 32;
 export const LOGIN_PATH = "/api/site-login";
 /** The Desk's sign-in function (api/desk-auth.ts): the passkey ceremony the login page uses (#238). */
 export const PASSKEY_PATH = "/api/desk-auth";
-const STATIC_PREFIXES = ["/assets/", "/models/", "/desk/", "/tide/"];
-const STATIC_FILES = new Set(["/manifest.webmanifest", "/sw.js", "/favicon.ico", "/robots.txt"]);
+const STATIC_PREFIXES = ["/assets/", "/models/", "/desk/", "/tide/", "/train/"];
+const STATIC_FILES = new Set(["/train", "/manifest.webmanifest", "/sw.js", "/favicon.ico", "/robots.txt"]);
 
 /** Why a request was let through (for tests, and the x-ceo-site-gate header on the way out). */
-export type Pass = "off" | "login" | "passkey" | "static" | "world-step" | "pings-secret" | "submind-token" | "probe-token" | "bypass" | "builder-read" | "room-log" | "room-feed" | "voice-tool" | "relay-hub" | "relay-pair" | "relay-status" | "annex-results" | "phone-key" | "phone-audio" | "kit-link" | "greeting" | "session";
+export type Pass = "off" | "login" | "passkey" | "static" | "world-step" | "pings-secret" | "submind-token" | "probe-token" | "bypass" | "builder-read" | "room-log" | "room-feed" | "voice-tool" | "relay-hub" | "relay-pair" | "relay-status" | "annex-results" | "phone-key" | "phone-audio" | "kit-link" | "greeting" | "train-guest" | "session";
 
 export type Decision = { allow: true; why: Pass; setCookie?: string } | { allow: false; response: Response };
 
@@ -274,6 +279,8 @@ export function decide(request: Request, ctx: GateContext): Decision {
   // The home devices (#632) take the same phone key: GET the readings, POST one action. The handler checks the key.
   if (url.search === "" && isPhoneKey(request) && ((request.method === "GET" && pathname === "/api/haven/devices") || (request.method === "POST" && pathname === "/api/haven/devices/action"))) return { allow: true, why: "phone-key" };
   if ((request.method === "GET" || request.method === "HEAD") && (pathname === "/api/hey-skippy" || pathname === "/hey-skippy/hello.mp3") && url.search === "") return { allow: true, why: "greeting" };
+  // A gym guest's link (#1379): one path, with a token this Desk key signed. The handler checks it wasn't turned off.
+  if (isTrainGuest(request, url, env.FOUNDRY_DESK_KEY ?? "", ctx.now)) return { allow: true, why: "train-guest" };
   const room = roomKeyPass(request, env);
   if (room) return { allow: true, why: room };
   // The passkey works only where the Desk key is set; without it, the login page says signing in isn't set up.

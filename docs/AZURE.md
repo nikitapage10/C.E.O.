@@ -267,6 +267,10 @@ is off, #313), but only Azure serves it.
   `/api/hey-skippy` (the greeting clips; the Static Web App also rewrites `/hey-skippy/hello.mp3` to it), all behind
   the same gate. No new setting: phone keys are hashed under a pepper derived from the Desk key, and the voice uses
   the ElevenLabs key and cap already here. [HEY-SKIPPY.md](HEY-SKIPPY.md).
+- **Monkey Bars (#1379) is Azure only.** `azure/src/index.ts` registers `/api/haven-train` (Nikita's side, passkey) and
+  `/api/train-guest` (a guest's link). The page is static, at `/train` (`apps/world/public/train/`). No new setting:
+  links are signed with a key derived from the Desk key, and the state and figure files are in the private store under
+  `haven/bars/`.
 - **The home devices (#632) are Azure only.** `azure/src/index.ts` registers `/api/haven/devices` (readings, and the
   public `?view=status`), `/api/haven/devices/action`, `/api/haven/devices/connect`, and `/api/haven/sky` (the weather
   outside, #1358), behind the same gate. The

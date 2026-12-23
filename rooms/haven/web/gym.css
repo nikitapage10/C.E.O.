@@ -24,6 +24,49 @@
   padding: 28px;
 }
 
+/* ── the way into Monkey Bars (#1379), the workout itself: its own full-screen page at /train ── */
+[data-room="haven"] .gy-train {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0;
+  padding: 10px 16px 10px 10px;
+  border: 1px solid rgba(var(--gy-sig), 0.35);
+  border-radius: 4px;
+  color: var(--gy-ink);
+  text-decoration: none;
+}
+[data-room="haven"] .gy-train:hover,
+[data-room="haven"] .gy-train:focus-visible {
+  border-color: rgb(var(--gy-sig));
+}
+[data-room="haven"] .gy-train img {
+  width: 56px;
+  height: 56px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+[data-room="haven"] .gy-train span {
+  flex: 1;
+  min-width: 0;
+}
+[data-room="haven"] .gy-train b {
+  display: block;
+  font-size: 18px;
+}
+[data-room="haven"] .gy-train small {
+  color: var(--gy-mute);
+  font-size: 14px;
+  line-height: 1.35;
+}
+[data-room="haven"] .gy-train svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: rgb(var(--gy-sig));
+  stroke-width: 1.5;
+}
+
 /* ── the top: the plan's name and its numbers ── */
 [data-room="haven"] .gy-top {
   display: flex;

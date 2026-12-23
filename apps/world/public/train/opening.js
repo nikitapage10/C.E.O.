@@ -37,7 +37,7 @@ const finger = (b, q, k) => { if (k <= 0) return q; const A = pose(b, q).P['uppe
 
 // ---------- act one: he misses the last bar
 const N = 2, MISS = (N + 1) * T, DROP = MISS + .62, HIT = DROP + .42, OUT = rung(N + 2) + .12;
-export const miss = { ...base, id: 'open-miss', snap: .035, view: [0, 4, 6, [-.12, 0, 1.0]], hit: HIT, lasts: HIT + 2.0, rude: HIT + .62, last: 1,
+export const miss = { ...base, id: 'open-miss', snap: .035, view: [0, 4, 6, [-.12, 0, 1.0]], hit: HIT, lasts: HIT + 2.0, bumps: [[HIT, OUT, 1.5, .3]], rude: HIT + .62, last: 1,
   pose(b, p) { const t = p * LONG, H = high(b), xs = [0, 1, 2, 3].map(rung), q0 = travel(b, Math.min(t, MISS - .001), H, N); let q = q0;
     if (t > MISS - .12) { // nothing there. He hangs in the air and has a look at the camera first
       const k = at(MISS - .12, MISS + .06, t), z = H - GH(b) - arm(b) * .97, air = { B: face(90 - 34 * at(MISS, MISS + .3, t), 3), spine: [2, 0, 0], neck: -4, head: 4 * at(MISS, DROP, t), turn: -50 * at(MISS + .08, MISS + .34, t) }, w = Math.sin(t * 26) * at(MISS, MISS + .1, t);
@@ -60,7 +60,7 @@ export const cheat = { ...base, id: 'open-cheat', snap: .04, hit: SEEN + .1, las
 
 // ---------- act three: a perfect dismount. The bars see it differently
 const LET = 1.18, LAND = 1.86, BREAK = 2.62;
-export const dismount = { ...base, id: 'open-dismount', snap: .035, hit: BREAK + .34, lasts: 4.6, fit: [2.45, 2.3],
+export const dismount = { ...base, id: 'open-dismount', snap: .035, hit: BREAK + .34, lasts: 4.6, bumps: [[LAND, rung(3.5), .5, .12], [BREAK + .34, -.9, 1.1, .3], [BREAK + .58, .9, 1.3, .3]], fit: [2.45, 2.3],
   pose(b, p) { const t = p * LONG, H = high(b), xs = [0, 1, 2, 3, 4, 5].map(rung), px = -.52, L = arm(b) * .985, a = -46 * Math.sin(t / LET * Math.PI * 1.5) * (.55 + .45 * at(0, LET, t)) * D; let q;
     const hang = (ang, x) => { const h = { B: mm(rot(Y, -ang / D * .9), face(90, 0)), spine: [-6 * Math.cos(t / LET * Math.PI * 1.5), 0, 0], neck: -6, head: -6, turn: 0 }; shoulders(b, h, [x + Math.sin(ang) * L, 0, H - GH(b) - Math.cos(ang) * L]); for (const k of KS) { h['arm' + k] = onRung(b, k, x, H); const w = -ang * .9; h['leg' + k] = { dir: nor([Math.sin(ang * 1.35), sg(k) * .04, -Math.cos(ang * 1.35)]), pole: nor([1, 0, .2]), bend: 16 + 24 * Math.max(0, w), point: 40 }; } return h; };
     const stood = (x, crouch, yaw, arms) => { const h = { B: face(yaw, 4 + 26 * crouch), spine: [4 + 10 * crouch - 6 * arms, 0, 0], neck: -6, head: -6 - 4 * arms, turn: 0, pel: [x, .02 + .06 * crouch, b.ah + b.legLen * mix(.985, .66, crouch)] }, R = rot(Z, yaw), W = v => [R[0] * v[0] + R[1] * v[1], R[3] * v[0] + R[4] * v[1], v[2]]; for (const k of KS) { const s = sg(k), f = W([s * .11, .02, 0]); h['leg' + k] = { ankle: [x + f[0], f[1], b.ah], pole: W(nor([s * .3, -1, 0])), foot: [W(nor([s * .3, -1, 0])), Z] }; h['arm' + k] = { dir: nor(mix(W([s * .35, -.5, -.8]), W([s * .36, -.06, .95]), arms)), pole: W(nor([s * .6, .5, -.4])), bend: mix(24, 10, arms), curl: mix(20, 4, arms), scap: arms }; } return h; };

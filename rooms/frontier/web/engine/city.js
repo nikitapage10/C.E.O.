@@ -50,6 +50,7 @@ export function makeCity(ctx) {
     renderingMode: "3d",
     ring: Array.from({ length: MAXP }, () => new THREE.Vector4(0, 0, 0, 0)),
     tiles: new Map(),
+    jams: new Map(),
     times: [],
     lite: 0,
     speed: 1,
@@ -160,19 +161,21 @@ export function makeCity(ctx) {
         ribbon: mat(
           `${own}attribute vec4 w;varying vec3 p,rg;varying vec2 q;varying float kn;void main(){float c=floor(w.w*.5+.01),e=w.w-c*2.;p=vec3(at2(w.xz),0.).xzy;p.y=max(1.5,w.y*.1);q=vec2(c,e*2.-1.);kn=known(p.xz)*fresh(.3);rg=region(p.xz);gl_Position=projectionMatrix*vec4(p,1.);}`,
           `varying vec3 p,rg;varying vec2 q;varying float kn;void main(){float e=max(0.,1.-abs(q.y)),big=q.x<1.5?1.:q.x<2.5?.72:q.x<3.5?.46:.32;
-          vec3 c=rg*(.06+.52*kn)*big*e*e+mix(rg,vec3(1.,.92,.78),.5)*(.02+.22*kn)*big*smoothstep(.62,1.,e);c+=gold*wave(p.xz)*e;gl_FragColor=vec4(c*haze(p)*(1.-.25*day),1.);}`,
+          vec3 c=rg*(.06+.52*kn)*big*e*e+mix(rg,vec3(1.,.92,.78),.5)*(.02+.22*kn)*big*smoothstep(.62,1.,e);
+          // live traffic: ember where it is slow, red where it stands
+          if(q.x>4.5)c=(q.x>5.5?vec3(1.,.40,.10):vec3(1.,.12,.06))*(.55+.45*kn)*(.30*e*e+.55*smoothstep(.55,1.,e));c+=gold*wave(p.xz)*e;gl_FragColor=vec4(c*haze(p)*(1.-.25*day),1.);}`,
           glow,
         ),
         // the lights in the streets: warm white coming toward him, ember going away, a cold signal now and then
         road: mat(
           `${this.size}${own}uniform float run,gapk;uniform vec4 dens;uniform vec2 look;attribute vec4 w,a,c;
-         void main(){float kind=floor(c.z*.01),seed=c.z-kind*100.;float D=(kind<.5?26.:kind<1.5?30.:kind<2.5?46.:84.)*gapk,v=kind<.5?1.9:kind<1.5?1.:kind<2.5?.82:.6;
+         void main(){float kind=floor(c.z*.01),seed=c.z-kind*100.;float D=(kind<.5?26.:kind<1.5?30.:kind<2.5?46.:kind<3.5?84.:kind<4.5?11.:17.)*gapk,v=kind<.5?1.9:kind<1.5?1.:kind<2.5?.82:kind<3.5?.6:kind<4.5?.1:.38;
           float P=run*v,J=D*.3,from=a.z-J*2.,x=from+mod(c.x*D+P-from,c.y*D),j=floor((x-P)/D+.5);float h=hs(vec3(j,seed,3.)),h2=hs(vec3(seed,j+7.,5.));
-          x+=h*J*2.-c.w;float on=step(a.z,x)*step(x,a.z+a.w)*step(h2,kind<.5?dens.x:kind<1.5?dens.y:kind<2.5?dens.z:dens.w);
+          x+=h*J*2.-c.w;float on=step(a.z,x)*step(x,a.z+a.w)*step(h2,kind<.5?dens.x:kind<1.5?dens.y:kind<2.5?dens.z:kind<3.5?dens.w:.92);
           if(on<.5){gl_Position=vec4(9.,9.,9.,1.);gl_PointSize=1.;return;}
           vec2 g=normalize(a.xy);vec3 p=at(vec3(w.x,0.,w.z)+vec3(a.x,0.,a.y)*((x-a.z)/a.w));p.xz+=vec2(-g.y,g.x)*w.w;p.y=w.y+1.5;
-          float to=smoothstep(-.25,.25,-dot(g,look)),sig=step(.94,h);vec3 k=mix(vec3(1.,.42,.16),vec3(1.,.90,.70),to);k=mix(k,vec3(.55,.78,1.),sig);
-          float A=(.30+.95*known(p.xz)*fresh(.5))*(c.w<1.?1.35:c.w<6.?.5:.22)*(kind>2.5?.6:1.);lay(p,k,A,kind<1.5?9.:7.,-1.,9.);}`,
+          float to=smoothstep(-.25,.25,-dot(g,look)),sig=step(.94,h);vec3 k=mix(vec3(1.,.42,.16),vec3(1.,.90,.70),to);k=mix(k,vec3(.55,.78,1.),sig);if(kind>3.5)k=mix(vec3(1.,.13,.05),vec3(1.,.62,.36),to*.8);
+          float A=(kind>3.5?.9*fresh(.5):.30+.95*known(p.xz)*fresh(.5))*(c.w<1.?1.35:c.w<6.?.5:.22)*(kind>2.5&&kind<3.5?.6:1.);lay(p,k,A,kind<1.5?9.:7.,-1.,9.);}`,
           this.dotF,
           glow,
         ),
@@ -259,9 +262,10 @@ export function makeCity(ctx) {
     /* The squares of the world */
     // where a square sits, seen from the middle in use
     put(q) {
-      const S = 1 / N0 / AT.s,
-        x = (q.x / N0 - AT.x) / AT.s,
-        z = (q.y / N0 - AT.y) / AT.s;
+      const N = q.N || N0,
+        S = 1 / N / AT.s,
+        x = (q.x / N - AT.x) / AT.s,
+        z = (q.y / N - AT.y) / AT.s;
       q.cx = x + S / 2;
       q.cz = z + S / 2;
       q.S = S;
@@ -414,6 +418,38 @@ export function makeCity(ctx) {
       g.setDrawRange(0, g.ends ? g.ends[[3, 2, 1, 1][this.lite]] : Math.floor(g.attributes.w.count / [1, 2, 4, 8][this.lite]));
       return p;
     },
+    // live traffic over the streets, a square at a time: flow.js cuts it, null takes it away
+    jam(id, o) {
+      const was = this.jams.get(id);
+      for (const m of was?.m || []) {
+        this.scene.remove(m);
+        m.geometry.dispose();
+      }
+      this.jams.delete(id);
+      if (!o?.road.length && !o?.RI.length) return;
+      const m = [];
+      if (o.RI.length) {
+        const g = new THREE.BufferGeometry(),
+          p = new THREE.BufferAttribute(o.RP, 4);
+        g.setAttribute("position", p);
+        g.setAttribute("w", p);
+        g.setIndex(new THREE.BufferAttribute(o.RI, 1));
+        m.push(this.add(new THREE.Mesh(g, this.look.ribbon), 5));
+      }
+      if (o.road.length) {
+        const g = new THREE.BufferGeometry(),
+          b = new THREE.InterleavedBuffer(o.road, 12);
+        ["w", "a", "c"].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4)));
+        g.setAttribute("position", g.attributes.w);
+        m.push(this.add(new THREE.Points(g, this.look.road), 7));
+      }
+      for (const x of m) x.matrixAutoUpdate = x.matrixWorldAutoUpdate = false;
+      // a square that is only brought up to date doesn't settle again
+      const q = { id, N: o.N, x: o.x, y: o.y, m, state: "up", born: was ? was.born : calm ? -99 : this.u.t.value };
+      this.jams.set(id, q);
+      this.put(q);
+      this.map?.triggerRepaint();
+    },
     drop(q) {
       for (const m of q.m || []) {
         this.scene.remove(m);
@@ -435,7 +471,7 @@ export function makeCity(ctx) {
     recentre(lng, lat) {
       middle(lng, lat);
       this.base.set(AT.s, 0, 0, AT.x, 0, 0, AT.s, AT.y, 0, AT.s, 0, 0, 0, 0, 0, 1);
-      for (const q of this.tiles.values()) this.put(q);
+      for (const q of [...this.tiles.values(), ...this.jams.values()]) this.put(q);
       for (const r of this.ring) if (r.p) [r.x, r.y] = toXZ(r.p);
       this.u.hot.value.z = 0;
       this.u.ping.value.z = -1;
@@ -747,6 +783,7 @@ export function makeCity(ctx) {
     dispose() {
       for (const w of this.hands) w.terminate();
       for (const q of [...this.tiles.values()]) this.drop(q);
+      for (const id of [...this.jams.keys()]) this.jam(id);
       this.scene.traverse((o) => o.geometry?.dispose());
       this.rt?.dispose();
       this.r?.dispose();
@@ -852,7 +889,7 @@ export function makeCity(ctx) {
       if (R.z !== ride) moving = true;
       const F = (this.F ||= new THREE.Frustum()).setFromProjectionMatrix(P).planes;
       const ball = (this.ball ||= new THREE.Vector3());
-      for (const q of this.tiles.values()) {
+      for (const q of [...this.tiles.values(), ...this.jams.values()]) {
         const r = q.S * 0.72 + 120;
         ball.set(q.cx, 60, q.cz);
         let see = Math.hypot(q.cx - m[0], q.cz - m[1]) < U.far.value + r;

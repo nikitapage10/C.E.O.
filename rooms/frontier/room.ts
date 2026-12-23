@@ -15,7 +15,7 @@ export default defineRoom({
   accent: "--room-frontier",
   submind: "skippy",
   live: true,
-  auth: {},
+  auth: { "frontier-traffic": ["passkey"] },
   keys: [],
   usesClaude: false,
   threat: ["TB1", "TB2"],
@@ -26,6 +26,7 @@ export default defineRoom({
     agents: [
       { name: "OpenFreeMap", use: "the streets, water and buildings of the whole world" },
       { name: "Open-Meteo", use: "the weather over the part on screen" },
+      { name: "TomTom", use: "how fast the streets on screen are moving right now" },
     ],
     measure: "places charted, trips and memories kept",
   },

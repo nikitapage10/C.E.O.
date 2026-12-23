@@ -11,6 +11,7 @@ import { app, type HttpMethod, type TimerFunctionOptions } from "@azure/function
 import { pickBlob, registerAzureBlob } from "../../api/_blob.js";
 import * as annex from "../../api/_annex/route.js";
 import { FIT_SCHEDULE, JOBS_SCHEDULE } from "../../api/_annex/jobs.js";
+import * as frontiertraffic from "../../api/_frontier/traffic.js";
 import * as home from "../../api/_home/route.js";
 import * as daystory from "../../api/day-story.js";
 import * as deskauth from "../../api/desk-auth.js";
@@ -116,6 +117,9 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The Desk's Home (#1360, api/_home/route.ts): habits, goals, trips and the page's own arrangement in one private file,
   // a passkey session only; the feed key may PUT items to start with, only where there are none.
   ["home", home.homeRoute],
+  // Frontier's live traffic (#1381, api/_frontier/traffic.ts): one square of TomTom's flow tiles at a time, a passkey
+  // session only, the key kept here, our own monthly cap well under the free amount.
+  ["frontier-traffic", frontiertraffic.trafficRoute],
   // Hey Skippy from the iPhone (#627, docs/HEY-SKIPPY.md): POST with a phone key (hashed in the private store, paced
   // 30 an hour), and GET a signed, single-use link to the spoken answer. The Desk's Phones panel and Kitchen list read
   // and write through /api/haven (passkey session; ?view=status is counts only); /api/hey-skippy is the greeting clips.

@@ -77,6 +77,7 @@ export function Frontier() {
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [tracking, setTracking] = useState(false);
   const [gl, setGl] = useState<"wait" | "on" | "none">("wait");
+  const [traffic, setTraffic] = useState(false);
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
   useSceneReady(gl !== "wait");
@@ -140,7 +141,7 @@ export function Frontier() {
               return r && r.height ? [[r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top] as [number, number, number, number]] : [];
             });
           },
-          onPick: (id) => picked.current(id), onTap: (p) => tapped.current(p), onRide: setRide, onLost: () => setGl("none"), gone: () => gone,
+          onPick: (id) => picked.current(id), onTap: (p) => tapped.current(p), onRide: setRide, onTraffic: setTraffic, onLost: () => setGl("none"), gone: () => gone,
         }),
       )
       .then((w) => {
@@ -164,6 +165,7 @@ export function Frontier() {
   }, [settled, lite, pad]);
   const w = gl === "on" ? world.current : null;
   useEffect(() => w?.pause(!shown), [w, shown]);
+  useEffect(() => w?.setTraffic(!feed.signedOut), [w, feed.signedOut]);
   useEffect(() => w?.setPlaces({ home: spots.home, spots: spots.list }), [w, spots]);
   const openId = open?.type === "place" ? open.id : open?.type === "memory" ? `m:${open.id}` : open?.type === "spot" ? "tap" : open?.type === "trip" ? (pins.find((p) => p.trip.id === open.id)?.place?.id ?? null) : null;
   useEffect(() => w?.setOpen(openId), [w, openId, spots]);
@@ -521,6 +523,7 @@ export function Frontier() {
         <p className="fr-credit">
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>
           {weather && <> Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></>}
+          {traffic && <> Live traffic <a href="https://www.tomtom.com/" target="_blank" rel="noreferrer">©TomTom</a></>}
         </p>
       </div>
     </div>

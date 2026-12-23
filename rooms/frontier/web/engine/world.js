@@ -1,6 +1,7 @@
 import * as ml from "maplibre-gl";
 import mapWorker from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { makeCity, SHOW, TALL } from "./city.js";
+import { makeFlow } from "./flow.js";
 /*
  * Frontier's map (#1381): the whole world, live, from a globe down to a street. The ground (water, streets, names) comes
  * from OpenFreeMap's open tiles, drawn in the Desk's own colours; city.js stands the buildings on it. Requests carry only
@@ -243,6 +244,8 @@ export async function createWorld(el, opts) {
     shade();
   });
 
+  const flow = makeFlow(map, city, { small, on: (yes) => !gone && opts.onTraffic?.(yes) });
+
   /* the hour there: the sun over that place, not over his window */
   let sky = { cloud: 0, rain: 0, snow: 0, fog: 0 },
     shown = "";
@@ -462,6 +465,7 @@ export async function createWorld(el, opts) {
       shade();
     },
     shade,
+    setTraffic: flow.set,
     setMe(p) {
       if (!p) {
         me?.remove();
@@ -571,6 +575,7 @@ export async function createWorld(el, opts) {
     pause(on) {
       paused = on;
       city.off = on;
+      flow.pause(on);
       if (!on) map.triggerRepaint();
     },
     resize: () => map.resize(),
@@ -578,6 +583,7 @@ export async function createWorld(el, opts) {
       gone = true;
       cancelAnimationFrame(beat);
       clearInterval(hourly);
+      flow.stop();
       stop();
       city.dispose();
       map.remove();

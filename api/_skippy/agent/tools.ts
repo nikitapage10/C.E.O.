@@ -76,6 +76,8 @@ export interface ToolHost {
   /** `send` false (the probe): a lookup that finds nothing is not kept to be dug out in the background. */
   flightStatus?: ((flight: string, near: string, send?: boolean) => Promise<{ ok: boolean; text: string }>) | null;
   tripAdd?: ((ask: { title: string; start: string; minutes?: number; from: string; to: string; flight?: string; who?: string; findTime?: boolean }, send?: boolean) => Promise<{ ok: boolean; text: string }>) | null;
+  /** A question kept to be dug out in the background (./errand.ts); absent or null with no store. */
+  digOut?: ((question: string, what: string) => Promise<{ ok: boolean; text: string }>) | null;
   tripList?: (() => Promise<string>) | null;
   tripWatch?: ((ask: { title: string; start: string; from: string; to: string; flight?: string; travel?: number }) => Promise<{ ok: boolean; text: string }>) | null;
   /** His to-do list, the one Today shows (api/_today/skippyTodos.ts): read, add, tick off; absent or null with no store. */
@@ -429,6 +431,16 @@ const EXECUTORS: Record<string, Executor> = {
       if (!host.tripAdd) return { ok: false, text: "Nothing was added: trips can't be set up on this copy." };
       const got = await host.tripAdd({ title: str(i.title), start: str(i.start), from: str(i.from), to: str(i.to), ...(typeof i.minutes === "number" && { minutes: i.minutes }), ...(i.findTime === true && { findTime: true }), ...(typeof i.flight === "string" && i.flight && { flight: i.flight }), ...(typeof i.who === "string" && i.who && { who: i.who }) });
       return got.ok ? { ok: true, text: got.text, did: /dug out in the background/.test(got.text) ? "Started digging out the flight's time" : "Added the trip and set a watch on it" } : got;
+    },
+  },
+  dig_out: {
+    run: async (i, host) => {
+      const question = plainLine(str(i.question), 300);
+      if (!host.digOut) return { ok: false, text: "Nothing can be dug out on this copy. Say you don't know, plainly." };
+      // The same line as every outside search: nothing of his health, money or home goes out.
+      if (privateParts(question).length) return { ok: false, text: "That question has something private in it, so it isn't searched for. Word it without the private part, or say you won't look that up." };
+      const got = await host.digOut(question, plainLine(str(i.what), 60));
+      return got.ok ? { ok: true, text: got.text, did: "Started digging it out" } : got;
     },
   },
   trips_watched: { run: async (_i, host) => (host.tripList ? { ok: true, text: await host.tripList() } : { ok: false, text: "Trips can't be watched on this copy." }) },

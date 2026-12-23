@@ -130,6 +130,24 @@ export const TOOLS: readonly RoomTool[] = [
     effect: "write",
   },
   {
+    name: "dig_out",
+    room: "today",
+    title: "Started digging it out",
+    description:
+      "Keep looking for a fact after this turn ends. Use it when a lookup of yours (web_search, a status, a room's read) came up empty or there is no time left, and the answer exists out in the world: a time, a price, a schedule, a score, whether something is open. It is searched for in the background for minutes, with every source, again and again; when it is found his phone is pinged and the page shows and says it. Never for something a tool of yours can do right now, and never for anything about his health, money or home address.",
+    input: {
+      type: "object",
+      properties: {
+        question: { type: "string", maxLength: 300, description: "The whole question, standing on its own as a web search would need it: what, where, which day. Towns and public names only." },
+        what: { type: "string", maxLength: 60, description: "What it is in a few words, for the page: \"the ferry timetable\"." },
+      },
+      required: ["question", "what"],
+      additionalProperties: false,
+    },
+    // It only keeps a question to be searched for: the same reach as web_search itself, so it may follow one.
+    effect: "read",
+  },
+  {
     name: "trips_watched",
     room: "today",
     title: "Looked at the trips being watched",

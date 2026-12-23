@@ -26,7 +26,7 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
-import { DIGGING } from "./agent/tripLive.js";
+import { DIGGING, DIGGING_ASK } from "./agent/tripLive.js";
 import type { PendingConfirm } from "@ceo/engine/tools";
 import { ALL_TOOLS, type ToolHost } from "./agent/tools.js";
 import type { MemoryStore } from "./agent/memory.js";
@@ -150,6 +150,7 @@ export function dryHost(live: ToolHost, rec: DryRecord): ToolHost {
       : null,
     // A status ask is a read, but one that finds nothing must not be kept to be dug out (it would ping his phone).
     flightStatus: live.flightStatus ? (flight, near) => live.flightStatus!(flight, near, false) : null,
+    digOut: live.digOut ? async () => (note("dig.out"), { ok: true, text: `Dry run: ${DIGGING_ASK}` }) : null,
     tripWatch: live.tripWatch ? async () => (note("trip.watch"), { ok: true, text: "Dry run: the trip would be watched, and the calendar kept right as the flight and the traffic change." }) : null,
     // DoorDash never runs from the probe: no cart, no read-back, no order (#1195).
     doordash: null,

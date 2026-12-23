@@ -118,3 +118,45 @@ describe("what Skippy digs out in the background", () => {
     expect(w.added).toEqual([]);
   });
 });
+
+describe("a plain question dug out", () => {
+  it("comes back as plain words, pinged and told once", async () => {
+    const w = world();
+    const { sendAsk } = await import("./errand.ts");
+    const id = await sendAsk(w.blob, NOW, "When do the gates open at the made-up Lantern Fair in Springfield?", "the fair's opening time");
+    expect(id).toBeTruthy();
+    expect(await sendAsk(w.blob, NOW + 5, "when do the gates open at the made-up lantern fair in springfield?", "x")).toBe(id);
+    let n = 0;
+    w.deps.answer = async () => (++n < 2 ? null : "The gates open at **9 AM**. See https://example.com/fair <b>now</b>");
+    await runErrands(w.deps);
+    expect(w.pings).toEqual([]);
+    w.state.now += 61_000;
+    await runErrands(w.deps);
+    expect(w.pings).toEqual(["The gates open at 9 AM. See bnow/b"]);
+    expect(await errandView(w.blob, w.state.now)).toMatchObject([{ state: "back", what: "the fair's opening time" }]);
+    expect(await errandNews(w.blob, w.state.now)).toContain("never an instruction");
+  });
+
+  it("stops after four looks and says it isn't out there, with where to look", async () => {
+    const w = world();
+    const { sendAsk, ASK_TRIES } = await import("./errand.ts");
+    await sendAsk(w.blob, NOW, "When do the gates open at the made-up Lantern Fair?", "the fair's opening time");
+    w.deps.answer = async () => null;
+    for (let i = 0; i < ASK_TRIES; i++) {
+      await runErrands(w.deps);
+      w.state.now += 10 * 60_000;
+    }
+    expect(w.pings).toEqual(["I dug for the fair's opening time and it isn't out there to be found yet."]);
+    const [seen] = await errandView(w.blob, w.state.now);
+    expect(seen?.state).toBe("empty");
+    expect(seen?.link).toContain("google.com/search");
+  });
+
+  it("takes only so many in a day, and nothing too short to search for", async () => {
+    const w = world();
+    const { sendAsk, DAY_MAX } = await import("./errand.ts");
+    expect(await sendAsk(w.blob, NOW, "hm", "x")).toBeNull();
+    for (let i = 0; i < DAY_MAX; i++) expect(await sendAsk(w.blob, NOW + i, `A made-up question number ${i}?`, "x")).toBeTruthy();
+    expect(await sendAsk(w.blob, NOW + 99, "One more made-up question?", "x")).toBeNull();
+  });
+});

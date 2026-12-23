@@ -90,6 +90,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
         }
       : null,
     tripAdd: blob ? async (ask, send = true) => (await import("./tripLive.js")).addTripLive(env, ask, send) : null,
+    digOut: blob ? async (question, what) => (await import("./tripLive.js")).digAsk(env, question, what) : null,
     tripList: blob ? async () => (await import("./tripLive.js")).watchedTrips(env) : null,
     tripWatch: blob ? async (ask) => (await import("./tripLive.js")).watchTrip(env, ask) : null,
     todos: blob

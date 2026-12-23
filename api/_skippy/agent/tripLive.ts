@@ -13,7 +13,8 @@ import { pickBlob } from "../../_blob.js";
 import { claudeKey } from "../../_world/claude.js";
 import { driveTime } from "./driveTime.js";
 import { geminiKey, geminiWorld } from "../gemini.js";
-import { errandNews, errandView, runErrands, sendErrand, type ErrandView } from "./errand.js";
+import { geminiAnswer, webAnswer } from "./dig.js";
+import { errandNews, errandView, runErrands, sendAsk, sendErrand, type ErrandView } from "./errand.js";
 import { addTrip, aeroFlight, flightIdent, flightIn, readWatches, routesMinutes, startWatch, tomtomMinutes, tickWatches, watchText, webFlight, FLIGHT, FLIGHT_WAIT_MS, type Drive, type Flight, type TripDeps } from "./trip.js";
 
 type Env = Record<string, string | undefined>;
@@ -161,6 +162,21 @@ export async function digFlight(env: Env, flight: string, near: number): Promise
   return DIGGING(ident, false);
 }
 
+/** What Skippy is told when a plain question goes to be dug out. */
+export const DIGGING_ASK =
+  "It is being dug out in the background right now, with minutes to spend and every source. The moment it is found his phone is pinged, the page shows it and says it. " +
+  "Tell him in ONE short line, in your own way, that you are digging it out of your mainframe and it will be with him in a few minutes. It is something you are doing, so never say you can't or couldn't find it, and never tell him to look it up himself.";
+
+/** Skippy's dig_out tool: a question his own lookups didn't answer in time, kept to be found. */
+export async function digAsk(env: Env, question: string, what: string): Promise<{ ok: boolean; text: string }> {
+  const blob = pickBlob(env);
+  if (!blob) return { ok: false, text: "Nothing can be dug out on this copy. Say you don't know, plainly." };
+  const id = await sendAsk(blob, Date.now(), question, what);
+  if (!id) return { ok: false, text: "That wasn't taken: the question was too short to search for, or today's allowance of background lookups is used. Say plainly that you don't have it." };
+  kick(env);
+  return { ok: true, text: DIGGING_ASK };
+}
+
 /** Starts the first look at once, without the reply waiting on it; the timer is the one that is sure to run. */
 function kick(env: Env): void {
   void runErrandsLive(env).catch(() => undefined);
@@ -178,6 +194,11 @@ export async function runErrandsLive(env: Env = process.env): Promise<{ looked: 
     blob,
     now: () => Date.now(),
     flight: deepFlightFor(env),
+    answer: async (question, tries) => {
+      const claude = claudeKey(env);
+      const web = claude ? await webAnswer(claude, question, tries, new Date().toISOString().slice(0, 10)) : null;
+      return web ?? geminiAnswer(geminiKey(env), question);
+    },
     clock: async (at) => {
       const z = await tripDeps(env)?.zone();
       return z ? clockOf(z.local(at)) : null;

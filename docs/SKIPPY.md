@@ -1030,6 +1030,12 @@ shows each one while it is out (`GET /api/skippy-room`, session only): a moving 
 it is late (past three minutes), then what came back. Lookups stay in a room of their own: only a status word and
 times come out of them. The Skippy probe never keeps one (`send` false).
 
+Any other fact goes the same way through the `dig_out` tool (`api/_skippy/agent/dig.ts`): when a lookup of Skippy's
+comes up empty he keeps the question, says he is digging it out, and the answer comes back as a few plain sentences
+(no links or markup). A plain question is looked for four times, about seven minutes in all, and at most twelve are
+kept in a day. Nothing about his health, money or home address is ever searched for. A missing ability is different:
+Skippy files it with `implement_it`, described in general words only, since the Foundry's list is public.
+
 ## Trips Skippy times and watches (2026-12-23)
 
 Anything Nikita drives to at a set time is done in one turn: `flight_status` (when a flight is being met), `drive_time`

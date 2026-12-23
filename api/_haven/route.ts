@@ -50,6 +50,9 @@
  *   POST /api/haven { action: "plant-every", plant, every }   passkey session: the days between fills.
  *   PUT  /api/haven { plants: { <id>: day } }            the feed key alone, no query: first fill dates, only where a
  *                                                        plant has none → counts, never a date.
+ *   POST /api/haven { action: "plant-repot", plant, day? }   passkey session: moved to a new pot → { id, plants }.
+ *   PUT  /api/haven { potted: { <id>: day } } or { journeys: { <id>: [...] } }   the feed key alone: the day each came in
+ *                                                        its pot (only where there is none), and their true stories.
  *   PUT  /api/haven { absent: [...] }   the feed key alone, no query: the stories of the plants that aren't here any
  *                                        more, replaced whole (private, they can name people) → a count.
  *   GET  /api/haven?view=phones          passkey session: the phones (label, added, last used, revoked) and the
@@ -82,7 +85,7 @@ import { PhoneConvo, type ConvoTurn } from "./convo.js";
 import { privateParts } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
 import { mealCountsOf } from "./meals.js";
-import { fillPlants, plantView, seedPlants, setAbsent, setPlantEvery, syncPlants, undoPlants, waitPlants } from "./plants.js";
+import { fillPlants, plantView, seedPlants, repotPlant, setAbsent, setJourneys, setPlantEvery, syncPlants, undoPlants, waitPlants } from "./plants.js";
 import { PhoneKeys, KEY_SHAPE } from "./phones.js";
 import { phoneKeyOf } from "./links.js";
 import { PhoneTodos, type TodoSink } from "./todos.js";
@@ -93,6 +96,8 @@ type Env = Record<string, string | undefined>;
 export const TEXT_MAX = 300;
 /** The most a request body may be (bytes). */
 const BODY_MAX = 4 * 1024;
+/** The plants' stories, from the feed key (`havenPut`), run longer. */
+const STORY_MAX = 16 * 1024;
 /** The most a Desk POST to /api/haven may be: room for a whole Gym plan (#660). */
 const POST_MAX = GYM_BODY_MAX;
 
@@ -368,6 +373,7 @@ export async function havenPost(request: Request, deps: HavenDeps): Promise<Resp
   if (typeof body.action === "string" && body.action.startsWith("plant-")) {
     const got =
       body.action === "plant-fill" ? await fillPlants(deps.blob, body.plants, "desk", now, body.day)
+      : body.action === "plant-repot" ? await repotPlant(deps.blob, body.plant, now, body.day)
       : body.action === "plant-wait" ? await waitPlants(deps.blob, body.plants, now)
       : body.action === "plant-undo" ? await undoPlants(deps.blob, body.id)
       : body.action === "plant-every" ? await setPlantEvery(deps.blob, body.plant, body.every)
@@ -400,14 +406,14 @@ export async function havenPost(request: Request, deps: HavenDeps): Promise<Resp
   return reply({ error: "bad-request" }, 400);
 }
 
-/** PUT /api/haven: the feed key alone, the plants' first dates or the absent ones' stories (#1352). Counts back, never a date. */
+/** PUT /api/haven: the feed key alone, the plants' first dates (fills or pots) or their stories (#1352). Counts back, never a date. */
 export async function havenPut(request: Request, deps: HavenDeps, env: Env = process.env): Promise<Response> {
   if (roomKeyOf(request, env) !== "feed") return unauthorized();
   if (new URL(request.url).search !== "") return json({ error: "bad-request" }, 400);
   if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "bad-request" }, 415);
   if (!deps.blob) return json({ error: "not-set-up" }, 503);
   const raw = await request.text().catch(() => "");
-  if (raw.length > BODY_MAX) return json({ error: "too-big" }, 413);
+  if (raw.length > STORY_MAX) return json({ error: "too-big" }, 413);
   let body: unknown;
   try {
     body = JSON.parse(raw);
@@ -419,8 +425,12 @@ export async function havenPut(request: Request, deps: HavenDeps, env: Env = pro
     const kept = await setAbsent(deps.blob, (body as { absent: unknown }).absent);
     return kept === null ? json({ error: "bad-request" }, 400) : json({ ok: true, absent: kept });
   }
-  if (!("plants" in body)) return json({ error: "bad-request" }, 400);
-  const got = await seedPlants(deps.blob, (body as { plants?: unknown }).plants, deps.desk.now);
+  if ("journeys" in body) {
+    const kept = await setJourneys(deps.blob, (body as { journeys: unknown }).journeys);
+    return kept === null ? json({ error: "bad-request" }, 400) : json({ ok: true, journeys: kept });
+  }
+  const { plants, potted } = body as { plants?: unknown; potted?: unknown };
+  const got = await (plants === undefined ? seedPlants(deps.blob, potted, deps.desk.now, "pot") : seedPlants(deps.blob, plants, deps.desk.now));
   if (!got) return json({ error: "bad-request" }, 400);
   await syncPlants(deps.blob, deps.desk.now).catch(() => deps.log("haven: the plants' reminders didn't sync"));
   deps.log(`haven: first plant dates were loaded with the feed key (${got.added} added, ${got.kept} kept)`);

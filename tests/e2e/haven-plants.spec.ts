@@ -30,6 +30,7 @@ async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
   const now = Date.now(), posts: Array<Record<string, unknown>> = [];
   const entry = (plant: PlantId, at: number, id: string): PlantEntry => ({ id, plant, kind: "fill", at: new Date(at).toISOString(), via: "desk" });
   let log = PLANT_IDS.filter((id) => days[id] !== undefined).map((id) => entry(id, now - days[id]! * DAY, "first"));
+  log.push({ ...entry("fig", now - 600 * DAY, "potted"), kind: "pot" });
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * 3_600_000, device: "Test device", devices: [] } }));
@@ -45,7 +46,7 @@ async function stub(page: Page, days: Partial<Record<PlantId, number>>) {
       return r.fulfill({ json: { ok: true, id: "fill-1", plants: statesOf({}, log) } });
     }
     const view = new URL(r.request().url()).searchParams.get("view");
-    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }] } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
+    return r.fulfill({ json: view === "plants" ? { plants: statesOf({}, log), absent: [{ name: "Lord Fern", title: "Lost to Drought", species: "Boston fern", fate: "gone", lore: ["He wilted nobly."] }, { name: "Lord Swiss", title: "", species: "Monstera deliciosa", fate: "away", lore: ["He is on the mend."] }, { name: "Lady Palm", title: "", species: "Majesty palm", fate: "gone", lore: ["She is not."] }], journeys: { fig: ["He came through it."] } } : view === "status" ? { kitchen: { open: 0, done: 0 }, todos: 0, ready: true } : { items: [] } });
   });
   return posts;
 }
@@ -82,6 +83,10 @@ test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ p
   for (const name of ["At court", "Likes", "Doesn't like"]) await expect(pl.getByRole("heading", { name })).toBeAttached();
   await expect(pl.getByRole("img", { name: "The arms of House Figginton" })).toBeVisible();
   await expect(pl.getByRole("heading", { name: "House Figginton" })).toBeAttached();
+  // Its pot is past its 18 months, and what really happened is told apart from the made-up lore.
+  await expect(pl).toContainText("Time to look at the roots.");
+  await expect(pl.getByRole("button", { name: "Repotted it" })).toBeAttached();
+  await expect(pl).toContainText("He came through it.");
   await settle(page, "fig");
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/haven\/plants$/);
@@ -93,6 +98,12 @@ test("the cabinet: levels, a fill, its Undo, and the office (#1352)", async ({ p
   await pl.getByRole("button", { name: /Lord Fern/ }).click();
   await expect(pl).toContainText("He wilted nobly.");
   await pl.getByRole("button", { name: /All plants/ }).click();
+  for (const [name, says] of [["Lord Swiss", "He is on the mend."], ["Lady Palm", "She is not."]] as const) {
+    await pl.getByRole("button", { name: new RegExp(name) }).click();
+    await expect(pl).toContainText(says);
+    await settle(page, name.replace(" ", "-").toLowerCase());
+    await pl.getByRole("button", { name: /All plants/ }).click();
+  }
   await pl.getByRole("button", { name: "Office", exact: true }).click();
   await settle(page, "office");
   expect(errors).toEqual([]);

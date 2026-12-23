@@ -868,8 +868,11 @@ reports its tank, so every level is counted from the last fill.
 - **Store.** `haven/plants.json`: the days between fills and a log of fills and "still damp"s. Dates and levels are worked
   out from the log (`api/_haven/plantShape.ts`), so Undo only removes an entry. Days are Mountain time, due at 9 AM.
 - **Routes.** `GET /api/haven?view=plants`; `POST /api/haven` with `plant-fill`, `plant-wait` (asks again in three days),
-  `plant-undo` and `plant-every`, passkey only. `PUT /api/haven { plants: { <id>: day } }` with the feed key adds a first
-  date where there is none.
+  `plant-repot` (moved to a new pot), `plant-undo` and `plant-every`, passkey only. `PUT /api/haven { plants: { <id>: day } }` with the feed key adds a first
+  date where there is none, `{ potted: … }` does the same for the day a plant came in its pot, and `{ absent: [...] }` and
+  `{ journeys: … }` replace the private stories.
+- **A bigger pot.** easyplant says at least 18 months a pot, and spring is the time to move a plant, so `repotOf` says to look
+  at the roots in the spring before the 18 months are up. One to-do on Today for all of them, made only ahead of its day.
 - **Reminders.** `syncPlants` (`api/_haven/plants.ts`) keeps one to-do a group on Today, hidden until its morning, when the
   hourly ping has it. Ticking it off logs the fill two minutes later at the soonest, so Today's Undo still works; the
   five-minute `haven_tasks` timer, the page and every change run the sync.
@@ -886,7 +889,10 @@ reports its tank, so every level is counted from the last fill.
   didn't, worded as "Looks picked up". Undo brings it back.
 - **The parcel account.** Its web API is unofficial. Nikita types the login once on the page; it is tried first, then sealed as
   `parcel-account` in the home vault. Only the sign-in and the parcel list are ever called, and only while something waits:
-  twice a day, 20 minutes after a code was up at the kiosk, just before a fee question, and when a reminder is late. One refused sign-in forgets the login, so it never locks him out.
+  twice a day, 20 minutes after a code was up at the kiosk, just before a fee question, and when a reminder is late. One
+  refused sign-in forgets the login, so it never locks him out.
+- **History.** The page lists the last 30 days. The first run reads 31 days of parcel mail in one go; the account then gives the
+  real pickup times, and adds a parcel no mail told of with its times only.
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
 - **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.

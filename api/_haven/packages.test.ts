@@ -8,7 +8,7 @@ import { sealKey } from "../_email/seal.js";
 import { parcelOf } from "../_email/tick.js";
 import { HomeVault, homeKey, vaultPath } from "./devices/vault.js";
 import { isParcelMail, readParcelMail } from "./packageMail.js";
-import { addMail, clearQuiet, DAY, feeAt, feeClock, HOUR, MINUTE, prune, settleAccount, waiting, type Package, type ParcelMail } from "./packageShape.js";
+import { addMail, clearQuiet, fillHistory, DAY, feeAt, feeClock, HOUR, MINUTE, prune, settleAccount, waiting, type Package, type ParcelMail } from "./packageShape.js";
 import { arrivedPing, askAt, endingPing, mailShelf, markPicked, packagesGet, packagesPost, runShelf, SHELF_PATH, shelfText, ShelfStore, viewOf, type ShelfView } from "./packages.js";
 import { readParcels, PARCEL_HOST, type StoredAccount } from "./parcelAccount.js";
 
@@ -107,7 +107,7 @@ describe("what is still on the shelf", () => {
   it("clears one whose reminder never came, 45 minutes after it was due", () => {
     const ps = shelve(mail(T0));
     expect(clearQuiet(ps, T0 + DAY + 44 * MINUTE)[0]!.cleared).toBeNull();
-    expect(clearQuiet(ps, T0 + DAY + 46 * MINUTE)[0]!.cleared).toEqual({ how: "quiet", at: T0 + DAY + 46 * MINUTE });
+    expect(clearQuiet(ps, T0 + DAY + 46 * MINUTE)[0]!.cleared).toEqual({ how: "quiet", at: T0 + DAY + 45 * MINUTE });
     const reminded = addMail(ps, mail(T0 + DAY + 2 * MINUTE, { reminder: true }), "x");
     expect(clearQuiet(reminded, T0 + 2 * DAY)[0]!.cleared).toBeNull();
     expect(clearQuiet(reminded, T0 + 2 * DAY + HOUR)[0]!.cleared?.how).toBe("quiet");
@@ -124,11 +124,12 @@ describe("what is still on the shelf", () => {
     expect(shelve(mail(T0, { reminder: true }))[0]).toMatchObject({ deliveredAt: T0 - DAY, reminders: 1 });
   });
 
-  it("drops a cleared code after a day and the package after two weeks", () => {
+  it("drops a cleared code after a day and the package after a month", () => {
     const ps = shelve(mail(T0)).map((p) => ({ ...p, cleared: { how: "tap" as const, at: T0 } }));
     expect(prune(ps, T0 + HOUR)[0]!.code).toBe(CODE);
     expect(prune(ps, T0 + DAY)[0]!.code).toBeNull();
-    expect(prune(ps, T0 + 15 * DAY)).toEqual([]);
+    expect(prune(ps, T0 + 30 * DAY)).toHaveLength(1);
+    expect(prune(ps, T0 + 31 * DAY)).toEqual([]);
   });
 
   it("says how long is free, then the fee", () => {
@@ -159,6 +160,22 @@ describe("what the parcel account proves", () => {
     expect(got[0]!.cleared).toEqual({ how: "account", at: T0 + 30 * MINUTE });
     expect(got[1]).toMatchObject({ cleared: null, seenAt: T0 + 6 * HOUR });
     expect(got[2]).toMatchObject({ cleared: null, seenAt: null });
+  });
+
+  it("gives a guessed pickup its real time, brings back one still there, and leaves his tap alone", () => {
+    const quiet = { how: "quiet" as const, at: T0 + DAY }, tap = { how: "tap" as const, at: T0 + HOUR };
+    const [a, b, c] = shelve(mail(T0), mail(T0 + HOUR), mail(T0 + 5 * HOUR));
+    const got = settleAccount([{ ...a!, cleared: quiet }, { ...b!, cleared: quiet }, { ...c!, cleared: tap }], [{ id: "a", deliveredAt: T0, leftAt: T0 + 20 * MINUTE, returned: false }, { id: "b", deliveredAt: T0 + HOUR, leftAt: null, returned: false }, { id: "c", deliveredAt: T0 + 5 * HOUR, leftAt: T0 + 6 * HOUR, returned: false }], T0 + 2 * DAY);
+    expect(got.map((p) => p.cleared)).toEqual([{ how: "account", at: T0 + 20 * MINUTE }, null, tap]);
+  });
+
+  it("adds what no mail told of to the history, once, and nothing older than it shows", () => {
+    const ps = shelve(mail(T0)), now = T0 + 2 * DAY;
+    const parcels = [{ id: "a", deliveredAt: T0, leftAt: T0 + HOUR, returned: false }, { id: "b", deliveredAt: T0 + 3 * MINUTE, leftAt: T0 + HOUR, returned: false }, { id: "c", deliveredAt: T0 - 40 * DAY, leftAt: T0 - 39 * DAY, returned: false }];
+    const got = fillHistory(ps, parcels, now, () => "x");
+    expect(got).toHaveLength(2);
+    expect(got[1]).toMatchObject({ spot: null, code: null, deliveredAt: T0 + 3 * MINUTE, cleared: { how: "account", at: T0 + HOUR } });
+    expect(fillHistory(got, parcels, now, () => "y")).toHaveLength(2);
   });
 
   it("outranks a missing reminder once it was read after the reminder was due", () => {
@@ -202,6 +219,30 @@ describe("the shelf's store and pings", () => {
     expect(late.pings).toEqual([]);
     await late.shelf.checked(Date.parse("2026-11-11T14:01:00Z"));
     expect(late.pings).toEqual([arrivedPing(1)]);
+  });
+
+  it("reads a month of mail in one go: the old ones land in the history, never as waiting, and ping nothing", async () => {
+    const { shelf, store, vault, ping, pings } = setup();
+    const now = T0 + 20 * DAY, room = { spot: { kind: "room" as const } };
+    // One known already, by a reminder alone: its first mail joins it.
+    await shelf.add(mail(T0 + 19 * DAY + 2 * HOUR, { reminder: true }), true);
+    expect(await shelf.needsBackfill()).toBe(true);
+    const mails = [mail(T0), mail(T0 + DAY, { reminder: true }), mail(T0 + 9 * DAY, room), mail(T0 + 18 * DAY + 2 * HOUR), mail(now - MINUTE, room)];
+    await shelf.backfill(mails.map((m) => ({ mail: m, quiet: now - m.at > 2 * HOUR })), now);
+    expect(await shelf.needsBackfill()).toBe(false);
+    const s = await store.read();
+    expect(s.packages.map((p) => [p.reminders, p.cleared?.at ?? null])).toEqual([[1, T0 + 2 * DAY + 45 * MINUTE], [0, T0 + 10 * DAY + 45 * MINUTE], [1, null], [0, null]]);
+    await shelf.checked(now);
+    expect(pings).toEqual([arrivedPing(1)]);
+    // The account is then read once for the real times, and what it alone knows.
+    await vault.write("parcel-account", { login: "someone@example.com", password: "made-up-1", token: "t1" } satisfies StoredAccount);
+    await store.update((c) => ({ ...c, account: { state: "ok", checkedAt: now, okAt: now, found: { waiting: 0, collected: 0 } } }));
+    const fetch = vi.fn(async (url: string) => Response.json({ data: url.includes("COLCFM") ? [parcel("a", T0, [["COLCFM", T0 + DAY + HOUR]]), parcel("z", T0 + 3 * DAY, [["COLCFM", T0 + 4 * DAY]])] : [] }));
+    expect(await runShelf({ store, vault, ping, fetch, now })).toBe("checked");
+    const view = viewOf(await store.read(), now).packages.filter((p) => p.cleared);
+    expect(view.map((p) => p.cleared!.at)).toEqual([T0 + DAY + HOUR, T0 + 10 * DAY + 45 * MINUTE, T0 + 4 * DAY]);
+    await runShelf({ store, vault, ping, fetch, now: now + 5 * MINUTE });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("asks before the fee, never in the quiet hours, and says nothing private", async () => {

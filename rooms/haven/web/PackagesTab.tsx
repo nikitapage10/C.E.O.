@@ -20,11 +20,12 @@ const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").mat
 const REREAD_MS = 60_000;
 
 const day = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
-/** "today, 1:10 PM", "yesterday, 4:45 PM", "Mon, 9:00 AM". */
+/** "today, 1:10 PM", "yesterday, 4:45 PM", "Mon, 9:00 AM", and past the week "Dec 3, 9:00 AM". */
 export function whenText(at: number, now: number): string {
-  const d = sameDay(at, now) ? "today" : sameDay(at, now - 86_400_000) ? "yesterday" : day.format(at);
+  const d = sameDay(at, now) ? "today" : sameDay(at, now - 86_400_000) ? "yesterday" : now - at < 6 * 86_400_000 ? day.format(at) : date.format(at);
   return `${d}, ${clock.format(at)}`;
 }
 
@@ -35,7 +36,7 @@ const atKiosk = (p: ShelfPackage) => (!p.kiosk ? "" : p.spot?.kind === "room" ? 
 export function clearedText(p: ShelfPackage, now: number): string {
   const c = p.cleared;
   if (!c) return "";
-  if (c.how === "quiet") return "Looks picked up: no reminder came";
+  if (c.how === "quiet") return `Looks picked up by ${whenText(c.at, now)}: no reminder came`;
   if (c.returned) return `No longer in the locker since ${whenText(c.at, now)}`;
   return `Picked up ${whenText(c.at, now)}`;
 }
@@ -340,7 +341,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             </div>
           </section>
         ) : (
-          <p className="pk-where">{view.ready ? "The lockers are shut. The next delivery opens one here and pings your phone." : "Reading the last few days of parcel emails. It takes a minute."}</p>
+          <p className="pk-where">{view.ready ? "The lockers are shut. The next delivery opens one here and pings your phone." : "Reading the past month of parcel emails. It takes a minute."}</p>
         )}
         {(undo || note) && (
           <p className="pk-note" role="status">
@@ -354,13 +355,16 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
         )}
         {had.length > 0 && (
           <details className="pk-had">
-            <summary>Last few days</summary>
+            <summary>
+              Last 30 days <small>{had.length === 1 ? "1 package" : `${had.length} packages`}</small>
+            </summary>
             <ul>
               {had.map((p) => (
                 <li key={p.id}>
                   <span>
-                    <Private>{spotOf(p)}</Private>
+                    <Private>{[spotOf(p), p.kiosk && `Kiosk ${p.kiosk}`, p.carrier].filter(Boolean).join(" · ")}</Private>
                     <small>{clearedText(p, now)}</small>
+                    <small>Arrived {whenText(p.deliveredAt, now)}</small>
                   </span>
                   {p.undo && (
                     <button type="button" className="pk-link" disabled={busy} onClick={() => void back(p.id)}>

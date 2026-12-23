@@ -13,7 +13,7 @@ import type { ParcelMail, Spot } from "./packageShape.js";
 
 export const PARCEL_SENDER = "no-reply@parcelpending.com";
 /** The search that reads the last few days once, when the shelf starts. */
-export const PARCEL_QUERY = `from:${PARCEL_SENDER} newer_than:5d`;
+export const PARCEL_QUERY = `from:${PARCEL_SENDER} newer_than:31d`;
 
 const SUBJECT = /^(reminder\s*[-:–]\s*)?you have a parcel pending[.!]?$/i;
 

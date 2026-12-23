@@ -41,7 +41,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   a level is an estimate counted from the last fill, always worded as one ("about"), and a plant with no fill known shows
   none. They are the royal court of vines and nobles: Nikita's names come first, the real plant under them. Care facts
   (`plantCourt.ts`) must be true of the species; the lore is made up, so keep the two apart. Lore that names
-  a real person goes in the private store (`absent` in `haven/plants.json`), never the repo. All five are toxic to cats, and each page says so. Opening a plant is its portrait: blackout, one
+  a real person goes in the private store (`absent` in `haven/plants.json`), never the repo, and so does what really happened to the plants still here (`journeys`: people, rooms, orders).
+  The plants who left have models too, picked by species (`plantLost.ts`): the ones being nursed look nursed, the dead one is wilted.
+  Nobody measures a pot, so repotting is a guess from the calendar plus the signs to look for, and says so. All five are toxic to cats, and each page says so. Opening a plant is its portrait: blackout, one
   spotlight, its regalia, its house's painted banners (`plantCrest.ts`)
   and living roots on the plinth. The plant houses are organic and their own: no Syntherion, Great Houses or Tide in them
   (Nikita, 2026-12-23). A new plant needs a house, arms, regalia and a seat. Reminders are one to-do a group on Today, never one a plant. The humidifier is a plain 3-day refill timer

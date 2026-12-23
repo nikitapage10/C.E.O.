@@ -229,8 +229,15 @@
   align-content: center;
   cursor: pointer;
 }
+.pk-had summary small {
+  display: inline;
+  margin-left: 8px;
+}
 .pk-had ul {
-  padding: 0;
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 0 0;
   list-style: none;
 }
 .pk-had li {
@@ -239,6 +246,8 @@
   justify-content: space-between;
   gap: 14px;
   min-height: 52px;
+  padding: 9px 0;
+  border-top: 1px solid rgb(244 245 246 / 0.1);
 }
 .pk-had small {
   display: block;

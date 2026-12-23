@@ -497,7 +497,9 @@ export function Table({ cols, rows }: { cols: string[]; rows: { k: string; c: Re
           {rows.map((r) => (
             <tr key={r.k}>
               {r.c.map((x, k) => (
-                <td key={k}>{x}</td>
+                <td key={k} data-l={k ? cols[k] : undefined}>
+                  {x}
+                </td>
               ))}
             </tr>
           ))}
@@ -530,13 +532,22 @@ export function Al({ c, title, line, right, href }: { c: string; title: string; 
 
 /** Stacked day bars (the ledger's days): each column a day, each band a provider. */
 export function DayBars({ days, bands, fmt, h = 220 }: { days: { label: string; parts: number[] }[]; bands: [string, string][]; fmt: (n: number) => string; h?: number }) {
-  const W = 1000, L = 56, B = 22, T = 10, n = Math.max(1, days.length);
+  // Drawn at the size it shows, so its labels never stretch or squash.
+  const el = useRef<SVGSVGElement>(null);
+  const [W, setW] = useState(1000);
+  useEffect(() => {
+    if (!el.current) return;
+    const ro = new ResizeObserver(([e]) => e && e.contentRect.width > 0 && setW(Math.round(e.contentRect.width)));
+    ro.observe(el.current);
+    return () => ro.disconnect();
+  }, []);
+  const L = 56, B = 22, T = 10, n = Math.max(1, days.length);
   const top = Math.max(1e-9, ...days.map((d) => d.parts.reduce((s, x) => s + x, 0))) * 1.12;
   const Y = (val: number) => T + (1 - val / top) * (h - T - B);
   const bw = (W - L) / n;
-  const step = Math.ceil(n / 8);
+  const step = Math.ceil(n / Math.max(2, Math.min(8, Math.floor((W - L) / 56))));
   return (
-    <svg className="ch3" viewBox={`0 0 ${W} ${h}`} preserveAspectRatio="none" style={{ height: h }}>
+    <svg ref={el} className="ch3" viewBox={`0 0 ${W} ${h}`} preserveAspectRatio="none" style={{ height: h }}>
       {[0, 0.25, 0.5, 0.75, 1].map((f) => (
         <g key={f}>
           <line x1={L} x2={W} y1={Y((top / 1.12) * f)} y2={Y((top / 1.12) * f)} className="gl" />

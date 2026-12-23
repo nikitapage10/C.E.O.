@@ -154,6 +154,10 @@ test("a model is checked in the browser, signed out too: too much hanging, then 
   await expect(panel(page)).toContainText("200 × 100 × 35 mm");
   await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ready to slice");
   await shot(page, "make");
+  await panel(page).getByRole("button", { name: "Clear", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Box with a lid" }).click();
+  await expect(panel(page)).toContainText("90 × 128 × 40 mm");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ready to slice");
   expect(posts).toEqual([]);
   expect(errors).toEqual([]);
 });

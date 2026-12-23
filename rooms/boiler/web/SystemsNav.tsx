@@ -10,7 +10,7 @@ import { SECTIONS } from "../sections.ts";
  * (`@ceo/engine/web/RoomSections.tsx`) and the Desk names the tab from them. SystemsHub.tsx picks the page.
  */
 
-export type SystemsPage = "overview" | "map" | "controls" | "governance" | "security" | "compliance" | "tokenomics";
+export type SystemsPage = "overview" | "map" | "controls" | "governance" | "cortex" | "security" | "compliance" | "tokenomics";
 
 export function systemsPageOf(pathname: string, search = typeof window === "undefined" ? "" : window.location.search): SystemsPage {
   const id = sectionOf(SECTIONS, pathname).id as SystemsPage;

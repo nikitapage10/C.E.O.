@@ -360,7 +360,10 @@ caps. At the cap Skippy stops calling Claude and says so; the gauge under his na
   tool Skippy has. `POST` with `action`: `add { kind: "rule" | "request", text }`, `edit { id, text }`,
   `state { id, state }`, `remove { id }`. A rule rides in every turn beside the core card, from the next thing Nikita
   says; a request waits there to be built. Skippy sets one himself with the `skippy_note` tool, a rule only when Nikita's
-  own words make one.
+  own words make one. The Boiler Room's **Cortex** tab (`/boiler/cortex`, `rooms/boiler/web/b3/Cortex.tsx`) is where
+  Nikita sees and changes all of it: his rules and requests (typed or spoken), each answer's steps on a line of time, the
+  facts to confirm, fix or forget, the card and pages, the conversations and every ability. Showcase hides the personal
+  parts.
 - `GET /api/skippy-spend` → `{ month, capUsd, warnUsd, spentUsd, leftUsd, state: "ok" | "warn" | "capped", parts:
   { triage, talk, research, web, kernel, agents, senate }, calls, others: { emailCapUsd, textsCapUsd } }`. The Boiler Room's
   Controls (#647) read this shape.

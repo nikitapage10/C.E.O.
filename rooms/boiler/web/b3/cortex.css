@@ -1,0 +1,75 @@
+/* The Cortex page (b3/Cortex.tsx): only what dash.css doesn't already draw. */
+.desk .b3d :is(.cx-go, .cx-acts .fx, .cx-acts .ghost) { min-height: 32px; }
+.desk .b3d .cx-go { margin-top: 14px; padding: 9px 22px; font-size: 14px; }
+.desk .b3d .kgrid:empty { margin: 0 0 22px; }
+.desk .b3d .cx-acts { display: flex; gap: 6px; align-items: center; }
+.desk .b3d .cx-drop[data-sure] { color: #ffb0a0; border-color: rgba(255, 90, 70, 0.6); }
+.desk .b3d :is(.fx, .ghost, .op, .cx-list button, .cx-pages button, .cx-convs button):focus-visible, .desk .b3d :is(.cx-tell input, .cx-find, .cx-edit input, .cx-card, .cx-mic):focus-visible { outline: 1px solid var(--a, #e8c480); outline-offset: 2px; }
+.desk .b3d .fx:disabled { opacity: 0.35; cursor: default; }
+.desk .b3d .cx-speeds { display: flex; gap: 2px; align-items: flex-end; height: 26px; margin-top: 12px; }
+.desk .b3d .cx-speeds i { flex: 1; border-radius: 2px 2px 0 0; background: linear-gradient(to top, color-mix(in srgb, var(--k) 25%, transparent), var(--k)); }
+
+/* telling him */
+.desk .b3d .cx-tell { display: flex; gap: 14px; align-items: center; }
+.desk .b3d .cx-mic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--a); background: color-mix(in srgb, var(--a) 12%, transparent); border: 1px solid color-mix(in srgb, var(--a) 55%, transparent); cursor: pointer; }
+.desk .b3d .cx-mic[data-on] { color: #0a0c12; background: var(--a); animation: cx-hear 1.4s ease-out infinite; }
+@keyframes cx-hear { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 60%, transparent); } to { box-shadow: 0 0 0 18px transparent; } }
+.desk .b3d .cx-tell input { flex: 1; min-width: 0; padding: 8px 0 10px; font: 200 24px var(--b3-f); color: #f3ede2; background: none; border: 0; border-bottom: 1px solid rgba(255, 236, 205, 0.16); border-radius: 0; }
+.desk .b3d :is(.cx-tell input, .cx-find)::placeholder { color: #7d776c; }
+.desk .b3d .cx-tell .chips button { padding: 7px 14px; font-size: 13px; }
+.desk .b3d .cx-tell .fx { padding: 9px 20px; font-size: 13px; }
+.desk .b3d .cx-said { margin: 12px 0 0; font: 300 14px var(--b3-f); color: #ffd09a; }
+.desk .b3d .cx-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; margin-top: 12px; }
+.desk .b3d .cd .al b { overflow-wrap: anywhere; line-height: 1.4; }
+
+/* how he answered: the steps on one line of time */
+.desk .b3d .cx-total { text-align: right; } .desk .b3d .cx-total b { display: block; font: 200 34px/1 var(--b3-f); color: #f3ede2; } .desk .b3d .cx-total small { font: 400 11px var(--b3-mono); color: #8d867a; }
+.desk .b3d .cx-q { margin: 0 0 20px; font: 200 23px/1.35 var(--b3-f); color: #ece4d6; overflow-wrap: anywhere; }
+.desk .b3d .cx-flow > div { display: grid; grid-template-columns: minmax(120px, 230px) 1fr 48px; gap: 16px; align-items: center; min-height: 54px; font: 300 14px var(--b3-f); color: #b9b1a3; }
+.desk .b3d .cx-flow > div[data-slow] { color: #f3ede2; }
+.desk .b3d .cx-flow em { position: relative; height: 20px; border-radius: 4px; background: rgba(255, 255, 255, 0.035); }
+.desk .b3d .cx-flow em b { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); transform-origin: 0 50%; animation: cx-grow 0.5s var(--d) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.desk .b3d .cx-flow > div[data-slow] em b { box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); }
+.desk .b3d .cx-flow small { font: 400 11.5px var(--b3-mono); text-align: right; }
+@keyframes cx-grow { from { transform: scaleX(0); } }
+.desk .b3d .cx-list { max-height: 264px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a352d transparent; }
+.desk .b3d .cx-list button { display: flex; justify-content: space-between; gap: 14px; align-items: center; width: 100%; min-height: 38px; padding: 0 10px; font: 300 14px var(--b3-f); color: #b9b1a3; text-align: left; background: none; border: 0; border-radius: 5px; cursor: pointer; }
+.desk .b3d .cx-list button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk .b3d .cx-list button small { flex: none; font: 400 11px var(--b3-mono); color: #8d867a; }
+.desk .b3d .cx-list button:hover { color: #f3ede2; } .desk .b3d .cx-list button[aria-pressed="true"] { color: #fff; background: color-mix(in srgb, var(--a) 18%, transparent); }
+
+/* what he knows */
+.desk .b3d .cx-find { width: 170px; padding: 7px 0; font: 300 14px var(--b3-f); color: #f3ede2; background: none; border: 0; border-bottom: 1px solid rgba(255, 236, 205, 0.16); }
+.desk .b3d .cx-edit { display: flex; gap: 8px; align-items: center; padding: 10px 0; } .desk .b3d .cx-edit input { flex: 1; min-width: 0; padding: 8px 10px; font: 300 15px var(--b3-f); color: #f3ede2; background: rgba(255, 255, 255, 0.05); border: 0; border-radius: 5px; }
+.desk .b3d .cx-card { display: block; width: 100%; padding: 12px 14px; margin-bottom: 10px; font: 300 14.5px/1.55 var(--b3-f); color: #ece4d6; background: rgba(255, 255, 255, 0.035); border: 0; border-radius: 5px; resize: vertical; }
+.desk .b3d .cx-pages { margin-top: 12px; }
+.desk .b3d .cx-pages button { display: block; width: 100%; padding: 10px 0; text-align: left; background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.045); cursor: pointer; }
+.desk .b3d .cx-pages b { display: block; font: 300 15px var(--b3-f); color: #ece4d6; } .desk .b3d .cx-pages small { display: block; margin-top: 2px; font: 300 13px/1.45 var(--b3-f); color: #8d867a; }
+.desk .b3d .cx-pages p:not(.note) { margin: 0 0 14px; font: 300 14px/1.6 var(--b3-f); color: #cfc6b6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* conversations: three across, the open one full width */
+.desk .b3d .cx-convs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 30px; }
+.desk .b3d .cx-convs > div[data-open] { grid-column: 1 / -1; }
+.desk .b3d .cx-convs button { display: block; width: 100%; padding: 13px 0; text-align: left; background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.055); cursor: pointer; }
+.desk .b3d .cx-convs small { font: 400 11px var(--b3-mono); color: #8d867a; } .desk .b3d .cx-convs b { display: block; margin-top: 5px; font: 300 16px/1.4 var(--b3-f); color: #ece4d6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk .b3d .cx-convs button:hover b { color: #fff; }
+.desk .b3d .cx-lines { display: flex; flex-direction: column; max-width: 760px; padding: 4px 0 22px; } .desk .b3d .cx-lines > div { display: flex; flex-direction: column; }
+.desk .b3d .cx-lines p { margin: 0 0 12px; font: 300 15px/1.55 var(--b3-f); color: #cfc6b6; overflow-wrap: anywhere; } .desk .b3d .cx-lines .is-you { align-self: flex-end; max-width: 80%; padding: 8px 14px; color: #ece4d6; background: rgba(255, 236, 205, 0.07); border-radius: 16px 16px 4px 16px; }
+
+/* abilities by room */
+.desk .b3d .cx-abil { columns: 4 230px; column-gap: 34px; }
+.desk .b3d .cx-abil > div { margin-bottom: 24px; } .desk .b3d .cx-abil :is(b, li) { break-inside: avoid; } .desk .b3d .cx-abil b { break-after: avoid; }
+.desk .b3d .cx-abil b { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 7px; margin-bottom: 7px; font: 300 17px var(--b3-f); color: var(--c); border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, transparent); } .desk .b3d .cx-abil b small { font: 400 11px var(--b3-mono); color: #8d867a; }
+.desk .b3d .cx-abil ul { margin: 0; padding: 0; list-style: none; } .desk .b3d .cx-abil li { position: relative; padding: 4px 0 4px 16px; font: 300 13.5px/1.4 var(--b3-f); color: #b9b1a3; }
+.desk .b3d .cx-abil li::before { content: ""; position: absolute; left: 0; top: 11px; width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
+
+@media (max-width: 1100px) { .desk .b3d .cx-convs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) {
+  .desk .b3d .cx-two, .desk .b3d .cx-convs { grid-template-columns: minmax(0, 1fr); }
+  .desk .b3d .cx-tell { flex-wrap: wrap; } .desk .b3d .cx-tell input { flex: 1 1 calc(100% - 70px); font-size: 20px; } .desk .b3d .cx-tell .chips { flex: 1; } .desk .b3d :is(.cx-tell .chips button, .cx-tell .fx) { min-height: 44px; padding: 0 18px; font-size: 14px; }
+  .desk .b3d .cx-flow > div { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; padding: 8px 0; min-height: 0; } .desk .b3d .cx-flow em { grid-column: 1 / -1; grid-row: 2; }
+  .desk .b3d .cx-acts > button:is(.fx, .ghost) { min-height: 40px; padding: 0 14px; font-size: 13px; } .desk .b3d .cd .al:has(.cx-acts > :nth-child(2)) { grid-template-columns: 8px 1fr; } .desk .b3d .al .cx-acts { grid-column: 2; } .desk .b3d .al > .cx-drop { min-height: 40px; }
+  .desk .b3d .cx-edit { flex-wrap: wrap; } .desk .b3d .cx-edit input { flex-basis: 100%; font-size: 16px; min-height: 44px; } .desk .b3d :is(.cx-card, .cx-find) { font-size: 16px; }
+  .desk .b3d .cx-list button { min-height: 44px; } .desk .b3d .cd > header:has(.cx-find) { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .desk .b3d :is(.cx-flow em b, .cx-mic[data-on]) { animation: none; } }

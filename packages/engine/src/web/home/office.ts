@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { dayLevel, glowLevel, sunAt } from "./daylight.ts";
+import { SIDE_WALL } from "./officePlan.ts";
 import { Leaves, V, clamp, leafGeo, lerp, picture, rnd, veins, type LeafShape } from "./leaves.ts";
 
 /**
@@ -19,9 +20,9 @@ export const BESIDE_PRINTER = { snake: { x: -0.47, z: 0.12, scale: 0.83 }, zz: {
 /** The two pairs of rails under the top: where a spool's middle goes, and how far they run. */
 export const RAILS = { x0: -0.66, x1: 0.216, z: BENCH.z + BENCH.d / 2 - 0.135, y: [BENCH.top - 0.215, BENCH.top - 0.475] } as const;
 /** The wall on the right, and the back one the windows are in. */
-export const SIDE_WALL = BENCH.w / 2 + 0.1;
+export { SIDE_WALL } from "./officePlan.ts";
 export const BACK = -0.42;
-export const TALL = 2.75;
+export const TALL = 3.66;
 
 export interface RoomKit {
   add: (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x?: number, y?: number, z?: number, shadow?: boolean) => THREE.Mesh;
@@ -147,6 +148,7 @@ export function shell({ add }: RoomKit, { plaster, boards, now = new Date() }: {
     const s = new THREE.Group();
     s.position.set(x, 0, BACK);
     s.rotation.y = -out * (Math.PI / 2);
+    s.userData.side = true;
     g.add(s);
     sides.push({ g: s, x: x + g.position.x, out });
     // Along it, `at(d)` is d metres out from the back wall.
@@ -161,17 +163,18 @@ export function shell({ add }: RoomKit, { plaster, boards, now = new Date() }: {
 }
 
 /**
- * The office's walls, windows, bench and computer, in `office`. `left` is how far the window wall runs; `spools: false`
+ * The office's walls, windows, bench and computer, in `office`. `left` is how far the window wall runs, and `open` where its
+ * windows are, when his own plan says (officePlan.ts); then there is a wall at that end too. `spools: false`
  * leaves the rails empty, for a page that knows what is really on them. Returns the two screens, left then right.
  */
-export function buildOffice(kit: RoomKit, { wall, floor, flank, sky, white }: Shell, office: THREE.Object3D, { left = -4.2, spools = true }: { left?: number; spools?: boolean } = {}): THREE.Mesh[] {
+export function buildOffice(kit: RoomKit, { wall, floor, flank, sky, white }: Shell, office: THREE.Object3D, { left = -4.2, open: own, spools = true }: { left?: number; open?: readonly (readonly [number, number])[]; spools?: boolean } = {}): THREE.Mesh[] {
   const { add, black } = kit, WALL = SIDE_WALL;
   floor(office, left, WALL);
   {
     const back = new THREE.Group();
     back.position.z = BACK;
     office.add(back);
-    const open = [[-3.9, -2.1], [-1.94, -0.72], [-0.62, 0.6]] as const;
+    const open = own ?? ([[-3.9, -2.1], [-1.94, -0.72], [-0.62, 0.6]] as const);
     wall(back, left, WALL, open.map(([a, b]) => [a, b, 0.92, 2.4]));
     for (const [a, b] of open) {
       const w = new THREE.Group();
@@ -186,10 +189,11 @@ export function buildOffice(kit: RoomKit, { wall, floor, flank, sky, white }: Sh
     // The closet's side: a plain wall with its flush door further out.
     const { s, at } = flank(office, WALL, 1);
     wall(s, 0, 9, []);
-    const d = std({ color: 0xcfc8bc, roughness: 0.55 });
+    const d = std({ color: 0xeeebe5, roughness: 0.55 });
     for (const k of [0, 1]) add(s, new THREE.BoxGeometry(0.78, 2.2, 0.03), d, at(1.75 + k * 0.8), 1.1, 0.012, false);
     for (const k of [0, 1]) add(s, new THREE.BoxGeometry(0.02, 0.3, 0.02), black, at(2.06 + k * 0.18), 1.05, 0.035, false);
   }
+  if (own) wall(flank(office, left, -1).s, -9, 0, []);
   buildBench(kit, office, spools);
   return buildComputer(kit, office);
 }

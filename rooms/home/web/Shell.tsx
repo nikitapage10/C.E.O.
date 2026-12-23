@@ -62,7 +62,7 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
       <div className="hm" data-page={page} data-phone={phone || undefined}>
         <div className="net" aria-hidden="true" />
         {!phone && (
-          <aside className="hm-rail gl" aria-label="Home">
+          <aside className="hm-rail hm-gl" aria-label="Home">
             <button type="button" className="qa" onClick={() => pick({ quick: true })} disabled={out}>
               <i>
                 <Icon n="plus" />
@@ -86,7 +86,7 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
         <div className="body">
           {out ? (
             <div className="pg">
-              <section className="c gl s12 out">
+              <section className="c hm-gl s12 out">
                 <h1>Home is private.</h1>
                 <p className="mu">Sign in with your passkey to see your day.</p>
                 <DeskSignIn />

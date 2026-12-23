@@ -112,6 +112,23 @@ export function dryHost(live: ToolHost, rec: DryRecord): ToolHost {
           },
         }
       : null,
+    // His calendar, to-dos and lists read as they are; nothing is added, moved or taken off, and no trip is watched.
+    calendar: live.calendar
+      ? {
+          read: live.calendar.read,
+          add: async () => (note("calendar.add"), { ok: true, text: "Dry run: it would have been added to his calendar." }),
+          remove: async () => (note("calendar.remove"), { ok: true, text: "Dry run: it would have been taken off his calendar." }),
+        }
+      : null,
+    todos: live.todos
+      ? {
+          read: live.todos.read,
+          add: async (items) => (note("todo.add"), { added: items.slice(0, 20), already: [] }),
+          done: async (items) => (note("todo.done"), { done: items.slice(0, 20), missing: [], ambiguous: [] }),
+        }
+      : null,
+    listRemove: live.listRemove ? async (_list, items) => (note("list.remove"), { removed: items.slice(0, 20), missing: [], ambiguous: [] }) : null,
+    tripWatch: live.tripWatch ? async () => (note("trip.watch"), { ok: true, text: "Dry run: the trip would be watched, and the calendar kept right as the flight and the traffic change." }) : null,
     // DoorDash never runs from the probe: no cart, no read-back, no order (#1195).
     doordash: null,
     homeAct: live.homeAct

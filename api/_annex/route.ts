@@ -2,10 +2,12 @@
  * The Annex (#618): the Desk's staging room for pop-ups, short-lived projects on the C.E.O. engine that may graduate
  * into a room of their own. Azure only (azure/src/index.ts), behind the same site gate, with two endpoints:
  *
- * GET  /api/annex                 → { popups, follows?, signedIn }: each pop-up's status (public); the followed races
- *                                   only in a Desk session.
+ * GET  /api/annex                 → { popups, follows?, ideas?, signedIn }: each pop-up's status (public); the
+ *                                   followed races and the planted ideas only in a Desk session.
  * POST /api/annex                 { popup, status }   archive, revive, end or graduate a pop-up (Desk session)
  *                                 { popup, follows }  the followed races (Desk session)
+ *                                 { idea }            plant, remove or mark sent an idea in the nursery (Desk session,
+ *                                                     #1375): { add: text }, { remove: id } or { sent: id, issue }
  * GET  /api/annex-elections       → ElectionBoard (api/_annex/elections.ts): Election night's results from civicAPI,
  *                                   shared by every viewer and read at most about once a minute. Public: election
  *                                   results are public, so the site gate lets this one through (api/_site/gate.ts).
@@ -36,7 +38,7 @@ import { electionBoard, freshness, seedElections, type ElectionBoard, type Elect
 import { claudeKey } from "../_world/claude.js";
 import { liveFitAI } from "./fit.js";
 import { budgetOf, changeJobs, fitTick, isPerson, JOBS_PATH, pausedJobs, PEOPLE, pickJobsStore, runJobs, spendOf, splitFor, viewOf, type FitTick, type JobsDeps, type Person } from "./jobs.js";
-import { cleanFollows, connectionsOn, isPopup, isShelved, isStatus, pickAnnexStore, schedulesOn, type AnnexState, type AnnexStore, type PopupId, type PopupStatus } from "./state.js";
+import { changeIdeas, cleanFollows, connectionsOn, isPopup, isShelved, isStatus, pickAnnexStore, schedulesOn, type AnnexState, type AnnexStore, type PopupId, type PopupStatus } from "./state.js";
 
 export const ANNEX_PATH = "/api/annex";
 export const ELECTIONS_PATH = "/api/annex-elections";
@@ -138,7 +140,7 @@ export async function getAnnex(request: Request, deps: AnnexDeps = liveAnnexDeps
   const state = await stateOf(deps).catch(() => null);
   if (!state) return json({ error: "store" }, 503);
   const signed = await signedIn(request, deps);
-  const body = { popups: state.popups, signedIn: !!signed, ...(signed && { follows: state.follows }) };
+  const body = { popups: state.popups, signedIn: !!signed, ...(signed && { follows: state.follows, ideas: state.ideas }) };
   return signed ? withCookie(json(body), signed) : json(body);
 }
 
@@ -146,7 +148,16 @@ export async function postAnnex(request: Request, deps: AnnexDeps = liveAnnexDep
   if (!sameOrigin(request)) return json({ error: "cross-site" }, 403);
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
-  const body = (await request.json().catch(() => null)) as { popup?: unknown; status?: unknown; follows?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { popup?: unknown; status?: unknown; follows?: unknown; idea?: unknown } | null;
+  if (body?.idea !== undefined) {
+    const state = await deps.store.read();
+    const ideas = changeIdeas(state.ideas, body.idea, deps.now, () => crypto.randomUUID());
+    if ("error" in ideas) return withCookie(json(ideas, ideas.error === "nursery-full" ? 409 : 400), signed);
+    state.ideas = ideas;
+    await deps.store.write(state);
+    stateKept = { at: deps.now, state };
+    return withCookie(json({ ideas, signedIn: true }), signed);
+  }
   if (!body || !isPopup(body.popup)) return withCookie(json({ error: "bad-request" }, 400), signed);
   const state = await deps.store.read();
   const was = state.popups[body.popup].status;
@@ -159,7 +170,7 @@ export async function postAnnex(request: Request, deps: AnnexDeps = liveAnnexDep
   stateKept = { at: deps.now, state };
   const turn = shelfTurn(body.popup, was, state.popups[body.popup].status);
   if (turn && deps.council) await deps.council.add({ at: new Date(deps.now).toISOString(), ...turn, room: "kernel", model: "annex" }, deps.now).catch(() => undefined);
-  return withCookie(json({ popups: state.popups, follows: state.follows, signedIn: true }), signed);
+  return withCookie(json({ popups: state.popups, follows: state.follows, ideas: state.ideas, signedIn: true }), signed);
 }
 
 export async function getElections(request: Request, deps: AnnexDeps = liveAnnexDeps()): Promise<Response> {

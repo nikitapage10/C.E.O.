@@ -14,8 +14,18 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 - **Quick one-offs go to the Annex as pop-ups, not new rooms** (2026-11-03). Lore stays light. A pop-up that
   graduates follows the live-room rule (its own thread, `LIVE_ROOMS`, no demo).
-- **Pop-ups open in a frosted glass pane over the Glasshouse** (portal, Esc closes), never as a console at the page
-  bottom (2026-11-10).
+- **The Annex is the inside of the Glasshouse, and the house is the whole page** (2026-12-23, #1375, after Nikita called
+  the old one "a little too simple, a little too basic"). No console, list of beds or second menu above or under it: a
+  brass rail at the bottom, and one arched card beside whatever was brought round.
+- **Everything growing is a real thing.** Job search is a tree with a lantern for each job (gold new, green saved, blue
+  applied; bigger, brighter and lower for a better match); Election night is a bed of flowers in the winners' colours; an
+  idea is a seedling under a bell jar; a shelved pop-up is a dried plant in a jar under the floor. A new pop-up gets its
+  own kind of plant (`glass/plants.ts`), never a generic one, and nothing grows that no data stands behind.
+- **Ideas are private until sent.** The nursery holds seven, in the private store, passkey only. Sending one to the
+  Foundry puts its words on a public issue, so it asks once more first.
+- **Pop-ups open in a glass pane over the Glasshouse** (portal, Esc closes), never as a console at the page bottom
+  (2026-11-10). The pane is dark enough to read with no blur, and the house holds still behind it: a live blur over a 3D
+  scene is what slows his laptop.
 - **Election night** (#618): civicAPI, free, no key, attribution required; done for 2026 and on the Shelf.
 - **Job search** (#1000 and on): SerpApi Google Jobs (key in Key Vault `serpapi-key`, about 250 searches a month),
   with a Sonnet fit check against the resume as the score, under its own $15 a month cap. Rules only hard-filter.
@@ -26,7 +36,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 
 ## Where things live
 
-- Code: `rooms/annex`, `api/_annex` (`jobs.ts`, `fit.ts`), timers `annex_jobs_daily` and `annex_jobs_fit`.
+- The house: `rooms/annex/web/glasshouse.ts` (the scene and its camera) and `rooms/annex/web/glass/` (`sky.ts` by the
+  local hour, `house.ts`, `plants.ts`, `geo.ts`), under `GlassStage.tsx`; the cards are `PopupCard.tsx`, `NurseryCard.tsx`
+  and `ShelfCard.tsx`. `apps/world/public/desk/annex-still.webp` (the house with nothing planted) stands in without WebGL.
+- Code: `rooms/annex`, `api/_annex` (`state.ts` holds the statuses, follows and ideas, `jobs.ts`, `fit.ts`), timers `annex_jobs_daily` and `annex_jobs_fit`.
 - Bulk loading: `/mnt/project-files/annex/jobs/load-job-search.sh`.
 
 ## What runs as a unit thread

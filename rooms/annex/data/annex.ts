@@ -39,6 +39,24 @@ export interface Growth {
   note: string;
 }
 
+/** An idea planted in the nursery bed (#1375): private, in the server's store only, until it is sent to the Foundry. */
+export interface Idea {
+  id: string;
+  text: string;
+  at: string;
+  issue: number | null;
+}
+export const MAX_IDEAS = 7;
+export const MAX_IDEA_CHARS = 280;
+
+/** An idea's name for its jar: its first few words. */
+export function ideaName(text: string, max = 34): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 12 ? cut.lastIndexOf(" ") : max).trimEnd()}…`;
+}
+
 const LOCAL = "ceo.annex.v1";
 
 interface Local {
@@ -73,6 +91,10 @@ interface AnnexStore {
   signedIn: boolean;
   status: Record<PopupId, PopupStatus>;
   follows: Record<PopupId, number[]>;
+  /** The nursery's ideas, oldest first; empty while signed out. */
+  ideas: Idea[];
+  /** Plants, removes or marks an idea sent; null when it was kept, else what went wrong in words. */
+  changeIdea: (idea: { add: string } | { remove: string } | { sent: string; issue: number }) => Promise<string | null>;
   /** Each running pop-up's growth, as its own section last reported it (this visit only). */
   growth: Partial<Record<PopupId, Growth>>;
   setGrowth: (id: PopupId, g: Growth) => void;
@@ -90,6 +112,20 @@ async function post(body: unknown): Promise<{ popups?: Record<string, { status?:
   }
 }
 
+const IDEA_ERROR: Record<string, string> = {
+  "nursery-full": `The nursery holds ${MAX_IDEAS} ideas. Send one on or pull one first.`,
+  "no-idea": "That idea is already gone.",
+  "bad-idea": "Write a few words first.",
+};
+
+const readIdeas = (v: unknown): Idea[] =>
+  Array.isArray(v)
+    ? (v as Partial<Idea>[])
+        .filter((i) => typeof i?.id === "string" && typeof i.text === "string" && !!i.text)
+        .slice(0, MAX_IDEAS)
+        .map((i) => ({ id: i.id!, text: i.text!, at: typeof i.at === "string" ? i.at : "", issue: typeof i.issue === "number" ? i.issue : null }))
+    : [];
+
 let followTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useAnnex = create<AnnexStore>((set, get) => ({
@@ -97,6 +133,24 @@ export const useAnnex = create<AnnexStore>((set, get) => ({
   signedIn: false,
   status: { elections: "live", jobs: "live" },
   follows: { elections: [], jobs: [] },
+  ideas: [],
+  changeIdea: async (idea) => {
+    try {
+      const res = await fetch("/api/annex", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ idea }) });
+      const body = (await res.json().catch(() => null)) as { ideas?: unknown; error?: string } | null;
+      if (res.ok && body) {
+        set({ ideas: readIdeas(body.ideas), signedIn: true });
+        return null;
+      }
+      if (res.status === 401) {
+        set({ signedIn: false, ideas: [] });
+        return "Sign in with your passkey to keep ideas here.";
+      }
+      return IDEA_ERROR[body?.error ?? ""] ?? "That didn't save. Try again.";
+    } catch {
+      return "The server didn't answer. Try again.";
+    }
+  },
   growth: {},
   setGrowth: (id, g) => {
     const was = get().growth[id];
@@ -105,7 +159,7 @@ export const useAnnex = create<AnnexStore>((set, get) => ({
   },
   refresh: async () => {
     const local = readLocal();
-    let server: { popups?: Record<string, { status?: unknown }>; follows?: Record<string, unknown>; signedIn?: boolean } | null = null;
+    let server: { popups?: Record<string, { status?: unknown }>; follows?: Record<string, unknown>; ideas?: unknown; signedIn?: boolean } | null = null;
     try {
       const res = await fetch("/api/annex", { headers: { Accept: "application/json" }, credentials: "same-origin" });
       if (res.ok && (res.headers.get("content-type") ?? "").includes("json")) server = await res.json();
@@ -122,7 +176,7 @@ export const useAnnex = create<AnnexStore>((set, get) => ({
     }
     const follows = { ...get().follows };
     for (const p of POPUPS) follows[p.id] = signedIn ? ids(server?.follows?.[p.id]) : ids(local.follows?.[p.id]);
-    set({ load: server ? "ready" : "local", signedIn, status, follows });
+    set({ load: server ? "ready" : "local", signedIn, status, follows, ideas: signedIn ? readIdeas(server?.ideas) : [] });
   },
   setStatus: async (id, status) => {
     set({ status: { ...get().status, [id]: status } });

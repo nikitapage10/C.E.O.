@@ -362,7 +362,7 @@ export class MyshkaRig {
     // Forelegs: upper arm back so the elbow meets the floor, forearm and paw flat along it, pointing forward.
     for (const leg of [B.foreL, B.foreR]) {
       add(p, leg[0], 0.95 * w);
-      add(p, leg[2], -2.65 * w);
+      add(p, leg[2], -2.4 * w);
       add(p, leg[3], 0.55 * w);
     }
     // Hind legs: thigh forward and down to a knee at his side, shin back along the floor, foot forward under him.
@@ -382,13 +382,13 @@ export class MyshkaRig {
     add(p, B.earL, 0.25 * w, 0.3 * w, 0.2 * w);
     add(p, B.earR, 0.25 * w, -0.3 * w, -0.2 * w);
     // Tail down to the floor and wrapped round his left side.
-    add(p, B.tail[0], 0.4 * w, 0.9 * w);
-    add(p, B.tail[1], 0.2 * w, 0.7 * w);
-    add(p, B.tail[2], 0.15 * w, 0.6 * w);
-    add(p, B.tail[3], 0.1 * w, 0.5 * w);
-    add(p, B.tail[4], 0, 0.4 * w);
+    add(p, B.tail[0], 0.3 * w, 0.75 * w);
+    add(p, B.tail[1], 0.1 * w, 0.6 * w);
+    add(p, B.tail[2], 0, 0.45 * w);
+    add(p, B.tail[3], 0, 0.35 * w);
+    add(p, B.tail[4], 0, 0.3 * w);
     add(p, B.tail[5], 0, 0.2 * w + 0.1 * Math.sin(t * 0.9) * w);
-    p.lift -= (0.42 + 0.006 * breath) * w;
+    p.lift -= (0.7 + 0.006 * breath) * w;
   }
 
   /** The long front stretch on getting up: paws reach forward, chest drops, rump stays high, then he shakes it off. */

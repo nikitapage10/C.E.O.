@@ -210,7 +210,15 @@ export function Haven() {
     if (auth === "checking") return;
     void useTodos.getState().refresh();
     if (signedIn) {
-      void loadPlan().then((p) => (p.state === "out" ? useDeskAuth.getState().lost() : setPlan(p)));
+      // A read that fails on a weak signal is tried twice more before the pages say there is no plan.
+      void (async () => {
+        for (const wait of [0, 1500, 5000]) {
+          if (wait) await new Promise((r) => setTimeout(r, wait));
+          const p = await loadPlan();
+          if (p.state === "out") return useDeskAuth.getState().lost();
+          if (p.state !== "failed" || wait === 5000) return setPlan(p);
+        }
+      })();
     } else setPlan({ state: "idle" });
     const read = () => {
       if (signedIn)
@@ -692,7 +700,7 @@ export function Haven() {
               <KitchenTab items={items} onTick={tick} onDrop={drop} onReread={reread} />
             ) : openTab === "hall" ? (
               <Suspense fallback={null}>
-                <HallPage devices={devices} connected={vendors.roborock !== "waiting"} room={openRoom} plan={thePlan} />
+                <HallPage devices={devices} connected={vendors.roborock !== "waiting"} room={openRoom} plan={thePlan} planState={plan.state} />
               </Suspense>
             ) : openTab === "pets" ? (
               <Suspense fallback={null}>

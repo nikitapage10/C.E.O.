@@ -104,6 +104,16 @@
   font-weight: 500;
 }
 
+.fr-noplan {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  max-width: min(420px, calc(100% - 48px));
+  margin: 0;
+  color: var(--ink);
+  font: 500 16px/1.4 "IBM Plex Sans", system-ui, sans-serif;
+  text-shadow: 0 1px 4px #000;
+}
 .fr-near {
   position: absolute;
   bottom: 18px;

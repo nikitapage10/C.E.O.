@@ -761,8 +761,8 @@ export function deviceModel(G: GymGeo, M: HomeMats, kind: Spot, s: number): THRE
     case "vacuum":
       // The robot vacuum's dock (#1022): its back against the wall, a green charging light. The robot itself is its own
       // piece (robotModel), as it drives off (#1358).
-      b(M.black, 30, 10, 8, 0, 5, 14);
-      b(M.dark, 26, 1, 14, 0, 0.5, 6);
+      b(M.white, 30, 10, 8, 0, 5, 14);
+      b(M.soft, 26, 1, 14, 0, 0.5, 6);
       c(M.green, 0.8, 1, 0, 8, 10.5, "z");
       return g;
     case "litter":

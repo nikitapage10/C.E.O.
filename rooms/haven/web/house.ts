@@ -237,6 +237,9 @@ export function courtyardEast(plan: HavenPlan, x0: number, x1: number): boolean 
   return xs.reduce((a, b) => a + b, 0) / xs.length > mid;
 }
 
+/** The stored plan as it is drawn: furnished, its openings cut, the island at its real size. The Hall page lays the same one out. */
+export const dressed = (plan: HavenPlan): HavenPlan => clearOfRig(realIsland(furnish(plan), wallsOf), wallsOf);
+
 export function frontDoor(plan: HavenPlan): { seg: Seg; out: [number, number] } | null {
   const home = plan.rooms.filter((r) => !r.detached);
   const roomAt = (x: number, y: number) => home.find((r) => r.parts.some(([px, py, w, h]) => x > px && x < px + w && y > py && y < py + h));
@@ -501,7 +504,7 @@ export class House {
     // The Gym drawn filled out (#718): whatever of the kit the plan doesn't place, placed in its free floor.
     // Drawn beyond the home (#729), at the top of the default view, not in front of it.
     // The main rooms dressed from their own walls (#747, furnish.ts), before the Gym is moved out back.
-    this.plan = withPackageRoom(withGym(gymBeyond(clearOfRig(realIsland(furnish(plan), wallsOf), wallsOf))));
+    this.plan = withPackageRoom(withGym(gymBeyond(dressed(plan))));
     const main = plan.rooms.find((r) => !r.detached), drawn = main && this.plan.rooms.find((r) => r.id === main.id);
     if (main && drawn) this.shift = [main.parts[0]![0] - drawn.parts[0]![0], main.parts[0]![1] - drawn.parts[0]![1]];
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;

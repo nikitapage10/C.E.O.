@@ -85,6 +85,8 @@ export interface World {
   built(p: At): void;
   route(path: Array<[number, number]> | null, color?: string, flat?: boolean): void;
   ride(done?: () => void): void;
+  /** From one place to another over the world, with onRide as on a ride. */
+  flight(from: At, to: At): void;
   stop(): void;
   search(t: string): Array<At & { name: string; kind: string }>;
   pause(on: boolean): void;

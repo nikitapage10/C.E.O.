@@ -13,6 +13,8 @@ async function open(page: Page, phone = false) {
   put("place:chicago", { n: "Chicago", la: 41.88, ln: -87.63, c: "travel", s: "email", tp: { n: "Chicago trip", from: "2026-11-02", to: "2026-11-06" } });
   put("memory:rain", { n: "Caught in the rain", d: "2026-08-02", la: 39.75, ln: -105, t: "Worth it." });
   await page.route(/openfreemap\.org|open-meteo\.com/, (r) => r.abort());
+  put("place:hall", { n: "Sample Theater", la: 41.885, ln: -87.627, c: "fun", s: "email", w: { d: "2026-11-03", a: 19, n: "The Sample Show" } });
+  await page.route(/open-meteo\.com.*daily=/, (r) => r.fulfill({ json: { daily: { time: ["2026-11-01", "2026-11-02", "2026-11-03"], temperature_2m_max: [50, 51, 47], temperature_2m_min: [40, 39, 33], weather_code: [0, 63, 3] } } }));
   await page.route(/nominatim\.openstreetmap\.org/, (r) => r.fulfill({ json: [{ lat: "38.7223", lon: "-9.1393", name: "Lisbon", display_name: "Lisbon, Portugal", place_rank: 14, type: "city" }] }));
   // Sign-in is often still being checked when the page is already up: his to-dos must come all the same.
   await page.route((u) => u.pathname === "/api/desk-auth", async (r) => {
@@ -36,7 +38,7 @@ test("places: check in with an Undo, and keep or refuse a suggestion", async ({ 
   await expect(page.getByRole("button", { name: "I'm here" })).toBeEnabled();
   await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: "Not mine: Sample Clinic" }).click();
-  await expect(page.locator(".fr-offer")).toHaveCount(0);
+  await expect(page.locator(".fr-offer", { hasText: "Sample Clinic" })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await page.locator(".fr-offer .fr-row", { hasText: "Sample Clinic" }).click();
   await page.getByRole("button", { name: "Keep it" }).click();
@@ -67,6 +69,9 @@ test("trips: one found in his email becomes a trip on Home, and one Undo takes i
   await expect(page.locator(".fr-panel").getByRole("button", { name: /Chicago/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Trips" }).click();
   await page.locator(".fr-offer .fr-row", { hasText: "Chicago trip" }).click();
+  // What a trip's city says before he goes: the forecast for its days, and what he has to do there.
+  await expect(page.locator(".fr-days li")).toHaveCount(2);
+  await expect(page.locator(".fr-card")).toContainText("The Sample Show");
   await page.getByRole("button", { name: "Keep it" }).click();
   await expect(page.getByRole("button", { name: "Open the plan" })).toBeVisible();
   const trip = () => Object.entries(stub.saved).find(([k, v]) => k.startsWith("trip:") && (v as { n?: string } | null)?.n === "Chicago trip");

@@ -1,37 +1,52 @@
 import * as THREE from "three";
 import { HOUSE_LOOK, drawArms, type House } from "./plantCrest.ts";
+import type { LostKind } from "./plantLost.ts";
 
 /**
  * A noble's portrait (#1352): the dark stage a plant is shown on when it is opened. A plinth, a velvet curtain and the
  * house's painted banners in its colours, one beam from above with dust in it, and the noble's own regalia. Living roots
  * creep over the floor and climb the plinth, putting out leaves and the house's blossom. All drawn in code.
- * An absent noble (`away`, `gone`) gets the bare plinth, and one who is gone leaves a crown on it.
+ * An absent noble gets their own set with no banners (plantLost.ts draws them on it), or the bare plinth if we have no
+ * model of the species (`away`, `gone`); one who is gone leaves a crown on a cushion.
  */
-export type StageId = House | "away" | "gone";
+export type StageId = House | LostKind | "away" | "gone";
+export const hasHouse = (id: StageId): id is House => id in HOUSE_LOOK;
 export interface Stage {
   /** Set at the plant's foot: its origin is the top of the plinth. */
   group: THREE.Group;
   /** What the camera frames, from the top of the plinth. */
   view: { y: number; w: number; h: number; yaw: number; pitch: number };
+  /** How much higher the lamps hang, for a tall one. */
+  lift: number;
   /** `t` seconds since the light came up; `droop` 0 to 1, how thirsty the plant looks. */
   step: (t: number, droop: number, time: number) => void;
 }
 
 /** Per plant: the plinth's size, how high its crown sits, and the frame round it all. */
-const SET: Record<StageId, { r: number; tall: number; crown: [number, number, number]; tilt: number; y: number; h: number }> = {
+const SET: Record<StageId, { r: number; tall: number; crown: [number, number, number]; tilt: number; y: number; h: number; lift?: number }> = {
   pothos: { r: 0.105, tall: 0.62, crown: [0, 0.285, 0.02], tilt: -0.1, y: 0.0, h: 0.98 },
   philodendron: { r: 0.112, tall: 0.66, crown: [0, 0.335, 0.03], tilt: 0.06, y: 0.0, h: 1.0 },
   fig: { r: 0.21, tall: 0.26, crown: [0.0, 0.755, 0.0], tilt: -0.08, y: 0.4, h: 1.26 },
-  snake: { r: 0.23, tall: 0.24, crown: [0.0, 0.52, 0.0], tilt: 0.16, y: 0.3, h: 1.06 },
+  snake: { r: 0.23, tall: 0.24, crown: [0.0, 0.62, 0.0], tilt: 0.16, y: 0.36, h: 1.2, lift: 0.2 },
   zz: { r: 0.21, tall: 0.26, crown: [0, 0.47, 0.03], tilt: 0, y: 0.23, h: 0.92 },
+  strelitzia: { r: 0.25, tall: 0.2, crown: [0, 0.93, 0.0], tilt: 0.1, y: 0.56, h: 1.72, lift: 0.75 },
+  monstera: { r: 0.25, tall: 0.26, crown: [0.01, 0.585, 0.02], tilt: -0.14, y: 0.31, h: 1.14, lift: 0.15 },
+  palm: { r: 0.32, tall: 0.3, crown: [0, 0.062, 0.2], tilt: 0.12, y: 0.32, h: 1.3, lift: 0.2 },
   away: { r: 0.18, tall: 0.3, crown: [0, 0, 0], tilt: 0, y: 0.16, h: 0.9 },
   gone: { r: 0.18, tall: 0.3, crown: [0, 0.075, 0], tilt: 0.1, y: 0.14, h: 0.8 },
+};
+/** The absent have no banners, only a curtain and jewels of a colour that suits them. */
+const NO_HOUSE = { cloth: "#23202c", trim: "#efe6ff", bloom: "#efe6ff" };
+const LOST_LOOK: Record<LostKind, typeof NO_HOUSE> = {
+  strelitzia: { cloth: "#22305e", trim: "#f4f7ff", bloom: "#f7f4ea" },
+  monstera: { cloth: "#4b2a1c", trim: "#ffd08a", bloom: "#ffe2a8" },
+  palm: { cloth: "#262033", trim: "#efe6ff", bloom: "#efe6ff" },
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: number; h: number }): Stage {
   const group = new THREE.Group(), set = SET[id];
-  const look = id === "away" || id === "gone" ? { cloth: "#23202c", trim: "#efe6ff", bloom: "#efe6ff" } : HOUSE_LOOK[id];
+  const look = hasHouse(id) ? HOUSE_LOOK[id] : id === "away" || id === "gone" ? NO_HOUSE : LOST_LOOK[id];
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
   const gold = std({ color: 0xf0bd5a, metalness: 1, roughness: 0.24, envMap: env, envMapIntensity: 0.9 });
   const steel = std({ color: 0xdfe6ec, metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 0.9, flatShading: true });
@@ -86,7 +101,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   drape.computeVertexNormals();
   const velvet = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.cloth).multiplyScalar(0.55), roughness: 1, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(look.cloth).multiplyScalar(0.9) });
   add(group, drape, velvet, 0, -T + 1.42, -1.0).castShadow = false;
-  if (id !== "away" && id !== "gone") {
+  if (hasHouse(id)) {
     const c = document.createElement("canvas"), W = 384, H = 768;
     c.width = W;
     c.height = H;
@@ -130,6 +145,8 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
       for (const e of [-1, 1]) add(b, new THREE.SphereGeometry(0.014, 16, 12), gold, (e * (bw + 0.07)) / 2, 0, 0);
     }
 
+  }
+  if (hasHouse(id) || id === "strelitzia" || id === "monstera") {
     // Roots from under the curtain and out of the dark: they wander in over the floor, find the plinth and climb it.
     const bark = std({ color: 0x6a4a2e, roughness: 0.85 }), green = std({ color: 0x4f8f3c, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x1d4a18, emissiveIntensity: 0.35 });
     const bloom = std({ color: look.bloom, roughness: 0.6, side: THREE.DoubleSide, emissive: look.bloom, emissiveIntensity: 0.25 }), heart = std({ color: 0xffd56a, roughness: 0.6, emissive: 0xffb030, emissiveIntensity: 0.4 });
@@ -312,6 +329,14 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     }
     add(sc, new THREE.IcosahedronGeometry(0.024, 0), gem, 0, 0.668, 0);
     orb(sc, 0.011, 0, 0.735, 0);
+    // His medal, for holding on.
+    const medal = new THREE.Group();
+    medal.position.set(0.035, pot.h * 0.66, pot.r * 0.985);
+    medal.rotation.x = -0.09;
+    group.add(medal);
+    for (const s of [-1, 1]) add(medal, new THREE.BoxGeometry(0.013, 0.05, 0.002), std({ color: s < 0 ? 0x9c1a30 : 0xe9dfc8, roughness: 0.9 }), s * 0.0065, 0, 0);
+    add(medal, new THREE.CylinderGeometry(0.019, 0.019, 0.004, 28), gold, 0, -0.04, 0.002).rotation.x = Math.PI / 2;
+    add(medal, new THREE.OctahedronGeometry(0.008, 0), gem, 0, -0.04, 0.006).scale.z = 0.5;
   } else if (id === "snake") {
     // A dragon's iron crown, askew on the tallest blades, and his hoard.
     band(0.072, 0.024, iron, 9);
@@ -354,9 +379,27 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
     }
     cushion(0.055, 0.017, -0.135, 0.13);
     orb(group, 0.031, -0.135, 0.062, 0.13);
-  } else if (id === "gone") {
+  } else if (id === "strelitzia") {
+    // A king's crown: tall gold leaves, a pearl on each, and arches over a white cap.
+    band(0.066, 0.026, gold);
+    add(crown, new THREE.SphereGeometry(0.061, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), std({ color: 0xf6f1e8, roughness: 0.95 }), 0, 0.022, 0).scale.y = 0.8;
+    for (let i = 0; i < 8; i++) {
+      const g = round(crown, 0.068, (i / 8) * Math.PI * 2, 0.026), tall = i % 2 ? 0.036 : 0.066;
+      add(g, flat((s) => s.moveTo(-0.01, 0).quadraticCurveTo(-0.017, tall * 0.5, 0, tall).quadraticCurveTo(0.017, tall * 0.5, 0.01, 0), 0.003), gold).rotation.x = 0.2;
+      add(g, new THREE.SphereGeometry(0.0055, 14, 10), pearl, 0, tall + 0.003, tall * 0.2);
+    }
+  } else if (id === "monstera") {
+    // A count's coronet: a plain band and a row of pearls on points.
+    band(0.05, 0.017, gold, 6);
+    for (let i = 0; i < 12; i++) {
+      const g = round(crown, 0.051, (i / 12) * Math.PI * 2, 0.016), tall = i % 2 ? 0.014 : 0.026;
+      add(g, new THREE.ConeGeometry(0.0046, tall, 8), gold, 0, tall / 2, 0);
+      add(g, new THREE.SphereGeometry(i % 2 ? 0.0044 : 0.0066, 14, 10), pearl, 0, tall + 0.003, 0);
+    }
+  } else if (id === "gone" || id === "palm") {
     // Her crown, left on a cushion.
-    cushion(0.125, 0.035);
+    if (id === "gone") cushion(0.125, 0.035);
+    else cushion(0.1, 0.03, 0, 0.2);
     band(0.07, 0.022, gold);
     for (let i = 0; i < 8; i++) {
       const g = round(crown, 0.071, (i / 8) * Math.PI * 2, 0.022);
@@ -368,6 +411,7 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   const [cx, cy, cz] = set.crown;
   return {
     group,
+    lift: set.lift ?? 0,
     view: { y: set.y, w: 1.24, h: set.h, yaw: 0, pitch: 0.07 },
     step(t, droop, time) {
       // The light comes up, then the crown is lowered on; a thirsty plant can't quite hold it straight.

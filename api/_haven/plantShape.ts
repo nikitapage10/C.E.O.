@@ -49,11 +49,11 @@ export const ROUND_DAYS = 3;
 export const BACK_DAYS = 400;
 
 export type PlantVia = "desk" | "today" | "skippy" | "seed";
-/** One thing done to one plant. Several plants filled at once share an `id`, so one Undo takes them all back. */
+/** One thing done to one plant: filled, still damp, or put in the pot it is in now. Several plants filled at once share an `id`, so one Undo takes them all back. */
 export interface PlantEntry {
   id: string;
   plant: PlantId;
-  kind: "fill" | "wait";
+  kind: "fill" | "wait" | "pot";
   at: string;
   via: PlantVia;
 }
@@ -64,6 +64,8 @@ export interface PlantState {
   every: number;
   last: number | null;
   due: number | null;
+  /** When it went into the pot it is in, as near as anyone knows. */
+  potted: number | null;
 }
 
 export const isPlantId = (v: unknown): v is PlantId => typeof v === "string" && (PLANT_IDS as readonly string[]).includes(v);
@@ -102,7 +104,7 @@ export function statesOf(every: Partial<Record<PlantId, number>>, log: readonly 
     const newest = (kind: PlantEntry["kind"]) => log.reduce<number | null>((t, e) => (e.plant === id && e.kind === kind ? Math.max(t ?? 0, Date.parse(e.at)) : t), null);
     const last = newest("fill"), damp = newest("wait");
     const due = last === null ? null : Math.max(morningAfter(last, days), damp !== null && damp > last ? morningAfter(damp, WAIT_DAYS) : 0);
-    return { id, every: days, last, due };
+    return { id, every: days, last, due, potted: newest("pot") };
   });
 }
 
@@ -121,6 +123,19 @@ export function roundOf(states: readonly PlantState[], group: PlantGroup): { due
   if (!known.length) return null;
   const due = Math.min(...known.map((p) => p.due));
   return { due, plants: known.filter((p) => dayNumber(p.due) - dayNumber(due) <= ROUND_DAYS).map((p) => p.id) };
+}
+
+/** easyplant says a plant can stay in its first pot for at least this long (help.easyplant.com, "How often will my easyplant need to be repotted"). */
+export const POT_MONTHS = 18;
+/**
+ * When a plant may want a bigger pot, by the calendar alone: `due` once its pot has had its 18 months, and `look`, the
+ * spring before that, as spring is the time to move one (Penn State Extension). Null with no potting day known.
+ */
+export function repotOf(p: PlantState): { look: number; due: number } | null {
+  if (p.potted === null || p.id === "humidifier") return null;
+  const w = wall(p.potted), due = atWall(w.y, w.mo + POT_MONTHS, w.d, DEFAULT_HOUR, 0), end = wall(due);
+  const spring = (y: number) => atWall(y, 3, 20, DEFAULT_HOUR, 0);
+  return { look: spring(end.y) <= due ? spring(end.y) : spring(end.y - 1), due };
 }
 
 /** "today", "tomorrow", "in 5 days", "2 days late". */
@@ -142,12 +157,23 @@ export interface Absent {
 export const ABSENT_MAX = 8;
 const plain = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 
+/** What really happened to each plant, in Nikita's words or near them. Private, like the absent ones' stories. */
+export type Journeys = Partial<Record<PlantId, string[]>>;
+const story = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 5).map((t) => plain(t, 400)).filter(Boolean);
+
+/** Journeys read from anywhere, checked: known plants and plain capped text, or null when it isn't that. */
+export function readJourneys(v: unknown): Journeys | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const all = Object.entries(v).map(([id, t]) => [id, story(t)] as const);
+  return all.every(([id, t]) => isPlantId(id) && t.length > 0) ? Object.fromEntries(all) : null;
+}
+
 /** The absent nobles read from anywhere, checked: plain capped text, or null when it isn't such a list. */
 export function readAbsent(v: unknown): Absent[] | null {
   if (!Array.isArray(v) || v.length > ABSENT_MAX) return null;
   const all = v.map((x): Absent | null => {
     const a = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
-    const lore = (Array.isArray(a.lore) ? a.lore : []).slice(0, 5).map((t) => plain(t, 400)).filter(Boolean);
+    const lore = story(a.lore);
     const name = plain(a.name, 60);
     return name && lore.length && (a.fate === "away" || a.fate === "gone") ? { name, title: plain(a.title, 60), species: plain(a.species, 80), fate: a.fate, lore } : null;
   });

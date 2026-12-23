@@ -12,6 +12,7 @@
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
     { "route": "/haven/gym", "redirect": "/train", "statusCode": 302 },
     { "route": "/train", "rewrite": "/train/index.html", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
+    { "route": "/train/sw.js", "headers": { "Cache-Control": "no-cache", "Service-Worker-Allowed": "/train" } },
     { "route": "/train/*", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
     { "route": "/relay", "rewrite": "/index.html" },
     { "route": "/relay/*", "headers": { "Cache-Control": "no-cache" } },

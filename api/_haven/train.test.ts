@@ -237,3 +237,23 @@ describe("the page's own programs (#1382)", () => {
     for (const f of ["programs.js", "gym.js", "cardio.js", "skippy.js", "more.js", "added.js"]) expect(src(f).replace(/^\s*\/\/.*$/gm, "")).not.toMatch(/['"`]bike|: *\[?'bike|spin bike/i);
   });
 });
+
+describe("without a signal (#1379)", () => {
+  const src = (f: string) => readFileSync(new URL(`../../apps/world/public/${f}`, import.meta.url), "utf8");
+  it("lists every file of the page as it is now (else run: node scripts/train-shell.mjs)", async () => {
+    const { shell } = (await import(new URL("../../scripts/train-shell.mjs", import.meta.url).href)) as { shell(): { v: string; files: Record<string, string> } };
+    const now = shell();
+    expect(JSON.parse(src("train/shell.json"))).toEqual(now);
+    expect(Object.keys(now.files)).toEqual(expect.arrayContaining(["/train", "/train/app.js", "/train/engine.js", "/train/coat.js"]));
+    const env = { FOUNDRY_DESK_KEY: DESK };
+    const ctx: GateContext = { state: stateOf({ v: 1, passkey: true, locked: "2026-10-22T04:00:00.000Z", sv: "s" }, env), keys: await siteKeys(env)!, env, now: NOW };
+    for (const path of [...Object.keys(now.files), "/train/sw.js", "/train/shell.json", "/train/app.webmanifest"]) expect(decide(new Request(ORIGIN + path), ctx), path).toMatchObject({ allow: true, why: "static" });
+  });
+  it("may keep the page at /train and nothing else", () => {
+    const { routes } = JSON.parse(src("staticwebapp.config.json")) as { routes: { route: string; headers?: Record<string, string> }[] };
+    const at = (r: string) => routes.findIndex((x) => x.route === r);
+    expect(routes[at("/train/sw.js")]?.headers).toMatchObject({ "Service-Worker-Allowed": "/train", "Cache-Control": "no-cache" });
+    expect(at("/train/sw.js")).toBeLessThan(at("/train/*"));
+    expect(src("train/app.js")).toContain("scope: '/train'");
+  });
+});

@@ -33,6 +33,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Desk hand-offs: submind id `turf`; `GET /api/skippy-log`, `GET /api/green-league`, `POST /api/skippy-answer`
   (docs/SKIPPY.md "The round trip"). Code: `api/_green`, `rooms/green`.
 
+- The page (#1370): one screen, five views on the bottom bar (Game, Lineup, Moves, League, Booth) over the stadium
+  (`bowl.ts`). The game's corner holds the score and the one or two things to do, and everything else is a view.
+
 ## What runs as a unit thread
 
 A full roster audit or a Green build. A single start/sit or waiver question stays here (answer on the Desk).

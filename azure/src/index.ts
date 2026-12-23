@@ -33,6 +33,7 @@ import * as haven from "../../api/_haven/route.js";
 import * as havenphotos from "../../api/_haven/photos.js";
 import * as havencloset from "../../api/_haven/closet.js";
 import * as havenpackages from "../../api/_haven/packages.js";
+import * as spireideas from "../../api/_spire/ideas.js";
 import * as workshop from "../../api/_workshop/workshop.js";
 import * as havensky from "../../api/_haven/sky.js";
 import * as homedevices from "../../api/_haven/devices/live.js";
@@ -198,6 +199,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The Spire's invoices (#279, docs/PAYPAL.md): PayPal drafts made from the Desk, sent only on Nikita's confirmed tap.
   // Azure only (the PayPal keys live only here). ?view=status is the public counts; the rest needs the passkey session.
   ["invoices", invoices],
+  // The Spire's business ideas (#1374, api/_spire/ideas.ts): Nikita's own list, a passkey session only.
+  ["spire-ideas", spireideas.ideasRoute, { settleMs: 300 }],
   // The Desk's Keys form (#330): sets an allowlisted key in the Key Vault, behind the passkey and a fresh step-up.
   // Write-only: GET shows names and dates, POST sets one. Azure only (the vault is only here).
   ["keys", keys],

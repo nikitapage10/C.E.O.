@@ -85,6 +85,7 @@ setToolbelt(() =>
     import("../../../rooms/exchange/tools.ts"),
     import("../../../rooms/boiler/tools.ts"),
     import("../../../rooms/haven/tools.ts"),
+    import("../../../rooms/spire/tools.ts"),
     import("../../../rooms/workshop/tools.ts"),
   ]).then((ms) => ms.flatMap((m) => m.TOOLS)),
 );

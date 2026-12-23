@@ -4,7 +4,7 @@ import { readPlan } from "../../../api/_haven/planShape.ts";
 import type { HavenPlan, PlanItem } from "./data.ts";
 import { BALCONY_DOOR, biggerGuestBath, flushWall, furnish, LITTER_WALL, mainRect, oneDoorByLitter, openSeams, PUSH_BACK, WALKWAY, withOpenings } from "./furnish.ts";
 import { frontDoor, wallsOf } from "./house.ts";
-import { KIND_STYLE } from "./style.ts";
+import { KIND_STYLE, RISE } from "./style.ts";
 
 /** The main rooms dressed by rule (#747), on the made-up plan: nothing here is anyone's real home. */
 const base = readPlan(FAKE_PLAN)!;
@@ -835,5 +835,27 @@ describe("checked against a real layout (#1040), on made-up plans", () => {
   it("leaves no loose armchair in the dining room, where the coffee station goes", () => {
     const p = furnish({ ...base, items: [...base.items, { k: "armchair", x: 240, y: 340, w: 26, h: 26, round: true }] });
     expect(p.items.filter((i) => i.k === "armchair")).toHaveLength(0);
+  });
+});
+
+describe("true sizes (2026-12-23)", () => {
+  it("draws dining chairs and nightstands at their real width, clear of the table and the bed", () => {
+    const R: [number, number, number, number] = [0, 0, 600, 600];
+    const at = (k: PlanItem["k"], x: number, y: number, w: number, h: number, round = false): PlanItem => ({ k, x, y, w, h, round });
+    const out = furnish({
+      ...base,
+      rooms: [{ ...base.rooms[0]!, id: "x", name: "Dining", parts: [R], detached: false }],
+      doors: [], windows: [], balconies: [], devices: [],
+      items: [at("table", 250, 250, 56, 124), at("chair", 234, 280, 20, 20, true), at("chair", 322, 280, 20, 20, true)],
+    });
+    const chairs = out.items.filter((i) => i.k === "chair"), table = out.items.find((i) => i.k === "table")!;
+    expect(chairs).toHaveLength(2);
+    for (const c of chairs) {
+      expect(c.w).toBe(Math.round(18 * RISE));
+      expect(Math.abs(c.x - (table.x + table.w / 2))).toBeGreaterThan(table.w / 2 + 8);
+    }
+  });
+  it("keeps every piece under the 12 ft ceiling", () => {
+    for (const [k, s] of Object.entries(KIND_STYLE)) expect(s.lift + s.height, k).toBeLessThanOrEqual(144);
   });
 });

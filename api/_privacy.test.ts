@@ -109,3 +109,17 @@ describe("the privacy check on Desk text (#127)", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 });
+
+describe("his own talk with Skippy", () => {
+  it("holds only a card number and a Social Security number", async () => {
+    const { chatHeld, keepHeld } = await import("./_privacy.ts");
+    expect(chatHeld("my card is 4242 4242 4242 4242")).toEqual(["card"]);
+    expect(chatHeld("my ssn is 078-05-1120")).toEqual(["account"]);
+    expect(chatHeld("social security number: 078051120")).toEqual(["account"]);
+    // A bank or other ID number passes, and is kept nowhere.
+    const bank = "the routing number is 021000021 and the account number is 12345678";
+    expect(chatHeld(bank)).toEqual([]);
+    expect(keepHeld(bank)).toEqual(["account"]);
+    expect(chatHeld("call 973-555-0142 or write sample@example.com")).toEqual([]);
+  });
+});

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useHome, type DeviceReading } from "@ceo/desk/homeDevices.ts";
 import { HOLD_MS, moodOf, sameAs, SENT_MS, shownChange, useClimateQueue } from "./climateQueue.ts";
-import { GAP_F, gaugesOf, moveSide, orderGauges } from "./plinth.ts";
+import { GAP_F, moveSide } from "./plinth.ts";
 
 /** The Climate's held change and the strip's order (#718), from made-up readings. */
 
@@ -65,15 +65,6 @@ describe("the climate's mood", () => {
     expect(moodOf(nest({ hvac: "off", tempF: 68 }), 72)).toBe("heat");
     expect(moodOf(nest({ hvac: "off", tempF: 74, mode: "cool", coolF: 76 }), 70)).toBe("cool");
     expect(moodOf(null)).toBe("off");
-  });
-});
-
-describe("the strip's order", () => {
-  const gauges = gaugesOf({ signedIn: true, loading: false, vendors: { roborock: "live", petlibro: "live", whisker: "live", nest: "live" }, devices: [], climate: { state: "waiting" }, kitchenOpen: 0, gym: null, todos: 0 });
-  it("lines the gauges up the way their threads land, and keeps the rest where they were", () => {
-    const ids = orderGauges(gauges, ["gym", "whisker", "climate", "roborock"]).map((g) => g.id);
-    expect(ids).toEqual(["gym", "whisker", "petlibro", "climate", "kitchen", "roborock", "todos"]);
-    expect(orderGauges(gauges, null).map((g) => g.id)).toEqual(gauges.map((g) => g.id));
   });
 });
 

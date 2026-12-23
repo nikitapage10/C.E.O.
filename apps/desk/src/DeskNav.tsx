@@ -35,7 +35,7 @@ export const ROOM_TABS: Record<RoomRoute, { line: string }> = {
   green: { line: "The fantasy league" },
   workshop: { line: "Your 3D printing bench" },
   studio: { line: "Short videos that explain the internet" },
-  annex: { line: "Pop-ups: short-run projects, election night first" },
+  annex: { line: "Pop-ups under glass: Job search, Election night and what's next" },
   haven: { line: "Home and health: the house, the pets, the kitchen" },
 };
 

@@ -66,6 +66,7 @@ import type { SetupStatus } from "./_desk/setup.js";
 import { memo } from "./_feedcache.js";
 import { githubToken } from "./_github.js";
 import { chatHeld, keepHeld, PRIVATE_LABEL, privateParts } from "./_privacy.js";
+import { readHeard } from "./_skippy/heard.js";
 import { MOMENTS, readExtras, readShow, readStress, type Moment, type Show } from "./_skippy/show.js";
 import { costOf, setupList, type Usage } from "./foundry.js";
 import { AGENT_CEILING_USD, BlobChatLedger, CHAT_MAX_TOKENS, KERNEL_LEDGER_PATH, LOOKUP_MAX_TOKENS, OPUS_PRICE, SEARCH_MAX, SEARCH_USD, SONNET_PRICE, canChat, chatMonth, skippyBudget, skippySpent, skippyWarn, type ChatLedger } from "./_skippy/budget.js";
@@ -665,6 +666,9 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
   const steps = [ready, ...(got.steps ?? [])];
   // A turn with a password or key in it is answered but written nowhere: not in a trace, a log or the conversation.
   const secret = keepHeld(said.message).length > 0;
+  /** His words set right (./_skippy/heard.ts), where he spoke them: the page shows them, and the kept turn holds them. */
+  const heard = surface !== "desk" ? readHeard(got.answer, said.message) : undefined;
+  const said2 = () => heard ?? said.message;
   const traced = (q: string, room1?: string) => trace({ q: secret ? "" : q, tier: got.tier ?? "fast", usd: got.usd, room: room1, steps });
   // Skippy asked to look at the screen (#1027): the browser captures the page (no prompt to Nikita), keeps it privately
   // and sends the same words again with the shot's id. Nothing of this pass is kept; what it cost counts.
@@ -755,7 +759,7 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
     return json({ ...reply, ...extra, ...readExtras(got.answer, reply.reply) });
   }
   // The answer's card (./_skippy/show.ts): shown beside the line, never kept in a log.
-  const shown = { ...extra, ...(!reply.needs && readExtras(got.answer, reply.reply)) };
+  const shown = { ...extra, ...(!reply.needs && readExtras(got.answer, reply.reply)), ...(heard && { heard }) };
   // Kept under its room for the room's Desk page (#273): the question (already through the privacy check), the answer,
   // the room, the time and the model. A failed write never costs Nikita the answer.
   // A call's deeper run answers a turn already kept (#926): nothing new is kept for it.
@@ -777,12 +781,12 @@ async function skippyTurn(asked0: NonNullable<ReturnType<typeof readChat>>, deps
     if (secret || keepHeld(answer).length) return { kept: false, id };
     const kept = deps.log
       ? await deps.log
-          .add({ id, at, question: said.message, answer, room: where, model: got.model ?? SKIPPY_MODEL, ...(needs && { needs }), ...(surface === "phone" && { via: "phone" as const }), ...(surface === "call" && { via: "voice" as const }), ...(surface === "room" && { via: "room" as const, ...(room?.by && { by: room.by }) }) }, deps.now)
+          .add({ id, at, question: said2(), answer, room: where, model: got.model ?? SKIPPY_MODEL, ...(needs && { needs }), ...(surface === "phone" && { via: "phone" as const }), ...(surface === "call" && { via: "voice" as const }), ...(surface === "room" && { via: "room" as const, ...(room?.by && { by: room.by }) }) }, deps.now)
           .then(() => true)
           .catch(() => false)
       : false;
-    if (deps.memory) await deps.memory.journal({ at, via: surface === "call" ? "talk" : surface, q: said.message, a: answer }, deps.now).catch(() => false);
-    if (deps.chats && surface !== "call") await deps.chats.add([{ at, via: surface, q: said.message, a: answer, ...(surface === "room" && where && { room: where }) }], deps.now).catch(() => 0);
+    if (deps.memory) await deps.memory.journal({ at, via: surface === "call" ? "talk" : surface, q: said2(), a: answer }, deps.now).catch(() => false);
+    if (deps.chats && surface !== "call") await deps.chats.add([{ at, via: surface, q: said2(), a: answer, ...(surface === "room" && where && { room: where }) }], deps.now).catch(() => 0);
     return { kept, id };
   }
 }
@@ -896,6 +900,8 @@ export interface PhoneTurn {
   /** The phrases of the reply to light up on screen, and the little animation it calls for (./_skippy/show.ts). */
   stress?: string[];
   moment?: Moment;
+  /** His words set right (./_skippy/heard.ts), when they differ from what was heard. */
+  heard?: string;
   /** On the Senate's floor: the words were a remark on the debate, for the members to answer. */
   floor?: boolean;
   /** Skippy asked to look at the screen (#1027): the browser captures the page and asks again with the shot. */
@@ -934,7 +940,7 @@ export async function roomAnswer(message: string, history: { who: "nikita" | "sk
 
 /** A turn's answer as the phone and a room's voice read it. */
 async function turnOf(res: Response): Promise<PhoneTurn> {
-  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; show?: unknown; stress?: unknown; moment?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
+  const body = (await res.json().catch(() => ({}))) as { reply?: unknown; needs?: unknown; capped?: unknown; error?: unknown; actions?: { kind?: unknown }[]; wrote?: unknown; did?: unknown; quiet?: unknown; tier?: unknown; heard?: unknown; show?: unknown; stress?: unknown; moment?: unknown; room?: unknown; deeper?: unknown; needScreen?: unknown };
   if (res.ok && body.deeper === "floor") return { reply: "", handedOff: false, floor: true };
   if (res.ok && body.needScreen === true) return { reply: "", handedOff: false, needScreen: true };
   if (res.status === 422) return { reply: "", handedOff: false, error: "private" };
@@ -955,6 +961,7 @@ async function turnOf(res: Response): Promise<PhoneTurn> {
     ...(readShow(body.show) && { show: readShow(body.show)! }),
     ...(readStress(body.stress, body.reply).length && { stress: readStress(body.stress, body.reply) }),
     ...(MOMENTS.includes(body.moment as Moment) && { moment: body.moment as Moment }),
+    ...(typeof body.heard === "string" && body.heard && { heard: body.heard }),
     ...(typeof body.needs !== "string" && CHIMES.has(body.room as LogRoom) && { room: body.room as LogRoom }),
   };
 }

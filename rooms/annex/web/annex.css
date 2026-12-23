@@ -1,33 +1,39 @@
 /*
- * The Annex (#618), the Glasshouse since #829, filling the screen since #932: the 3D nursery is the whole screen under
- * the bar with the head laid over it, and under it one console behind glass, a tab for each running pop-up's own
- * section and one for the beds and the Shelf. The Desk's sans and mono, the Senate's soft gold for the glass's leading,
- * a dusk violet in the panes, and the highlighter yellow kept for what Nikita follows.
+ * The Annex (#618), stood inside the Glasshouse since #1375: the 3D house is the whole screen under the Desk's bar, with
+ * its name top left, a rail of brass labels along the bottom, and an arched card of its own glass beside whatever was
+ * brought round. The Desk's sans and mono, bronze and warm brass for the ironwork, and the highlighter yellow kept for
+ * what Nikita follows. The words sit on their own dark glass, so they read over any hour's sky.
  */
 .an {
   --an-accent: #e3c27a;
-  --an-gold: #e3c98d;
+  --an-gold: #f0d9a4;
   --an-brass: #c9a85c;
   --an-stake: #f2dd5c;
-  --an-lead: rgba(201, 168, 92, 0.32);
-  --an-glass: linear-gradient(180deg, rgba(30, 28, 48, 0.55), rgba(10, 11, 20, 0.72));
-  --an-dusk: #08091a;
+  --an-ink: #fbf3e2;
+  --an-dim: #cfc4ae;
+  --an-glass: linear-gradient(180deg, rgba(34, 26, 22, 0.9), rgba(16, 13, 16, 0.94));
   margin: 0;
   padding: 0;
+  color: var(--an-ink);
 }
 
-/* ---- the Glasshouse: the whole screen under the bar ---- */
+/* ---- the house: the whole screen under the bar ---- */
 .an-gh {
   position: relative;
-  height: max(640px, calc(100svh - 64px));
+  height: max(560px, calc(100svh - 64px));
   overflow: clip;
-  background: #05060c;
+  background: #0b0a10;
   isolation: isolate;
 }
 .an-gh-host,
-.an-gh-flat {
+.an-gh-still {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.an-gh-still {
+  object-fit: cover;
 }
 .an-gh-gl {
   display: block;
@@ -35,714 +41,643 @@
   height: 100%;
   touch-action: pan-y;
   opacity: 0;
-  transition: opacity 0.6s ease;
+  transition: opacity 0.8s ease;
 }
 .an-gh[data-gl="on"] .an-gh-gl {
   opacity: 1;
 }
-.an-gh[data-gl="on"] .an-gh-flat {
-  opacity: 0;
-  transition: opacity 0.6s ease;
-}
-/* A veil under the head, so its words read over the dome. */
-.an-gh::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    linear-gradient(100deg, rgba(5, 6, 14, 0.8) 0, rgba(5, 6, 14, 0.3) 30%, rgba(5, 6, 14, 0) 48%),
-    linear-gradient(0deg, rgba(5, 6, 14, 0.8) 0, rgba(5, 6, 14, 0) 90px);
-}
-/* The flat stand-in: Ilyr's dusk, the dome's outline and its floor, drawn in CSS. */
-.an-gh-flat i {
-  position: absolute;
-  display: block;
-}
-.an-gh-sky {
-  inset: 0;
-  background:
-    radial-gradient(ellipse 60% 30% at 70% 58%, rgba(219, 128, 92, 0.32), transparent 70%),
-    linear-gradient(180deg, #05071a 0%, #13102a 45%, #3a2238 62%, #0c130f 64%, #070a08 100%);
-}
-.an-gh-dome {
-  left: 26%;
-  right: 10%;
-  top: 22%;
-  height: 52%;
-  border: 2px solid rgba(201, 168, 92, 0.55);
-  border-bottom: 0;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(201, 168, 92, 0.12) 46px 47px), rgba(184, 208, 255, 0.04);
-}
-.an-gh-floor {
-  left: 20%;
-  right: 4%;
-  top: 64%;
-  height: 30%;
-  border: 1px solid rgba(201, 168, 92, 0.5);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 50%, rgba(201, 168, 92, 0.1), transparent 70%);
+
+/* Under a pane only the house itself shows. */
+.an-gh[data-held] > :not(.an-gh-host, .an-gh-still) {
+  visibility: hidden;
 }
 
-/* ---- the head, over the dome ---- */
+/* ---- its name, top left ---- */
 .an-head {
   position: absolute;
-  z-index: 3;
-  left: clamp(16px, 3.4vw, 52px);
-  right: clamp(16px, 3.4vw, 52px);
-  top: clamp(20px, 4vh, 44px);
+  top: 26px;
+  left: clamp(18px, 3vw, 44px);
+  z-index: 2;
   pointer-events: none;
+  text-shadow:
+    0 1px 2px rgba(8, 6, 10, 0.9),
+    0 0 26px rgba(8, 6, 10, 0.85);
+}
+/* A shade of its own behind the words, so they read over a bright sky too. */
+.an-head::before {
+  content: "";
+  position: absolute;
+  inset: -90px -120px -50px -90px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(12, 9, 16, 0.62), rgba(12, 9, 16, 0.34) 50%, transparent);
 }
 .an-head > * {
-  pointer-events: auto;
-}
-.an-head > :not(.an-stats) {
-  max-width: min(540px, 40%);
-}
-.an-eyb {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   margin: 0;
-  color: var(--an-gold);
-  font: 500 11px var(--mono);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
 }
-.an-eyb i {
-  width: 28px;
-  height: 1px;
-  background: var(--an-brass);
-  opacity: 0.6;
-}
-.an-h1 {
-  margin: 10px 0 0;
-  font: 600 clamp(34px, 3.4vw, 52px) / 1.02 var(--sans);
-  letter-spacing: -0.02em;
-  color: #f3ead6;
-  text-wrap: balance;
-}
-.an-h1 em {
-  font-style: normal;
-  font-weight: 400;
-  color: var(--an-gold);
-  text-shadow: 0 0 34px rgba(227, 194, 122, 0.35);
+.an .an-h1 {
+  margin: 0 0 8px;
+  color: #fff8e8;
+  font-size: clamp(30px, 3.2vw, 46px);
+  line-height: 1;
 }
 .an-sub {
-  margin: 12px 0 0;
-  max-width: 48ch;
-  color: rgba(243, 234, 214, 0.74);
-  font-size: 14px;
-  line-height: 1.5;
-  text-shadow: 0 1px 10px #000;
-}
-.an-head > .an-stats {
-  position: absolute;
-  right: 0;
-  top: 4px;
-  display: flex;
-  margin: 0;
-}
-.an-stats > div {
-  display: grid;
-  gap: 4px;
-  padding: 0 18px;
-  border-left: 1px solid var(--an-lead);
-  text-align: right;
-}
-.an-stats > div:first-child {
-  border-left: 0;
-}
-.an-stats dt {
-  color: rgba(243, 234, 214, 0.5);
-  font: 500 9.5px var(--mono);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.an-stats dd {
-  margin: 0;
-  color: #f3ead6;
-  font: 500 32px/1 var(--sans);
-  font-variant-numeric: tabular-nums;
-}
-.an-stats > div:first-child dd {
-  color: var(--an-gold);
-  text-shadow: 0 0 18px rgba(227, 194, 122, 0.4);
+  color: var(--an-ink);
+  font: 400 15px/1.4 var(--sans);
 }
 
-/* ---- the tags, riding the beds, the vault and the plot ---- */
-.an-gh-tags {
+/* ---- the names riding what grows ---- */
+.an-names {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 1;
   margin: 0;
   padding: 0;
   list-style: none;
   pointer-events: none;
 }
-.an-tag {
+.an-name {
   position: absolute;
-  left: var(--fx, 50%);
-  top: var(--fy, 50%);
+  top: 0;
+  left: 0;
   display: grid;
-  gap: 1px;
-  max-width: 320px;
-  padding: 6px 11px 7px;
-  border: 1px solid rgba(201, 168, 92, 0.5);
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(34, 30, 52, 0.82), rgba(10, 10, 18, 0.86));
-  box-shadow: inset 0 1px 0 rgba(236, 214, 160, 0.18), 0 8px 22px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(6px);
-  color: #f3ead6;
-  font: 600 12.5px/1.25 var(--sans);
-  text-align: left;
-  white-space: nowrap;
-  transform: translate(-50%, calc(-100% - 8px));
-  pointer-events: auto;
-  transition: opacity 0.3s ease;
-}
-.an-gh[data-gl="on"] .an-tag {
-  left: var(--gx, -999px);
-  top: var(--gy, -999px);
-}
-.an-tag small {
-  color: rgba(243, 234, 214, 0.68);
-  font: 500 11px var(--mono);
-  letter-spacing: 0.02em;
-}
-button.an-tag {
+  gap: 3px;
+  justify-items: center;
+  max-width: 210px;
+  padding: 7px 13px 8px;
+  border: 1px solid rgba(240, 217, 164, 0.36);
+  border-radius: 3px 14px 3px 14px;
+  background: rgba(22, 17, 18, 0.78);
+  color: var(--an-ink);
+  font: 400 12px/1.2 var(--sans);
+  text-align: center;
   cursor: pointer;
+  pointer-events: auto;
+  transition:
+    opacity 0.3s ease,
+    border-color 0.2s ease;
 }
-button.an-tag:hover,
-button.an-tag:focus-visible {
-  border-color: var(--an-accent);
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(227, 194, 122, 0.35), 0 8px 22px rgba(0, 0, 0, 0.45);
+/* Its stem, down to what it names. */
+.an-name::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 12px;
+  background: linear-gradient(rgba(240, 217, 164, 0.7), transparent);
 }
-.an-tag.is-staked {
-  border-color: var(--an-stake);
+.an-name b {
+  font-weight: 600;
+  font-size: 13.5px;
 }
-.an-tag.is-staked small {
-  color: var(--an-stake);
+.an-name small {
+  color: var(--an-dim);
+  font-size: 12px;
 }
-.an-tag.is-free,
-.an-tag.is-place {
-  border-color: rgba(201, 168, 92, 0.22);
-  background: rgba(8, 8, 14, 0.55);
-  box-shadow: none;
-  color: rgba(243, 234, 214, 0.62);
-  font-weight: 500;
-  font-size: 11.5px;
-  pointer-events: none;
+.an-name:hover {
+  border-color: var(--an-gold);
 }
-.an-tag.is-place small {
-  display: block;
-}
-.an-tag.is-below {
-  transform: translate(-50%, 8px);
-}
-.an-tag.is-away {
+.an-name.is-away {
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
+}
+.an-gh:not([data-near="home"]) .an-name {
+  pointer-events: none;
 }
 
-/* ---- under the glass: one console ---- */
-.an-deck {
-  position: relative;
-  isolation: isolate;
-  padding: 0 clamp(16px, 3.4vw, 52px) 96px;
-  background: linear-gradient(180deg, #05060c 0, var(--an-dusk) 160px, #07080f 100%);
-  border-top: 1px solid rgba(201, 168, 92, 0.35);
-}
-.an-deck::before {
-  content: "";
+/* ---- what the pointer is over ---- */
+.an-tip {
   position: absolute;
+  top: 0;
   left: 0;
-  right: 0;
-  top: -1px;
-  z-index: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(236, 214, 160, 0.9) 50%, transparent);
-  box-shadow: 0 0 18px rgba(219, 128, 92, 0.4);
-}
-.an-deck-sig {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
+  z-index: 4;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  max-width: 270px;
+  padding: 10px 14px 11px;
+  border: 1px solid rgba(240, 217, 164, 0.42);
+  border-radius: 3px 14px 3px 14px;
+  background: rgba(20, 15, 16, 0.95);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  color: var(--an-ink);
+  font: 400 12.5px/1.35 var(--sans);
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent);
-  mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent);
 }
-.an-deck > :not(.an-deck-sig) {
-  position: relative;
-  z-index: 1;
-}
-.an-deck-tabs {
-  display: flex;
-  margin: 0 0 22px -22px;
-  border-bottom: 1px solid rgba(201, 168, 92, 0.22);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.an-deck-tabs::-webkit-scrollbar {
-  display: none;
-}
-.an-deck-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
-  flex: none;
-  padding: 20px 22px 15px;
-  border: 0;
-  background: none;
-  color: rgba(243, 234, 214, 0.5);
-  font: 600 11px var(--mono);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.2s;
-}
-.an-deck-tab b {
-  font: 500 18px var(--sans);
-  letter-spacing: 0;
-  text-transform: none;
-  color: rgba(243, 234, 214, 0.72);
-}
-.an-deck-tab + .an-deck-tab::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 30%;
-  bottom: 30%;
-  width: 1px;
-  background: rgba(201, 168, 92, 0.22);
-}
-.an-deck-tab::after {
-  content: "";
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: -1px;
-  height: 2px;
-  transition: background 0.25s;
-}
-.an-deck-tab:hover,
-.an-deck-tab[aria-selected="true"] {
-  color: var(--an-gold);
-}
-.an-deck-tab[aria-selected="true"] b {
-  color: #fff3d6;
-  text-shadow: 0 0 18px rgba(227, 194, 122, 0.45);
-}
-.an-deck-tab[aria-selected="true"]::after {
-  background: linear-gradient(90deg, transparent, var(--an-gold), transparent);
-  box-shadow: 0 0 12px rgba(227, 194, 122, 0.6);
-}
-.an-deck-tab:focus-visible {
-  outline: 1px solid var(--an-gold);
-  outline-offset: -4px;
-}
-/* The open panel: a pane of the dome's glass, leaded in gold, a glint along its top. */
-.an-deck-p {
-  position: relative;
-  padding: clamp(18px, 2.2vw, 30px);
-  border: 1px solid var(--an-lead);
-  border-radius: 4px;
-  background: var(--an-glass);
-  box-shadow: inset 0 1px 0 rgba(236, 214, 160, 0.16), inset 0 0 60px rgba(120, 110, 200, 0.06), 0 30px 60px -30px rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(3px);
-}
-.an-deck-p[hidden] {
-  display: none;
-}
-.an-deck-p::before {
-  content: "";
-  position: absolute;
-  left: 10%;
-  right: 40%;
-  top: -1px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.85), transparent);
-}
-.an-h2 {
-  margin: 0 0 10px;
-  color: var(--an-gold);
-  font: 600 11px var(--mono);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-.an-beds {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 32px;
-}
-.an-list {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 18px;
-  padding: 0;
-  list-style: none;
-}
-/* A row: a planter's label, leaded glass with its state in a small stake. */
-.an-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 6px 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--an-lead);
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(40, 36, 60, 0.45), rgba(12, 12, 20, 0.6));
-  box-shadow: inset 0 1px 0 rgba(236, 214, 160, 0.12);
-}
-.an-status {
-  padding: 3px 8px;
-  border-radius: 2px;
-  font: 600 10.5px var(--mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(243, 234, 214, 0.5);
-  border: 1px solid rgba(243, 234, 214, 0.2);
-}
-.an-row[data-status="live"] .an-status {
-  border-color: var(--an-accent);
-  color: var(--an-accent);
-  box-shadow: 0 0 10px rgba(227, 194, 122, 0.25);
-}
-.an-row-text {
-  display: grid;
-  min-width: 0;
-}
-.an-row-text b {
+.an-tip b {
   font-weight: 600;
-  color: #f3ead6;
+  font-size: 14px;
 }
-.an-row-text span,
-.an-until {
-  color: rgba(243, 234, 214, 0.6);
-  font-size: 12.5px;
+.an-tip span {
+  color: var(--an-dim);
 }
-.an-until {
-  font-family: var(--mono);
-  font-size: 11.5px;
-}
-/* A shelved pop-up's pause (#1079): nothing scheduled runs and its connections are off. */
-.an-row-text .an-paused {
-  margin-top: 2px;
-  color: var(--an-accent);
-  font: 500 11px var(--mono);
-  letter-spacing: 0.04em;
-}
-.an-btn {
-  min-height: 34px;
-  padding: 0 14px;
-  border: 1px solid rgba(201, 168, 92, 0.45);
-  border-radius: 2px;
-  background: rgba(20, 18, 30, 0.7);
+.an-tip em {
   color: var(--an-gold);
   font: 500 12px var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+}
+
+/* ---- the rail: a brass bar along the bottom with a label for each thing in the house ---- */
+.an-rail {
+  position: absolute;
+  bottom: 18px;
+  left: clamp(14px, 3vw, 44px);
+  z-index: 3;
+  max-width: calc(100% - 380px);
+}
+.an-rail ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid rgba(201, 168, 92, 0.5);
+  border-radius: 16px;
+  background: var(--an-glass);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 190, 0.22),
+    0 16px 44px rgba(0, 0, 0, 0.5);
+}
+.an-rail li {
+  min-width: 0;
+}
+.an-rail li + li {
+  border-left: 1px solid rgba(201, 168, 92, 0.22);
+}
+.an-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 20px 8px 15px;
+  border: 0;
+  background: none;
+  color: var(--an-ink);
+  font: 400 12.5px/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.an-tab svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--an-accent);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.an-tab span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.an-tab b {
+  font-weight: 600;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+.an-tab small {
+  overflow: hidden;
+  color: var(--an-dim);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The lamp under the one that is brought round. */
+.an-tab::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: 0;
+  left: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--an-accent);
+  box-shadow: 0 0 14px 1px var(--an-accent);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.an-tab:hover {
+  background: rgba(240, 217, 164, 0.07);
+}
+.an-tab[aria-pressed="true"]::after {
+  opacity: 1;
+}
+
+/* ---- the card: an arched window ---- */
+.an-card {
+  position: absolute;
+  top: 22px;
+  right: clamp(16px, 3vw, 44px);
+  bottom: 96px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: 352px;
+  height: fit-content;
+  max-height: calc(100% - 118px);
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 92, 0.6);
+  border-radius: 176px 176px 14px 14px;
+  background:
+    radial-gradient(90% 190px at 50% 0, rgba(255, 196, 104, 0.2), transparent),
+    var(--an-glass);
+  box-shadow:
+    inset 0 0 0 5px rgba(12, 9, 11, 0.6),
+    inset 0 0 0 6px rgba(201, 168, 92, 0.28),
+    0 30px 80px rgba(0, 0, 0, 0.55);
+  animation: an-card-in 0.5s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes an-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+}
+.an-card-x {
+  position: absolute;
+  top: 128px;
+  right: 18px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(240, 217, 164, 0.32);
+  border-radius: 50%;
+  background: rgba(16, 13, 16, 0.6);
+  color: var(--an-ink);
+  font: 300 21px/1 var(--sans);
+  cursor: pointer;
+}
+.an-card-x:hover {
+  border-color: var(--an-gold);
+}
+.an-arch {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 42px 60px 14px;
+  text-align: center;
+}
+.an-arch h2 {
+  margin: 0;
+  color: var(--an-gold);
+  font: 600 16px/1.2 var(--sans);
+}
+.an-arch p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.an-arch b {
+  color: #fff8e8;
+  font: 300 58px/0.95 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.an-arch span {
+  color: var(--an-dim);
+  font: 400 13.5px var(--sans);
+}
+.an-card-in {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 24px 18px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(227, 194, 122, 0.4) transparent;
+}
+.an-card-foot {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 14px 22px 20px;
+  border-top: 1px solid rgba(201, 168, 92, 0.25);
+}
+.an-card-foot .an-btn--go {
+  flex: 1;
+}
+.an-say {
+  margin: 0;
+  color: var(--an-dim);
+  font: 400 13.5px/1.5 var(--sans);
+}
+.an-say.is-due {
+  color: var(--an-gold);
+}
+
+.an-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(240, 217, 164, 0.4);
+  border-radius: 10px;
+  background: rgba(240, 217, 164, 0.06);
+  color: var(--an-ink);
+  font: 500 13.5px/1 var(--sans);
+  text-decoration: none;
   cursor: pointer;
 }
 .an-btn:hover {
   border-color: var(--an-gold);
-  color: #fff3d6;
-}
-.an-btn:focus-visible {
-  outline: 1px solid var(--an-gold);
-  outline-offset: 2px;
+  background: rgba(240, 217, 164, 0.14);
 }
 .an-btn--go {
-  border-color: var(--an-gold);
-  background: linear-gradient(180deg, rgba(201, 168, 92, 0.22), rgba(201, 168, 92, 0.06));
+  border-color: transparent;
+  background: linear-gradient(180deg, #f2d695, #c99f4c);
+  color: #22170a;
+  font-weight: 600;
 }
-.an-row.is-lit {
-  border-color: var(--an-accent);
-  box-shadow: 0 0 0 1px var(--an-accent) inset, 0 0 24px rgba(227, 194, 122, 0.2);
+.an-btn--go:hover {
+  background: linear-gradient(180deg, #fae3ae, #d9b05c);
 }
-.an-h2--out {
-  margin-top: 18px;
+.an-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
-.an-shelf {
-  padding-left: 28px;
-  border-left: 1px solid rgba(201, 168, 92, 0.18);
-}
-.an-note {
-  margin: 4px 0 8px;
-  color: rgba(243, 234, 214, 0.5);
-  font-size: 12.5px;
+.an :is(button, a, textarea):focus-visible {
+  outline: 2px solid var(--an-gold);
+  outline-offset: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .an-gh-gl,
-  .an-tag {
-    transition: none;
-  }
+/* What it has grown, by kind: one bar and its words. */
+.an-split > div {
+  display: flex;
+  gap: 3px;
+  height: 8px;
 }
-@media (max-width: 1100px) {
-  .an-head > :not(.an-stats) {
-    max-width: min(460px, 52%);
-  }
-  .an-stats > div {
-    padding: 0 10px;
-  }
-  .an-stats dd {
-    font-size: 26px;
-  }
+.an-split > div i {
+  min-width: 4px;
+  border-radius: 4px;
 }
-@media (max-width: 760px) {
-  .an-gh {
-    height: max(660px, calc(100svh - 88px));
-  }
-  .an-gh::after {
-    background:
-      linear-gradient(180deg, rgba(5, 6, 14, 0.95) 0, rgba(5, 6, 14, 0.6) 200px, rgba(5, 6, 14, 0) 280px),
-      linear-gradient(0deg, rgba(5, 6, 14, 0.85) 0, rgba(5, 6, 14, 0) 100px);
-  }
-  .an-head {
-    left: 16px;
-    right: 16px;
-    top: 16px;
-  }
-  .an-head > :not(.an-stats) {
-    max-width: none;
-  }
-  .an-eyb {
-    font-size: 10px;
-    letter-spacing: 0.16em;
-  }
-  .an-h1 {
-    font-size: clamp(28px, 8vw, 34px);
-  }
-  .an-sub {
-    display: none;
-  }
-  .an-head > .an-stats {
-    position: static;
-    margin-top: 12px;
-    justify-content: flex-start;
-    gap: 28px;
-  }
-  .an-stats > div {
-    padding: 0;
-    border-left: 0;
-    text-align: left;
-  }
-  .an-stats dt {
-    font-size: 8.5px;
-    letter-spacing: 0.12em;
-  }
-  .an-stats dd {
-    font-size: 22px;
-  }
-  .an-tag {
-    width: max-content;
-    max-width: 170px;
-    font-size: 12px;
-    white-space: normal;
-  }
-  .an-tag.is-free,
-  .an-tag.is-empty {
-    display: none;
-  }
-  .an-deck {
-    padding: 0 16px 88px;
-  }
-  .an-deck-tabs {
-    margin-left: -14px;
-  }
-  .an-deck-tab {
-    padding: 16px 14px 12px;
-    gap: 8px;
-    font-size: 10px;
-    letter-spacing: 0.14em;
-  }
-  .an-deck-tab b {
-    font-size: 15px;
-  }
-  .an-deck-p {
-    padding: 16px 12px;
-  }
-  .an-beds {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-  }
-  .an-shelf {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .an-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .an-until {
-    display: none;
-  }
+.an-split ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: var(--an-dim);
+  font: 400 13px var(--sans);
+  list-style: none;
+}
+.an-split li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.an-split li i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.an-split li b {
+  color: var(--an-ink);
+  font-weight: 600;
 }
 
-/* ---------- the beds and the vault as the Glasshouse has them (#932, second look) ----------
-   The bench: the house's four beds in a row, each under a glass cloche with gold leading, the pop-up growing in it
-   lit from below and its plaque under the glass; a free bed is an empty cloche. The Shelf: the seed vault's drawers,
-   one per seed, the rest dark. Same real state as the rows were (Growing, Seed, Runs to, Shelve, Re-spin). */
-@media (min-width: 761px) {
-  .an-beds {
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  }
-}
-.an-cloches {
+/* The brightest lanterns. */
+.an-best {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.an-bed {
-  position: relative;
+.an-best li + li {
+  border-top: 1px solid rgba(201, 168, 92, 0.2);
+}
+.an-best button {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 0 8px 12px;
-  text-align: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--an-ink);
+  text-align: left;
+  cursor: pointer;
 }
-.an-cloche {
-  position: relative;
-  width: min(118px, 90%);
-  aspect-ratio: 1 / 0.92;
-  margin-bottom: 8px;
-  border: 1px solid rgba(201, 168, 92, 0.55);
-  border-bottom: 0;
-  border-radius: 50% 50% 4px 4px / 62% 62% 4px 4px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 22%, rgba(201, 168, 92, 0.22) 22% calc(22% + 1px), transparent calc(22% + 1px) 33%),
-    radial-gradient(60% 45% at 35% 25%, rgba(255, 255, 255, 0.14), transparent 70%),
-    linear-gradient(180deg, rgba(120, 130, 190, 0.1), rgba(20, 18, 34, 0.35));
-  box-shadow: inset 0 0 18px rgba(170, 180, 255, 0.08);
+.an-best button:hover {
+  background: rgba(240, 217, 164, 0.07);
 }
-/* The planter under the glass and what grows in it. */
-.an-cloche::after {
-  content: "";
-  position: absolute;
-  left: -8%;
-  right: -8%;
-  bottom: -9px;
-  height: 10px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #3a2b1c, #160f0a);
-  box-shadow: 0 0 0 1px rgba(201, 168, 92, 0.45);
+.an-best em {
+  flex: none;
+  width: 34px;
+  font: 500 22px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
-.an-cloche i {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 50%;
-  height: 58%;
-  transform: translateX(-50%);
-  transform-origin: 50% 100%;
-  /* The bed's crystals, as they grow in the Glasshouse. */
-  background: linear-gradient(100deg, rgba(150, 214, 160, 0.9), rgba(236, 214, 160, 0.95) 55%, rgba(120, 180, 140, 0.8));
-  clip-path: polygon(50% 0, 60% 42%, 78% 18%, 84% 100%, 16% 100%, 22% 30%, 40% 46%);
-  filter: drop-shadow(0 0 6px rgba(227, 194, 122, 0.55));
-  animation: an-grow 5s ease-in-out infinite;
+.an-best span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
 }
-.an-bed.is-free .an-cloche i {
-  display: none;
+.an-best :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.an-bed[data-status="live"] .an-cloche {
-  box-shadow: inset 0 -26px 30px -18px rgba(227, 194, 122, 0.55), 0 0 26px -8px rgba(227, 194, 122, 0.45);
+.an-best b {
+  font: 600 14px/1.25 var(--sans);
 }
-.an-bed.is-free .an-cloche {
-  border-style: dashed;
-  border-color: rgba(201, 168, 92, 0.3);
-  opacity: 0.7;
+.an-best small {
+  color: var(--an-dim);
+  font: 400 12.5px var(--sans);
 }
-.an-bed-n {
-  font: 600 10px var(--mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(243, 234, 214, 0.45);
+
+/* The nursery: planting an idea, and the ones planted. */
+.an-plant {
+  display: grid;
+  gap: 9px;
 }
-.an-bed-n .an-status {
-  padding: 1px 6px;
-  font-size: 9.5px;
+.an-plant label {
+  font: 600 14px var(--sans);
 }
-.an-bed[data-status="live"] .an-status {
-  border-color: var(--an-accent);
-  color: var(--an-accent);
+.an-plant textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(240, 217, 164, 0.34);
+  border-radius: 10px;
+  background: rgba(8, 6, 9, 0.6);
+  color: var(--an-ink);
+  font: 400 16px/1.4 var(--sans);
+  resize: none;
 }
-.an-bed > b {
-  font-weight: 600;
-  color: #f3ead6;
+.an-plant textarea::placeholder {
+  color: #a59a86;
 }
-.an-bed-free {
-  font-weight: 500;
-  color: rgba(243, 234, 214, 0.45) !important;
+.an-seedlings,
+.an-kept {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.an-bed-line {
-  font-size: 12px;
-  line-height: 1.4;
-  color: rgba(243, 234, 214, 0.6);
+:is(.an-seedlings, .an-kept) li {
+  display: grid;
+  gap: 9px;
+  padding: 13px 0;
+  border-top: 1px solid rgba(201, 168, 92, 0.22);
 }
-.an-bed .an-btn {
-  margin-top: 6px;
+.an-kept li {
+  justify-items: start;
 }
-.an-bed.is-lit .an-cloche {
-  border-color: var(--an-accent);
-  box-shadow: 0 0 30px rgba(227, 194, 122, 0.45);
+.an-kept b {
+  font: 600 15px var(--sans);
 }
-@keyframes an-grow {
-  50% {
-    transform: translateX(-50%) scaleY(1.06);
-    filter: drop-shadow(0 0 10px rgba(227, 194, 122, 0.8));
+.an-kept p {
+  margin: 0;
+  color: var(--an-dim);
+  font: 400 13.5px/1.5 var(--sans);
+}
+.an-idea {
+  margin: 0;
+  font: 400 14.5px/1.45 var(--sans);
+  overflow-wrap: anywhere;
+}
+.an-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.an-ask {
+  flex: 1 0 100%;
+  color: var(--an-gold);
+  font: 400 13px var(--sans);
+}
+
+@media (max-width: 1180px) {
+  .an-tab {
+    padding: 8px 14px 8px 11px;
   }
-}
-/* The seed vault: drawers in brass, a seed's label on its front, the empty ones dark. */
-.an-drawers {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.an-drawers .an-row {
-  grid-column: 1 / -1;
-}
-.an-drawer-empty {
-  position: relative;
-  height: 44px;
-  border: 1px solid rgba(201, 168, 92, 0.18);
-  border-radius: 2px;
-  background: linear-gradient(180deg, rgba(24, 20, 32, 0.8), rgba(8, 8, 12, 0.9));
-  box-shadow: inset 0 1px 0 rgba(236, 214, 160, 0.06);
-}
-.an-drawer-empty i {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 26px;
-  height: 6px;
-  margin: -3px 0 0 -13px;
-  border: 1px solid rgba(201, 168, 92, 0.4);
-  border-top: 0;
-  border-radius: 0 0 6px 6px;
-}
-@media (max-width: 760px) {
-  .an-cloches {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .an-tab svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .an-cloche i {
+  .an-gh-gl,
+  .an-name,
+  .an-tab::after {
+    transition: none;
+  }
+  .an-card {
     animation: none;
   }
 }
 
+/* On a phone: the house fills the one screen between the Desk's bars (@ceo/engine phone.css, #1045); the rail is a row
+   of labels and a card is a sheet standing on it. */
+@media (max-width: 760px) {
+  [data-room="annex"] .an-gh {
+    height: max(480px, calc(100svh - var(--ph-top) - var(--ph-bot)));
+  }
+  .an-head {
+    top: 16px;
+    left: 16px;
+  }
+  .an .an-h1 {
+    margin: 0 0 4px;
+    font-size: 27px;
+  }
+  .an-sub {
+    font-size: 14px;
+  }
+  .an-name {
+    min-height: 44px;
+    align-content: center;
+  }
+  /* The room's mic stands at the right of the same strip. */
+  .an-rail {
+    right: 78px;
+    bottom: 10px;
+    left: 8px;
+    max-width: none;
+  }
+  .an-rail li {
+    flex: 1 1 0;
+  }
+  .an-tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 58px;
+    padding: 6px 3px;
+    text-align: center;
+  }
+  .an-tab svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+  .an-tab b {
+    font-size: 12px;
+    white-space: normal;
+    line-height: 1.1;
+  }
+  .an-tab small {
+    display: none;
+  }
+  .an-card {
+    top: auto;
+    right: 8px;
+    bottom: 82px;
+    left: 8px;
+    width: auto;
+    max-height: 56%;
+    border-radius: 26px 26px 14px 14px;
+    animation-name: an-card-up;
+  }
+  @keyframes an-card-up {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+  }
+  .an-card-x {
+    top: 12px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+  }
+  .an-arch {
+    grid-template-columns: auto auto;
+    align-items: baseline;
+    justify-content: start;
+    gap: 2px 12px;
+    padding: 18px 64px 10px 22px;
+    text-align: left;
+  }
+  .an-arch p {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+  .an-arch b {
+    font-size: 26px;
+  }
+  .an-card-in {
+    padding: 4px 20px 14px;
+  }
+  .an-card-foot {
+    padding: 10px 14px 14px;
+  }
+  .an-btn {
+    min-height: 44px;
+  }
+}
+
 /* ---- a pop-up's pane: its dashboard on a sheet of the Glasshouse's own glass, laid over the house (2026-11-10) ----
- * Frosted, not opaque: the dome and its nanites keep moving behind it, softened. The glazing bars of the house run
+ * Dark enough to read on its own, with no blur to pay for (#1375): the house holds still behind it. The glazing bars of the house run
  * through the sheet as faint gold mullions and a transom, with a sheen across the top like light on a pane. */
 .an-pane {
   position: fixed;
@@ -769,8 +704,7 @@ button.an-tag:focus-visible {
   inset: 0;
   border: 0;
   padding: 0;
-  background: radial-gradient(120% 90% at 50% 40%, rgba(8, 9, 26, 0.3), rgba(3, 4, 10, 0.7));
-  backdrop-filter: blur(6px);
+  background: radial-gradient(120% 90% at 50% 40%, rgba(12, 8, 10, 0.42), rgba(6, 4, 7, 0.78));
   cursor: zoom-out;
   animation: an-pane-fade 0.35s ease both;
 }
@@ -784,10 +718,8 @@ button.an-tag:focus-visible {
   border: 1px solid rgba(255, 246, 222, 0.2);
   border-radius: 22px;
   background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.025) 38%, rgba(255, 255, 255, 0.05)),
-    linear-gradient(180deg, rgba(26, 24, 46, 0.5), rgba(8, 9, 20, 0.64));
-  backdrop-filter: blur(28px) saturate(165%);
-  -webkit-backdrop-filter: blur(28px) saturate(165%);
+    linear-gradient(160deg, rgba(255, 240, 214, 0.09), rgba(255, 240, 214, 0.015) 38%, rgba(255, 240, 214, 0.04)),
+    linear-gradient(180deg, rgba(38, 29, 25, 0.95), rgba(17, 13, 16, 0.97));
   box-shadow:
     inset 0 1px 0 rgba(255, 248, 230, 0.35),
     inset 0 0 0 1px rgba(201, 168, 92, 0.12),
@@ -876,7 +808,6 @@ button.an-tag:focus-visible {
   from {
     opacity: 0;
     transform: translateY(14px) scale(0.985);
-    backdrop-filter: blur(0) saturate(100%);
   }
 }
 @keyframes an-pane-fade {
@@ -910,22 +841,4 @@ button.an-tag:focus-visible {
       linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(227, 194, 122, 0.08) 50%, transparent calc(50% + 0.5px)),
       linear-gradient(180deg, transparent 63px, rgba(227, 194, 122, 0.22) 64px, transparent 65px);
   }
-}
-
-/* On a phone (#1045): the room's scene fills the one screen between the Desk's bars (@ceo/engine phone.css), so its
-   readings sit above the bottom bar, and a row of tabs wraps instead of scrolling sideways under a finger. */
-@media (max-width: 760px) {
-  [data-room="annex"] .an-gh { height: max(520px, calc(100svh - var(--ph-top) - var(--ph-bot))); }
-}
-
-/* Phone tap targets (#1049). */
-@media (max-width: 760px) {
-  .an-btn {
-    min-height: 44px;
-  }
-}
-
-/* A shelved row has no run-to note (#1079): its pause line says it all. */
-.an-row[data-status="archived"] {
-  grid-template-columns: auto minmax(0, 1fr) auto;
 }

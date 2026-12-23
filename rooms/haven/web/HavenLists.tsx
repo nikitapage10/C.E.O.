@@ -178,6 +178,12 @@ export function HavenLists({ open: panelOpen, onToggle, todos, onTodos }: { open
   const signedIn = auth === "in";
   const [lists, setLists] = useState<ListView[] | null>(null);
   const [counts, setCounts] = useState<ListCount[] | null>(null);
+  // At the foot of a phone's page they would open below the screen: bring them up.
+  const foot = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!panelOpen || !window.matchMedia("(max-width: 760px)").matches) return;
+    foot.current?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [panelOpen]);
   // Folded until he opens one; the remembered state only holds what he has opened before.
   const [folds, setFolds] = useState<Partial<Record<FoldId, boolean>>>(() => (typeof window === "undefined" ? {} : readOpen()));
   const [note, setNote] = useState<{ line: string; undo?: Undo } | null>(null);
@@ -261,7 +267,7 @@ export function HavenLists({ open: panelOpen, onToggle, todos, onTodos }: { open
   const total = signedIn ? (lists ?? []).reduce((n, l) => n + l.items.filter((i) => !i.done).length, 0) : (counts ?? []).reduce((n, c) => n + c.open, 0);
 
   return (
-    <aside className="hv-lists" aria-label="Lists">
+    <aside className="hv-lists" aria-label="Lists" ref={foot}>
       <button type="button" className="hv-lists-h" aria-expanded={panelOpen} aria-controls="hv-lists-body" onClick={onToggle}>
         <span>Lists</span>
         <b aria-label={`${total} open`}>{total}</b>

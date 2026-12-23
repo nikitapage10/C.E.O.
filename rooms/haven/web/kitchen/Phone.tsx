@@ -5,7 +5,7 @@ import { orderInHref } from "../orderIn.ts";
 import { KITCHEN_SHOP } from "./paths.ts";
 import { low } from "./cooking.js";
 import { eveningOf } from "./evening.ts";
-import { places, placeKey } from "./places.ts";
+import { EATEN, placeKey, places } from "./places.ts";
 import { Plate } from "./Plate.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { DAY3, dishesOf, FILTERS, nightOptions, PlateSlot, setDown, type Look } from "./Table.tsx";
@@ -128,8 +128,11 @@ function Tonight({ f, i, onOpen, onTap, onPut }: { f: MealsFile; i: number; onOp
     [f, p.kind],
   );
   const step = p.kind === "dish" ? (places.get(placeKey(f.week!.start, { i, course: "dinner" }, p.meal.id)) ?? 0) : 0;
+  const eaten = step === EATEN;
   const n = portionsOf(f.week!)[i] ?? 1;
-  const { buy, thaw } = useMemo(() => eveningOf(f, i), [f, i]);
+  const evening = useMemo(() => eveningOf(f, i), [f, i]);
+  const { thaw } = evening;
+  const buy = eaten ? [] : evening.buy;
   const rect = () => box.current?.querySelector(".din .pl")?.getBoundingClientRect();
   return (
     <section className="kph-now" ref={box} aria-label="Tonight" data-row>
@@ -138,11 +141,11 @@ function Tonight({ f, i, onOpen, onTap, onPut }: { f: MealsFile; i: number; onOp
           <PlateSlot f={f} s={s} i={i} course="dinner" p={p} today past={false} wait={undefined} onSlot={() => onOpen({ i, course: "dinner" }, rect())} />
           <h2>{p.name}</h2>
           <p>
-            {p.meal.minutes} min, {n === 1 ? "one portion" : `${n} portions`}. Start at {startAt(p.meal.minutes)} to eat at 7.
+            {eaten ? "Cooked and eaten." : `${p.meal.minutes} min, ${n === 1 ? "one portion" : `${n} portions`}. Start at ${startAt(p.meal.minutes)} to eat at 7.`}
           </p>
           <div className="kph-go">
-            <button type="button" className="gold" onClick={() => onOpen({ i, course: "dinner", cook: true }, rect())}>
-              {step ? `Carry on from step ${step}` : "Cook tonight"}
+            <button type="button" className={eaten ? "line" : "gold"} onClick={() => onOpen({ i, course: "dinner", cook: true }, rect())}>
+              {eaten ? "Cook it again" : step ? `Carry on from step ${step}` : "Cook tonight"}
             </button>
             <button type="button" className="line" aria-label="Change tonight" onClick={() => onTap(i, "dinner")}>
               Change

@@ -252,6 +252,7 @@ export interface PlinthProps {
   /** What is open beside the console (Climate's control, a device's controls, the to-dos, #1056, or the Lists). */
   pop: PopId | null;
   onPop: (id: GaugeId) => void;
+  onClose: () => void;
   /** Does this card open a pop-up of controls? */
   canPop: (id: GaugeId) => boolean;
   onGym?: () => void;
@@ -302,9 +303,10 @@ function Machine({ g, devices, open, onPop, point }: { g: Gauge; devices: Device
 
 /**
  * What a card opens stands beside that card, not in the middle of the page: as near level with it as the page's top and
- * the room bar allow, and again when its own height changes. On a phone it is a sheet and stays where the sheet goes.
+ * the room bar allow, and again when its own height changes. On a phone it is a sheet from the foot of the page, over a
+ * dimmed house: a tap outside it, or its top pulled down, closes it.
  */
-function Beside({ pop, children }: { pop: PopId | null; children: ReactNode }) {
+function Beside({ pop, onClose, children }: { pop: PopId | null; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const at = box.current, open = at?.firstElementChild as HTMLElement | null | undefined;
@@ -323,10 +325,41 @@ function Beside({ pop, children }: { pop: PopId | null; children: ReactNode }) {
     ro.observe(open);
     return () => ro.disconnect();
   }, [pop]);
+  const pull = useRef<number | null>(null);
+  const sheet = () => box.current?.firstElementChild as HTMLElement | null;
+  const drop = (y: number | null) => {
+    const el = sheet();
+    if (!el) return;
+    el.style.transition = y === null ? "transform 0.2s ease" : "none";
+    el.style.transform = y ? `translateY(${y}px)` : "";
+  };
+  const letGo = (e: PointerEvent, close: boolean) => {
+    if (pull.current === null) return;
+    const by = e.clientY - pull.current;
+    pull.current = null;
+    if (close && by > 70) onClose();
+    else drop(null);
+  };
   return (
-    <div className="hv-popAt" data-pop={pop ?? undefined} ref={box}>
-      {children}
-    </div>
+    <>
+      <div className="hv-scrim" aria-hidden="true" onClick={onClose} />
+      <div
+        className="hv-popAt"
+        data-pop={pop ?? undefined}
+        ref={box}
+        onPointerDown={(e) => {
+          const on = e.target as HTMLElement;
+          if (e.pointerType === "mouse" || !on.closest(".hv-th-top") || on.closest("button") || !window.matchMedia("(max-width: 760px)").matches) return;
+          pull.current = e.clientY;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => pull.current !== null && drop(Math.max(0, e.clientY - pull.current))}
+        onPointerUp={(e) => letGo(e, true)}
+        onPointerCancel={(e) => letGo(e, false)}
+      >
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -341,7 +374,7 @@ function View({ id, of, title, says, onOpen, point }: { id: string; of: string |
   );
 }
 
-export function Plinth({ gauges, devices, thermo, pop, onPop, canPop, onGym, parcels, onPackages, views, onPoint, consoleRef, lists, children }: PlinthProps) {
+export function Plinth({ gauges, devices, thermo, pop, onPop, onClose, canPop, onGym, parcels, onPackages, views, onPoint, consoleRef, lists, children }: PlinthProps) {
   const gym = gauges.find((g) => g.id === "gym");
   return (
     <aside className="hv-plinth" aria-label="House-wide" ref={consoleRef}>
@@ -365,7 +398,7 @@ export function Plinth({ gauges, devices, thermo, pop, onPop, canPop, onGym, par
       </div>
       <ClimateHeld thermo={thermo} />
       {children && (
-        <Beside key={pop} pop={pop}>
+        <Beside key={pop} pop={pop} onClose={onClose}>
           {children}
         </Beside>
       )}

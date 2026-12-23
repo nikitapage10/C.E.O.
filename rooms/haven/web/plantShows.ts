@@ -44,7 +44,7 @@ export function createShow(id: StageId, t: Tools): Show {
   const burst = (cue: string, after: number, o: Partial<SparkOptions>) => once(cue, after, (o.over ?? 0.1) + (o.life ?? 1.5) * 1.4, sparkle({ n: 160, speed: 0.9, gravity: 0.9, drag: 1.2, life: 1.6, size: 0.03, colors: GOLDS, floor: D, ...o }));
   const wave = (cue: string, after: number, color: number, k = 1) => { once(cue, after, 1.6, shock(color, D + 0.004)); if (k) hit(cue, after, k); };
   const paper = (cue: string, after: number, x: number, dir: [number, number, number], y = D + 0.15, n = 150) => {
-    [[0xff5d6c, 0xffd25a], [0x5ac8ff, 0xffffff], [0x7be07a, 0xffa0d0]].forEach(([a, b]) => once(cue, after, 6, sparkle({ n: n / 3, at: V(x, y, 0.1), dir, spread: 0.45, speed: 2.1, drag: 1.5, gravity: 0.55, wander: 0.12, life: 4, over: 0.25, size: 0.026, colors: [a!, b!, a!], shape: "paper", floor: D })));
+    [[0xff5d6c, 0xffd25a], [0x5ac8ff, 0xffffff], [0x7be07a, 0xffa0d0]].forEach(([a, b]) => once(cue, after, 6, sparkle({ n: Math.round(n / 3), at: V(x, y, 0.1), dir, spread: 0.45, speed: 2.1, drag: 1.5, gravity: 0.55, wander: 0.12, life: 4, over: 0.25, size: 0.026, colors: [a!, b!, a!], shape: "paper", floor: D })));
   };
   const storm = (cue: string, list: { t: number; to: THREE.Vector3 }[], long = 12) => {
     const b = bolts(list);

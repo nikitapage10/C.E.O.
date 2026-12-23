@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { facing, guessPlace, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf } from "./places.ts";
-import { readFound, readWeather } from "./outside.ts";
+import { facing, guessPlace, kmBetween, memoriesOf, miles, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
+import { joined, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
 const ITEMS: Items = {
@@ -40,9 +40,34 @@ describe("Frontier's quests", () => {
     const events = [ev("Dinner at Sample Ramen", "2026-12-24"), ev("Dinner at Sample Ramen", "2026-12-31"), ev("Standup", "2026-12-24", { where: "https://zoom.us/x" }), ev("Barber", "2026-12-23", { where: "1 Main St" }), ev("Haircut", "2026-12-26", { where: "1 Main St" }), ev("Think", "2026-12-24")];
     const q = questsOf({ places: placesOf(ITEMS), events, todos: [todo("1", "Buy groceries")], ...ask });
     expect(q.filter((x) => x.kind === "charter").map((x) => x.n)).toEqual(["Dinner at Sample Ramen", "Haircut", "Check-up"]);
+    expect(questsOf({ places: [], events: [], todos: [todo("1", "Drop off laundry"), todo("2", "Clean my room")], ...ask }).map((x) => !!x.out)).toEqual([true, false]);
     expect(q.find((x) => x.kind === "errand")).toMatchObject({ todo: "1", guess: { place: { id: "m" }, sure: false } });
     // Saved and never seen, but the dinner already leads there.
     expect(q.some((x) => x.kind === "rumour")).toBe(false);
+  });
+});
+
+describe("quests said twice", () => {
+  const at = (n: string, more = {}) => put({ n, la: 39.7, ln: -104.9, c: "fun", s: "email", ...more });
+  const places = placesOf({ "place:air": at("Sample Airport"), "place:city": at("Sampleville", { tp: { n: "Sampleville trip", from: "2026-12-26", to: "2026-12-28" } }), "place:hall": at("Hall 9", { w: { d: "2026-12-27", a: 19, n: "The Sample Show" } }) });
+  it("one outing is one quest, someone else's flight is none, and a city is never the place", () => {
+    const events = [ev("Alex's flight to Sampleville (AB 12)", "2026-12-24"), ev("Drive to Sample Airport to pick up Alex", "2026-12-24"), ev("Pick up Alex at Sample Airport", "2026-12-24", { a: 14 }), ev("Drive back from Sample Airport", "2026-12-24"), ev("The Sample Show", "2026-12-27", { a: 17, where: "1 Main St, Sampleville" })];
+    const q = questsOf({ places, events, todos: [], ...ask });
+    expect(q.map((x) => [x.n, x.guess?.place.id, x.a])).toEqual([["Pick up Alex at Sample Airport", "air", 14], ["The Sample Show", "hall", 19]]);
+    expect(questsOf({ places, events: [ev("Drive to Sample Airport", "2026-12-24")], todos: [], ...ask })[0]!.n).toBe("Drive to Sample Airport");
+  });
+});
+
+describe("a round through today", () => {
+  const at = (id: string, lng: number, lat = 39.75) => ({ id, n: id, lat, lng, c: "shop", been: [], a: [], q: [], t: "" }) as never;
+  const q = (kind: "charter" | "errand", id: string, lng: number, more = {}) => ({ key: id, kind, n: id, guess: { place: at(id, lng), sure: true }, ...more });
+  it("keeps the hours in order and puts errands on the way, leaving out other days, guesses and far places", () => {
+    const quests = [q("charter", "lunch", -104.95, { d: "2026-12-23", a: 12 }), q("charter", "vet", -104.85, { d: "2026-12-23", a: 15 }), q("charter", "later", -104.9, { d: "2026-12-24" }), q("errand", "between", -104.9), q("errand", "first", -104.98), q("errand", "tokyo", 139), { ...q("errand", "maybe", -104.9), guess: { place: at("maybe", -104.9), sure: false } }];
+    expect(roundOf(quests, { lat: 39.75, lng: -105 }, "2026-12-23").map((s) => s.place.id)).toEqual(["first", "lunch", "between", "vet"]);
+  });
+  it("adds the drives up, and says nothing when one has no road", () => {
+    expect(joined([{ km: 1, min: 3, path: [[0, 0], [1, 0]] }, { km: 2, min: 4, path: [[1, 0], [2, 0]] }])).toEqual({ km: 3, min: 7, path: [[0, 0], [1, 0], [2, 0]] });
+    expect(joined([{ km: 1, min: 3, path: [[0, 0], [1, 0]] }, null])).toBeNull();
   });
 });
 

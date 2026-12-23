@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { HOUSE_LOOK, drawArms, type House } from "./plantCrest.ts";
 import type { LostKind } from "./plantLost.ts";
+import { movers, weld } from "./plantWeld.ts";
 
 /**
  * A noble's portrait (#1352): the dark stage a plant is shown on when it is opened. A plinth, a velvet curtain and the
@@ -93,7 +94,8 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   ring(group, R * 1.005, 0.0045, gold, -0.012);
   ring(group, R * 0.9, 0.003, gold, -0.04);
   ring(group, R * 1.1, 0.0045, gold, -T + 0.045);
-  const floor = add(group, new THREE.CircleGeometry(2.4, 72), new THREE.MeshPhysicalMaterial({ color: 0x15131a, roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.3, envMap: env, envMapIntensity: 0.1 }), 0, -T, 0);
+  const polish = new THREE.MeshPhysicalMaterial({ color: 0x15131a, roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.3, envMap: env, envMapIntensity: 0.1 });
+  const floor = add(group, new THREE.CircleGeometry(2.4, 72), polish, 0, -T, 0);
   floor.rotation.x = -Math.PI / 2;
   floor.castShadow = false;
 
@@ -557,13 +559,16 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
   group.add(noble);
   const shades = [...new Set(back)].map((m) => ({ m, color: m.color.clone(), own: m.emissiveIntensity }));
   const [cx, cy, cz] = set.crown, r0 = Math.max(0.22, R * 1.16 + 0.03);
-  return {
+  const stage: Stage = {
     group,
     lift: set.lift ?? 0,
     noble,
     ring: { y: Math.max(-T + 0.014, set.y - set.h * 0.55 + 0.12), floor: -T, r0, r1: r0 + 0.22, rim: R, eye: set.y, tall: set.h },
     dim(k) {
       for (const { m, color, own } of shades) { m.color.copy(color).multiplyScalar(1 - 0.72 * k); m.emissiveIntensity = own * (1 - 0.8 * k); }
+      // A tale's own lamp would shine back off the polish as a blot under the stage, so the floor goes matt.
+      polish.roughness = 0.34 + 0.5 * k;
+      polish.clearcoat = 0.5 * (1 - k);
       // The banners are drawn up, so the sky behind has the whole width.
       for (const b of hung) { b.position.y = high + 1.1 * k * k; b.visible = k < 0.98; }
       for (const o of standing) { o.visible = k < 0.98; o.scale.setScalar(Math.max(0.001, 1 - k)); }
@@ -586,4 +591,8 @@ export function createStage(id: StageId, env: THREE.Texture | null, pot: { r: nu
       }
     },
   };
+  // What stands still is joined up, a kind of paint at a time; the regalia turns with the noble, so it stays apart.
+  const play = [0, 0.3, 0.6, 1, 1.4, 1.9, 2.3, 2.6, 3, 4, 6, 9].map((t) => () => stage.step(t, 0.4, t * 1.3)), dims = [0.5, 1, 0].map((k) => () => stage.dim(k));
+  weld(group, movers(group, [...play, ...dims]).add(noble));
+  return stage;
 }

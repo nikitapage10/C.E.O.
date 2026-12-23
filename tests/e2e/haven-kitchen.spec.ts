@@ -411,9 +411,37 @@ test.describe("on a phone", () => {
     await cook.getByRole("button", { name: "Done" }).tap();
     await expect.poll(() => store.file.catalog.find((m) => m.id === "gochujang-beef")!.passed).toBe(true);
     await expect(page.getByRole("region", { name: "Tonight" }).getByRole("heading")).toHaveText("Gochujang beef bowls");
+    // Dinner is done, so the evening stops asking him to cook or shop for it.
+    await expect(page.getByText("Cooked and eaten.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cook it again" })).toBeVisible();
+    await expect(page.getByText("Still to buy for tonight")).toHaveCount(0);
     // And back again from What you like.
     await page.getByRole("button", { name: "What you like" }).tap();
     await page.getByRole("dialog", { name: "What you like" }).getByRole("button", { name: /^Gochujang beef bowls/ }).tap();
     await expect.poll(() => store.file.catalog.find((m) => m.id === "gochujang-beef")!.passed).toBe(false);
+  });
+
+  test("a wet thumb: two taps turn one page, a step's timer starts once, and a stopped one can come back", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Cook tonight" }).tap();
+    const cook = page.getByRole("dialog", { name: "Cooking Gochujang beef bowls" });
+    const at = cook.locator(".prog [aria-current=step]");
+    await cook.getByRole("button", { name: /^Start rice timer/ }).tap();
+    // The button is the countdown now, and another tap on it does nothing.
+    const own = cook.getByRole("button", { name: "Rice timer is running" });
+    await expect(own).toHaveText("15:00");
+    await own.tap();
+    await expect(cook.locator(".tm")).toHaveCount(1);
+    await cook.getByRole("button", { name: "Stop", exact: true }).tap();
+    await cook.getByRole("button", { name: "Keep it going" }).tap();
+    await expect(own).toBeVisible();
+    await cook.getByRole("button", { name: "Stop", exact: true }).tap();
+    await expect(cook.locator(".tm")).toHaveCount(0, { timeout: 15_000 });
+    await expect(at).toHaveAttribute("aria-label", "Step 1");
+    await cook.locator(".go .gold").evaluate((b: HTMLElement) => {
+      b.click();
+      b.click();
+    });
+    await expect(at).toHaveAttribute("aria-label", "Step 2");
   });
 });

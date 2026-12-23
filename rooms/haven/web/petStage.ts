@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { readyFirst } from "./readyFirst.ts";
 import { isPhone, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { isLite, liteStep, mayAuto } from "@ceo/engine/web/lite.ts";
 import { CatRounds, type Stop } from "./catRounds.ts";
@@ -150,6 +151,8 @@ export class PetStage {
   private shown = false;
   private dirty = true;
   private dead = false;
+  /** The first look is ready to be drawn (readyFirst.ts). */
+  private begun = false;
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
 
@@ -188,6 +191,11 @@ export class PetStage {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(el);
     this.resize();
+    const looks = readyFirst(this.gl, this.scene, () => this.wake());
+    void looks.first(this.cam).then(() => {
+      this.begun = true;
+      this.wake();
+    });
     if (document.fonts) void Promise.all([document.fonts.load(`600 100px ${FONT}`), document.fonts.load(`500 40px ${SMALL}`)]).then(() => {
       for (const r of this.rigs.values()) r.key = "";
       if (this.posters) this.setPosters(this.posters);
@@ -584,7 +592,7 @@ export class PetStage {
 
   private readonly tick = (now: number) => {
     this.raf = 0;
-    if (this.dead || !this.shown) return;
+    if (this.dead || !this.shown || !this.begun) return;
     if (this.spare && this.calm && !this.dirty && now - this.last < CALM_MS) {
       this.raf = requestAnimationFrame(this.tick);
       return;

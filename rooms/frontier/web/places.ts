@@ -147,7 +147,8 @@ export interface Guess {
 export function guessPlace(places: readonly Place[], q: { key: string; title: string; where?: string; no?: ReadonlySet<string> }): Guess | null {
   const tied = places.find((p) => p.q.includes(q.key));
   if (tied) return { place: tied, sure: true };
-  const open = places.filter((p) => !q.no?.has(`${q.key}|${p.id}`));
+  // A trip's pin is a whole city, which is no answer to where in it.
+  const open = places.filter((p) => !p.trip && !p.offer && !q.no?.has(`${q.key}|${p.id}`));
   const where = q.where?.trim().toLowerCase();
   if (where) {
     const same = open.find((p) => p.a.some((a) => a.toLowerCase() === where));
@@ -192,8 +193,20 @@ export interface Quest {
   where?: string;
   /** The to-do to tick when it's done. */
   todo?: string;
+  /** Its words are about going somewhere, not about something done at home. */
+  out?: boolean;
   guess: Guess | null;
 }
+/** Someone else's flight is theirs to catch: his part is the pick-up, which has its own entry. */
+const THEIRS = /^\S+(?: \S+)?['’]s flight\b/i;
+/** The road to an outing and back, which calendars keep as entries of their own. */
+const ROAD = /^(?:drive|driving|travel|ride|walk|uber|lyft)(?: back| home)?(?: to| from)\b/i;
+/** Whether two entries on one day are the same thing said twice, once by his calendar and once by an email. */
+const alike = (a: string, b: string): boolean => {
+  const x = new Set(words(a)), y = new Set(words(b)), [few, many] = x.size < y.size ? [x, y] : [y, x];
+  return few.size > 0 && ![...few].every((w) => COMMON.has(w)) && [...few].filter((w) => many.has(w)).length >= few.size * 0.6;
+};
+const OUT = /\b(drop(ping)? off|pick(ing)? up|return|exchange|buy|shop|store|mail|post office|ship|bank|dmv|appointment|dentist|doctor|vet|pharmacy|laundr\w+|dry clean\w*|grocer\w*|car wash|gas|hair ?cut|visit|go to|take .+ to)\b/i;
 const ONLINE = /\b(zoom|meet\.google|teams|webex|https?:|phone call|online|virtual)\b/i;
 
 export function questsOf(x: { places: readonly Place[]; events: readonly Ev[]; todos: readonly Todo[]; today: string; hour: number; no: ReadonlySet<string> }): Quest[] {
@@ -201,15 +214,18 @@ export function questsOf(x: { places: readonly Place[]; events: readonly Ev[]; t
   for (const e of x.events) {
     const title = e.n.trim();
     // Only what has somewhere to be: an address, or a place its words name. A bare "Busy" is not a quest.
-    if (title === "Busy" || e.todo || (e.d === x.today && e.b < x.hour) || (e.where && ONLINE.test(e.where))) continue;
+    if (title === "Busy" || e.todo || (e.d === x.today && e.b < x.hour) || (e.where && ONLINE.test(e.where)) || THEIRS.test(title)) continue;
     // A weekly entry is one quest, at its next time.
     const key = `e:${e.own ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60)}`;
     if (seen.has(key)) continue;
-    const guess = guessPlace(x.places, { key, title, ...(e.where && { where: e.where }), no: x.no });
+    // An email said exactly where, and the hour on the clocks there.
+    const told = x.places.find((p) => p.when?.d === e.d && !x.no.has(`${key}|${p.id}`) && alike(p.when.n, title));
+    const guess = guessPlace(told ? [told, ...x.places.filter((p) => p.q.includes(key))] : x.places, { key, title, ...(e.where && { where: e.where }), no: x.no }) ?? (told ? { place: told, sure: !told.from } : null);
     if (!guess && !e.where) continue;
     seen.add(key);
-    out.push({ key, kind: "charter", n: title, d: e.d, a: e.a, ...(e.where && { where: e.where }), guess });
+    out.push({ key, kind: "charter", n: title, d: e.d, a: told?.when?.a ?? e.a, ...(e.where && { where: e.where }), guess });
   }
+  for (const q of out.filter((o) => ROAD.test(o.n))) if (out.some((o) => o.d === q.d && !ROAD.test(o.n) && o.guess?.place.id === q.guess?.place.id)) out.splice(out.indexOf(q), 1);
   // An appointment found in his email, until it has passed or his calendar has it at that place.
   for (const p of x.places)
     if (p.when && p.when.d >= x.today && !out.some((q) => q.guess?.place.id === p.id && q.d === p.when!.d)) out.push({ key: `w:${p.id}`, kind: "charter", n: p.when.n, d: p.when.d, ...(p.when.a !== undefined && { a: p.when.a }), guess: { place: p, sure: !p.from } });
@@ -217,10 +233,37 @@ export function questsOf(x: { places: readonly Place[]; events: readonly Ev[]; t
   for (const t of x.todos) {
     const key = `t:${t.id}`;
     const guess = guessPlace(x.places, { key, title: t.text, no: x.no });
-    out.push({ key, kind: "errand", n: t.text, todo: t.id, guess });
+    out.push({ key, kind: "errand", n: t.title ?? t.text, todo: t.id, ...(OUT.test(t.text) && { out: true }), guess });
   }
   for (const p of x.places) if (p.id !== HOME_ID && !p.been.length && !p.trip && !p.from && !out.some((q) => q.guess?.place.id === p.id)) out.push({ key: `r:${p.id}`, kind: "rumour", n: p.n, guess: { place: p, sure: true } });
   return out;
+}
+
+export interface Stop {
+  place: Place;
+  quests: Quest[];
+}
+const ROUND_KM = 60, ROUND_MOST = 8;
+/** One way through today: what has an hour keeps its order, and each errand goes where it adds the least road. Only places he has said yes to. */
+export function roundOf(quests: readonly Quest[], from: { lat: number; lng: number }, today: string): Stop[] {
+  const stops = new Map<string, Stop>();
+  for (const q of quests) {
+    const p = q.guess?.sure ? q.guess.place : null;
+    if (!p || p.id === HOME_ID || q.kind === "rumour" || (q.kind === "charter" && q.d !== today) || kmBetween(from, p) > ROUND_KM) continue;
+    const had = stops.get(p.id);
+    if (had) had.quests.push(q);
+    else if (stops.size < ROUND_MOST) stops.set(p.id, { place: p, quests: [q] });
+  }
+  // Quests come charters first and by the hour, so the ones with an hour are already in order.
+  const all = [...stops.values()], timed = (s: Stop) => s.quests[0]!.kind === "charter", way = all.filter(timed);
+  for (const s of all.filter((x) => !timed(x))) {
+    const at = (i: number) => way[i]?.place ?? from;
+    const adds = (i: number) => kmBetween(at(i - 1), s.place) + kmBetween(s.place, at(i)) - kmBetween(at(i - 1), at(i));
+    let best = 0;
+    for (let i = 1; i <= way.length; i++) if (adds(i) < adds(best)) best = i;
+    way.splice(best, 0, s);
+  }
+  return way;
 }
 
 /* ── Trips ── */

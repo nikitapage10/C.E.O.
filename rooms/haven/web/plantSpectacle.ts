@@ -173,7 +173,7 @@ export function skyline(foot: number, y: number, h: number) {
       void main(){ float d=vP.z,x=vP.x-uAt.x/uFrame.z*(1.+d*.1), r=.6+.4*sin(d*46.+sin(vP.x*9.+uT*.6)*1.6+uT*.5)*sin(d*21.-uT*.4);
         vec3 c=(uLow*.42+uTop*.1+vec3(1.,.36,.08)*uHeat*.3+uGlow*uAurora*.14+vec3(.1,.45,.7)*uWater*.2)*exp(-d*1.55);
         c+=uSun*uDisc*exp(-pow(abs(x)/(uR/uFrame.z*.8+.05+d*.09),2.))*exp(-d*.9)*r*.42; c+=vec3(.6,.7,1.)*uFlash*.3*exp(-d);
-        gl_FragColor=vec4(c*uK*(1.-smoothstep(.8,1.9,length(vec2(vP.x,d-.9)))),1.);
+        gl_FragColor=vec4(c*uK*(1.-smoothstep(.8,1.9,length(vec2(vP.x,d-.9))))*(1.-smoothstep(1.2,2.05,d)),1.);
         #include <colorspace_fragment>
       }` }));
   wet.renderOrder = 1;

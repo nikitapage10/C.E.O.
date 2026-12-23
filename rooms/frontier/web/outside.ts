@@ -128,6 +128,12 @@ export async function drive(a: Point, b: Point): Promise<Drive | null> {
   worker.postMessage({ id, url, a, b });
   return got;
 }
+/** Several drives one after another as one; null when any of them has no road. */
+export function joined(legs: ReadonlyArray<Drive | null>): Drive | null {
+  if (!legs.length || legs.some((l) => !l?.path)) return null;
+  const sum = (f: (d: Drive) => number) => legs.reduce((n, l) => n + f(l!), 0);
+  return { km: sum((l) => l.km), min: sum((l) => l.min ?? 0), path: legs.flatMap((l, i) => l!.path!.slice(i ? 1 : 0)) };
+}
 export function endDrives(): void {
   worker?.terminate();
   worker = null;

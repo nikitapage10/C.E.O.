@@ -86,6 +86,9 @@ describe("where the workout is", () => {
     expect(seek(run.steps, got.pos, 4.1).rest).toBeCloseTo(9);
     expect(tap({ ...run, rude: false }, "skip", "bongo", NOW, 0.1)!.pos.hold).toBe(0);
     expect(tap({ ...run, rude: false }, "finger", "bonga", NOW, 0.1)).toBeNull();
+    // Past the middle, the set is finished rather than skipped: no joke, and it doesn't count as one.
+    const len = run.steps[0]!.len;
+    expect(tap(run, "skip", "bongo", NOW + len * 600, 0.1)).toMatchObject({ pos: { i: 1, hold: 0 }, joke: { n: 0 }, skips: 0 });
     // From a guest it plays on Bonga, and the workout goes on.
     expect(tap(run, "finger", "bonga", NOW + 1000, 0.1)).toMatchObject({ joke: { bonga: "kiss", bongo: null }, pos: { hold: 0, t: 1 } });
     // The second "more rest" in one rest gets a remark.

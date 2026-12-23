@@ -8,11 +8,17 @@ async function open(page: Page, phone = false) {
   put("place:home", { n: "Home", la: 39.7527, ln: -105.0002 });
   put("place:market", { n: "Corner Market", la: 39.7551, ln: -104.9915, c: "shop", been: ["2026-10-01", "2026-10-08"], q: ["t:todo-shoes1"] });
   put("place:dentist", { n: "Sample Dentist", la: 39.7401, ln: -104.9822, c: "health" });
+  put("place:bikes", { n: "Sample Bikes", la: 39.7455, ln: -104.9995, c: "shop", been: ["2026-09-02"], q: ["t:todo-bikes1"] });
   put("place:clinic", { n: "Sample Clinic", la: 39.7301, ln: -104.9722, c: "pet", s: "email", w: { d: "2026-10-20", a: 9, n: "Check-up" } });
   put("place:chicago", { n: "Chicago", la: 41.88, ln: -87.63, c: "travel", s: "email", tp: { n: "Chicago trip", from: "2026-11-02", to: "2026-11-06" } });
   put("memory:rain", { n: "Caught in the rain", d: "2026-08-02", la: 39.75, ln: -105, t: "Worth it." });
   await page.route(/openfreemap\.org|open-meteo\.com/, (r) => r.abort());
   await page.route(/nominatim\.openstreetmap\.org/, (r) => r.fulfill({ json: [{ lat: "38.7223", lon: "-9.1393", name: "Lisbon", display_name: "Lisbon, Portugal", place_rank: 14, type: "city" }] }));
+  // Sign-in is often still being checked when the page is already up: his to-dos must come all the same.
+  await page.route((u) => u.pathname === "/api/desk-auth", async (r) => {
+    await new Promise((d) => setTimeout(d, 1_500));
+    await r.fallback();
+  });
   if (phone) await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/frontier");
   await expect(page.locator(".fr-hall")).toHaveAttribute("data-gl", /on|none/, { timeout: 20_000 });
@@ -44,6 +50,12 @@ test("quests: a guess is offered, a tie is kept, and trips are put on the map by
   await dentist.getByRole("button", { name: "Keep" }).click();
   await expect(page.locator(".fr-quest", { hasText: "Dentist" }).first()).not.toContainText("Maybe");
   await expect(page.locator(".fr-quest", { hasText: "Return the shoes" })).toContainText("Corner Market");
+  // Two places he has said yes to make a round; the map's streets are left out here, so it says there is no road.
+  await page.getByRole("button", { name: "One round through all 2" }).click();
+  await expect(page.locator(".fr-round li")).toHaveCount(2);
+  await expect(page.locator(".fr-round")).toContainText("can't find a road");
+  await page.getByRole("button", { name: "Clear the route" }).click();
+  await expect(page.getByRole("button", { name: "One round through all 2" })).toBeVisible();
   await page.getByRole("button", { name: "Trips" }).click();
   await page.locator(".fr-quest", { hasText: "Lisbon" }).getByRole("button", { name: "Put it on the map" }).click();
   await page.getByRole("button", { name: /Lisbon Portugal/ }).click();

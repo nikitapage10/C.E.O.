@@ -431,6 +431,34 @@
 .desk .fr-way .fr-b {
   margin: 10px 12px 0 0;
 }
+.desk .fr-round {
+  margin: 4px 0 14px;
+}
+.desk .fr-round ol {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  counter-reset: stop;
+}
+.desk .fr-round li {
+  position: relative;
+  padding: 6px 0 6px 30px;
+  counter-increment: stop;
+}
+.desk .fr-round li::before {
+  content: counter(stop);
+  position: absolute;
+  left: 4px;
+  color: var(--c);
+}
+.desk .fr-round li b,
+.desk .fr-round li small {
+  display: block;
+  font-weight: 400;
+}
+.desk .fr-round li b {
+  color: var(--fr-ink);
+}
 .desk .fr-form {
   display: grid;
   gap: 12px;

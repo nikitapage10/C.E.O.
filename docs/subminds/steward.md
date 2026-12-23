@@ -139,7 +139,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   it, or Safari paints the glass short of its corners. The fit keeps the rooms between the panels and above the room bar.
   A light waits only for its own switch, never for another's, and a lamp dims by a drag along it, sent once when the finger lifts
   (`Lamp.tsx`). A machine's ring is its level: charge, water, litter. What a card opens carries
-  the card's own name (never the vendor's), stands level with it and comes out of it (`Plinth.tsx`, `Beside`). **On a phone the house comes first, in full light**, with the
+  the card's own name (never the vendor's), stands level with it and comes out of it (`Plinth.tsx`, `Beside`). On a phone
+  it is a sheet over the dimmed page: its name and close stay put while it scrolls, and a tap outside or a pull down shuts it. **On a phone the house comes first, in full light**, with the
   lights and the console under it, and no room names on it until Explore.
 - **The room bar** (`RoomBar.tsx`) runs along the bottom, in the same spot in every Haven room: a new room adds a line in `sections.ts` and
   an icon there (on a phone, where only four rooms and More fit, it goes under More), and nothing else puts room tabs on a page. Every page leaves it `--hv-bar` at its foot. **Never a second
@@ -180,6 +181,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   no cuts or moving scenes. Everything is a function of the recording's own time, so pausing holds the scene. The cues that start each scene, the retimed pauses and
   the soft sound effects are made privately and filed as one mix (`PUT /api/haven { tale: { id, audio, starts, secs, cues } }`). He likes the narrator: fix pauses in the
   mix, don't record him again. Outside the windows are low roofs, trees and hills, never skyscrapers.
+- Plants, drawing cost: every set, plant and toy is joined into one piece per kind of paint by `plantWeld.ts`, which plays each act through once, unseen, to see
+  what moves. So move a part from the act's own `step` (or, in `plantScene.ts`, add it to `free`); one moved from anywhere else would be frozen in place.
 - Plants: `api/_haven/plantShape.ts` (which plants, their dates and estimates, shared with the browser), `plants.ts` (the
   log, and `syncPlants`, which keeps Today's to-dos in step), `rooms/haven/web/plantScene.ts` (the 3D), `PlantsTab.tsx`.
 - Packages: `api/_haven/packageShape.ts` (the rules, shared with the browser), `packageMail.ts` (reading the notices),

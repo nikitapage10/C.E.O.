@@ -1,5 +1,6 @@
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
+import { readyFirst } from "./readyFirst.ts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Category } from "./closet.ts";
 import { garment, softShadow } from "./closetMesh.ts";
@@ -354,6 +355,8 @@ export class ClosetScene {
   private time = 0;
   private shown = true;
   private dead = false;
+  /** The first look is ready to be drawn (readyFirst.ts). */
+  private begun = false;
   /** When nothing has moved for a while the cloth comes to rest and drawing stops; any touch starts it again. */
   private till = 0;
   private asleep = false;
@@ -420,7 +423,12 @@ export class ClosetScene {
     this.scene.add(this.dust, this.fall);
     this.listen();
     this.resize();
-    this.raf = requestAnimationFrame(this.tick);
+    const looks = readyFirst(this.gl, this.scene, () => this.wake());
+    void looks.first(this.cam).then(() => {
+      this.begun = true;
+      cancelAnimationFrame(this.raf);
+      if (this.shown) this.raf = requestAnimationFrame(this.tick);
+    });
   }
 
   /** Something changed or he touched it: draw for a while. */
@@ -939,7 +947,7 @@ export class ClosetScene {
   /* ── the frame ── */
 
   private readonly tick = (now: number) => {
-    if (this.dead || !this.shown) return;
+    if (this.dead || !this.shown || !this.begun) return;
     const front = this.hangs.get(this.order[Math.round(this.at)] ?? "");
     const making = !this.still && !!front?.piece.busy;
     const idle = now > this.till && !this.drag && !this.keys.size && !this.coming && !making;

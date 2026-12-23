@@ -10,11 +10,11 @@ import { hear } from "./hear.ts";
 import { isStill, Plate, useStone } from "./Plate.tsx";
 import { dishStage, scenesOf } from "./stage.ts";
 import { useHandheld } from "./handheld.ts";
-import { placeKey, places, stove } from "./places.ts";
+import { EATEN, placeKey, places, stove } from "./places.ts";
 import { Sheet } from "./Sheet.tsx";
 import type { Look } from "./Table.tsx";
 import { Timers } from "./Timers.tsx";
-import { hush, running, startTimer, useTimers } from "./timers.ts";
+import { clockWords, hush, running, startTimer, stopTimer, useTimers } from "./timers.ts";
 import { useEar } from "./useEar.ts";
 import type { Meals } from "./useMeals.ts";
 import { useWakeLock } from "./useWakeLock.ts";
@@ -81,6 +81,15 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
   const stone = useStone();
   useWakeLock();
 
+  /** A wet thumb often lands twice. The big button waits a moment after each press, so no step goes by unseen. */
+  const pressed = useRef(0);
+  const press = () => {
+    const now = performance.now();
+    if (now - pressed.current < 350) return;
+    pressed.current = now;
+    if (at > n) finish();
+    else go(at + 1);
+  };
   const go = useCallback(
     (to: number) => {
       const k = Math.max(0, Math.min(n + 1, to));
@@ -177,7 +186,8 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
       edit(told);
       meals.say(again === "yes" ? "It comes first next time" : again === "no" ? "It won't be planned again. What you like brings it back" : "Noted");
     }
-    places.delete(place);
+    if (slot) places.set(place, EATEN);
+    else places.delete(place);
     onClose();
   };
 
@@ -252,7 +262,8 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
   }, [at]);
   /* A phone on the counter is read from a step back: the lines are as large as this step allows with its picture. */
   const ck = useRef<HTMLDivElement>(null);
-  const clocks = useTimers().length;
+  const timers = useTimers();
+  const clocks = timers.length;
   useLayoutEffect(() => {
     const el = ck.current;
     if (!el) return;
@@ -429,11 +440,26 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
                           <p>{chips(x.t)}</p>
                           {x.cue ? <small>{x.cue}</small> : null}
                         </div>
-                        {x.timers.map(([w, m]) => (
-                          <button key={w + m} type="button" className="tb" aria-label={`Start ${low(w)} timer, ${m} minutes`} onClick={() => startTimer(w, m)}>
-                            {m < 1 ? "30 sec" : `${String(m).replace(".5", "½")} min`}
-                          </button>
-                        ))}
+                        {x.timers.map(([w, m]) => {
+                          // Its own countdown once it's going, so a second tap can't start another.
+                          const t = timers.find((y) => y.what === w && y.min === m && !y.off);
+                          const going = !!t && !t.rung;
+                          return (
+                            <button
+                              key={w + m}
+                              type="button"
+                              className={`tb${going ? " is-on" : ""}`}
+                              aria-label={going ? `${w} timer is running` : `Start ${low(w)} timer, ${m} minutes`}
+                              onClick={() => {
+                                if (going) return;
+                                if (t) stopTimer(t.id);
+                                startTimer(w, m);
+                              }}
+                            >
+                              {going ? clockWords(t.end - Date.now()) : m < 1 ? "30 sec" : `${String(m).replace(".5", "½")} min`}
+                            </button>
+                          );
+                        })}
                       </li>
                     ))}
                   </ol>
@@ -507,7 +533,7 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
                   </svg>
                 </button>
               ) : null}
-              <button type="button" className="gold" onClick={() => (at > n ? finish() : go(at + 1))}>
+              <button type="button" className="gold" onClick={press}>
                 {at === 0 ? "Start cooking" : at > n ? "Done" : next ? (next.title ? `Next: ${low(next.title)}` : "Next step") : "It's on the table"}
               </button>
             </div>

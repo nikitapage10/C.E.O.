@@ -5,6 +5,7 @@ import { props, smooth, wither, type PropKit, type Toy } from "./plantProps.ts";
 import { createShow, type Key, type Spot } from "./plantShows.ts";
 import { DARK, skyline, sparks, type Sky } from "./plantSpectacle.ts";
 import type { StageId } from "./plantStage.ts";
+import { movers, weld } from "./plantWeld.ts";
 
 /**
  * The tales acted out (#1352, Nikita 2026-12-23): while a tale is read the light goes down, a ring comes up round the
@@ -327,6 +328,10 @@ export function createAct(id: StageId, kit: PropKit, ring: Ring, cues: Readonly<
   deck.add(studs);
   group.add(deck);
   steps.push((t) => { const k = smooth(t / 1.6); deck.scale.set(0.7 + 0.3 * k, 1, 0.7 + 0.3 * k); deck.position.y = ring.y - (1 - k) * 0.12; deck.rotation.y = t * 0.03; group.position.y += 0.012 * ringing(t, 30, 5); });
+
+  // Played through once, unseen, to learn what moves; the rest is joined up, so a phone has far less to draw.
+  const beats = [...Object.values(cues).flatMap((c) => [0.05, 0.3, 1].map((d) => c + d)), ...Array.from({ length: Math.ceil(secs / 0.6) }, (_, i) => i * 0.6)].filter(Number.isFinite).sort((a, b) => a - b);
+  weld(group, movers(group, beats.map((t) => () => { for (const f of steps) f(t, t * 1.37); })));
 
   return {
     group, cat,

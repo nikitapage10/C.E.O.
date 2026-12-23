@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { readyFirst, type ReadyFirst } from "./readyFirst.ts";
 import { SIGILS } from "@ceo/engine/sigils/sigils.ts";
 import { islandGlowOn, studioGreenOf } from "./fixtures.ts";
 import { centreOf, roomAt, type HavenPlan, type Lit, type PlanItem, type PlanRoom, type Seg, type Spot } from "./data.ts";
@@ -486,6 +487,7 @@ export class House {
   /** The control cards' pictures waiting to be taken, one a frame. */
   private shots: string[] = [];
   private shotAt = 0;
+  private looks!: ReadyFirst;
   /** The panels' columns either side (px), for the names outside. */
   private columns: [number, number][] = [];
   private shotTimer = 0;
@@ -590,17 +592,18 @@ export class House {
     });
     io.observe(host);
     this.disposers.push(() => io.disconnect());
-    // The shaders are made ready off to the side where the graphics card can (compileAsync), so the page answers taps
-    // while the house gets ready; the first frame waits for them, though never for long.
-    const go = () => {
-      if (this.ready || this.gone) return;
+    // Drawn once all that shows is ready, or after four seconds with what is ready by then; the rest joins as it comes.
+    this.looks = readyFirst(this.renderer, this.scene, () => {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.dirty = true;
+      this.run();
+    }, [this.around?.group, this.night?.group].filter((g) => !!g));
+    void this.looks.first(this.camera).then(() => {
+      if (this.gone) return;
       this.ready = true;
       this.opts.onReady?.();
       this.run();
-    };
-    const late = window.setTimeout(go, 4000);
-    this.disposers.push(() => window.clearTimeout(late));
-    this.renderer.compileAsync(this.scene, this.camera).then(go, go);
+    });
   }
 
   /** The nanites' glyph atlas, painted once, before the first draw that samples it. */
@@ -2116,7 +2119,7 @@ export class House {
       this.litNow.set(r.id, nowL);
     }
     // Each picture draws the whole house once more: one at a time, with room between them for the page to breathe.
-    if (this.shots.length && !this.tween && !this.backdrop && now - this.shotAt > 150) {
+    if (this.shots.length && !this.looks.busy && !this.tween && !this.backdrop && now - this.shotAt > 150) {
       this.shotAt = now;
       this.takePicture(this.shots.shift()!);
     }

@@ -60,7 +60,7 @@ export function TodosPop({ onClose }: { onClose: () => void }) {
   const now = Date.now();
   const list = openTodos(state, now);
   useEffect(() => {
-    box.current?.focus();
+    box.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();

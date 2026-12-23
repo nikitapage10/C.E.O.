@@ -25,7 +25,7 @@ function Pop({ title, tag, onClose, children, className }: { title: string; tag?
   // Only what was said after it opened.
   const [opened] = useState(() => useHome.getState().said);
   useEffect(() => {
-    box.current?.focus();
+    box.current?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();

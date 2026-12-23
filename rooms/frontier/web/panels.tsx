@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { clockAp, dayWord, daysTo, shortDate } from "@ceo/desk/frontier/feed.ts";
 import type { Found, Weather } from "./outside.ts";
-import { CAT_IDS, CATS, colorOf, HOME_ID, kmBetween, miles, minutes, offeredOf, QUESTS, type Cat, type Memory, type Place, type Quest, type QuestKind, type TripPin } from "./places.ts";
+import { CAT_IDS, CATS, colorOf, HOME_ID, kmBetween, miles, minutes, offeredOf, QUESTS, type Cat, type Memory, type Place, type Quest, type QuestKind, type Stop, type TripPin } from "./places.ts";
 import type { Way } from "./Frontier.tsx";
 
 /** The words beside Frontier's map (#1381): its four lists, and the card of whatever is open. */
@@ -76,15 +76,23 @@ export function PlacesPanel({ places, ready, today, me, onOpen, onKeep, onDrop }
   );
 }
 
-export function QuestsPanel({ quests, today, onOpen, onKeep, onDrop, onTick, onFind }: { quests: Quest[]; today: string; onOpen: (q: Quest) => void; onKeep: (q: Quest) => void; onDrop: (q: Quest) => void; onTick: (q: Quest) => void; onFind: (q: Quest) => void }) {
+export function QuestsPanel({ round, onRound, quests, today, onOpen, onKeep, onDrop, onTick, onFind, ...way }: WayProps & { round: Stop[]; onRound: () => void; quests: Quest[]; today: string; onOpen: (q: Quest) => void; onKeep: (q: Quest) => void; onDrop: (q: Quest) => void; onTick: (q: Quest) => void; onFind: (q: Quest) => void }) {
   const [all, setAll] = useState(false);
   if (!quests.length) return <div className="fr-words"><h2>All quiet out there</h2><p>Calendar entries with a place, and your to-dos, show up here by themselves.</p></div>;
+  const stops = way.way?.round;
   return (
     <>
+      {stops ? (
+        <div className="fr-round">
+          <h3>Today's round</h3>
+          <ol>{stops.map((s) => <li key={s.place.id} style={tint(colorOf(s.place))}><b>{s.place.n}</b><small>{s.quests.map((q) => (q.kind === "charter" && q.a !== undefined ? `${q.n}, ${clockAp(q.a)}` : q.n)).join(", ")}</small></li>)}</ol>
+          <WayWords {...way} />
+        </div>
+      ) : round.length > 1 && <button type="button" className="fr-b fr-main fr-round" onClick={onRound}>One round through all {round.length}</button>}
       {(Object.keys(QUESTS) as QuestKind[]).map((kind) => {
         const mine = quests.filter((q) => q.kind === kind), put = mine.filter((q) => q.guess), loose = mine.filter((q) => !q.guess);
         if (!mine.length) return null;
-        const open = all ? loose : loose.slice(0, kind === "errand" ? Math.max(0, 5 - put.length) : 20);
+        const open = all ? loose : loose.filter((q) => kind !== "errand" || q.out);
         return (
           <section key={kind} className="fr-quests">
             <h3>{QUESTS[kind].n} <small>{QUESTS[kind].s}</small></h3>
@@ -96,7 +104,7 @@ export function QuestsPanel({ quests, today, onOpen, onKeep, onDrop, onTick, onF
                 <button type="button" className="fr-mini" onClick={() => onFind(q)}>Find it</button>
               </div>
             ))}
-            {loose.length > open.length && <button type="button" className="fr-more" onClick={() => setAll(true)}>{loose.length - open.length} more to-dos without a place</button>}
+            {loose.length > open.length && <button type="button" className="fr-more" onClick={() => setAll(true)}>{loose.length - open.length === 1 ? "1 more to-do" : `${loose.length - open.length} more to-dos`} without a place</button>}
           </section>
         );
       })}
@@ -195,14 +203,14 @@ function WayWords({ way, ride, onRide, onStop, onClear }: WayProps) {
   return (
     <div className="fr-way" role="status">
       {g === "wait" ? (
-        <p>Working out the drive from {way.from}…</p>
+        <p>Working out the {way.round ? `round from ${way.from} and back` : `drive from ${way.from}`}…</p>
       ) : !g ? (
-        <p>There's no road between here and {way.from} that the map knows of.</p>
+        <p>{way.round ? "The map can't find a road to one of these places." : `There's no road between here and ${way.from} that the map knows of.`}</p>
       ) : g.far ? (
         <p><b>{miles(g.km)}</b> from {way.from}, in a straight line. Too far for a drive.</p>
       ) : (
         <>
-          <p><b>{minutes(now)}</b> and {miles(g.km)} from {way.from}. {g.times === undefined ? "An estimate, without traffic." : now > empty ? `An estimate with live traffic, which adds ${minutes(now - empty)}.` : "An estimate, and the streets are clear right now."}</p>
+          <p><b>{minutes(now)}</b> and {miles(g.km)} {way.round ? `of driving from ${way.from} and back` : `from ${way.from}`}. {g.times === undefined ? "An estimate, without traffic." : now > empty ? `An estimate with live traffic, which adds ${minutes(now - empty)}.` : "An estimate, and the streets are clear right now."}</p>
           <button type="button" className="fr-b" onClick={ride === null ? onRide : onStop}>{ride === null ? "Ride along" : "Stop the ride"}</button>
         </>
       )}

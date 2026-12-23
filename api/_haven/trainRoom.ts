@@ -208,9 +208,12 @@ export function tap(run: TrainRun, what: TrainTap, who: "bongo" | "bonga", now: 
     const s = run.steps[pos.i]!;
     if (pos.i + 1 >= run.steps.length) pos.done = true;
     else {
+      // Past its middle, the set is finished, not skipped.
+      const finished = pos.t >= s.len * 0.5;
       pos.i += 1;
       pos.t = 0;
       pos.rest = pos.restOf = s.rest;
+      if (finished) return next;
       next.skips = run.skips + 1;
       if (next.skips === 1 || rnd < 0.5) joke(SKIPPED[(next.skips - 1) % SKIPPED.length]!);
     }

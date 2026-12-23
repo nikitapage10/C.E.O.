@@ -22,7 +22,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
   Points,

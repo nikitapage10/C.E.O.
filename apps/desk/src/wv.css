@@ -1802,6 +1802,7 @@
 .desk .wv-tabw>.wv-tab::after{right:3px}
 /* A laptop's width: the rooms draw in, so they end before the signed-in mark. */
 @media (max-width:1580px){.desk .wv-tab{padding:0 9px;letter-spacing:.15em}.desk .wv-tab::after{left:9px;right:9px}}
+@media (min-width:761px) and (max-width:1320px){.desk .wv-tab{padding:0 6px;font-size:11px;letter-spacing:.06em}.desk .wv-tab::after{left:6px;right:6px}.desk .wv-navbtn span{display:none}}
 .desk .wv-tab:hover{color:#ece4d6}
 .desk .wv-tab:hover::after{opacity:.45;transform:scaleX(.4)}
 .desk .wv-tab[aria-current="page"]{color:#fff6e4}

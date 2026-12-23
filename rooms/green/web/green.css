@@ -1032,7 +1032,7 @@
     inset: var(--ph-top) 0 var(--ph-bot);
   }
   .desk .gd-bowl::after {
-    background: linear-gradient(180deg, rgba(4, 5, 8, 0.92), rgba(4, 5, 8, 0.72) 30%, transparent 46%, transparent 62%, rgba(4, 5, 8, 0.9) 78%) !important;
+    background: linear-gradient(180deg, rgba(4, 5, 8, 0.92), rgba(4, 5, 8, 0.72) 30%, transparent 46%, transparent 56%, rgba(4, 5, 8, 0.94) 71%) !important;
   }
   .desk .gd-bowl:not([data-shot="game"])::after {
     background: linear-gradient(180deg, transparent 6%, #07080b 30%) !important;
@@ -1068,7 +1068,7 @@
     inset: auto;
     width: auto;
     margin-top: 0;
-    padding: 118px 18px calc(var(--rv-bar) + var(--ph-bot) + 70px);
+    padding: 40px 18px calc(var(--rv-bar) + var(--ph-bot) + 70px);
     overflow: visible;
     border: 0;
     border-radius: 0;

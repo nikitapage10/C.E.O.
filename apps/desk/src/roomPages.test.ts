@@ -36,7 +36,7 @@ describe("the Desk's pages from the manifests", () => {
       ["Packages", "/haven/packages"],
       ["Island", "/haven/island"],
     ]);
-    expect(NAV_ORDER.filter((id) => pageSections(id).length)).toEqual(["haven", "boiler"]);
+    expect(NAV_ORDER.filter((id) => pageSections(id).length)).toEqual(["haven", "green", "exchange", "boiler"]);
     expect(["/boiler", "/boiler/", "/boiler/controls", "/systems/security", "/boiler/compliance/", "/boiler/tokenomics", "/boiler/nope", "/boiler/map", "/boiler/governance"].map((p) => systemsPageOf(p, ""))).toEqual(["overview", "overview", "controls", "security", "compliance", "tokenomics", "overview", "map", "governance"]);
     // The Map's old deep links still open it (#1341).
     expect(systemsPageOf("/boiler", "?room=relay")).toBe("map");

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { softDisc } from "./finish.ts";
 
 /**
  * What stands round the home (#1007, #1020, #1035, #1040). Nikita, 2026-11-10: the grey all round the apartment was
@@ -611,7 +612,7 @@ export function makeSurroundings(o: { home: Box2; keep: readonly Box2[]; east?: 
   const litMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0, depthWrite: false });
   mats.push(litMat);
   const litMesh = add(box, litMat, lights, 1);
-  const poolTex = new THREE.CanvasTexture(disc());
+  const poolTex = softDisc(64, [[0, 1], [0.4, 0.35], [1, 0]]);
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   mats.push(poolMat);
   const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -666,21 +667,6 @@ function shade<G extends THREE.BufferGeometry>(g: G): G {
   for (let i = 0; i < n.count; i++) c.fill(0.55 + 0.45 * Math.max(0, v.fromBufferAttribute(n, i).dot(SUN)), i * 3, i * 3 + 3);
   g.setAttribute("color", new THREE.BufferAttribute(c, 3));
   return g;
-}
-
-function disc(): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const x = c.getContext("2d");
-  if (x) {
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.4, "rgba(255,255,255,0.35)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 64, 64);
-  }
-  return c;
 }
 
 /** A face of the block's walls (#1040): which texture, from (ax, az) to (bx, bz), y0 to y1, facing (nx, nz). */

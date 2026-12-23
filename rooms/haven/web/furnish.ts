@@ -418,10 +418,11 @@ const RUN_KINDS = new Set<Kind>(["counter", "upper", "range", "sink", "cabinet",
 const mid = (it: PlanItem): [number, number] => (it.round ? [it.x, it.y] : [it.x + it.w / 2, it.y + it.h / 2]);
 const inBox = (px: number, py: number, b: Box) => px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3];
 
-/** The side of R a footprint stands nearest. */
+/** The side of R a footprint stands nearest; one it runs on past (a cabinet run into the next room) doesn't count. */
 function nearSide(R: Rect, b: Box): Side {
   const g: [Side, number][] = [["n", b[1] - R[1]], ["s", R[1] + R[3] - b[3]], ["w", b[0] - R[0]], ["e", R[0] + R[2] - b[2]]];
-  return g.reduce((a, c) => (c[1] < a[1] ? c : a))[0];
+  const inside = g.filter(([, d]) => d >= -10);
+  return (inside.length ? inside : g).reduce((a, c) => (c[1] < a[1] ? c : a))[0];
 }
 
 /**
@@ -458,7 +459,8 @@ function kitchen(r: PlanRoom, R: Rect, items: PlanItem[], plan: HavenPlan): Plan
   list = list.filter((i) => !(i.k === "cabinet" && inK(i) && !band(i)));
   const fridge = list.filter((i) => i.k === "fridge" && inK(i) && band(i)).sort((a, b) => Math.abs(mid(a)[along ? 0 : 1] - (r0 + r1) / 2) - Math.abs(mid(b)[along ? 0 : 1] - (r0 + r1) / 2))[0];
   const ri = list.indexOf(run);
-  if (fridge) {
+  // On a measured plan the fridge, the range and the sink stand where they really do.
+  if (fridge && !plan.measured) {
     const [f0, f1] = A(boxOf(fridge)), fL = f1 - f0;
     const s0 = Math.min(r0, f0), s1 = Math.max(r1, f1);
     if (leftLow ? f0 > r0 : f1 < r1) {
@@ -484,7 +486,7 @@ function kitchen(r: PlanRoom, R: Rect, items: PlanItem[], plan: HavenPlan): Plan
   const [n0, n1] = A(nr), xs = X(nr);
   const onRun = (i: PlanItem) => band(i) && inBox(...mid(i), [nr[0] - 2, nr[1] - 2, nr[2] + 2, nr[3] + 2]);
   const hob = list.findIndex((i) => i.k === "range" && onRun(i));
-  if (hob >= 0) {
+  if (hob >= 0 && !plan.measured) {
     const h = list[hob]!, [h0, h1] = A(boxOf(h)), hL = h1 - h0;
     const want = clampLen(leftLow ? n0 + (n1 - n0) * 0.36 - hL / 2 : n1 - (n1 - n0) * 0.36 - hL / 2, n0 + 4, n1 - 4 - hL);
     const put = (it: PlanItem, at: number): PlanItem => (along ? { ...it, x: Math.round(at) } : { ...it, y: Math.round(at) });
@@ -532,7 +534,7 @@ function kitchen(r: PlanRoom, R: Rect, items: PlanItem[], plan: HavenPlan): Plan
   if (station.length) list.push(...station);
   else list.push(put("espresso", endT, len, dep, 2));
   const sinkAt = list.findIndex((i) => i.k === "sink" && onRun(i));
-  if (sinkAt >= 0) {
+  if (sinkAt >= 0 && !plan.measured) {
     const sk = list[sinkAt]!, [s0, s1] = A(boxOf(sk)), sL = s1 - s0;
     const t = station.length ? (leftLow ? n1 - 8 - sL : n0 + 8) : leftLow ? endT - 8 - sL : endT + len + 8;
     const hobs = list.filter((i) => i.k === "range" && onRun(i)).map((i) => A(boxOf(i)));
@@ -572,6 +574,8 @@ function diningStation(plan: HavenPlan, items: PlanItem[]): { station: PlanItem[
   for (const r of home)
     if (r !== dine && OPEN_ROOM.test(r.name))
       for (const q of r.parts) if (D[1] - 8 >= q[1] && D[1] - 8 <= q[1] + q[3]) free = cutIv(free, [q[0] - D[0], q[0] + q[2] - D[0]]);
+  // The kitchen's cabinets may run on along it.
+  for (const i of items) if (plan.measured && i.k === "counter" && nearSide(D, boxOf(i)) === "n") free = cutIv(free, [i.x - D[0], i.x + i.w - D[0]]);
   const table = items.find((i) => i.k === "table" && inD(i));
   const want = (table ? mid(table)[0] : D[0] + W / 2) - D[0];
   // The cabinet wide enough for the machine and the coffee things beside it (#1060).
@@ -686,8 +690,9 @@ function doorOf(R: Rect, doors: Seg[]): { s: Side; at: number } {
  * (its mirror and bar light come with it) with the toilet on its left, a plain litter box on its mat and a towel bar
  * on the west wall, shag mats by the shower and the vanity. The guest bath: the vanity on the left, the toilet
  * on the back wall, the alcove tub in the back right corner with its curtain, a towel bar on the left wall.
+ * `niche`: the shower's own recess off the room, when the plan has one.
  */
-function bath(R: Rect, doors: Seg[], master: boolean): PlanItem[] {
+function bath(R: Rect, doors: Seg[], master: boolean, niche?: Rect): PlanItem[] {
   const door = doorOf(R, doors).s;
   const out: PlanItem[] = [];
   const along = (s: Side, from: Side, t: number, len: number, dep: number, gap = 4) => against(R, s, tFrom(R, s, from, t, len), len, dep, gap);
@@ -701,8 +706,13 @@ function bath(R: Rect, doors: Seg[], master: boolean): PlanItem[] {
     const from: Side = "e";
     const eastDoor = runs(R, "e", doors).map(([a]) => a);
     const shLen = clampLen(W * 0.5, 90, 150), shDep = clampLen(Math.min(Hh * 0.35, ...eastDoor.map((a) => a - 8)), 70, 110);
-    out.push(item("shower", along("n", from, 2, shLen, shDep, 2)));
-    out.push(item("mat", inFrom(R, "n", tFrom(R, "n", from, shLen * 0.2, 60), 60, 44, shDep + 6)));
+    if (niche) {
+      out.push(item("shower", [niche[0] + 2, niche[1] + 2, niche[2] - 4, niche[3] - 4]));
+      out.push(item("mat", [niche[0] + niche[2] / 2 - 30, niche[1] + niche[3] + 6, 60, 40]));
+    } else {
+      out.push(item("shower", along("n", from, 2, shLen, shDep, 2)));
+      out.push(item("mat", inFrom(R, "n", tFrom(R, "n", from, shLen * 0.2, 60), 60, 44, shDep + 6)));
+    }
     // Facing the vanity (south), the left hand is east: the toilet on that side of it.
     const wcLen = 40, vLen = clampLen(W * 0.55, 90, 200), pair = wcLen + 12 + vLen;
     let vt = Math.max(8, (W - pair) / 2);
@@ -721,6 +731,8 @@ function bath(R: Rect, doors: Seg[], master: boolean): PlanItem[] {
       out.push(item("mat", along(side, "n", box - 4, 56, 54, 2)));
       out.push(item("litterbox", along(side, "n", box, 46, 40, 6)));
     }
+    // With the door in the way there, along the wall beside the shower's recess.
+    if (box === undefined && niche) out.push(item("mat", [R[0] + 54, R[1] + 2, 56, 54]), item("litterbox", [R[0] + 58, R[1] + 6, 46, 40]));
     const bar = spots.find((t) => t + 50 <= stop && free(side, t, 50) && (box === undefined || t >= box + 62 || t + 50 <= box - 10));
     if (bar !== undefined) out.push(item("towelbar", along(side, "n", bar, 50, 6, 0)));
   } else {
@@ -790,9 +802,12 @@ function bowls(p: HavenPlan): PlanItem[] {
 
 /** The plan as drawn: its openings as the walls give them, these rooms dressed by the rules above, the rest as stored. */
 export function furnish(stored: HavenPlan): HavenPlan {
-  const opened = withOpenings(oneDoorByLitter(masterDoor(straightenStudio(biggerGuestBath(squareOpenRoom(stored))))));
+  // A plan measured off the real floor plan is drawn as it is; the fixes below are for one drawn by eye.
+  const opened = stored.measured
+    ? { plan: measuredOpenings(stored), derivedLiving: false, walled: [] }
+    : withOpenings(oneDoorByLitter(masterDoor(straightenStudio(biggerGuestBath(squareOpenRoom(stored))))));
   const derivedLiving = opened.derivedLiving;
-  const plan = tallWindows(opened.plan);
+  const plan = stored.measured ? opened.plan : tallWindows(opened.plan);
   let items = [...plan.items];
   const home = plan.rooms.filter((r) => !r.detached);
   const within = (r: PlanRoom, it: PlanItem) => {
@@ -821,7 +836,7 @@ export function furnish(stored: HavenPlan): HavenPlan {
   const biggest = baths.length > 1 ? baths.reduce((a, b) => (areaOf(b) > areaOf(a) ? b : a)) : null;
   for (const r of baths) {
     const master = /\b(master|primary|en-?suite)\b/i.test(r.name) || (!/\bguest\b/i.test(r.name) && r === biggest);
-    relay(r, (R) => bath(R, plan.doors, master));
+    relay(r, (R) => bath(R, plan.doors, master, plan.measured ? r.parts.find((pt) => pt !== R && Math.min(pt[2], pt[3]) <= 90) : undefined));
   }
   for (const r of home) if (HALL.test(r.name)) items = [...items.filter((it) => !(it.k === "coatrack" && within(r, it))), ...hall(mainRect(r), plan)];
   const dining = home.find((x) => DINING.test(x.name)) ?? home.find((x) => KITCHEN.test(x.name));
@@ -830,9 +845,10 @@ export function furnish(stored: HavenPlan): HavenPlan {
   const bed = masterBed(home);
   // A balcony door walled up by the litter box (withOpenings) keeps its nook: the plant cabinet stays where it stood.
   for (const seg of [...(plan.balconies ?? []), ...opened.walled]) {
-    const r = home.find((x) => !LIVING.test(x.name) && !STUDIO.test(x.name) && x !== bed && SIDES.some((s) => onWall(mainRect(x), s, seg)));
+    const at = (x: PlanRoom) => [mainRect(x), ...(plan.measured ? x.parts : [])].find((pt) => SIDES.some((s) => onWall(pt, s, seg)));
+    const r = home.find((x) => !LIVING.test(x.name) && !STUDIO.test(x.name) && x !== bed && at(x));
     if (!r) continue;
-    const R = mainRect(r);
+    const R = at(r)!;
     const s = SIDES.find((x) => onWall(R, x, seg))!;
     const [a, b] = onWall(R, s, seg)!;
     items = [...items, ...nook(R, plan, s, a, b, items)];
@@ -855,6 +871,17 @@ export function furnish(stored: HavenPlan): HavenPlan {
   // are openings, so no wall is drawn there. Added after the layout, which still sees each room's own edges.
   const edges = openSeams(home.filter((r) => OPEN_ROOM.test(r.name)).flatMap((r) => r.parts));
   return { ...plan, items, devices: docked(plan, items), doors: [...plan.doors, ...edges] };
+}
+
+/** A measured plan's openings: its own, the kitchen open to the hall, no wall inside a room of several parts, and the bedroom's and the Studio's windows tall. */
+function measuredOpenings(plan: HavenPlan): HavenPlan {
+  const home = plan.rooms.filter((r) => !r.detached);
+  const doors = [...plan.doors];
+  for (const k of home.filter((r) => KITCHEN.test(r.name))) for (const h of home.filter((r) => HALL.test(r.name) && !KITCHEN.test(r.name))) doors.push(...sharedEdges(k, h));
+  for (const r of home) doors.push(...sharedEdges(r, r));
+  const tallIn = [masterBed(home), home.find((r) => STUDIO.test(r.name))].filter((r): r is PlanRoom => !!r);
+  const tall = plan.windows.filter((w) => tallIn.some((r) => r.parts.some((p) => SIDES.some((s) => onWall(p, s, w)))));
+  return { ...plan, doors, ...(tall.length ? { tall } : {}) };
 }
 
 /**
@@ -1006,7 +1033,7 @@ function docked(plan: HavenPlan, items: PlanItem[]): PlanDevice[] {
     if (d.kind !== "vacuum") return d;
     const room = plan.rooms.find((r) => !r.detached && r.parts.some((pt) => inRect(d.x, d.y, pt)));
     if (!room) return d;
-    const R = mainRect(room);
+    const R = (plan.measured && room.parts.find((pt) => inRect(d.x, d.y, pt))) || mainRect(room);
     const taken = items.filter(solid);
     const DOCK = 38;
     const ok = (s: Side, t: number) => {

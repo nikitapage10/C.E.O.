@@ -1,5 +1,6 @@
 import type { HavenPlan, PlanItem, Seg } from "./data.ts";
-import { INCH, ISLAND_IN, STOOL_IN, WALL_TO_MIDDLE_IN } from "./islandSize.ts";
+import { ISLAND_IN, STOOL_IN, WALL_TO_MIDDLE_IN } from "./islandSize.ts";
+import { RISE } from "./style.ts";
 
 /**
  * Where the kitchen island's projector and Kinect hang (#1367): on the wall that runs along the island's long side,
@@ -65,11 +66,11 @@ export function realIsland(plan: HavenPlan, wallsOf: (p: HavenPlan) => Seg[]): H
   if (!was) return plan;
   // Everything below as if it ran along x; `turn` swaps the two for an island that runs the other way.
   const flat = was.w >= was.h, turn = (i: PlanItem): PlanItem => (flat ? i : { ...i, x: i.y, y: i.x, w: i.h, h: i.w });
-  const old = turn(was), w = Math.round(ISLAND_IN.long * INCH), h = Math.round(ISLAND_IN.deep * INCH), x = Math.round(old.x + (old.w - w) / 2);
+  const old = turn(was), w = Math.round(ISLAND_IN.long * RISE), h = Math.round(ISLAND_IN.deep * RISE), x = Math.round(old.x + (old.w - w) / 2);
   const at = (cy: number): PlanItem => ({ ...old, x, w, h, y: Math.round(cy - h / 2) });
   const rig = rigSpot(plan, wallsOf(plan));
-  const there = rig && at((flat ? rig.y : rig.x) + (flat ? rig.out[1] : rig.out[0]) * WALL_TO_MIDDLE_IN * INCH);
-  const walk = 30 * INCH;
+  const there = rig && at((flat ? rig.y : rig.x) + (flat ? rig.out[1] : rig.out[0]) * WALL_TO_MIDDLE_IN * RISE);
+  const walk = 30 * RISE;
   const shut = there && plan.items.some((i) => RUN.has(i.k) && ((r) => r.x < there.x + w && r.x + r.w > there.x && r.y < there.y + h + walk && r.y + r.h > there.y - walk)(turn(i)));
   // The cabinets' side is where the rig's wall isn't: keep that edge, and grow toward the wall.
   const away = rig ? (flat ? rig.out[1] : rig.out[0]) : 0;
@@ -78,7 +79,7 @@ export function realIsland(plan: HavenPlan, wallsOf: (p: HavenPlan) => Seg[]): H
   const one = plan.items.find((i) => i.k === "stool" && mine(i)), bin = plan.items.find((i) => i.k === "bin" && mine(i));
   const extra: PlanItem[] = [];
   if (one) {
-    const s = turn(one), across = Math.round(STOOL_IN * INCH), side = s.y + s.h / 2 > old.y + old.h / 2;
+    const s = turn(one), across = Math.round(STOOL_IN * RISE), side = s.y + s.h / 2 > old.y + old.h / 2;
     for (let i = 0; i < 4; i++) extra.push({ ...s, w: across, h: across, x: isl.x + (w * (i + 0.5)) / 4 - across / 2, y: side ? isl.y + h + 6 : isl.y - 6 - across });
   }
   if (bin) {

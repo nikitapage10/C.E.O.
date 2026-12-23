@@ -95,12 +95,14 @@ export const KIND_STYLE: Record<Kind, KindStyle> = {
   patiotable: S(0, 20, 0x111113, 0.4),
   bin: S(0, 28, 0xc9ccd1, 0.35, 0.3),
   accent: S(0, 28, 0x2a2724, 0.9),
+  washer: S(0, 75, 0xf1f1ef, 0.35),
+  heater: S(0, 60, 0xb9bcc0, 0.45, 0.2),
   potplant: S(30, 22, 0x3f8f52, 0.7),
 };
 
 /**
- * How many floor-plan units an inch of height is: the scale at which the plan's rooms add up to the home's real floor
- * area. The kitchen island alone is drawn larger than that (islandSize.ts INCH), the size it looks right to Nikita.
+ * How many floor-plan units an inch is, up and along: the one scale of the whole house, the walls, the furniture and the
+ * kitchen island alike (checked against the apartment's own floor plan, 2026-12-23).
  */
 export const RISE = 1.76;
 

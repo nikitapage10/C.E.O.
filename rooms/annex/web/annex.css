@@ -575,8 +575,8 @@
   }
 }
 
-/* On a phone: the house fills the one screen between the Desk's bars (@ceo/engine phone.css, #1045); the rail is a row
-   of labels and a card is a sheet standing on it. */
+/* On a phone: the house fills the one screen between the Desk's bars (@ceo/engine phone.css, #1045); the Desk's
+   bar opens the room's views, so there is no rail, and a card is a sheet along the bottom. */
 @media (max-width: 760px) {
   [data-room="annex"] .an-gh {
     height: max(480px, calc(100svh - var(--ph-top) - var(--ph-bot)));
@@ -596,41 +596,11 @@
     min-height: 44px;
     align-content: center;
   }
-  /* The room's mic stands at the right of the same strip. */
-  .an-rail {
-    right: 78px;
-    bottom: 10px;
-    left: 8px;
-    max-width: none;
-  }
-  .an-rail li {
-    flex: 1 1 0;
-  }
-  .an-tab {
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    min-height: 58px;
-    padding: 6px 3px;
-    text-align: center;
-  }
-  .an-tab svg {
-    display: block;
-    width: 22px;
-    height: 22px;
-  }
-  .an-tab b {
-    font-size: 12px;
-    white-space: normal;
-    line-height: 1.1;
-  }
-  .an-tab small {
-    display: none;
-  }
   .an-card {
     top: auto;
     right: 8px;
-    bottom: 82px;
+    /* Clear of the room's mic, which stands in the corner under it. */
+    bottom: 74px;
     left: 8px;
     width: auto;
     max-height: 56%;

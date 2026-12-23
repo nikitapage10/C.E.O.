@@ -150,9 +150,7 @@ export interface Hall {
 export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" | "timings">, changelog: readonly Change[], pending: readonly Crate[], trails: readonly Trail[] | null, read: HallRead | null, now: number): Hall {
   const threads = read?.threads ?? [], taken = new Set<string>();
   const threadFor = (issue: number, line: string | undefined) => {
-    const t = threads.find((x) => x.issue === issue) ?? threads.find((x) => !x.issue && sameThread(line, x.title));
-    if (t) taken.add(t.id);
-    return t ?? null;
+    return threads.find((x) => x.issue === issue) ?? threads.find((x) => !x.issue && sameThread(line, x.title)) ?? null;
   };
   const usage = (t: HallThread | null) => ({ model: t?.model ?? null, usd: t?.usd ?? null, tokens: t?.tokens ?? null, usdAt: t?.usdAt ?? null, threadUrl: t ? urlOf(t.id) : null, log: t?.log ?? [] });
   const jobs: Job[] = [], left: Crate[] = [];
@@ -162,9 +160,12 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
   const day = shipped.filter((c) => now - c.at < DAY);
   for (const c of day.length > SHELF ? day : shipped.slice(0, SHELF)) {
     const t = threadFor(c.issue!.number, c.thread);
+    // A thread that shipped this and is on to its next round stands on the belt with its new steps; this keeps none of them.
+    const onward = !!t && t.issue === null && t.state !== "done" && (t.at ?? 0) > c.at, own = onward ? null : t;
+    if (own) taken.add(own.id);
     jobs.push({
       id: `i${c.issue!.number}`, name: nameOf(c), ...lookOf(`${c.title} ${c.short}`, c.kind === "fix"), stage: 4, on: false, needs: null,
-      steps: t?.steps ?? [], stepsBy: t?.steps.length ? "thread" : null, progress: 1, ...usage(t),
+      steps: own?.steps ?? [], stepsBy: own?.steps.length ? "thread" : null, progress: 1, ...usage(t), log: own?.log ?? [],
       times: [null, null, c.openedAt ?? null, null, c.at], issue: c.issue, pr: null, thread: t?.title ?? c.thread ?? "", crate: null, change: c, heard: c.at,
     });
   }
@@ -179,6 +180,7 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
   for (const c of [...pending, ...data.crates.filter((x) => !pending.some((p) => p.number === x.number))]) {
     if (c.state === "shipped" || isLive.has(c.number)) continue;
     const l = lane.get(c.number), t = threadFor(c.number, c.thread), steps = t?.steps ?? [];
+    if (t) taken.add(t.id);
     const heard = Math.max(c.updatedAt, t?.at ?? 0), said = t?.state === "working" && now - (t.at ?? 0) < QUIET_MS;
     if (now - heard > LEFT_MS && !ideas.has(c.number)) {
       left.push(c);
@@ -191,7 +193,8 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
     const own = steps.length > 0, words = `${c.title} ${c.short ?? ""} ${c.thread ?? ""}`;
     const needs = c.asking && c.question && !c.revising ? "Has a question for you" : ideas.has(c.number) && !c.revising && c.number > 0 ? "Waiting for your pick" : c.state === "ready" ? "Waiting for your OK" : c.state === "stuck" ? "Stuck, needs a look" : t?.state === "waiting" ? "Waiting for you" : null;
     jobs.push({
-      id: `i${c.number}`, name: nameOf(c), ...lookOf(words, c.kind === "fix"), stage, needs,
+      // A thread's own title is the name Nikita knows it by, in his list of threads.
+      id: `i${c.number}`, name: own ? t!.title : nameOf(c), ...lookOf(words, c.kind === "fix"), stage, needs,
       on: stage > 0 && !c.paused && t?.state !== "waiting" && (said || (c.state === "working" && now - heard < QUIET_MS)),
       steps: own ? steps : stage > 0 ? github : [], stepsBy: own ? "thread" : stage > 0 && github.length ? "github" : null,
       progress: own ? share(steps) : p ? (p.pct / 100) * 0.92 : stage > 0 ? 0.08 : 0, ...usage(t), model: t?.model ?? c.model ?? null,
@@ -200,13 +203,16 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
     });
   }
 
-  /* threads with no issue yet: being worked out */
+  /* threads with no issue: designing while under half their steps are done, then building, then checking */
   for (const t of threads) {
     if (taken.has(t.id) || t.at === null || t.state === "done" || !t.steps.length) continue;
     if (now - t.at > LEFT_MS || (t.issue !== null && isLive.has(t.issue))) continue;
+    const half = (done: number, of: number) => of > 0 && done >= of / 2;
+    const stage: Station = isChecking(t.steps) ? 3 : half(t.steps.filter((s) => s.s === "done").length, t.steps.length) ? 2 : 1;
+    const built = stage > 1 ? (t.log.find(([, done, of]) => half(done, of))?.[0] ?? t.at) : null;
     jobs.push({
-      id: `t${t.id}`, name: t.title, ...lookOf(t.title), stage: 1, on: t.state === "working" && now - t.at < QUIET_MS, needs: t.state === "waiting" ? "Waiting for you" : null,
-      steps: t.steps, stepsBy: "thread", progress: share(t.steps), ...usage(t), times: [null, t.started, null, null, null], issue: null, pr: null, thread: t.title, crate: null, change: null, heard: t.at,
+      id: `t${t.id}`, name: t.title, ...lookOf(t.title), stage, on: t.state === "working" && now - t.at < QUIET_MS, needs: t.state === "waiting" ? "Waiting for you" : null,
+      steps: t.steps, stepsBy: "thread", progress: share(t.steps), ...usage(t), times: [null, t.started, built, stage === 3 ? t.at : null, null], issue: null, pr: null, thread: t.title, crate: null, change: null, heard: t.at,
     });
   }
   return { jobs, live: day.length, left };

@@ -34,7 +34,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Page: `rooms/workshop/web`. `benchScene.ts` is the office scene, `printerModel.ts` the P2S and AMS 2 (built in code, one unit
   to 100 mm), `check.ts` and `readModel.ts` the model check (all in the browser, the file never leaves it), `panels.tsx`
   and `CheckPanel.tsx` the words. `make.ts` builds simple things to his sizes (tray, pot, saucer, hook, clip, stand): each
-  must be one closed solid that prints as it stands without supports, which `make.test.ts` checks.
+  must be closed and print as it stands without supports at every size that can be typed, which `make.test.ts` checks.
+  `outline.ts` cuts the print at its height, so the nozzle goes round the real line.
+- The office's window wall comes from his private floor plan at run time (`@ceo/engine/web/home/officePlan.ts`); signed out
+  it is a made-up one. Never write a measurement of it here or in the code.
+- What never moves is joined into one mesh a material (`fuse` in `kit3d.ts`): keep anything that moves or is tapped out of it.
 - Server: `api/_workshop`. `bambu.ts` signs in and reads the account, `line.ts` asks the printer for its layers, heat and
   spools, `workshop.ts` keeps it all sealed and answers `/api/workshop`. The five-minute timer pings when a print is
   done, paused or stopped. Both Bambu Lab interfaces are unofficial and may change.

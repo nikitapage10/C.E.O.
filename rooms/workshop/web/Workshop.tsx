@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { loadOfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
@@ -109,10 +110,10 @@ export function Workshop() {
   useEffect(() => {
     let gone = false;
     let ro: ResizeObserver | null = null;
-    void import("./benchScene.ts")
-      .then((m) => {
+    void Promise.all([import("./benchScene.ts"), loadOfficeWall()])
+      .then(([m, wall]) => {
         if (gone || !canvas.current) return;
-        const s = new m.BenchScene(canvas.current, { onGo: go, onPick: (_, id) => setPick(id) }, reduced());
+        const s = new m.BenchScene(canvas.current, { onGo: go, onPick: (_, id) => setPick(id) }, reduced(), wall);
         scene.current = s;
         s.setInsets(insets());
         ro = new ResizeObserver(() => s.setInsets(insets()));

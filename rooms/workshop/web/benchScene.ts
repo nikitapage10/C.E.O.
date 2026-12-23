@@ -1,10 +1,13 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { BENCH, BESIDE_PRINTER, OFFICE_SKIN, PRINTER, RAILS, SIDE_WALL, buildOffice, finishes, greenLamp, shell, snakeLeaves, zzLeaves, type RoomKit, type Shell } from "@ceo/engine/web/home/office.ts";
+import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { leafMaker, reseed } from "@ceo/engine/web/home/leaves.ts";
 import { liteStep } from "@ceo/engine/web/lite.ts";
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
+import { fuse } from "@ceo/engine/web/kit3d.ts";
+import { along, outlineAt } from "./outline.ts";
 import { buildPrinter, canvas, FACE, Kit, NOZZLE_Y, PARKED_Y, spool, spoolParts, type PrinterModel, type SpoolParts } from "./printerModel.ts";
 
 /**
@@ -89,6 +92,16 @@ class Ease {
 }
 const rand = (seed: number) => () => ((seed = (seed * 16807) % 2147483647), seed / 2147483647);
 
+function softDot(): HTMLCanvasElement {
+  const [c, x] = canvas(64, 64), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,.95)");
+  g.addColorStop(0.3, "rgba(255,255,255,.28)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return c;
+}
+
 const U = 144;
 const V = 70;
 /** The vase's outline every few layers, and its flutes. */
@@ -120,6 +133,18 @@ function vase(): THREE.BufferGeometry {
   g.setIndex(ix);
   g.computeVertexNormals();
   return g;
+}
+
+/** The ridges a print has, one to a layer: far coarser than real ones, which nobody could see from here, and gone where they'd shimmer. */
+function layered(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLayer;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLayer = position.y * length(modelMatrix[1].xyz) * 34.0;");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vLayer;")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * cos(vLayer * 6.2832) * 0.3 * (1.0 - smoothstep(0.22, 0.5, fwidth(vLayer))));");
+  };
+  m.customProgramCacheKey = () => "layered";
+  return m;
 }
 
 export class BenchScene {
@@ -176,6 +201,16 @@ export class BenchScene {
   private readonly below = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
   private readonly above = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private printH = 1.35;
+  /** The layer being laid: its line, how far round the nozzle has come, and how high it was cut. */
+  private readonly fresh = new THREE.Group();
+  private readonly freshMat: THREE.LineBasicMaterial;
+  private readonly hot: THREE.Sprite;
+  private line: Float32Array = new Float32Array();
+  private lineAt = -1;
+  private gone = 0;
+  /** The feeder's bay the print is drawing from. */
+  private turning = -1;
+  private readonly nib = { x: 0, z: 0 };
   /* The model being checked. */
   private readonly table = new THREE.Group();
   private readonly stand = new THREE.Group();
@@ -187,6 +222,8 @@ export class BenchScene {
   private readonly modelMat: THREE.MeshStandardMaterial;
   private readonly hangMat: THREE.MeshBasicMaterial;
   private model: THREE.Mesh | null = null;
+  private readonly marks = new THREE.Group();
+  private near: { w: number; h: number; y: number } | null = null;
   private born = -9;
   private readonly motes: THREE.Points;
 
@@ -194,6 +231,8 @@ export class BenchScene {
     private readonly el: HTMLCanvasElement,
     private readonly hooks: { onGo: (s: Station) => void; onPick: (kind: "spool" | "card" | "print", id: string) => void },
     private readonly still: boolean,
+    /** His window wall, when the private plan could be read; else the set's own. */
+    private readonly plan: OfficeWall | null = null,
   ) {
     this.gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: "high-performance" });
     this.gl.setPixelRatio(canvasDpr());
@@ -210,7 +249,10 @@ export class BenchScene {
     this.scene.environment = this.env;
 
     const k = this.kit;
-    this.solid = k.mat({ color: GOLD, roughness: 0.42, side: THREE.DoubleSide, clippingPlanes: [this.below] });
+    this.solid = layered(k.mat({ color: GOLD, roughness: 0.42, side: THREE.DoubleSide, clippingPlanes: [this.below] }));
+    this.freshMat = k.keep(new THREE.LineBasicMaterial({ color: GOLD, toneMapped: false }));
+    this.hot = new THREE.Sprite(k.keep(new THREE.SpriteMaterial({ map: k.tex(softDot()), color: 0xffc27a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })));
+    this.hot.scale.setScalar(0.34);
     this.wire = k.keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.38, clippingPlanes: [this.above] }));
     this.cageMat = k.keep(new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.8 }));
     this.modelMat = k.mat({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
@@ -223,7 +265,8 @@ export class BenchScene {
     this.scene.add(this.machine.group);
     this.pickable(this.machine.group, "printer");
     this.printed = new THREE.Group();
-    this.machine.plate.add(this.printed);
+    this.machine.plate.add(this.printed, this.fresh);
+    this.fresh.add(this.hot);
     this.standIn();
     this.checkPlate();
     this.motes = this.nanites();
@@ -266,15 +309,9 @@ export class BenchScene {
   /** The office, with his two plants beside the printer. Returns the computer's screens. */
   private room(): THREE.Mesh[] {
     const kit = this.set3d(), o = this.office;
-    const screens = buildOffice(kit, this.walls, o, { left: -6.5, spools: false });
+    const screens = buildOffice(kit, this.walls, o, { ...(this.plan ?? { left: -6.5 }), spools: false });
     greenLamp(kit, o).material = this.kit.keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.78, 0.2), toneMapped: false }));
-    const [hc, hx] = canvas(64, 64), soft = hx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    soft.addColorStop(0, "rgba(255,255,255,.9)");
-    soft.addColorStop(0.35, "rgba(255,255,255,.26)");
-    soft.addColorStop(1, "rgba(255,255,255,0)");
-    hx.fillStyle = soft;
-    hx.fillRect(0, 0, 64, 64);
-    const halo = new THREE.Sprite(this.kit.keep(new THREE.SpriteMaterial({ map: this.kit.tex(hc), color: 0x39ff7a, opacity: 0.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+    const halo = new THREE.Sprite(this.kit.keep(new THREE.SpriteMaterial({ map: this.kit.tex(softDot()), color: 0x39ff7a, opacity: 0.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
     halo.position.set(-0.86, 0.9, -0.29);
     halo.scale.set(0.5, 2.1, 1);
     o.add(halo);
@@ -291,6 +328,10 @@ export class BenchScene {
     };
     snakeLeaves(pot(BESIDE_PRINTER.snake, 0.092, 0.15, 0.93, 0x2b3f66), leafMat(OFFICE_SKIN.snake(), { roughness: 0.5, emissiveIntensity: 0.05 }));
     zzLeaves(kit, pot(BESIDE_PRINTER.zz, 0.112, 0.165, 0.9, 0x35373c), leafMat(OFFICE_SKIN.zz(), { roughness: 0.22, emissiveIntensity: 0.05 }), stem);
+    // A wall that steps aside is joined up by itself, and so is each screen left alone.
+    const sides = o.children.filter((q) => q.userData.side);
+    for (const q of sides) fuse(q);
+    fuse(o, [...sides, ...screens]);
     o.scale.setScalar(M);
     o.position.copy(HERE);
     this.scene.add(o);
@@ -308,7 +349,7 @@ export class BenchScene {
   private lamps() {
     const s = this.scene, day = this.walls.day;
     s.environmentIntensity = 0.17 + 0.2 * day;
-    this.key.color.set(day > 0.5 ? 0xfff4e4 : 0xffe4c4);
+    this.key.color.set(day > 0.5 ? 0xfff6ea : 0xfff0e0);
     this.key.intensity = 720 + 330 * day;
     this.sun.color.set(day > 0.5 ? 0xfff0da : 0x8fa8e0);
     this.sun.intensity = 250 + 1300 * day;
@@ -325,7 +366,7 @@ export class BenchScene {
       s.add(l, l.target);
     }
     for (const [color, power, reach, x, y, z] of [
-      [0xffd9b0, 46, 60, -1.7, 1.7, 2.2],
+      [0xffe6cc, 46, 60, -1.7, 1.7, 2.2],
       [0x39ff7a, 30, 24, -0.8, 1.15, -0.12],
       // Low in front of the rails, so the colours under the top read.
       [0xffe3c2, 26, 22, -0.45, 0.62, 1.25],
@@ -365,6 +406,7 @@ export class BenchScene {
       o.removeFromParent();
     }
     this.printH = high;
+    this.lineAt = -1;
     const m = new THREE.Mesh(g, this.solid);
     m.castShadow = m.receiveShadow = true;
     const w = new THREE.LineSegments(ghost, this.wire);
@@ -384,12 +426,34 @@ export class BenchScene {
     this.shade = 4;
   }
 
+  /** Cuts the shape where the nozzle is, when it has climbed enough to look different. */
+  private layer(high: number) {
+    const m = this.printed.children[0] as THREE.Mesh | undefined;
+    if (!m || Math.abs(high - this.lineAt) < 0.012) return;
+    this.lineAt = high;
+    const cut = Math.min(high, this.printH - 0.004) / m.scale.y, p = m.geometry.getAttribute("position").array, ix = m.geometry.getIndex()?.array ?? null, l = outlineAt(p, ix, Math.max(0.003, cut));
+    for (let i = 0; i < l.length; i++) l[i]! *= i % 2 ? m.scale.z : m.scale.x;
+    this.line = l;
+    const old = this.fresh.getObjectByName("line") as THREE.Line | undefined;
+    old?.geometry.dispose();
+    old?.removeFromParent();
+    if (!l.length) return;
+    const v = new Float32Array((l.length / 2) * 3);
+    for (let i = 0; i < l.length / 2; i++) v.set([l[i * 2]!, 0.004, l[i * 2 + 1]!], i * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(v, 3));
+    const o = new THREE.Line(g, this.freshMat);
+    o.name = "line";
+    this.fresh.add(o);
+  }
+
   /* ── the check plate ── */
 
   /** Set down on the clear front of the bench while a model is checked, and put away after. */
   private checkPlate() {
     this.stand.position.copy(PLATE);
     this.stand.add(this.table);
+    this.table.add(this.marks);
     this.scene.add(this.stand);
     this.pickable(this.stand, "check");
   }
@@ -433,6 +497,43 @@ export class BenchScene {
     this.table.add(g);
   }
 
+  /** How wide, deep and high it is, marked beside it; and how close to stand, so a cable clip isn't a speck. */
+  private sizes(soup: Float32Array) {
+    let w = 0, d = 0, h = 0;
+    for (let i = 0; i < soup.length; i += 3) {
+      w = Math.max(w, Math.abs(soup[i]!));
+      d = Math.max(d, Math.abs(soup[i + 1]!));
+      h = Math.max(h, soup[i + 2]!);
+    }
+    const mm = [w * 2, d * 2, h];
+    [w, d, h] = [w / 100, d / 100, h / 100];
+    const wide = Math.max(w, d) * 2, room = VIEWS.check, s = Math.min(1, Math.max(0.17, wide / 2.3, h / 2.3));
+    this.near = { w: room.w * s, h: room.h * s, y: room.y * s * 0.86 };
+    const gap = 0.16 * s, end = 0.05 * s, y = 0.07, x1 = w + gap, z1 = d + gap, v = [-w, y, z1, w, y, z1, -w, y, z1 - end, -w, y, z1 + end, w, y, z1 - end, w, y, z1 + end, x1, y, -d, x1, y, d, x1 - end, y, -d, x1 + end, y, -d, x1 - end, y, d, x1 + end, y, d, -w - gap, y, d, -w - gap, y + h, d, -w - gap - end, y + h, d, -w - gap + end, y + h, d];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    this.marks.add(new THREE.LineSegments(g, this.cageMat));
+    for (const [n, x, up, z] of [[mm[0]!, 0, y, z1 + 0.13 * s], [mm[1]!, x1 + 0.2 * s, y, 0], [mm[2]!, -w - gap - 0.2 * s, y + h / 2, d]] as const) {
+      const [c, q] = canvas(192, 80), t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      q.font = `600 50px ${FACE}`;
+      q.textAlign = "center";
+      q.textBaseline = "middle";
+      q.lineWidth = 10;
+      q.lineJoin = "round";
+      q.strokeStyle = "rgba(12,11,13,.85)";
+      const say = String(Math.round(n * 10) / 10);
+      q.strokeText(say, 96, 42);
+      q.fillStyle = "#f7e6bd";
+      q.fillText(say, 96, 42);
+      const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false }));
+      o.position.set(x, up, z);
+      o.scale.set(0.5 * s, 0.21 * s, 1);
+      o.renderOrder = 7;
+      this.marks.add(o);
+    }
+  }
+
   setModel(m: CheckedModel | null) {
     if (this.model) {
       for (const o of this.model.children) (o as THREE.Mesh).geometry.dispose();
@@ -440,9 +541,18 @@ export class BenchScene {
       this.model.removeFromParent();
       this.model = null;
     }
+    for (const o of this.marks.children) {
+      if (o instanceof THREE.Sprite) {
+        o.material.map?.dispose();
+        o.material.dispose();
+      } else (o as THREE.LineSegments).geometry.dispose();
+    }
+    this.marks.clear();
+    this.near = null;
     this.cageMat.color.set(m && !m.fits ? 0xff6a4d : GOLD);
     this.shade = 4;
     if (!m) return;
+    this.sizes(m.soup);
     const g = upright(m.soup), n = m.kinds.length, c = new Float32Array(n * 9);
     const paint = [new THREE.Color(0xd9d3c6), new THREE.Color(0x4fae9f), new THREE.Color(0xe2462f)];
     for (let f = 0; f < n; f++) {
@@ -478,8 +588,11 @@ export class BenchScene {
     this.facts = f;
     this.plateFor(f.plate);
     this.solid.color.set(f.color);
+    this.freshMat.color.set(f.color).lerp(new THREE.Color(0xffffff), 0.45);
     this.wire.color.set(f.color).lerp(new THREE.Color(GOLD), 0.5);
-    this.printed.visible = f.busy;
+    this.printed.visible = this.fresh.visible = f.busy;
+    this.turning = f.busy ? f.trays.findIndex((t) => t.now && /^A[1-4]$/.test(t.slot)) : -1;
+    this.turning = this.turning < 0 ? -1 : Number(f.trays[this.turning]!.slot[1]) - 1;
     this.paintScreen();
     void document.fonts?.ready.then(() => !this.dead && this.facts === f && this.paintScreen());
 
@@ -765,11 +878,13 @@ export class BenchScene {
   private readonly tick = (now: number) => {
     if (this.dead || !this.shown) return;
     this.raf = requestAnimationFrame(this.tick);
-    if (this.last && now - this.last < liteStep(this.moving())) return;
+    // With only leaves and dust adrift, half the frames look the same as all of them.
+    const idle = !this.moving() && this.t - this.swing.at > 1.5;
+    if (this.last && now - this.last < Math.max(liteStep(this.moving()), idle ? 30 : 0)) return;
     const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
     this.last = now;
     // A machine that can't keep up gets fewer pixels, not fewer frames.
-    this.slow = raw > 1 / 32 ? this.slow + 1 : Math.max(0, this.slow - 2);
+    this.slow = raw > (idle ? 1 / 20 : 1 / 32) ? this.slow + 1 : Math.max(0, this.slow - 2);
     if (this.slow > 45 && this.gl.getPixelRatio() > 1) {
       this.gl.setPixelRatio(Math.max(1, this.gl.getPixelRatio() - 0.5));
       this.resize();
@@ -779,7 +894,7 @@ export class BenchScene {
     this.draw();
   };
   private moving(): boolean {
-    return this.grab.held || Math.abs(this.cx.v) + Math.abs(this.dist.v) + Math.abs(this.spin.v) > 0.05;
+    return this.grab.held || this.shade > 1 || Math.abs(this.cx.v) + Math.abs(this.cy.v) + Math.abs(this.dist.v) + Math.abs(this.spin.v) > 0.05;
   }
   private draw() {
     if (this.shade > 0) {
@@ -797,7 +912,7 @@ export class BenchScene {
 
   private step(dt: number) {
     this.t += dt;
-    const { still, facts: f } = this, v = VIEWS[this.at], s = this.swing;
+    const { still, facts: f } = this, v = this.at === "check" && this.near ? { ...VIEWS.check, ...this.near } : VIEWS[this.at], s = this.swing;
     this.keys?.step(dt);
     if (this.at !== "check" && this.t - s.at > 7) s.turn = s.tilt = s.zoom = 0;
 
@@ -824,7 +939,7 @@ export class BenchScene {
     this.stand.scale.setScalar(size);
     this.stand.visible = size > 0.02;
     // Drawn over everything, so only where it is being looked at.
-    this.hangMat.visible = this.at === "check";
+    this.hangMat.visible = this.marks.visible = this.at === "check";
     if (Math.abs(size - (shown ? 1 : 0.001)) > 0.01) this.shade = Math.max(this.shade, 2);
 
     // The checked model grows out of the plate once, then turns with the hand.
@@ -847,10 +962,19 @@ export class BenchScene {
     this.below.constant = cut;
     this.above.constant = -cut;
     if (busy && !still) {
-      const a = this.t * 1.7, r = 0.46 + 0.1 * Math.sin(this.t * 0.31);
-      m.head.position.x = Math.cos(a) * r + Math.sin(this.t * 7) * 0.05;
-      m.rods.position.z = Math.sin(a) * r - 0.1;
+      this.layer(high);
+      this.gone += dt * 0.9;
+      along(this.line, this.gone, this.nib);
+      // The belts take up a jump from one loop to the next.
+      const q = 1 - Math.exp(-dt * 16);
+      m.head.position.x += (this.nib.x - m.head.position.x) * q;
+      m.rods.position.z += (this.nib.z - 0.1 - m.rods.position.z) * q;
+      m.bays[this.turning]?.rotateZ(-dt * 0.22);
+      this.fresh.position.y = high;
+      this.hot.position.set(m.head.position.x, 0.02, m.rods.position.z + 0.1);
+      this.hot.material.opacity = 0.62 + 0.14 * Math.sin(this.t * 9);
     } else {
+      this.fresh.visible = false;
       m.head.position.x = busy ? 0.4 : 1.02;
       m.rods.position.z = busy ? 0.1 : -1.2;
     }
@@ -873,6 +997,8 @@ export class BenchScene {
     for (const t of this.covers.values()) t.dispose();
     for (const o of this.model?.children ?? []) (o as THREE.Mesh).geometry.dispose();
     this.model?.geometry.dispose();
+    this.setModel(null);
+    for (const o of this.fresh.children) if (o instanceof THREE.Line) o.geometry.dispose();
     for (const o of this.printed.children) (o as THREE.Mesh).geometry.dispose();
     this.office.traverse((o) => {
       const m = o as THREE.Mesh;

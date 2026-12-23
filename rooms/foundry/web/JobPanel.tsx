@@ -74,6 +74,7 @@ export function JobPanel({ job: j, days, now, setup, signedIn, onSignIn }: { job
           ))}
         </ol>
       )}
+      {j.stepsBy === null && j.on && <p className="fh-small">It is at work in the code; it hasn&apos;t sent its steps.</p>}
       {j.stepsBy === "github" && <p className="fh-small">These are GitHub&apos;s own milestones; the thread hasn&apos;t sent its steps.</p>}
       <dl className="fh-facts">
         {facts.map(([k, v]) => (

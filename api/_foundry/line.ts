@@ -45,8 +45,15 @@ export interface LineThread extends LineSent {
   at: number;
   log: [at: number, done: number, of: number][];
 }
+/** The last sign of a thread at work in the repo (scripts/foundry-beat.mjs): when, since when, and in which rooms. */
+export interface LineBeat {
+  at: number;
+  first: number;
+  rooms: string[];
+}
 export interface LineKept {
   threads: Record<string, LineThread>;
+  beats?: Record<string, LineBeat>;
 }
 const NONE: LineKept = { threads: {} };
 
@@ -96,8 +103,26 @@ export function mergeLine(cur: LineKept, sent: readonly LineSent[], now: number)
     // What an update leaves out (the issue, the model, the usage) stays as it was; usage never goes back down.
     threads[s.id] = { ...had, ...s, ...(had?.usd !== undefined && { usd: Math.max(had.usd, s.usd ?? 0) }), first: had?.first ?? now, at: now, log: same ? log : [...log, [now, done, s.steps.length] as [number, number, number]].slice(-MAX_LOG) };
   }
-  return { threads };
+  return { ...cur, threads };
 }
+
+/** `{ id, rooms }`, or null when it doesn't read. */
+export function readBeat(raw: unknown): { id: string; rooms: string[] } | null {
+  const r = raw as { id?: unknown; rooms?: unknown } | null;
+  if (!r || typeof r !== "object" || typeof r.id !== "string" || !/^[A-Za-z0-9]{8,60}$/.test(r.id)) return null;
+  if (!Array.isArray(r.rooms) || r.rooms.length > 4 || !r.rooms.every((x) => typeof x === "string" && /^[a-z][a-z-]{1,19}$/.test(x))) return null;
+  return { id: r.id, rooms: r.rooms as string[] };
+}
+/** Signs further apart than this are two rounds of work. */
+const ROUND_MS = 2 * 3_600_000;
+const MAX_BEATS = 200;
+export function mergeBeat(cur: LineKept, sent: { id: string; rooms: string[] }, now: number): LineKept {
+  const kept = Object.entries(cur.beats ?? {}).filter(([id, b]) => id !== sent.id && now - b.at < LINE_KEEP_MS).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_BEATS - 1);
+  const had = cur.beats?.[sent.id], same = had && now - had.at < ROUND_MS;
+  return { ...cur, beats: { ...Object.fromEntries(kept), [sent.id]: { at: now, first: same ? had.first : now, rooms: sent.rooms.length || !same ? sent.rooms : had.rooms } } };
+}
+export const saveBeat = (blob: BlobBackend, sent: { id: string; rooms: string[] }, now: number): Promise<true> =>
+  updateJson<LineKept, true>(blob, LINE_PATH, NONE, (cur) => ({ next: mergeBeat(cur, sent, now), result: true }));
 
 export async function saveLine(blob: BlobBackend, sent: readonly LineSent[], now: number): Promise<number> {
   return updateJson<LineKept, number>(blob, LINE_PATH, NONE, (cur) => {
@@ -124,6 +149,8 @@ export interface HallThread {
   started: number;
   /** When it last sent its steps; null when only its usage is known. */
   at: number | null;
+  /** When it last showed it was at work in the repo, since when, and in which rooms; it needs no checklist for that. */
+  beat?: LineBeat | null;
 }
 export interface HallRead {
   threads: HallThread[];
@@ -139,16 +166,16 @@ const DAYS = 14;
 export function hallRead(line: LineKept, claude: OutsideKept["claude"], now: number): HallRead {
   const threads: HallThread[] = [];
   const used = claude?.threads ?? {};
-  for (const id of new Set([...Object.keys(line.threads), ...Object.keys(used)])) {
-    const l = line.threads[id];
+  for (const id of new Set([...Object.keys(line.threads), ...Object.keys(used), ...Object.keys(line.beats ?? {})])) {
+    const l = line.threads[id], beat = line.beats?.[id] ?? null;
     const u = used[id];
-    const last = Math.max(l?.at ?? 0, u ? Date.parse(u.last) : 0);
+    const last = Math.max(l?.at ?? 0, u ? Date.parse(u.last) : 0, beat?.at ?? 0);
     if (now - last > SEEN_MS) continue;
     // Its own word on usage counts when it is the higher one: a running total only grows.
     const own = l?.usd !== undefined && l.usd >= (u?.usd ?? 0);
     threads.push({
       id,
-      title: l?.title ?? u!.title,
+      title: l?.title ?? u?.title ?? "",
       state: l?.state ?? null,
       steps: l?.steps ?? [],
       log: l?.log ?? [],
@@ -157,8 +184,9 @@ export function hallRead(line: LineKept, claude: OutsideKept["claude"], now: num
       usd: own ? l!.usd! : (u?.usd ?? null),
       usdAt: own ? l!.at : u ? (claude?.at ?? null) : null,
       tokens: u ? u.tokensIn + u.tokensOut + u.cacheRead + u.cacheWrite : null,
-      started: u ? Date.parse(u.created) : l!.first,
+      started: u ? Date.parse(u.created) : (l?.first ?? beat!.first),
       at: l?.at ?? null,
+      beat,
     });
   }
   const growth = claude?.growth ?? {};

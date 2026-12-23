@@ -171,7 +171,7 @@ OpenAI admin keys (`anthropic-admin-key`, `openai-admin-key`). Neither provider 
 keys could manage the organizations. They are set from Cloud Shell, never settable from the site (`NEVER_SETTABLE`), sent
 only in a header to each provider's own API host, and used only for GETs of the two report paths each. The report is
 read only in a passkey session (`/api/boiler-usage`, TB1). So is what the project's threads say they are doing, which
-they send with the same feed key for the Foundry's hall (`/api/foundry-line`, #1372): the key can add or change a line,
+they send with the same feed key for the Foundry's hall (`/api/foundry-line`, #1372), along with a sign that a thread is at work (its id and room names, `scripts/foundry-beat.mjs`): the key can add or change a line,
 never read one.
 
 Since #1025 the resume does leave Azure: the Job search's AI fit check (`api/_annex/fit.ts`) sends Claude Sonnet

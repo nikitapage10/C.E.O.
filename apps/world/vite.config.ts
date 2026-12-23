@@ -4,6 +4,11 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin, type Rolldown } from "vite";
+// @ts-expect-error a plain node script, with no types of its own
+import { beat } from "../../scripts/foundry-beat.mjs";
+
+// A Claude thread that builds is at work: the Foundry's hall shows it (#1372). Does nothing anywhere else.
+beat();
 
 type OutputChunk = Rolldown.OutputChunk;
 

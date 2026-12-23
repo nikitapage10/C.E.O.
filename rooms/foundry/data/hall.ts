@@ -144,9 +144,23 @@ const isChecking = (steps: readonly LineStep[]) => {
 const allDone = (steps: readonly LineStep[]) => steps.length > 0 && steps.every((s) => s.s === "done");
 /** The thread has nothing more to do, by its own word. */
 const finished = (t: HallThread | null) => !!t && (t.state === "done" || (t.state === "working" && allDone(t.steps)));
+/** A sign of work this long after the thread's last word is a new round, not the end of the old one. */
+const ROUND_MS = HOUR / 6;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/**
+ * A thread at work in the repo is working, whatever its last checklist says: its signs of work (scripts/foundry-beat.mjs)
+ * count as word from it. A round it has sent no steps for has none; with no title known, it goes by its rooms.
+ */
+function heardAtWork(t: HallThread): HallThread {
+  const title = t.title || (t.beat?.rooms.length ? `Work on the ${t.beat.rooms.map(cap).join(" and the ")}` : "A thread at work");
+  if (!t.beat || t.beat.at <= (t.at ?? 0)) return { ...t, title };
+  const over = t.at === null || t.state !== "working" || allDone(t.steps) || t.beat.at - t.at > QUIET_MS;
+  if (!over) return { ...t, title, at: t.beat.at };
+  return t.at !== null && t.beat.at - t.at < ROUND_MS ? { ...t, title } : { ...t, title, state: "working", steps: [], log: [], at: t.beat.at };
+}
 /** Its work is on main and nobody has said a thing since: it shipped, with or without a pull request or a label. */
 const hasShipped = (land: Landing | undefined, t: HallThread | null, now: number): boolean =>
-  !!land && t?.state !== "waiting" && (finished(t) || ((t?.at ?? 0) <= land.at && now - land.at > SETTLE_MS));
+  !!land && t?.state !== "waiting" && (finished(t) || now - Math.max(land.at, t?.at ?? 0) > ((t?.at ?? 0) <= land.at ? SETTLE_MS : QUIET_MS));
 const share = (steps: readonly LineStep[]) => (steps.length ? steps.reduce((s, x) => s + (x.s === "done" ? 1 : x.s === "now" ? 0.5 : 0), 0) / steps.length : 0);
 const urlOf = (id: string) => `https://claude.ai/code/session_${id}`;
 
@@ -162,7 +176,7 @@ export interface Hall {
 
 /** Everything in the hall right now. */
 export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" | "timings" | "landings">, changelog: readonly Change[], pending: readonly Crate[], trails: readonly Trail[] | null, read: HallRead | null, now: number): Hall {
-  const threads = read?.threads ?? [], taken = new Set<string>();
+  const threads = (read?.threads ?? []).map(heardAtWork), taken = new Set<string>();
   const threadFor = (issue: number, line: string | undefined) => {
     return threads.find((x) => x.issue === issue) ?? threads.find((x) => !x.issue && sameThread(line, x.title)) ?? null;
   };
@@ -236,7 +250,7 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
 
   /* threads with no issue: designing while under half their steps are done, then building, then checking */
   for (const t of threads) {
-    if (taken.has(t.id) || t.at === null || !t.steps.length || now - t.at > LEFT_MS) continue;
+    if (taken.has(t.id) || t.at === null || (!t.steps.length && !t.beat) || now - t.at > LEFT_MS) continue;
     const land = landings.find((x) => x.thread === t.id);
     if (land && hasShipped(land, t, now)) {
       // Its shipped issues already stand on the shelf; without one, what it pushed does.
@@ -250,11 +264,11 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
     // Silence isn't work: a thread that stopped sending its steps isn't building anything any more.
     if (finished(t) || (t.state === "working" && now - Math.max(t.at, land?.at ?? 0) > QUIET_MS)) continue;
     const half = (done: number, of: number) => of > 0 && done >= of / 2;
-    const stage: Station = isChecking(t.steps) || allDone(t.steps) ? 3 : half(t.steps.filter((s) => s.s === "done").length, t.steps.length) ? 2 : 1;
+    const stage: Station = !t.steps.length ? 2 : isChecking(t.steps) || allDone(t.steps) ? 3 : half(t.steps.filter((s) => s.s === "done").length, t.steps.length) ? 2 : 1;
     const built = stage > 1 ? (t.log.find(([, done, of]) => half(done, of))?.[0] ?? t.at) : null;
     jobs.push({
       id: `t${t.id}`, name: t.title, ...lookOf(t.title), stage, on: t.state === "working" && now - t.at < QUIET_MS, needs: t.state === "waiting" ? "Waiting for you" : null,
-      steps: t.steps, stepsBy: "thread", progress: share(t.steps), ...usage(t), times: [null, t.started, built, stage === 3 ? t.at : null, null], issue: null, pr: null, thread: t.title, crate: null, change: null, heard: t.at,
+      steps: t.steps, stepsBy: t.steps.length ? "thread" : null, progress: t.steps.length ? share(t.steps) : 0.08, ...usage(t), times: [null, t.started, built, stage === 3 ? t.at : null, null], issue: null, pr: null, thread: t.title, crate: null, change: null, heard: t.at,
     });
   }
   return { jobs, live: jobs.filter((j) => j.stage === 4 && now - j.heard < DAY).length, left };

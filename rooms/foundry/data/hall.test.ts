@@ -95,6 +95,18 @@ describe("which station a job stands at", () => {
     expect(hallJobs(data([]), [], [], [], r, NOW).jobs).toEqual([]);
   });
 
+  it("shows a thread at work that never sent its steps, and a new round after its last list was done", () => {
+    const sign = (at: number, rooms = ["green", "exchange"]) => ({ at, first: at, rooms });
+    const go = (o: Partial<HallThread>) => at(hallJobs(data([]), [], [], [], read(thread("aaaaaaaa1", o)), NOW).jobs, "taaaaaaaa1");
+    expect(go({ title: "", at: null, state: null, steps: [], beat: sign(NOW - 60_000) })).toMatchObject({ stage: 2, on: true, name: "Work on the Green and the Exchange", steps: [] });
+    expect(go({ state: "done", at: NOW - 5 * HOUR, beat: sign(NOW - 60_000) })).toMatchObject({ stage: 2, on: true, steps: [] });
+    // The checks a thread runs as it finishes are no new round, and an old sign is no work.
+    expect(go({ state: "done", at: NOW - 120_000, beat: sign(NOW - 60_000) })).toBeUndefined();
+    expect(go({ at: null, state: null, steps: [], beat: sign(NOW - QUIET_MS - 1) })).toBeUndefined();
+    // Mid-round, its own steps stay, and the sign keeps it from going quiet.
+    expect(go({ at: NOW - QUIET_MS - 1, beat: sign(NOW - HOUR) })).toMatchObject({ on: true, stepsBy: "thread" });
+  });
+
   it("shows the next round of a thread whose issue has shipped, until that round is done", () => {
     const go = (o: Partial<HallThread>) => hallJobs(data([]), [ship(4, NOW - 5 * HOUR)], [], [], read(thread("aaaaaaaa1", { issue: 4, ...o })), NOW).jobs.map((j) => [j.id, j.stage]);
     expect(go({})).toEqual([["i4", 4], ["taaaaaaaa1", 1]]);

@@ -3,6 +3,7 @@
  * (api/_site/roomkeys.ts), no query, one closed shape, at most 1 MB:
  *
  *   { studio?: StudioDay[], threads?: ClaudeThread[] }   counts by day and model, and threads' running totals (./outside.ts)
+ *   { beat: { id, rooms } }                              a thread at work in the repo, for the same hall
  *   { line: LineSent[] }                                the threads' own checklists, for the Foundry's hall (../_foundry/line.ts)
  *   { pull: true }                                       read the providers' own numbers now instead of tonight
  *
@@ -13,7 +14,7 @@
  */
 
 import { pickBlob, type BlobBackend } from "../_blob.js";
-import { readLine, saveLine } from "../_foundry/line.js";
+import { readBeat, readLine, saveBeat, saveLine } from "../_foundry/line.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
 import { runUsagePull } from "./admin.js";
 import { readEleven, runElevenPull } from "./eleven.js";
@@ -56,17 +57,20 @@ export async function usageFeed(request: Request, deps: FeedDeps): Promise<Respo
     return json({ ok: true, ...(typeof truth === "string" ? { providers: truth } : truth), eleven, ...(kept && { elevenStatus: kept.status, elevenPermission: kept.permission === true }) });
   }
 
-  if (!keys.length || keys.some((k) => k !== "studio" && k !== "threads" && k !== "line")) return json({ error: "shape" }, 400);
+  if (!keys.length || keys.some((k) => k !== "studio" && k !== "threads" && k !== "line" && k !== "beat")) return json({ error: "shape" }, 400);
   const studio = "studio" in body ? readStudioRows(body.studio) : undefined;
   const threads = "threads" in body ? readThreads(body.threads) : undefined;
   const line = "line" in body ? readLine(body.line) : undefined;
   if (line === null) return json({ error: "line" }, 400);
+  const beat = "beat" in body ? readBeat(body.beat) : undefined;
+  if (beat === null) return json({ error: "beat" }, 400);
   if (studio === null) return json({ error: "studio" }, 400);
   if (threads === null) return json({ error: "threads" }, 400);
   try {
     const kept = studio || threads ? await saveOutside(deps.blob, { ...(studio && { studio }), ...(threads && { threads }) }, deps.now) : {};
     // The daily send also writes down the PC's reading of Claude's week, so no day is missed when nobody opens the tab.
     if (threads) await readOutside(deps.blob, deps.now).catch(() => null);
+    if (beat) await saveBeat(deps.blob, beat, deps.now);
     return json({ ok: true, ...kept, ...(line && { line: await saveLine(deps.blob, line, deps.now) }) });
   } catch {
     return json({ error: "not-kept" }, 502);

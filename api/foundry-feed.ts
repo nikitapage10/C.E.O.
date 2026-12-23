@@ -245,9 +245,16 @@ const timings = memo(TIMINGS_TTL * 1000, async () => {
   );
 });
 
+/** The 40 issues touched last, and every open one: an idea waiting for Nikita's pick stays on the page however old it is. */
+async function issues(): Promise<unknown[]> {
+  const [recent, open] = (await Promise.all([read("/issues?labels=foundry&state=all&sort=updated&per_page=40"), read("/issues?labels=foundry&state=open&sort=updated&per_page=60").catch(() => [])])) as { number: number }[][];
+  const seen = new Set(recent!.map((i) => i.number));
+  return [...recent!, ...open!.filter((i) => !seen.has(i.number))];
+}
+
 const feed = memo(TTL * 1000, async () => {
-  const [issues, runs, e2e, live, pulls, commits, board, prs, pushed, timed] = await Promise.all([
-    read("/issues?labels=foundry&state=all&sort=updated&per_page=40"),
+  const [listed, runs, e2e, live, pulls, commits, board, prs, pushed, timed] = await Promise.all([
+    issues(),
     read("/actions/workflows/checks.yml/runs?branch=main&per_page=1").catch(() => ({ workflow_runs: [] })),
     read("/actions/workflows/e2e.yml/runs?branch=main&exclude_pull_requests=true&per_page=10").catch(() => ({ workflow_runs: [] })),
     read("/actions/workflows/live-watch.yml/runs?branch=main&per_page=1").catch(() => ({ workflow_runs: [] })),
@@ -258,7 +265,7 @@ const feed = memo(TTL * 1000, async () => {
     branches().catch((): number[] => []),
     timings().catch((): PullTiming[] => []),
   ]);
-  return JSON.stringify({ issues, runs, e2e, live, pulls, commits, jobs: board, open: prs, branches: pushed, timings: timed });
+  return JSON.stringify({ issues: listed, runs, e2e, live, pulls, commits, jobs: board, open: prs, branches: pushed, timings: timed });
 });
 
 export async function GET(req: Request): Promise<Response> {

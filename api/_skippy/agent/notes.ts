@@ -21,13 +21,14 @@ import { plainLine } from "../../foundry.js";
 import { memoryRefusal, type Refusal } from "./memory.js";
 
 export const NOTES_PATH = "desk/skippy/memory/notes.json";
-export const NOTE_KINDS = ["rule", "request"] as const;
+/** "lesson": a rule the upkeep pass suggests from his conversations (./distill.ts); it does nothing until he keeps it in the Cortex. */
+export const NOTE_KINDS = ["rule", "request", "lesson"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 export const NOTE_STATES = ["waiting", "building", "done"] as const;
 export type NoteState = (typeof NOTE_STATES)[number];
 export const NOTE_MAX = 280;
 /** Rules ride in every turn, so they are few; requests are many. */
-export const KIND_MAX: Record<NoteKind, number> = { rule: 30, request: 200 };
+export const KIND_MAX: Record<NoteKind, number> = { rule: 30, request: 200, lesson: 12 };
 
 export interface Note {
   id: string;

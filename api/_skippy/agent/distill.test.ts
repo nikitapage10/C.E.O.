@@ -51,6 +51,21 @@ describe("Skippy learns from conversations (#1126)", () => {
     expect((await ledger.load()) as object).not.toEqual({});
   });
 
+  it("offers lessons from the conversations as suggestions, never as rules", async () => {
+    const memory = await withTurns();
+    const kept: [string, string][] = [];
+    let asked = "";
+    const notes = {
+      list: async () => [{ id: "n000000000001", kind: "rule" as const, text: "Sample rule", at: new Date(NOW).toISOString() }],
+      add: async (kind: string, text: string) => (kept.push([kind, text]), { ok: true as const, had: false, note: { id: "n000000000002", kind: "lesson" as const, text, at: new Date(NOW).toISOString() } }),
+    };
+    const call = async (p: { messages: { content: unknown }[] }) => ((asked = String(p.messages[0]?.content)), reply({ facts: [], core: "", pages: [], recent: "", curious: [], lessons: ["Give the link when a step needs a page", "Second", "Third", "Fourth"] }));
+    const got = await distill({ memory, ledger: new MemoryChatLedger(), env: {}, now: NOW, call: call as never, spent: async () => 0, notes: notes as never });
+    expect(got).toMatchObject({ state: "learned", lessons: 3 });
+    expect(kept.map(([k]) => k)).toEqual(["lesson", "lesson", "lesson"]);
+    expect(asked).toContain("<rules>\n- Sample rule");
+  });
+
   it("calls no model on a night with nothing new, or when Skippy's month is spent", async () => {
     const memory = await withTurns();
     let calls = 0;

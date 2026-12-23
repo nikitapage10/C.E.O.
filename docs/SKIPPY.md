@@ -277,8 +277,9 @@ room's submind. Typed, he hands it off (below). He never tells Nikita to go and 
 Typed Desk Skippy is a small agent loop (`api/_skippy/agent/loop.ts`) on top of the chat route (`/api/skippy`) and the
 Kernel (#501), signed-in only:
 
-- **Models.** Three tiers, one turn (#926, below): rules first (no model), then Claude Haiku 5.5's fast pass with
-  every room's tools, then Claude Sonnet 5.5 (effort low, thinking only between tools) or Claude Opus 5.5 for the hard
+- **Models.** Three tiers, one turn (#926, below): rules first (no model), then the first pass with every room's
+  tools (Claude Sonnet 5.6 since 2026-12-23, "one mind": the strong model answers first, up to 4 calls), then
+  Claude Sonnet 5.6 with web search (effort low, thinking only between tools) or Claude Opus 5.5 for the hard
   ones (effort medium), carrying on from what the fast pass found. The tools, Skippy's frozen rules and the surface
   rules plus his core card are three prompt-cached blocks, so a typical turn pays for the cached prefix at a tenth of
   the price. At most four rounds, about 60k input tokens and 2,500 output tokens a turn; the last round can't call a
@@ -414,8 +415,12 @@ Skippy, who works out from the context whether the ask is about this page, anoth
   in plain words ("open the wet-food feeder", "dispense one portion of dry food", "turn on the lights", #1011) run their tool at once
   (`directAsk`, `api/_skippy/agent/words.ts`), even with the month spent, typed on the Desk too (#1015: no Yes tap).
   Target: under 2 s on a call, the device's own time included; no model call.
-- **Tier 1, fast (Haiku 5.5).** Everything else: one pass with every room's tools, the page as a hint, and the core
-  card; it settles anything one direct tool or read answers (at most 2 calls, 600 tokens each, no thinking). It never
+- **Tier 1, the first pass (Sonnet 5.6 since 2026-12-23).** Everything else: every room's tools, the page as a hint,
+  and the core card; it reads, acts and checks in one turn (at most 4 calls, 2,000 tokens each) and never answers
+  with what it is about to do. Every surface (Desk, hold L, phone, room mic, calls) reads and writes one shared
+  conversation (`api/_skippy/thread.ts`: the last 16 lines, dropped after 30 quiet minutes), so a follow-up on
+  another device still knows what "that one" was. Kept chats are also written to a monthly archive that is never
+  trimmed (`api/_skippy/chatlog.ts`); a shop's price may stay in a kept chat, his own money and legal matters never. It never
   claims a missing ability for a tool it has. It judges the ask itself (no keyword rules): `deeper: "no"` answers;
   `"talk"` or `"hard"` hands up; on the Senate, `"floor"` gives a remark on the debate to the members. Target: under 2 s.
 - **Tier 2, deeper (Sonnet 5.5, or Opus 5.5 for a plan or research).** Carries on from what the fast pass read, with
@@ -441,7 +446,7 @@ Skippy, who works out from the context whether the ask is about this page, anoth
 - **On a call, one answer per question (#952).** A slow call web search is passed on once (no polling) and a repeat of
   it is silence (`PASSED_ON`); an answer that lands while one of the call's tools is out is held and put in the moment
   it comes back, never twice, and only its first sentence or two is said (`apps/desk/src/skippy/landing.ts`); the
-  whole answer stays in the chat. The call's captions scroll with the speech (`apps/desk/src/hologram/captions.ts`),
+  whole answer stays in the chat. On a call the chat scrolls with the speech (`apps/desk/src/hologram/captions.ts`),
   and the rest of the site (the Senate, the rooms' voices, the Lattice's sounds and music) is muted for the call and
   brought back after (`@ceo/engine/web/siteSound.ts`).
 - **A call's slow question always lands (#1054).** Nikita, 2026-11-12: a plain web question sat two minutes on filler

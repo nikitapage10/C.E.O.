@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { HOUSES } from "@ceo/engine/lore";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
-import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
+import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, daysLeft, dueWord, inGroup, levelOf, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
+import { COURT, COURT_STORY } from "./plantCourt.ts";
+import { HOUSE_LOOK, PACT, SIGILS, isHouse, type House } from "./plantCrest.ts";
 import "./plants.css";
 
 /**
@@ -20,7 +23,7 @@ const placeOf = (id: PlantId): Place => (PLANTS[id].group === "office" ? "office
 const POT = "The pot waters it from a hidden reservoir. Fill it only once that's empty and the soil feels dry.";
 const NOTE: Partial<Record<PlantId, string>> = { humidifier: "Its manual says to change the water at least every 4 days and clean it weekly." };
 const dayWord = (ms: number) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/Denver", weekday: "short", month: "short", day: "numeric" });
-const lower = (id: PlantId) => (id === "zz" ? PLANTS.zz.name : PLANTS[id].name.toLowerCase());
+const called = (id: PlantId) => (id === "humidifier" ? "the humidifier" : PLANTS[id].name);
 
 /** The line under the title: what wants water, or what is next. */
 export function summaryLine(plants: readonly PlantState[], at: number): string {
@@ -30,7 +33,7 @@ export function summaryLine(plants: readonly PlantState[], at: number): string {
   const pots = late.filter((x) => x.p.id !== "humidifier").length;
   if (!late.length) {
     const next = known.reduce((a, b) => (b.n < a.n ? b : a));
-    return `All good. Next is the ${lower(next.p.id)}, ${dueWord(next.n)}.`;
+    return `All good. Next is ${called(next.p.id)}, ${dueWord(next.n)}.`;
   }
   const words = [pots > 0 && `${pots} ${pots === 1 ? "pot needs" : "pots need"} filling`, late.length > pots && "the humidifier wants fresh water"].filter(Boolean).join(" and ");
   return `${words[0]!.toUpperCase()}${words.slice(1)}.`;
@@ -43,6 +46,8 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   const [ahead, setAhead] = useState(0);
   const [place, setPlace] = useState<Place>(start);
   const [open, setOpen] = useState<PlantId | null>(null);
+  // One of the nobles who aren't here, by name: their story opens in the panel, with nothing to show in 3D.
+  const [story, setStory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: string } | null>(null);
   const [drawn, setDrawn] = useState<"wait" | "on" | "none">("wait");
@@ -71,6 +76,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   /* ── the 3D ── */
   const go = useCallback((id: PlantId | null) => {
     setOpen(id);
+    setStory(null);
     if (id) setPlace(placeOf(id));
     side.current?.scrollTo({ top: 0 });
   }, []);
@@ -96,30 +102,33 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     };
   }, [go, label]);
   useEffect(() => scene.current?.run(shown), [shown, drawn]);
+  const absent = load.state === "ready" ? load.absent : [], told = absent.find((a) => a.name === story), fate = told?.fate;
   useEffect(() => {
     if (open) scene.current?.focus(open);
+    else if (fate) scene.current?.vacant(fate);
     else scene.current?.view(place);
-  }, [open, place, drawn]);
+  }, [open, fate, place, drawn]);
   useEffect(() => {
     for (const p of plants ?? []) scene.current?.level(p.id, levelOf(p, at));
   }, [plants, at, drawn]);
+  const shut = !open && !fate;
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const fit = () => {
       const { width: w, height: h } = el.getBoundingClientRect(), small = w <= PHONE, wide = w > 1150;
       setPhone(small);
-      scene.current?.insets(small ? { l: 10, r: 10, t: 98, b: h * 0.44 } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
+      scene.current?.insets(small ? { l: 10, r: 10, t: shut ? 98 : 6, b: h * (shut ? 0.44 : 0.56) } : { l: wide ? 120 : 0, r: 380, t: wide ? 16 : 150, b: wide ? 16 : 110 });
     };
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     fit();
     return () => ro.disconnect();
-  }, [drawn]);
+  }, [drawn, shut]);
 
   // Escape closes the open plant first; the sheet's own Escape has it after that.
   useEffect(() => {
-    if (!open) return;
+    if (!open && !story) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
@@ -127,7 +136,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [open, go]);
+  }, [open, story, go]);
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 8_000);
@@ -146,7 +155,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       return setToast({ text: "That didn't save. Try again." });
     }
     setNow(Date.now());
-    setLoad({ state: "ready", plants: got.plants });
+    setLoad((cur) => ({ state: "ready", plants: got.plants, absent: cur.state === "ready" ? cur.absent : [] }));
     if (a.action === "plant-fill" && a.plants.length === 1 && !a.day) scene.current?.pour(a.plants[0]!);
     setToast(say ? { text: say(got.plants), ...(a.action !== "plant-every" && { undo: got.id }) } : null);
   };
@@ -178,8 +187,9 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       </p>
     );
   else if (card) panel = <Card p={card} at={at} now={now} busy={busy} onBack={() => go(null)} onFill={(day) => fill([card.id], day)} onWait={() => wait(card.id)} onEvery={(every) => void act({ action: "plant-every", plant: card.id, every })} />;
+  else if (told) panel = <Story a={told} onBack={() => go(null)} />;
   else
-    panel = PLANT_GROUPS.map((g) => {
+    panel = [...PLANT_GROUPS.map((g) => {
       const ids = inGroup(g), empty = ids.filter((id) => (daysLeft(by(id)!, at) ?? 1) <= 0);
       return (
         <section className="pl-grp" key={g}>
@@ -188,7 +198,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
             <small>{everyWord(ids.map((id) => by(id)!.every))}</small>
           </div>
           {ids.map((id) => (
-            <Row key={id} p={by(id)!} at={at} name={g === "humidifier" ? "Refill it" : PLANTS[id].name} onOpen={() => go(id)} />
+            <Row key={id} p={by(id)!} at={at} name={g === "humidifier" ? "Refill it" : PLANTS[id].name} kind={g === "humidifier" ? undefined : PLANTS[id].kind} onOpen={() => go(id)} />
           ))}
           {empty.length > 1 && !ahead && (
             <button
@@ -205,10 +215,40 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
           )}
         </section>
       );
-    });
+    }),
+    absent.length > 0 && (
+      <section className="pl-grp" key="absent">
+        <div className="pl-gh">
+          <h3>Absent from court</h3>
+        </div>
+        {absent.map((a) => (
+          <button
+            key={a.name}
+            type="button"
+            className="pl-row"
+            onClick={() => {
+              setStory(a.name);
+              side.current?.scrollTo({ top: 0 });
+            }}
+          >
+            <span className="pl-n">
+              {a.name}
+              <small>{a.species}</small>
+            </span>
+            <span className="pl-d">{a.fate === "gone" ? "in memoriam" : "away"}</span>
+          </button>
+        ))}
+      </section>
+    ),
+    <section className="pl-about is-lore" key="story">
+      <h4>Root and wire</h4>
+      {COURT_STORY.map((t) => (
+        <p key={t}>{t}</p>
+      ))}
+    </section>];
 
   return (
-    <div className="pl" ref={box} data-open={open ? "" : undefined} data-phone={phone || undefined}>
+    <div className="pl" ref={box} data-open={shut ? undefined : ""} data-phone={phone || undefined}>
       <div className="pl-stage" ref={stage} role="img" aria-label={`The ${place === "office" ? "office plants" : "plant cabinet"} in 3D. Drag to turn it, tap a plant to open it.`}>
         {drawn !== "on" && <p className="pl-load">{drawn === "none" ? "This browser can't draw the plants in 3D." : "Lighting the cabinet…"}</p>}
       </div>
@@ -231,7 +271,8 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
           </button>
         )}
         <h2>Plants</h2>
-        <p>{plants ? summaryLine(plants, at) : ""}</p>
+        <p className="pl-court">The royal court of vines and nobles</p>
+        <p className="pl-sum">{plants ? summaryLine(plants, at) : ""}</p>
         <div className="pl-places" role="group" aria-label="Where">
           {(["cabinet", "office"] as const).map((p) => (
             <button
@@ -250,7 +291,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       </header>
       <aside className="pl-side" ref={side} aria-live="polite">
         {panel}
-        {phone && !open && plants && slider}
+        {phone && !open && !told && plants && slider}
       </aside>
       {!phone && plants && slider}
       <div className={`pl-toast${toast ? " is-on" : ""}`} role="status">
@@ -267,11 +308,14 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
 
 const everyWord = (days: number[]) => (new Set(days).size === 1 ? `Every ${days[0]} ${days[0] === 1 ? "day" : "days"}` : `Every ${Math.min(...days)} to ${Math.max(...days)} days`);
 
-function Row({ p, at, name, onOpen }: { p: PlantState; at: number; name: string; onOpen: () => void }) {
+function Row({ p, at, name, kind, onOpen }: { p: PlantState; at: number; name: string; kind?: string; onOpen: () => void }) {
   const n = daysLeft(p, at), level = levelOf(p, at), due = n !== null && n <= 0 ? " is-due" : "";
   return (
     <button type="button" className="pl-row" onClick={onOpen}>
-      <span className="pl-n">{name}</span>
+      <span className="pl-n">
+        {name}
+        {kind && <small>{kind}</small>}
+      </span>
       <span className={`pl-d${due}`}>{n === null ? "when was the last?" : dueWord(n)}</span>
       <span className="pl-bar">{level !== null && <i className={due.trim()} style={{ width: `${Math.max(2, level * 100)}%` }} />}</span>
     </button>
@@ -279,6 +323,7 @@ function Row({ p, at, name, onOpen }: { p: PlantState; at: number; name: string;
 }
 
 function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantState; at: number; now: number; busy: boolean; onBack: () => void; onFill: (day?: string) => void; onWait: () => void; onEvery: (n: number) => void }) {
+  const noble = COURT[p.id], { name, title, kind, where } = PLANTS[p.id];
   const hum = p.id === "humidifier", did = hum ? "refilled" : "filled";
   const n = daysLeft(p, at), pct = Math.round((levelOf(p, at) ?? 0) * 20) * 5;
   const line = n === null ? `When was it last ${did}?` : n <= 0 ? (hum ? "Time for fresh water" : "Should be empty. Feel the soil first.") : hum ? `Fresh water ${dueWord(n)}` : pct >= 100 ? "Full" : pct === 0 ? "Should be nearly empty" : `About ${pct}% of its water left`;
@@ -292,8 +337,18 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
       <button type="button" className="pl-back" onClick={onBack}>
         <span aria-hidden="true">‹</span> All plants
       </button>
-      <h3 className="pl-name">{PLANTS[p.id].name}</h3>
-      <p className="pl-sub">{PLANTS[p.id].where}</p>
+      <div className="pl-noble">
+        {isHouse(p.id) && <Arms id={p.id} house={noble!.house} />}
+        <div>
+          <h3 className="pl-name">{name}</h3>
+          {title && <p className="pl-title">{title}</p>}
+        </div>
+      </div>
+      <p className="pl-sub">
+        {noble?.species ?? kind}
+        <br />
+        {where}
+      </p>
       <p className={`pl-big${n !== null && n <= 0 ? " is-due" : ""}`}>{line}</p>
       <div className="pl-acts">
         <button type="button" className="pl-act is-pri" disabled={busy} onClick={() => onFill()}>
@@ -332,6 +387,90 @@ function Card({ p, at, now, busy, onBack, onFill, onWait, onEvery }: { p: PlantS
         </dd>
       </dl>
       <p className="pl-note">{NOTE[p.id] ?? POT}</p>
+      {noble && (
+        <>
+          <section className="pl-about is-lore">
+            <h4>At court</h4>
+            <p className="pl-motto">
+              {noble.house}: “{noble.motto}”
+            </p>
+            {noble.lore.map((t) => (
+              <p key={t}>{t}</p>
+            ))}
+            {isHouse(p.id) && <Pact id={p.id} text={noble.pact} />}
+          </section>
+          <section className="pl-about">
+            <h4>The plant</h4>
+            <p>{noble.about}</p>
+            <h4>Likes</h4>
+            <ul>
+              {noble.likes.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <h4>Doesn&apos;t like</h4>
+            <ul>
+              {noble.dislikes.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <p className="pl-cats">{noble.cats}</p>
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
+/** A house's arms, the same ones its banners carry in 3D. */
+function Arms({ id, house }: { id: House; house: string }) {
+  return (
+    <svg className="pl-arms" viewBox="0 -4 200 272" role="img" aria-label={`The arms of ${house}`} strokeLinejoin="round" strokeLinecap="round">
+      {HOUSE_LOOK[id].arms.map((s, i) => (
+        <path key={i} d={s.d} fill={s.line ? "none" : s.fill} stroke={s.line ? s.fill : "none"} strokeWidth={s.line} />
+      ))}
+    </svg>
+  );
+}
+
+/** The Great House of the Syntherion a noble keeps a pact with: its sigil, in light, and how that goes. */
+function Pact({ id, text }: { id: House; text: string }) {
+  const to = HOUSES[PACT[id]], { glow, lines } = SIGILS[PACT[id]];
+  return (
+    <div className="pl-pact">
+      <svg viewBox="0 0 200 200" aria-hidden="true" fill="none" strokeLinejoin="round" strokeLinecap="round" style={{ color: glow }}>
+        {lines.map((s) => (
+          <path key={s.d} d={s.d} stroke={s.fill || "currentColor"} strokeWidth={s.line! * 1.5} />
+        ))}
+      </svg>
+      <h4>
+        Pact with {to.name}
+        <small>“{to.words}”</small>
+      </h4>
+      <p>{text}</p>
+    </div>
+  );
+}
+
+/** A noble who isn't here: who they are, and what became of them. */
+function Story({ a, onBack }: { a: Absent; onBack: () => void }) {
+  return (
+    <>
+      <button type="button" className="pl-back" onClick={onBack}>
+        <span aria-hidden="true">‹</span> All plants
+      </button>
+      <h3 className="pl-name">{a.name}</h3>
+      {a.title && <p className="pl-title">{a.title}</p>}
+      <p className="pl-sub">
+        {a.species}
+        <br />
+        {a.fate === "gone" ? "In memoriam" : "Away from court"}
+      </p>
+      <section className="pl-about is-lore">
+        {a.lore.map((t) => (
+          <p key={t}>{t}</p>
+        ))}
+      </section>
     </>
   );
 }

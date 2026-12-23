@@ -50,6 +50,8 @@
  *   POST /api/haven { action: "plant-every", plant, every }   passkey session: the days between fills.
  *   PUT  /api/haven { plants: { <id>: day } }            the feed key alone, no query: first fill dates, only where a
  *                                                        plant has none → counts, never a date.
+ *   PUT  /api/haven { absent: [...] }   the feed key alone, no query: the stories of the plants that aren't here any
+ *                                        more, replaced whole (private, they can name people) → a count.
  *   GET  /api/haven?view=phones          passkey session: the phones (label, added, last used, revoked) and the
  *                                        greeting clips' state. Never a key or a hash.
  *   POST /api/haven { action: "tick", id, done }         passkey session: tick an item off, or back on. Each list
@@ -80,7 +82,7 @@ import { PhoneConvo, type ConvoTurn } from "./convo.js";
 import { privateParts } from "../_privacy.js";
 import { allLists, deleteList, findList, KitchenList, listAt, listCounts, listOf, makeList } from "./list.js";
 import { mealCountsOf } from "./meals.js";
-import { fillPlants, plantView, seedPlants, setPlantEvery, syncPlants, undoPlants, waitPlants } from "./plants.js";
+import { fillPlants, plantView, seedPlants, setAbsent, setPlantEvery, syncPlants, undoPlants, waitPlants } from "./plants.js";
 import { PhoneKeys, KEY_SHAPE } from "./phones.js";
 import { phoneKeyOf } from "./links.js";
 import { PhoneTodos, type TodoSink } from "./todos.js";
@@ -225,6 +227,15 @@ export async function capture(request: Request, deps: HavenDeps): Promise<Respon
   // Which way it went, never what was said.
   deps.log(`capture: ${sorted.kind}`);
   await convo.add(check.phone.id, text, say, sorted.kind, now).catch(() => undefined);
+  // One conversation across his devices (api/_skippy/thread.ts): what the rules settled here is part of it too, and is
+  // kept with the chats, so "cancel that" on the Desk a minute later knows what was just added. Skippy's own turns
+  // keep themselves (api/skippy.ts skippyTurn).
+  if (sorted.kind !== "skippy" && sorted.kind !== "device") {
+    const { BlobThread } = await import("../_skippy/thread.js");
+    const { BlobChatLog } = await import("../_skippy/chatlog.js");
+    await new BlobThread(deps.blob).add(text, say, "phone", now).catch(() => undefined);
+    await new BlobChatLog(deps.blob).add([{ at: new Date(now).toISOString(), via: "phone", q: text, a: say }], now).catch(() => 0);
+  }
   // A quiet ack makes no ElevenLabs call and carries no audio link; the shortcut shows `say` as a notification.
   if (quiet) return json({ say, quiet: true });
   if (body?.voice !== true || !deps.voice) return json({ say, quiet: false });
@@ -389,7 +400,7 @@ export async function havenPost(request: Request, deps: HavenDeps): Promise<Resp
   return reply({ error: "bad-request" }, 400);
 }
 
-/** PUT /api/haven: the feed key alone, the plants' first dates (#1352). Counts back, never a date. */
+/** PUT /api/haven: the feed key alone, the plants' first dates or the absent ones' stories (#1352). Counts back, never a date. */
 export async function havenPut(request: Request, deps: HavenDeps, env: Env = process.env): Promise<Response> {
   if (roomKeyOf(request, env) !== "feed") return unauthorized();
   if (new URL(request.url).search !== "") return json({ error: "bad-request" }, 400);
@@ -403,7 +414,12 @@ export async function havenPut(request: Request, deps: HavenDeps, env: Env = pro
   } catch {
     return json({ error: "bad-request" }, 400);
   }
-  if (!body || typeof body !== "object" || Object.keys(body).some((k) => k !== "plants")) return json({ error: "bad-request" }, 400);
+  if (!body || typeof body !== "object" || Object.keys(body).length !== 1) return json({ error: "bad-request" }, 400);
+  if ("absent" in body) {
+    const kept = await setAbsent(deps.blob, (body as { absent: unknown }).absent);
+    return kept === null ? json({ error: "bad-request" }, 400) : json({ ok: true, absent: kept });
+  }
+  if (!("plants" in body)) return json({ error: "bad-request" }, 400);
   const got = await seedPlants(deps.blob, (body as { plants?: unknown }).plants, deps.desk.now);
   if (!got) return json({ error: "bad-request" }, 400);
   await syncPlants(deps.blob, deps.desk.now).catch(() => deps.log("haven: the plants' reminders didn't sync"));

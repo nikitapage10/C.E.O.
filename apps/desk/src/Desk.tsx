@@ -221,7 +221,7 @@ export function Desk({ route }: { route: DeskPage }) {
       )}
 
       {/* Talk's hologram (#481): Skippy projected while a call is on; nothing of it loads before the tap. */}
-      <HologramCall route={route} />
+      <HologramCall />
 
       {/* The rooms' voice (#638): Ask Skippy bottom right, and the room mic to the room's submind on every room's page. */}
       <VoiceDock route={route} />

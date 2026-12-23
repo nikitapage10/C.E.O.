@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { barsOf, spaced } from "./barcode.ts";
+import { lobby } from "./packageLobby.ts";
 
 /**
- * The package lockers (#1353), after the building's own (Nikita, 2026-12-23): gray wood-grain doors with black locks on a
- * concrete floor. Kiosk A is the big bank along one wall, Kiosk B a small one round the corner, and the package room its
- * own little room full of parcels. The camera walks to whichever has the chosen one. A locker with something in it stands
+ * The package lockers (#1353), after the building's own (Nikita, 2026-12-23): gray wood-grain doors with black locks,
+ * standing in its lobby (packageLobby.ts). Kiosk A is the big bank along one wall, Kiosk B a shorter one round the corner,
+ * and the package room its own little room full of parcels. The camera walks to whichever has the chosen one. A locker with something in it stands
  * open with its light on; the chosen parcel comes out, up to the glass, and turns in the hand; its shipping label carries
  * the real barcode and code. Picked up, it leaves and the door shuts behind it.
  *
@@ -16,7 +17,7 @@ import { barsOf, spaced } from "./barcode.ts";
 
 export interface SceneParcel {
   id: string;
-  /** "A" is the big bank; any other kiosk the small one round the corner. */
+  /** "A" is the big bank; any other kiosk the shorter one round the corner. */
   kiosk: string;
   /** The box number, or null for the package room. */
   box: string | null;
@@ -39,21 +40,25 @@ const COL = 1.02;
 /** Kiosk A's columns and Kiosk B's, bottom to top: door heights by size letter. */
 const STACKS: Record<string, string[][]> = {
   A: [["L", "M", "S", "M"], ["XL", "M", "M"], ["M", "M", "S", "L"], ["L", "S", "S", "L"], ["M", "L", "M", "S"], ["XL", "S", "L"], ["L", "M", "S", "M"], ["M", "S", "M", "L"]],
-  B: [["L", "M", "S", "M"], ["M", "S", "M", "L"], ["XL", "M", "M"]],
+  B: [["L", "M", "S", "M"], ["XL", "M", "M"], ["M", "S", "M", "L"], ["L", "S", "S", "L"], ["M", "M", "S", "L"], ["XL", "S", "L"]],
 };
 /** The columns that hold the touch screens. */
-const SCREEN_AT: Record<string, number> = { A: 4, B: 1 };
+const SCREEN_AT: Record<string, number> = { A: 4, B: 2 };
 const TALL: Record<string, number> = { S: 0.42, M: 0.66, L: 1.02, XL: 1.5 };
 const WALL_H = 3.1;
 const PLINTH = 0.16;
 const TOP = PLINTH + WALL_H;
 const CEIL = 4.5;
+/** The faces of the walls behind A and behind B, and the one at the far end. */
+const WALL_Z = -0.85;
+const END_Z = -10.4;
 /** Kiosk A runs left from the corner along z = 0; Kiosk B runs back from it along x = SIDE, facing right. */
 const SIDE = 0.34;
 const B_START = -1.1;
+const WALL_X = SIDE - 0.62;
 /** The package room's doorway, left of Kiosk A, and how deep the room goes. */
 const ROOM = { x: -11.1, w: 2.3, h: 3.05, d: 2.5 };
-const NIGHT = 0x24272b;
+const NIGHT = 0x1d1c1c;
 const FOV = 30;
 
 interface Slot {
@@ -145,8 +150,8 @@ function kraft(): HTMLCanvasElement {
   return c;
 }
 
-/** Fine streaks one way over a colour: the doors' gray wood grain, and the plywood on the far wall. */
-function grain(base: string, dark: string, light: string, seed: number, knots = 0): HTMLCanvasElement {
+/** Fine streaks one way over a colour: the doors' gray wood grain. */
+function grain(base: string, dark: string, light: string, seed: number): HTMLCanvasElement {
   const [c, x] = canvas(256, 512);
   const r = rand(seed);
   x.fillStyle = base;
@@ -156,32 +161,7 @@ function grain(base: string, dark: string, light: string, seed: number, knots = 
     x.globalAlpha = 0.03 + r() * 0.1;
     x.fillRect(r() * 256, r() * 512 - 120, 0.6 + r() * 1.8, 80 + r() * 380);
   }
-  for (let i = 0; i < knots; i++) {
-    x.globalAlpha = 0.16;
-    x.fillStyle = dark;
-    x.beginPath();
-    x.ellipse(r() * 256, r() * 512, 10 + r() * 34, 50 + r() * 120, 0, 0, Math.PI * 2);
-    x.fill();
-  }
   x.globalAlpha = 1;
-  return c;
-}
-
-/** Polished concrete: warm gray, clouded, with a few darker drifts. */
-function concrete(): HTMLCanvasElement {
-  const [c, x] = canvas(1024, 1024);
-  const r = rand(17);
-  x.fillStyle = "#a29a90";
-  x.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 260; i++) {
-    const px = r() * 1024, py = r() * 1024, rad = 40 + r() * 170;
-    const g = x.createRadialGradient(px, py, 0, px, py, rad);
-    const tone = r() < 0.5 ? "70,62,54" : "206,198,188";
-    g.addColorStop(0, `rgba(${tone},${0.03 + r() * 0.09})`);
-    g.addColorStop(1, `rgba(${tone},0)`);
-    x.fillStyle = g;
-    x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
-  }
   return c;
 }
 
@@ -285,9 +265,9 @@ export class PackageScene {
   private readonly doors: THREE.InstancedMesh[] = [];
   private readonly env: THREE.Texture;
   private readonly trash: { dispose(): void }[] = [];
-  private readonly mat: Record<"door" | "steel" | "frame" | "latch" | "lip" | "card" | "tape" | "inside" | "wall" | "ply" | "screen", THREE.MeshStandardMaterial>;
+  private readonly mat: Record<"door" | "steel" | "frame" | "latch" | "lip" | "card" | "tape" | "inside" | "wall" | "screen", THREE.MeshStandardMaterial>;
   private readonly kept = new Map<string, Kept>();
-  private readonly key = new THREE.SpotLight(0xffffff, 80, 18, 0.62, 0.7, 1.7);
+  private readonly key = new THREE.SpotLight(0xfffaf2, 95, 18, 0.62, 0.7, 1.7);
   private readonly aisle = new THREE.PointLight(0xf6f8ff, 7, 7, 1.6);
   private pick: string | null = null;
   private hide = false;
@@ -301,10 +281,10 @@ export class PackageScene {
   private shown = true;
   private dead = false;
   /** The camera: what it looks at, how far back, and which way round the corner it stands. */
-  private readonly camX = new Ease(-1.6, 3);
-  private readonly camZ = new Ease(-0.8, 3);
-  private readonly turn = new Ease(0.62, 2.6);
-  private readonly back = new Ease(12, 2.6);
+  private readonly camX = new Ease(1, 3);
+  private readonly camZ = new Ease(-2.6, 3);
+  private readonly turn = new Ease(0.4, 2.6);
+  private readonly back = new Ease(13.5, 2.6);
   private readonly look = { x: 0, y: 0 };
   private readonly spin = { yaw: 0, pitch: 0, vy: 0, vp: 0, held: false, x: 0, y: 0, moved: 0, at: 0 };
   private readonly off: (() => void)[] = [];
@@ -324,7 +304,7 @@ export class PackageScene {
     this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     pm.dispose();
     this.scene.background = new THREE.Color(NIGHT);
-    this.scene.fog = new THREE.Fog(NIGHT, 11, 22);
+    this.scene.fog = new THREE.Fog(NIGHT, 15, 34);
     this.scene.environment = this.env;
     this.scene.environmentIntensity = 0.32;
 
@@ -344,8 +324,7 @@ export class PackageScene {
       card: S({ map: board, bumpMap: board, bumpScale: 0.6, roughness: 0.86 }),
       tape: S({ color: 0xd8b680, roughness: 0.3, transparent: true, opacity: 0.72 }),
       inside: S({ color: 0xc9cdd0, roughness: 0.8, side: THREE.BackSide }),
-      wall: S({ color: 0xd9d1c4, roughness: 0.92 }),
-      ply: S({ map: this.texture(grain("#c2935a", "#8a5a2a", "#e3bd86", 23, 9)), roughness: 0.6 }),
+      wall: S({ color: 0x7d776e, roughness: 0.9 }),
       screen: S({ color: 0x0b0d10, roughness: 0.18, emissive: 0xbfd6e8, emissiveIntensity: 0.0 }),
     };
     this.room();
@@ -379,33 +358,19 @@ export class PackageScene {
 
   /** The place: the floor, Kiosk A on its wall, Kiosk B round the corner, and the package room. */
   private room() {
-    const { door, steel, frame, latch, lip, wall, ply, screen, card, tape } = this.mat;
-    const floorTex = this.texture(concrete());
-    floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-    floorTex.repeat.set(4, 4);
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.34, envMapIntensity: 1.1 });
-    const ceilMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c4, roughness: 0.95, emissive: 0xd8d0c4, emissiveIntensity: 0.22 });
-    const panel = new THREE.MeshBasicMaterial({ color: 0xfffdf6 });
-    this.trash.push(floorMat, ceilMat, panel);
-    const flat = (w: number, d: number, m: THREE.Material, x: number, y: number, z: number, up: boolean) => {
-      const f = new THREE.Mesh(this.geo(new THREE.PlaneGeometry(w, d)), m);
-      f.rotation.x = up ? -Math.PI / 2 : Math.PI / 2;
-      f.position.set(x, y, z);
-      f.receiveShadow = up;
-      this.scene.add(f);
+    const { door, steel, frame, latch, lip, wall, screen, card, tape } = this.mat;
+    const L = COL * STACKS.A!.length, LB = COL * STACKS.B!.length;
+    const mat = (o: THREE.MeshStandardMaterialParameters) => {
+      const m = new THREE.MeshStandardMaterial(o);
+      this.trash.push(m);
+      return m;
     };
-    flat(44, 44, floorMat, -2, 0, 0, true);
-    flat(44, 44, ceilMat, -2, CEIL, 0, false);
-    for (const [x, z] of [[-3.4, 2.2], [-9, 2.2], [3, -2.6], [3, 2.8]] as const) flat(1.7, 0.85, panel, x, CEIL - 0.02, z, false);
-
-    // The walls: A's, cut for the package room's doorway; B's, running back from the corner; plywood at the far end.
-    const L = COL * STACKS.A!.length, x0 = ROOM.x - ROOM.w / 2, x1 = ROOM.x + ROOM.w / 2;
-    this.box(SIDE - 0.62 - x1, CEIL, 0.2, wall, (SIDE - 0.62 + x1) / 2, CEIL / 2, -0.95);
-    this.box(14, CEIL, 0.2, wall, x0 - 7, CEIL / 2, -0.95);
-    this.box(ROOM.w, CEIL - ROOM.h, 0.2, wall, ROOM.x, (CEIL + ROOM.h) / 2, -0.95);
-    this.box(0.2, CEIL, 16, wall, SIDE - 0.72, CEIL / 2, -8.85);
-    this.box(20, CEIL, 0.2, ply, SIDE + 9.3, CEIL / 2, -9.5);
-    for (let i = 0; i < 6; i++) this.box(0.02, CEIL, 0.02, frame, SIDE + 0.8 + i * 1.9, CEIL / 2, -9.39);
+    this.trash.push(
+      lobby(
+        { scene: this.scene, tex: (c) => this.texture(c), mat, geo: (g) => this.geo(g), box: (w, h, d, m, x, y, z, into) => this.box(w, h, d, m, x, y, z, into) },
+        { ceil: CEIL, wallZ: WALL_Z, wallX: WALL_X, endZ: END_Z, aEnd: -L, bStart: B_START, bEnd: B_START - LB, side: SIDE, room: ROOM },
+      ),
+    );
 
     // The banks' bodies: gray grain on the ends, black in the seams, a black kick below.
     const body = (w: number, x: number, z: number, ry: number) => {
@@ -418,7 +383,6 @@ export class PackageScene {
       for (const s of [-1, 1]) this.box(0.05, WALL_H, 0.9, door, s * (w / 2 + 0.025), PLINTH + WALL_H / 2, -0.415, g);
       this.box(w + 0.1, 0.04, 0.9, door, 0, TOP + 0.02, -0.415, g);
     };
-    const LB = COL * STACKS.B!.length;
     body(L, -L / 2, 0, 0);
     body(LB, SIDE, B_START - LB / 2, Math.PI / 2);
 
@@ -504,9 +468,9 @@ export class PackageScene {
       }
     for (const [x, z, w, h] of [[-0.85, 1.35, 0.6, 0.5], [-0.8, 1.35, 0.42, 0.3], [0.95, 1.3, 0.5, 0.72], [0.4, 1.45, 0.4, 0.26]] as const) put(ROOM.x + x, x === -0.8 ? 0.5 : 0, back + z, w, h, 0.45);
 
-    this.sign("Kiosk A", -COL * 4.5, TOP + 0.36, -0.84, 0);
-    this.sign("Kiosk B", SIDE - 0.61, TOP + 0.36, B_START - COL * 1.5, Math.PI / 2);
-    this.sign("Package room", ROOM.x, ROOM.h + 0.36, -0.84, 0);
+    this.sign("Kiosk A", -COL * 4.5, TOP + 0.4, WALL_Z + 0.03, 0);
+    this.sign("Kiosk B", WALL_X + 0.03, TOP + 0.4, B_START - COL * 3, Math.PI / 2);
+    this.sign("Package room", ROOM.x, ROOM.h + 0.31, WALL_Z + 0.09, 0);
   }
 
   /** The kiosk's screen: a scan box and a line under it, no words to be wrong about. */
@@ -523,22 +487,23 @@ export class PackageScene {
     return m;
   }
 
-  /** Plain dark lettering on the wall. */
+  /** A small black plate on the wall, lettered in cream. */
   private sign(text: string, x: number, y: number, z: number, ry: number) {
     const [c, g] = canvas(1024, 160);
-    g.fillStyle = "#fff";
     g.textAlign = "center";
     g.textBaseline = "middle";
     const tex = this.texture(c);
     const draw = () => {
-      g.clearRect(0, 0, 1024, 160);
-      g.font = `600 104px ${FACE}`;
+      g.fillStyle = "#151617";
+      g.fillRect(0, 0, 1024, 160);
+      g.fillStyle = "#f1e6d2";
+      g.font = `600 100px ${FACE}`;
       g.fillText(text, 512, 84);
       tex.needsUpdate = true;
     };
     draw();
     void document.fonts?.ready.then(() => !this.dead && draw());
-    const m = new THREE.MeshStandardMaterial({ color: 0x33383d, roughness: 0.8, map: tex, transparent: true, depthWrite: false });
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.6, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 });
     this.trash.push(m);
     const p = new THREE.Mesh(this.geo(new THREE.PlaneGeometry(1.92, 0.3)), m);
     p.position.set(x, y, z);
@@ -547,7 +512,7 @@ export class PackageScene {
   }
 
   private lamps() {
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6c7176, 0.75));
+    this.scene.add(new THREE.HemisphereLight(0xfffaf2, 0x55504a, 0.75));
     this.key.position.set(-2.4, 6.4, 7.2);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(1024, 1024);
@@ -560,6 +525,10 @@ export class PackageScene {
     const fill = new THREE.DirectionalLight(0xfff4e4, 0.5);
     fill.position.set(6, 4, 5);
     this.scene.add(fill);
+    // The globes' own light, in the lounge at the far end.
+    const lounge = new THREE.PointLight(0xffe2b4, 26, 11, 1.5);
+    lounge.position.set(4.6, 3, -6.8);
+    this.scene.add(lounge);
   }
 
   /* ── what waits ── */
@@ -808,12 +777,12 @@ export class PackageScene {
     const px = still ? 0 : this.look.x * 0.03, py = still ? 0 : -this.look.y * 0.12;
     const slot = lead?.slot != null ? this.slots[lead.slot]! : null;
     const want = !lead
-      ? { x: -1.1, z: -1.1, turn: 0.66, back: narrow ? 15 : 11.5 }
+      ? { x: 1.9, z: -2.6, turn: 0.42, back: narrow ? 16 : 13.5 }
       : slot?.bank === "B"
-        ? { x: SIDE, z: B_START - COL * 1.5, turn: Math.PI / 2 - 0.3, back: narrow ? 8.4 : 8 }
+        ? { x: SIDE, z: slot.z + (narrow ? 0 : 0.5), turn: Math.PI / 2 - 0.52, back: narrow ? 9.6 : 9.8 }
         : slot
-          ? { x: slot.x - (narrow ? 0 : slot.x * 0.12), z: 0, turn: 0.2, back: narrow ? 8.4 : 8 }
-          : { x: ROOM.x, z: -1, turn: 0.1, back: narrow ? 8 : 7.6 };
+          ? { x: slot.x - (narrow ? 0 : slot.x * 0.12), z: 0, turn: 0.36, back: narrow ? 9.6 : 9.8 }
+          : { x: ROOM.x, z: -1, turn: 0.2, back: 9 };
     const cx = this.camX.to(want.x, dt, still), cz = this.camZ.to(want.z, dt, still);
     const yaw = this.turn.to(want.turn, dt, still) + px, dist = this.back.to(want.back, dt, still);
     this.cam.position.set(cx + Math.sin(yaw) * dist, 1.95 + py, cz + Math.cos(yaw) * dist);

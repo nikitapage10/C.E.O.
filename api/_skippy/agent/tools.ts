@@ -59,6 +59,8 @@ export interface ToolHost {
   lists?: (() => Promise<{ name: string; items: string[] }[]>) | null;
   /** The plants (#1352, api/_haven/plants.ts): their dates in words, and a fill logged; absent or null with no store. */
   plants?: { read: () => Promise<string>; fill: (which: string) => Promise<string | null> } | null;
+  /** The closet's wish list (api/_haven/wishlist.ts): read in words, add, and take one off; absent or null with no store. */
+  wishes?: { read: () => Promise<string>; add: (items: string[]) => Promise<{ added: string[]; had: string[]; full: boolean }>; remove: (which: string) => Promise<string | null> } | null;
   /** The package room (#1353, api/_haven/packages.ts): what waits, in words with no code, and all of it cleared; absent or null with no store. */
   packages?: { read: () => Promise<string>; picked: () => Promise<number> } | null;
   /** The Things to buy list (#735, api/_haven/list.ts); absent or null where there's no private store. */
@@ -131,6 +133,8 @@ export interface HomeAsk {
   plate?: number;
   suction?: "quiet" | "max";
   water?: "off" | "on";
+  /** thermostat.set: the set point in °F (the rails keep it between 60 and 80). */
+  tempF?: number;
   via?: "desk" | "phone";
   said?: string;
 }
@@ -173,12 +177,19 @@ const HOME_WORDS: Record<string, string> = {
   "wet.rotate": "Turn the wet feeder to the next bowl",
   "wet.close": "Close the wet feeder",
   "litter.clean": "Run the Litter-Robot",
+  "thermostat.set": "Set the thermostat",
+};
+/** The thermostat's one set point in a climate line (api/_haven/devices/homeread.ts climateLine), or null. */
+export const setPointOf = (climate: string): number | null => {
+  const m = /\b(?:heat|AC) is set to (\d{2})°F/.exec(climate);
+  return m ? Number(m[1]) : null;
 };
 const homeLine = (i: Record<string, unknown>) => {
   const rooms = Array.isArray(i.rooms) ? (i.rooms as string[]) : [];
   const base = HOME_WORDS[str(i.action)] ?? str(i.action);
   if (i.action === "vacuum.rooms" && rooms.length) return `${base} ${rooms.join(", ")}`;
   if (i.action === "feeder.feed" && typeof i.portions === "number") return `${base}: ${i.portions} portion${i.portions === 1 ? "" : "s"}`;
+  if (i.action === "thermostat.set") return typeof i.tempF === "number" ? `${base} to ${i.tempF}°F` : typeof i.changeF === "number" ? `${base} ${Math.abs(i.changeF)}°F ${i.changeF < 0 ? "cooler" : "warmer"}` : base;
   return base;
 };
 
@@ -600,6 +611,21 @@ const EXECUTORS: Record<string, Executor> = {
       return { ok: true, text: lines.join("\n") || "There are no lists yet." };
     },
   },
+  closet_wishes: { run: async (_i, host) => (host.wishes ? { ok: true, text: await host.wishes.read() } : { ok: false, text: "The closet isn't set up on this copy." }) },
+  closet_wish: {
+    run: async (i, host) => {
+      if (!host.wishes) return { ok: false, text: "The closet isn't set up on this copy." };
+      const item = str(i.item).trim();
+      if (!item) return { ok: false, text: "Which piece? I need its name." };
+      if (i.action === "remove") {
+        const gone = await host.wishes.remove(item);
+        return gone ? { ok: true, text: `Took "${gone}" off the closet's wish list.`, did: "Took a piece off the closet's wish list" } : { ok: false, text: `Nothing on the closet's wish list matches that one way. ${await host.wishes.read()}` };
+      }
+      const got = await host.wishes.add(item.split(/\s*;\s*/).filter(Boolean).slice(0, 10));
+      if (got.added.length) return { ok: true, text: `On the closet's wish list now: ${got.added.join("; ")}.${got.had.length ? ` Already there: ${got.had.join("; ")}.` : ""}`, did: "Added to the closet's wish list" };
+      return got.had.length ? { ok: true, text: `Already on the closet's wish list: ${got.had.join("; ")}.` } : { ok: false, text: got.full ? "The closet's wish list is full; take something off first." : "Nothing was added." };
+    },
+  },
   plants_read: { run: async (_i, host) => (host.plants ? { ok: true, text: await host.plants.read() } : { ok: false, text: "The plants aren't set up on this copy." }) },
   plants_fill: {
     run: async (i, host) => {
@@ -622,8 +648,22 @@ const EXECUTORS: Record<string, Executor> = {
     prepare: async (i) => ({ ok: true, label: "Do it", summary: `${homeLine(i)} (the Haven's rails still apply)` }),
     run: async (i, host) => {
       if (!host.homeAct) return { ok: false, text: "The home devices aren't set up on this copy." };
+      // The thermostat (one mind, 2026-12-23: "raise the temperature a degree or two" was answered "let me check" and
+      // nothing followed): a number he said, or a change from the set point the home's own read gives.
+      let tempF: number | undefined;
+      let was: number | null = null;
+      if (i.action === "thermostat.set") {
+        const climate = climateOf((await host.read("haven").catch(() => "")) || "");
+        was = setPointOf(climate);
+        if (typeof i.tempF === "number") tempF = Math.round(i.tempF);
+        else if (typeof i.changeF === "number" && i.changeF !== 0) {
+          if (was === null) return { ok: false, text: climate ? `Nothing changed: ${climate} There's no single set point to move from; ask him for a number.` : "Nothing changed: the thermostat didn't answer just now." };
+          tempF = Math.round(was + i.changeF);
+        } else return { ok: false, text: "Nothing changed: thermostat.set needs tempF or changeF." };
+      }
       const r = await host.homeAct({
         action: str(i.action),
+        ...(tempF !== undefined && { tempF }),
         ...(Array.isArray(i.rooms) && { rooms: i.rooms as string[] }),
         ...(typeof i.portions === "number" && { portions: i.portions }),
         ...(typeof i.plate === "number" && { plate: i.plate }),
@@ -632,6 +672,7 @@ const EXECUTORS: Record<string, Executor> = {
         ...((i.via === "desk" || i.via === "phone") && { via: i.via }),
         ...(typeof i.said === "string" && { said: i.said }),
       });
+      if (r.ok && tempF !== undefined) return { ok: true, text: `${was !== null && was !== tempF ? `It was set to ${was}°F. ` : ""}${r.say}`, did: `Set the thermostat to ${tempF}°F` };
       return r.ok ? { ok: true, text: r.say, did: plainLine(homeLine(i), 40), ...(r.warned && { warned: true }) } : { ok: false, text: r.say };
     },
   },

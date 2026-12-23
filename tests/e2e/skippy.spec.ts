@@ -328,20 +328,13 @@ test("Talk projects Skippy as a hologram, and nothing of it loads before the tap
   const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
   const call = page.getByRole("region", { name: "Call with Skippy, the Magnificent" });
   await expect(call).toBeVisible();
-  // He boots up over the chat box and rises from its foot to take it over, his words and pill beside it on the left (#538).
-  await expect(call).toHaveClass(/holo--dock/);
-  const offDock = async () => {
-    const fig = await call.locator(".holo__fig").boundingBox();
-    const dockBox = await chat.boundingBox();
-    return fig && dockBox ? Math.max(Math.abs(fig.y + fig.height - (dockBox.y + dockBox.height)), Math.abs(fig.x + fig.width / 2 - (dockBox.x + dockBox.width / 2))) : 999;
+  // He stands inside the chat box, under its header, and the controls run along its foot: one box, nothing beside it.
+  const within = async () => {
+    const box = await chat.boundingBox();
+    const parts = await Promise.all([call.locator(".holo__stage").boundingBox(), call.locator(".holo__pill").boundingBox()]);
+    return Boolean(box && parts.every((p) => p && p.x >= box.x && p.y >= box.y && p.x + p.width <= box.x + box.width && p.y + p.height <= box.y + box.height) && parts[0]!.y + parts[0]!.height <= parts[1]!.y);
   };
-  // The rise follows the 3D boot, which a software-rendered CI runner can starve for well over 20 s (nightly 63a3857, #798).
-  await expect.poll(offDock, { timeout: 60_000 }).toBeLessThan(8);
-  const panel = await call.locator(".holo__panel").boundingBox();
-  const dockBox = await chat.boundingBox();
-  expect(panel && dockBox && Math.abs(panel.x - dockBox.x) < 2 && Math.abs(panel.width - dockBox.width) < 2).toBe(true);
-  const pillBox = await call.locator(".holo__pill").boundingBox();
-  expect(pillBox && dockBox && pillBox.x + pillBox.width <= dockBox.x).toBe(true);
+  await expect.poll(within, { timeout: 60_000 }).toBe(true);
   await page.waitForFunction(() => Boolean((window as { __holoCall?: unknown }).__holoCall));
   await page.evaluate(() => {
     const h = (window as unknown as { __holoCall: { onMode: (m: string) => void; onMessage: (w: string, t: string) => void } }).__holoCall;
@@ -349,8 +342,7 @@ test("Talk projects Skippy as a hologram, and nothing of it loads before the tap
     h.onMode("speaking");
     h.onMessage("skippy", "[laughs] Monkey, it was always fast. [smug] You were slow.");
   });
-  await expect(call.getByText("“Monkey, it was always fast. You were slow.”")).toBeVisible();
-  // The audio tags stay out of the transcript too (#490).
+  // His words are in the conversation under him, without the audio tags (#490).
   await expect(chat.getByText("Monkey, it was always fast. You were slow.", { exact: true })).toBeVisible();
   await expect(chat.getByText(/\[smug\]|\[laughs\]/)).toHaveCount(0);
   await expect(call).toHaveAttribute("data-expr", "laughing");
@@ -382,6 +374,8 @@ test("Talk projects Skippy as a hologram, and nothing of it loads before the tap
   expect(await sub.evaluate((el) => getComputedStyle(el).getPropertyValue("--holo").trim().toLowerCase())).toBe("#a3e04f");
   // ...and its own persona: the Commentator grins all the time.
   await page.evaluate(() => (window as unknown as { __holoCall: { onMessage: (w: string, t: string) => void } }).__holoCall.onMessage("skippy", "[fast] THE COMMENTATOR, live from the floating booth, folks!"));
+  // Its line in the conversation carries its name.
+  await expect(chat.locator(".skp-turn").last()).toContainText("The Commentator");
   // A laugh tag (the [fast] line reads as excited) shows the laugh first, and it holds longer on a slow frame rate.
   await expect(sub).toHaveAttribute("data-face", "grin", { timeout: 90_000 });
   await expect(sub).not.toHaveClass(/holo--switch/);
@@ -537,20 +531,20 @@ test("Talk plays hold music on a long wait, ducks it the moment anyone speaks, a
   expect(errors).toEqual([]);
 });
 
-test("on a phone the hologram takes the sheet over with the pill above it, in reach (#481, #538)", async ({ page }) => {
+test("on a phone the call fills the sheet with its controls at the foot, in reach (#481, #538)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await startCall(page);
   await page.goto(BASE + "/foundry");
   await tapToCall(page);
   const chat = page.getByRole("dialog", { name: "Skippy, the Magnificent" });
   const call = page.getByRole("region", { name: "Call with Skippy, the Magnificent" });
-  await expect(call).toHaveClass(/holo--phone/);
+  await expect(call.getByRole("button", { name: "End the call" })).toBeVisible();
   await page.waitForTimeout(1000);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/hologram-phone.png` });
   const end = call.getByRole("button", { name: "End the call" });
   const pill = await end.boundingBox();
   const dock = await chat.boundingBox();
-  expect(pill && dock && pill.y + pill.height <= dock.y).toBe(true);
+  expect(pill && dock && pill.y >= dock.y + dock.height * 0.8 && pill.y + pill.height <= 844).toBe(true);
   expect(pill && pill.x >= 0 && pill.x + pill.width <= 390).toBe(true);
   await end.click();
   await expect(call).toHaveCount(0);

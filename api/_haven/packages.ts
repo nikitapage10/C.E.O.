@@ -39,6 +39,7 @@ import {
   MINUTE,
   OPENED_ASK_MS,
   prune,
+  foundOf,
   settleAccount,
   spotText,
   waiting,
@@ -181,7 +182,7 @@ export async function checkAccount(deps: Pick<ShelfDeps, "store" | "vault" | "fe
     // No login kept: a refusal stays on the page until he signs in again.
     if (got.state === "none") return s.account.state === "none" || s.account.state === "refused" ? null : { ...s, account: { state: "none", checkedAt: null, okAt: null } };
     if (got.state !== "ok") return { ...s, account: { ...s.account, state: got.state, checkedAt: deps.now } };
-    return { ...s, account: { state: "ok", checkedAt: deps.now, okAt: deps.now }, packages: settleAccount(s.packages, got.parcels, deps.now) };
+    return { ...s, account: { state: "ok", checkedAt: deps.now, okAt: deps.now, found: foundOf(got.parcels, deps.now) }, packages: settleAccount(s.packages, got.parcels, deps.now) };
   });
 }
 
@@ -191,7 +192,8 @@ export type ShelfRun = "idle" | "checked" | "failing" | "refused";
 export async function runShelf(deps: ShelfDeps): Promise<ShelfRun> {
   const { now } = deps;
   let shelf = await deps.store.read();
-  if (!waiting(shelf).length) return "idle";
+  // Nothing waiting: the account is left alone, but for the one read that says what it lists.
+  if (!waiting(shelf).length && !(shelf.account.state === "ok" && !shelf.account.found)) return "idle";
   const ending = (p: Package) => !p.cleared && !p.asked && now >= askAt(p) && now < feeAt(p);
   const opened = (p: Package) => !p.cleared && p.openedAt !== null && now >= p.openedAt + OPENED_ASK_MS;
   const charged = (p: Package) => !p.cleared && !p.feePinged && p.fee !== null;

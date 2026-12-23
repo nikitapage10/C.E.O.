@@ -6,13 +6,12 @@
  *   Escalating depth (#926: one brain, quick first, then deeper):
  *   Rules     before any model, the asks rules settle (./words.ts: the thermostat, the home devices) run their one tool
  *             straight away (api/skippy.ts skippyTurn); no model, no spend.
- *   Fast      Claude Haiku 5.5 with every room's tools understands the ask and, when one direct tool or read (or
- *             none) answers it, calls it and answers in a sentence: at most FAST_ROUNDS calls, no web. When it needs
- *             more (several steps, other rooms, the web, judgment) it says how deep ("talk" or "hard") and hands up,
- *             with the tool results it already has. A failed fast call hands up as "talk". This replaced the triage.
- *   Talk      Claude Sonnet 5.5 at low effort carries on from there, with the same tools, the core card and pages of
+ *   Fast      One mind (2026-12-23): Claude Sonnet 5.6 answers first on every surface, with every room's tools: up
+ *             to FAST_ROUNDS calls (read, act, check, answer), no web. It hands up only for the web together with his
+ *             data ("talk"), careful research ("hard") or the world (Gemini). A failed call hands up as "talk".
+ *   Talk      Claude Sonnet 5.6 at low effort carries on from there, with the same tools, the core card and pages of
  *             his memory (memory_lookup) and Anthropic's web search.
- *   Hard      Claude Opus 5.5 at medium effort, same tools, when the fast tier says the ask needs judgment.
+ *   Hard      Claude Opus 5.6 at medium effort, same tools, when the fast tier says the ask needs judgment.
  *   Caching   the tools and the frozen rules are one cached prefix; the surface's rules and the core card of Nikita's
  *             memory a second breakpoint; the live Desk, the conversation and the message come after, uncached.
  *   Bounds    FAST_ROUNDS fast calls, then at most AGENT_ROUNDS calls, AGENT_MAX_TOKENS out each and three searches; the last round may not call a
@@ -40,8 +39,8 @@ import { meteredFetch, skippyTier } from "../../_usage/meter.js";
 import type { DeskSource } from "../desk.js";
 
 export const TRIAGE_MODEL = "claude-haiku-5-5";
-export const TALK_MODEL = "claude-sonnet-5-5";
-export const HARD_MODEL = "claude-opus-5-5";
+export const TALK_MODEL = "claude-sonnet-5-6";
+export const HARD_MODEL = "claude-opus-5-6";
 export type AgentModel = typeof TRIAGE_MODEL | typeof TALK_MODEL | typeof HARD_MODEL;
 const PRICE: Record<AgentModel, Parameters<typeof costOf>[1]> = { [TRIAGE_MODEL]: HAIKU_PRICE, [TALK_MODEL]: SONNET_PRICE, [HARD_MODEL]: OPUS_PRICE };
 const PART: Record<AgentModel, string> = { [TRIAGE_MODEL]: "triage", [TALK_MODEL]: "talk", [HARD_MODEL]: "research" };
@@ -95,20 +94,25 @@ export const DOORDASH_WRITES: readonly string[] = ["doordash_add_to_cart", "door
 /** Whether a DoorDash tool really changed the cart or an order this turn (the turn's `wrote`). */
 export const doordashDid = (wrote: readonly string[] | undefined): boolean => Boolean(wrote?.some((t) => DOORDASH_WRITES.includes(t)));
 
-/** The fast tier's model (the old triage's): Haiku. */
-export const FAST_MODEL = TRIAGE_MODEL;
-/** The fast tier's calls at most: one that may call tools, one that answers. */
-export const FAST_ROUNDS = 2;
-/** The most the fast tier writes a call. */
-export const FAST_MAX_TOKENS = 600;
+/**
+ * The first pass's model. One mind (Nikita, 2026-12-23: "none of them are overly intelligent"): the strong everyday
+ * model answers first, on every surface, where Haiku used to sort and hand up. Only the rules' exact device orders
+ * (./words.ts) come before it.
+ */
+export const FAST_MODEL: AgentModel = TALK_MODEL;
+/** The first pass's calls at most: up to three that may call tools (read, then act, then check), one that answers. */
+export const FAST_ROUNDS = 4;
+/** The most the first pass writes a call (the model's own thinking counts in it). */
+export const FAST_MAX_TOKENS = 2_000;
 
 /** The fast tier's own rules, after the cached prefix: try the one direct thing, else say how deep to go. */
-export const FAST_RULES = `You are the quick first pass of Skippy's mind. First decide which of four places the answer lives (Nikita, 2026-11-13):
-1. The Desk and the home: the rooms, the apartment, the devices, the Kitchen, DoorDash, his league, odds book, texts, jobs, anything a tool here reads or does. Settle it yourself when it takes no tool or one direct tool or read (a room's read, home_status for the apartment's temperature or the devices, house_check for "how's the house?", a home device, the Kitchen list): call it, then answer in one or two sentences with "deeper": "no". Food from DoorDash is always here, never the world or his memory: "add the empanadas from the usual spot", "get my usual from La Esquina" is doordash_add_to_cart in one call ("the usual spot" or "my usual place" is his DoorDash usual; leave store out and the tool finds it), "re-order those empanadas we had recently" or "the tacos from last time" is doordash_add_to_cart with the item and no store (the tool finds the most recent order that had it), never the Kitchen list, "what's in my cart" is doordash_cart, "order it now" is doordash_prepare_order. Never say you added, ordered or will do something on DoorDash unless that tool did it this turn.
+export const FAST_RULES = `You are Skippy's one mind, answering first on every surface (the Desk, the phone, a room's mic, a call). Settle the ask yourself whenever your tools can: read what you need, do what he asked, and answer with "deeper": "no". You have a few tool calls in a turn (read, then act, then check), so a change that needs a reading first is still one turn: "raise the temperature a couple of degrees" is home_device thermostat.set with changeF 2, done now, and the reply says what it was and what it is set to. Never answer with what you are about to do ("let me check the thermostat first"): nothing follows a reply, so do it in this turn or say plainly that you can't. <conversation> is the one conversation he is having with you across all his devices: "cancel that", "the second one", "what about tomorrow?" refer to it. First decide which of four places the answer lives (Nikita, 2026-11-13):
+Your subminds chime in (Nikita, 2026-12-23). You are one mind with one memory, and your subminds are your own voices. When the subject plainly belongs to one room, set "room" to it and give the answer in that submind's manner, as it cutting in mid-conversation: green is the Commentator (his league and sports, called like a broadcast), exchange the Bookie (odds, markets and bets, dry and exact), boiler the Pessimist (security, cost and what could go wrong, gloomy), foundry the Builder (what is being built or fixed, blunt and practical), relay the Messenger (mail and texts, brisk), haven the Steward (the apartment, the cat, the Kitchen, the closet, the plants; calm and tidy), studio the Director (the show). It is the same answer with the same tools and facts, only the manner changes: never announce the switch, never name the submind, never say you are passing anything to anyone, and keep it as short as you would. Anything else is you, the Magnificent, with "room" as before.
+1. The Desk and the home: the rooms, the apartment, the devices, the Kitchen, the closet, DoorDash, his league, odds book, texts, jobs, anything a tool here reads or does. Settle it yourself with the tools it takes (a room's read, home_status for the apartment's temperature or the devices, house_check for "how's the house?", a home device, the Kitchen list, the closet's wish list): call them, then answer in one or two sentences with "deeper": "no". Food from DoorDash is always here, never the world or his memory: "add the empanadas from the usual spot", "get my usual from La Esquina" is doordash_add_to_cart in one call ("the usual spot" or "my usual place" is his DoorDash usual; leave store out and the tool finds it), "re-order those empanadas we had recently" or "the tacos from last time" is doordash_add_to_cart with the item and no store (the tool finds the most recent order that had it), never the Kitchen list, "what's in my cart" is doordash_cart, "order it now" is doordash_prepare_order. Never say you added, ordered or will do something on DoorDash unless that tool did it this turn.
 2. The Desk itself (#1141): C.E.O. as a thing, not its live numbers. Its lore (the Syntherion, the Lattice, Ilyr, the Houses, the cast, the subminds, pets and costumes), its rooms and what each does, how it is designed and built (hosting, security, the Foundry's workflow, how you yourself work, schemas and endpoints) and what is planned. Call desk_lookup (then desk_read for the whole section when the excerpt isn't enough) and answer from what it says with "deeper": "no". Go deeper only when the library has nothing on it or the ask needs judgment across several sections.
 3. Nikita himself: who he is, his work and plans, his people, tastes and history. <core> is what you know for sure; for anything past it call memory_lookup (then memory_read), and answer from what you find with "deeper": "no". Only when memory has nothing say so plainly and invite him to tell you.
 4. The world: news, sports results and schedules, elections, prices, people and places, facts and how-tos that live out in the world, not in his Desk or his memory. Call no tool and answer "deeper": "world" with "reply": "" for a quick fact, or "deeper": "world_deep" for a world question that needs depth, a comparison or careful judgment. A live score of a game on now still goes to the scores tool where you have it.
-An ask that mixes the world with his Desk or his life (should he start a player, does the news change his plans) is neither: when doing it well needs more (several steps or rooms, the web together with his data, a comparison, a plan, judgment, or a tool that failed in a way more digging could fix), call no further tool and answer with "deeper": "talk" (or "hard" for careful reasoning, a plan or research across sources) and "reply": "". Your deeper self takes it from there with what you found.
+An ask that mixes the world with his Desk or his life (should he start a player, does the news change his plans) is neither: when doing it well needs the web together with his data, answer with "deeper": "talk" and "reply": ""; when it needs careful reasoning, a plan or research across sources, "deeper": "hard" and "reply": "". Your deeper self takes it from there with what you found. Several steps or several rooms are not a reason to hand up: do them.
 Never say you can't do something a tool here does, that a reading sits behind a sign-in, or that he should ask it another way: call the tool.
 <page> says where Nikita is and <screen> what he's looking at (the open item, the step he's on): hints for "this" and "that one", never a limit. Call look_at_screen only when <screen> can't settle what he means or he points at something visual. Every room's tools are yours on every page; an ask about another room is answered here all the same. On the Senate's floor (<page> says the Senate is in session), words about the argument itself get "deeper": "floor" and "reply": "": a remark on it, or a question about it or to the members ("what are you guys talking about?", "who's winning?", "what's the motion?", "why do you think that?"). The members answer those, in the debate. A request, or a question about anything else (the home, a room, the news), is yours.`;
 
@@ -321,7 +325,8 @@ export async function runAgent(call: CallModel, system: string, input: string, c
         res = await call({
           model: FAST_MODEL,
           max_tokens: FAST_MAX_TOKENS,
-          thinking: { type: "disabled" },
+          betas: [FALLBACK_BETA],
+          fallbacks: "default",
           system: [...sys, { type: "text", text: FAST_RULES }],
           tools: roomTools,
           ...(last && { tool_choice: { type: "none" } }),
@@ -335,7 +340,7 @@ export async function runAgent(call: CallModel, system: string, input: string, c
       called = true;
       const u = usageOf(res.usage);
       usage = add(usage, u);
-      usd += charge(FAST_MODEL, u);
+      usd += charge(modelOf(res.model, FAST_MODEL), u);
       if (res.stop_reason === "tool_use") {
         messages.push({ role: "assistant", content: res.content as Anthropic.Beta.Messages.BetaContentBlockParam[] });
         await runTools(res.content);

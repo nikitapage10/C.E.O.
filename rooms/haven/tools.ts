@@ -28,13 +28,31 @@ export const TOOLS: readonly RoomTool[] = [
     input: { type: "object", properties: { list: { type: "string" } }, required: [], additionalProperties: false },
     effect: "read",
   },
+  // The closet's wish list (2026-12-23): clothes he wants to buy, kept with the closet, never on the grocery list.
+  {
+    name: "closet_wishes",
+    room: "haven",
+    title: "Read the closet's wish list",
+    description: "The wish list on Nikita's closet page: the clothes, shoes and accessories he has said he wants to buy. Any \"what's on my wish list\" or \"what did I want to buy for my closet\": call this.",
+    input: { type: "object", properties: {}, required: [], additionalProperties: false },
+    effect: "read",
+  },
+  {
+    name: "closet_wish",
+    room: "haven",
+    title: "Change the closet's wish list",
+    description:
+      "Add a piece of clothing, shoes or an accessory to the wish list on Nikita's closet page, or take one off. Use this, never kitchen_add, whenever he wants something to wear (\"add a rain jacket to my closet wish list\", \"I want new running shoes\"); food and household things stay on the Kitchen's lists. item: the piece in his words; several to add go in one call, separated by semicolons. action remove takes one piece off by its name.",
+    input: { type: "object", properties: { action: { type: "string", enum: ["add", "remove"] }, item: { type: "string", maxLength: 600 } }, required: ["action", "item"], additionalProperties: false },
+    effect: "write",
+  },
   // The plant cabinet and the office pair (#1352): their water routine, by the calendar.
   {
     name: "plants_read",
     room: "haven",
     title: "Read the plants",
     description:
-      "Nikita's plants: when each was last filled, when it's next due and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
+      "Nikita's plants, by the court names he gave them (Lady Pothos, Sir Phil O'Dendron, Archduke Figginton, Smaug, Lady ZZ Magree): when each was last filled, when it's next due and about how much water is left (an estimate from the date; nothing measures it), and when the plant cabinet's humidifier wants fresh water. Any \"when do I water the plants\", \"do the plants need water\": call this.",
     input: { type: "object", properties: {}, required: [], additionalProperties: false },
     effect: "read",
   },
@@ -43,7 +61,7 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Log watering the plants",
     description:
-      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\"). which: cabinet (its three plants), office (its two), one plant by id, or humidifier. Never for a plan to do it later.",
+      "Log that Nikita has just filled plants or changed the humidifier's water, only when he says he did it (\"I watered the office plants\"). which: cabinet (its three plants), office (its two), humidifier, or one plant: pothos (Lady Pothos), philodendron (Sir Phil O'Dendron), fig (Archduke Figginton), snake (Smaug), zz (Lady ZZ Magree). Never for a plan to do it later.",
     input: { type: "object", properties: { which: { type: "string", enum: ["cabinet", "office", "humidifier", "pothos", "philodendron", "fig", "snake", "zz"] } }, required: ["which"], additionalProperties: false },
     effect: "write",
   },
@@ -238,11 +256,13 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Run a home device",
     description:
-      "Ask a home device to do something: vacuum.start, vacuum.rooms (with rooms by name), vacuum.pause, vacuum.dock, feeder.feed (portions, under the daily cap), wet.open ('open the wet food tray': opens the bowl in front for two hours, then it closes itself; asked again while open, the two hours start over; a scheduled meal inside the window takes over the closing), wet.rotate, wet.close (closes it now and cancels the auto-close), litter.clean. Typed in the Desk's chat or spoken (a room's mic, hold Space, the phone, a call), it runs when his own words asked for that device. Either way the device's own rails apply (the feed cap, the litter gate). Tell Nikita the time it closes from the reply.",
+      "Ask a home device to do something: vacuum.start, vacuum.rooms (with rooms by name), vacuum.pause, vacuum.dock, feeder.feed (portions, under the daily cap), wet.open ('open the wet food tray': opens the bowl in front for two hours, then it closes itself; asked again while open, the two hours start over; a scheduled meal inside the window takes over the closing), wet.rotate, wet.close (closes it now and cancels the auto-close), litter.clean. Typed or spoken, it runs when his own words asked for that device; the device's own rails apply (the feed cap, the litter gate). Tell Nikita the time it closes from the reply. thermostat.set: tempF for a number he said, or changeF for 'warmer' or 'cooler' (it reads the set point itself; 60 to 80°F).",
     input: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["vacuum.start", "vacuum.rooms", "vacuum.pause", "vacuum.dock", "feeder.feed", "wet.open", "wet.rotate", "wet.close", "litter.clean"] },
+        action: { type: "string", enum: ["vacuum.start", "vacuum.rooms", "vacuum.pause", "vacuum.dock", "feeder.feed", "wet.open", "wet.rotate", "wet.close", "litter.clean", "thermostat.set"] },
+        tempF: { type: "integer", minimum: 60, maximum: 80, description: "For thermostat.set: the new set point in °F ('set it to 70')." },
+        changeF: { type: "integer", minimum: -6, maximum: 6, description: "For thermostat.set when he gives no number: how many degrees warmer (+) or cooler (-) than the current set point ('a couple of degrees warmer' is 2, 'a bit cooler' is -1). The tool reads the set point itself." },
         rooms: { type: "array", items: { type: "string", maxLength: 40 }, maxItems: 8, description: "For vacuum.rooms: the rooms by name." },
         portions: { type: "integer", minimum: 1, maximum: 4, description: "For feeder.feed: dry portions." },
         plate: { type: "integer", minimum: 1, maximum: 3, description: "For wet.rotate: the bowl to bring to the front." },

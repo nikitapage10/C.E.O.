@@ -43,7 +43,7 @@ export function clearedText(p: ShelfPackage, now: number): string {
 /** What the page can say about pickups, in one line. */
 export function accountLine(v: ShelfView, now: number): string {
   const a = v.account;
-  if (a.state === "ok" && a.okAt !== null) return v.packages.some((p) => !p.cleared) ? `Checked with the parcel account ${whenText(a.okAt, now)}` : "The parcel account is checked whenever something is waiting";
+  if (a.state === "ok" && a.okAt !== null) return `Connected to Parcel Pending, last read ${whenText(a.okAt, now)}${a.found ? `: ${a.found.waiting} waiting, ${a.found.collected} picked up in the past 30 days` : ""}`;
   if (a.state === "failing") return `The parcel account isn't answering${a.okAt ? ` (last checked ${whenText(a.okAt, now)})` : ""}, so pickups aren't confirmed`;
   if (a.state === "refused") return "The parcel account turned the sign-in down. Sign in again to confirm pickups";
   return "Pickups aren't confirmed: they clear when a daily reminder stops coming";

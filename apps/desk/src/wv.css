@@ -1560,31 +1560,7 @@
   .desk .desk__main::before{opacity:0}
 }
 
-/* ---------- Skippy's dialogue and composer, in the Weave: quiet, his lines in the serif on a thread ---------- */
-.desk .skp-chat{border:1px solid var(--wv-line2);border-radius:14px;background:#0f1116;box-shadow:0 30px 60px -30px rgba(0,0,0,.85);font-family:var(--wv-sans);color:var(--wv-ink)}
-.desk .skp-chat__head{position:relative;padding:12px 10px 12px 14px;border-bottom:1px solid var(--wv-line);background:none}
-.desk .skp-chat__head::after{content:"";position:absolute;left:14px;right:40%;bottom:-1px;height:1px;background:linear-gradient(90deg,var(--wv-hot-line),transparent)}
-.desk .skp-chat__face{width:36px;height:36px;object-fit:cover;object-position:50% 30%;border:1px solid var(--wv-hot-line);box-shadow:none;background:#1a1712}
-.desk .skp-chat__who h2{font-family:var(--wv-serif);font-weight:400;font-size:19px;color:var(--wv-ink)}
-.desk .skp-chat__who p{font-family:var(--wv-sans);font-size:12px;letter-spacing:0;text-transform:none;color:var(--wv-mute)}
-.desk .skp-chat__icon{width:32px;height:32px;color:var(--wv-mute)}
-.desk .skp-chat__icon:hover,.desk .skp-chat__icon.on{color:var(--wv-hot);border-color:transparent}
-.desk .skp-chat__list{gap:16px;padding:18px 16px}
-.desk .skp-turn--skippy{position:relative;padding-left:18px;max-width:94%}
-.desk .skp-turn--skippy::before{content:"";position:absolute;left:3px;top:10px;bottom:2px;width:1px;background:linear-gradient(var(--wv-hot-line),transparent)}
-.desk .skp-turn--skippy::after{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--wv-hot);box-shadow:0 0 6px rgba(255,220,170,.5)}
-.desk .skp-turn--skippy p{padding:0;border:0;border-radius:0;background:none;font-family:var(--wv-serif);font-size:17px;line-height:1.38;color:var(--wv-ink)}
-.desk .skp-turn--hello p{font-style:normal;font-size:18px;color:var(--wv-soft)}
-.desk .skp-turn--nikita p{padding:8px 12px;border:0;border-radius:12px;background:rgba(236,238,243,.06);font-size:14px;color:var(--wv-soft)}
-.desk .skp-turn--note p{font-family:var(--wv-sans);font-size:13px;color:var(--wv-hot-dim)}
-.desk .skp-turn--note::after{background:var(--wv-faint);box-shadow:none}
-.desk .skp-turn--typing{padding:10px 0 10px 18px;background:none}
-.desk .skp-turn--typing i{width:5px;height:5px;background:var(--wv-hot)}
-.desk .skp-chip{min-height:32px;padding:0 12px;border:1px solid var(--wv-line2);border-radius:9px;background:none;font-size:13px;color:var(--wv-ink)}
-.desk .skp-chip:hover:not(:disabled){border-color:var(--wv-hot-line);background:var(--wv-hot-bg)}
-.desk .skp-chip--open,.desk .skp-chip--lattice{border-color:var(--wv-line2);background:none}
-.desk .skp-chip em{font-family:var(--wv-sans);font-size:11.5px;letter-spacing:0;text-transform:none;color:var(--wv-faint)}
-.desk .skp-chips__note{color:var(--wv-faint)}
+/* ---------- Skippy's composer, in the Weave (his dialogue is skippy/chat.css) ---------- */
 .desk .skp-compose{gap:10px;padding:10px 14px 12px;border-top:1px solid var(--wv-line)}
 .desk .skp-compose__box{padding:8px 0;border:0;border-bottom:1px solid var(--wv-line2);border-radius:0;background:none;font-size:14px;color:var(--wv-ink)}
 .desk .skp-compose__box:focus,.desk .skp-compose__box:focus-visible{outline:none;border-color:var(--wv-hot-line);box-shadow:none}
@@ -1592,7 +1568,6 @@
 .desk .skp-compose__send:disabled{color:var(--wv-faint)}
 .desk .skp-compose .fy-mic{border-color:transparent;background:none;color:var(--wv-mute)}
 @media (max-width:640px){
-  .desk .skp-chat--dock{border-radius:14px 14px 0 0}
   .desk .wv-hero-do .wv-ask.skp-ask{flex-wrap:nowrap}
   /* The hero stacks on a phone: the words, then the fan under them full width, then the way in, the Council and Ask. */
   .desk .wv-hero{grid-template-columns:minmax(0,1fr);gap:8px;min-height:0;margin-bottom:40px}

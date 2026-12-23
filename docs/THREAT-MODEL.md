@@ -204,9 +204,9 @@ feed key may PUT a seed and hears back counts. Every body is checked as untruste
 units and days, clamped numbers, plain capped text), the weekly budget lives only there (never in the repo), and the
 Haven's public status view carries counts only (nights planned, cooking, HelloFresh, confirmed), never a meal or a taste.
 
-The plants' water routine (#1352: fill dates and the days between) is one JSON file in the private store
+The plants' water routine (#1352: fill dates, the days between, and the stories of plants no longer here, which can name people) is one JSON file in the private store
 (`haven/plants.json`), read and changed only through `/api/haven` in a passkey session (TB1) or by Skippy's own tools; the
-write-only feed key may add a first date where a plant has none and hears back counts. Bodies are checked against a closed
+write-only feed key may add a first date where a plant has none, or replace those stories, and hears back counts. Bodies are checked against a closed
 set of plants, real days that aren't ahead of now, and clamped numbers. Nothing about the plants is in the public status view.
 
 The package shelf (#1353) holds pickup codes, which open a locker for whoever has them. They live only in

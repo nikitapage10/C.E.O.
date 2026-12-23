@@ -193,6 +193,9 @@ const usage = { input_tokens: 1000, output_tokens: 100, cache_creation_input_tok
 const msg = (content: unknown[], stop: string, model = TALK_MODEL, extraUsage = {}) => ({ id: "m", type: "message", role: "assistant", model, content, stop_reason: stop, usage: { ...usage, ...extraUsage } }) as unknown as Anthropic.Beta.Messages.BetaMessage;
 const answer = (reply: string) => msg([{ type: "text", text: JSON.stringify({ reply, actions: [], room: "none", needs: "none" }) }], "end_turn");
 
+/** The first pass's call: the one that carries its own rules (it shares its model with the deeper talk tier now). */
+const isFast = (p: Params) => Array.isArray(p.system) && p.system.some((b) => b.text === FAST_RULES);
+
 function script(steps: ((p: Params) => Anthropic.Beta.Messages.BetaMessage)[], fast = false): { call: CallModel; calls: Params[] } {
   const calls: Params[] = [];
   return {
@@ -200,7 +203,7 @@ function script(steps: ((p: Params) => Anthropic.Beta.Messages.BetaMessage)[], f
     call: async (p) => {
       calls.push(structuredClone(p));
       // The fast tier (#926): it hands up, "hard" for a plan; a test that scripts it passes its own steps.
-      if (p.model === FAST_MODEL && !fast) return msg([{ type: "text", text: JSON.stringify({ reply: "", actions: [], room: "none", needs: "none", deeper: /plan/i.test(JSON.stringify(p.messages)) ? "hard" : "talk" }) }], "end_turn", FAST_MODEL);
+      if (isFast(p) && !fast) return msg([{ type: "text", text: JSON.stringify({ reply: "", actions: [], room: "none", needs: "none", deeper: /plan/i.test(JSON.stringify(p.messages)) ? "hard" : "talk" }) }], "end_turn", FAST_MODEL);
       const step = steps.shift();
       if (!step) throw new Error("no more steps");
       return { ...step(p), model: p.model };
@@ -310,7 +313,7 @@ describe("the agent loop (#646)", () => {
     const r = await runAgent(s.call, "x", "<message>\nWrite me a careful plan comparing three options\n</message>", ctx({ message: "Write me a careful plan comparing three options for the Haven's next device" }));
     expect(s.calls.map((c) => c.model)).toEqual([FAST_MODEL, HARD_MODEL]);
     expect(s.calls[1]!.output_config?.effort).toBe("medium");
-    expect(r.parts.triage).toBeGreaterThan(0);
+    expect(r.parts.talk).toBeGreaterThan(0);
     expect(r.parts.research).toBeGreaterThan(0);
   });
 

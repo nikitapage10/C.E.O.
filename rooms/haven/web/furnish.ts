@@ -640,7 +640,7 @@ function artWall(k: PlanRoom, R: Rect, wall: Side, c: number, plan: HavenPlan): 
 
 /**
  * Beside a balcony door: a small greenhouse in the corner on its solid side and a purifier under the window (no cat
- * bed, #1022). The greenhouse takes the first spot that is not in what is `taken` already.
+ * bed, #1022). The greenhouse backs onto the wall round that corner (#1352) and takes the first spot that is not in what is `taken` already.
  */
 function nook(R: Rect, p: HavenPlan, s: Side, a: number, b: number, taken: PlanItem[] = []): PlanItem[] {
   const L = wallLen(R, s);
@@ -655,7 +655,11 @@ function nook(R: Rect, p: HavenPlan, s: Side, a: number, b: number, taken: PlanI
   // one right by it.
   const corner0 = after ? L - gh - 4 : 4, toDoor = after ? -1 : 1, near = after ? Math.min(L - gh - 4, b + 12) : Math.max(4, a - 12 - gh);
   const ts = [...Array.from({ length: 8 }, (_, k) => corner0 + toDoor * k * 12).filter((t) => (after ? t > near : t < near)), near];
-  const ghs = ts.map((t) => item("greenhouse", against(R, s, t, gh, 50, 6)));
+  // Its back to the wall round the corner, right by the balcony door (#1352, Nikita: the bedroom's wall, not the
+  // balcony's), where that stretch has no door or window; else along the balcony's own wall.
+  const side = endSide(s, after ? "hi" : "lo"), shut = [...runs(R, side, p.doors), ...runs(R, side, p.windows)];
+  const turned = [4, 16, 28, 40, 52].map((t) => tFrom(R, side, s, t, gh)).filter((t) => !shut.some(([x, e]) => x < t + gh && e > t));
+  const ghs = [...turned.map((t) => item("greenhouse", against(R, side, t, gh, 50, 3))), ...ts.map((t) => item("greenhouse", against(R, s, t, gh, 50, 6)))];
   const house = ghs.find(free) ?? ghs[ghs.length - 1]!;
   out.push(house);
   const w = win.find(([x, e]) => e - x >= 40);

@@ -6,7 +6,7 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
-import { pickBlob } from "../../_blob.js";
+import { pickBlob, pickBlobIn } from "../../_blob.js";
 import { skipTermsFrom } from "../../_email/filter.js";
 import { githubToken } from "../../_github.js";
 import { BlobMemory } from "./memory.js";
@@ -20,6 +20,8 @@ const GH = "https://api.github.com/repos/nikitapage10/C.E.O.";
 
 export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
   const blob = pickBlob(env);
+  /** The closet's own private container (api/_haven/closet.ts). */
+  const closet = pickBlobIn(env.HAVEN_MEALS_CONTAINER?.trim() || "haven-meals", env);
   const skipTerms = skipTermsFrom(env.EMAIL_SKIP_TERMS);
   return {
     read: async (name) => {
@@ -47,6 +49,17 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
             return plantWords(await plantView(blob), Date.now());
           },
           fill: async (which) => (await import("../../_haven/plants.js")).fillByWord(blob, which, Date.now()),
+        }
+      : null,
+    // The closet's wish list (api/_haven/wishlist.ts): what he wants to buy for his wardrobe, never the grocery list.
+    wishes: closet
+      ? {
+          read: async () => {
+            const { readWishes, wishWords } = await import("../../_haven/wishlist.js");
+            return wishWords(await readWishes(closet));
+          },
+          add: async (items) => (await import("../../_haven/wishlist.js")).addWishes(closet, items, Date.now()).then((r) => ({ added: r.added.map((w) => w.text), had: r.had, full: r.full })),
+          remove: async (which) => (await (await import("../../_haven/wishlist.js")).removeWish(closet, which))?.text ?? null,
         }
       : null,
     // The package room (#1353): the shelf is sealed, so it needs its key as well as the store.
@@ -106,6 +119,7 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
         ...(req.plate !== undefined && { plate: req.plate }),
         ...(req.suction && { suction: req.suction }),
         ...(req.water && { water: req.water }),
+        ...(req.tempF !== undefined && { tempF: req.tempF }),
       });
     },
     lights: {

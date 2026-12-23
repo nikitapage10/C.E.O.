@@ -446,7 +446,103 @@
   padding: 0 4px;
   color: var(--pl-gold);
 }
-[data-room="haven"] .pl[data-phone] .pl-head p {
+[data-room="haven"] .pl-n small {
+  display: block;
+  color: var(--pl-mute);
+  font-size: 13px;
+  line-height: 1.3;
+}
+[data-room="haven"] .pl .pl-court {
+  margin-top: 6px;
+  color: var(--pl-gold);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.2;
+}
+[data-room="haven"] .pl .pl-title {
+  margin-top: 4px;
+  color: var(--pl-gold);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.15;
+}
+[data-room="haven"] .pl-noble {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+[data-room="haven"] .pl-arms {
+  flex: none;
+  width: 76px;
+}
+[data-room="haven"] .pl .pl-about .pl-motto {
+  color: var(--pl-gold);
+  font-style: italic;
+}
+[data-room="haven"] .pl-pact {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 8px 14px;
+}
+[data-room="haven"] .pl-pact svg {
+  width: 44px;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+[data-room="haven"] .pl .pl-pact h4 {
+  margin: 0;
+}
+[data-room="haven"] .pl-pact small {
+  display: block;
+  color: var(--pl-mute);
+  font-size: 13px;
+  font-weight: 400;
+}
+[data-room="haven"] .pl-pact p {
+  grid-column: 1 / -1;
+}
+[data-room="haven"] .pl-about {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pl-line);
+  color: var(--pl-soft);
+}
+[data-room="haven"] .pl .pl-about h4 {
+  margin: 0 0 6px;
+  color: var(--pl-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-room="haven"] .pl .pl-about :where(p, ul) {
+  margin: 0 0 14px;
+}
+[data-room="haven"] .pl .pl-about.is-lore p {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.32;
+}
+[data-room="haven"] .pl .pl-about ul {
+  padding: 0 0 0 18px;
+  list-style: disc;
+}
+[data-room="haven"] .pl .pl-about li {
+  margin: 3px 0;
+}
+[data-room="haven"] .pl .pl-about li::marker {
+  color: var(--pl-gold);
+}
+[data-room="haven"] .pl .pl-about .pl-cats {
+  color: var(--pl-due);
+}
+[data-room="haven"] .pl[data-open]:not([data-phone]) .pl-side {
+  padding-bottom: 88px;
+}
+[data-room="haven"] .pl[data-phone] .pl-head .pl-sum {
   display: none;
 }
 [data-room="haven"] .pl[data-phone] .pl-head h2 {
@@ -478,8 +574,22 @@
 [data-room="haven"] .pl[data-phone] .pl-act {
   flex: 1 1 auto;
 }
+/* Small cabinet: names wrap and the days stay in the list below, so the tags don't run into each other (#1352). */
+[data-room="haven"] .pl[data-phone] .pl-tags span {
+  width: 66px;
+  white-space: normal;
+  font-size: 11px;
+  line-height: 1.1;
+}
+[data-room="haven"] .pl[data-phone] .pl-tags b,
+[data-room="haven"] .pl[data-phone] .pl-tags [data-t="humidifier"] {
+  display: none;
+}
 [data-room="haven"] .pl[data-phone] .pl-toast {
   bottom: 14px;
+}
+[data-room="haven"] .pl[data-phone][data-open] .pl-side {
+  height: 56%;
 }
 @media (prefers-reduced-motion: reduce) {
   [data-room="haven"] .pl * {

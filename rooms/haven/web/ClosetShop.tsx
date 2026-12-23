@@ -24,6 +24,7 @@ import { Chips, FORMAL, GAP_KIND, Pips, SEASON_NAME, WARMTH, calm } from "./clos
 import { ClosetRail } from "./ClosetRail.tsx";
 import { SHAPES, isSample } from "./closetSamples.ts";
 import type { View } from "./ClosetTab.tsx";
+import { addWish, dropWish, type Wish } from "./closet.ts";
 import "@fontsource-variable/bodoni-moda";
 import "@fontsource-variable/jost";
 import "./closetShop.css";
@@ -52,6 +53,8 @@ export interface ShopProps {
   today: string;
   demo: boolean;
   gaps: Gap[];
+  /** His own wish list, or null when the closet could not be read (no list is shown then). */
+  wishes: Wish[] | null;
   openItem: ClosetItem | undefined;
   setOpen: (id: string | null) => void;
   srcOf: (i: ClosetItem) => string;
@@ -266,6 +269,53 @@ function Piece(p: ShopProps & { item: ClosetItem; onOpen: (id: string | null) =>
         </section>
       )}
     </article>
+  );
+}
+
+/** His own wish list: what he said he wants, typed here or told to Skippy. Add one, or take one off. */
+function Wishes({ start }: { start: Wish[] }) {
+  const [list, setList] = useState(start);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setList(start), [start]);
+  const run = async (job: Promise<Wish[] | null>) => {
+    setBusy(true);
+    const got = await job;
+    setBusy(false);
+    setFailed(!got);
+    if (got) setList(got);
+    return !!got;
+  };
+  return (
+    <div className="sh-mine">
+      {list.length > 0 && (
+        <ul>
+          {list.map((w) => (
+            <li key={w.id}>
+              <Private>{w.text}</Private>
+              <button type="button" className="sh-link" disabled={busy} aria-label={`Take ${w.text} off the wish list`} onClick={() => void run(dropWish(w.id))}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const t = text.trim();
+          if (t && !busy) void run(addWish(t)).then((ok) => ok && setText(""));
+        }}
+      >
+        <input value={text} maxLength={120} onChange={(e) => setText(e.target.value)} placeholder="Something you want, like a rain jacket" aria-label="Add to the wish list" />
+        <button type="submit" disabled={busy || !text.trim()}>
+          Add
+        </button>
+      </form>
+      {failed && <p className="sh-note">That didn't save. Try again.</p>}
+      <p className="sh-note">You can also tell Skippy: "add a rain jacket to my closet wish list".</p>
+    </div>
   );
 }
 
@@ -621,8 +671,9 @@ export function ClosetShop(p: ShopProps) {
       ) : (
         <section className="sh-wish" aria-label="Worth adding">
           <h3>
-            Wish list <span className="sh-n">{p.gaps.length}</span>
+            Wish list <span className="sh-n">{(p.wishes?.length ?? 0) + p.gaps.length}</span>
           </h3>
+          {p.wishes && <Wishes start={p.wishes} />}
           {p.gaps.length ? (
             <ul className="sh-grid">
               {p.gaps.map((g, n) => {

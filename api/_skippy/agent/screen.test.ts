@@ -6,7 +6,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { SKIPPY_PROMPT, chatInput, publicScreen, readChat, readScreen } from "../prompt.ts";
-import { FAST_MODEL, TALK_MODEL, runAgent, type CallModel } from "./loop.ts";
+import { FAST_MODEL, runAgent, type CallModel } from "./loop.ts";
 import { MemoryMemory } from "./memory.ts";
 import { MemoryPending } from "./pending.ts";
 import { callTool, implementIssue, shotLines, type ToolHost } from "./tools.ts";
@@ -93,7 +93,6 @@ describe("screen context (#1027)", () => {
     expect(r.needScreen).toBeUndefined();
     expect(JSON.stringify(s.calls[1]!.messages)).toContain("no screen to look at");
     expect(s.calls.map((c) => c.model)).toEqual([FAST_MODEL, FAST_MODEL]);
-    expect(TALK_MODEL).not.toBe(FAST_MODEL);
   });
 
   it("files the issue at once with only the screenshot's id and the scrubbed metadata (#1096: no tap)", async () => {

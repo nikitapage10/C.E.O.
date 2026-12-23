@@ -3,7 +3,7 @@
  * every surface (typed on the Desk, a room's mic, hold Space on any page, the phone's "Skippy" shortcut, a Talk call).
  *
  *   climate   "what's the temperature in the apartment?", "is the heat on?", "how warm is it in here?": the Haven's
- *             home_status read, the thermostat's line. Never "set the thermostat to 70" (no tool sets it) and never the
+ *             home_status read, the thermostat's line. Never "set the thermostat to 70" (the model's, with home_device thermostat.set) and never the
  *             weather outside or a city's (those go to the model and the web).
  *   schedule  a question about when a device runs next (#952: "when is the next wet food cycle for my cat?"): the
  *             Haven's home_status read for that device (the wet plan, the dry plan, the vacuum's schedule), so the next
@@ -70,7 +70,7 @@ export function smooth(text: string): string {
 }
 
 const CLIMATE = /\b(?:temperature|temp|thermostat|humidity|humid|degrees|heating|heater|furnace|a\/?c|air ?con(?:ditioning)?|how (?:warm|hot|cold|chilly)|(?:is it|it's|its) (?:warm|hot|cold|chilly)|heat (?:on|running))\b/i;
-/** A change, not a question: no tool sets the thermostat from a sentence, so the model says what it can do. */
+/** A change, not a question: the model's, with home_device thermostat.set (the rails keep it between 60 and 80°F). */
 const CLIMATE_SET = /\b(?:set|turn|raise|lower|bump|change|crank|put|make it|switch|increase|decrease|drop)\b/i;
 /** The weather or somewhere else: not the apartment. */
 const ELSEWHERE = /\b(?:outside|outdoors|weather|forecast|tomorrow|tonight|this week|in (?!(?:the|my|our|here|this)\b)[a-z]+)\b/i;
@@ -176,6 +176,8 @@ const LOOSE: Record<string, RegExp[]> = {
   "vacuum.pause": [/\b(?:pause|stop|hold)\b/i, /\b(?:vacuum|robot|roomba|cleaning)\b/i],
   "vacuum.dock": [/\b(?:dock|home|back|charge|base)\b/i, /\b(?:vacuum|robot|roomba)\b/i],
   "litter.clean": [/\blitter\b/i, /\b(?:clean|cycle|run|scoop|empty|start)\b/i],
+  // The thermostat: its name or the temperature, and a change ("raise the temperature a degree or two", "make it warmer").
+  "thermostat.set": [/\b(?:thermostat|temperature|temp|heat(?:ing)?|a\/?c|degrees?|warmer|cooler|colder|hotter)\b/i, /\b(?:set|turn|raise|lower|bump|change|crank|put|make|increase|decrease|drop|up|down|warmer|cooler|colder|hotter)\b/i],
 };
 
 /**

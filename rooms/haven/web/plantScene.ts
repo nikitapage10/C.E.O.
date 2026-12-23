@@ -2,11 +2,14 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { PlantId } from "../../../api/_haven/plantShape.ts";
+import { isHouse } from "./plantCrest.ts";
+import { createStage, type Stage, type StageId } from "./plantStage.ts";
 
 /**
  * The plant cabinet (#1352): one lit wire cabinet with three plants and a humidifier, and the office pair on a black table.
  * Every pot hides a water reservoir. The slit on its front shows how much should be left (an estimate from the
- * last fill; dark until one is known), and opening a plant turns the pot to glass. A dry plant hangs its leaves; filling
+ * last fill; dark until one is known). Opening a plant blacks the room out and lights that noble alone on a stage of its
+ * own (plantStage.ts), its pot turned to glass. A dry plant hangs its leaves; filling
  * it pours water in and they lift again. Everything is drawn in code: no photo of the real ones is in the repo.
  */
 
@@ -407,9 +410,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     L.build(g, heart, mat);
   }
 
+  const cords = new THREE.Group();
   { // Marble pothos: top left, hung on cords.
-    const g = holder(-0.27, 1.16, 0.02), p = pot(g, { r: 0.088, h: 0.15, color: 0xcfb9a8, taper: 0.86 }), mat = leafMat(SKIN.pothos());
-    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a); tube(g, [V(0, -0.004, 0), V(x * 0.082, 0.012, z * 0.082), V(x * 0.096, 0.13, z * 0.096), V(x * 0.05, 0.36, z * 0.05), V(0, 0.51, 0)], 0.0018, M.cord, 24); }
+    const g = holder(-0.27, 1.16, 0.02).add(cords), p = pot(g, { r: 0.088, h: 0.15, color: 0xcfb9a8, taper: 0.86 }), mat = leafMat(SKIN.pothos());
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a); tube(cords, [V(0, -0.004, 0), V(x * 0.082, 0.012, z * 0.082), V(x * 0.096, 0.13, z * 0.096), V(x * 0.05, 0.36, z * 0.05), V(0, 0.51, 0)], 0.0018, M.cord, 24); }
     trailing(g, p, mat, { crown: 24, size: 0.092, stem: M.stem, vines: [
       [[-0.07, 0.14, 0.04], [-0.12, 0.13, 0.08], [-0.14, 0.02, 0.1], [-0.125, -0.12, 0.1], [-0.15, -0.26, 0.09]],
       [[0.05, 0.14, 0.06], [0.09, 0.15, 0.1], [0.105, 0.05, 0.12], [0.085, -0.08, 0.12]],
@@ -529,6 +533,60 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   beads.frustumCulled = false; beads.visible = false; scene.add(beads);
   let pouring: { id: PlantId; t: number; from: number } | null = null;
 
+  /* ── the stage: which set is up, the room's own things and lights put away, and the blackout between the two ── */
+  const roomParts = scene.children.filter((o) => !(o instanceof THREE.Light) && o !== beads && !Object.values(P).some((p) => p.g === o && p.pot));
+  const LAMPS: { light: THREE.SpotLight | THREE.PointLight; on: [number, number, number]; aim?: [number, number, number]; power: number; tint: number; angle?: number }[] = [
+    { light: grow, on: [0.12, 1.75, 0.75], aim: [0, 0.12, 0], power: 19, tint: 0xffecd2, angle: 0.36 },
+    { light: lampW, on: [-0.95, 1.2, -0.75], aim: [0, 0.25, 0], power: 9, tint: 0xbfd0ff, angle: 0.5 },
+    { light: side, on: [0.75, 0.75, -0.2], power: 0.55, tint: 0xffc98a },
+    { light: fill, on: [-0.75, 0.55, 1.5], power: 0.75, tint: 0xffe0bd },
+    { light: lampG, on: [0, 0.75, -0.45], power: 0.42, tint: 0xffd9a8 },
+  ];
+  const home = LAMPS.map(({ light }) => ({ at: light.position.clone(), aim: light instanceof THREE.SpotLight ? light.target.position.clone() : null, power: light.intensity, tint: light.color.getHex(), angle: light instanceof THREE.SpotLight ? light.angle : 0 }));
+  const stages = new Map<StageId, Stage>();
+  const VACANT = V(0, 0.9, 0);
+  const footOf = (id: StageId) => (id === "away" || id === "gone" ? VACANT : P[id].g.position);
+  let set: StageId | null = null, wanted: StageId | null = null, lit = 1, since = 0;
+  function raise(id: StageId | null) {
+    set = id;
+    since = 0;
+    for (const o of roomParts) o.visible = id === null;
+    for (const p of Object.values(P)) if (p.pot) p.g.visible = id === null || p.id === id;
+    cords.visible = id === null;
+    if (id !== null && !stages.has(id)) {
+      const st = createStage(id, scene.environment, (id !== "away" && id !== "gone" && P[id].pot) || { r: 0.1, h: 0.15 });
+      stages.set(id, st);
+      scene.add(st.group);
+    }
+    for (const [k, st] of stages) st.group.visible = k === id;
+    const foot = id && footOf(id);
+    if (id && foot) stages.get(id)!.group.position.copy(foot);
+    LAMPS.forEach((l, i) => {
+      const h = home[i]!;
+      if (foot) l.light.position.set(...l.on).add(foot);
+      else l.light.position.copy(h.at);
+      l.light.intensity = foot ? l.power : h.power;
+      l.light.color.set(foot ? l.tint : h.tint);
+      if (l.light instanceof THREE.SpotLight) {
+        l.light.angle = foot ? l.angle! : h.angle;
+        if (foot) l.light.target.position.set(...l.aim!).add(foot);
+        else l.light.target.position.copy(h.aim!);
+      }
+    });
+    scene.environmentIntensity = foot ? 0.05 : 0.13;
+    drag.yaw = drag.pitch = 0;
+    cut = true;
+  }
+  /** Down to black, change the set, and the light comes up again. */
+  function blackout(dt: number) {
+    if (wanted !== set) {
+      lit = still ? 0 : Math.max(0, lit - dt / 0.3);
+      if (lit === 0) raise(wanted);
+    } else if (lit < 1) lit = still ? 1 : Math.min(1, lit + dt / 0.8);
+    canvas.style.opacity = lit < 1 ? String(lit * lit * (3 - 2 * lit)) : "";
+    since += still ? 9 : dt;
+  }
+
   /* ── camera ── */
   const VIEWS: Record<Place | PlantId, { at: THREE.Vector3; w: number; h: number; yaw: number; pitch: number }> = {
     cabinet: { at: V(0, 0.96, 0), w: 1.2, h: 2.02, yaw: 0.2, pitch: 0.07 },
@@ -541,16 +599,18 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     zz: { at: V(2.86, 0.83, -0.02), w: 0.56, h: 0.66, yaw: 0.14, pitch: 0.16 },
   };
   const cur = { at: V(0, 0.96, 0), dist: 7, yaw: 0.5, pitch: 0.12 }, drag = { yaw: 0, pitch: 0 };
-  let place: Place = "cabinet", open: PlantId | null = null, inset = { l: 0, r: 0, t: 0, b: 0 }, size = { w: 1, h: 1 }, first = true;
+  let place: Place = "cabinet", open: PlantId | null = null, inset = { l: 0, r: 0, t: 0, b: 0 }, size = { w: 1, h: 1 }, first = true, cut = false;
   const off = { x: 0, y: 0 };
   function aim(dt: number) {
-    const v = VIEWS[open ?? place], fw = Math.max(80, size.w - inset.l - inset.r), fh = Math.max(80, size.h - inset.t - inset.b);
+    const st = set && stages.get(set)!, v = st ? { ...st.view, at: footOf(set!).clone().setY(footOf(set!).y + st.view.y) } : VIEWS[open === "humidifier" ? open : place], fw = Math.max(80, size.w - inset.l - inset.r), fh = Math.max(80, size.h - inset.t - inset.b);
     const tan = Math.tan((cam.fov * Math.PI) / 360), dist = Math.max((v.h * size.h) / fh / 2 / tan, (v.w * size.h) / fw / 2 / tan) + 0.2;
-    const k = first || still ? 1 : 1 - Math.exp(-dt * 4.2);
+    const jump = first || cut, k = jump || still ? 1 : 1 - Math.exp(-dt * (set ? 1.7 : 4.2));
     cur.at.lerp(v.at, k); cur.dist = lerp(cur.dist, dist, k);
-    cur.yaw = lerp(cur.yaw, v.yaw + drag.yaw, first ? 1 : 1 - Math.exp(-dt * 7)); cur.pitch = lerp(cur.pitch, clamp(v.pitch + drag.pitch, 0.02, 0.6), first ? 1 : 1 - Math.exp(-dt * 7));
+    cur.yaw = lerp(cur.yaw, v.yaw + drag.yaw, jump ? 1 : 1 - Math.exp(-dt * 7)); cur.pitch = lerp(cur.pitch, clamp(v.pitch + drag.pitch, 0.02, 0.6), jump ? 1 : 1 - Math.exp(-dt * 7));
     off.x = lerp(off.x, (inset.r - inset.l) / 2, k); off.y = lerp(off.y, (inset.b - inset.t) / 2, k);
-    first = false;
+    // A cut in the dark, then a slow push in.
+    if (cut && !still) cur.dist *= set ? 1.16 : 1.06;
+    first = cut = false;
     const c = Math.cos(cur.pitch);
     cam.position.set(cur.at.x + Math.sin(cur.yaw) * c * cur.dist, Math.max(0.12, cur.at.y + Math.sin(cur.pitch) * cur.dist), cur.at.z + Math.cos(cur.yaw) * c * cur.dist);
     cam.lookAt(cur.at);
@@ -561,7 +621,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
   const pick = (e: PointerEvent): PlantId | null => {
     const b = canvas.getBoundingClientRect(), p = new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
     ray.setFromCamera(p, cam);
-    return (ray.intersectObjects(Object.values(P).map((x) => x.hit))[0]?.object.userData.id as PlantId | undefined) ?? null;
+    return (ray.intersectObjects(Object.values(P).filter((x) => !set || x.id === set).map((x) => x.hit))[0]?.object.userData.id as PlantId | undefined) ?? null;
   };
   let down: { x: number; y: number; yaw: number; pitch: number; moved: boolean } | null = null;
   const on = (n: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", f: (e: PointerEvent) => void) => {
@@ -596,7 +656,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       const thirst = 1 - clamp(p.level / 0.12, 0, 1);
       p.droop = lerp(p.droop, thirst * (p.id === "snake" ? 0.12 : p.id === "fig" ? 0.55 : p.id === "zz" ? 0.4 : 0.85), still ? 1 : 1 - Math.exp(-dt * 1.6));
       (p.mat.userData.droop as { value: number }).value = p.droop;
-      q.open = lerp(q.open, open === p.id ? 1 : 0, still ? 1 : 1 - Math.exp(-dt * 5));
+      q.open = lerp(q.open, set === p.id ? 1 : 0, still ? 1 : 1 - Math.exp(-dt * 5));
       const glass = q.open > 0.02;
       if (q.shell.transparent !== glass) { q.shell.transparent = glass; q.shell.depthWrite = !glass; q.shell.needsUpdate = true; }
       q.shell.opacity = 1 - q.open * 0.8;
@@ -617,6 +677,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
       beads.instanceMatrix.needsUpdate = true; beads.visible = true;
       if (pouring.t > 2.9) { p.want = 1; beads.visible = false; pouring = null; }
     }
+    blackout(dt);
+    if (set) stages.get(set)!.step(since, set === "away" || set === "gone" ? 0 : P[set].droop, still ? 0 : t);
     aim(dt);
   }
   const resize = () => {
@@ -653,13 +715,19 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}) {
     },
     view(v: Place) {
       place = v;
-      open = null;
+      open = wanted = null;
       drag.yaw = drag.pitch = 0;
     },
     focus(id: PlantId) {
       open = id;
+      wanted = isHouse(id) ? id : null;
       place = id === "snake" || id === "zz" ? "office" : "cabinet";
       drag.yaw = drag.pitch = 0;
+    },
+    /** A noble who isn't here: their plinth, with a crown left on it if they are gone. */
+    vacant(fate: "away" | "gone") {
+      open = null;
+      wanted = fate;
     },
     /** About how full a pot is, 0 to 1; null when no fill is known, which leaves its gauge dark. */
     level(id: PlantId, v: number | null) {

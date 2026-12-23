@@ -3,13 +3,15 @@
  * phone) and every line of a Talk call, so Skippy, the Magnificent's thread can read the full history. The memory's
  * journal (#646, ./agent/memory.ts) keeps only trimmed turns for the distiller; this keeps the words as said.
  *
- *   Where     the private blob store only (`desk/skippy/memory/chats.json`), the last CHAT_DAYS days, at most CHAT_MAX
- *             turns. Never the public site, a log, an issue or the repo.
+ *   Where     the private blob store only. `desk/skippy/memory/chats.json` is the recent file (the last CHAT_DAYS days,
+ *             at most CHAT_MAX turns) the reads answer from; `desk/skippy/memory/archive/<month>.json` keeps every
+ *             turn for good (Nikita, 2026-12-23: never deleted). Never the public site, a log, an issue or the repo.
  *   Talk      a call's turns come from its finished conversation at ElevenLabs (api/skippy-voice.ts settle → onDone):
  *             each thing Nikita said with what was answered, in order. The call's own hand-offs to the deeper mind
  *             aren't kept twice.
- *   Rules     the memory's rules hold on every turn (`memoryRefusal`): one with private details, money, legal matters,
- *             the skip list's terms or the priority list is left out whole.
+ *   Rules     the chats' rules hold on every turn (`chatRefusal`): one with private details, bills, debts or bank
+ *             matters, legal matters, the skip list's terms or the priority list is left out whole. A plain price
+ *             (groceries, a cheaper swap) is kept.
  *   Read      GET /api/skippy-journal?since=<ISO time> with the subminds' read key (SUBMIND_LOG_TOKEN,
  *             api/_site/roomkeys.ts), or in the Desk's passkey session; `private, no-store`. Oldest first, at most
  *             READ_MAX turns an answer, with `more` when there are later ones (ask again from the last `at`).
@@ -21,12 +23,22 @@ import type { BlobBackend } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { readJson, updateJson } from "../_haven/json.js";
 import { readsWithLogKey } from "../_site/roomkeys.js";
-import { memoryRefusal } from "./agent/memory.js";
+import { chatRefusal } from "./agent/memory.js";
 
 export const CHATS_PATH = "desk/skippy/memory/chats.json";
 export const CHAT_PATH = "/api/skippy-journal";
+/** The recent file's window: what the journal's read and the History list answer from quickly. */
 export const CHAT_DAYS = 30;
 export const CHAT_MAX = 3_000;
+/**
+ * The archive (one mind, Nikita 2026-12-23: "I don't want it to ever be deleted"): every kept turn, for good, one file
+ * a month beside the recent file, and the list of months. Nothing here is ever trimmed or dropped.
+ */
+export const ARCHIVE_DIR = "desk/skippy/memory/archive";
+export const ARCHIVE_INDEX = `${ARCHIVE_DIR}/index.json`;
+export const archivePath = (month: string) => `${ARCHIVE_DIR}/${month}.json`;
+const monthOf = (at: string) => at.slice(0, 7);
+const MONTH_RE = /^\d{4}-\d{2}$/;
 /** The most a side of a turn keeps: a whole answer, cut only if it runs very long. */
 export const CHAT_TEXT_MAX = 8_000;
 /** The most turns one read answers. */
@@ -55,7 +67,7 @@ export function keepable(t: ChatTurn, skipTerms: readonly string[] = []): ChatTu
   const q = text(t.q);
   const a = text(t.a);
   if (!q && !a) return null;
-  if (memoryRefusal(`${q}\n${a}`, skipTerms)) return null;
+  if (chatRefusal(`${q}\n${a}`, skipTerms)) return null;
   const at = Number.isNaN(Date.parse(t.at)) ? new Date(0).toISOString() : new Date(t.at).toISOString();
   return { at, via: VIAS.includes(t.via) ? t.via : "desk", q, a, ...(t.room && { room: String(t.room).slice(0, 20) }), ...(t.call && { call: String(t.call).slice(0, 80) }) };
 }
@@ -67,7 +79,13 @@ function clean(raw: unknown): ChatTurn[] {
 export interface ChatLog {
   add(turns: ChatTurn[], now: number): Promise<number>;
   read(since: number, now: number): Promise<ChatTurn[]>;
+  /** The months the archive holds ("2026-12"), oldest first. */
+  months?(): Promise<string[]>;
+  /** One month of the archive, oldest turn first. */
+  month?(month: string): Promise<ChatTurn[]>;
 }
+
+const turnKey = (t: ChatTurn) => `${t.call ?? ""}|${t.at}|${t.q}`;
 
 /** The chats in the private blob store; each write checks the ETag, so two at once both land. */
 export class BlobChatLog implements ChatLog {
@@ -80,6 +98,7 @@ export class BlobChatLog implements ChatLog {
     const kept = turns.map((t) => keepable(t, this.skipTerms)).filter((t): t is ChatTurn => t !== null);
     if (!kept.length) return 0;
     const from = now - CHAT_DAYS * 24 * 60 * 60_000;
+    await this.archive(kept).catch(() => undefined);
     await updateJson<unknown, null>(this.blob, CHATS_PATH, [], (cur) => {
       const old = clean(cur).filter((t) => Date.parse(t.at) >= from);
       // A call settled twice brings nothing twice.
@@ -94,6 +113,43 @@ export class BlobChatLog implements ChatLog {
   async read(since: number, now: number): Promise<ChatTurn[]> {
     const from = Math.max(since, now - CHAT_DAYS * 24 * 60 * 60_000);
     return clean(await readJson<unknown>(this.blob, CHATS_PATH, [])).filter((t) => Date.parse(t.at) > from);
+  }
+
+  /**
+   * Into the archive, for good: each turn in its month's file (a turn already there is not written twice). The first
+   * time, everything the recent file still holds goes in too, so the archive starts with the days that were left.
+   */
+  private async archive(kept: ChatTurn[]): Promise<void> {
+    const seeded = (await this.blob.etag(ARCHIVE_INDEX)) !== null;
+    const all = seeded ? kept : [...clean(await readJson<unknown>(this.blob, CHATS_PATH, [])), ...kept];
+    const by = new Map<string, ChatTurn[]>();
+    for (const t of all) {
+      const m = monthOf(t.at);
+      if (!MONTH_RE.test(m)) continue;
+      by.set(m, [...(by.get(m) ?? []), t]);
+    }
+    for (const [m, turns] of by) {
+      await updateJson<unknown, null>(this.blob, archivePath(m), [], (cur) => {
+        const old = clean(cur);
+        const seen = new Set(old.map(turnKey));
+        const fresh = turns.filter((t) => !seen.has(turnKey(t)));
+        return { next: fresh.length ? [...old, ...fresh].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)) : null, result: null };
+      });
+    }
+    await updateJson<unknown, null>(this.blob, ARCHIVE_INDEX, [], (cur) => {
+      const old = (Array.isArray(cur) ? cur : []).filter((m): m is string => typeof m === "string" && MONTH_RE.test(m));
+      const next = [...new Set([...old, ...by.keys()])].sort();
+      return { next: next.length === old.length && seeded ? null : next, result: null };
+    });
+  }
+
+  async months(): Promise<string[]> {
+    const got = await readJson<unknown>(this.blob, ARCHIVE_INDEX, []);
+    return (Array.isArray(got) ? got : []).filter((m): m is string => typeof m === "string" && MONTH_RE.test(m)).sort();
+  }
+
+  async month(month: string): Promise<ChatTurn[]> {
+    return MONTH_RE.test(month) ? clean(await readJson<unknown>(this.blob, archivePath(month), [])) : [];
   }
 }
 

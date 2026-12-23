@@ -5,6 +5,7 @@ import { sigilOf, sigilPath } from "@ceo/engine/sigils/roomSigils.ts";
 import { AccountMenu, KEY_ORDER, LatticeMark, pathOf, ROOM_TABS } from "./DeskNav.tsx";
 import { link } from "./nav.ts";
 import { phoneShelf } from "./phoneShelf.ts";
+import { QuickRow } from "./quick/QuickRow.tsx";
 import { pageName, pageSections, type DeskPage } from "./roomPages.ts";
 import { HandsFreeLive } from "./roomvoice/RoomMic.tsx";
 import { TabFan } from "./TabFan.tsx";
@@ -100,6 +101,7 @@ function RoomsSheet({ route, room = route, pathname, onClose }: { route: DeskPag
             </svg>
           </button>
         </div>
+        <QuickRow />
         {sections.length > 0 && (
           <nav className="ph-secs" aria-label={`${pageName(room)} tabs`} style={{ ["--rc" as string]: accentOf(room) }}>
             {sections.map((s) => (

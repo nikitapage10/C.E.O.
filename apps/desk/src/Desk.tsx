@@ -9,6 +9,7 @@ import { useAwaySince } from "./awaySince.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { DeskNav, KEY_ORDER } from "./DeskNav.tsx";
 import { PhoneNav } from "./PhoneNav.tsx";
+import { QuickSheet } from "./quick/QuickSheet.tsx";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { DeskSky } from "./DeskSky.tsx";
 import { startDeskTiming } from "./deskBeacon.ts";
@@ -213,6 +214,9 @@ export function Desk({ route }: { route: DeskPage }) {
           </main>
         </RoomLoader>
       ))}
+
+      {/* The phone's quick views (quick/quick.ts): packages, lights and a cut to review, over any page. */}
+      {phone && <QuickSheet />}
 
       {/* Skippy's dialogue (#224), on every page: the bar's button, Today's avatar and the Ask line all open it. Focus goes
           back to whichever of them opened it. */}

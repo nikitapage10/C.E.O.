@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
@@ -45,10 +44,13 @@ import {
   Chips,
   FORMAL,
   GAP_KIND,
+  Index,
   Pips,
   SEASON_NAME,
+  Title,
   WARMTH,
   calm,
+  showRun,
 } from "./closetParts.tsx";
 import {
   ClosetScene,
@@ -61,15 +63,15 @@ import {
   SHAPES,
   isSample,
   sampleUrl,
-  wallFor,
 } from "./closetSamples.ts";
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/bodoni-moda";
+import "@fontsource-variable/jost";
 import "./closet.css";
 
 /**
  * The Haven's closet (#1348): the words and controls over one 3D stage (closetScene.ts). Four views of the same
  * clothes: the Rail to flick along, Today's outfit for the weather, Pack for a trip, and Gaps, where what's missing
- * hangs drawn in thread. An empty closet shows a made-up wardrobe (closetSamples.ts), labelled, saved nowhere.
+ * hangs drawn in line. An empty closet shows a made-up wardrobe (closetSamples.ts), labelled, saved nowhere.
  * Passkey only; pictures come through /api/haven-closet with the session's cookie.
  */
 
@@ -93,77 +95,7 @@ const FALLBACK_DAY = { high: 55, low: 35, rain: 0 };
 const plusDays = (day: string, n: number) =>
   dayOf(new Date(Date.parse(`${day}T12:00:00`) + n * 86_400_000));
 
-/** A name set letter by letter, each time it changes. */
-function Title({
-  id,
-  text,
-  hide = true,
-}: {
-  id: string;
-  text: string;
-  hide?: boolean;
-}) {
-  let n = 0;
-  const letters = (
-    <span className="cl-letters" key={id} aria-hidden="true">
-      {text.split(" ").map((w, i) => (
-        <span className="cl-word" key={i}>
-          {[...w].map((c, k) => (
-            <i key={k} style={{ "--n": n++ } as CSSProperties}>
-              {c}
-            </i>
-          ))}{" "}
-        </span>
-      ))}
-    </span>
-  );
-  return (
-    <h3 className="cl-name" aria-live="polite">
-      <span className="cl-sr">{hide ? <Private>{text}</Private> : text}</span>
-      {hide ? <Private>{letters}</Private> : letters}
-    </h3>
-  );
-}
-
-/** The rail in small: a thread of colour for every piece, dragged to run the real one. */
-function Index({
-  colors,
-  at,
-  onPick,
-  mark,
-}: {
-  colors: string[];
-  at: number;
-  onPick: (i: number) => void;
-  mark: React.RefObject<HTMLSpanElement | null>;
-}) {
-  if (colors.length < 2) return null;
-  return (
-    <div className="cl-index" style={{ maxWidth: colors.length * 34 }}>
-      <span className="cl-ticks" aria-hidden="true">
-        {colors.map((c, i) => (
-          <i
-            key={i}
-            className={i === at ? "is-on" : undefined}
-            style={{ background: c }}
-          />
-        ))}
-      </span>
-      <span className="cl-bead" ref={mark} aria-hidden="true" />
-      <input
-        type="range"
-        min={0}
-        max={colors.length - 1}
-        step={1}
-        value={at}
-        aria-label="Along the rail"
-        onChange={(e) => onPick(Number(e.target.value))}
-      />
-    </div>
-  );
-}
-
-/** One piece's swing tag: what it is, and everything about it that can be put right by a tap. */
+/** One piece's card: what it is, and everything about it that can be put right by a tap. */
 function Tag({
   item,
   today,
@@ -338,7 +270,6 @@ function Flat({
           key={i.id}
           type="button"
           onClick={() => onOpen(i.id)}
-          style={{ background: wallFor(i.colors) }}
           aria-label={i.name}
         >
           <img src={src(i)} alt="" loading="lazy" />
@@ -447,7 +378,6 @@ export function ClosetTab() {
       id: i.id,
       src: srcOf(i),
       category: i.category,
-      wall: wallFor(i.colors),
     }));
     if (view === "gaps")
       gaps.forEach((g, i) => {
@@ -457,7 +387,6 @@ export function ClosetTab() {
           id: `gap${i}${g.shape ?? "tee"}`,
           src: s.src,
           category: s.category,
-          wall: g.kind === "need" ? "#16232b" : "#2c2a22",
           ghost: true,
         });
       });
@@ -674,17 +603,8 @@ export function ClosetTab() {
       onRun: (speed, at) => {
         const el = root.current;
         if (!el) return;
-        const v = Math.max(-1, Math.min(1, speed / 12));
-        const was = Number(el.dataset.v ?? 0);
-        if (Math.abs(v - was) > 0.015 || (v !== was && Math.abs(v) < 0.01)) {
-          el.dataset.v = String(v);
-          el.style.setProperty("--run", v.toFixed(3));
-        }
-        if (mark.current)
-          mark.current.style.left = `calc(2px + (100% - 4px) * ${Math.max(0, Math.min(1, at)).toFixed(4)})`;
+        showRun(el, mark.current, speed, at);
       },
-      onInk: (dark) =>
-        root.current?.setAttribute("data-ink", dark ? "dark" : "light"),
       onReady: () => setGl("on"),
     };
   });
@@ -700,7 +620,6 @@ export function ClosetTab() {
           onFocus: h("onFocus"),
           onTap: h("onTap"),
           onRun: h("onRun"),
-          onInk: h("onInk"),
           onReady: h("onReady"),
         },
         calm(),

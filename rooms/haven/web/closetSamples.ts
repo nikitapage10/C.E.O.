@@ -1,4 +1,4 @@
-import { colorFamily, type Category, type ClosetItem, type Gap, type Season } from "./closet.ts";
+import type { Category, ClosetItem, Gap, Season } from "./closet.ts";
 
 /**
  * A made-up wardrobe for an empty closet (#1348; Nikita, 2026-12-23: "for now use fake clothes"). Generic pieces drawn
@@ -55,25 +55,3 @@ export const SHAPES: Record<NonNullable<Gap["shape"]>, { src: string; category: 
   boots: { src: "/closet/boots-brown.webp?v=2", category: "shoes" },
   loafers: { src: "/closet/loafers-black.webp?v=2", category: "shoes" },
 };
-
-/** The wall behind each piece: a painted colour picked to set its own off, dark behind pale cloth and pale behind dark. */
-const WALLS: Array<[RegExp, string]> = [
-  [/oatmeal|cream|beige|sand|stone|ivory|taupe/, "#5a2f27"],
-  [/white/, "#1f403b"],
-  [/charcoal/, "#cdbb94"],
-  [/black/, "#dba489"],
-  [/grey|gray|silver|heather/, "#283a55"],
-  [/camel|tan|khaki|mustard|gold|yellow/, "#22404a"],
-  [/brown|chocolate/, "#b9c4ae"],
-  [/navy/, "#e0b98f"],
-  [/denim|indigo/, "#ead2ac"],
-  [/olive/, "#ecd3c4"],
-  [/burgundy|maroon|wine/, "#d6c3a6"],
-  [/rust|terracotta|orange|coral/, "#1d3a42"],
-];
-const FAMILY_WALL: Record<string, string> = { red: "#d9c4ad", pink: "#38452f", green: "#e6c3b8", blue: "#6d3223", purple: "#d8cba0", orange: "#1d3a42", yellow: "#2b3a5a", neutral: "#3a332c", other: "#3a332c" };
-
-export function wallFor(colors: string[]): string {
-  const c = (colors[0] ?? "").toLowerCase();
-  return WALLS.find(([re]) => re.test(c))?.[1] ?? FAMILY_WALL[colorFamily(c)] ?? "#3a332c";
-}

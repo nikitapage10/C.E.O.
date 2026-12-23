@@ -30,18 +30,19 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Device rails:** the feed cap, the litter gate and named rooms always apply. The Petlibro schedule lives on the
   feeder, read by serial number.
 - **The closet** (`/haven/closet`, #1348): one rail, and every garment a real thing hanging from it. Pieces are always
-  transparent cutouts, and the wall takes its colour from the piece in front. Clothing photos and tags stay in private
+  transparent cutouts on plain white, and the clothes are the only colour. Clothing photos and tags stay in private
   storage, never in the repo; the 22 samples in `apps/world/public/closet` are generic and leave once Nikita adds his
   own. Cutouts share the $10 a month image budget. Garments must look like photographs, never drawn or rendered.
-  The phone is a closet (the 3D rail; a new view moves the same garments). From 900 px up it is a fashion house's
-  site: white, Bodoni names, light Jost, hairlines, no tiles or rounded buttons, slow motion.
+  One look at every size, a fashion house's: white, Bodoni names, light Jost, hairlines, no tiles or rounded buttons,
+  slow motion. The phone is a closet (the 3D rail; a new view moves the same garments). From 900 px up it is a shop,
+  with the same rail in it to flick through; an up-and-down wheel must keep scrolling the page.
 - **Mobile first:** design every Haven change for the phone too.
 
 ## Where things live
 
 - Closet: `api/_haven/closetShape.ts` (the outfit, packing and gap rules, shared with the browser), `closet.ts` (storage,
   tagging, cutouts), `rooms/haven/web/closetScene.ts` (the 3D stage), `closetMotion.ts` (springs and rail layout),
-  `ClosetShop.tsx` (the desktop storefront; `ClosetTab.tsx` owns the data for both).
+  `ClosetShop.tsx` and `ClosetRail.tsx` (the desktop storefront and the rail in it; `ClosetTab.tsx` owns the data for both).
   Class names there start `cl-`, which `desk.css` also uses, so check for a clash before adding one.
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.

@@ -21,6 +21,7 @@ import {
   type TripWeather,
 } from "./closet.ts";
 import { Chips, FORMAL, GAP_KIND, Pips, SEASON_NAME, WARMTH, calm } from "./closetParts.tsx";
+import { ClosetRail } from "./ClosetRail.tsx";
 import { SHAPES, isSample } from "./closetSamples.ts";
 import type { View } from "./ClosetTab.tsx";
 import "@fontsource-variable/bodoni-moda";
@@ -294,6 +295,12 @@ export function ClosetShop(p: ShopProps) {
   useLayoutEffect(() => {
     if (page.current) page.current.scrollTop = openId ? 0 : spot.current;
   }, [openId]);
+  // A piece picked off the rail fades to its page: there's no still picture of it to carry across.
+  const fromRail = (id: string) => {
+    spot.current = page.current?.scrollTop ?? 0;
+    flushSync(() => setLast(null));
+    morph(() => p.setOpen(id));
+  };
   const turn = (v: View, c: Category | "all" = "all") => {
     spot.current = 0;
     setLast(null);
@@ -471,6 +478,12 @@ export function ClosetShop(p: ShopProps) {
             </label>
             </div>
           </div>
+        </>
+      ) : null}
+      {/* Always here, only hidden, so the rail is where he left it when a piece's page closes. */}
+      <ClosetRail items={shown} srcOf={srcOf} line={(i) => wornLine(i, today)} onOpen={fromRail} hidden={!browsing || shown.length < 3} />
+      {openItem ? null : browsing ? (
+        <>
           {shown.length ? (
             <ul className={`sh-grid${shown.length > 6 ? " is-book" : ""}`} key={`${cat}${season}${family}${sort}`}>
               {shown.map((i, n) => (

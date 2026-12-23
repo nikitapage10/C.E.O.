@@ -17,8 +17,6 @@ export interface ScenePiece {
   id: string;
   src: string;
   category: Category;
-  /** The wall's colour behind it, as a hex string. */
-  wall: string;
   /** Drawn in thread only: something the closet doesn't have. */
   ghost?: boolean;
 }
@@ -33,8 +31,6 @@ export interface Hooks {
   onTap: (id: string) => void;
   /** Every frame: how fast the rail runs (pieces a second) and where it is (0 to 1), for the words that move with it. */
   onRun: (speed: number, at: number) => void;
-  /** The wall's brightness crossed over: the words flip between light and dark ink. */
-  onInk: (dark: boolean) => void;
   onReady: () => void;
 }
 
@@ -58,7 +54,8 @@ void main() {
   vMap = mix(uBox.xy, uBox.zw, uv);
   vec3 p = vec3(position.x * uSize.x, (position.y - 0.5) * uSize.y, 0.0);
   float body = texture2D(uBody, uv).r;
-  p.z = uSide * uPuff * body;
+  // The two sheets meet before the outline, or the white room shows through the seam.
+  p.z = uSide * uPuff * max(0.0, body - 0.22) / 0.78;
   float t = clamp(1.0 - uv.y, 0.0, 1.0);
   float hang = t * t * (1.0 - uFold);
   // The hem trails the swing, and never hangs dead still.
@@ -84,7 +81,7 @@ void main() {
 
 const SHEET_FRAG = /* glsl */ `
 uniform sampler2D uMap, uBody; uniform vec2 uSize; uniform float uSide, uPuff, uShow, uDim, uGhost, uTime, uLoaded, uSheen;
-uniform vec3 uWall, uInk; uniform mat3 uTurn; uniform float uFold;
+uniform vec3 uInk; uniform mat3 uTurn; uniform float uFold;
 varying vec2 vUv, vMap; varying vec3 vWorld; varying float vFar;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 void main() {
@@ -92,7 +89,8 @@ void main() {
   float a = tex.a * uLoaded;
   vec3 col = tex.rgb / max(tex.a, 0.02);
   float aa = max(fwidth(a), 0.02);
-  float cover = clamp((a - 0.5) / aa + 0.5, 0.0, 1.0);
+  // The back sheet runs a hair wider, so no light shows between the two.
+  float cover = clamp((a - (uSide < 0.0 ? 0.3 : 0.5)) / aa + 0.5, 0.0, 1.0);
 
   // Woven on: threads run down from the hook, each one a little ahead or behind.
   float warp = hash(vec2(floor(vUv.x * 150.0), 3.0));
@@ -133,43 +131,22 @@ void main() {
   float back = max(dot(n, normalize(vec3(0.9, 0.1, 0.35))), 0.0);
   float rim = pow(1.0 - max(dot(n, V), 0.0), 2.5);
   vec3 c = col * (0.62 + 0.46 * lit + 0.06 * back);
-  c += uWall * (rim * 0.16 + 0.01);
-  c += vec3(1.0, 0.94, 0.85) * pow(max(dot(reflect(-L, n), V), 0.0), 18.0) * 0.06 * uSheen;
+  c += vec3(0.95) * rim * 0.07;
+  c += vec3(1.0) * pow(max(dot(reflect(-L, n), V), 0.0), 18.0) * 0.06 * uSheen;
   c *= mix(0.86, 1.06, smoothstep(-0.7, 0.6, vWorld.y));
   if (uSide < 0.0) c *= mix(0.5, 0.88, uFold);
   c *= uDim;
-  // The thread still being laid glows.
+  // The thread still being laid shows as a pale line.
   float fresh = (1.0 - smoothstep(0.0, 0.07, edge)) * (1.0 - smoothstep(0.92, 1.0, uShow));
-  c = mix(c, vec3(1.0, 0.72, 0.3), fresh);
+  c = mix(c, vec3(0.62), fresh * 0.8);
   gl_FragColor = vec4(c, cover);
   if (cover < 0.05) discard;
   #include <colorspace_fragment>
 }`;
 
-const WALL_FRAG = /* glsl */ `
-uniform vec3 uA; uniform vec2 uPool; uniform float uTime; varying vec3 vW;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5453); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-void main() {
-  vec2 p = vW.xy;
-  // Limewash: wide, soft, brushed at a slant.
-  vec2 q = mat2(0.86, 0.5, -0.5, 0.86) * p;
-  float wash = noise(q * vec2(1.6, 4.2)) * 0.6 + noise(q * vec2(5.0, 13.0)) * 0.28 + noise(q * 31.0) * 0.12;
-  // One warm lamp above the rail, and the light it throws down the wall.
-  float d = length((p - uPool) * vec2(0.8, 0.62));
-  float pool = exp(-d * d * 1.05);
-  float scallop = exp(-pow((p.y - ${RAIL_Y.toFixed(2)} - 0.34) * 1.7, 2.0)) * 0.35;
-  vec3 c = uA * (0.56 + 0.62 * pool + scallop * 0.5) * (0.93 + 0.14 * wash);
-  c += vec3(1.0, 0.86, 0.66) * (pool * 0.035 + scallop * 0.03);
-  c += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
-  gl_FragColor = vec4(c, 1.0);
-  #include <colorspace_fragment>
-}`;
-
 const SHADOW_FRAG = /* glsl */ `
 uniform sampler2D uBody; uniform float uK; varying vec2 vUv;
-void main() { float b = texture2D(uBody, vUv).r; gl_FragColor = vec4(0.03, 0.02, 0.02, smoothstep(0.0, 0.9, b) * uK); }`;
+void main() { float b = texture2D(uBody, vUv).r; gl_FragColor = vec4(0.05, 0.05, 0.06, b * b * (3.0 - 2.0 * b) * uK); }`;
 
 /** One piece on the stage. */
 class Hang {
@@ -220,8 +197,7 @@ class Hang {
       uGhost: { value: piece.ghost ? 1 : 0 },
       uLoaded: { value: 0 },
       uSheen: { value: piece.category === "shoes" || piece.category === "outer" ? 1 : 0.35 },
-      uWall: { value: new THREE.Color() },
-      uInk: { value: new THREE.Color() },
+      uInk: { value: new THREE.Color("#111111") },
       uTurn: { value: new THREE.Matrix3() },
     };
     this.u = shared;
@@ -295,7 +271,7 @@ class Hang {
     this.shadow.position.set(s.x.v + away * 0.24 - Math.sin(this.a) * this.mid * sc, s.y.v - (this.drop + (this.size.h * foldH) / 2) * sc - away * 0.3, z + 0.004);
     this.shadow.scale.set((this.size.w * c * foldW + 0.1) * sc * (1 + away * 0.25), this.size.h * foldH * sc * (1.04 + away * 0.18), 1);
     this.shadow.rotation.z = s.lean.v + this.a;
-    this.shadow.material.uniforms.uK!.value = (0.46 / (1 + away * 0.7)) * Math.min(1, s.show.v * 1.2) * k;
+    this.shadow.material.uniforms.uK!.value = (0.2 / (1 + away * 0.5)) * Math.min(1, s.show.v * 1.2) * k;
   }
 
   dispose() {
@@ -329,15 +305,12 @@ export class ClosetScene {
   private readonly cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 30);
   private readonly geo = new THREE.PlaneGeometry(1, 1, 56, 64);
   private readonly blank: THREE.DataTexture;
-  private readonly wall: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly rail = new THREE.Group();
   private readonly suitcase = new THREE.Group();
   private readonly lid = new THREE.Group();
-  private readonly brass: THREE.MeshStandardMaterial;
-  /** The clips face the lamp flat on, so they take a duller brass. */
-  private readonly clip = new THREE.MeshStandardMaterial({ color: "#8d6a3c", metalness: 0.55, roughness: 0.55, envMapIntensity: 0.6 });
-  private readonly wood: THREE.MeshStandardMaterial;
-  private readonly wire: THREE.MeshStandardMaterial;
+  /** The rail, the hangers and the hooks: thin black lines on a white room. */
+  private readonly black = new THREE.MeshStandardMaterial({ color: "#161616", metalness: 0.35, roughness: 0.42 });
+  private readonly steel = new THREE.MeshStandardMaterial({ color: "#8c8c8e", metalness: 1, roughness: 0.28 });
   private readonly env: THREE.Texture;
   private readonly dust: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly fall: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -369,8 +342,6 @@ export class ClosetScene {
   private spun = 0;
   private spinV = 0;
   private focusId = "";
-  private wallTo = new THREE.Color("#2b2621");
-  private dark = false;
   private wheel = 0;
   private readonly pointer = new THREE.Vector2();
   private readonly glance = new THREE.Vector2();
@@ -385,10 +356,13 @@ export class ClosetScene {
     private readonly canvas: HTMLCanvasElement,
     private readonly on: Hooks,
     reduce: boolean,
+    /** On a page that scrolls: only a sideways wheel runs the rail. */
+    private readonly inPage = false,
   ) {
     this.still = reduce;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.gl.setClearColor("#ffffff", 1);
     this.blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     this.blank.needsUpdate = true;
 
@@ -397,23 +371,11 @@ export class ClosetScene {
     pm.dispose();
     this.scene.environment = this.env;
     this.scene.environmentIntensity = 0.75;
-    const key = new THREE.DirectionalLight("#fff0da", 1.6);
+    const key = new THREE.DirectionalLight("#ffffff", 1.6);
     key.position.set(-1.6, 3, 3);
     this.scene.add(key);
 
-    this.brass = new THREE.MeshStandardMaterial({ color: "#c79a57", metalness: 1, roughness: 0.24 });
-    this.wood = new THREE.MeshStandardMaterial({ color: "#7a4e30", metalness: 0, roughness: 0.52 });
-    this.wire = new THREE.MeshStandardMaterial({ color: "#b9b2a6", metalness: 1, roughness: 0.3 });
-
-    this.wall = new THREE.Mesh(
-      new THREE.PlaneGeometry(26, 14),
-      new THREE.ShaderMaterial({ uniforms: { uA: { value: this.wallTo.clone() }, uPool: { value: new THREE.Vector2(0, 0.35) }, uTime: { value: 0 } }, vertexShader: "varying vec3 vW; void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}", fragmentShader: WALL_FRAG }),
-    );
-    this.wall.position.z = WALL_Z;
-    this.wall.renderOrder = -2;
-    this.scene.add(this.wall);
-
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 26, 20), this.brass);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 40, 16), this.black);
     rod.rotation.z = Math.PI / 2;
     this.rail.add(rod);
     this.rail.position.y = RAIL_Y;
@@ -440,7 +402,6 @@ export class ClosetScene {
     for (const p of list) {
       const have = this.hangs.get(p.id);
       if (have && have.piece.src === p.src && have.piece.category === p.category && !!have.piece.ghost === !!p.ghost) {
-        have.piece.wall = p.wall;
         continue;
       }
       const h = new Hang({ ...p }, this.geo, this.blank);
@@ -543,9 +504,12 @@ export class ClosetScene {
     this.focus(Math.round(this.aim) + n);
   }
 
-  /** Push the hanging pieces, as a hand would brushing past. */
-  brush(v: number) {
-    for (const h of this.hangs.values()) h.va += v * (0.6 + Math.random() * 0.8);
+  /** A hand run along the rail: the pieces it passes swing. */
+  private brush(from: number, to: number) {
+    const half = Math.tan((FOV * Math.PI) / 360) * this.view.d * this.cam.aspect;
+    const [a, b] = [from * half, to * half];
+    for (const h of this.hangs.values())
+      if (h.root.visible && h.s.x.v > Math.min(a, b) && h.s.x.v <= Math.max(a, b)) h.va += THREE.MathUtils.clamp((b - a) * 9, -0.9, 0.9);
   }
 
   /** Gold thread off the pieces being worn. */
@@ -614,7 +578,7 @@ export class ClosetScene {
         pts.push(new THREE.Vector3(Math.cos(a) * 0.021, Math.sin(a) * 0.021 + 0.004, 0));
       }
       pts.push(new THREE.Vector3(0.004, -0.036, 0), new THREE.Vector3(0, -0.055, 0), new THREE.Vector3(0, -len, 0));
-      return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 48, 0.0036, 8), this.wire);
+      return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 48, 0.0036, 8), this.black);
     };
     const bar = (len: number, y: number, r: number, m: THREE.Material) => {
       const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), m);
@@ -624,9 +588,9 @@ export class ClosetScene {
     };
     if (category === "bottom" || category === "accessory") {
       h.drop = 0.115;
-      g.add(hook(h.drop - 0.02), bar(w * 0.86, -h.drop + 0.018, 0.0045, this.wire));
+      g.add(hook(h.drop - 0.02), bar(w * 0.86, -h.drop + 0.018, 0.0045, this.black));
       for (const x of [-0.34, 0.34]) {
-        const clip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.046, 0.04), this.clip);
+        const clip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.046, 0.04), this.black);
         clip.position.set(x * w, -h.drop - 0.002, 0);
         g.add(clip);
       }
@@ -634,29 +598,29 @@ export class ClosetScene {
       // A little shelf, hung from the rail by two wires.
       h.drop = 0.42;
       const y = -h.drop - h.size.h - 0.012;
-      const board = new THREE.Mesh(new THREE.BoxGeometry(w * 1.12, 0.022, 0.2), this.wood);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(w * 1.12, 0.022, 0.2), this.black);
       board.position.y = y;
       g.add(board);
       for (const s of [-1, 1]) {
         const a = new THREE.Vector3(0, -0.01, 0);
         const b = new THREE.Vector3(s * w * 0.53, y, 0);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.0022, 6), this.wire));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.0022, 6), this.black));
       }
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0032, 8, 24), this.wire);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0032, 8, 24), this.black);
       g.add(ring);
     } else {
       h.drop = 0.125;
       g.add(hook(h.drop + 0.03));
       const s = Math.min(0.2, w * 0.24);
       const arm = new THREE.CatmullRomCurve3([new THREE.Vector3(-s, -h.drop - 0.1, -0.004), new THREE.Vector3(-s * 0.45, -h.drop - 0.055, -0.004), new THREE.Vector3(0, -h.drop - 0.03, -0.004), new THREE.Vector3(s * 0.45, -h.drop - 0.055, -0.004), new THREE.Vector3(s, -h.drop - 0.1, -0.004)]);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 24, 0.011, 8), this.wood));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 24, 0.008, 8), this.black));
     }
   }
 
   private buildCase() {
     const { w, h, d } = CASE;
-    const hide = new THREE.MeshStandardMaterial({ color: "#5d3a24", roughness: 0.58, metalness: 0.05 });
-    const lining = new THREE.MeshStandardMaterial({ color: "#8f6f58", roughness: 1, envMapIntensity: 0.5 });
+    const hide = new THREE.MeshStandardMaterial({ color: "#0b0b0b", roughness: 0.6, metalness: 0, envMapIntensity: 0.6 });
+    const lining = new THREE.MeshStandardMaterial({ color: "#a8a5a0", roughness: 1, envMapIntensity: 0.5 });
     const shell = () => {
       const g = new THREE.Group();
       const ring = roundedRect(w, h, 0.1);
@@ -671,14 +635,14 @@ export class ClosetScene {
     };
     const base = shell();
     for (const y of [-0.33, 0.33]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, d + 0.02), this.brass);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, d + 0.02), this.steel);
       strap.position.set(w / 2 + 0.008, y, d / 2);
       base.add(strap);
     }
     const top = shell();
     top.rotation.y = Math.PI;
     for (const r of [0.62, -0.62]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.05, h * 1.02, 0.006), hide);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.02, h * 1.02, 0.006), hide);
       band.position.z = d * 0.55;
       band.rotation.z = r;
       top.add(band);
@@ -706,7 +670,7 @@ export class ClosetScene {
         float e=1.0-exp(-uAge*2.2); vec3 p=position+aVel*e+vec3(sin(uAge*3.0+aSeed*40.0)*0.03,-uAge*uAge*0.05,0.0);
         vec4 v=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*v; gl_PointSize=uPx*(10.0+aSeed*22.0)/-v.z; }`,
       fragmentShader: `varying float vA; varying float vS; void main(){ vec2 q=gl_PointCoord-0.5; float a=vS*6.28; q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
-        float k=smoothstep(0.5,0.1,abs(q.x))*smoothstep(0.09,0.02,abs(q.y+0.12*sin(q.x*7.0))); if(k*vA<0.02) discard; gl_FragColor=vec4(mix(vec3(0.93,0.66,0.26),vec3(1.0,0.88,0.6),vS),k*vA); }`,
+        float k=smoothstep(0.5,0.1,abs(q.x))*smoothstep(0.09,0.02,abs(q.y+0.12*sin(q.x*7.0))); if(k*vA<0.02) discard; gl_FragColor=vec4(mix(vec3(0.62,0.44,0.16),vec3(0.8,0.62,0.3),vS),k*vA); }`,
     });
     const p = new THREE.Points(g, m);
     p.frustumCulled = false;
@@ -726,7 +690,7 @@ export class ClosetScene {
       vertexShader: `attribute float aSeed; uniform float uTime,uPx,uRain; varying float vS; void main(){ vS=aSeed; vec3 p=position;
         float sp=mix(0.14+aSeed*0.16,2.6+aSeed,uRain); p.y=1.5-mod(p.y+uTime*sp,3.0); p.x+=mix(sin(uTime*(0.5+aSeed)+aSeed*30.0)*0.1,0.0,uRain);
         vec4 v=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*v; gl_PointSize=uPx*mix(5.0+aSeed*13.0,46.0,uRain)/-v.z; }`,
-      fragmentShader: `uniform float uK,uRain; varying float vS; void main(){ vec2 q=gl_PointCoord-0.5; float a=mix(smoothstep(0.5,0.1,length(q)),smoothstep(0.02,0.0,abs(q.x))*smoothstep(0.5,0.0,abs(q.y))*0.6,uRain); a*=uK*(0.35+vS*0.6); if(a<0.01) discard; gl_FragColor=vec4(vec3(0.97,0.98,1.0),a); }`,
+      fragmentShader: `uniform float uK,uRain; varying float vS; void main(){ vec2 q=gl_PointCoord-0.5; float a=mix(smoothstep(0.5,0.1,length(q)),smoothstep(0.02,0.0,abs(q.x))*smoothstep(0.5,0.0,abs(q.y))*0.6,uRain); a*=uK*(0.35+vS*0.6); if(a<0.01) discard; gl_FragColor=vec4(vec3(0.62,0.66,0.72),a); }`,
     });
     const p = new THREE.Points(g, m);
     p.frustumCulled = false;
@@ -946,23 +910,10 @@ export class ClosetScene {
       this.focusId = front;
       this.on.onFocus(front, i);
     }
-    const lead = mode === "piece" ? this.open : mode === "look" ? (this.look.find((id) => ["top", "dress"].includes(this.hangs.get(id)?.piece.category ?? "")) ?? this.look[0]) : front;
-    const colour = mode === "pack" ? "#24302f" : ((lead && this.hangs.get(lead)?.piece.wall) ?? "#2b2621");
-    this.wallTo.set(colour);
-    const wall = this.wall.material.uniforms.uA!.value as THREE.Color;
-    // A slow wash between colours, slower still while the rail is racing.
-    wall.lerp(this.wallTo, this.readyAt ? ease(3.4 / (1 + Math.abs(this.speed) * 0.25)) : 1);
-    const lum = wall.r * 0.3 + wall.g * 0.59 + wall.b * 0.11;
-    const dark = this.dark ? lum > 0.2 : lum > 0.27;
-    if (dark !== this.dark || !this.readyAt) {
-      this.dark = dark;
-      this.on.onInk(dark);
-    }
-    this.wall.material.uniforms.uTime!.value = this.time;
     this.on.onRun(this.speed, this.order.length > 1 ? this.at / (this.order.length - 1) : 0);
 
     // The camera: far enough to hold what the view shows in the free part of the screen, never cut by a panel.
-    const need = mode === "look" ? { w: 1.5, h: 1.98, y: -0.03 } : mode === "pack" ? { w: 1.4, h: 1.56, y: 0 } : mode === "piece" ? { w: 0.95, h: Math.max(0.95, (this.open ? (this.hangs.get(this.open)?.size.h ?? 0.8) : 0.8) + 0.24), y: 0.03 } : { w: 0.92, h: 1.42, y: 0.04 };
+    const need = mode === "look" ? { w: 1.5, h: 1.98, y: -0.03 } : mode === "pack" ? { w: 1.4, h: 1.56, y: 0 } : mode === "piece" ? { w: 0.95, h: Math.max(0.95, (this.open ? (this.hangs.get(this.open)?.size.h ?? 0.8) : 0.8) + 0.36), y: 0.06 } : { w: 0.92, h: 1.42, y: 0.04 };
     const fw = Math.max(80, this.W - this.inset.left - this.inset.right);
     const fh = Math.max(80, this.H - this.inset.top - this.inset.bottom);
     const half = Math.tan((FOV * Math.PI) / 360);
@@ -995,12 +946,9 @@ export class ClosetScene {
     this.suitcase.rotation.z = (1 - this.caseIn.v) * 0.25;
     this.lid.rotation.y = -this.lidOpen.v * 3.02;
 
-    const ink = this.dark ? "#1d1712" : "#f6eee2";
     for (const h of this.hangs.values()) {
       h.castShadow(mode === "pack" && this.packing.includes(h.piece.id) ? WALL_Z + 0.045 : WALL_Z, 1);
       if (!h.root.visible) continue;
-      h.u.uWall.value.copy(wall);
-      if (h.piece.ghost) h.u.uInk.value.set(ink);
       h.body.updateWorldMatrix(true, false);
       h.u.uTurn.value.getNormalMatrix(h.body.matrixWorld);
     }
@@ -1061,6 +1009,8 @@ export class ClosetScene {
     add(c, "pointermove", (e) => {
       if (e.pointerType === "mouse") {
         const r = c.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width) * 2 - 1;
+        if (!this.drag && this.mode === "rail" && !this.still) this.brush(this.pointer.x, x);
         this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1));
       }
       const g = this.drag;
@@ -1113,7 +1063,9 @@ export class ClosetScene {
       "wheel",
       (e) => {
         if (this.mode !== "rail" || e.ctrlKey) return;
-        const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        const across = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+        if (this.inPage && !across) return;
+        const by = across ? e.deltaX : e.deltaY;
         const max = this.order.length - 1;
         // At either end the page gets its scroll back.
         if ((by < 0 && this.aim <= 0) || (by > 0 && this.aim >= max)) return;

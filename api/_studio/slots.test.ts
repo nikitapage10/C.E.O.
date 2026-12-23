@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BlobPreconditionError, type BlobBackend } from "../_blob.ts";
 import { MemoryAuthStore } from "../_desk/store.ts";
 import { slotYoutube, type StudioDeskDeps } from "./desk.ts";
-import { BACKUP_GRACE_MS, BACKUP_LATE_MS, guardedPublish, keepSlot, listSlots, matchSlot, readSlot, rehearseSlot, runSlots, setSlot, type Slot, type SlotsDeps } from "./slots.ts";
+import { BACKUP_GRACE_MS, BACKUP_LATE_MS, guardedPublish, keepSlot, lastBeat, listSlots, matchSlot, readSlot, rehearseSlot, runSlots, setSlot, type Slot, type SlotsDeps } from "./slots.ts";
 import { parseSocialJob, studioSocial } from "./social.ts";
 
 /** The backup poster. Every id, link and caption here is made up. */
@@ -126,6 +126,13 @@ describe("the backup poster", () => {
     expect(await state()).toMatchObject({ state: "backup" });
     for (let i = 1; i < 20; i++) await runSlots(at(DUE + i * 5 * MIN));
     expect(z.posts.size).toBe(1);
+  });
+
+  it("leaves a beat each run, even with nothing due", async () => {
+    const { blob, at } = await setup(EP);
+    expect(await lastBeat(blob)).toBeNull();
+    await runSlots(at(AT));
+    expect(await lastBeat(blob)).toBe("2026-12-24T17:00:00.000Z");
   });
 
   it("posts a carousel's slides in order", async () => {
@@ -256,7 +263,7 @@ describe("the backup poster", () => {
 
   it("rehearses without publishing or keeping a draft", async () => {
     const { z, at, state } = await setup(EP);
-    expect(await rehearseSlot(at(AT), "ep24")).toMatchObject({ ok: true });
+    expect(await rehearseSlot(at(AT), "ep24")).toEqual({ ok: true, detail: "draft made (draft), caption matches, deleted" });
     expect(z.posts.size).toBe(0);
     expect(z.puts).toHaveLength(2);
     expect(await state()).toMatchObject({ state: "waiting" });

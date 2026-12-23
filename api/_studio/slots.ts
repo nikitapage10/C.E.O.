@@ -28,6 +28,8 @@ import { isMediaName, mediaType } from "./kit.js";
 import { cancelPost, CAPTION_MAX, isMediaUrl, makeDraft, PLATFORMS, publishDraft, SLIDES_MAX, SLIDES_MIN, zernio, type Platform, type ZernioDeps } from "./social.js";
 
 const FILE = "studio/slots.json";
+/** When the timer last ran, so a check can see that it is alive. */
+const BEAT = "studio/slots-beat.json";
 const KIT = "studio/kit/media/";
 /** The timer's beat: every five minutes. */
 export const SLOTS_SCHEDULE = "30 */5 * * * *";
@@ -138,6 +140,9 @@ const changeSlot = (blob: BlobBackend, id: string, fn: (s: Slot) => Slot | null)
 
 export const listSlots = async (blob: BlobBackend): Promise<Slot[]> => (await readBook(blob)).slots;
 
+/** When the timer last ran (ISO), or null before its first run. */
+export const lastBeat = async (blob: BlobBackend): Promise<string | null> => (await readJson<{ at?: string }>(blob, BEAT, {})).at ?? null;
+
 /** Keep a post for its slot, or replace one that hasn't gone out. A held one stays held. */
 export async function keepSlot(blob: BlobBackend, post: SlotPost, now: number): Promise<{ ok: true; slot: Slot } | { ok: false; error: string; status: number }> {
   if (Date.parse(post.at) + BACKUP_GRACE_MS < now) return { ok: false, error: "slot-passed", status: 409 };
@@ -175,6 +180,12 @@ export function matchSlot(slots: readonly Slot[], id: string | undefined, captio
   return slots.find((s) => plain(s.caption) === want) ?? (chapter ? slots.find((s) => s.video && chapterOf(s.caption) === chapter) : undefined) ?? null;
 }
 
+function captionOf(data: unknown): string {
+  const d = (data ?? {}) as { post?: { content?: unknown }; content?: unknown };
+  const c = d.post?.content ?? d.content;
+  return typeof c === "string" ? c : "";
+}
+
 type Published = Awaited<ReturnType<typeof publishDraft>>;
 
 /** Publish a draft for a thread or the Desk, unless its slot has already gone out from here. The only way out for either. */
@@ -190,9 +201,7 @@ export async function guardedPublish(deps: ZernioDeps, blob: BlobBackend | null 
   if (!slotId || !slots.some((s) => s.id === slotId)) {
     const r = slots.length ? await zernio(deps, "GET", `/posts/${encodeURIComponent(id)}`) : null;
     if (r && !r.ok) return { ok: false, error: `zernio-${r.status}`, status: 502 };
-    const d = (r?.data ?? {}) as { post?: { content?: unknown }; content?: unknown };
-    const c = d.post?.content ?? d.content;
-    caption = typeof c === "string" ? c : "";
+    caption = r ? captionOf(r.data) : "";
   }
   const slot = matchSlot(slots, slotId && slots.some((s) => s.id === slotId) ? slotId : undefined, caption);
   if (!slot) return publishDraft(deps, id, at);
@@ -289,8 +298,11 @@ export async function rehearseSlot(deps: SlotsDeps, id: string): Promise<{ ok: b
   try {
     const post = await draftSlot(deps, slot);
     const st = await statusOf(deps.zernio, post);
+    // The fallback a publish without a slot id leans on: Zernio gives the caption back, and it finds this slot.
+    const got = await zernio(deps.zernio, "GET", `/posts/${encodeURIComponent(post)}`);
+    const found = got.ok && matchSlot([slot], undefined, captionOf(got.data)) !== null;
     const del = await cancelPost(deps.zernio, post);
-    return { ok: st === "draft" && del.ok, detail: `draft made (${st ?? "no status"}), ${del.ok ? "deleted" : `not deleted: ${post} ${del.error}`}` };
+    return { ok: st === "draft" && del.ok, detail: `draft made (${st ?? "no status"}), caption ${found ? "matches" : "NOT matched"}, ${del.ok ? "deleted" : `not deleted: ${post} ${del.error}`}` };
   } catch (e) {
     return { ok: false, detail: (e instanceof Error ? e.message : "failed").slice(0, 160) };
   }
@@ -381,6 +393,7 @@ async function sendYoutube(deps: SlotsDeps, s: Slot & { youtube: SlotYoutube }):
 /** The timer's beat: every slot that is due, one after another. Answers one short line for each thing done. */
 export async function runSlots(deps: SlotsDeps): Promise<string[]> {
   const said: string[] = [];
+  await deps.blob.put(BEAT, JSON.stringify({ at: new Date(deps.now()).toISOString() }), { contentType: "application/json", allowOverwrite: true }).catch(() => undefined);
   const slots = await listSlots(deps.blob);
   if (!slots.length || !deps.zernio.key) return said;
   const start = deps.now();

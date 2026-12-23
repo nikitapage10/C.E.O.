@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
-import { STATE_WORD, checkForm, formTotal, useInvoices, type DraftForm, type InvoiceItem, type LineInput } from "../data/invoices.ts";
+import { STATE_WORD, checkForm, formTotal, owed, useInvoices, type DraftForm, type InvoiceItem, type LineInput } from "../data/invoices.ts";
 import "./invoices.css";
 
 /**
@@ -214,12 +214,23 @@ export function InvoicesSection({ line, pile, onAll }: { line: string; pile: str
     return [...(view?.items ?? [])].sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9));
   }, [view]);
   const picked = pile && PILE[pile] ? PILE[pile]! : null;
+  const due = owed(items);
   const list = picked ? items.filter((i) => picked.of.includes(i.state)) : items;
 
   return (
     <>
       <h2>{line.replace(" (test money)", "")}</h2>
       {view?.env === "sandbox" && <p className="sp-small">This is PayPal's sandbox: test money only.</p>}
+      {due.length > 0 && (
+        <dl className="sp-facts">
+          <div>
+            <dt>Owed to you</dt>
+            <dd>
+              <Private>{due.map((d) => money(d.sum, d.currency)).join(" and ")}</Private>
+            </dd>
+          </div>
+        </dl>
+      )}
       {notice && <p role="status">{notice}</p>}
       {error && (
         <p role="alert" className="sp-bad">

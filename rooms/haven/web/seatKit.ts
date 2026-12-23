@@ -2,13 +2,17 @@ import * as THREE from "three";
 import type { Kind, PlanItem } from "./data.ts";
 import type { GymGeo } from "./gymKit.ts";
 import type { HomeMats } from "./homeKit.ts";
+import { HOMEPOD, RISE, TV } from "./style.ts";
+
+/** Real inches, across a model and up it: the house stretches heights to match (house.ts). */
+const ACROSS = RISE / 100, UP = 1 / 100;
 
 /**
  * The bed, the tables and the seats round them, modelled (Nikita, 2026-12-23: the house "more high fidelity"): they were
  * the last plain blocks. Built like homeKit.ts: L along the wall, D into the room with the back at local +Z, H the
  * height its kind stands at, so Myshka still sits on top of what he jumps on.
  */
-export const SEAT_MODELS = new Set<Kind>(["bed", "night", "stool", "chair", "ochair", "table", "ctable", "console", "loveseat", "armchair", "tubchair"]);
+export const SEAT_MODELS = new Set<Kind>(["bed", "night", "stool", "chair", "ochair", "table", "ctable", "console", "tv", "homepod", "loveseat", "armchair", "tubchair"]);
 
 /** Kinds that turn to the nearest table instead of the wall behind them. */
 export const FACES_TABLE: Partial<Record<Kind, readonly Kind[]>> = { chair: ["table"], ochair: ["desk"], stool: ["island", "counter"] };
@@ -43,7 +47,7 @@ export function headOf(bed: PlanItem, items: readonly PlanItem[]): number | null
   return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : dy > 0 ? 0 : Math.PI;
 }
 
-export function seatModel(G: GymGeo, M: HomeMats, S: SeatMats, k: Kind, L: number, D: number, H: number): THREE.Group | null {
+export function seatModel(G: GymGeo, M: HomeMats, S: SeatMats, k: Kind, L: number, D: number, H: number, lift = 0): THREE.Group | null {
   const g = new THREE.Group();
   const b = (mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number) => G.b(g, mat, sx, sy, sz, x, y, z);
   const c = (mat: THREE.Material, r: number, len: number, x: number, y: number, z: number, axis: "x" | "y" | "z" = "y") => G.c(g, mat, r, len, x, y, z, axis);
@@ -139,6 +143,31 @@ export function seatModel(G: GymGeo, M: HomeMats, S: SeatMats, k: Kind, L: numbe
       b(M.dark, L - 0.004, H - foot - top, D - 0.03, 0, foot + (H - foot - top) / 2, 0.015);
       for (let i = 0; i < n; i++) b(M.black, w - 0.012, H - foot - top - 0.012, 0.016, -L / 2 + w * (i + 0.5), foot + (H - foot - top) / 2, -D / 2 + 0.01);
       b(S.gloss, L, top, D, 0, H - top / 2, 0);
+      return g;
+    }
+    case "tv": {
+      // A 65 in LG C5 on its own stand (Nikita, 2026-12-23), at its real size whatever its footprint: a panel as thin as
+      // glass, the thicker case across the lower half of its back, a hair of bezel, one low wide foot in the middle.
+      const w = TV.wide * ACROSS, h = TV.high * UP, foot = lift + (TV.onStand - TV.high) * UP, cy = foot + h / 2;
+      const [sw, sd] = TV.stand, thin = 0.3 * ACROSS, deep = TV.deep * ACROSS;
+      b(M.black, w, h, thin, 0, cy, 0);
+      b(M.dark, w * 0.88, h * 0.56, deep - thin, 0, foot + h * 0.31, deep / 2);
+      b(S.gloss, w - 0.7 * ACROSS, h - 0.8 * UP, 0.003, 0, cy + 0.1 * UP, -thin / 2 - 0.001);
+      b(M.dark, sw * ACROSS, 0.45 * UP, sd * ACROSS, 0, lift + 0.25 * UP, 0);
+      b(M.dark, sw * 0.7 * ACROSS, foot - lift + 6 * UP, 1.2 * ACROSS, 0, lift + (foot - lift + 6 * UP) / 2, deep * 0.6);
+      return g;
+    }
+    case "homepod": {
+      // An Apple HomePod: a mesh-wrapped barrel with round shoulders and a dark glass touch top.
+      const r = (HOMEPOD.wide / 2) * ACROSS, h = HOMEPOD.high * UP, rx = r * 0.5, ry = h * 0.24, pts = [new THREE.Vector2(0, 0)];
+      for (let i = 0; i <= 5; i++) pts.push(new THREE.Vector2(r - rx + rx * Math.sin((i / 5) * (Math.PI / 2)), ry - ry * Math.cos((i / 5) * (Math.PI / 2))));
+      for (let i = 0; i <= 5; i++) pts.push(new THREE.Vector2(r - rx + rx * Math.cos((i / 5) * (Math.PI / 2)), h - ry + ry * Math.sin((i / 5) * (Math.PI / 2))));
+      pts.push(new THREE.Vector2(0, h));
+      const geo = new THREE.LatheGeometry(pts, 24), pod = new THREE.Mesh(geo, M.soft);
+      pod.position.y = lift;
+      g.add(pod);
+      G.c(g, S.gloss, r * 0.46, 0.0015, 0, lift + h + 0.0006, 0);
+      g.userData.dispose = () => geo.dispose();
       return g;
     }
     case "loveseat":

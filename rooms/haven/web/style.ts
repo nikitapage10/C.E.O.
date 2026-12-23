@@ -46,7 +46,9 @@ export const KIND_STYLE: Record<Kind, KindStyle> = {
   chair: S(0, 29, 0x161618, 0.6),
   armchair: S(0, 28, 0x161618, 0.9),
   console: S(0, 18, 0x111113, 0.5),
-  tv: S(36, 38, 0x08090c, 0.2, 0, [0x0c1a2e, 0.6]),
+  // On the media console: his 65 in LG C5 on its stand, and a HomePod each side of it (2026-12-23).
+  tv: S(18, 35, 0x08090c, 0.2),
+  homepod: S(18, 7, 0x26262b, 0.9),
   sofa: S(0, 28, 0x18181b, 0.95),
   ctable: S(0, 16, 0x121214, 0.45),
   lamp: S(0, 84, 0x222224, 0.4, 0.6, [0xffd29a, 0.5]),
@@ -128,3 +130,11 @@ export const LIGHT = { lamp: 0xffd6a0, needs: 0xff9a6a, cool: 0xa9c4ff, gym: 0xe
 
 /** The home's walls are white (Nikita, 2026-12-23), in every 3D view of it: the one wall white they all share. */
 export const WALL_WHITE = 0xf4f1ec;
+
+/** Nikita's 65 in LG C5 (OLED65C5), from LG's own sheet, in inches: 1441 x 826 x 45 mm, 880 mm high on a 470 x 230 mm stand. */
+export const TV = { wide: 56.7, high: 32.5, deep: 1.8, onStand: 34.6, stand: [18.5, 9.1] } as const;
+/** A full-size HomePod, from Apple's sheet, in inches. */
+export const HOMEPOD = { wide: 5.6, high: 6.6 } as const;
+
+/** What stands on another piece, not on the floor: nothing walks round it or clashes with it. */
+export const ON_TOP: ReadonlySet<Kind> = new Set<Kind>(["tv", "homepod"]);

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DataUtils, LinearFilter, Matrix4, Mesh, NoColorSpace, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Texture, Vector3, type WebGLRenderer } from "three";
-import { airLook, DUSK, type Air } from "./plateAir.ts";
+import { flashAt, onOutside, outsideNow } from "./home/outside.ts";
+import { airLook, type Air } from "./plateAir.ts";
 import { edgeFactor, wasdPan } from "./wasdPan.ts";
 
 /**
@@ -7,8 +8,8 @@ import { edgeFactor, wasdPan } from "./wasdPan.ts";
  * code and rendered in Blender (scripts/room-art), then laid over a coarse relief of how far off everything in it is, so
  * it moves like the place it shows while the machine only draws one texture. What is live stands in the same space:
  * metres, z up, the camera looking along +y. A second picture holds only what the live thing lights, so the walls and
- * the floor take its colour. A third is a mask of where the sky shows, which is drawn live: the hour, the clouds, the
- * stars, lightning (`air`), and rain or snow in front of everything (`fall`). Only for a lazily loaded scene module.
+ * the floor take its colour. A third is a mask of where the sky shows, which is drawn live, always the Desk's own sky
+ * (home/outside.ts): the hour, the clouds, the stars, lightning, and rain or snow in front of everything (`fall`). Only for a lazily loaded scene module.
  */
 
 export type PlateShape = "wide" | "tall";
@@ -124,6 +125,9 @@ export class Plate {
   private readonly fall: Mesh;
   private readonly u;
   private readonly f;
+  /** Stops following the Desk's sky. */
+  private readonly off: () => void;
+  private storm = false;
   private readonly inv = new Matrix4();
   private readonly tmp = new Vector3();
 
@@ -196,7 +200,8 @@ export class Plate {
     this.fall.renderOrder = 100;
     this.fall.visible = false;
     this.mesh.add(this.fall);
-    this.air = DUSK;
+    this.air = outsideNow();
+    this.off = onOutside((a) => (this.air = a));
   }
 
   static async load(gl: WebGLRenderer, o: PlateOpts): Promise<Plate> {
@@ -229,8 +234,9 @@ export class Plate {
     this.u.uGlow.value = this.lit ? k : 0;
   }
   /** The hour and the weather. Under a roof the light on the place changes less, and nothing falls. */
-  set air(a: Air) {
+  private set air(a: Air) {
     const l = airLook(a);
+    this.storm = a.look.storm;
     const { u, f } = this;
     u.uTop.value.set(...l.top);
     u.uLow.value.set(...l.low);
@@ -247,10 +253,10 @@ export class Plate {
     f.uDay.value = a.day;
     this.fall.visible = this.o.open && l.rain + l.snow > 0.01;
   }
-  /** The time in seconds, which moves the clouds and what falls, and how bright lightning is just now. */
-  tick(t: number, flash = 0): void {
+  /** The time in seconds, which moves the clouds and what falls. Without `moves` lightning stays away. */
+  tick(t: number, moves: boolean): void {
     this.u.uT.value = t;
-    this.u.uFlash.value = flash;
+    this.u.uFlash.value = moves && this.storm ? flashAt(Date.now() / 1000) : 0;
   }
 
   /**
@@ -303,6 +309,7 @@ export class Plate {
   }
 
   dispose(): void {
+    this.off();
     this.pic.dispose();
     this.lit?.dispose();
     this.open.dispose();

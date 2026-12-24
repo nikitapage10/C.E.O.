@@ -47,6 +47,17 @@ export function plansOf(whole: readonly Ev[], before?: readonly Ev[]): Plan[] {
   return [...out, ...drives.filter((d) => !taken.has(d.e.id)).map((d): Plan => ({ e: d.e, leave: null, home: null, theirs: false }))].sort((x, y) => x.e.a - y.e.a || y.e.b - x.e.b);
 }
 
+/** The place to drive to: the entry's own, or what its name says after "at" when a drive is on the calendar for it. */
+export const placeOf = (e: Pick<Ev, "n" | "where">, drive = false): string => {
+  const w = e.where?.trim() ?? "";
+  if (w && !/^https?:|\b(?:zoom|teams|meet)\b/i.test(w)) return w;
+  return drive ? (/\bat\s+([^()]{3,80}?)\s*(?:\([^()]*\))?$/i.exec(e.n)?.[1] ?? "") : "";
+};
+/** Driving directions there, from where he is, in the maps app of the device he is on. */
+export const wayTo = (place: string, apple: boolean): string =>
+  apple ? `https://maps.apple.com/?daddr=${encodeURIComponent(place)}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(place)}`;
+export const onApple = (): boolean => /iPhone|iPad|Mac OS X/.test(navigator.userAgent);
+
 /** When it first asks something of him. */
 export const startOf = (p: Plan): number => p.leave ?? p.e.a;
 /** What he does next. */

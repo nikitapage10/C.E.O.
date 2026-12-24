@@ -1,6 +1,6 @@
 import type { Bar, Ev } from "./calendar.ts";
 import type { Task } from "./model.ts";
-import { nextOf, plansOf } from "./plans.ts";
+import { nextOf, placeOf as placeTo, plansOf } from "./plans.ts";
 import { addDays, clock, lengthLong, momentOf } from "./time.ts";
 
 /**
@@ -57,7 +57,7 @@ export function titleOf(said: string, most = TITLE): string {
 }
 
 export type Stop =
-  | { k: "ev"; e: Ev; n: string; s: string; /** It is on now. */ on: boolean; /** The first thing ahead: drawn large. */ next: boolean }
+  | { k: "ev"; e: Ev; n: string; s: string; /** It is on now. */ on: boolean; /** The first thing ahead: drawn large. */ next: boolean; /** Where he has to drive to for it. */ way?: string }
   | { k: "all"; b: Bar; n: string }
   | { k: "todo"; t: Task; n: string; s: string }
   /** To-dos that didn't fit in the few it shows. */
@@ -115,8 +115,9 @@ export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): 
     const go = x.leave !== null && x.leave > hour ? x.leave : null;
     // Nearly time to leave: that comes first, and the to-dos after it.
     if (!on && !(next && go !== null && go - hour <= SOON)) fill(x.leave ?? x.e.a, x.e.n);
-    const leave = go !== null ? `Leave by ${clock(go)}` : "", soon = next && !on ? `${leave ? ", in" : "In"} ${lengthLong((go ?? x.e.a) - hour)}` : "";
-    stops.push({ k: "ev", e: x.e, n: titleOf(bare(x.e.n), next ? LARGE : TITLE), on, next, s: on ? `${/\bflight\b/i.test(x.e.n) ? "Lands" : "Until"} ${clock(x.e.b)}` : leave ? leave + soon : [soon, placeOf(x.e)].filter(Boolean).join(". ") });
+    const leave = go !== null ? `Leave by ${clock(go)}` : "", soon = next && !on ? `${leave ? ", in" : "In"} ${lengthLong((go ?? x.e.a) - hour).replace(/ minutes?$/, " min")}` : "";
+    const way = next && x.leave !== null ? placeTo(x.e, true) : "";
+    stops.push({ k: "ev", e: x.e, n: titleOf(bare(x.e.n), next ? LARGE : TITLE), on, next, s: on ? `${/\bflight\b/i.test(x.e.n) ? "Lands" : "Until"} ${clock(x.e.b)}` : leave ? leave + soon : [soon, placeOf(x.e)].filter(Boolean).join(". "), ...(way && { way }) });
     // Someone else's flight takes none of his time.
     if (!x.theirs) at = Math.max(at, x.home ?? x.e.b);
   }

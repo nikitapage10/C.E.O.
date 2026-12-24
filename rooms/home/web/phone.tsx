@@ -8,6 +8,7 @@ import { useHomeItems } from "./homeStore.ts";
 import { colorOf, logged, sortTasks, type Habit, type Task } from "./model.ts";
 import { dueWord, useNeeds } from "./panels.tsx";
 import { Card, css, Go } from "./parts.tsx";
+import { onApple, wayTo } from "./plans.ts";
 import { swipe } from "./swipe.ts";
 import { threadOf, titleOf, type Stop } from "./thread.ts";
 import { useSea } from "./Tide.tsx";
@@ -139,6 +140,11 @@ function Row({ s }: { s: Stop }) {
         </b>
         {s.s && <small>{s.s}</small>}
       </button>
+      {s.way && (
+        <a className="hm-way" href={wayTo(s.way, onApple())} target="_blank" rel="noreferrer" aria-label={`Directions to ${s.way}`}>
+          <Icon n="trip" />
+        </a>
+      )}
     </li>
   );
 }

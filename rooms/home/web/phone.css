@@ -210,7 +210,7 @@
     box-shadow: 0 0 14px 1px var(--c);
   }
   .hm .hm-th .nx1 b {
-    font-size: 27px;
+    font-size: 24.5px;
     font-weight: 400;
     letter-spacing: -0.015em;
     line-height: 1.16;
@@ -312,8 +312,25 @@
   .hm .hm-th .td1:not(.done) {
     padding-block: 3px;
   }
+  /* Directions, a thumb's reach from the hour he leaves */
+  .hm .hm-th .hm-way {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--g);
+  }
+  .hm .hm-th .hm-way svg {
+    width: 23px;
+  }
+  .hm .hm-th .hm-lv:has(.hm-way) small {
+    padding-right: 46px;
+  }
   .hm .hm-th .hm-lv small {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 500;
   }
   .hm .hm-th .wd1 b {

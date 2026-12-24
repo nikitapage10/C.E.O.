@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { rowsOf, together } from "./amounts.ts";
 import type { Ev } from "./calendar.ts";
-import { nextOf, plansOf, startOf } from "./plans.ts";
+import { nextOf, placeOf, plansOf, startOf, wayTo } from "./plans.ts";
 
 /** Made-up plans and groceries. */
 const ev = (n: string, a: number, b: number): Ev => ({ id: n, d: "2026-10-14", a, b, n, c: "busy" });
@@ -23,4 +23,8 @@ it("lists each thing once with its amounts added up", () => {
   expect(rows.map((r) => r.name)).toEqual(["Butter (8 tbsp)", "Chicken breast (3¾ lb)", "Garlic (3 heads)", "Rice", "Greek yogurt (¾ cup)", "Greek yogurt, 32 oz (½ tub)"]);
   expect(rows[0]!.all.map((x) => x.id)).toEqual([0, 2]);
   expect([together(["1 cup", "2 tbsp"]), together(["⅓ cup", "⅔ cup"]), together(["a pinch", "1"]), together(["3", "2"])]).toEqual(["1 cup and 2 tbsp", "1 cup", "1 and a pinch", "5"]);
+});
+it("finds the way to a plan's place, never to a video call", () => {
+  expect([placeOf({ n: "Pick up Alex at Lakeside (LK 204)" }, true), placeOf({ n: "Pick up Alex at Lakeside" }), placeOf({ n: "Call", where: "https://example.com/x" }), placeOf({ n: "Dinner", where: "Corner table" })]).toEqual(["Lakeside", "", "", "Corner table"]);
+  expect(wayTo("A & B", true)).toBe("https://maps.apple.com/?daddr=A%20%26%20B&dirflg=d");
 });

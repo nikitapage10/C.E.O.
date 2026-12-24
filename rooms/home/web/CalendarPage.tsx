@@ -7,6 +7,7 @@ import { AREAS, AREA_IDS, colorOf, sortTasks, type Task } from "./model.ts";
 import { readLine } from "./nl.ts";
 import { MiniMonth } from "./panels.tsx";
 import { AddLine, Card, Chp, css, Go, GoBtn, Row, Seg, Stp, Title } from "./parts.tsx";
+import { onApple, placeOf, wayTo } from "./plans.ts";
 import { titleOf } from "./thread.ts";
 import { addDays, clock, clockAp, dateOf, DAYS, DAYS_LONG, daysTo, dayWord, fullDate, lengthWord, mondayOf, MONTHS, shortDate, weekday } from "./time.ts";
 import { pick, say, useUi, type CalView } from "./ui.ts";
@@ -328,6 +329,12 @@ function EventCard({ e }: { e: Ev }) {
           </>
         )}
       </p>
+      {placeOf(e) && (
+        <a className="go" href={wayTo(placeOf(e), onApple())} target="_blank" rel="noreferrer">
+          Directions
+          <Icon n="go" />
+        </a>
+      )}
       {own ? (
         <>
           <Row t="Starts">

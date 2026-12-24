@@ -208,6 +208,7 @@ test("on a phone, a pickup soon to leave for is first, and everything he needs i
   const line = page.getByRole("region", { name: "Your day" });
   await expect(line.locator(".nx1")).toContainText("Pick up Alex at Lakeside");
   await expect(line.locator(".nx1")).toContainText("Leave by 8:36, in an hour");
+  await expect(line.getByRole("link", { name: "Directions to Lakeside" })).toHaveAttribute("href", /destination=Lakeside|daddr=Lakeside/);
   await expect(line.locator(".td1")).toHaveCount(4);
   const y = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
   expect((await y(".hm-th .nx1")).y).toBeLessThan((await y(".hm-th .td1")).y);

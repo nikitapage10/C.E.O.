@@ -212,6 +212,11 @@ proof that anyone is building:
 - Every hour `foundry-tidy.yml` closes, as `foundry:shipped`, each `foundry:working` issue whose work is on `main` and that
   has been quiet for six hours (`scripts/foundry-tidy-lib.mjs`). Reopen it and put the label back if there is more to do.
 
+What waits for Nikita is counted apart ("3 for you" beside a station), never as being built or checked. "Now" takes a word in
+the last 45 minutes. A percentage shows only for a job that sent its steps. Everything under Asked says who asked for it
+(`askedBy`, from the issue's own words). In the light version only work moves: while someone is on a job its arms, cart,
+sparks and light run at about fifteen frames a second, fewer on a machine that can't; with nobody on anything it rests.
+
 Working parts, all tied to a real job: a pair of robot arms and a parts cart for each job someone is on at Building, a
 scanner walking what is at Checking (it stands clear of the job you open), and a drone that carries a job from the end of
 the belt to the shelf when it ships. On a phone the stations open from the Foundry's button in the Desk's bar

@@ -1,7 +1,7 @@
 import type { Setup } from "@ceo/desk/IdeaCard.tsx";
 import { ChangePictures } from "@ceo/desk/ChangePictures.tsx";
 import type { HallRead } from "../../../api/_foundry/line.ts";
-import { modelWords, STATIONS, tokenWords, usd, type Job } from "../data/hall.ts";
+import { askedWords, modelWords, STATIONS, tokenWords, usd, type Job } from "../data/hall.ts";
 import { StopAuto, UndoChange, UndoMark } from "./Changelog.tsx";
 import { IdeaBody } from "./IdeaAnswers.tsx";
 
@@ -32,6 +32,7 @@ export function JobPanel({ job: j, days, now, setup, signedIn, onSignIn }: { job
   if (j.issue) facts.push(["Issue", <a key="i" href={j.issue.url} target="_blank" rel="noreferrer">#{j.issue.number}</a>]);
   if (j.pr) facts.push(["Pull request", <a key="p" href={j.pr.url} target="_blank" rel="noreferrer">#{j.pr.number}</a>]);
   const from = j.times[0] ?? j.times[1] ?? j.times[2];
+  if (j.crate && j.stage < 4) facts.push(["Came from", askedWords(j.crate)]);
   if (from) facts.push([j.stage === 0 ? "Asked" : "Started", when(from, now)]);
   if (j.times[4]) facts.push(["Went live", when(j.times[4], now)]);
   if (j.landed) facts.push(["Code", <a key="c" href={j.landed.url} target="_blank" rel="noreferrer">{j.landed.sha}</a>]);

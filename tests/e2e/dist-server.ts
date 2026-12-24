@@ -15,6 +15,7 @@ const DIST = join(ROOT, "apps/world/dist");
 type Header = { key: string; value: string };
 type Rule = { source: string; has?: { type: string; key: string }[]; headers: Header[] };
 type Rewrite = { source: string; destination: string };
+const azure = JSON.parse(readFileSync(join(ROOT, "apps/world/public/staticwebapp.config.json"), "utf8")) as { routes: { route: string; headers?: Record<string, string> }[] };
 export const vercelConfig = JSON.parse(readFileSync(join(ROOT, "vercel.json"), "utf8")) as { headers: Rule[]; rewrites: Rewrite[] };
 
 // Vercel sources are path-to-regexp patterns; the ones in use are literals and "(.*)" groups.
@@ -30,6 +31,8 @@ export function headersFor(pathname: string, query: URLSearchParams): Record<str
     if (rule.has && !rule.has.every((h) => h.type !== "query" || query.has(h.key))) continue;
     for (const h of rule.headers) out[h.key] = h.value;
   }
+  // The Haven's Gym frames Monkey Bars, as public/staticwebapp.config.json has it (Azure).
+  if (pathname === "/train") Object.assign(out, azure.routes.find((r) => r.route === "/train")?.headers);
   return out;
 }
 
@@ -91,6 +94,7 @@ export function startDistServer(port: number, front?: Front): Promise<Server> {
     const rewrite = vercelConfig.rewrites.find((r) => r.source === pathname);
     if (rewrite) pathname = rewrite.destination;
     if (pathname === "/train") pathname = "/train/index.html"; // Monkey Bars, as public/staticwebapp.config.json has it (Azure)
+    if (/^\/island(?:\/|$)/.test(pathname)) pathname = "/island.html"; // the island's scenes, likewise
     const file = normalize(join(DIST, pathname === "/" ? "/index.html" : pathname));
     const headers = headersFor(url.pathname, url.searchParams);
     // Read in one step (no check-then-read): a missing file or a folder answers 404.

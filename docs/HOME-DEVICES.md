@@ -994,7 +994,7 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   collected (matched by delivery time, `api/_haven/parcelAccount.ts`); or, 45 minutes after a reminder should have come and
   didn't, worded as "Looks picked up". Undo brings it back.
 - **The parcel account.** Its web API is unofficial. Nikita types the login once on the page; it is tried first, then sealed as
-  `parcel-account` in the home vault. Only the sign-in and the parcel list are ever called, and only while something waits:
+  `parcel-account` in the home vault. Only the sign-in, the parcel list and the locker plans (for vacation mode) are ever called, all reads, and only while something waits:
   twice a day, 20 minutes after a code was up at the kiosk, just before a fee question, and when a reminder is late. One
   refused sign-in forgets the login, so it never locks him out.
 - **History.** The page lists the last 30 days. The first run reads 31 days of parcel mail in one go; the account then gives the
@@ -1007,11 +1007,15 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   of carrier, names what is in that parcel. If it could be either of two parcels it names neither. A delivery with no notice to match
   after an hour is listed as "no locker notice came".
 - **From afar.** "Have someone else pick it up" hands the place, code and time to the phone's own share sheet (the clipboard on a
-  computer); nothing is sent by the Desk, and the words never name the building. When the device's clock isn't the one at home,
-  the page points at Parcel Pending's vacation mode. A day's price after the free ones is said only when the mail said it.
+  computer); nothing is sent by the Desk, and the words never name the building. A day's price after the free ones is said only when the mail said it.
+- **Vacation mode.** The account read also brings the lockers' vacation dates (`readVacation`; the rest of that answer, which holds an
+  address, is dropped). While it is on, `holdFees` marks each waiting package and `feeAt` moves to the end of the day after it ends, so the
+  page, the to-do, the pings and Skippy stop warning together. It has no row on the page (his ask), but for one case: when the
+  account can't be read, a switch there is his own word for it (`by: "hand"`, 30 days at most). It changes nothing at Parcel Pending. A missing reminder clears nothing while it is on.
+- **Who brought it.** The carrier's own logo (`rooms/haven/web/carriers.ts`, `CarrierMark.tsx`), from the mail's "Delivered by" line; one with no logo is named in words.
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
-- **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.
+- **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `vacation`, `signin`, `signout`), passkey only.
 - **Today and Home.** One to-do stands for what waits, due when the first starts to cost (`api/_haven/packageTodo.ts`). It ticks itself
   off when they are gone; ticked by hand, the shelf clears the packages it stood for. A count and a time only, and no ping of its own.
 - **Pings.** Arrived (with when free pickup ends and what a day costs then), free pickup ending, "Did you get your package?" (Got it / Not yet), storage now charging. Counts only.

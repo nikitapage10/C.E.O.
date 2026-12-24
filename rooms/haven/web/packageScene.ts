@@ -1,3 +1,4 @@
+import { carrierOf, paintCarrier } from "./carriers.ts";
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import * as THREE from "three";
 import { readyFirst } from "./readyFirst.ts";
@@ -158,8 +159,12 @@ function paintLabel(c: HTMLCanvasElement, p: SceneParcel, hide: boolean) {
   x.moveTo(22, 186);
   x.lineTo(W - 22, 186);
   x.stroke();
-  fit(hide ? "" : p.carrier || "Parcel", W * 0.42, 50, 600);
-  x.fillText(hide ? "" : p.carrier || "Parcel", 58, 246);
+  const mark = hide ? null : carrierOf(p.carrier);
+  if (mark) paintCarrier(x, mark, 58, 196, 78);
+  else {
+    fit(hide ? "" : p.carrier || "Parcel", W * 0.42, 50, 600);
+    x.fillText(hide ? "" : p.carrier || "Parcel", 58, 246);
+  }
   x.textAlign = "right";
   fit(hide ? "" : p.when, W * 0.46, 40, 400);
   x.fillText(hide ? "" : p.when, W - 58, 243);

@@ -237,15 +237,25 @@ def sky(top, low, power=1.0, glow=None, height=0.35):
     n["Background"].inputs[1].default_value = power
 
 
-def only_sky(*glass, hills=()):
-    """The `sky` pass: white where the sky shows (past everything, or through the `glass` materials), green on the far
-    `hills`, black elsewhere."""
+def only_sky(*glass, hills=(), screens=(), keep=()):
+    """
+    The `sky` pass, a mask. Red and green and blue (white) where the sky shows, past everything or through the `glass`
+    materials; green alone on far `hills` (what is in `keep` brings its own green, how pale it is); blue alone on `screens`;
+    black elsewhere.
+    """
+    tint = {**{k: (1, 1, 1, 1) for k in glass}, **{k: (0, 1, 0, 1) for k in hills}, **{k: (0, 0, 1, 1) for k in screens}}
     for m in bpy.data.materials:
+        if m.name in keep:
+            continue
         m.use_nodes = True
         n, l = m.node_tree.nodes, m.node_tree.links
         n.clear()
-        e, o = n.new("ShaderNodeEmission"), n.new("ShaderNodeOutputMaterial")
-        e.inputs[0].default_value = (1, 1, 1, 1) if m.name in glass else (0, 1, 0, 1) if m.name in hills else (0, 0, 0, 1)
+        o = n.new("ShaderNodeOutputMaterial")
+        if m.name == "pane":
+            t = n.new("ShaderNodeBsdfTransparent"); l.new(t.outputs[0], o.inputs[0])
+            continue
+        e = n.new("ShaderNodeEmission")
+        e.inputs[0].default_value = tint.get(m.name, (0, 0, 0, 1))
         l.new(e.outputs[0], o.inputs[0])
     for o in [o for o in bpy.data.objects if o.type == "LIGHT"]:
         bpy.data.objects.remove(o)

@@ -165,7 +165,7 @@ export function Hall({ view, empty, label, children }: HallProps) {
       {gl === "on" && n > 0 && (
         <div className="xc-marks" aria-hidden="true">
           {grid
-            .filter((p) => now === undefined || Math.abs(p - now) > (range.hi - range.lo) * 0.045)
+            .filter((p) => now === undefined || Math.abs(p - now) > (range.hi - range.lo) * 0.07)
             .map((p) => (
               <span key={`g:${p}`} ref={ref(`g:${p}`)} className="xc-mark is-price">
                 <i>{pct(p)}</i>

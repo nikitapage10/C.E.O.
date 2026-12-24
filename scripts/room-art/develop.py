@@ -68,9 +68,13 @@ elif PASS == "light":
     im = np.repeat((g / (1 + g))[..., None] ** (1 / 2.2), 3, 2)
 else:
     im = agx(x.astype(np.float64))
-im = im + (np.random.default_rng(1).random(im.shape[:2])[..., None] - 0.5) / 255 * 1.6
+if PASS == "sky":
+    # Flat tones pack small, kept exact so no edge smears.
+    im = np.round(im * 24) / 24
+else:
+    im = im + (np.random.default_rng(1).random(im.shape[:2])[..., None] - 0.5) / 255 * 1.6
 to = f"{WEB}/{NAME}.webp"
-Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8)).save(to, quality=Q, method=6)
+Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8)).save(to, **(dict(lossless=True) if PASS == "sky" else dict(quality=Q)), method=6)
 if PASS == "base":
     gw, gh = GRID
     # A smooth relief, not an outline: thin things keep with what is behind them, so nothing tears when the camera drifts.

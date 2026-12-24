@@ -7,7 +7,7 @@ model the places in code and render them in Blender's Cycles; there is no .blend
 | File | What it is |
 | --- | --- |
 | `kit.py` | Materials, shapes, lights, the sky and `render()`, shared by every place |
-| `exchange.py` | The Exchange's trading hall |
+| `exchange.py` | The Exchange's trading floor, and `exchange-screens.json`: where each screen on its desks is |
 | `green.py` | The Green's stadium |
 | `develop.py` | Turns a render into the page's files |
 
@@ -23,7 +23,7 @@ v/bin/python scripts/room-art/develop.py out green-base-wide apps/world/public/d
 Every place has two views, `wide` (a computer) and `tall` (a phone), and these passes:
 
 - `base`: the place, lit. `develop.py` also writes how far off everything is (`<place>-<shape>.bin`) and the camera (`views.json`).
-- `sky`: a mask, white where the sky shows and green on far hills. The page draws the sky there itself, so it can follow the
+- `sky`: a mask, white where the sky shows, green on far hills (or a city: the greener, the paler and farther), blue on live screens. The page draws the sky there itself, so it can follow the
   hour and the weather (`plateAir.ts`).
 - `light` (the Exchange): only what the live chart lights, in white. The page tints it with the day.
 

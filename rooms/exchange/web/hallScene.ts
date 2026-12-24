@@ -15,7 +15,6 @@ import {
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
-  Points,
   RepeatWrapping,
   SRGBColorSpace,
   Scene,
@@ -26,17 +25,18 @@ import {
 import { Plate, plateEye, plateShape, type PlateShape } from "@ceo/engine/web/plate.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
+import { floorScreens } from "./floorScreens.ts";
 import type { TapeItem } from "../data/floor.ts";
 import { barTicks, chartRange, gridLines, type HallView } from "../data/hall.ts";
 
 /**
- * The Exchange's floor in three.js (#823; the big chart since 2026-12-24; in its own hall since Nikita liked best about
- * the Spire that it is a place). An old trading hall at dusk, a finished picture (`@ceo/engine/web/plate.ts`, modelled in
- * scripts/room-art/exchange.py), empty but for one thing: the chosen market's candlesticks, standing on the marble
- * taller than a person, green where the price rose and rose where it fell. Each is a real stretch of time (an hour on a
- * day), its body running from where the price opened to where it closed and its wick to the high and the low. The last
- * price runs off to the right as a beam of light. The columns, the vault and the floor take the colour of the day's
- * direction, and the face of the balcony runs the markets that aren't on the board.
+ * The Exchange's floor in three.js (#823, #1370): a modern trading floor of dark glass, high over downtown. The room is a
+ * finished picture (`@ceo/engine/web/plate.ts`, modelled in scripts/room-art/exchange.py; the marble hall before it was
+ * turned down: "I think stock market"), and what makes it a market is live: the chosen market's candlesticks stand in the
+ * middle taller than a person, green where the price rose and rose where it fell; every screen on the desks shows a real
+ * market (floorScreens.ts); and the ring overhead runs the ones that aren't on the board. Each bar is a real stretch of
+ * time (an hour on a day), its body running from where the price opened to where it closed and its wick to the high and
+ * the low. The last price runs off to the right as a beam of light, and the room takes the colour of the day's direction.
  *
  * Another market, or another span, doesn't swap the chart: every bar grows, shrinks and turns to its new place, a wave
  * from left to right. The chart takes the part of the hall the page leaves free (`frame`), so nothing is ever behind the
@@ -74,20 +74,20 @@ const UP = new Color(0x1fd98a);
 const DOWN = new Color(0xff4d6d);
 const FLAT = new Color(0x9aa6bd);
 const TONE_CSS: Record<TapeItem["tone"], string> = { up: "#4fe3a1", down: "#ff7d92", flat: "#c4cad6" };
-/** Changes when the hall's pictures do. */
-const PICTURES = "1";
-/** The most bars there can be, and how far the chart hangs over the floor. */
+/** Changes when the room's pictures do. */
+const PICTURES = "2";
+/** The most bars there can be, and how far the chart hangs over the floor: clear of the desks behind it where there is room. */
 const MAX = 32;
-const LOW = 0.95;
+const LOW = { wide: 2.3, tall: 1.5 } as const;
 /** The room it may take in the hall, in metres: left to right, and its top. A phone's hall is seen from further back. */
-const ROOM = { wide: [-5.6, 8.9, 8.4], tall: [-7.6, 7.6, 9.4] } as const;
+const ROOM = { wide: [-5.6, 8.9, 7.5], tall: [-7.6, 7.6, 9.6] } as const;
 /** How deep a bar is, and where the lines of the scale stand behind them. */
 const DEEP = 0.5;
 const GLASS_Z = -0.9;
 /** How far the last price's beam runs on past the newest bar, as a share of the chart. */
 const BEAM = 0.085;
-/** The balcony's face, where the ticker runs. */
-const FACE = { x: 9.7, y: 23.72, z: 7.35, h: 1.02 };
+/** The inside face of the ring overhead, as exchange.py hangs it: its middle, half its width and depth, and the letters' height off the floor. */
+const RING = { x: 1.2, y: 3, a: 15.45, b: 12.95, z: { wide: 11.1, tall: 13.85 }, h: 1.4 };
 /** How far the eye steps to either side and up, in metres, and how far it moves in (share). */
 const STEP = 1.1;
 const RISE = 0.4;
@@ -193,13 +193,6 @@ const BODY_F = `uniform float t, dim; varying vec3 vTint, vP, vH, vN, vW; varyin
 /** The light a bar lets down to the floor. */
 const SHAFT_V = `attribute vec3 tint; attribute float hot; varying vec3 vTint; varying vec2 vUv; varying float vHot; void main(){ vUv = uv; vTint = tint; vHot = hot; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
 const SHAFT_F = `varying vec3 vTint; varying vec2 vUv; varying float vHot; void main(){ gl_FragColor = vec4(vTint, pow(vUv.y, 1.7) * (.13 + vHot * .2)); }`;
-/** Dust hanging in the light. */
-const MOTE_V = `attribute float seed; uniform float t, px; varying float vA;
-  void main(){ vec3 p = position; p.x += sin(t * .07 + seed * 40.) * .7; p.z += sin(t * .05 + seed * 23.) * .5;
-    vec4 mv = viewMatrix * vec4(p, 1.); vA = .25 + .75 * pow(.5 + .5 * sin(t * (.2 + seed * .3) + seed * 60.), 3.);
-    gl_PointSize = (.8 + seed * seed * 1.8) * px * (18. / -mv.z); gl_Position = projectionMatrix * mv; }`;
-const MOTE_F = `uniform vec3 tone; varying float vA; void main(){ vec2 q = gl_PointCoord - .5; float d = dot(q, q); if (d > .25) discard; gl_FragColor = vec4(mix(vec3(1., .86, .66), tone, .35), vA * (1. - d * 4.) * .5); }`;
-
 /** One bar on the floor as it stands now and where it is going, in the chart's own heights (0 to 1). */
 interface Bar {
   o: number;
@@ -241,11 +234,13 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   const put = new Object3D();
   const glow = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
 
-  // ---- the hall, and the ticker on its balcony ------------------------------------------------------------------------
-  const hallOf = (shape: PlateShape) => Plate.load(renderer, { src: "/desk/places/exchange", v: PICTURES, shape, light: true, open: false, pivot: 21 });
+  // ---- the room, its screens, and the ticker round the ring ------------------------------------------------------------
+  const hallOf = (shape: PlateShape) => Plate.load(renderer, { src: "/desk/places/exchange", v: PICTURES, shape, light: true, open: false, city: true, pivot: 22 });
   let shape = plateShape(host);
   let plate = await hallOf(shape);
   scene.add(plate.mesh);
+  const screens = keep(await floorScreens(`/desk/places/exchange-screens.json?v=${PICTURES}`, plate));
+  scene.add(screens.mesh);
 
   const STRIP = 8192;
   const tapeCv = document.createElement("canvas");
@@ -256,15 +251,28 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   const tapeTex = keep(new CanvasTexture(tapeCv));
   tapeTex.wrapS = RepeatWrapping;
   tapeTex.anisotropy = 8;
-  tapeTex.repeat.set((FACE.x * 2) / FACE.h / (STRIP / 192), 1);
-  // Lit letters on the dark bronze, dying out toward the ends of the balcony.
+  // The far side of the ring, left to right, as a strip that knows how far along it is.
+  const SEG = 96;
+  const ringG = keep(new BufferGeometry());
+  const spot = (k: number): [number, number] => [RING.x - RING.a * Math.cos(k * 1.16 * Math.PI - 0.08 * Math.PI), RING.y + RING.b * Math.sin(k * 1.16 * Math.PI - 0.08 * Math.PI)];
+  let along = 0;
+  const [rp, ru, ri]: [number[], number[], number[]] = [[], [], []];
+  for (let k = 0; k <= SEG; k++) {
+    const [x, y] = spot(k / SEG);
+    if (k) along += Math.hypot(x - spot((k - 1) / SEG)[0], y - spot((k - 1) / SEG)[1]);
+    rp.push(x, y, -RING.h / 2, x, y, RING.h / 2);
+    ru.push(along, 0, along, 1);
+    if (k) ri.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k - 1, 2 * k, 2 * k + 1);
+  }
+  ringG.setAttribute("position", new BufferAttribute(new Float32Array(rp), 3));
+  ringG.setAttribute("uv", new BufferAttribute(new Float32Array(ru), 2));
+  ringG.setIndex(ri);
   const band = new Mesh(
-    keep(new PlaneGeometry(FACE.x * 2, FACE.h)),
-    keep(new ShaderMaterial({ ...glow, depthTest: false, uniforms: { map: { value: tapeTex }, go: { value: 0 }, n: { value: tapeTex.repeat.x } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`, fragmentShader: `uniform sampler2D map; uniform float go, n; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vec2(vUv.x * n + go, vUv.y)); float e = smoothstep(0., .07, vUv.x) * smoothstep(0., .07, 1. - vUv.x); gl_FragColor = vec4(c.rgb, c.a * e * .82); }` })),
+    ringG,
+    keep(new ShaderMaterial({ ...glow, depthTest: false, side: DoubleSide, uniforms: { map: { value: tapeTex }, go: { value: 0 }, n: { value: 1 / ((STRIP / 192) * RING.h) }, end: { value: along } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`, fragmentShader: `uniform sampler2D map; uniform float go, n, end; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vec2(vUv.x * n + go, vUv.y)); float e = smoothstep(0., 5., vUv.x) * smoothstep(0., 5., end - vUv.x); gl_FragColor = vec4(c.rgb, c.a * e * .9); }` })),
   );
-  band.rotation.x = Math.PI / 2;
-  band.position.set(0, FACE.y, FACE.z);
   band.renderOrder = -50;
+  band.frustumCulled = false;
   scene.add(band);
   let reps = 0;
   const paintTape = () => {
@@ -276,14 +284,14 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   const chart = new Group();
   const mirror = new Group();
   mirror.scale.y = -1;
-  // The chart is laid out with y up; the hall is in metres with z up.
+  // The chart is laid out with y up; the room is in metres with z up.
   const stand = new Group();
   stand.rotation.x = Math.PI / 2;
   stand.add(chart, mirror);
   scene.add(stand);
   const tints = new InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
   const hots = new InstancedBufferAttribute(new Float32Array(MAX), 1);
-  // In the marble a bar is a dim copy of itself, going out with depth.
+  // In the polished floor a bar is a dim copy of itself, going out with depth.
   const inMarble = (m: ShaderMaterial) => {
     const c = keep(m.clone());
     Object.assign(c, { uniforms: m.uniforms, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending });
@@ -329,15 +337,6 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   haze.renderOrder = spark.renderOrder = 4;
   chart.add(beam, haze, spark);
 
-  // ---- dust in the light ------------------------------------------------------------------------------------------------
-  const NM = PH ? 90 : 220;
-  const mGeo = keep(new BufferGeometry());
-  mGeo.setAttribute("position", new BufferAttribute(Float32Array.from({ length: NM * 3 }, (_, i) => (i % 3 === 0 ? -9 + Math.random() * 18 : i % 3 === 1 ? -8 + Math.random() * 18 : 0.4 + Math.random() * 10)), 3));
-  mGeo.setAttribute("seed", new BufferAttribute(Float32Array.from({ length: NM }, Math.random), 1));
-  const motes = new Points(mGeo, keep(new ShaderMaterial({ ...glow, uniforms: { t: time, px, tone }, vertexShader: MOTE_V, fragmentShader: MOTE_F })));
-  motes.frustumCulled = false;
-  scene.add(motes);
-
   // ---- what the chart shows ---------------------------------------------------------------------------------------
   const rest = () => ({ o: 0.5, h: 0.5, l: 0.5, c: 0.5, x: 0, on: 0, tint: FLAT.clone() });
   const bars: Bar[] = Array.from({ length: MAX }, () => ({ ...rest(), hot: 0, wait: 0, to: rest() }));
@@ -374,6 +373,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
     const now = list[n - 1]?.[3] ?? 0;
     lastTo = n ? at(now) : 0.5;
     toneTo = !n || !view.move || Math.abs(view.move) < 0.005 ? FLAT : view.move > 0 ? UP : DOWN;
+    screens.set(view);
     const s = JSON.stringify([view.tape, view.status]);
     if (s !== tapeSig) paintTape();
     tapeSig = s;
@@ -395,6 +395,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
         plate.dispose();
         plate = next;
         scene.add(plate.mesh);
+        screens.on(plate);
         first = true;
       })
       .catch(() => undefined);
@@ -428,7 +429,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
     const t = Math.min(top, plate.onWall(f.left, f.top, w, h, 0)[1], plate.onWall(w - f.right, f.top, w, h, 0)[1]);
     box.x0 = l;
     box.w = Math.max(3, (r - l) / (1 + BEAM));
-    box.h = Math.max(2, t - LOW);
+    box.h = Math.max(2, t - LOW[shape]);
   };
   const FOCUS: Record<PlateShape, readonly [number, number]> = { wide: [0.62, 0.6], tall: [0.52, 0.6] };
   const aim = (w: number, h: number, dx: number, dz: number, near: number) => plate.aim(w, h, FOCUS[shape], [shape === "wide" ? 0.64 : 0.5, shape === "wide" ? 0.54 : 0.62], 1 + near, dx, dz);
@@ -444,18 +445,19 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
 
   // ---- each frame ---------------------------------------------------------------------------------------------------
   let scroll = 0;
-  const yOf = (u: number) => LOW + u * box.h;
+  const yOf = (u: number) => LOW[shape] + u * box.h;
   const draw = (dt: number) => {
     // Under reduced motion everything is simply where it belongs.
     const go = (a: number, b: number, k: number) => (reduce || first ? b : damp(a, b, k, dt));
     if (!reduce) time.value += dt;
     if (!reduce && reps) {
-      scroll += (dt * 0.55) / ((STRIP / 192) * FACE.h);
+      scroll += (dt * 0.55) / ((STRIP / 192) * RING.h);
       (band.material as ShaderMaterial).uniforms.go!.value = scroll % 1;
     }
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
     fit(w, h, opts.frame());
+    band.position.z = RING.z[shape];
     const { w: W, h: H } = box;
     const x0 = box.x0 + W / 2;
     const wide = (W / Math.max(1, n)) * 0.7;
@@ -526,7 +528,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
 
     plate.tick(time.value, !reduce);
     plate.tone.copy(tone.value);
-    plate.glow = n ? 0.4 + (reduce ? 0 : 0.03 * Math.sin(time.value * 1.3)) : 0;
+    plate.glow = n ? 0.22 + (reduce ? 0 : 0.03 * Math.sin(time.value * 1.3)) : 0;
 
     const e = eye.step(dt, time.value);
     aim(w, h, e.x, e.z, e.near);
@@ -535,7 +537,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
     if (!n) return;
     place("now", end, yOf(last), 0);
     for (const p of grid) place(`g:${p}`, end + W * 0.015, yOf((p - range.lo) / (range.hi - range.lo || 1)), GLASS_Z);
-    for (const i of ticks) place(`t:${i}`, x0 + bars[i]!.x * W, 0, DEEP / 2 + 0.5);
+    for (const i of ticks) place(`t:${i}`, x0 + bars[i]!.x * W, 0, shape === "wide" ? 0.75 : 5);
     const b = hot === null ? undefined : bars[hot];
     if (b) place("hot", x0 + b.x * W, yOf(b.h) + 0.15, 0);
   };
@@ -580,7 +582,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
       let best: number | null = null;
       let near = Infinity;
       for (let i = 0; i < n; i++) {
-        const d = Math.abs(project(box.x0 + box.w * (0.5 + bars[i]!.x), LOW, 0)[0] - x);
+        const d = Math.abs(project(box.x0 + box.w * (0.5 + bars[i]!.x), LOW[shape], 0)[0] - x);
         if (d < near) [near, best] = [d, i];
       }
       return near < 60 ? best : null;

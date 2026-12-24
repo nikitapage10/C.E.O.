@@ -124,7 +124,9 @@
   font-size: 13.5px;
   font-style: normal;
   line-height: 1;
-  color: var(--xc-mute);
+  color: var(--xc-ink);
+  /* By day they stand before a bright sky. */
+  text-shadow: 0 0 5px #05070b, 0 1px 3px #05070b, 0 0 12px rgba(5, 7, 11, 0.8);
 }
 .desk .xc-mark.is-price i {
   transform: translate(6px, -50%);
@@ -139,6 +141,7 @@
   font-size: 17px;
   font-weight: 500;
   color: #06080b;
+  text-shadow: none;
   transform: translate(4px, -50%);
 }
 .desk .xc-mark.is-hot {
@@ -757,7 +760,7 @@
     scroll-margin-top: var(--ph-top);
   }
   .desk .xc-hall::after {
-    background: linear-gradient(0deg, #07070a, transparent 8%);
+    background: linear-gradient(180deg, rgba(6, 7, 11, 0.86), rgba(6, 7, 11, 0.78) 26%, transparent 36%), linear-gradient(0deg, #07070a, transparent 8%);
   }
   .desk .xc-hud {
     left: 18px;

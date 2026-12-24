@@ -35,20 +35,27 @@ export interface PlateOpts {
   light: boolean;
   /** Whether what falls from the sky falls here (open ground), or only past the windows. */
   open: boolean;
+  /** The green of the mask is a city, not hills (exchange.py). */
+  city?: boolean;
   /** What stays put on the screen while the camera moves, in metres off. */
   pivot: number;
 }
 
 const VERT = `varying vec3 vAt; void main(){ vAt = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
+/** GLSL for anything drawn on the picture's own surfaces (`plate.mask` has its uniforms): where a point falls in the picture, and how much of a live screen shows there. */
+export const ON_PICTURE = `uniform sampler2D uSky; uniform vec3 uEye, uRight, uUp, uBack; uniform vec4 uLens;
+vec2 onPicture(vec3 at){ vec3 q = at - uEye; vec2 f = vec2(dot(q, uRight), dot(q, uUp)) / (-dot(q, uBack) * uLens.x) - 2. * uLens.yz;
+  return vec2(f.x * .5 + .5, .5 + f.y * .5 * uLens.w); }
+float onScreen(vec3 at){ vec3 m = texture2D(uSky, onPicture(at)).rgb; return clamp(m.b - m.r, 0., 1.); }`;
 const NOISE = `float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }`;
 const FRAG = `precision highp float;
-uniform sampler2D uPic, uLit, uSky;
-uniform vec3 uEye, uRight, uUp, uBack, uTone, uTop, uLow, uWarm, uCloudy, uCast, uHill;
-uniform vec4 uLens;
-uniform float uGlow, uCloud, uStars, uFlash, uFog, uT;
+uniform sampler2D uPic, uLit;
+uniform vec3 uTone, uTop, uLow, uWarm, uCloudy, uCast, uHill;
+uniform float uGlow, uLamps, uHaze, uCloud, uStars, uFlash, uFog, uT;
 varying vec3 vAt;
+${ON_PICTURE}
 ${NOISE}
 vec3 sky(vec3 d){
   float e = max(d.z, 0.);
@@ -68,14 +75,17 @@ vec3 sky(vec3 d){
 }
 void main(){
   vec3 q = vAt - uEye;
-  vec2 f = vec2(dot(q, uRight), dot(q, uUp)) / (-dot(q, uBack) * uLens.x) - 2. * uLens.yz;
-  vec2 p = vec2(f.x * .5 + .5, .5 + f.y * .5 * uLens.w);
+  vec2 p = onPicture(vAt);
   vec3 c = texture2D(uPic, p).rgb * uCast * (1. + uFlash * .55);
   if (uGlow > 0.) c = 1. - (1. - min(c, 1.)) * (1. - clamp(texture2D(uLit, p).r * uTone * uGlow, 0., 1.));
   c = mix(c, uLow * .8, uFog * .5 * smoothstep(20., 160., length(q)));
-  // White is sky, green the hills on the horizon, which take the sky's own colour.
-  vec2 m = texture2D(uSky, p).rg;
-  c = mix(c, uHill, clamp(m.g - m.r, 0., 1.));
+  // White is sky, green the hills on the horizon, which take the sky's own colour, blue a screen the page draws.
+  vec3 m = texture2D(uSky, p).rgb;
+  float g = clamp(m.g - m.r, 0., 1.);
+  if (uLamps < 0.) c = mix(c, uHill, g);
+  // A city: how green it is says how pale the wall is with the distance, and its lit windows are in the picture.
+  else if (g > .004) c = mix(c, mix(uHill * .4, mix(uHill, uLow, .6), min(1., g + uHaze * .7)) * (1. + uFlash * .4) + texture2D(uPic, p).rgb * uLamps, smoothstep(0., .1, g));
+  c *= 1. - clamp(m.b - m.r, 0., 1.);
   if (m.r > .004) c = mix(c, sky(normalize(q)), m.r);
   gl_FragColor = vec4(c + (h21(gl_FragCoord.xy) - .5) / 255., 1.);
 }`;
@@ -184,6 +194,8 @@ export class Plate {
       uCloudy: { value: new Vector3() },
       uCast: { value: new Vector3(1, 1, 1) },
       uHill: { value: new Vector3() },
+      uLamps: { value: -1 },
+      uHaze: { value: 0 },
       uCloud: { value: 0 },
       uStars: { value: 0 },
       uFlash: { value: 0 },
@@ -230,6 +242,11 @@ export class Plate {
     return new Plate(v, new Uint16Array(far), pic, lit, sky, o);
   }
 
+  /** The uniforms ON_PICTURE needs. */
+  get mask() {
+    const { uSky, uEye, uRight, uUp, uBack, uLens } = this.u;
+    return { uSky, uEye, uRight, uUp, uBack, uLens };
+  }
   set glow(k: number) {
     this.u.uGlow.value = this.lit ? k : 0;
   }
@@ -244,6 +261,9 @@ export class Plate {
     u.uCloudy.value.set(...l.cloudy);
     u.uCast.value.set(...l.cast);
     u.uHill.value.set(...l.hill);
+    // A city's windows are lit by night, and by day only a few still show.
+    u.uLamps.value = this.o.city ? 1.05 - 0.85 * a.day : -1;
+    u.uHaze.value = l.fog;
     u.uCloud.value = l.cloud;
     u.uStars.value = l.stars;
     u.uFog.value = this.o.open ? l.fog : 0;

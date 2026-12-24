@@ -23,6 +23,12 @@ describe("the Exchange's hall (#823, #1370)", () => {
     expect(floorMarkets(null)).toEqual([]);
   });
 
+  it("puts the board's markets on the desks' screens", () => {
+    const v = hallView("ready", board([M("1", 0.52, 0.03), M("2", 0.2, -0.1), M("3", 0.9, 0, 1e6, true)]), "1", NO_BARS);
+    expect(v.quotes.map((q) => [q.odds, q.tone])).toEqual([["52%", "up"], ["20%", "down"]]);
+    expect(hallView("idle", null, null, NO_BARS).quotes).toEqual([]);
+  });
+
   it("ends the chart on the price the board shows", () => {
     expect(upToNow(BARS, 0.44).bars).toEqual([BARS.bars[0], [0.4, 0.44, 0.4, 0.44]]);
     expect(upToNow(BARS, 0.4)).toBe(BARS);

@@ -1,6 +1,6 @@
 import { shortName } from "./asides.ts";
 import { biggestMoves, tapeItems, type TapeItem } from "./floor.ts";
-import { pct, type PmBar, type PmBars, type PmBoard, type PmMarket, type PmSpan, type PmStatus } from "./polymarket.ts";
+import { moveTone, pct, type PmBar, type PmBars, type PmBoard, type PmMarket, type PmSpan, type PmStatus } from "./polymarket.ts";
 
 /**
  * The Exchange's floor (#823; the big chart since 2026-12-24, when Nikita said the glass columns looked like "tubes of
@@ -17,6 +17,15 @@ export interface HallView {
   /** How far it moved over the span shown (0 to 1), which gives the hall its colour. */
   move: number | null;
   tape: TapeItem[];
+  /** The board's markets, for the screens on the desks. */
+  quotes: Quote[];
+}
+
+export interface Quote {
+  name: string;
+  odds: string;
+  tone: TapeItem["tone"];
+  spark: number[];
 }
 
 /** The hall's state word from Polymarket's read. */
@@ -64,10 +73,15 @@ export function leadMarket(markets: readonly PmMarket[]): PmMarket | null {
 
 export const NO_BARS: PmBars = { from: 0, step: 3600, bars: [] };
 
+export function quotes(board: PmBoard | null): Quote[] {
+  const top = floorMarkets(board), named = labels(top);
+  return top.map((m) => ({ name: named.get(m.id)!.name, odds: pct(m.prob), tone: moveTone(m.change24h), spark: m.spark }));
+}
+
 /** The floor: the chart on it, and the marquee with whatever isn't on the board under it. */
 export function hallView(status: PmStatus, board: PmBoard | null, id: string | null, chart: PmBars, move: number | null = null): HallView {
   const on = new Set(floorMarkets(board).map((m) => m.id));
-  return { status: hallStatus(status, board), id, chart, move, tape: tapeItems(board, 40).filter((t) => !on.has(t.id)).slice(0, 14) };
+  return { status: hallStatus(status, board), id, chart, move, tape: tapeItems(board, 40).filter((t) => !on.has(t.id)).slice(0, 14), quotes: quotes(board) };
 }
 
 /* ── the chart ── */

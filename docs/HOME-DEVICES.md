@@ -1003,5 +1003,7 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
 - **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.
-- **Pings.** Arrived, free pickup ending, "Did you get your package?" (Got it / Not yet), storage now charging. Counts only.
+- **Today and Home.** One to-do stands for what waits, due when the first starts to cost (`api/_haven/packageTodo.ts`). It ticks itself
+  off when they are gone; ticked by hand, the shelf clears the packages it stood for. A count and a time only, and no ping of its own.
+- **Pings.** Arrived (with when free pickup ends and what a day costs then), free pickup ending, "Did you get your package?" (Got it / Not yet), storage now charging. Counts only.
 - **Skippy.** `packages_read` and `packages_picked`; neither ever holds a code.

@@ -23,11 +23,13 @@
 import { randomBytes } from "node:crypto";
 import { pickBlob, type BlobBackend } from "../_blob.js";
 import { isQuiet, type PingText } from "../_desk/pings.js";
+import { BlobTodoStore, type TodoStore } from "../_today/store.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { seal, sealKey, unseal } from "../_email/seal.js";
 import { HomeVault, homeKey } from "./devices/vault.js";
 import { updateJson, readJson } from "./json.js";
+import { syncTodo } from "./packageTodo.js";
 import {
   addMail,
   addShip,
@@ -44,6 +46,7 @@ import {
   prune,
   foundOf,
   homeDay,
+  HOME_ZONE,
   nameInside,
   nextReminder,
   onWay,
@@ -106,6 +109,11 @@ export function shelfFromEnv(env: Env = process.env): ShelfStore | null {
   return blob && key ? new ShelfStore(blob, key) : null;
 }
 
+const todosFromEnv = (env: Env): TodoStore | null => {
+  const blob = pickBlob(env);
+  return blob ? new BlobTodoStore(blob) : null;
+};
+
 const vaultFromEnv = (env: Env): HomeVault | null => {
   const blob = pickBlob(env);
   const key = homeKey(env.HOME_TOKEN_KEY, "seal");
@@ -115,11 +123,17 @@ const vaultFromEnv = (env: Env): HomeVault | null => {
 /* ── the words of the pings: counts only, safe on a lock screen ── */
 
 const PAGE = "/haven/packages";
-export const arrivedPing = (n: number): PingText => ({ title: "The Haven", body: n === 1 ? "A package is waiting" : `${n} packages are waiting`, url: PAGE });
+const byWhen = new Intl.DateTimeFormat("en-US", { timeZone: HOME_ZONE, weekday: "short", hour: "numeric", minute: "2-digit" });
+/** "Thu 10:47 AM MT, then $5 a day": when the first of them stops being free, and the price when the mail gave it. */
+function until(ps: readonly Package[]): string {
+  const first = [...ps].sort(byFee)[0]!;
+  return `${byWhen.format(feeAt(first)).replace(",", "")} MT${first.rate ? `, then $${first.rate} a day` : ""}`;
+}
+export const arrivedPing = (ps: readonly Package[]): PingText => ({ title: "The Haven", body: `${ps.length === 1 ? "A package is waiting. Free" : `${ps.length} packages are waiting. The first is free`} until ${until(ps)}`, url: PAGE });
 /** Asks, unless the account just said it is still there. */
 export function endingPing(ps: readonly Package[], sure: boolean): PingText {
   const one = ps.length === 1;
-  const body = sure ? `${one ? "A package is" : `${ps.length} packages are`} still waiting. Free pickup ends soon` : one ? "Did you get your package? Its free pickup ends soon" : `Did you get your ${ps.length} packages? Their free pickup ends soon`;
+  const body = sure ? `${one ? "A package is" : `${ps.length} packages are`} still waiting. Free until ${until(ps)}` : `Did you get your ${one ? "package" : `${ps.length} packages`}? Free until ${until(ps)}`;
   return { title: "The Haven", body, url: PAGE, ask: ps.map((p) => p.id) };
 }
 export const gotItPing = (ps: readonly Package[]): PingText => ({ title: "The Haven", body: ps.length === 1 ? "Did you get your package?" : `Did you get your ${ps.length} packages?`, url: PAGE, ask: ps.map((p) => p.id) });
@@ -176,17 +190,17 @@ export function mailShelf(store: ShelfStore, ping: (text: PingText) => Promise<n
       await store.update((s) => (s.backfilled || s.shipped ? { ...s, backfilled: false, shipped: false } : null));
     },
     checked: async (now) => {
-      let fresh = 0;
+      let fresh: Package[] = [];
       await store.update((s) => {
         const packages = prune(clearQuiet(s.packages, now), now);
         const due = isQuiet(now) ? [] : packages.filter((p) => !p.cleared && !p.pinged);
-        fresh = due.length;
+        fresh = due;
         const next: Shelf = { ...s, mailAt: now, packages: packages.map((p) => (due.includes(p) ? { ...p, pinged: true } : p)) };
         // Nothing waiting and nothing changed: the minute writes nothing.
         const same = JSON.stringify(next.packages) === JSON.stringify(s.packages);
         return same && (!waiting(s).length || now - (s.mailAt ?? 0) < 5 * MINUTE) ? null : next;
       });
-      if (fresh) await ping(arrivedPing(fresh)).catch(() => 0);
+      if (fresh.length) await ping(arrivedPing(fresh)).catch(() => 0);
     },
   };
 }
@@ -263,7 +277,11 @@ export async function runShelf(deps: ShelfDeps): Promise<ShelfRun> {
 
 export async function runShelfTick(ping: (text: PingText) => Promise<number>, env: Env = process.env): Promise<ShelfRun> {
   const store = shelfFromEnv(env);
-  return store ? runShelf({ store, vault: vaultFromEnv(env), fetch: (u, i) => fetch(u, i), ping, now: Date.now() }) : "idle";
+  if (!store) return "idle";
+  const run = await runShelf({ store, vault: vaultFromEnv(env), fetch: (u, i) => fetch(u, i), ping, now: Date.now() });
+  const todos = todosFromEnv(env);
+  if (todos) await syncTodo(store, todos, Date.now());
+  return run;
 }
 
 /* ── Skippy: counts, places and time left, never a code ── */
@@ -310,6 +328,8 @@ export interface PackagesDeps {
   desk: DeskDeps;
   store: ShelfStore | null;
   vault: HomeVault | null;
+  /** Today's to-dos, brought in step as soon as he marks one here; the five-minute beat does it otherwise. */
+  todos?: TodoStore | null;
   fetch: Fetch;
   log: (line: string) => void;
 }
@@ -388,6 +408,7 @@ export async function packagesPost(request: Request, deps: PackagesDeps): Promis
   } else {
     return reply({ error: "bad-request" }, 400);
   }
+  if (deps.todos && body.action !== "opened") await syncTodo(store, deps.todos, now).catch(() => undefined);
   return reply(viewOf(await store.read(), now));
 }
 
@@ -396,6 +417,7 @@ function liveDeps(env: Env = process.env): PackagesDeps {
     desk: { deskKey: env.FOUNDRY_DESK_KEY ?? "", store: pickAuthStore(env), now: Date.now() },
     store: shelfFromEnv(env),
     vault: vaultFromEnv(env),
+    todos: todosFromEnv(env),
     fetch: (u, i) => fetch(u, i),
     log: (line) => console.log(line),
   };

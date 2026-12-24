@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BlobPreconditionError, type BlobBackend } from "../_blob.js";
 import type { PingText } from "../_desk/pings.js";
 import { MemoryAuthStore } from "../_desk/store.js";
+import { MemoryTodoStore } from "../_today/store.js";
 import { signedInCookie } from "../_desk/testing.js";
 import { sealKey } from "../_email/seal.js";
 import { parcelOf } from "../_email/tick.js";
@@ -10,6 +11,7 @@ import { HomeVault, homeKey, vaultPath } from "./devices/vault.js";
 import { isParcelMail, readParcelMail } from "./packageMail.js";
 import { addMail, clearQuiet, fillHistory, DAY, feeAt, feeClock, HOUR, MINUTE, prune, settleAccount, waiting, type Package, type ParcelMail } from "./packageShape.js";
 import { arrivedPing, askAt, endingPing, mailShelf, markPicked, packagesGet, packagesPost, runShelf, SHELF_PATH, shelfText, ShelfStore, viewOf, type ShelfView } from "./packages.js";
+import { syncTodo } from "./packageTodo.js";
 import { readParcels, PARCEL_HOST, type StoredAccount } from "./parcelAccount.js";
 
 /** The package shelf (#1353). Every code, box and time here is made up. */
@@ -211,14 +213,14 @@ describe("the shelf's store and pings", () => {
     await shelf.add(mail(T0 + MINUTE, { spot: { kind: "room" } }));
     await shelf.checked(T0 + 2 * MINUTE);
     await shelf.checked(T0 + 3 * MINUTE);
-    expect(pings).toEqual([arrivedPing(2)]);
+    expect(pings.map((p) => p.body)).toEqual(["2 packages are waiting. The first is free until Thu 2:00\u202fPM MT".replace("\u202f", " ")]);
     const late = setup();
     const night = Date.parse("2026-11-11T06:00:00Z");
     await late.shelf.add(mail(night));
     await late.shelf.checked(night + MINUTE);
     expect(late.pings).toEqual([]);
     await late.shelf.checked(Date.parse("2026-11-11T14:01:00Z"));
-    expect(late.pings).toEqual([arrivedPing(1)]);
+    expect(late.pings).toEqual([arrivedPing((await late.store.read()).packages)]);
   });
 
   it("reads a month of mail in one go: the old ones land in the history, never as waiting, and ping nothing", async () => {
@@ -233,7 +235,7 @@ describe("the shelf's store and pings", () => {
     const s = await store.read();
     expect(s.packages.map((p) => [p.reminders, p.cleared?.at ?? null])).toEqual([[1, T0 + 2 * DAY + 45 * MINUTE], [0, T0 + 10 * DAY + 45 * MINUTE], [1, null], [0, null]]);
     await shelf.checked(now);
-    expect(pings).toEqual([arrivedPing(1)]);
+    expect(pings).toEqual([arrivedPing((await store.read()).packages.slice(-1))]);
     // The account is then read once for the real times, and what it alone knows.
     await vault.write("parcel-account", { login: "someone@example.com", password: "made-up-1", token: "t1" } satisfies StoredAccount);
     await store.update((c) => ({ ...c, account: { state: "ok", checkedAt: now, okAt: now, found: { waiting: 0, collected: 0 } } }));
@@ -258,7 +260,7 @@ describe("the shelf's store and pings", () => {
     await runShelf({ ...deps, now });
     await runShelf({ ...deps, now: now + 5 * MINUTE });
     expect(pings).toHaveLength(1);
-    expect(pings[0]!.body).toBe("Did you get your package? Its free pickup ends soon");
+    expect(pings[0]!.body).toMatch(/^Did you get your package\? Free until Thu 2:00\sPM MT$/);
     expect(pings[0]!.ask).toEqual([(await store.read()).packages[0]!.id]);
     expect(JSON.stringify(pings)).not.toMatch(/10203040|Amazon|12\b/);
     expect(deps.fetch).not.toHaveBeenCalled();
@@ -352,7 +354,8 @@ describe("the shelf's store and pings", () => {
 
   it("says still waiting only when the account just said so", () => {
     const ps = shelve(mail(T0));
-    expect(endingPing(ps, true).body).toBe("A package is still waiting. Free pickup ends soon");
+    expect(endingPing(ps, true).body).toMatch(/^A package is still waiting\. Free until Thu 2:00\sPM MT$/);
+    expect(endingPing([{ ...ps[0]!, rate: 5 }], true).body).toMatch(/MT, then \$5 a day$/);
     expect(endingPing(ps, false).body).toMatch(/^Did you get/);
   });
 });
@@ -436,5 +439,73 @@ describe("what is on its way", () => {
     expect(viewOf(await store.read(), T0 + 2 * HOUR)).toMatchObject({ onWay: [], packages: [{ inside: { count: 1, what: "Desk Lamps" } }] });
     await shelf.gap();
     expect(await shelf.needsShips()).toBe(true);
+  });
+});
+
+describe("the to-do on Today", () => {
+  const todoOf = async (todos: MemoryTodoStore, now: number) => (await todos.load(now)).todos.map((t) => ({ text: t.text, due: t.due, done: Boolean(t.done) }));
+  const world = async () => {
+    const { store, shelf } = setup(), todos = new MemoryTodoStore();
+    await shelf.add(mail(T0));
+    await syncTodo(store, todos, T0 + MINUTE);
+    return { store, shelf, todos };
+  };
+  const due = new Date(T0 + 2 * DAY).toISOString();
+
+  it("appears with the first package, follows the count, never pings, and holds no code or place", async () => {
+    const { store, shelf, todos } = await world();
+    expect(await todoOf(todos, T0)).toEqual([{ text: "Pick up a package from the lockers", due, done: false }]);
+    await shelf.add(mail(T0 + HOUR));
+    await syncTodo(store, todos, T0 + HOUR);
+    expect(await todoOf(todos, T0)).toEqual([{ text: "Pick up 2 packages from the lockers", due, done: false }]);
+    const { todos: kept } = await todos.load(T0);
+    expect(kept.every((t) => t.pinged)).toBe(true);
+    expect(JSON.stringify(kept)).not.toMatch(/10203040|Amazon|Box|Kiosk/i);
+  });
+
+  it("ticks itself off when they are picked up", async () => {
+    const { store, todos } = await world();
+    await markPicked(store, "all", T0 + HOUR);
+    await syncTodo(store, todos, T0 + HOUR);
+    expect(await todoOf(todos, T0 + HOUR)).toMatchObject([{ done: true }]);
+    expect((await store.read()).todo).toBeUndefined();
+  });
+
+  it("ticked by him, clears what it stood for and leaves one that came since", async () => {
+    const { store, shelf, todos } = await world();
+    todos.raw = { todos: (await todos.load(T0)).todos.map((t) => ({ ...t, done: new Date(T0 + HOUR).toISOString() })) };
+    await shelf.add(mail(T0 + HOUR, { spot: { kind: "room" } }));
+    await syncTodo(store, todos, T0 + 2 * HOUR);
+    expect((await store.read()).packages.map((p) => p.cleared?.how ?? null)).toEqual(["tap", null]);
+    expect(await todoOf(todos, T0 + 2 * HOUR)).toMatchObject([{ done: true }, { text: "Pick up a package from the lockers", done: false }]);
+  });
+
+  it("taken off the list, stays off until another package comes", async () => {
+    const { store, shelf, todos } = await world();
+    todos.raw = {};
+    await syncTodo(store, todos, T0 + HOUR);
+    expect(await todoOf(todos, T0 + HOUR)).toEqual([]);
+    expect(waiting(await store.read())).toHaveLength(1);
+    await shelf.add(mail(T0 + 2 * HOUR, { spot: { kind: "room" } }));
+    await syncTodo(store, todos, T0 + 2 * HOUR);
+    expect(await todoOf(todos, T0 + 2 * HOUR)).toMatchObject([{ text: "Pick up 2 packages from the lockers" }]);
+  });
+
+  it("put off by him, keeps his time until another package comes", async () => {
+    const { store, shelf, todos } = await world(), later = new Date(T0 + 3 * DAY).toISOString();
+    todos.raw = { todos: (await todos.load(T0)).todos.map((t) => ({ ...t, due: later })) };
+    await syncTodo(store, todos, T0 + HOUR);
+    expect(await todoOf(todos, T0 + HOUR)).toMatchObject([{ due: later }]);
+    await shelf.add(mail(T0 + 2 * HOUR, { spot: { kind: "room" } }));
+    await syncTodo(store, todos, T0 + 2 * HOUR);
+    expect(await todoOf(todos, T0 + 2 * HOUR)).toMatchObject([{ text: "Pick up 2 packages from the lockers", due }]);
+  });
+
+  it("writes nothing when nothing changed", async () => {
+    const { store, todos } = await world();
+    const was = structuredClone(todos.raw), write = vi.spyOn(store, "update");
+    await syncTodo(store, todos, T0 + HOUR);
+    expect(write).not.toHaveBeenCalled();
+    expect(todos.raw).toEqual(was);
   });
 });

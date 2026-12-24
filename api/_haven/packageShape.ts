@@ -195,6 +195,13 @@ export interface Shelf {
   /** Shipments on their way, and whether the shops' recent mail was read once to start the list. */
   trips?: Trip[];
   shipped?: boolean;
+  /** The to-do on Today that stands for what waits (./packageTodo.ts). */
+  todo?: ShelfTodo;
+}
+export interface ShelfTodo {
+  id: string;
+  /** The packages it last stood for. */
+  ids: string[];
 }
 
 export const emptyShelf = (): Shelf => ({ v: 1, packages: [], backfilled: false, mailAt: null, account: { state: "none", checkedAt: null, okAt: null } });

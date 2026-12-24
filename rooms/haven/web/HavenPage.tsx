@@ -14,8 +14,8 @@ import { BACK_MS, putBack, afterScene, afterSet, held as heldLights, HOLD_MS, ho
 import { lightKey, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { isRun, kindOf } from "./fixtures.ts";
 import { ClimatePop } from "./ClimatePop.tsx";
-import { useOutside } from "@ceo/engine/web/home/outside.ts";
-import { isAway, skyLine } from "./skyNow.ts";
+import { HOME, hourIn, useHomeSky } from "@ceo/engine/web/home/outside.ts";
+import { skyLine } from "./skyNow.ts";
 import { useLiveMap } from "./liveRun.ts";
 import { runOnPlan } from "./vacuumPlace.ts";
 import { PetlibroPop, VacuumPop, WhiskerPop } from "./DevicePops.tsx";
@@ -73,7 +73,8 @@ const IslandTab = lazy(() => import("./IslandTab.tsx").then((m) => ({ default: m
 const ACCENT = "240,201,135";
 
 const reduce = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const dayWord = (d = new Date()) => `${d.toLocaleDateString("en-US", { weekday: "long" })} ${d.getHours() < 12 ? "morning" : d.getHours() < 17 ? "afternoon" : "evening"}`;
+/** The day and the part of it at home, wherever he opens the page. */
+const dayWord = (d = new Date(), h = hourIn(HOME.zone, d)) => `${d.toLocaleDateString("en-US", { weekday: "long", timeZone: HOME.zone })} ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}`;
 const stateWord: Record<VendorState, string> = { live: "live", down: "down", waiting: "waiting" };
 
 type Open = { tab: SheetTab } | { room: string } | null;
@@ -498,10 +499,10 @@ export function Haven() {
   // The weather outside and the vacuum's place (#1358), read only while the house itself is on screen: the Hall has its
   // own map of a run, and a page over the house has the machine to itself.
   const watching = signedIn && onScreen && !!thePlan && gl === "on";
-  const out = useOutside(watching);
+  const out = useHomeSky(watching);
   useEffect(() => {
-    if (gl === "on") house.current?.setSky(out.look, out.place);
-  }, [gl, out.look, out.place]);
+    if (gl === "on") house.current?.setSky(out.look);
+  }, [gl, out.look]);
   const vac = devices?.find((d) => d.kind === "vacuum") ?? null;
   const vacOut = !!vac?.online && ["cleaning", "returning", "paused"].includes(vac.state);
   const live = useLiveMap(vac?.id ?? null, watching && !open && vacOut);
@@ -673,7 +674,7 @@ export function Haven() {
             </p>
             <h1 className="hv-h1">The Haven</h1>
             <p className="hv-sum">{summary}</p>
-            {watching && out.sky && <p className="hv-sum hv-out-now">{skyLine(out.sky, isAway(out))}</p>}
+            {watching && out.sky && <p className="hv-sum hv-out-now">{skyLine(out.sky)}</p>}
             {phone && gl === "on" && !explore && (
               <button type="button" className="hv-explore" ref={windowOn} onClick={() => setExplore(true)}>
                 <span>Explore the house</span>

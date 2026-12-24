@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import { HOME, hourIn } from "@ceo/engine/web/home/outside.ts";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import type { KitchenItem } from "@ceo/desk/haven.ts";
 import { navigateTo, usePathname, useSearch } from "../../../apps/world/src/route.ts";
@@ -588,7 +589,7 @@ function Meals({
     return [...usuals, ...recent].filter((o) => o.reorderable && !shown.has(o.storeId ?? o.store) && shown.add(o.storeId ?? o.store));
   }, [picks, usuals, recent]);
   const fresh = useMemo(() => newPlaces(nearby ?? [], been), [nearby, been]);
-  const hour = new Date().getHours();
+  const hour = hourIn(HOME.zone, new Date());
   const when = hour >= 5 && hour < 11 ? "this morning" : hour >= 11 && hour < 16 ? "for lunch" : "tonight";
   return (
     <>

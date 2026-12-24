@@ -81,6 +81,10 @@ describe("the sky now", () => {
     expect((await skyPost(ask(json, "{}"), deps)).status).toBe(400);
     expect((await skyPost(ask(json, JSON.stringify({ lat: 1, lon: 2, pad: "x".repeat(500) })), deps)).status).toBe(400);
     expect(await (await skyPost(ask(json, JSON.stringify({ lat: 12.3456, lon: -45.6789 })), deps)).json()).toMatchObject({ here: { by: "device", lat: 12.3, lon: -45.7 } });
+    // Away, his home's own sky comes along for the Haven; at home there is only the one.
+    expect(got).not.toHaveProperty("homeSky");
+    const away = (await (await skyGet(ask({ cookie }), deps)).json()) as { homeSky: unknown };
+    expect(readSky(away.homeSky)).toMatchObject({ words: "Light Snow" });
   });
 });
 
@@ -159,7 +163,6 @@ describe("how the house shows it", () => {
   });
   it("says it in a line, and drops a broken one", () => {
     expect(skyLine(stationSky(seen(), NOW)!)).toBe("23°F and light snow outside, wind 10 mph");
-    expect(skyLine(stationSky(seen(), NOW)!, true)).toBe("23°F and light snow where you are");
     expect(readSky({ words: "Clear" })).toBeNull();
     expect(readSky({ words: "Clear", at: NOW, cloud: 9, rain: "x" })).toMatchObject({ cloud: 1, rain: 0 });
   });

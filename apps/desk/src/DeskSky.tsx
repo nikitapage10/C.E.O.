@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { flashAt, outsideNow, useOutside, type SkyLook } from "@ceo/engine/web/home/outside.ts";
+import { flashAt, useHomeSky, useOutside, type SkyLook } from "@ceo/engine/web/home/outside.ts";
 import { clamp, RC, reducedMotion, useViz, WHITE, type VizSpec } from "@ceo/engine/sigils/wvCanvas.ts";
 
 /**
@@ -209,12 +209,13 @@ function skySpec(mouse: { x: number; y: number }, sky: { look: SkyLook }): VizSp
   };
 }
 
-export function DeskSky() {
+/** `home`: behind the Haven, which stands under his home's own sky. */
+export function DeskSky({ home }: { home: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const mouse = useRef({ x: -1e4, y: -1e4 }).current;
   // The Desk's one asker for the sky: every page's own `useOutside` shares its answer.
-  const { look } = useOutside();
-  const sky = useRef({ look: outsideNow().look }).current;
+  const away = useOutside().look, at = useHomeSky().look, look = home ? at : away;
+  const sky = useRef({ look }).current;
   sky.look = look;
   const spec = useMemo(() => skySpec(mouse, sky), [mouse, sky]);
   useViz(ref, spec);

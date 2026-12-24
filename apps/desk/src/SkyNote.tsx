@@ -1,4 +1,4 @@
-import { useOutside, type SkyKind } from "@ceo/engine/web/home/outside.ts";
+import { useHomeSky, useOutside, type SkyKind } from "@ceo/engine/web/home/outside.ts";
 
 const CLOUD = "M4.6 10.4a2.6 2.6 0 0 1 .3-5.2 3.4 3.4 0 0 1 6.5.7 2.3 2.3 0 0 1 0 4.5z";
 const MARK: Record<Exclude<SkyKind, "clear">, string> = {
@@ -13,12 +13,12 @@ const MOON = "M12.6 9.8A5.2 5.2 0 0 1 6.2 3.4a5.2 5.2 0 1 0 6.4 6.4z";
 
 /**
  * The sky where Nikita is, in the Desk's bar (#1386): a mark and the temperature, the same on every page, also on the
- * ones with no window to see it through. Nothing until there is a fresh reading.
+ * ones with no window to see it through. In the Haven it is his home's sky, like all the rest there. Nothing until there is a fresh reading.
  */
-export function SkyNote() {
-  const { sky, kind, day } = useOutside();
+export function SkyNote({ home }: { home: boolean }) {
+  const away = useOutside(), at = useHomeSky(), { sky, kind, day } = home ? at : away;
   if (!sky) return null;
-  const words = `${sky.words}${sky.temp === null ? "" : `, ${sky.temp}°F`} where you are`;
+  const words = `${sky.words}${sky.temp === null ? "" : `, ${sky.temp}°F`} ${home ? "at home" : "where you are"}`;
   return (
     <span className="wv-navsky" role="img" aria-label={words} title={words} data-sky={kind}>
       <svg viewBox="0 0 16 16" aria-hidden="true">

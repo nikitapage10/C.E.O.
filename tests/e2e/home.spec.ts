@@ -230,7 +230,7 @@ test("in a narrow window a pickup reads as one plan: when to leave, the to-dos d
   await expect.poll(() => stub.ticked).toEqual(["g5", "g7"]);
 });
 
-test("on a phone, a pickup soon to leave for is first, and everything he needs is above the bar", async ({ page }) => {
+test("on a phone, a pickup soon to leave for is first, with his to-dos under it above the bar, and a lamp keeps how he is", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await stubHome(page, { pickup: true, now: new Date(2026, 9, 14, 19, 23) });
   await page.goto(BASE);
@@ -241,8 +241,11 @@ test("on a phone, a pickup soon to leave for is first, and everything he needs i
   await expect(line.locator(".td1")).toHaveCount(4);
   const y = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
   expect((await y(".hm-th .nx1")).y).toBeLessThan((await y(".hm-th .td1")).y);
-  const row = (await page.getByRole("group", { name: "Quick views" }).boundingBox())!;
-  expect(row.y + row.height).toBeLessThanOrEqual((await y(".ph-bar")).y);
+  const third = (await line.locator(".td1").nth(2).boundingBox())!;
+  expect(third.y + third.height).toBeLessThanOrEqual((await y(".ph-bar")).y);
+  // The lamps on the sill keep how he is.
+  await line.getByRole("button", { name: "Good", exact: true }).click();
+  await expect(line.getByRole("button", { name: "Good", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a to-do is carried onto the day on a computer, and swiped away on a phone", async ({ page, browser }) => {

@@ -123,9 +123,9 @@ test("Home leads with the quick row, its lights panel gone, and Groceries goes t
   await expect(row.locator(".qk-tile")).toHaveCount(4);
   await expect(row.getByRole("link", { name: /Groceries/ })).toContainText("5 to get");
   await expect(row.getByRole("button", { name: /Packages/ })).toContainText("2 waiting");
-  // In sight without a scroll: whole, above the bar.
+  // At the foot of the wall, right after today: a flick of the thumb, never further down than that.
   const at = (await row.boundingBox())!;
-  expect(at.y + at.height).toBeLessThanOrEqual((await page.locator(".ph-bar").boundingBox())!.y);
+  expect(at.y + at.height).toBeLessThanOrEqual((await page.locator(".ph-bar").boundingBox())!.y + 220);
   await expect(page.locator('.hm .pn[data-k="home"]')).toHaveCount(0);
   await shot(page, "home");
   expect(await wide(page)).toBe(true);

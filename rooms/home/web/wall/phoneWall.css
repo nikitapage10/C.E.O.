@@ -1,0 +1,170 @@
+/* The wall on a phone (#1360): three pieces of one picture, 780 wide, shown the full width of the screen. */
+.hm .hm-pw {
+  position: relative;
+  overflow: clip;
+  margin: -14px -12px 0;
+  background: #0b0d16;
+  color: #f8f2e7;
+}
+.hm .hm-pw img,
+.hm .hm-ptop canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hm .hm-ptop {
+  position: relative;
+  /* Little stone above the window: the room is for his day */
+  margin-top: -24px;
+  aspect-ratio: 780 / 560;
+}
+.hm .hm-ptop .hm-pair {
+  inset: auto;
+  top: 17.3%;
+  left: 8.72%;
+  width: 82.6%;
+  height: 63.6%;
+  -webkit-mask: linear-gradient(90deg, #000 86%, transparent 98%);
+  mask: linear-gradient(90deg, #000 86%, transparent 98%);
+  border-radius: 10px;
+}
+.hm .hm-ptop header {
+  position: absolute;
+  top: 18.5%;
+  right: 9%;
+  left: 11.5%;
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+}
+.hm .hm-ptop header > div {
+  flex: 1;
+}
+.hm .hm-ptop header h1 {
+  margin: 0;
+  font-size: 27px;
+  line-height: 32px;
+  text-shadow: 0 1px 12px rgba(8, 6, 14, 0.7);
+}
+.hm .hm-ptop p {
+  margin: 0;
+  text-shadow: 0 1px 8px rgba(8, 6, 14, 0.85);
+}
+.hm .hm-ptop header p {
+  color: #f2c879;
+  font-size: 16px;
+  line-height: 20px;
+}
+.hm .hm-ptop header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #f8f2e7;
+  filter: drop-shadow(0 1px 5px rgba(8, 6, 14, 0.8));
+}
+.hm .hm-ptop .hm-psky {
+  position: absolute;
+  bottom: 40%;
+  left: 11.5%;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  max-width: 78%;
+  text-shadow: 0 0 10px #0c0814, 0 1px 3px rgba(8, 6, 14, 0.9) !important;
+  font-size: 16px;
+  line-height: 1.2;
+}
+.hm .hm-psky b {
+  font-size: 24px;
+  font-weight: 400;
+}
+.hm .hm-ptop .hm-pfeel {
+  position: absolute;
+  bottom: 21%;
+  left: 11.5%;
+  width: 27%;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.hm .hm-ptop .hm-plamp {
+  position: absolute;
+  padding: 0;
+  border-radius: 14px;
+}
+/* The light itself, round, at the top of its stem */
+.hm .hm-plamp span {
+  position: absolute;
+  top: 29%;
+  left: 50%;
+  width: 28px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: box-shadow 0.35s;
+}
+.hm .hm-plamp.dim span {
+  background: radial-gradient(circle, rgba(20, 15, 12, 0.6) 58%, transparent 66%);
+}
+.hm .hm-plamp.sel span {
+  background: radial-gradient(circle, #fff6dc 20%, #ffd68c 62%, transparent 68%);
+  box-shadow: 0 0 0 2px #f2c879, 0 0 34px 8px rgba(255, 196, 110, 0.6);
+}
+
+/* The long alcove grows with his day: only the middle of its picture stretches */
+.hm .hm-pmid {
+  display: flow-root;
+  position: relative;
+  padding: 0 7.2% 0 4.6%;
+}
+.hm .hm-pw .hm-pmid ol {
+  margin-top: -22px;
+}
+.hm .hm-pfoot {
+  position: relative;
+  aspect-ratio: 780 / 347;
+}
+.hm .hm-pfoot .qk-row {
+  position: absolute;
+  top: 36.5%;
+  right: 4.1%;
+  left: 4.1%;
+  height: 54.5%;
+  margin: 0;
+}
+.hm .hm-pw + .ltr {
+  margin-top: 6px;
+}
+/* The stone goes dark into the page */
+.hm .hm-pfoot::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 22px;
+  background: linear-gradient(transparent, #06070d);
+  pointer-events: none;
+}
+/* The quick views, each in its own small alcove */
+.desk .hm-pfoot .qk-row {
+  gap: 3.7%;
+}
+.desk .hm-pfoot .qk-tile {
+  min-height: 0;
+  padding: 10px 0 6px 9px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #f8f2e7;
+  font-size: 13.5px;
+}
+.desk .hm-pfoot .qk-tile svg {
+  stroke: #cbbfac;
+}
+.desk .hm-pfoot .qk-tile small {
+  color: #cbbfac;
+}
+.desk .hm-pfoot .qk-tile:active {
+  background: rgba(242, 200, 121, 0.12);
+}

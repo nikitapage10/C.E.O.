@@ -226,7 +226,7 @@ view, nothing invented, and his home only in the private store.
 
 Home (#1360) came later and is the Desk's first page, at `/` and `/home`; the Senate moved to `/senate`. `web/HomePage.tsx`
 is the day: the Tide (`tide.ts`, one WebGL sheet of points, where now is a line of light and each thing ahead a swell),
-then the panels. `web/layout.ts` decides which panels stand there: by the hour, by what he uses at that hour and what he
+then the panels (narrow windows only, see below). `web/layout.ts` decides which panels stand there: by the hour, by what he uses at that hour and what he
 puts off (counts only, halved every three weeks), by what he pinned, or exactly as he arranged them. A snoozed panel comes
 back by itself. Its items live in one private file through `/api/home`, merged item by item so two devices agree; to-dos
 stay in the Desk's own list and lists stay the Haven's (`web/lists.ts`), never copied. What it shows of other rooms (food,
@@ -237,6 +237,10 @@ dusk and night (`art/README.md`) with live panels laid on it, where `place.json`
 `outside.ts`. `wallDay.ts` works out the schedule, what comes first and what to wear, with no drawing in it, so it is
 tested alone. What the wall already shows (`ON_WALL` in `wide.ts`) is left out of the panels below it. There is no left
 rail: Home's pages are in the Desk's top bar.
+
+On a phone the same stone comes in three pieces (`web/wall/PhoneWall.tsx`): the window, with the lamps on its sill asking
+how he is; the long alcove, whose middle stretches with his day (`web/phone.tsx`); and a foot of four small alcoves for the
+quick views. Today and its to-dos come before the quick views.
 
 Step 14 removed the one-line re-exports the moves left in `apps/world/src/desk` (the engine's old paths from step 2 and
 the rooms' from steps 5 to 13): every importer, in the Desk, the Lattice, the rooms and the tests, now imports the file

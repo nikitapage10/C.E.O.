@@ -29,7 +29,7 @@ export const PHONE_WALL: Stage = {
   W: PHONE.W,
   H: PHONE.TOP,
   AIR: [68, 97, 644, 356],
-  dim: 0.3,
+  dim: 0.18,
   LINES: Object.fromEntries(Object.entries(phone.lines as unknown as Record<string, Point[]>).map(([k, l]) => [k, k === "ridge" ? l : down(l)]).filter(([, l]) => l!.length > 1)) as unknown as Stage["LINES"],
 };
 /** Where a lamp stands on the phone's sill, as parts of that top piece. */

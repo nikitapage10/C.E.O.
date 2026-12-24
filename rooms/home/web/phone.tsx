@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useTodos } from "@ceo/desk/todos/todos.ts";
 import { googleNote, useGoogleCalendar } from "./calendar.ts";
@@ -11,19 +11,16 @@ import { Card, css, Go } from "./parts.tsx";
 import { onApple, wayTo } from "./plans.ts";
 import { swipe } from "./swipe.ts";
 import { threadOf, titleOf, type Stop } from "./thread.ts";
-import { useSea } from "./Tide.tsx";
-import { clock, DAYS_LONG, dayWord, longDate, weekday } from "./time.ts";
-import { open, pathOf, pick } from "./ui.ts";
+import { clock, dayWord } from "./time.ts";
+import { open, pathOf } from "./ui.ts";
+import { PhoneWall } from "./wall/PhoneWall.tsx";
 
 /**
  * Home as a phone opens it (#1360, Nikita, 2026-12-23: "the home page on the phone still looks really bad"): one line of
  * light from now down to what comes next. The to-dos hang on it where they fit, today's plans and the next days stand on
- * it, and a slim band of the Tide at the top falls into it at now. Nothing empty is drawn, no title takes more than two
+ * it, and it runs down the long alcove of the wall (wall/PhoneWall.tsx). Nothing empty is drawn, no title takes more than two
  * lines, and a tap on a to-do opens all it says.
  */
-
-/** Where the line of light stands across the screen: the sea's own "now" falls into it (phone.css, .hm-th). */
-const NOW_AT = 0.205;
 
 /** The last few finished today stay in sight, crossed out: one ticked off by a slip of the thumb is a tap from coming back. */
 const DONE = 4;
@@ -41,24 +38,10 @@ export function PhoneHome({ children }: { children: ReactNode }) {
   const booked = line.some((s) => s.stops.some((x) => x.k === "ev" || x.k === "all"));
   const quiet = reading ? "One moment" : today!.stops.length ? null : h.done.length ? "All done for today" : "Nothing waiting on you";
 
-  const ahead = line.flatMap((s) => s.stops.flatMap((x) => (x.k === "ev" && !x.on ? [colorOf(x.e.c)] : []))).slice(0, 3).join();
-  const sea = useMemo(() => ({ now: NOW_AT, next: 0.47, swells: (ahead ? ahead.split(",") : ["#e8c480", "#e8c480"]).map((color, i) => ({ x: [0.47, 0.72, 0.92][i]!, size: [0.68, 0.45, 0.36][i]!, color })) }), [ahead]);
-  const { canvas, tries } = useSea(sea);
-
   const row = (s: Stop, i: number) => <Row key={s.k === "ev" ? s.e.id : s.k === "todo" ? s.t.id : s.k === "all" ? s.b.id : `more-${i}`} s={s} />;
   return (
     <section className="hm-th s12" aria-label="Your day">
-      {tries < 3 && <canvas key={tries} ref={canvas} aria-hidden="true" />}
-      <header>
-        <h1>{DAYS_LONG[weekday(h.today)]}</h1>
-        <p>{longDate(h.today)}</p>
-        <button type="button" aria-label="Quick add" onClick={() => pick({ quick: true })}>
-          <Icon n="plus" />
-        </button>
-        <button type="button" aria-label="Edit Home" onClick={() => pick({ edit: true })}>
-          <Icon n="tune" />
-        </button>
-      </header>
+      <PhoneWall foot={children}>
       <ol>
         <li className="nw1">
           <time>{clock(h.hour)}</time>
@@ -81,7 +64,7 @@ export function PhoneHome({ children }: { children: ReactNode }) {
         ))}
       </ol>
       <Needs />
-      {children}
+      </PhoneWall>
       <ol className="ltr">
         {later.map((s) => [
           <li key={s.day} className="dy1">

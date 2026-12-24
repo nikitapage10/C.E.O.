@@ -41,52 +41,7 @@
   /* The line of light: now, what comes next, and the to-dos between */
   .hm .hm-th {
     position: relative;
-    padding: 4px 4px 6px;
-  }
-  .hm .hm-th canvas {
-    position: absolute;
-    top: -34px;
-    left: -12px;
-    width: calc(100% + 24px);
-    height: 190px;
-    pointer-events: none;
-    -webkit-mask: linear-gradient(transparent 8%, #000 40%, #000 62%, transparent 92%);
-    mask: linear-gradient(transparent 8%, #000 40%, #000 62%, transparent 92%);
-  }
-  .hm .hm-th header {
-    position: relative;
-    display: flex;
-    align-items: baseline;
-    margin-bottom: 52px;
-  }
-  .hm .hm-th h1 {
-    margin-right: 10px;
-    font-size: 27px;
-    line-height: 44px;
-  }
-  .hm .hm-th header p {
-    flex: 1;
-    color: var(--g);
-    font-size: 16.5px;
-    white-space: nowrap;
-  }
-  .hm .hm-th header button {
-    display: grid;
-    align-self: center;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    color: var(--mu);
-  }
-  .hm .hm-th header button:last-child {
-    margin-right: -10px;
-  }
-  .hm .hm-th header button:first-of-type {
-    color: var(--g);
-  }
-  .hm .hm-th header button:first-of-type svg {
-    width: 25px;
-    height: 25px;
+    padding: 0 0 6px;
   }
   .hm .hm-th ol {
     position: relative;

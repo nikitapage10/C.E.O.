@@ -11,7 +11,7 @@ import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
 import { drive, endDrives, joined, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
 import { MemoriesPanel, MemoryCard, NextUp, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
-import { colorOf, facing, HOME_COLOR, HOME_ID, keptOf, kmBetween, memoriesOf, memoryValue, movedOf, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
+import { awayAt, colorOf, facing, HOME_COLOR, HOME_ID, keptOf, kmBetween, memoriesOf, memoryValue, movedOf, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
 
@@ -45,6 +45,8 @@ export interface Way {
   round?: Stop[];
 }
 const UI = "ui:frontier";
+/** On this device only: he had Where am I on when he left. Never where he was. */
+const ME_KEY = "frontier:me";
 /** Close enough to a place to offer a check-in, in kilometres. */
 const HERE_KM = 0.12;
 const TRIP_LIGHT = { Booked: 1, Past: 0.55, Idea: 0.35 } as const;
@@ -96,18 +98,19 @@ export function Frontier() {
   const fog = ui?.fog !== 0;
   const no = useMemo(() => new Set(Array.isArray(ui?.no) ? ui.no.filter((x): x is string => typeof x === "string") : []), [ui]);
   const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60;
-  const [zone, setZone] = useState<((lat: number, lng: number) => string) | null>(null);
+  const [zone, setZone] = useState<((lat: number, lng: number) => string) | null | undefined>(undefined);
   useEffect(() => {
     // Which clocks a place goes by, worked out here: his places are not sent anywhere for it.
-    void import("@photostructure/tz-lookup").then((m) => setZone(() => m.default)).catch(() => {});
+    void import("@photostructure/tz-lookup").then((m) => setZone(() => m.default)).catch(() => setZone(null));
   }, []);
-  const quests = useMemo(() => questsOf({ zone, places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [zone, places, feed.events, feed.todos, today, hourNow, no]);
+  const quests = useMemo(() => questsOf({ zone: zone ?? null, places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [zone, places, feed.events, feed.todos, today, hourNow, no]);
   // His calendar moved something a place was kept for: the place follows it.
   useEffect(() => {
     if (!zone) return;
     for (const p of movedOf(places, quests, { d: today, h: hourNow }, zone)) put(`place:${p.id}`, placeValue(p));
   }, [zone, places, quests, today, hourNow]);
   const pins = useMemo(() => tripPins(trips, places), [trips, places]);
+  const away = useMemo(() => (zone ? awayAt(places, pins, quests, today, zone) : null), [zone, places, pins, quests, today]);
   const offers = useMemo(() => places.filter((p) => p.offer), [places]);
   const home = places.find((p) => p.id === HOME_ID) ?? null;
   const round = useMemo(() => {
@@ -140,9 +143,9 @@ export function Frontier() {
   const picked = useRef<(id: string) => void>(() => {});
   const moment = useRef<Date | null>(null);
   const begin = useRef<{ lng: number; lat: number; zoom: number; bearing?: number } | null>(null);
-  // The store answers within a moment of the page: the map waits for it, so it opens on his own street.
-  const settled = feed.ready;
-  if (settled && !begin.current) begin.current = home && !hide ? { lng: home.lng, lat: home.lat, zoom: 14.9, ...(home.own && { bearing: facing(home.own) }) } : { lng: -98, lat: 36, zoom: 2.2 };
+  // The store answers within a moment of the page: the map waits for it, so it opens on his own street, or where he is headed when he's away.
+  const settled = feed.ready && zone !== undefined;
+  if (settled && !begin.current) begin.current = away && !hide ? { lng: away.place.lng, lat: away.place.lat, zoom: away.city ? 11.5 : 13.5 } : home && !hide ? { lng: home.lng, lat: home.lat, zoom: 14.9, ...(home.own && { bearing: facing(home.own) }) } : { lng: -98, lat: 36, zoom: 2.2 };
   const pad = useCallback(() => {
     const none = { left: 0, right: 0, top: 0, bottom: 0 }, h = hall.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect();
     if (!h || !p || !p.height) return none;
@@ -223,6 +226,30 @@ export function Frontier() {
   useEffect(() => w?.shade(), [w, hour, now]);
 
   /* ── where he is, only while he has it on and the page is open ── */
+  const again = useRef(false), wanted = useRef<{ lat: number; lng: number; name: string; color?: string } | null>(null);
+  const track = (on: boolean) => {
+    again.current = false;
+    setTracking(on);
+    try {
+      if (on) localStorage.setItem(ME_KEY, "1");
+      else localStorage.removeItem(ME_KEY);
+    } catch {
+      /* a browser that keeps nothing asks again next time */
+    }
+  };
+  useEffect(() => {
+    // He left it on: it comes back by itself, but only where the browser won't ask him anything.
+    try {
+      if (!localStorage.getItem(ME_KEY)) return;
+    } catch {
+      return;
+    }
+    void navigator.permissions?.query({ name: "geolocation" }).then((p) => {
+      if (p.state !== "granted") return;
+      again.current = true;
+      setTracking(true);
+    }).catch(() => {});
+  }, []);
   useEffect(() => {
     if (!tracking || !shown) return;
     if (!navigator.geolocation) {
@@ -235,14 +262,16 @@ export function Frontier() {
       ({ coords }) => {
         const p = { lat: coords.latitude, lng: coords.longitude };
         setMe(p);
-        if (first) void world.current?.goTo({ ...p, zoom: 15.6 });
-        if (first) setToast({ text: "The blue dot is you. Where you go isn't saved." });
+        if (first && !again.current && !wanted.current) void world.current?.goTo({ ...p, zoom: 15.6 });
+        if (first && !again.current) setToast({ text: "The blue dot is you. Where you go isn't saved." });
         first = false;
       },
       (e) => {
         // Between buildings a reading is often late: the last one stands until the next.
         if (!first && e.code !== 1) return;
         setTracking(false);
+        if (wanted.current) setWay(null);
+        wanted.current = null;
         setToast({ text: e.code === 1 ? "Your browser isn't allowed to share your location with the Desk. You can change that in its settings for this site." : "Your location didn't come through. Try again in a moment." });
       },
       { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
@@ -272,6 +301,7 @@ export function Frontier() {
   const face = home?.own && facing(home.own);
   const goTo = useCallback((p: { lat: number; lng: number }, near = false) => void world.current?.fly(p, { near, ...(near && face !== undefined && { bearing: face }) }), [face]);
   const clearWay = useCallback(() => {
+    wanted.current = null;
     setWay(null);
     world.current?.stop();
     world.current?.route(null);
@@ -356,10 +386,22 @@ export function Frontier() {
     setToast({ text: "Done", undo: undoTodo });
   };
   const routeTo = async (to: { lat: number; lng: number; name: string; color?: string }) => {
+    if (!me && away) {
+      // Home is a flight away: the drive starts where he is, once the browser says where that is.
+      clearWay();
+      setWay({ to, from: "where you are", color: to.color ?? HOME_COLOR, got: "wait" });
+      wanted.current = to;
+      return track(true);
+    }
     const a = me ?? home;
     if (!a) return setToast({ text: "Set your home first, or turn on Where am I, so there's somewhere to start from." });
     await lay({ to, from: me ? "where you are" : "home", color: to.color ?? HOME_COLOR, got: "wait" }, [a, to]);
   };
+  const setOff = useRef(routeTo);
+  setOff.current = routeTo;
+  useEffect(() => {
+    if (me && wanted.current) void setOff.current(wanted.current);
+  }, [me]);
   /** Through today's stops and back to where he started. */
   const goRound = async () => {
     const a = me ?? home;
@@ -570,13 +612,13 @@ export function Frontier() {
         <div className="fr-tools" ref={tools} role="group" aria-label="The map">
           <button type="button" title="The whole world" aria-label="The whole world" onClick={() => (clearWay(), void world.current?.world())}>{ICONS.world}</button>
           <button type="button" title="Home" aria-label="Home" disabled={!home || hide} onClick={() => home && goTo(home, true)}>{ICONS.home}</button>
-          <button type="button" title={tracking ? "Stop showing where I am" : "Where am I"} aria-label="Where am I" aria-pressed={tracking} onClick={() => setTracking(!tracking)}>{ICONS.me}</button>
+          <button type="button" title={tracking ? "Stop showing where I am" : "Where am I"} aria-label="Where am I" aria-pressed={tracking} onClick={() => track(!tracking)}>{ICONS.me}</button>
           <button type="button" title={flat ? "Tilt the city" : "Look straight down"} aria-label={flat ? "Tilt the city" : "Look straight down"} aria-pressed={flat} onClick={() => setFlat(world.current?.tilt() ?? false)}>{ICONS.flat}</button>
           <button type="button" title={fog ? "Lift the fog from places you haven't been" : "Bring the fog of war back"} aria-label="Fog of war" aria-pressed={fog} onClick={() => (setting("fog", fog ? 0 : 1), setToast({ text: fog ? "The fog is lifted from everywhere" : "The fog is back. It clears around places you check in at" }))}>{ICONS.fog}</button>
           <button type="button" className="fr-zoom" title="Closer" aria-label="Closer" onClick={() => world.current?.zoom(1)}>+</button>
           <button type="button" className="fr-zoom" title="Further" aria-label="Further" onClick={() => world.current?.zoom(-1)}>−</button>
         </div>
-        {bare && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onTrip={(id) => (setView("trips"), show({ type: "trip", id }))} />}
+        {bare && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onPlace={(id) => (setView("quests"), show({ type: "place", id }))} onTrip={(id) => (setView("trips"), show({ type: "trip", id }))} />}
         {ride !== null && (
           <div className="fr-ride" role="status">
             <span>To {way?.to.name ?? flying}</span>

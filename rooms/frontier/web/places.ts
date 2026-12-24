@@ -318,6 +318,18 @@ export interface TripPin {
 }
 export const tripPins = (trips: readonly Trip[], places: readonly Place[]): TripPin[] => trips.map((trip) => ({ trip, place: places.find((p) => p.trip === trip.id) ?? null }));
 
+/** Where the map opens when this device goes by other clocks than his home's: what is next there today, or the city of the trip he is on. Nothing asks where he is. */
+export function awayAt(places: readonly Place[], pins: readonly TripPin[], quests: readonly Quest[], today: string, zone: ZoneOf): { place: Place; city: boolean } | null {
+  const here = (p: Place) => !hourThere(today, 12, zone(p.lat, p.lng)).there;
+  const home = places.find((p) => p.id === HOME_ID);
+  if (!home || here(home)) return null;
+  const next = quests.find((q) => q.kind === "charter" && q.d === today && q.guess && here(q.guess.place))?.guess?.place;
+  if (next) return { place: next, city: false };
+  const on = (t: { from?: string; to?: string } | undefined) => !!t?.from && t.from <= today && (t.to ?? t.from) >= today;
+  const city = places.find((p) => on(p.offer) && here(p)) ?? pins.find((p) => p.place && p.trip.st !== "Idea" && on(p.trip) && here(p.place))?.place;
+  return city ? { place: city, city: true } : null;
+}
+
 /* ── Small sums ── */
 
 /** The way to look at his own building so his windows face the camera, in degrees. */

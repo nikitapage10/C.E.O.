@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { facing, guessPlace, hourThere, keptOf, kmBetween, memoriesOf, miles, movedOf, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
+import { awayAt, facing, guessPlace, hourThere, keptOf, kmBetween, memoriesOf, miles, movedOf, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
 import { joined, readDays, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
@@ -62,6 +62,19 @@ describe("something his calendar moved", () => {
   });
   it("leaves alone what is over, and what is weeks away", () => {
     for (const d of ["2026-12-22", "2027-01-10"]) expect(movedOf(place(d), questsOf({ zone, places: place(d), events, todos: [], ...ask }), now, zone)).toEqual([]);
+  });
+});
+
+describe("away from home", () => {
+  const items = { "place:home": put({ n: "Home", la: 39.75, ln: -105 }), "place:air": put({ n: "Sample Airport", la: 40.77, ln: -73.87, c: "travel", s: "calendar", w: { d: "2026-12-23", a: 21, n: "Airport pickup" } }), "place:city": put({ n: "Sampleville", la: 40.7, ln: -74, s: "email", tp: { n: "Sampleville trip", from: "2026-12-20", to: "2026-12-28" } }) };
+  const places = placesOf(items), mine = Intl.DateTimeFormat().resolvedOptions().timeZone, other = "Asia/Tokyo";
+  const zone = (_: number, lng: number) => (lng < -100 ? other : mine);
+  it("opens on what is next today, then on the trip's city, and at home when he is home", () => {
+    const quests = questsOf({ zone, places, events: [], todos: [], ...ask });
+    expect(awayAt(places, [], quests, ask.today, zone)).toMatchObject({ place: { id: "air" }, city: false });
+    expect(awayAt(places, [], [], ask.today, zone)).toMatchObject({ place: { id: "city" }, city: true });
+    expect(awayAt(places, [], [], "2027-02-01", zone)).toBeNull();
+    expect(awayAt(places, [], quests, ask.today, () => mine)).toBeNull();
   });
 });
 

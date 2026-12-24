@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { clockAp, dayWord, daysTo, shortDate } from "@ceo/desk/frontier/feed.ts";
 import { daysAt, weatherAt, type DayAhead, type Found, type Weather } from "./outside.ts";
 import { CAT_IDS, CATS, colorOf, HOME_ID, kmBetween, miles, minutes, offeredOf, QUESTS, type Cat, type Memory, type Place, type Quest, type QuestKind, type Stop, type TripPin } from "./places.ts";
@@ -195,13 +195,20 @@ interface WayProps {
   onStop: () => void;
   onClear: () => void;
 }
+const soon = (min: number): number => {
+  const t = new Date(Date.now() + min * 60_000);
+  return t.getHours() + t.getMinutes() / 60;
+};
 function WayWords({ way, ride, onRide, onStop, onClear }: WayProps) {
+  const box = useRef<HTMLDivElement>(null), got = way?.got;
+  // On a phone the answer comes below the fold.
+  useEffect(() => void box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), [got]);
   if (!way) return null;
   const g = way.got;
   const empty = Math.max(1, Math.round((g && g !== "wait" && g.min) || 0));
   const now = Math.max(empty, Math.round(empty * ((g && g !== "wait" && g.times) || 1)));
   return (
-    <div className="fr-way" role="status">
+    <div className="fr-way" role="status" ref={box}>
       {g === "wait" ? (
         <p>Working out the {way.round ? `round from ${way.from} and back` : `drive from ${way.from}`}…</p>
       ) : !g ? (
@@ -210,13 +217,20 @@ function WayWords({ way, ride, onRide, onStop, onClear }: WayProps) {
         <p><b>{miles(g.km)}</b> from {way.from}, in a straight line. Too far for a drive.</p>
       ) : (
         <>
-          <p><b>{minutes(now)}</b> and {miles(g.km)} {way.round ? `of driving from ${way.from} and back` : `from ${way.from}`}. {g.times === undefined ? "An estimate, without traffic." : now > empty ? `An estimate with live traffic, which adds ${minutes(now - empty)}.` : "An estimate, and the streets are clear right now."}</p>
+          <p><b>{minutes(now)}</b> and {miles(g.km)} {way.round ? `of driving from ${way.from} and back` : `from ${way.from}`}. {g.times === undefined ? "An estimate, without traffic." : now > empty ? `An estimate with live traffic, which adds ${minutes(now - empty)}.` : "An estimate, and the streets are clear right now."}{!way.round && ` Leave now and you're there about ${clockAp(soon(now))}.`}</p>
           <button type="button" className="fr-b" onClick={ride === null ? onRide : onStop}>{ride === null ? "Ride along" : "Stop the ride"}</button>
         </>
       )}
       <button type="button" className="fr-more" onClick={onClear}>Clear the route</button>
     </div>
   );
+}
+
+/** The turns, in the maps app this device has. Only a tap on it tells that app where he is going. */
+function Directions({ to, where }: { to: { lat: number; lng: number }; where?: string | undefined }) {
+  const end = encodeURIComponent(where ?? `${to.lat.toFixed(5)},${to.lng.toFixed(5)}`);
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+  return <a className="fr-b" target="_blank" rel="noreferrer" href={apple ? `https://maps.apple.com/?daddr=${end}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${end}`}>Directions</a>;
 }
 
 function MemoryForm({ today, start, onSave, onCancel }: { today: string; start?: Memory; onSave: (m: { n: string; t: string; d: string }) => void; onCancel: () => void }) {
@@ -241,6 +255,8 @@ export function PlaceCard({ all, places, onFly, onOpen, place: p, today, quests,
 }) {
   const [note, setNote] = useState(p.t), [name, setName] = useState(p.n), [mem, setMem] = useState(false);
   const isHome = p.id === HOME_ID, here = p.been.includes(today);
+  // Today's entry often names the very door.
+  const where = quests.find((q) => q.d === today && q.where)?.where;
   return (
     <div className="fr-card" style={tint(colorOf(p))}>
       <Back onClick={onBack} />
@@ -251,6 +267,7 @@ export function PlaceCard({ all, places, onFly, onOpen, place: p, today, quests,
         <>
           <p>{p.when ? `${p.when.n}, ${whenOf(p.when, today)}. ` : p.offer ? `${span(p.offer)}. ` : ""}Found in your {p.from === "skippy" ? "chat with Skippy" : p.from}. {p.offer ? "Keep it and it joins your trips here and on Home." : "Is it one of your places?"}</p>
           <div className="fr-acts"><button type="button" className="fr-b fr-main" onClick={onKeep}>Keep it</button><button type="button" className="fr-b" onClick={onRemove}>Not mine</button>{p.offer && onFly && <button type="button" className="fr-b" onClick={onFly}>Fly there</button>}</div>
+          {!p.offer && <div className="fr-acts"><button type="button" className="fr-b" onClick={onRoute}>Route</button><Directions to={p} where={where} /></div>}
           {p.offer && <TripThere place={p} from={p.offer.from} to={p.offer.to} today={today} quests={all} places={places} onOpen={onOpen} />}
         </>
       )}
@@ -258,6 +275,7 @@ export function PlaceCard({ all, places, onFly, onOpen, place: p, today, quests,
         <div className="fr-acts">
           {isHome ? <button type="button" className="fr-b fr-main" onClick={onDive}>Step inside the Haven</button> : <button type="button" className="fr-b fr-main" disabled={here} onClick={() => onVisit()}>{here ? "You were here today" : "I'm here"}</button>}
           {(!isHome || way.way) && <button type="button" className="fr-b" onClick={onRoute}>Route</button>}
+          {!isHome && <Directions to={p} where={where} />}
           {!mem && <button type="button" className="fr-b" onClick={() => setMem(true)}>Add a memory</button>}
         </div>
       )}
@@ -326,6 +344,7 @@ export function SpotCard({ spot, today, home, locked, onBack, onAdd, onHome, onR
         <div className="fr-acts">
           <button type="button" className="fr-b fr-main" onClick={() => setAdding(true)}>Save this place</button>
           {home ? <button type="button" className="fr-b" onClick={onRoute}>Route</button> : <button type="button" className="fr-b" onClick={onHome}>This is home</button>}
+          <Directions to={spot} />
           <button type="button" className="fr-b" onClick={() => setMem(true)}>Add a memory</button>
         </div>
       )}
@@ -431,12 +450,12 @@ export function Results({ s, onBack, onPick, onAgain }: { s: { list: Found[] | n
 /* ── The hour and the weather there ── */
 
 /** On a phone the map stands alone, so what comes next is one line on it: the soonest entry or trip, and the way to the rest. */
-export function NextUp({ quests, pins, today, onQuests, onTrip }: { quests: Quest[]; pins: TripPin[]; today: string; onQuests: () => void; onTrip: (id: string) => void }) {
+export function NextUp({ quests, pins, today, onQuests, onPlace, onTrip }: { onPlace: (id: string) => void; quests: Quest[]; pins: TripPin[]; today: string; onQuests: () => void; onTrip: (id: string) => void }) {
   const q = quests.find((x) => x.kind === "charter" && x.d), t = pins.filter((p) => p.trip.from && p.trip.st === "Booked" && (p.trip.to ?? p.trip.from) >= today).sort((a, b) => a.trip.from!.localeCompare(b.trip.from!))[0];
   if (!q && !t) return null;
   const trip = t && (!q || t.trip.from! < q.d!) ? t : null;
   return (
-    <button type="button" className="fr-next" onClick={() => (trip ? onTrip(trip.trip.id) : onQuests())}>
+    <button type="button" className="fr-next" onClick={() => (trip ? onTrip(trip.trip.id) : q!.d === today && q!.guess ? onPlace(q!.guess.place.id) : onQuests())}>
       <small>{trip ? tripWhen(trip, today) : whenOf(q!, today)}</small>
       <b>{trip ? trip.trip.n : q!.n}</b>
     </button>

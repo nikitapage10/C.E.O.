@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { stubHome } from "./home.fixture.ts";
 
 /** Frontier (#1381) with made-up places. The open map itself is left out: its squares are refused, and the page's own part must work anyway. */
-async function open(page: Page, phone = false) {
+async function open(page: Page, phone = false, more: Record<string, Record<string, unknown>> = {}) {
   const stub = await stubHome(page);
   const put = (k: string, v: Record<string, unknown>) => (stub.items[k] = { v, at: stub.now.getTime() - 60_000 });
   put("place:home", { n: "Home", la: 39.7527, ln: -105.0002 });
@@ -12,6 +12,7 @@ async function open(page: Page, phone = false) {
   put("place:clinic", { n: "Sample Clinic", la: 39.7301, ln: -104.9722, c: "pet", s: "email", w: { d: "2026-10-20", a: 9, n: "Check-up" } });
   put("place:chicago", { n: "Chicago", la: 41.88, ln: -87.63, c: "travel", s: "email", tp: { n: "Chicago trip", from: "2026-11-02", to: "2026-11-06" } });
   put("memory:rain", { n: "Caught in the rain", d: "2026-08-02", la: 39.75, ln: -105, t: "Worth it." });
+  for (const [k, v] of Object.entries(more)) put(k, v);
   await page.route(/openfreemap\.org|open-meteo\.com/, (r) => r.abort());
   put("place:hall", { n: "Sample Theater", la: 41.885, ln: -87.627, c: "fun", s: "email", w: { d: "2026-11-03", a: 19, n: "The Sample Show" } });
   await page.route(/open-meteo\.com.*daily=/, (r) => r.fulfill({ json: { daily: { time: ["2026-11-01", "2026-11-02", "2026-11-03"], temperature_2m_max: [50, 51, 47], temperature_2m_min: [40, 39, 33], weather_code: [0, 63, 3] } } }));
@@ -93,4 +94,18 @@ test("phone: the map is the page, and the Desk's bar is the only bar", async ({ 
   await expect(page.locator(".fr-panel")).toBeVisible();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(over).toBeLessThanOrEqual(0);
+});
+
+test.describe("away from home", () => {
+  test.use({ timezoneId: "America/New_York", geolocation: { latitude: 40.74, longitude: -74.17 }, permissions: ["geolocation"] });
+  test("phone: what's next opens the place itself, and the drive starts where he is", async ({ page }) => {
+    await open(page, true, { "place:air": { n: "Sample Airport", la: 40.69, ln: -74.17, c: "travel", s: "email", w: { d: "2026-10-14", a: 9, n: "Airport pickup" } } });
+    await page.locator(".fr-next").click();
+    await expect(page.locator(".fr-card h2")).toHaveText("Sample Airport");
+    await expect(page.getByRole("link", { name: "Directions" })).toHaveAttribute("href", /destination=40\.69|daddr=40\.69/);
+    await page.getByRole("button", { name: "Route" }).click();
+    // The map's streets are left out here, so it says there is no road, from where he is and not from home.
+    await expect(page.locator(".fr-way")).toContainText("where you are");
+    await expect(page.locator(".fr-way")).toContainText("no road");
+  });
 });

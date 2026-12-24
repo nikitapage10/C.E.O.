@@ -421,6 +421,11 @@
   border: 1px solid rgb(242 203 134 / 0.42);
   border-radius: 40px;
 }
+.desk .fr-hall a.fr-b {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
 .desk .fr-hall .fr-b:hover:not(:disabled) {
   border-color: var(--fr-gold);
 }

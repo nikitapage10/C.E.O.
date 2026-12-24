@@ -97,6 +97,10 @@
 .desk .sp-tags span {
   color: #f3dcb4;
   font: 400 14px/1 "Geist Variable", "Geist", system-ui, sans-serif;
+  /* On its own dark glass, or it is lost against the clouds by day. */
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgb(13 16 34 / 0.62);
 }
 .desk .sp-tags [data-needs] span {
   color: #ffb79c;

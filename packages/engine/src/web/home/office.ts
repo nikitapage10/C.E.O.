@@ -55,6 +55,54 @@ export function finishes(): { plaster: THREE.Texture; boards: THREE.Texture } {
   return { plaster, boards };
 }
 
+/** Where the garage across the way stands in the picture below, in shares of it from the left and from the foot. */
+export const GARAGE = { left: 0.26, right: 0.78, top: 0.395 };
+/**
+ * Straight across: a made-up parking garage whose upper decks are level with the windows. Open
+ * concrete decks with parked cars behind the rails, tubes along the ceilings that carry it after dark. Its own dice, so
+ * nothing drawn after it changes.
+ */
+function garage(x: CanvasRenderingContext2D, w: number, h: number, mix: (n: number[], d: number[], g: number[]) => string, night: number) {
+  const x0 = GARAGE.left * w, x1 = GARAGE.right * w, top = (1 - GARAGE.top) * h, DECK = 86, RAIL = 29, BAY = 124;
+  let seed = 7;
+  const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const concrete = (k: number) => mix([30 * k, 31 * k, 38 * k], [172 * k, 168 * k, 160 * k], [112 * k, 92 * k, 92 * k]);
+  const paint = [[196, 200, 204], [58, 62, 70], [128, 34, 34], [44, 74, 112], [150, 152, 154], [226, 226, 222], [70, 84, 72]];
+  x.fillStyle = concrete(0.92);
+  x.fillRect(x0, top, x1 - x0, h - top);
+  for (let y = top + RAIL; y < h; y += DECK) {
+    // The deck behind the rail: dark by day, lit from its own ceiling at night.
+    const open = DECK - RAIL, g = x.createLinearGradient(0, y, 0, y + open);
+    g.addColorStop(0, mix([150, 144, 122], [66, 68, 72], [128, 112, 98])); g.addColorStop(0.35, mix([104, 99, 86], [50, 52, 56], [84, 74, 72])); g.addColorStop(1, mix([62, 60, 58], [36, 38, 42], [48, 44, 48]));
+    x.fillStyle = g; x.fillRect(x0, y, x1 - x0, open);
+    for (let bx = x0 + 12; bx < x1 - 50; bx += BAY / 2) {
+      x.fillStyle = `rgba(255,250,232,${lerp(0.34, 0.95, night)})`; x.fillRect(bx + 12, y + 6, 28, 2.5);
+      if (dice() < 0.3) continue;
+      // A car nosed up to the rail: the roof, the glass, and what shows of the hood.
+      const c = paint[(dice() * paint.length) | 0]!, k = lerp(0.62, 0.5, night), tall = dice() < 0.4 ? 7 : 0, cx = bx + dice() * 9, foot = y + open, body = `rgb(${c.map((v) => Math.round(v * k)).join(",")})`;
+      x.fillStyle = body; x.beginPath(); x.roundRect(cx, foot - 17, 48, 19, 5); x.fill(); x.beginPath(); x.roundRect(cx + 6, foot - 31 - tall, 36, 20 + tall, 6); x.fill();
+      x.fillStyle = mix([24, 26, 32], [40, 48, 58], [36, 34, 42]); x.beginPath(); x.roundRect(cx + 10, foot - 27 - tall, 28, 11 + tall * 0.5, 3); x.fill();
+      x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(cx + 11, foot - 30 - tall, 26, 1.5);
+    }
+    for (let bx = x0; bx <= x1; bx += BAY) { x.fillStyle = concrete(0.8); x.fillRect(bx - 5, y, 10, open); x.fillStyle = concrete(0.66); x.fillRect(bx + 3, y, 2, open); }
+    x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(x0, y, x1 - x0, 5);
+  }
+  // Two lamps and a stair tower on the open top deck.
+  x.fillStyle = concrete(0.86); x.fillRect(x1 - 96, top - 58, 74, 60); x.fillStyle = concrete(1.05); x.fillRect(x1 - 100, top - 62, 82, 6);
+  x.fillStyle = mix([150, 142, 116], [92, 108, 122], [140, 120, 104]); x.fillRect(x1 - 82, top - 46, 46, 30);
+  for (const u of [0.24, 0.62]) {
+    const px = lerp(x0, x1, u);
+    x.fillStyle = mix([20, 21, 26], [70, 72, 76], [48, 44, 50]); x.fillRect(px - 2, top - 74, 4, 76); x.fillRect(px - 20, top - 75, 40, 4);
+    x.fillStyle = `rgba(255,246,222,${lerp(0.2, 1, night)})`; x.fillRect(px - 20, top - 71, 14, 3); x.fillRect(px + 6, top - 71, 14, 3);
+  }
+  for (let y = top; y < h; y += DECK) {
+    x.fillStyle = concrete(1); x.fillRect(x0 - 5, y, x1 - x0 + 10, RAIL);
+    x.fillStyle = concrete(1.12); x.fillRect(x0 - 5, y, x1 - x0 + 10, 4);
+    x.fillStyle = concrete(0.8); x.fillRect(x0 - 5, y + RAIL - 4, x1 - x0 + 10, 4);
+    for (let bx = x0 + BAY; bx < x1; bx += BAY) x.fillRect(bx - 1, y + 4, 2, RAIL - 8);
+  }
+}
+
 /** What is outside: a sky by the hour over a made-up low town, its windows lit after dark. */
 function outside(day: number, dusk: number): THREE.MeshBasicMaterial {
   const mix = (n: number[], d: number[], g: number[]) => `rgb(${n.map((v, i) => Math.round(lerp(lerp(v, d[i]!, day), g[i]!, dusk * 0.6))).join(",")})`;
@@ -90,6 +138,7 @@ function outside(day: number, dusk: number): THREE.MeshBasicMaterial {
     block(w * 0.27, eye - 40, 118, 6, lerp(0.26, 0.05, day)); block(w * 0.71, eye - 26, 150, -14, lerp(0.26, 0.05, day));
     trees(eye + 46, 17, 150);
     for (let px = -40; px < w; ) { const bw = rnd(150, 300); block(px, eye + rnd(66, 110), bw, rnd(-26, 14), lerp(0.16, 0.03, day)); px += bw + rnd(20, 110); }
+    garage(x, w, h, mix, clamp(1 - day - dusk * 0.4, 0, 1));
     trees(eye + 150, 30, 110);
     // Street lamps, once it is dark.
     if (day < 0.4) for (let i = 0; i < 44; i++) { const px = rnd(0, w), y = eye + rnd(40, 200), g = x.createRadialGradient(px, y, 0, px, y, 15); g.addColorStop(0, "rgba(255,206,130,.75)"); g.addColorStop(1, "rgba(255,190,110,0)"); x.fillStyle = g; x.fillRect(px - 15, y - 15, 30, 30); }

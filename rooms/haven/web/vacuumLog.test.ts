@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanedAt, feet, lastWay, nextClean, readLog } from "./vacuumLog.ts";
+import { cleanedAt, cleanWeek, feet, lastWay, nextClean, readLog, roomsDone } from "./vacuumLog.ts";
 
 // Wednesday, December 23, 2026, 8:30 AM in Denver.
 const NOW = Date.UTC(2026, 11, 23, 15, 30);
@@ -22,6 +22,24 @@ describe("what the vacuum remembers", () => {
     expect(cleanedAt(NOW - 2 * 86_400_000, NOW)).toBe("Monday at 8:30 AM");
     expect(cleanedAt(NOW - 19 * 86_400_000, NOW)).toBe("Dec 4 at 8:30 AM");
     expect(feet(58.3)).toBe("630");
+  });
+
+  it("lays its week out by day, and says when a clean was cut short", () => {
+    const H = 3_600_000, clean = (at: number, m2: number, whole = true) => ({ at, minutes: 10, m2, whole });
+    const days = cleanWeek([clean(NOW - H, 20), clean(NOW - 10 * H, 5, false), clean(NOW - 11 * H, 10)], NOW)!;
+    expect(days.map((d) => d.name)).toEqual(["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Today"]);
+    expect(days.slice(4)).toEqual([{ name: "Mon", m2: 0, minutes: 0, short: false }, { name: "Tue", m2: 15, minutes: 20, short: true }, { name: "Today", m2: 20, minutes: 10, short: false }]);
+    expect(cleanWeek([clean(NOW - 30 * 24 * H, 20)], NOW)).toBeNull();
+    // Only so many are read: the days before the oldest of them aren't known, not empty.
+    expect(cleanWeek(Array.from({ length: 14 }, (_, i) => clean(NOW - i * H, 1)), NOW)!.slice(0, 6).map((d) => d.m2)).toEqual([null, null, null, null, null, 5]);
+  });
+
+  it("says which rooms it cleaned, not the ones it only drove through", () => {
+    const map = (...pct: (number | null)[]) => ({ rooms: pct.map((p, i) => ({ name: `R${i}`, pct: p })) }) as never;
+    expect(roomsDone(map(80, 60, 70))).toBe("Every room");
+    expect(roomsDone(map(80, 9, 70, null))).toBe("R0 and R2");
+    expect(roomsDone(map(null, 90))).toBe("R1");
+    expect(roomsDone(map(null, null))).toBeNull();
   });
 
   it("keeps only what has its shape", () => {

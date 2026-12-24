@@ -12,7 +12,7 @@ import { RoomMap, vacuumName } from "./RoomMap.tsx";
 import { Said } from "./Said.tsx";
 import { pct } from "./say.ts";
 import { matchVacuumRooms } from "./vacuumMatch.ts";
-import { cleanedAt, feet, lastWay, nextClean, PART_NAME, useVacuumLog } from "./vacuumLog.ts";
+import { cleanedAt, cleanWeek, feet, lastWay, nextClean, PART_NAME, roomsDone, useVacuumLog, type CleanDay } from "./vacuumLog.ts";
 import { runOnPlan } from "./vacuumPlace.ts";
 import "./sheetfull.css";
 import "./hall.css";
@@ -23,6 +23,26 @@ import "./hall.css";
  * it last drove lies on the floor and can be watched once more.
  */
 const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** Its past seven days: a brass bar a day, as tall as the floor it cleaned. */
+function CleanWeek({ days }: { days: readonly CleanDay[] }) {
+  const top = Math.max(...days.map((d) => d.m2 ?? 0));
+  return (
+    <section className="hl-week" aria-label="Its week of cleaning">
+      <h4>Past week</h4>
+      <ol>
+        {days.map((d, i) => (
+          <li key={i} data-short={d.short || undefined} aria-label={`${d.name}: ${d.m2 === null ? "not known" : d.m2 ? `${feet(d.m2)} square feet in ${d.minutes} minutes${d.short ? ", cut short" : ""}` : "no clean"}`}>
+            <b aria-hidden="true">{d.m2 ? feet(d.m2) : ""}</b>
+            <i aria-hidden="true" style={{ height: `${((d.m2 ?? 0) / top) * 64}px`, animationDelay: `${i * 60}ms` }} />
+            <small aria-hidden="true">{d.name}</small>
+          </li>
+        ))}
+      </ol>
+      <p>Square feet cleaned a day.{days.some((d) => d.short) ? " Striped was cut short." : ""}</p>
+    </section>
+  );
+}
 
 export function HallPage({ devices, asking = false, connected, room, plan, planState = "ready" }: { devices: DeviceReading[] | null; asking?: boolean; connected: boolean; room?: PlanRoom; plan: HavenPlan | null; planState?: PlanLoad["state"] }) {
   const act = useHome((s) => s.act);
@@ -46,6 +66,8 @@ export function HallPage({ devices, asking = false, connected, room, plan, planS
   const run = useMemo(() => (plan && live?.kind === "map" ? runOnPlan(plan, live.map) : null), [plan, live]);
   const log = useVacuumLog(v?.id ?? null, !!v?.online && !cleaning && shown);
   const last = useMemo(() => (plan && log?.map && !cleaning ? lastWay(plan, log.map) : null), [plan, log, cleaning]);
+  const did = useMemo(() => (log?.map ? roomsDone(log.map) : null), [log]);
+  const week = useMemo(() => (log?.week ? cleanWeek(log.week, Date.now()) : null), [log]);
   const [replay, setReplay] = useState(false);
   const done = useMemo(() => new Map(live?.kind === "map" ? live.map.rooms.map((r) => [r.name, r]) : []), [live]);
   const toggle = useCallback((n: string) => setPick((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n])), []);
@@ -189,6 +211,7 @@ export function HallPage({ devices, asking = false, connected, room, plan, planS
                       <small>
                         {log.last.minutes} min, {feet(log.last.m2)} sq ft
                       </small>
+                      {did && <small>{did}</small>}
                     </dd>
                   </div>
                 )}
@@ -239,6 +262,7 @@ export function HallPage({ devices, asking = false, connected, room, plan, planS
               )}
             </div>
             <Said />
+            {!cleaning && week && <CleanWeek days={week} />}
             {!cleaning && log && log.parts.length > 0 && (
               <ul className="hl-parts" aria-label="Life left in its parts">
                 {log.parts.map((p) => (

@@ -32,7 +32,7 @@ import { MqttError, requestOnce } from "./mqtt.js";
 import { liveMapOf, mapEndpoint, mapPayload, mapRequestPayload, parseMap, type LiveMap } from "./roborockMap.js";
 import { matchRooms, namedRooms, segmentPairs, type MapRoom } from "./rooms.js";
 import { roborockSchedules, type VacSchedule } from "./schedule.js";
-import { partsOf, recordOf, summaryOf, type VacuumLog, type VacuumPart } from "./vacuumLog.js";
+import { type CleanRecord, partsOf, recordOf, summaryOf, type VacuumLog, type VacuumPart, weekStarts } from "./vacuumLog.js";
 import { obj, PLACES, str, type DeviceClient, type DeviceReading, type Found, type RunArgs, type RunResult, type Suction, type Water } from "./types.js";
 import { deviceId, type HomeVault } from "./vault.js";
 
@@ -493,12 +493,15 @@ export class RoborockClient implements DeviceClient<RoborockRef> {
     const { login, d } = own;
     const ask = (method: string, params: unknown = []) => this.rpc(login, d.duid, d.localKey, method, params).catch(() => null);
     const cleans = ask("get_clean_summary").then(async (a) => {
-      const { totals, newest } = summaryOf(a);
-      return { totals, last: newest === null ? null : recordOf(await ask("get_clean_record", [newest])) };
+      const { totals, starts } = summaryOf(a), read = weekStarts(starts, this.deps.now()), got: (CleanRecord | null)[] = [];
+      // A few at a time: each is a connection of its own.
+      for (let i = 0; i < read.length; i += 5) got.push(...(await Promise.all(read.slice(i, i + 5).map((s) => ask("get_clean_record", [s]).then(recordOf)))));
+      const week = got.filter((r) => r !== null);
+      return { totals, last: got[0] ?? null, week: week.length === read.length ? week : [] };
     });
-    const [{ totals, last }, parts, map] = await Promise.all([cleans, ask("get_consumable").then(partsOf), this.readMap(login, d)]);
+    const [{ totals, last, week }, parts, map] = await Promise.all([cleans, ask("get_consumable").then(partsOf), this.readMap(login, d)]);
     if (!totals && !last && !parts.length && !map) return null;
-    return { log: { ...(last && { last }), ...(totals && { totals }), ...(parts.length > 0 && { parts }) }, ...(map && { map }) };
+    return { log: { ...(last && { last }), ...(week.length > 0 && { week }), ...(totals && { totals }), ...(parts.length > 0 && { parts }) }, ...(map && { map }) };
   }
 
   /** How worn its parts are (vacuumLog.ts), for the reminders on Today; null when it doesn't say. */
@@ -507,6 +510,14 @@ export class RoborockClient implements DeviceClient<RoborockRef> {
     if (!own) return null;
     const got = partsOf(await this.rpc(own.login, own.d.duid, own.d.localKey, "get_consumable", []));
     return got.length ? got : null;
+  }
+
+  /** When its newest clean began, in ms, for the reminders on Today; null when it doesn't say. */
+  async lastBegan(device: string): Promise<number | null> {
+    const own = await this.own(device);
+    if (!own) return null;
+    const [newest] = summaryOf(await this.rpc(own.login, own.d.duid, own.d.localKey, "get_clean_summary", [])).starts;
+    return newest ? newest * 1000 : null;
   }
 
   /** The login and the vacuum behind a reading's id. */

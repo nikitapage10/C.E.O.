@@ -20,12 +20,12 @@ function setup() {
     put: async (p: string, body: string) => void files.set(p, body),
   } as unknown as BlobBackend;
   const todos = new MemoryTodoStore();
-  let reads = 0, partReads = 0;
-  const run = (at: number, devices: DeviceReading[], parts: VacuumPart[] | null = null) =>
-    syncUpkeep(blob, at, { devices: async () => (reads++, devices), parts: async () => (partReads++, parts), todos });
+  let reads = 0, partReads = 0, asks = 0;
+  const run = (at: number, devices: DeviceReading[], parts: VacuumPart[] | null = null, began: number | null = null) =>
+    syncUpkeep(blob, at, { devices: async () => (reads++, devices), parts: async () => (partReads++, parts), began: async () => (asks++, began), todos });
   const open = async (at: number) => (await todos.load(at)).todos.filter((t) => !t.done).map((t) => t.text);
   const tick = (at: number) => todos.change(at, (s) => ({ state: { ...s, todos: s.todos.map((t) => ({ ...t, done: new Date(at).toISOString() })) }, out: null }));
-  return { files, todos, run, open, tick, reads: () => reads, partReads: () => partReads };
+  return { files, todos, run, open, tick, reads: () => reads, partReads: () => partReads, asks: () => asks };
 }
 
 describe("the machines' upkeep on Today", () => {
@@ -86,6 +86,45 @@ describe("the machines' upkeep on Today", () => {
 
   it("asks for nothing on an alert it has no job for", () => {
     expect(needsOf([reading("litter", ["bonnet off", "constructor"])], null).wanted.size).toBe(0);
+  });
+});
+
+describe("what no machine says itself", () => {
+  // Every day at 1 PM; NOW is noon.
+  const vac = (more: Partial<DeviceReading> = {}) => [reading("vacuum", [], { schedule: [{ time: "13:00", days: [], on: true }], ...more })];
+  const SLOT = NOW + HOUR, missed = "The vacuum missed its scheduled clean, send it out";
+
+  it("asks once when a scheduled clean never began, and ticks it off after the next clean", async () => {
+    const s = setup(), before = NOW - DAY + HOUR;
+    for (let h = 0; h <= 5; h++) await s.run(NOW + h * HOUR, vac(), null, before);
+    expect(await s.open(NOW)).toEqual([missed]);
+    await s.run(NOW + 6 * HOUR, vac(), null, NOW + 5.5 * HOUR);
+    expect(await s.open(NOW)).toEqual([]);
+  });
+
+  it("doesn't ask when it went out, and then stops asking the vacuum", async () => {
+    const s = setup();
+    for (let h = 0; h <= 7; h++) await s.run(NOW + h * HOUR, vac(), null, SLOT + 20_000);
+    expect([await s.open(NOW), s.asks()]).toEqual([[], 1]);
+  });
+
+  it("doesn't call a time missed that was set after it had gone by, or when the vacuum doesn't say", async () => {
+    const s = setup();
+    for (let h = 3; h <= 7; h++) await s.run(NOW + h * HOUR, vac(), null, NOW - 3 * DAY);
+    expect(await s.open(NOW)).toEqual([]);
+    const t = setup();
+    for (let h = 0; h <= 7; h++) await t.run(NOW + h * HOUR, vac(), null, null);
+    expect(await t.open(NOW)).toEqual([]);
+  });
+
+  it("asks to check a machine that has been offline for a day, and not after an hour", async () => {
+    const s = setup(), off = [reading("litter", [], { online: false })];
+    for (let h = 0; h <= 8; h++) await s.run(NOW + h * HOUR, off);
+    expect(await s.open(NOW)).toEqual([]);
+    await s.run(NOW + 21 * HOUR, off);
+    expect(await s.open(NOW)).toEqual(["Check the Litter-Robot, it has been offline for a day"]);
+    await s.run(NOW + 22 * HOUR, [reading("litter", [])]);
+    expect(await s.open(NOW)).toEqual([]);
   });
 });
 

@@ -16,7 +16,7 @@
   color: var(--ink);
   font: 400 16px/1.45 "IBM Plex Sans", system-ui, sans-serif;
 }
-.hl :is(p, h3, ol) {
+.hl :is(p, h3, h4, ol) {
   margin: 0;
 }
 .hl-stage {
@@ -224,6 +224,60 @@
   color: var(--soft);
   font-size: 15px;
   font-weight: 400;
+}
+/* Its week, a brass bar a day standing on one line. */
+.hl-week {
+  margin-top: 24px;
+}
+.hl-week h4 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.hl-week ol {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.hl-week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 108px;
+}
+.hl-week b {
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.hl-week li > i {
+  align-self: stretch;
+  margin-top: 3px;
+  border-bottom: 1px solid rgb(227 181 101 / 0.4);
+  background: linear-gradient(#f0cd8e, #b98544);
+  transform-origin: bottom;
+  animation: hl-rise 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.hl-week [data-short] > i {
+  background: repeating-linear-gradient(135deg, #d9a557 0 3px, #4a3820 3px 7px);
+}
+.hl-week small {
+  margin-top: 5px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.hl-week p {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 15px;
+}
+@keyframes hl-rise {
+  from {
+    transform: scaleY(0);
+  }
 }
 /* The life left in its brushes and filter. */
 .hl-parts {
@@ -472,5 +526,8 @@
   .hl-tag,
   .hl-tag > span {
     transition: none;
+  }
+  .hl-week li > i {
+    animation: none;
   }
 }

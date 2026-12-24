@@ -102,6 +102,22 @@ export function nextVacRun(list: VacSchedule[], now: number): { inDays: number; 
   return best;
 }
 
+/** The latest time a switched-on schedule should have sent it out, at or before `now`, in the past week; null for none. */
+export function lastVacSlot(list: readonly VacSchedule[], now: number): number | null {
+  const { minutes, weekday } = denverNow(now), start = now - (now % 60_000) - minutes * 60_000;
+  let best: number | null = null;
+  for (const s of list) {
+    if (!s.on) continue;
+    for (let d = 0; d < 7; d++) {
+      const at = start - d * 86_400_000 + minutesOf(s.time) * 60_000;
+      if (at > now || (s.once ? denverDay(now, -d) !== s.once : s.days.length > 0 && !s.days.includes((weekday + 7 - d) % 7))) continue;
+      if (best === null || at > best) best = at;
+      break;
+    }
+  }
+  return best;
+}
+
 /** "today", "tomorrow", "on Thursday", or "on December 15". */
 function whenWords(inDays: number, now: number, once?: string): string {
   if (inDays === 0) return "today";

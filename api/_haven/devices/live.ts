@@ -95,7 +95,7 @@ export async function runUpkeep(env: Env = process.env): Promise<string> {
   const home = homeFromEnv(env), blob = pickBlob(env), sealKey = homeKey(env.HOME_TOKEN_KEY, "seal");
   if (!home || !blob || !sealKey) return "idle";
   const vacuum = new RoborockClient({ fetch: (url, init) => fetch(url, init), vault: new HomeVault(blob, sealKey), idKey: homeKey(env.HOME_TOKEN_KEY, "id"), now: Date.now });
-  return syncUpkeep(blob, Date.now(), { devices: async () => (await home.status()).devices, parts: (id) => vacuum.parts(id) }).catch(() => "failed");
+  return syncUpkeep(blob, Date.now(), { devices: async () => (await home.status()).devices, parts: (id) => vacuum.parts(id), began: (id) => vacuum.lastBegan(id) }).catch(() => "failed");
 }
 
 /* ── The handlers Azure registers ── */

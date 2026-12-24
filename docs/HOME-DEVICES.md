@@ -953,7 +953,8 @@ close-up. The white Qrevo on its dock is drawn larger than life so it can be fou
 their floor and they are cleaned together. The vacuum's turret sweeps a line of light: `lidar.ts` works out how far it sees from
 the home's own walls (tested), so it goes out through doorways and stops at walls; brisk on a run, slow on the dock, dark while
 offline or with reduced motion. While it cleans, the robot stands where its own map puts it (about one reading behind) and leaves a
-shining lane. Docked, the panel says when it goes out next (the Roborock app's schedule), when it last cleaned and how worn its
+shining lane. Docked, the panel says when it goes out next (the Roborock app's schedule), when it last cleaned and which rooms
+(those its path covered a quarter of), its past week as a brass bar a day (`get_clean_record`, at most 14 read, kept nowhere) and how worn its
 parts are (`vacuumLog.ts`, tested), and its last route lies on the floor in fine gold; "Replay last clean" drives it once more in 22
 seconds. `floorPlace.ts` (pure, tested) finds the rooms and the dock's wall, `floorStage.ts` draws, `HallPage.tsx` has the
 controls. With no plan it is a plain floor that says why, and the rooms are chips in the panel.
@@ -964,7 +965,10 @@ controls. With no plan it is a plain floor that says why, and the rooms are chip
 parts once a day. A need that is still there on the next read (drawer full, food, litter or water low, a filter or a wash due, the
 dock's tanks, a worn brush) becomes one to-do on Today, due then, so it pings once. When the machine says it's done, the to-do ticks
 itself off. Ticked off by hand, it stays quiet for a while, because the fountain's countdowns only restart from the Petlibro app. A
-machine that is offline changes nothing. The note it keeps (`haven/upkeep.json`) holds job names and times only.
+machine that is offline changes none of its needs, but offline for 20 hours it becomes a to-do itself, because nothing else would say so.
+The vacuum's schedule is watched too: when a scheduled clean hasn't begun 90 minutes after its time (a clean up to three hours earlier counts), one
+to-do says so and ticks off with the next clean. A time from before the schedule was last changed never counts. The note it keeps
+(`haven/upkeep.json`) holds job names, times and the schedule's own times only.
 
 The same hourly read learns what is usual for Myshka (`api/_haven/devices/habits.ts`, two weeks of the fountain's count by the hour in
 `haven/habits.json`). After five days it can say whether he has drunk his usual by now, and the open fountain shows his week as seven glasses. Two things

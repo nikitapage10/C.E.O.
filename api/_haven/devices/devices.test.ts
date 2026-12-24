@@ -280,7 +280,7 @@ describe("Roborock's client, end to end over a fake broker", () => {
     });
     const id = deviceId(ID_KEY, "roborock", "TESTDUID000000000001");
     // This broker sends no map, so there is none; the rest still comes.
-    expect(await client.lastRun(id)).toEqual({ log: { last: { at: 1_766_400_000_000, minutes: 43, m2: 58.3, whole: true }, totals: { count: 21, hours: 10, m2: 320 }, parts: [{ id: "filter", left: 50, hours: 75 }] } });
+    expect(await client.lastRun(id)).toEqual({ log: { last: { at: 1_766_400_000_000, minutes: 43, m2: 58.3, whole: true }, week: [{ at: 1_766_400_000_000, minutes: 43, m2: 58.3, whole: true }], totals: { count: 21, hours: 10, m2: 320 }, parts: [{ id: "filter", left: 50, hours: 75 }] } });
     const sent = broker.all.flatMap((b) => b.sent);
     expect(sent.find((m) => m.method === "get_clean_record")!.params).toEqual([1_766_400_000]);
     expect(sent.every((m) => m.method.startsWith("get_"))).toBe(true);

@@ -16,8 +16,16 @@ export interface VacuumPart {
   left: number;
   hours: number;
 }
+export interface Clean {
+  at: number;
+  minutes: number;
+  m2: number;
+  whole: boolean;
+}
 export interface VacuumLog {
-  last?: { at: number; minutes: number; m2: number; whole: boolean };
+  last?: Clean;
+  /** The past week's, newest first. */
+  week?: Clean[];
   totals?: { count: number; hours: number; m2: number };
   parts: VacuumPart[];
   map: LiveMap | null;
@@ -25,15 +33,25 @@ export interface VacuumLog {
 
 export const PART_NAME: Record<VacuumPart["id"], string> = { "main-brush": "Main brush", "side-brush": "Side brush", filter: "Filter", sensors: "Sensors" };
 
+/** The most cleans the server reads for the week: with that many, the days before the oldest aren't known. */
+const WEEK_MOST = 14;
+
 const o = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const fin = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
+const cleanOf = (v: unknown): Clean | null => {
+  const l = o(v);
+  return fin(l.at, 1e12, 1e13) && fin(l.minutes, 0, 6000) && fin(l.m2, 0, 5000) ? { at: l.at, minutes: l.minutes, m2: l.m2, whole: l.whole === true } : null;
+};
+
 /** The answer, checked; null when it says nothing at all. */
 export function readLog(v: unknown): VacuumLog | null {
-  const b = o(v), g = o(b.log), l = o(g.last), t = o(g.totals), live = readLive(b);
+  const b = o(v), g = o(b.log), last = cleanOf(g.last), t = o(g.totals), live = readLive(b);
   const parts = (Array.isArray(g.parts) ? g.parts : []).map(o).filter((p) => Object.hasOwn(PART_NAME, String(p.id)) && fin(p.left, 0, 100) && fin(p.hours, -1e5, 1e5)) as unknown as VacuumPart[];
+  const week = (Array.isArray(g.week) ? g.week : []).slice(0, WEEK_MOST).map(cleanOf).filter((c) => c !== null);
   const out: VacuumLog = {
-    ...(fin(l.at, 1e12, 1e13) && fin(l.minutes, 0, 6000) && fin(l.m2, 0, 5000) && { last: { at: l.at, minutes: l.minutes, m2: l.m2, whole: l.whole === true } }),
+    ...(last && { last }),
+    ...(week.length > 0 && { week }),
     ...(fin(t.count, 1, 1e6) && fin(t.hours, 0, 1e6) && fin(t.m2, 0, 1e8) && { totals: { count: t.count, hours: t.hours, m2: t.m2 } }),
     parts: parts.slice(0, 4),
     map: live.kind === "map" ? live.map : null,
@@ -78,6 +96,36 @@ export function cleanedAt(at: number, now: number): string {
   const ago = [0, 1, 2, 3, 4, 5, 6].find((d) => dayKey(noon(now, -d)) === dayKey(at));
   const day = ago === 0 ? "Today" : ago === 1 ? "Yesterday" : ago !== undefined ? fmt(at, { weekday: "long" }) : fmt(at, { month: "short", day: "numeric" });
   return `${day} at ${clock(Number(fmt(at, { hour: "2-digit", hourCycle: "h23" })), Number(fmt(at, { minute: "2-digit" })))}`;
+}
+
+export interface CleanDay {
+  /** "Thu", or "Today". */
+  name: string;
+  /** Cleaned that day, in square meters; null when it isn't known. */
+  m2: number | null;
+  minutes: number;
+  /** One of that day's cleans didn't finish. */
+  short: boolean;
+}
+/** Its past seven days on Denver's clock, oldest first; null when it cleaned on none of them. */
+export function cleanWeek(week: readonly Clean[], now: number): CleanDay[] | null {
+  const oldest = week.length >= WEEK_MOST ? Math.min(...week.map((c) => c.at)) : 0;
+  const days = [6, 5, 4, 3, 2, 1, 0].map((d): CleanDay => {
+    const at = noon(now, -d), of = week.filter((c) => dayKey(c.at) === dayKey(at)), name = d ? fmt(at, { weekday: "short" }) : "Today";
+    if (!of.length && at < oldest) return { name, m2: null, minutes: 0, short: false };
+    return { name, m2: of.reduce((a, c) => a + c.m2, 0), minutes: of.reduce((a, c) => a + c.minutes, 0), short: of.some((c) => !c.whole) };
+  });
+  return days.some((d) => d.m2) ? days : null;
+}
+
+/** A room counts as cleaned once its last way covered this much of it: less is only driving through. */
+const CLEANED = 25;
+/** Which rooms its last clean did, in words: "Every room", "Kitchen and Hall"; null when its map doesn't say. */
+export function roomsDone(map: LiveMap): string | null {
+  const names = map.rooms.filter((r) => r.pct !== null && r.pct >= CLEANED).map((r) => r.name);
+  if (!names.length) return null;
+  if (names.length === map.rooms.length && names.length > 1) return "Every room";
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
 }
 
 /** Square meters in feet, to the nearest five. */

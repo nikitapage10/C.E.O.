@@ -60,6 +60,11 @@ describe("something his calendar moved", () => {
     expect(movedOf(moved, questsOf({ zone, places: moved, events, todos: [], ...ask }), now, zone)).toEqual([]);
     expect(questsOf({ zone, places: moved, events, todos: [], ...ask })).toHaveLength(1);
   });
+  it("is not asked about again once the place is his", () => {
+    const [p] = place("2026-12-23"), { from: _f, ...kept } = p!;
+    expect(questsOf({ places: [kept], events, todos: [], ...ask })[0]!.guess?.sure).toBe(true);
+    expect(questsOf({ places: [p!], events, todos: [], ...ask })[0]!.guess?.sure).toBe(false);
+  });
   it("leaves alone what is over, and what is weeks away", () => {
     for (const d of ["2026-12-22", "2027-01-10"]) expect(movedOf(place(d), questsOf({ zone, places: place(d), events, todos: [], ...ask }), now, zone)).toEqual([]);
   });

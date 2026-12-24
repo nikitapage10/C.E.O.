@@ -242,6 +242,8 @@ export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; e
     // An email said exactly where, and the hour on the clocks there.
     const told = x.places.find((p) => p.when?.d === e.d && !x.no.has(`${key}|${p.id}`) && alike(p.when.n, title));
     const guess = guessPlace(told ? [told, ...x.places.filter((p) => p.q.includes(key))] : x.places, { key, title, ...(e.where && { where: e.where }), no: x.no }) ?? (told ? { place: told, sure: !told.from } : null);
+    // He kept the place for this very day: he isn't asked again.
+    if (guess && !guess.place.from && guess.place.when?.d === e.d) guess.sure = true;
     if (!guess && !e.where) continue;
     seen.add(key);
     start.set(key, dayNo(e.d) * 24 + e.a);

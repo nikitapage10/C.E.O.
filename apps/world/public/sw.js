@@ -13,6 +13,9 @@
 /** The Desk's tabs: the only places a ping may open. Anything else opens the Desk's front page. */
 const PACKAGES = "/haven/packages";
 const TABS = ["/", "/relay", "/foundry", "/systems", "/chronicle", "/workshop", "/boiler/compliance", "/boiler/governance", "/boiler/security", PACKAGES];
+/** A place on Frontier he sent to this phone (api/_frontier/phone.ts), by its own opaque id. */
+const ROUTE = /^\/frontier\?go=(?:place|memory)\.[A-Za-z0-9_-]{1,48}$/;
+const openable = (url) => TABS.includes(url) || (typeof url === "string" && ROUTE.test(url));
 
 const OFFLINE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,7 +57,7 @@ function readPing(data) {
   return {
     title: line(got.title, 60, "C.E.O. Desk"),
     body: line(got.body, 160, "Something needs your call."),
-    url: TABS.includes(got.url) ? got.url : "/",
+    url: openable(got.url) ? got.url : "/",
     ask: Array.isArray(got.ask) ? got.ask.filter((id) => typeof id === "string" && /^[0-9a-f]{12}$/.test(id)).slice(0, 60) : [],
   };
 }
@@ -64,8 +67,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(ping.title, {
       body: ping.body,
-      // One ping on the screen at a time: a new one replaces the last instead of stacking up. Packages keep their own.
-      tag: ping.url === PACKAGES ? "ceo-packages" : "ceo-desk",
+      // One ping on the screen at a time: a new one replaces the last instead of stacking up. Packages and a route keep their own.
+      tag: ping.url === PACKAGES ? "ceo-packages" : ROUTE.test(ping.url) ? "ceo-route" : "ceo-desk",
       renotify: true,
       icon: "/desk/icon-192.png?v=648",
       badge: "/desk/badge-96.png?v=648",
@@ -77,7 +80,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = TABS.includes(event.notification.data && event.notification.data.url) ? event.notification.data.url : "/";
+  const url = openable(event.notification.data && event.notification.data.url) ? event.notification.data.url : "/";
   const ask = event.notification.data && event.notification.data.ask;
   if (event.action === "later") return;
   event.waitUntil(

@@ -1,3 +1,4 @@
+import { GARAGE } from "@ceo/engine/web/home/office.ts";
 import * as THREE from "three";
 import { CLEAR, type SkyLook } from "./skyNow.ts";
 
@@ -35,7 +36,7 @@ export function weatherOn(sky: THREE.MeshBasicMaterial, day: number): PlantSky {
         void main() {`)
       .replace("#include <map_fragment>", `
         vec3 w = texture2D(map, vMapUv).rgb; vec2 q = vMapUv * vec2(2.44, 1.);
-        float cloud = uW.x, rain = uW.y, snow = uW.z, fog = uW.w, day = uL.y, up = smoothstep(.3, .37, vMapUv.y);
+        float cloud = uW.x, rain = uW.y, snow = uW.z, fog = uW.w, day = uL.y, up = smoothstep(.3, .37, vMapUv.y) * (1. - step(${GARAGE.left - 0.003}, vMapUv.x) * step(vMapUv.x, ${GARAGE.right + 0.003}) * step(vMapUv.y, ${GARAGE.top}));
         vec3 grey = mix(vec3(.035, .038, .055), vec3(.5, .54, .6), day);
         float puff = wf(vec2(q.x * 5. + uL.z * .02 + uT * .006, q.y * 11.)), edge = mix(.7, .02, cloud), cover = smoothstep(edge, edge + .2, puff);
         // Broken cloud is white with a grey belly; a full cover is grey right across.

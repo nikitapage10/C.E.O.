@@ -6,8 +6,8 @@ import { startHome, useHome, type Vendor, type VendorState } from "@ceo/desk/hom
 import { loadCounts, loadKitchen, tickItem, type KitchenItem } from "@ceo/desk/haven.ts";
 import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import { climateOf, litRooms, loadPlan, PLAN_NOTE, savePlan, summaryOf, tabOf, type PlanLoad, type SheetTab, type Spot } from "./data.ts";
-import { DoorDashTab, KitchenTab, PageWait, RoomTab, TAB_NAME } from "./panels.tsx";
-import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
+import { KitchenTab, PageWait, RoomTab, TAB_NAME } from "./panels.tsx";
+import { doordashMoved } from "./orderIn.ts";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, LightsWaiting, rememberCount, type Look } from "./LightsPanel.tsx";
 import { BACK_MS, putBack, afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type Light, type LightsLoad } from "./lights.ts";
@@ -56,6 +56,8 @@ import "./sheetdeck.css";
 
 /** The closet (#1348) loads only when opened, so the house keeps its first-load size. */
 const ClosetTab = lazy(() => import("./ClosetTab.tsx").then((m) => ({ default: m.ClosetTab })));
+/** The Gym (#1379), the same. */
+const GymTab = lazy(() => import("./GymTab.tsx").then((m) => ({ default: m.GymTab })));
 /** The plants (#1352), the same. */
 const PlantsTab = lazy(() => import("./PlantsTab.tsx").then((m) => ({ default: m.PlantsTab })));
 /** The cat's machines and the vacuum's floor (#1369), the same. */
@@ -146,15 +148,8 @@ export function Haven() {
     if (routeOf(window.location.pathname) !== "haven") return;
     // DoorDash's own parameters (a store, a meal-plan slot) stay with it, not with the other tabs or meal prep.
     const q = new URLSearchParams(window.location.search);
-    for (const k of ["store", "slot", "week"]) q.delete(k);
+    for (const k of ["store", "shop", "slot", "week"]) q.delete(k);
     navigateTo((o && "tab" in o ? `/haven/${o.tab}` : "/haven") + (q.size ? `?${q}` : ""));
-  }, []);
-  // The Kitchen's side (#1206): DoorDash at /haven/kitchen/doordash, meal prep at /haven/kitchen.
-  const kitchenMode = kitchenModeOf(pathname);
-  const backToKitchen = useCallback(() => {
-    const q = new URLSearchParams(window.location.search);
-    for (const k of ["store", "slot", "week"]) q.delete(k);
-    navigateTo(`/haven/kitchen${q.size ? `?${q}` : ""}`);
   }, []);
   // The old DoorDash tab's address (#1195) lands on the Kitchen's DoorDash side, its store, slot and week kept.
   useEffect(() => {
@@ -658,7 +653,7 @@ export function Haven() {
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
   sheetOpen.current = Boolean(open && signedIn);
   // These draw their own full scene, over the whole of the house.
-  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "pets" || openTab === "hall" || openTab === "island" || (openTab === "kitchen" && kitchenMode === "prep");
+  const covers = openTab === "gym" || openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "pets" || openTab === "hall" || openTab === "island" || openTab === "kitchen";
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
@@ -751,18 +746,10 @@ export function Haven() {
           <SheetSigils />
           <div className="hv-sheetIn">
             <p className="hv-eyb">Haven · {sheetTitle}</p>
-            {/* On a phone (#1210) the title and DoorDash's way back share one slim line; the room bar picks the tab. */}
-            <div className={`hv-sheetHead${openTab === "kitchen" ? " is-kitchen" : ""}`}>
+            <div className="hv-sheetHead">
               <h2 className="hv-h2">{sheetTitle}</h2>
-              {openTab === "kitchen" ? (
-                <button type="button" className="hv-back" onClick={backToKitchen}>
-                  Back to the week
-                </button>
-              ) : null}
             </div>
-            {openTab === "kitchen" && kitchenMode === "doordash" ? (
-              <DoorDashTab />
-            ) : openTab === "kitchen" ? (
+            {openTab === "kitchen" ? (
               <KitchenTab items={items} onTick={tick} onDrop={drop} onReread={reread} />
             ) : openTab === "hall" ? (
               <Suspense fallback={<PageWait>Opening the hall…</PageWait>}>
@@ -771,6 +758,10 @@ export function Haven() {
             ) : openTab === "pets" ? (
               <Suspense fallback={<PageWait>Calling the cat…</PageWait>}>
                 <PetsPage devices={devices} asking={asking} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
+              </Suspense>
+            ) : openTab === "gym" ? (
+              <Suspense fallback={<PageWait>Waking the monkey…</PageWait>}>
+                <GymTab />
               </Suspense>
             ) : openTab === "closet" ? (
               <Suspense fallback={<PageWait>Opening the closet…</PageWait>}>

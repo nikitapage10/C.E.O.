@@ -223,7 +223,10 @@ square from our server, the key never leaves it, nothing is kept, and a counter 
 squares a month, well under their free 200,000. Drives are worked out on the device. All four answers are untrusted: read into closed shapes, drawn as text or
 geometry, never as markup. His position is asked for only while he turns "Where am I" on, stays in the page, and is
 never sent or kept. With Hide on, none of his places are drawn. Skippy's `frontier_add` looks a place up from the server
-with the words he said alone.
+with the words he said alone. Photos he adds are shrunk in the browser, which drops their location data, and kept in the
+private container behind `/api/frontier-photos` (passkey session only, names are random). A photo's own place and date are read
+on the device to suggest where it goes. "Send to my phone" (`/api/frontier-phone`, passkey session only) takes the id and name of
+a place or moment and pings his own phones (encrypted to them); it opens the Desk at that id, and the address is never in it.
 
 The plants' water routine (#1352: fill dates, the days between, when each was potted, and the stories of the plants, here or gone, which can name people) is one JSON file in the private store
 (`haven/plants.json`), read and changed only through `/api/haven` in a passkey session (TB1) or by Skippy's own tools; the

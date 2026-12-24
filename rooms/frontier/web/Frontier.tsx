@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dayKey, finishTodo, itemNow, navigateTo, newId, put, shortDate, undoTodo, useFrontierFeed } from "@ceo/desk/frontier/feed.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { sunAt } from "@ceo/engine/web/home/daylight.ts";
-import { useLite } from "@ceo/engine/web/lite.ts";
+import { useLite, asksStill } from "@ceo/engine/web/lite.ts";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
@@ -10,8 +10,14 @@ import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
 import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
 import { drive, endDrives, joined, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
-import { MemoriesPanel, MemoryCard, NextUp, PlaceCard, PlacesPanel, QuestsPanel, Results, SkyChip, SpotCard, TripCard, TripsPanel, type Picked } from "./panels.tsx";
-import { awayAt, colorOf, facing, HOME_COLOR, HOME_ID, keptOf, kmBetween, memoriesOf, memoryValue, movedOf, placesOf, placeValue, questsOf, roundOf, type Stop, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
+import { askedOf, ROLE_IDS, ROLES, type Role } from "./intake.ts";
+import { JournalPanel, MemoryCard, TripCard, type Told } from "./journal.tsx";
+import { markOf } from "./marks.tsx";
+import { GoThere, KeyPanel, LENSES, NextUp, PlaceCard, PlacesPanel, QuestCard, QuestsPanel, Results, SkyChip, SpotCard, type Picked } from "./panels.tsx";
+import { dropPhoto, pilesOf, readTaken, sendPhoto } from "./photos.ts";
+import { STARS, starsAt } from "./stars.ts";
+import { Survey, type Near } from "./survey.tsx";
+import { aheadOf, awayAt, CATS, colorOf, facing, HOME_COLOR, HOME_ID, isAhead, kmBetween, MEMORY_COLOR, memoriesOf, memoryValue, momentIn, movedOf, pinOf, placesOf, placeValue, questsOf, roundOf, settleOf, storyOf, type Stop, TRIP_COLOR, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
 
@@ -25,8 +31,7 @@ const VIEWS = [
   { id: "map", label: "Map" },
   { id: "places", label: "Places" },
   { id: "quests", label: "Quests" },
-  { id: "trips", label: "Trips" },
-  { id: "memories", label: "Memories" },
+  { id: "journal", label: "Journal" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
 interface Searched {
@@ -50,7 +55,8 @@ const ME_KEY = "frontier:me";
 /** Close enough to a place to offer a check-in, in kilometres. */
 const HERE_KM = 0.12;
 const TRIP_LIGHT = { Booked: 1, Past: 0.55, Idea: 0.35 } as const;
-const calmNow = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+/** Still only for someone who asked their computer for less motion. The light version draws less, but its lights keep moving (Nikita, 2026-12-24). */
+const calmNow = asksStill;
 const point = (p: { lat: number; lng: number }): Point => [p.lng, p.lat];
 
 export function Frontier() {
@@ -88,14 +94,17 @@ export function Frontier() {
   const [traffic, setTraffic] = useState(false);
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [step, setStep] = useState<Role | "start" | "end" | null>(null);
+  const [busy, setBusy] = useState(false);
   useSceneReady(gl !== "wait");
 
   /* ── what he has ── */
   const { items, trips } = feed;
-  const places = useMemo(() => placesOf(items), [items]);
+  const all = useMemo(() => placesOf(items), [items]), places = useMemo(() => all.filter((p) => !p.from), [all]);
   const memories = useMemo(() => memoriesOf(items), [items]);
   const ui = items[UI]?.v;
   const fog = ui?.fog !== 0;
+  const passed: readonly unknown[] = useMemo(() => (Array.isArray(ui?.passed) ? ui.passed : []), [ui]);
   const no = useMemo(() => new Set(Array.isArray(ui?.no) ? ui.no.filter((x): x is string => typeof x === "string") : []), [ui]);
   const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60;
   const [zone, setZone] = useState<((lat: number, lng: number) => string) | null | undefined>(undefined);
@@ -103,15 +112,23 @@ export function Frontier() {
     // Which clocks a place goes by, worked out here: his places are not sent anywhere for it.
     void import("@photostructure/tz-lookup").then((m) => setZone(() => m.default)).catch(() => setZone(null));
   }, []);
-  const quests = useMemo(() => questsOf({ zone: zone ?? null, places, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [zone, places, feed.events, feed.todos, today, hourNow, no]);
+  useEffect(() => {
+    for (const [k, v] of settleOf(all, today)) put(k, v);
+  }, [all, today]);
+  /** Where his days can send him: his places, and what is coming up at a point of its own. */
+  const spotsAhead = useMemo(() => [...places, ...aheadOf(memories, today)], [places, memories, today]);
+  const quests = useMemo(() => questsOf({ zone: zone ?? null, places: spotsAhead, rules: (ui?.rules ?? {}) as Record<string, unknown>, events: feed.events, todos: feed.todos, today, hour: hourNow, no }), [zone, spotsAhead, ui, feed.events, feed.todos, today, hourNow, no]);
   // His calendar moved something a place was kept for: the place follows it.
   useEffect(() => {
     if (!zone) return;
-    for (const p of movedOf(places, quests, { d: today, h: hourNow }, zone)) put(`place:${p.id}`, placeValue(p));
-  }, [zone, places, quests, today, hourNow]);
+    for (const p of movedOf(spotsAhead, quests, { d: today, h: hourNow }, zone)) {
+      const m = memories.find((x) => x.id === momentIn(p.id));
+      if (m) put(`memory:${m.id}`, memoryValue({ ...m, d: p.when!.d, ...(p.when!.a !== undefined && { a: p.when!.a }) }));
+      else put(`place:${p.id}`, placeValue(p));
+    }
+  }, [zone, spotsAhead, memories, quests, today, hourNow]);
   const pins = useMemo(() => tripPins(trips, places), [trips, places]);
   const away = useMemo(() => (zone ? awayAt(places, pins, quests, today, zone) : null), [zone, places, pins, quests, today]);
-  const offers = useMemo(() => places.filter((p) => p.offer), [places]);
   const home = places.find((p) => p.id === HOME_ID) ?? null;
   const round = useMemo(() => {
     const a = me ?? home;
@@ -124,30 +141,39 @@ export function Frontier() {
       const q = quests.find((x) => x.kind !== "rumour" && x.guess?.sure && x.guess.place.id === p.id);
       const stop = (stops?.findIndex((x) => x.place.id === p.id) ?? -1) + 1;
       return {
-        id: p.id, name: p.n, lng: p.lng, lat: p.lat, up: p.own?.h ?? (p.trip ? 0 : 26), color: colorOf(p), on: p.id === HOME_ID || p.been.length > 0, n: Math.max(p.id === HOME_ID ? 6 : 0, p.been.length),
-        ...((p.trip || p.offer) && { flat: true }), ...(q && p.id !== HOME_ID && { tag: (stop ? `${stop}. ` : "") + (q.n.length > 34 ? `${q.n.slice(0, 32).trimEnd()}…` : q.n) }), ...(p.from && { maybe: true }), ...(p.own && { own: p.own }),
+        id: p.id, name: p.n, lng: p.lng, lat: p.lat, up: p.own?.h ?? (p.trip ? 0 : 26), color: p.trip ? TRIP_COLOR : colorOf(p), kind: p.id === HOME_ID ? "home" : p.trip ? "trip" : "place", mark: markOf(p.id === HOME_ID ? "home" : p.trip ? "trip" : p.c), on: p.id === HOME_ID || p.been.length > 0, n: Math.max(p.id === HOME_ID ? 6 : 0, p.been.length),
+        ...(p.trip && { flat: true }), ...(q && p.id !== HOME_ID && { tag: (stop ? `${stop}. ` : "") + (q.n.length > 34 ? `${q.n.slice(0, 32).trimEnd()}…` : q.n) }), ...(p.own && { own: p.own }),
       };
     };
     // Hide means someone else is looking: none of his places are drawn.
     if (hide) return { home: null, list: [] };
     const list = places.filter((p) => p.id !== HOME_ID).map(spot);
-    if (view === "memories" || open?.type === "memory") for (const m of memories) list.push({ id: `m:${m.id}`, name: m.n, lng: m.lng, lat: m.lat, up: 0, color: "#e9d3f4", on: true, n: 1, flat: true });
+    // Every moment stands where it happened, so he comes across them as he looks around.
+    for (const m of memories) {
+      if (step || (m.p && open?.type !== "memory")) continue;
+      const coming = isAhead(m, today);
+      list.push({ id: pinOf(m), name: m.n, lng: m.lng, lat: m.lat, up: 22, color: coming && m.c ? CATS[m.c].c : MEMORY_COLOR, on: !coming, n: 1, kind: coming ? "coming" : "moment", mark: markOf(m.c ?? "moment"), ...(!m.at && { flat: true }) });
+    }
     if (open?.type === "spot") list.push({ id: "tap", name: open.name, lng: open.lng, lat: open.lat, up: 20, color: "#ffffff", on: false, n: 0, flat: true, maybe: true });
     return { home: home ? spot(home) : null, list };
-  }, [places, quests, memories, home, hide, view, open, stops]);
+  }, [places, quests, memories, home, hide, open, stops, step, today]);
 
   /* ── the map ── */
   const hall = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null), top = useRef<HTMLDivElement>(null), tools = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
   const tapped = useRef<(p: { lat: number; lng: number; name?: string; kind?: string }) => void>(() => {});
   const picked = useRef<(id: string) => void>(() => {});
-  const moment = useRef<Date | null>(null);
+  const moment = useRef<Date | null>(null), sky = useRef<HTMLDivElement>(null);
+  const [lit, setLit] = useState({ day: 0, dusk: 0 }), [lens, setLens] = useState<string | null>(null), [keyOpen, setKeyOpen] = useState(false);
   const begin = useRef<{ lng: number; lat: number; zoom: number; bearing?: number } | null>(null);
   // The store answers within a moment of the page: the map waits for it, so it opens on his own street, or where he is headed when he's away.
   const settled = feed.ready && zone !== undefined;
   if (settled && !begin.current) begin.current = away && !hide ? { lng: away.place.lng, lat: away.place.lat, zoom: away.city ? 11.5 : 13.5 } : home && !hide ? { lng: home.lng, lat: home.lat, zoom: 14.9, ...(home.own && { bearing: facing(home.own) }) } : { lng: -98, lat: 36, zoom: 2.2 };
+  const stepNow = useRef(step);
+  stepNow.current = step;
   const pad = useCallback(() => {
     const none = { left: 0, right: 0, top: 0, bottom: 0 }, h = hall.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect();
+    if (h && stepNow.current) return h.width > 760 ? { ...none, left: Math.min(560, h.width * 0.42) } : { ...none, bottom: h.height * 0.5 };
     if (!h || !p || !p.height) return none;
     return p.width > h.width * 0.7 ? { ...none, bottom: Math.max(0, h.bottom - p.top) } : { ...none, left: p.right - h.left };
   }, []);
@@ -169,6 +195,8 @@ export function Frontier() {
             });
           },
           onPick: (id) => picked.current(id), onTap: (p) => tapped.current(p), onRide: setRide, onTraffic: setTraffic, onLost: () => setGl("none"), gone: () => gone,
+          onDay: (d, dusk) => setLit((was) => (Math.abs(was.day - d) < 0.02 && Math.abs(was.dusk - dusk) < 0.05 ? was : { day: d, dusk })),
+          onTurn: (lng, lat, zoom) => zoom < 9 && sky.current && (sky.current.style.backgroundPosition = starsAt(lng, lat)),
         }),
       )
       .then((w) => {
@@ -194,12 +222,58 @@ export function Frontier() {
   useEffect(() => w?.pause(!shown), [w, shown]);
   useEffect(() => w?.setTraffic(!feed.signedOut), [w, feed.signedOut]);
   useEffect(() => w?.setPlaces({ home: spots.home, spots: spots.list }), [w, spots]);
-  const openId = open?.type === "place" ? open.id : open?.type === "memory" ? `m:${open.id}` : open?.type === "spot" ? "tap" : open?.type === "trip" ? (pins.find((p) => p.trip.id === open.id)?.place?.id ?? null) : null;
+  const openId = open?.type === "place" ? open.id : open?.type === "memory" ? `m:${open.id}` : open?.type === "quest" ? (quests.find((q) => q.key === open.id)?.guess?.place.id ?? null) : open?.type === "spot" ? "tap" : open?.type === "trip" ? (pins.find((p) => p.trip.id === open.id)?.place?.id ?? null) : null;
   useEffect(() => w?.setOpen(openId), [w, openId, spots]);
   useEffect(() => w?.setFog(fog), [w, fog]);
   useEffect(() => {
-    if (w) w.setArcs(home && !hide ? [...pins.flatMap((p) => (p.place ? [{ a: point(home), b: point(p.place), color: p.trip.st === "Idea" ? "#9fb4e8" : HOME_COLOR, w: TRIP_LIGHT[p.trip.st] }] : [])), ...offers.map((p) => ({ a: point(home), b: point(p), color: "#9fb4e8", w: 0.3 }))] : []);
-  }, [w, pins, offers, home, hide]);
+    if (w) w.setArcs(home && !hide ? [...pins.flatMap((p) => (p.place ? [{ a: point(home), b: point(p.place), color: p.trip.st === "Idea" ? TRIP_COLOR : HOME_COLOR, w: TRIP_LIGHT[p.trip.st] }] : [])), ...(step ? places.filter((p) => p.k).map((p) => ({ a: point(home), b: point(p), color: colorOf(p), w: 0.8 })) : [])] : []);
+  }, [w, pins, places, step, home, hide]);
+
+  /* ── the survey: he is asked where he goes, once, on the map itself ── */
+  const left = useMemo(() => askedOf(new Set(places.flatMap((p) => (p.k ? [p.k] : []))), passed), [places, passed]);
+  const [lamps, setLamps] = useState<{ role: Role; list: Near[]; done: boolean } | null>(null);
+  const greeted = useRef(false);
+  useEffect(() => {
+    if (greeted.current || gl === "wait" || !feed.ready || !home || hide || !shown || feed.signedOut || ui?.surveyed || window.location.search) return;
+    greeted.current = true;
+    setStep("start");
+  }, [gl, home, hide, shown, feed.ready, feed.signedOut, ui]);
+  const role = step && step !== "start" && step !== "end" ? step : null;
+  const glow = role ?? lens, glowColor = role ? CATS[ROLES[role].c].c : (LENSES.find((l) => l.id === lens)?.c ?? HOME_COLOR);
+  useEffect(() => w?.setLens(glow, glowColor), [w, glow, glowColor]);
+  const homeAt = home ? `${home.lng},${home.lat}` : "";
+  useEffect(() => {
+    if (!w || !role || !homeAt) return;
+    const [lng, lat] = homeAt.split(",").map(Number) as [number, number];
+    setLamps({ role, list: [], done: false });
+    const from = w.view();
+    if (from.zoom < 13.4 || from.zoom > 15 || kmBetween(from, { lat, lng }) > 1.5) void w.goTo({ lat, lng, zoom: 14.1, pitch: 40 });
+    // The squares round his home arrive one by one.
+    const ts = [250, 1200, 2600, 5000].map((ms, i) => window.setTimeout(() => setLamps({ role, list: w.near(role, { lat, lng }, 14), done: i === 3 }), ms));
+    return () => ts.forEach((t) => window.clearTimeout(t));
+  }, [w, role, homeAt]);
+  const stepTo = (next: Role | "start" | "end" | null) => {
+    if (step === null) show(null, false);
+    setKeyOpen(false);
+    setLens(null);
+    if (next === null || next === "end") setting("surveyed", Date.now());
+    setStep(next);
+    stepNow.current = next;
+    if (next === "end" && home) void world.current?.goTo({ lat: home.lat, lng: home.lng, zoom: 11.4, pitch: 48 });
+  };
+  /** The next question he hasn't answered, after this one in the row of lights and round again. */
+  const onward = (skip?: Role) => {
+    const open = left.filter((r) => r !== role && r !== skip), after = role ? open.find((r) => ROLE_IDS.indexOf(r) > ROLE_IDS.indexOf(role)) : open[0];
+    stepTo(after ?? "end");
+  };
+  const chart = (x: Near) => {
+    if (!role) return;
+    const same = places.find((p) => !p.trip && p.id !== HOME_ID && kmBetween(p, x) < 0.08 && p.n.toLowerCase() === x.name.toLowerCase());
+    const p: Place = same ? { ...same, k: role } : { id: newId(), n: x.name.slice(0, 80), lat: x.lat, lng: x.lng, c: ROLES[role].c, k: role, t: "", been: [], a: [], q: [] };
+    put(`place:${p.id}`, placeValue(p));
+    world.current?.built(p);
+  };
+  const unchart = (p: Place) => put(`place:${p.id}`, p.been.length || p.t ? placeValue((({ k: _k, ...own }) => own)(p)) : null);
 
   /* ── the hour and the weather there ── */
   const asked = useRef<{ lat: number; lng: number } | null>(null);
@@ -306,6 +380,8 @@ export function Frontier() {
     world.current?.stop();
     world.current?.route(null);
   }, []);
+  const questAt = useRef<(key: string) => { lat: number; lng: number } | undefined>(() => undefined);
+  questAt.current = (key) => quests.find((q) => q.key === key)?.guess?.place;
   const show = useCallback(
     (x: Picked | null, fly = true) => {
       setOpen(x);
@@ -314,18 +390,20 @@ export function Frontier() {
       clearWay();
       if (panel.current) panel.current.scrollTop = 0;
       if (!x || !fly) return;
-      const at = x.type === "spot" ? x : x.type === "place" ? places.find((p) => p.id === x.id) : x.type === "memory" ? memories.find((m) => m.id === x.id) : pins.find((p) => p.trip.id === x.id)?.place;
-      if (at) window.setTimeout(() => (x.type === "trip" || (x.type === "place" && at && "offer" in at && at.offer) ? void world.current?.goTo({ lat: at.lat, lng: at.lng, zoom: 11.5 }) : goTo(at, x.type === "place" && x.id === HOME_ID)), 60);
+      const at = x.type === "spot" ? x : x.type === "quest" ? questAt.current(x.id) : x.type === "place" ? places.find((p) => p.id === x.id) : x.type === "memory" ? memories.find((m) => m.id === x.id) : pins.find((p) => p.trip.id === x.id)?.place;
+      if (at) window.setTimeout(() => (x.type === "trip" ? void world.current?.goTo({ lat: at.lat, lng: at.lng, zoom: 11.5 }) : goTo(at, x.type === "place" && x.id === HOME_ID)), 60);
     },
     [places, memories, pins, clearWay, goTo],
   );
   picked.current = (id) => {
-    if (id === "tap") return;
+    if (id === "tap" || step) return;
     if (id.startsWith("m:")) return show({ type: "memory", id: id.slice(2) });
     const p = places.find((x) => x.id === id);
     show(p?.trip ? { type: "trip", id: p.trip } : { type: "place", id });
   };
   tapped.current = (p) => {
+    // While he is being asked, a tap on a lit place is his answer.
+    if (step) return void (p.name && role && chart({ name: p.name, lat: p.lat, lng: p.lng }));
     // A second tap on bare ground closes what is open.
     if (!p.name && open) return show(null);
     show({ type: "spot", lat: p.lat, lng: p.lng, name: p.name ?? "This spot", ...(p.kind && { line: p.kind }) }, false);
@@ -371,8 +449,7 @@ export function Frontier() {
   const keepGuess = (q: Quest) => {
     const p = q.guess?.place;
     if (!p) return;
-    const { from: _f, ...own } = p;
-    save({ ...own, q: [...p.q.filter((k) => k !== q.key), q.key], a: q.where && !p.a.includes(q.where) ? [...p.a, q.where] : p.a }, `${q.n}: at ${p.n}`);
+    save({ ...p, q: [...p.q.filter((k) => k !== q.key), q.key], a: q.where && !p.a.includes(q.where) ? [...p.a, q.where] : p.a }, `${q.n}: at ${p.n}`);
   };
   const dropGuess = (q: Quest) => {
     if (!q.guess) return;
@@ -380,10 +457,56 @@ export function Frontier() {
     setting("no", list);
     setToast({ text: "Not there, then", undo: () => put(UI, was) });
   };
+  /** Done: the to-do is ticked, and going there counts as a visit. One Undo takes both back. */
   const tick = (q: Quest) => {
-    if (!q.todo) return;
-    finishTodo(q.todo);
-    setToast({ text: "Done", undo: undoTodo });
+    const at = q.guess?.sure ? places.find((p) => p.id === q.guess!.place.id) : undefined, went = at && at.id !== HOME_ID && !at.been.includes(today) ? at : null, was = itemNow(UI);
+    if (q.todo) finishTodo(q.todo);
+    else setting("no", [...no, `done|${q.key}|${q.d}`].slice(-200));
+    if (went) {
+      put(`place:${went.id}`, placeValue({ ...went, been: [...went.been, today].sort() }));
+      world.current?.built(went);
+    }
+    setToast({ text: went ? `Done, and ${went.n} is charted` : "Done", undo: () => {
+      if (q.todo) undoTodo();
+      else put(UI, was);
+      if (went) put(`place:${went.id}`, placeValue(went));
+    } });
+    if (open?.type === "quest") show(null, false);
+  };
+  /** A finished quest, kept: it becomes a moment at its place, open for his words and photos. */
+  const story = (q: Quest) => {
+    const p = q.guess?.place;
+    if (!p) return;
+    tick(q);
+    saveMemory({ id: newId(), n: q.n.slice(0, 90), t: "", d: q.d && q.d < today ? q.d : today, lat: p.lat, lng: p.lng, p: p.id, at: p.n, c: p.c, ph: [], ...(q.a !== undefined && { a: q.a }) }, "Done, and kept in your journal");
+  };
+  const stayIn = (q: Quest) => {
+    const was = itemNow(UI);
+    setting("no", [...no, `in|${q.key}`].slice(-200));
+    setToast({ text: "It stays on Home", undo: () => put(UI, was) });
+  };
+  /** Puts photos away, each with the moment of its own day and place, or a new one. */
+  const pin = async (files: File[], to: { moment?: Memory; trip?: string; at: { lat: number; lng: number; d: string }; name?: string }) => {
+    if (busy) return;
+    setBusy(true);
+    const taken = to.moment ? [] : await Promise.all(files.map(async (f) => readTaken(await f.slice(0, 262_144).arrayBuffer())));
+    const ids: Array<string | null> = [];
+    for (const f of files.slice(0, 60)) ids.push(await sendPhoto(f));
+    const sent = ids.filter((x) => x !== null).length;
+    const piles = to.moment ? [{ moment: to.moment, d: to.moment.d, lat: 0, lng: 0, photos: files.map((_, i) => i) }] : pilesOf(taken, to.trip ? memories.filter((m) => kmBetween(m, to.at) < 90) : memories, to.at);
+    let last = "";
+    for (const x of piles) {
+      const ph = x.photos.flatMap((i) => (ids[i] ? [ids[i]!] : []));
+      if (!ph.length) continue;
+      const now = x.moment && memoriesOf({ x: { v: itemNow(`memory:${x.moment.id}`), at: 0 } } as never)[0];
+      const had = x.moment ? { ...x.moment, ...(now ? { ph: now.ph } : {}) } : null;
+      const m: Memory = had ? { ...had, ph: [...had.ph, ...ph] } : { id: newId(), n: `${to.name ?? "Photos"}, ${shortDate(x.d)}`, t: "", d: x.d, lat: x.lat, lng: x.lng, ph, ...("a" in x && x.a !== undefined && { a: x.a }), ...(to.trip && { trip: to.trip }) };
+      put(`memory:${m.id}`, memoryValue(m));
+      last = m.id;
+    }
+    setBusy(false);
+    setToast({ text: !sent ? "Those photos didn't go through. Try again in a moment." : sent < files.length ? `${sent} of ${files.length} photos are in. The rest didn't go through.` : sent === 1 ? "Your photo is in" : `${sent} photos are in` });
+    if (last && !to.moment && !to.trip && piles.length === 1) show({ type: "memory", id: last });
   };
   const routeTo = async (to: { lat: number; lng: number; name: string; color?: string }) => {
     if (!me && away) {
@@ -459,11 +582,26 @@ export function Frontier() {
     if (!phone && view === "map") setView("places");
   }, [phone, view]);
 
+  // A route he sent to this phone opens on its own card (api/_frontier/phone.ts).
+  const go = useRef(false);
+  useEffect(() => {
+    const m = shown && feed.ready && gl !== "wait" ? /[?&]go=(place|memory)\.([\w-]{1,48})$/.exec(window.location.search) : null;
+    if (!m || (go.current && open)) return;
+    const [, type, id] = m as unknown as [string, "place" | "memory", string];
+    if (!(type === "place" ? places : memories).some((x) => x.id === id)) return;
+    go.current = true;
+    window.history.replaceState(window.history.state, "", "/frontier");
+    const q = quests.find((x) => x.guess?.sure && x.guess.place.id === (type === "place" ? id : `m:${id}`));
+    show(q ? { type: "quest", id: q.key } : { type, id }, !!w);
+  });
+
   // Escape steps back, one thing at a time.
   useEffect(() => {
     if (!shown) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (step) return stepTo(null);
+      if (keyOpen) return setKeyOpen(false);
       if (ride !== null) return world.current?.stop();
       if (way) return clearWay();
       if (searched) return setSearched(null);
@@ -471,10 +609,17 @@ export function Frontier() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [shown, ride, way, searched, open, show, clearWay]);
+  }, [shown, ride, way, searched, open, show, clearWay, step, keyOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const here = open?.type === "place" ? places.find((p) => p.id === open.id) : undefined;
   const memory = open?.type === "memory" ? memories.find((m) => m.id === open.id) : undefined;
+  const quest = open?.type === "quest" ? quests.find((q) => q.key === open.id) : undefined;
+  const inTrip = memory && pins.find((p) => storyOf(p.trip, p.place, [memory]).length > 0);
+  const openQuest = (q: Quest) => show({ type: "quest", id: q.key });
+  const openPlace = (id: string) => {
+    const m = momentIn(id);
+    show(m ? { type: "memory", id: m } : { type: "place", id });
+  };
   const trip = open?.type === "trip" ? pins.find((p) => p.trip.id === open.id) : undefined;
   useScreenContext(
     shown
@@ -494,54 +639,53 @@ export function Frontier() {
     change(`memory:${m.id}`, memoryValue(m), say);
     setOpen({ type: "memory", id: m.id });
   };
-  /** A suggestion becomes his. A trip joins the ones on Home and ends on the map here; its new id comes back. One Undo takes it all back. */
-  const keep = (p: Place): string | undefined => {
-    const { offer } = p;
-    if (!offer) {
-      const own = keptOf(p, today), went = own.been.length > p.been.length;
-      save(own, `${p.n} is yours${went ? `, with your visit on ${shortDate(p.when!.d)}` : ""}`);
-      world.current?.built(p);
-      return undefined;
-    }
-    const { from: _f, offer: _o, ...own } = p;
-    const id = newId(), was = itemNow(`place:${p.id}`);
-    put(`trip:${id}`, { n: offer.n, st: offer.to < today ? "Past" : "Booked", from: offer.from, to: offer.to, o: Date.now() });
-    put(`place:${p.id}`, placeValue({ ...own, n: offer.n, trip: id }));
-    setToast({ text: `${offer.n} is one of your trips`, undo: () => (put(`trip:${id}`, null), put(`place:${p.id}`, was)) });
-    return id;
-  };
-  const keepAll = (list: Place[]) => {
-    const was = list.map((p) => [`place:${p.id}`, itemNow(`place:${p.id}`)] as const);
-    for (const p of list) put(`place:${p.id}`, placeValue(keptOf(p, today)));
-    setToast({ text: `${list.length} places are yours`, undo: () => was.forEach(([k, v]) => put(k, v)) });
-  };
-  const drop = (p: Place) => change(`place:${p.id}`, null, `${p.offer?.n ?? p.n} is off your map`);
+  /** What he wrote down, where he said, or at the point it was started from. */
+  const told = (m: Told, at: { lat: number; lng: number }, more: Partial<Memory> = {}) => saveMemory({ ph: [], ...more, n: m.n, t: m.t, d: m.d, id: newId(), lat: m.lat ?? at.lat, lng: m.lng ?? at.lng, ...(m.at && { at: m.at }) });
+  const drop = (p: Place) => change(`place:${p.id}`, null, `${p.n} is off your map`);
   const wayProps = { way, ride, onRide: () => world.current?.ride(), onStop: () => world.current?.stop(), onClear: clearWay };
   const words = searched ? (
     <Results s={searched} onBack={() => setSearched(null)} onPick={choose} onAgain={(q) => void look(q, { ...(searched.quest && { quest: searched.quest }), ...(searched.trip && { trip: searched.trip }) })} />
+  ) : quest ? (
+    <QuestCard
+      key={quest.key} q={quest} quests={quests} today={today} {...wayProps} onBack={() => show(null)} onRoute={() => { const p = quest.guess!.place; void routeTo({ ...p, name: p.n, color: colorOf(p) }); }}
+      onPlace={openPlace} onOpen={openQuest} onDone={() => tick(quest)} onStory={() => story(quest)} onKeep={() => keepGuess(quest)} onDrop={() => dropGuess(quest)} onFind={() => void look(quest.where ?? quest.n, { quest })} onRole={(r) => stepTo(r)}
+    />
   ) : here ? (
     <PlaceCard
-      key={here.id} all={quests} places={places} {...(here.offer && home && { onFly: flyTo(here, here.n)! })} onOpen={(id) => show({ type: "place", id })} place={here} today={today} quests={quests.filter((q) => q.guess?.place.id === here.id && q.kind !== "rumour")} memories={memories.filter((m) => m.p === here.id)} {...wayProps}
-      onBack={() => show(null)} onSave={save} onVisit={(d) => visit(here, d)} onRoute={() => void routeTo({ ...here, name: here.n, color: colorOf(here) })} onDive={dive} onTick={tick}
+      key={here.id} place={here} today={today} quests={quests.filter((q) => q.guess?.place.id === here.id && q.kind !== "rumour")} memories={memories.filter((m) => m.p === here.id)} {...wayProps}
+      onBack={() => show(null)} onSave={save} onVisit={(d) => visit(here, d)} onRoute={() => void routeTo({ ...here, name: here.n, color: colorOf(here) })} onDive={dive} onQuest={openQuest}
       onRemove={() => {
         drop(here);
         show(null);
       }}
-      onKeep={() => {
-        const trip = keep(here);
-        if (trip) show({ type: "trip", id: trip }, false);
-      }}
-      onMemory={(m) => saveMemory({ ...m, id: newId(), lat: here.lat, lng: here.lng, p: here.id })} onOpenMemory={(id) => show({ type: "memory", id })}
+      onMemory={(m) => told(m, here, { p: here.id, c: here.c })} onOpenMemory={(id) => show({ type: "memory", id })}
     />
   ) : memory ? (
-    <MemoryCard key={memory.id} memory={memory} today={today} onBack={() => show(null)} onSave={(m) => saveMemory(m, "Saved")} onRemove={() => {
-      change(`memory:${memory.id}`, null, "Memory let go");
-      show(null);
-    }} />
+    <MemoryCard
+      key={memory.id} memory={memory} today={today} busy={busy} {...(inTrip && { trip: inTrip })} {...(places.find((p) => p.id === memory.p) && { place: places.find((p) => p.id === memory.p)! })}
+      act={isAhead(memory, today) && <GoThere to={memory} name={memory.n} go={`memory.${memory.id}`} />}
+      onBack={() => show(null)} onSave={(m) => saveMemory(m, "Saved")} onPhotos={(f) => void pin(f, { moment: memory, at: memory })} onOpenTrip={(id) => show({ type: "trip", id })} onOpenPlace={openPlace}
+      onDrop={(id) => {
+        put(`memory:${memory.id}`, memoryValue({ ...memory, ph: memory.ph.filter((x) => x !== id) }));
+        dropPhoto(id);
+      }}
+      onPlace={() => {
+        const p = add({ name: memory.at ?? memory.n, lat: memory.lat, lng: memory.lng }, memory.c ?? "other", { been: memory.d <= today ? [memory.d] : [] });
+        put(`memory:${memory.id}`, memoryValue({ ...memory, p: p.id }));
+      }}
+      onRemove={() => {
+        change(`memory:${memory.id}`, null, "It's off your map");
+        show(null);
+      }}
+    />
   ) : trip ? (
-    <TripCard pin={trip} today={today} places={places} quests={quests} {...(trip.place && home && { onFly: flyTo(trip.place, trip.place.n)! })} onBack={() => show(null)} onFind={(q) => void look(q, { trip: trip.trip })} onSee={() => trip.place && goTo(trip.place)} onOpen={(id) => show({ type: "place", id })} onHome={() => navigateTo("/home/trips")} />
+    <TripCard
+      key={trip.trip.id} pin={trip} today={today} places={places} quests={quests} memories={memories} busy={busy} {...(trip.place && home && { onFly: flyTo(trip.place, trip.place.n)! })} onBack={() => show(null)} onFind={(q) => void look(q, { trip: trip.trip })} onSee={() => trip.place && goTo(trip.place)}
+      onOpen={openPlace} onHome={() => navigateTo("/home/trips")} onMoment={(id) => show({ type: "memory", id })} onTell={(m) => trip.place && told(m, trip.place, { trip: trip.trip.id })}
+      onPhotos={(f) => trip.place && void pin(f, { trip: trip.trip.id, name: trip.place.n, at: { lat: trip.place.lat, lng: trip.place.lng, d: trip.trip.from ?? today } })}
+    />
   ) : open?.type === "spot" ? (
-    <SpotCard key={`${open.lat},${open.lng}`} spot={open} today={today} home={home} {...wayProps} onBack={() => show(null)} onAdd={(name, c) => add({ ...open, name }, c)} onHome={() => add({ ...open, name: "Home" }, "other", { id: HOME_ID })} onRoute={() => void routeTo(open)} onMemory={(m) => saveMemory({ ...m, id: newId(), lat: open.lat, lng: open.lng })} locked={feed.signedOut} />
+    <SpotCard key={`${open.lat},${open.lng}`} spot={open} today={today} home={home} {...wayProps} onBack={() => show(null)} onAdd={(name, c) => add({ ...open, name }, c)} onHome={() => add({ ...open, name: "Home" }, "other", { id: HOME_ID })} onRoute={() => void routeTo(open)} onMemory={(m) => told(m, open)} locked={feed.signedOut} />
   ) : feed.signedOut ? (
     <div className="fr-words">
       <h2>Your part of the map is locked</h2>
@@ -551,21 +695,20 @@ export function Frontier() {
   ) : hide ? (
     <div className="fr-words"><p>Your places are hidden while Hide is on.</p></div>
   ) : view === "quests" ? (
-    <QuestsPanel round={round} onRound={() => void goRound()} {...wayProps} quests={quests} today={today} onOpen={(q) => q.guess && show({ type: "place", id: q.guess.place.id })} onKeep={keepGuess} onDrop={dropGuess} onTick={tick} onFind={(q) => void look(q.where ?? q.n, { quest: q })} />
-  ) : view === "trips" ? (
-    <TripsPanel pins={pins} offers={offers} today={today} onOffer={(id) => show({ type: "place", id })} onKeep={keep} onDrop={drop} onOpen={(id) => show({ type: "trip", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} />
-  ) : view === "memories" ? (
-    <MemoriesPanel memories={memories} today={today} onOpen={(id) => show({ type: "memory", id })} />
+    <QuestsPanel round={round} onRound={() => void goRound()} {...wayProps} quests={quests} today={today} home={feed.todos.length - quests.filter((q) => q.todo).length} onOpen={openQuest} onPlace={openPlace} onKeep={keepGuess} onDrop={dropGuess} onTick={tick} onFind={(q) => void look(q.where ?? q.n, { quest: q })} onRole={(r) => stepTo(r)} onIn={stayIn} />
+  ) : view === "journal" ? (
+    <JournalPanel pins={pins} memories={memories} today={today} onTrip={(id) => show({ type: "trip", id })} onMoment={(id) => show({ type: "memory", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} onPhotos={(f) => void pin(f, { at: { ...(me ?? home ?? { lat: there?.lat ?? 0, lng: there?.lng ?? 0 }), d: today } })} />
   ) : (
-    <PlacesPanel onKeepAll={keepAll} onKeep={keep} onDrop={drop} places={places} ready={feed.ready} today={today} me={me ?? home} onOpen={(id) => show({ type: "place", id })} />
+    <PlacesPanel left={left.length} onSurvey={() => stepTo(ui?.surveyed ? (left[0] ?? "end") : "start")} places={places} ready={feed.ready} today={today} me={me ?? home} onOpen={openPlace} />
   );
   // On a phone the map is the page: nothing covers it until something is open.
-  const bare = phone && view === "map" && !open && !searched && !feed.signedOut;
+  const bare = (phone && view === "map" && !open && !searched && !feed.signedOut) || !!step;
 
   return (
     <div className="wv-page rm rm-frontier fr-page" data-room="frontier">
-      <div className="fr-hall" ref={hall} data-gl={gl} data-folded={folded || undefined} data-leaving={leaving || undefined} data-riding={ride !== null || undefined}>
+      <div className="fr-hall" ref={hall} data-gl={gl} data-folded={folded || undefined} data-leaving={leaving || undefined} data-riding={ride !== null || undefined} data-survey={step ? (role ?? "words") : undefined}>
         <h1 className="fr-title">Frontier</h1>
+        <div className="fr-stars" ref={sky} style={{ backgroundImage: STARS }} />
         <div className="fr-map" ref={stage} />
         {gl === "none" && <p className="fr-none">The map can't be drawn in this browser right now. Your places, quests and trips still work.</p>}
         <div className="fr-find" ref={top}>
@@ -608,17 +751,23 @@ export function Frontier() {
             <div className="fr-in" key={searched ? "find" : open ? `${open.type}${"id" in open ? open.id : open.lat}` : view}>{words}</div>
           </aside>
         )}
-        <SkyChip weather={weather} hour={hour ?? localHour} real={hour === null} close={(there?.zoom ?? 0) >= 11} onHour={setHour} />
+        <SkyChip weather={weather} hour={hour ?? localHour} real={hour === null} close={(there?.zoom ?? 0) >= 11 && !step} day={lit} onHour={setHour} />
         <div className="fr-tools" ref={tools} role="group" aria-label="The map">
           <button type="button" title="The whole world" aria-label="The whole world" onClick={() => (clearWay(), void world.current?.world())}>{ICONS.world}</button>
           <button type="button" title="Home" aria-label="Home" disabled={!home || hide} onClick={() => home && goTo(home, true)}>{ICONS.home}</button>
           <button type="button" title={tracking ? "Stop showing where I am" : "Where am I"} aria-label="Where am I" aria-pressed={tracking} onClick={() => track(!tracking)}>{ICONS.me}</button>
           <button type="button" title={flat ? "Tilt the city" : "Look straight down"} aria-label={flat ? "Tilt the city" : "Look straight down"} aria-pressed={flat} onClick={() => setFlat(world.current?.tilt() ?? false)}>{ICONS.flat}</button>
-          <button type="button" title={fog ? "Lift the fog from places you haven't been" : "Bring the fog of war back"} aria-label="Fog of war" aria-pressed={fog} onClick={() => (setting("fog", fog ? 0 : 1), setToast({ text: fog ? "The fog is lifted from everywhere" : "The fog is back. It clears around places you check in at" }))}>{ICONS.fog}</button>
+          <button type="button" title="What the map shows" aria-label="What the map shows" aria-expanded={keyOpen} aria-pressed={keyOpen || !!lens} onClick={() => setKeyOpen(!keyOpen)}>{ICONS.key}</button>
           <button type="button" className="fr-zoom" title="Closer" aria-label="Closer" onClick={() => world.current?.zoom(1)}>+</button>
           <button type="button" className="fr-zoom" title="Further" aria-label="Further" onClick={() => world.current?.zoom(-1)}>−</button>
         </div>
-        {bare && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onPlace={(id) => (setView("quests"), show({ type: "place", id }))} onTrip={(id) => (setView("trips"), show({ type: "trip", id }))} />}
+        {keyOpen && !step && <KeyPanel lens={lens} traffic={traffic} fog={fog} onLens={(id) => {
+          setLens(id);
+          const v = world.current?.view();
+          if (id && v && v.zoom < 14) void world.current?.goTo({ ...(v.zoom < 9 && home ? home : v), zoom: 14.4 });
+        }} onFog={() => (setting("fog", fog ? 0 : 1), setToast({ text: fog ? "The fog is lifted from everywhere" : "The fog is back. It clears around places you've been" }))} />}
+        {step && home && <Survey role={step} near={lamps && lamps.role === role ? lamps.list : []} looking={!lamps?.done && gl === "on"} places={places} passed={passed} home={home} onRole={stepTo} onPick={chart} onDrop={unchart} onNext={() => onward()} onSkip={() => role && (setting("passed", [...passed.filter((x) => x !== role), role]), onward(role))} onLater={() => stepTo(null)} onDone={() => (stepTo(null), home && goTo(home))} />}
+        {bare && !step && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onQuest={(q) => (setView("quests"), openQuest(q))} onTrip={(id) => (setView("journal"), show({ type: "trip", id }))} />}
         {ride !== null && (
           <div className="fr-ride" role="status">
             <span>To {way?.to.name ?? flying}</span>

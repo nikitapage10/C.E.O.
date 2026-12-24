@@ -206,16 +206,6 @@
   color: var(--fr-gold);
   font: 400 17px/1.3 var(--ink-sans);
 }
-.desk .fr-panel h3 .fr-every {
-  float: right;
-  min-height: 32px;
-  margin: -4px 0;
-  color: var(--fr-soft);
-  font-size: 15px;
-}
-.desk .fr-panel h3 .fr-every:hover {
-  color: var(--fr-gold);
-}
 .desk .fr-panel h3 small {
   margin-left: 6px;
   color: var(--fr-dim);
@@ -270,40 +260,6 @@
 .desk button.fr-row:hover b,
 .desk .fr-go:hover b {
   color: var(--fr-gold);
-}
-.desk .fr-offer {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.07);
-}
-.desk .fr-offer .fr-row {
-  flex: 1;
-  min-width: 0;
-  box-shadow: none;
-}
-.desk .fr-hall .fr-offer > button:not(.fr-row) {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 44px;
-  color: var(--fr-dim);
-}
-.desk .fr-offer > button:not(.fr-row):last-child {
-  margin-right: -10px;
-}
-.desk .fr-hall .fr-offer > button:not(.fr-row):hover {
-  color: var(--fr-gold);
-}
-.desk .fr-offer svg {
-  width: 19px;
-  height: 19px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .desk .fr-dot {
   flex: none;
@@ -679,6 +635,502 @@
   color: inherit;
 }
 
+/* ---------- the dark round the globe ---------- */
+.desk .fr-stars {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+}
+
+/* ---------- small drawings ---------- */
+.desk .fr-hall :is(.fr-mark, .fr-pin span svg) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.desk .fr-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: 50%;
+  color: var(--c);
+}
+.desk .fr-badge[data-on] {
+  background: var(--c);
+  color: #0d0e14;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.desk .fr-hall .fr-kind {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.desk .fr-hall .fr-chips button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.desk .fr-hall .fr-chips button svg {
+  width: 15px;
+  height: 15px;
+  color: var(--c);
+}
+.desk .fr-hall .fr-chips [aria-pressed="true"] svg {
+  color: inherit;
+}
+
+/* ---------- places and quests ---------- */
+.desk .fr-hall .fr-chart {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 14px 16px 15px;
+  border-top: 1px solid var(--fr-gold);
+  background: radial-gradient(120% 160% at 0 0, rgb(242 203 134 / 0.17), rgb(242 203 134 / 0.04) 70%);
+}
+.desk .fr-hall .fr-chart:hover {
+  background: rgb(242 203 134 / 0.16);
+}
+.desk .fr-chart b {
+  display: block;
+  color: var(--fr-ink);
+  font-size: 19px;
+  font-weight: 400;
+}
+.desk .fr-chart small {
+  color: var(--fr-soft);
+  font-size: 15px;
+}
+.desk .fr-foot {
+  margin-top: 20px !important;
+}
+.desk .fr-leave b {
+  color: var(--fr-gold);
+  font-size: 24px;
+  font-weight: 300;
+}
+.desk .fr-hall .fr-wide {
+  flex: 1;
+  justify-content: center;
+}
+.desk .fr-send > * + * {
+  margin-top: 10px;
+}
+.desk .fr-hall .fr-qr {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--fr-soft);
+  text-decoration: none;
+}
+.desk .fr-qr svg {
+  flex: none;
+  width: 148px;
+  height: 148px;
+}
+
+/* ---------- the journal ---------- */
+.desk .fr-in > .fr-b + .fr-quiet {
+  margin-top: 10px;
+}
+.desk .fr-chapter {
+  position: relative;
+  margin: 6px 0 14px;
+}
+.desk .fr-hall :is(.fr-trip, .fr-moment) {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+}
+.desk .fr-hall :is(.fr-trip, .fr-moment) > svg {
+  align-self: flex-start;
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+  color: var(--c);
+}
+.desk .fr-hall :is(.fr-trip, .fr-moment) > span {
+  flex: 1;
+  min-width: 0;
+}
+.desk .fr-hall .fr-trip b {
+  display: block;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1.2;
+}
+.desk .fr-hall .fr-moment b {
+  display: block;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+.desk .fr-hall :is(.fr-trip, .fr-moment):hover b {
+  color: var(--fr-gold);
+}
+.desk :is(.fr-trip, .fr-moment) small {
+  display: block;
+  color: var(--fr-soft);
+  font-size: 15px;
+}
+.desk .fr-trip em {
+  color: var(--fr-dim);
+  font-size: 14.5px;
+  font-style: normal;
+}
+.desk .fr-moment q {
+  display: block;
+  margin-top: 3px;
+  color: var(--fr-dim);
+  font-size: 15px;
+  quotes: none;
+}
+.desk .fr-moment img {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+}
+/* a trip's moments hang on its own line */
+.desk .fr-chapter .fr-moment {
+  position: relative;
+  padding-left: 32px;
+}
+.desk .fr-chapter .fr-moment::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: -6px;
+  bottom: 6px;
+  width: 1px;
+  background: linear-gradient(color-mix(in srgb, var(--c) 60%, transparent), color-mix(in srgb, var(--c) 15%, transparent));
+}
+.desk .fr-photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.desk .fr-hall .fr-photos button {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #13141c;
+}
+.desk .fr-photos[data-one] {
+  grid-template-columns: 1fr;
+}
+.desk .fr-hall .fr-photos[data-one] button {
+  aspect-ratio: 4 / 3;
+}
+.desk .fr-photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.desk .fr-hall .fr-big {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgb(4 5 9 / 0.96);
+}
+.desk .fr-big[open] {
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.desk .fr-big img {
+  align-self: center;
+  justify-self: center;
+  max-width: 100%;
+  max-height: calc(100dvh - 90px);
+  object-fit: contain;
+}
+.desk .fr-big p {
+  display: flex;
+  gap: 26px;
+  justify-content: center;
+  padding: 14px 14px max(22px, env(safe-area-inset-bottom)) !important;
+}
+.desk .fr-hall .fr-big button {
+  min-height: 44px;
+  color: var(--fr-gold);
+}
+.desk .fr-hall .fr-ask {
+  display: block;
+  width: 100%;
+  padding: 14px 0;
+  color: var(--fr-dim);
+  font-size: 19px;
+  font-weight: 300;
+}
+.desk .fr-hall .fr-in-line {
+  color: var(--fr-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--c);
+  text-underline-offset: 4px;
+}
+
+/* ---------- what the map shows ---------- */
+.desk .fr-key {
+  position: absolute;
+  z-index: 4;
+  right: 20px;
+  top: 72px;
+  box-sizing: border-box;
+  width: 322px;
+  max-width: calc(100% - 20px);
+  padding: 4px 18px 10px;
+  background: rgb(10 11 17 / 0.97);
+  border-top: 1px solid var(--fr-gold);
+}
+.desk .fr-key h3 {
+  margin: 14px 0 4px !important;
+  color: var(--fr-gold);
+  font: 400 16px/1.3 var(--ink-sans);
+}
+.desk .fr-hall .fr-key .fr-chips {
+  margin: 8px 0 0;
+}
+.desk .fr-key li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 34px;
+  color: var(--fr-soft);
+  font-size: 15.5px;
+}
+.desk .fr-key li u {
+  flex: none;
+}
+.desk .fr-key u[data-kind="jam"] {
+  width: 14px;
+  height: 3px;
+  border: 0;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+
+/* the sun or the moon over the place on screen */
+.desk .fr-sun {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #ffd98a calc(var(--day) * 100%), #aebbe0);
+  box-shadow: 0 0 calc(6px + var(--day) * 14px) color-mix(in srgb, #ffc65c calc(var(--day) * 100%), #7f93cf);
+}
+.desk .fr-sun[data-dusk] {
+  background: #ff9a55;
+  box-shadow: 0 0 16px #ff7a35;
+}
+
+/* ---------- the survey ---------- */
+.desk .fr-hall[data-survey] :is(.fr-find, .fr-tools, .fr-panel, .fr-toast) {
+  display: none;
+}
+.desk .fr-hall[data-survey]::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(6 7 11 / 0.96) 0, rgb(6 7 11 / 0.82) 34%, transparent 58%);
+  pointer-events: none;
+}
+.desk .fr-survey {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: min(560px, 46%);
+  padding: 30px 20px 40px clamp(28px, 5vw, 84px);
+  pointer-events: none;
+}
+.desk .fr-sv-in {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+  animation: fr-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.desk .fr-sv-in > * + * {
+  margin-top: 18px !important;
+}
+.desk .fr-hall .fr-survey h2 {
+  color: var(--fr-ink);
+  font: 300 clamp(32px, 3.4vw, 50px) / 1.08 var(--ink-sans);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  outline: none;
+}
+.desk .fr-survey p {
+  max-width: 42ch;
+  color: var(--fr-soft);
+  font-size: 17px;
+}
+.desk .fr-lights {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  max-width: 420px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .fr-lights::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 1px;
+  background: rgb(242 203 134 / 0.22);
+}
+.desk .fr-hall .fr-lights button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 36px;
+}
+.desk .fr-lights button::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--fr-dim);
+  border-radius: 50%;
+  background: #0a0b11;
+  transition: 0.3s;
+}
+.desk .fr-lights [data-passed]::after {
+  width: 3px;
+  height: 3px;
+}
+.desk .fr-lights [data-on]::after {
+  border-color: var(--c);
+  background: var(--c);
+  box-shadow: 0 0 12px 2px var(--c);
+}
+.desk .fr-lights [aria-current]::after {
+  width: 13px;
+  height: 13px;
+  border-color: var(--c);
+  box-shadow: 0 0 18px 2px var(--c);
+}
+.desk .fr-sv-find {
+  display: flex;
+  max-width: 420px;
+  border-bottom: 1px solid var(--c);
+}
+.desk .fr-hall .fr-sv-find input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 21px;
+  font-weight: 300;
+  appearance: none;
+}
+.desk .fr-sv-find input::placeholder {
+  color: var(--fr-dim);
+}
+.desk .fr-hall .fr-sv-find button {
+  color: var(--c);
+}
+.desk .fr-sv-near {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 92px;
+  max-width: 480px;
+  align-content: flex-start;
+}
+.desk .fr-hall .fr-sv-near button {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid color-mix(in srgb, var(--c) 42%, transparent);
+  border-radius: 40px;
+  background: rgb(8 9 14 / 0.6);
+  align-items: center;
+}
+.desk .fr-hall .fr-sv-near button:hover {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 18%, #08090e);
+}
+.desk .fr-sv-near b {
+  overflow: hidden;
+  max-width: 210px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .fr-sv-near small {
+  overflow: hidden;
+  max-width: 180px;
+  color: var(--fr-dim);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .fr-sv-mine li {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  margin: 0 8px 8px 0;
+  padding: 0 4px 0 15px;
+  border-radius: 40px;
+  background: var(--c);
+  color: #0d0e14;
+}
+.desk .fr-sv-mine b {
+  font-weight: 500;
+}
+.desk .fr-hall .fr-sv-mine button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 42px;
+}
+.desk .fr-sv-mine button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.desk .fr-hall .fr-bare {
+  border-color: transparent;
+  color: var(--fr-soft);
+}
+
 /* ---------- names on the map ---------- */
 .desk .fr-pin {
   --s: 46px;
@@ -686,6 +1138,12 @@
   flex-direction: column;
   align-items: center;
   filter: drop-shadow(0 0 5px rgb(0 0 0 / 0.8));
+}
+.desk .fr-hall .fr-pin span svg {
+  width: 16px;
+  height: 16px;
+  margin: 0 6px -2px 0;
+  color: var(--c);
 }
 .desk .fr-hall .fr-pin span {
   position: relative;
@@ -711,17 +1169,39 @@
 }
 .desk .fr-pin u {
   order: 4;
+}
+.desk :is(.fr-pin, .fr-key) u {
   box-sizing: border-box;
   width: 9px;
   height: 9px;
-  margin-top: -4px;
   border: 1px solid var(--c);
   border-radius: 50%;
   background: #07080d;
   box-shadow: 0 0 10px var(--c);
 }
+.desk .fr-pin u {
+  margin-top: -4px;
+}
 .desk .fr-pin.fr-on u {
   background: var(--c);
+}
+/* a moment is a small diamond, what is coming a hollow one, a trip a ring round a point */
+.desk :is(.fr-pin[data-kind="moment"] u, .fr-pin[data-kind="coming"] u, .fr-key u[data-kind="moment"], .fr-key u[data-kind="coming"]) {
+  width: 11px;
+  height: 11px;
+  border-radius: 1px;
+  rotate: 45deg;
+}
+.desk .fr-key u[data-kind="moment"] {
+  background: var(--c);
+}
+.desk :is(.fr-pin[data-kind="coming"] u, .fr-key u[data-kind="coming"]) {
+  border-width: 2px;
+}
+.desk :is(.fr-pin[data-kind="trip"] u, .fr-key u[data-kind="trip"]) {
+  width: 15px;
+  height: 15px;
+  background: radial-gradient(circle, var(--c) 0 2.5px, #07080d 3px);
 }
 .desk .fr-pin.fr-maybe span {
   border-left-style: dashed;
@@ -915,6 +1395,30 @@
     right: 10px;
     bottom: 4px;
     font-size: 11px;
+  }
+  .desk .fr-key {
+    right: 66px;
+    top: 66px;
+    width: auto;
+    left: 10px;
+  }
+  .desk .fr-hall[data-survey]::after {
+    background: linear-gradient(0deg, rgb(6 7 11 / 0.98) 46%, rgb(6 7 11 / 0.75) 62%, transparent 82%);
+  }
+  .desk .fr-survey {
+    top: 24%;
+    width: 100%;
+    align-items: flex-end;
+    padding: 0 20px 26px;
+  }
+  .desk .fr-sv-in > * + * {
+    margin-top: 12px !important;
+  }
+  .desk .fr-hall .fr-survey h2 {
+    font-size: 30px;
+  }
+  .desk .fr-lights {
+    max-width: none;
   }
   .desk .fr-panel ~ .fr-credit {
     bottom: calc(52% + 4px);

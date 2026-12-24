@@ -1,17 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { activeOrderOf, cartCents, cartCount, glyphOf, initialOf, rememberStore, slotParam, stepOf, storeFacts, storeParam, toneOf, withStore, withStoreInfo } from "./ddtab.ts";
+import { activeOrderOf, cartCents, cartCount, goesWith, initialOf, newPlaces, rememberStore, shopParam, slotParam, stepOf, storeFacts, storeParam, toneOf, withShop, withStore, withStoreInfo } from "./ddtab.ts";
 import { ddImage, readMenu, readOrder, readStore } from "./order.ts";
 
 /** The DoorDash tab's small rules (#1195). */
 describe("the DoorDash tab (#1195)", () => {
-  it("stand-ins: a letter, a steady tint, a cuisine glyph when the name says one", () => {
+  it("stand-ins: a letter and a steady tint", () => {
     expect(initialOf("  sakura sushi")).toBe("S");
     expect(initialOf("—")).toBe("?");
     expect(toneOf("Ramen Bar")).toBe(toneOf("ramen bar"));
     expect(toneOf("x")).toBeGreaterThanOrEqual(0);
-    expect(glyphOf("Sakura Sushi")).toBe("🍣");
-    expect(glyphOf("La Taqueria")).toBe("🌮");
-    expect(glyphOf("Plain Name")).toBeNull();
+  });
+
+  it("shopping has its own address, and leaves the restaurant behind", () => {
+    expect(shopParam("?slot=sat-dinner")).toBeNull();
+    expect(shopParam("?shop=")).toBe("");
+    expect(shopParam("?shop=77")).toBe("77");
+    expect(shopParam("?shop=x;rm")).toBe("");
+    expect(withShop("/haven/kitchen/doordash", "?store=5", "77")).toBe("/haven/kitchen/doordash?shop=77");
+    expect(withStore("/haven/kitchen/doordash", "?shop=77", null)).toBe("/haven/kitchen/doordash");
+  });
+
+  it("what goes with a cart: had before first, never what's in it or what's off", () => {
+    const item = (name: string, orderable: "asap" | "no" = "asap") => ({ id: name, name, desc: null, priceCents: 500, image: null, orderable });
+    const menu = { storeId: "5", menuId: "1", storeName: "Ramen", nextOpen: null, deals: [], image: null, logo: null, sections: [{ name: "Most Ordered", items: [item("Tonkotsu"), item("Miso"), item("Gyoza")] }, { name: "Ramen", items: [item("Shoyu")] }, { name: "Drinks", items: [item("Green tea"), item("Beer", "no")] }] };
+    const cart = { storeId: "5", storeName: "Ramen", maybeSpent: false, lines: [{ id: "l", itemId: "1", name: "tonkotsu", qty: 1, unit: null, priceCents: 1500, canChange: true }] };
+    expect(goesWith(menu, ["Shoyu"], cart).map((x) => [x.item.name, x.why])).toEqual([
+      ["Shoyu", "You had it before"],
+      ["Miso", "A favorite there"],
+      ["Gyoza", "A favorite there"],
+      ["Green tea", "To go with it"],
+    ]);
+  });
+
+  it("new places are well rated and not ones he's been to", () => {
+    const at = (id: string, rating: number | null) => ({ id, name: id, eta: null, image: null, pickup: null, miles: null, rating, logo: null, fee: null, cuisine: null });
+    expect(newPlaces([at("1", 4.5), at("2", 4.9), at("3", 4.8), at("4", 4.1), at("5", null)], ["3"]).map((s) => s.id)).toEqual(["2", "1"]);
   });
 
   it("a store's facts line", () => {
@@ -52,7 +75,7 @@ describe("the DoorDash tab (#1195)", () => {
   });
 
   it("the cart's count and subtotal", () => {
-    const cart = { storeId: "1", storeName: "A", maybeSpent: false, lines: [{ id: "l1", itemId: "i", name: "Roll", qty: 2, unit: null, priceCents: 650 }, { id: "l2", itemId: "j", name: "Fish", qty: 1.5, unit: "lb", priceCents: 1200 }] };
+    const cart = { storeId: "1", storeName: "A", maybeSpent: false, lines: [{ id: "l1", itemId: "i", name: "Roll", qty: 2, unit: null, priceCents: 650, canChange: false }, { id: "l2", itemId: "j", name: "Fish", qty: 1.5, unit: "lb", priceCents: 1200, canChange: false }] };
     expect(cartCount(cart)).toBe(3);
     expect(cartCents(cart)).toBe(2500);
     expect(cartCents({ ...cart, lines: [{ ...cart.lines[0]!, priceCents: null }] })).toBeNull();

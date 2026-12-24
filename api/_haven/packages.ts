@@ -6,6 +6,7 @@
  *          { action: "picked", ids }          he has them: cleared at once
  *          { action: "undo", ids }            put back (while the code is kept, a day)
  *          { action: "opened", ids }          the code is up at the kiosk: asked once, 20 minutes on, if nothing says so
+ *          { action: "vacation", on }         his word that vacation mode is on, for when the account can't say
  *          { action: "signin", login, password }  the parcel account, tried first and kept only if it works
  *          { action: "signout" }              forgets it
  *
@@ -40,7 +41,9 @@ import {
   fillHistory,
   HISTORY_MS,
   feeAt,
+  holdFees,
   HOUR,
+  isHeld,
   MINUTE,
   OPENED_ASK_MS,
   prune,
@@ -54,6 +57,8 @@ import {
   REMINDER_LATE_MS,
   settleAccount,
   spotText,
+  VACATION_MAX_MS,
+  vacationOn,
   waiting,
   type Package,
   type ParcelMail,
@@ -129,7 +134,7 @@ function until(ps: readonly Package[]): string {
   const first = [...ps].sort(byFee)[0]!;
   return `${byWhen.format(feeAt(first)).replace(",", "")} MT${first.rate ? `, then $${first.rate} a day` : ""}`;
 }
-export const arrivedPing = (ps: readonly Package[]): PingText => ({ title: "The Haven", body: `${ps.length === 1 ? "A package is waiting. Free" : `${ps.length} packages are waiting. The first is free`} until ${until(ps)}`, url: PAGE });
+export const arrivedPing = (ps: readonly Package[], now = 0): PingText => ({ title: "The Haven", body: ps.every((p) => isHeld(p, now)) ? `${ps.length === 1 ? "A package is" : `${ps.length} packages are`} waiting. No daily fee while vacation mode is on` : `${ps.length === 1 ? "A package is waiting. Free" : `${ps.length} packages are waiting. The first is free`} until ${until(ps)}`, url: PAGE });
 /** Asks, unless the account just said it is still there. */
 export function endingPing(ps: readonly Package[], sure: boolean): PingText {
   const one = ps.length === 1;
@@ -140,7 +145,7 @@ export const gotItPing = (ps: readonly Package[]): PingText => ({ title: "The Ha
 export const feePing = (n: number): PingText => ({ title: "The Haven", body: n === 1 ? "A package is now charging storage" : `${n} packages are now charging storage`, url: PAGE });
 
 /** When the question before the fee goes out: three hours before, moved ahead of the quiet hours. */
-export function askAt(p: Pick<Package, "deliveredAt" | "freeDays">): number {
+export function askAt(p: Pick<Package, "deliveredAt" | "freeDays" | "hold">): number {
   let at = feeAt(p) - ASK_BEFORE_MS;
   for (let i = 0; i < 48 && isQuiet(at); i++) at -= 15 * MINUTE;
   return at;
@@ -192,7 +197,7 @@ export function mailShelf(store: ShelfStore, ping: (text: PingText) => Promise<n
     checked: async (now) => {
       let fresh: Package[] = [];
       await store.update((s) => {
-        const packages = prune(clearQuiet(s.packages, now), now);
+        const packages = prune(clearQuiet(holdFees(s, now).packages, now), now);
         const due = isQuiet(now) ? [] : packages.filter((p) => !p.cleared && !p.pinged);
         fresh = due;
         const next: Shelf = { ...s, mailAt: now, packages: packages.map((p) => (due.includes(p) ? { ...p, pinged: true } : p)) };
@@ -200,7 +205,7 @@ export function mailShelf(store: ShelfStore, ping: (text: PingText) => Promise<n
         const same = JSON.stringify(next.packages) === JSON.stringify(s.packages);
         return same && (!waiting(s).length || now - (s.mailAt ?? 0) < 5 * MINUTE) ? null : next;
       });
-      if (fresh.length) await ping(arrivedPing(fresh)).catch(() => 0);
+      if (fresh.length) await ping(arrivedPing(fresh, now)).catch(() => 0);
     },
   };
 }
@@ -223,14 +228,18 @@ export interface ShelfDeps {
 
 /** Reads the account and settles the shelf with it. */
 export async function checkAccount(deps: Pick<ShelfDeps, "store" | "vault" | "fetch" | "now">): Promise<Shelf> {
-  const got = deps.vault ? await readAccount(deps.fetch, deps.vault) : { state: "none" as const };
+  const got = deps.vault ? await readAccount(deps.fetch, deps.vault, deps.now) : { state: "none" as const };
   return deps.store.update((s) => {
     // No login kept: a refusal stays on the page until he signs in again.
     if (got.state === "none") return s.account.state === "none" || s.account.state === "refused" ? null : { ...s, account: { state: "none", checkedAt: null, okAt: null } };
     if (got.state !== "ok") return { ...s, account: { ...s.account, state: got.state, checkedAt: deps.now } };
     const settled = settleAccount(s.packages, got.parcels, deps.now);
     // The mail is read first: only then is a parcel it doesn't have really one it never told of.
-    return { ...s, account: { state: "ok", checkedAt: deps.now, okAt: deps.now, found: foundOf(got.parcels, deps.now) }, filled: Boolean(s.history), packages: s.history ? fillHistory(settled, got.parcels, deps.now, newId) : settled };
+    const { vacation: had, ...rest } = s;
+    // The account's word for vacation mode wins. Off, or unreadable, his own stands until it runs out.
+    const kept = got.vacation === undefined ? had : (got.vacation ?? (had?.by === "hand" ? had : undefined));
+    const vacation = kept && deps.now < kept.until ? kept : undefined;
+    return holdFees({ ...rest, ...(vacation && { vacation }), vacationRead: got.vacation === undefined ? "failed" : "ok", account: { state: "ok", checkedAt: deps.now, okAt: deps.now, found: foundOf(got.parcels, deps.now) }, filled: Boolean(s.history), packages: s.history ? fillHistory(settled, got.parcels, deps.now, newId) : settled }, deps.now);
   });
 }
 
@@ -241,11 +250,11 @@ export async function runShelf(deps: ShelfDeps): Promise<ShelfRun> {
   const { now } = deps;
   let shelf = await deps.store.read();
   // Nothing waiting: the account is left alone, but for the one read that says what it lists and fills in the history.
-  const owed = shelf.account.state === "ok" && (!shelf.account.found || (Boolean(shelf.history) && !shelf.filled));
+  const owed = shelf.account.state === "ok" && (!shelf.account.found || (Boolean(shelf.history) && !shelf.filled) || (!shelf.vacationRead && waiting(shelf).length > 0));
   if (!waiting(shelf).length && !owed) return "idle";
-  const ending = (p: Package) => !p.cleared && !p.asked && now >= askAt(p) && now < feeAt(p);
+  const ending = (p: Package) => !p.cleared && !p.asked && p.hold?.by !== "hand" && now >= askAt(p) && now < feeAt(p);
   const opened = (p: Package) => !p.cleared && p.openedAt !== null && now >= p.openedAt + OPENED_ASK_MS;
-  const charged = (p: Package) => !p.cleared && !p.feePinged && p.fee !== null;
+  const charged = (p: Package) => !p.cleared && !p.feePinged && p.fee !== null && !isHeld(p, now);
   const quiet = isQuiet(now);
   const due = !quiet && shelf.packages.some((p) => ending(p) || opened(p) || charged(p));
   // A reminder that is late: collected, or just slow. The account knows, so it is asked once.
@@ -306,7 +315,7 @@ export function shelfText(shelf: Shelf, now: number): string {
   const lines = open.map((p) => {
     const left = feeAt(p) - now;
     const carrier = KNOWN.exec(p.carrier)?.[0];
-    return `- ${p.kiosk ? `Kiosk ${p.kiosk}, ` : ""}${spotText(p.spot).toLowerCase()}${carrier ? `, ${carrier}` : ""}, delivered ${mt(p.deliveredAt)}; ${left > 0 ? `free until ${mt(feeAt(p))}` : "past its free pickup"}`;
+    return `- ${p.kiosk ? `Kiosk ${p.kiosk}, ` : ""}${spotText(p.spot).toLowerCase()}${carrier ? `, ${carrier}` : ""}, delivered ${mt(p.deliveredAt)}; ${isHeld(p, now) ? "no daily fee, the lockers' vacation mode is on" : left > 0 ? `free until ${mt(feeAt(p))}` : "past its free pickup"}`;
   });
   const sure = shelf.account.state === "ok" && shelf.account.okAt !== null && now - shelf.account.okAt < HOUR;
   return [`${open.length} package${open.length === 1 ? "" : "s"} on the shelf${sure ? ", checked with the parcel account" : " (not confirmed: he may have picked them up already)"}:`, ...lines, "The pickup codes are on the Haven's Packages page; never read them out.", ...coming].join("\n");
@@ -342,8 +351,8 @@ function json(body: unknown, status = 200): Response {
 export function viewOf(s: Shelf, now: number) {
   const packages = s.packages
     .filter((p) => !p.cleared || now - p.cleared.at < HISTORY_MS)
-    .map((p) => ({ id: p.id, kiosk: p.kiosk, spot: p.spot, code: p.cleared ? null : p.code, undo: Boolean(p.cleared && p.code), carrier: p.carrier, deliveredAt: p.deliveredAt, freeDays: p.freeDays, fee: p.fee, ...(p.rate && !p.cleared && { rate: p.rate }), cleared: p.cleared, seenAt: p.seenAt, ...(p.inside && { inside: p.inside }) }));
-  return { packages, onWay: onWay(s, now), account: s.account, ready: s.backfilled };
+    .map((p) => ({ id: p.id, kiosk: p.kiosk, spot: p.spot, code: p.cleared ? null : p.code, undo: Boolean(p.cleared && p.code), carrier: p.carrier, deliveredAt: p.deliveredAt, freeDays: p.freeDays, fee: p.fee, ...(p.rate && !p.cleared && { rate: p.rate }), ...(p.hold && !p.cleared && { hold: p.hold }), cleared: p.cleared, seenAt: p.seenAt, ...(p.inside && { inside: p.inside }) }));
+  return { packages, onWay: onWay(s, now), account: s.account, ready: s.backfilled, vacation: s.vacation && now < s.vacation.until ? s.vacation : null, vacationRead: s.vacationRead ?? null };
 }
 export type ShelfView = ReturnType<typeof viewOf>;
 
@@ -393,7 +402,21 @@ export async function packagesPost(request: Request, deps: PackagesDeps): Promis
   }
   if (body.action === "signout") {
     await vault?.forget("parcel-account");
-    const shelf = await store.update((s) => ({ ...s, account: { state: "none", checkedAt: null, okAt: null } }));
+    const shelf = await store.update(({ vacationRead: _, ...s }) => ({ ...s, account: { state: "none", checkedAt: null, okAt: null } }));
+    return reply(viewOf(shelf, now));
+  }
+  if (body.action === "vacation") {
+    if (typeof body.on !== "boolean") return reply({ error: "bad-request" }, 400);
+    const on = body.on;
+    const shelf = await store.update((s) => {
+      // What the account says itself is changed there, not here.
+      if (s.vacation?.by === "account" && vacationOn(s.vacation, now)) return null;
+      const { vacation: had, ...rest } = s;
+      const planned = had?.by === "account" ? had : undefined;
+      const vacation = on ? { by: "hand" as const, start: now, end: null, until: now + VACATION_MAX_MS } : planned;
+      return holdFees({ ...rest, ...(vacation && { vacation }) }, now);
+    });
+    if (deps.todos) await syncTodo(store, deps.todos, now).catch(() => undefined);
     return reply(viewOf(shelf, now));
   }
 

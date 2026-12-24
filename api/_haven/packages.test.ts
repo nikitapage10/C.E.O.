@@ -9,10 +9,10 @@ import { sealKey } from "../_email/seal.js";
 import { parcelOf } from "../_email/tick.js";
 import { HomeVault, homeKey, vaultPath } from "./devices/vault.js";
 import { isParcelMail, readParcelMail } from "./packageMail.js";
-import { addMail, clearQuiet, fillHistory, DAY, feeAt, feeClock, HOUR, MINUTE, prune, settleAccount, waiting, type Package, type ParcelMail } from "./packageShape.js";
-import { arrivedPing, askAt, endingPing, mailShelf, markPicked, packagesGet, packagesPost, runShelf, SHELF_PATH, shelfText, ShelfStore, viewOf, type ShelfView } from "./packages.js";
+import { addMail, clearQuiet, fillHistory, DAY, feeAt, feeClock, holdFees, HOUR, MINUTE, prune, settleAccount, VACATION_MAX_MS, waiting, type Package, type ParcelMail } from "./packageShape.js";
+import { arrivedPing, askAt, endingPing, feePing, mailShelf, markPicked, packagesGet, packagesPost, runShelf, SHELF_PATH, shelfText, ShelfStore, viewOf, type ShelfView } from "./packages.js";
 import { syncTodo } from "./packageTodo.js";
-import { readParcels, PARCEL_HOST, type StoredAccount } from "./parcelAccount.js";
+import { readParcels, readVacation, PARCEL_HOST, type StoredAccount } from "./parcelAccount.js";
 
 /** The package shelf (#1353). Every code, box and time here is made up. */
 
@@ -319,7 +319,7 @@ describe("the shelf's store and pings", () => {
     const { store, vault, ping, shelf } = setup();
     await shelf.add(mail(T0), true);
     await vault.write("parcel-account", { login: "someone@example.com", password: "made-up-1", token: "t1" } satisfies StoredAccount);
-    await store.update((s) => ({ ...s, account: { state: "ok", checkedAt: T0, okAt: T0, found: { waiting: 1, collected: 0 } } }));
+    await store.update((s) => ({ ...s, vacationRead: "ok", account: { state: "ok", checkedAt: T0, okAt: T0, found: { waiting: 1, collected: 0 } } }));
     const fetch = async () => Response.json({ data: [] });
     const read: number[] = [];
     for (let now = T0; now < T0 + DAY + 2 * HOUR; now += 5 * MINUTE) if ((await runShelf({ store, vault, ping, fetch, now })) === "checked") read.push(now - T0);
@@ -396,6 +396,20 @@ describe("the endpoint", () => {
     expect((await w.post({ action: "picked", ids: ["../x"] })).status).toBe(400);
   });
 
+  it("takes his word for vacation mode and back, but never over the account's own", async () => {
+    const w = await world();
+    await w.shelf.add(mail(T0));
+    const say = async (on: unknown) => (await (await w.post({ action: "vacation", on })).json()) as ShelfView;
+    expect(await say(true)).toMatchObject({ vacation: { by: "hand", end: null }, packages: [{ hold: { by: "hand" } }] });
+    const back = await say(false);
+    expect(back.vacation).toBeNull();
+    expect(back.packages[0]).not.toHaveProperty("hold");
+    expect((await w.post({ action: "vacation", on: "yes" })).status).toBe(400);
+    const own = { by: "account" as const, start: T0, end: T0 + DAY, until: T0 + 2 * DAY };
+    await w.store.update((s) => ({ ...s, vacation: own }));
+    expect((await say(false)).vacation).toEqual(own);
+  });
+
   it("keeps the parcel account's login only once it works, and never logs it", async () => {
     let ok = false;
     const w = await world(async (url) => (url.endsWith("/login") ? (ok ? Response.json({ token: "t" }) : new Response("", { status: 401 })) : Response.json({ data: [] })));
@@ -439,6 +453,85 @@ describe("what is on its way", () => {
     expect(viewOf(await store.read(), T0 + 2 * HOUR)).toMatchObject({ onWay: [], packages: [{ inside: { count: 1, what: "Desk Lamps" } }] });
     await shelf.gap();
     expect(await shelf.needsShips()).toBe(true);
+  });
+});
+
+describe("vacation mode at the lockers", () => {
+  const iso = (at: number) => new Date(at).toISOString();
+  const plans = (start: number, end: number) => [{ id: "p", status: "VACATION", vacation: { start: iso(start), end: iso(end) } }];
+  const token = `x.${Buffer.from(JSON.stringify({ id: "holder-1" })).toString("base64url")}.x`;
+  const world = async (answer: () => Response) => {
+    const w = setup();
+    await w.shelf.add(mail(T0), true);
+    await w.vault.write("parcel-account", { login: "someone@example.com", password: "made-up-1", token } satisfies StoredAccount);
+    await w.store.update((s) => ({ ...s, account: { state: "ok", checkedAt: T0, okAt: T0, found: { waiting: 1, collected: 0 } } }));
+    const calls: [string, string | undefined][] = [];
+    const fetch = async (url: string, init?: RequestInit) => {
+      calls.push([url, init?.method]);
+      if (url.includes("/account-holders/")) return answer();
+      return Response.json({ data: url.includes("COLCFM") ? [] : [parcel("a", T0, [])] });
+    };
+    return { ...w, fetch, calls };
+  };
+
+  it("reads the dates, and nothing it isn't sure of", () => {
+    const end = T0 + 5 * DAY;
+    expect(readVacation(plans(T0, end), T0)).toEqual({ by: "account", start: T0, end, until: end + DAY });
+    expect(readVacation([{ status: "ACTIVE", vacation: {} }], T0)).toBeNull();
+    expect(readVacation(plans(T0, end), end + 2 * DAY)).toBeNull();
+    expect(readVacation([{ status: "VACATION", vacation: null }], T0)).toBeUndefined();
+    expect(readVacation([{ ...plans(T0, end)[0], status: "CLOSED" }], T0)).toBeUndefined();
+    expect(readVacation({ error: "x" }, T0)).toBeUndefined();
+  });
+
+  it("read from the account, once at the next beat, it moves the fee, the question and the to-do", async () => {
+    const end = T0 + 5 * DAY;
+    const { store, vault, ping, pings, fetch, calls } = await world(() => Response.json(plans(T0 - DAY, end))), todos = new MemoryTodoStore();
+    await syncTodo(store, todos, T0);
+    expect(await runShelf({ store, vault, ping, fetch, now: T0 + HOUR })).toBe("checked");
+    expect(calls.at(-1)).toEqual([`${PARCEL_HOST}/api/consumer/account-holders/holder-1/plans`, "GET"]);
+    expect(calls.every(([, m]) => m === "GET")).toBe(true);
+    await syncTodo(store, todos, T0 + HOUR);
+    expect((await todos.load(T0)).todos[0]!.due).toBe(iso(end + DAY));
+    const p = (await store.read()).packages[0]!;
+    expect(feeAt(p)).toBe(end + DAY);
+    expect(feeClock(p, T0 + 3 * DAY)).toMatchObject({ tone: "free", text: "No daily fee" });
+    expect(await runShelf({ store, vault, ping, fetch, now: T0 + 2 * DAY - 2 * HOUR })).toBe("checked");
+    expect(pings).toEqual([]);
+    await runShelf({ store, vault, ping, fetch, now: askAt(p) });
+    expect(pings).toHaveLength(1);
+  });
+
+  it("silence clears nothing while it is on, and an arrival says there is no fee", async () => {
+    const { store, vault, ping, pings, fetch, shelf } = await world(() => Response.json(plans(T0 - DAY, T0 + 5 * DAY)));
+    await runShelf({ store, vault, ping, fetch, now: T0 + HOUR });
+    await shelf.add(mail(T0 + 2 * HOUR, { spot: { kind: "room" } }));
+    await shelf.checked(T0 + 2 * HOUR);
+    expect(pings.map((p) => p.body)).toEqual(["A package is waiting. No daily fee while vacation mode is on"]);
+    await shelf.checked(T0 + 3 * DAY);
+    expect(waiting(await store.read())).toHaveLength(2);
+  });
+
+  it("his own word stands while the account can't say or says off, and off again puts the fee back", async () => {
+    let off = false;
+    const { store, vault, ping, pings, fetch } = await world(() => (off ? Response.json([{ status: "ACTIVE" }]) : new Response("", { status: 500 }))), todos = new MemoryTodoStore();
+    await syncTodo(store, todos, T0);
+    await runShelf({ store, vault, ping, fetch, now: T0 + HOUR });
+    expect(viewOf(await store.read(), T0 + HOUR)).toMatchObject({ vacation: null, vacationRead: "failed", account: { state: "ok" } });
+    await store.update((s) => holdFees({ ...s, vacation: { by: "hand", start: T0 + HOUR, end: null, until: T0 + HOUR + VACATION_MAX_MS } }, T0 + HOUR));
+    await syncTodo(store, todos, T0 + HOUR);
+    expect((await todos.load(T0)).todos[0]!.due).toBeUndefined();
+    off = true;
+    await store.update((s) => ({ ...s, packages: s.packages.map((p) => ({ ...p, fee: 5, feePinged: false })) }));
+    await runShelf({ store, vault, ping, fetch, now: T0 + 2 * DAY + HOUR });
+    expect(viewOf(await store.read(), T0 + 2 * DAY + HOUR)).toMatchObject({ vacation: { by: "hand" }, vacationRead: "ok" });
+    expect(pings).toEqual([]);
+    expect(shelfText(await store.read(), T0 + 2 * DAY + HOUR)).toContain("no daily fee");
+    await store.update(({ vacation: _, ...s }) => holdFees(s, T0 + 2 * DAY + 2 * HOUR));
+    await syncTodo(store, todos, T0 + 2 * DAY + 2 * HOUR);
+    expect((await todos.load(T0)).todos[0]!.due).toBe(iso(T0 + 2 * DAY));
+    await runShelf({ store, vault, ping, fetch, now: T0 + 2 * DAY + 2 * HOUR });
+    expect(pings).toEqual([feePing(1)]);
   });
 });
 

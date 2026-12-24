@@ -18,7 +18,7 @@ import { AWAY, dateOf, eaters, fillOf, missingOf, plateOf, repeatOf, startAt, ty
  * The kitchen on a phone: tonight first, with the way into cooking under his thumb, then the days to come as a list.
  * A tap on a place opens a sheet with every dish; a plate held for a moment lifts, and can be carried to another day.
  */
-export function PhoneKitchen({ f, meals, today, title, weeks, buy, foot, hold, onHeld, onOpen }: { f: MealsFile; meals: Meals; today: number; title: string; weeks: ReactNode; buy: ReactNode; foot: ReactNode; hold: string | null; onHeld: () => void; onOpen: (l: Look, from?: DOMRect) => void }) {
+export function PhoneKitchen({ f, meals, today, title, weeks, buy, halves, foot, hold, onHeld, onOpen }: { f: MealsFile; meals: Meals; today: number; title: string; weeks: ReactNode; buy: ReactNode; halves: ReactNode; foot: ReactNode; hold: string | null; onHeld: () => void; onOpen: (l: Look, from?: DOMRect) => void }) {
   const w = f.week!;
   const root = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<(PlaceAt & { pick?: boolean }) | null>(null);
@@ -53,6 +53,7 @@ export function PhoneKitchen({ f, meals, today, title, weeks, buy, foot, hold, o
   return (
     <div className="kph" ref={root}>
       <Timers />
+      {halves}
       <header className="kph-top">
         <h1>{title}</h1>
         {buy}

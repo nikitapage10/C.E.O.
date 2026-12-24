@@ -358,20 +358,29 @@ $1,000 per order and no weekly cap (Nikita, 2026-11-17).
 
 ### Order: the DoorDash tab (phase 1)
 
-Haven → **DoorDash** (`/haven/doordash`) is ordering out, its own dashboard apart from the Kitchen's meal prep (Nikita,
-2026-11-17; the Kitchen's Order button and step are gone, and Shop's DoorDash grocery tab stays in the Kitchen). It is
-photo first, in DoorDash's orange on the Desk's dark chrome: an **Active order** strip while an order placed from the
-Desk (the last 3 hours) or one in the history (the last 2 hours) is on its way (`order status`, every 15 s while it's
-processing, then every minute, half an hour at most, only on screen); the **Tonight** hero with the search box and
-cuisine chips (each runs a search); **Your usuals** and **Order again** as large photo cards with one-tap **Reorder**
-and **Menu**; **Nearby** as a grid of store cards (`find-nearby-stores --max 16`, kept 20 minutes in the sealed file);
-a store's page with its header picture, logo, deals and the menu with each dish's photo, price and a **+** quick add
-(a dish with a required choice opens its sheet instead); a cart bar with the running subtotal that opens the cart
-drawer; and **Orders**. A store or dish without a picture gets a warm orange stand-in with its letter or cuisine.
+**DoorDash** (`/haven/kitchen/doordash`) is the other half of the kitchen, one word away in its title (**Meal prep /
+DoorDash**) on the computer and the phone, and it never waits on the week's plan (Nikita, 2026-12-24). It wears the
+kitchen's look (`ddtab.css`); only **Place order** is DoorDash's orange.
+
+- **A meal.** Search and cuisines; then up to four past orders worth repeating now, each with its reason ("Your
+  Wednesday place, 3 times"; [`picks.ts`](../api/_haven/doordash/picks.ts) reads the order history, no AI); **New to
+  you** (well-rated places nearby he hasn't ordered from); **Order again**; and everything **Nearby**
+  (`find-nearby-stores --max 16`, kept 20 minutes in the sealed file). A store's page has its picture, deals and menu.
+- **Anything else.** Any grocery, drug or corner store that delivers (`grocery-stores`, kept 20 minutes): search it
+  (`shop-find`, the CLI's `find-items`), tap an aisle, or tap a line of the Kitchen list. A list line bought this way is
+  ticked off when the order is placed.
+- **The cart** stays open beside the page on a computer, and is a bar and a sheet on a phone. **− / +** change a
+  quantity (`qty`): more adds the difference, fewer takes the line out and adds it back with the choices it was made
+  with (`made` on the stored cart), so a dish whose choices the Desk never saw can only be taken out. **Goes with it**
+  offers what he had from there before, then the place's favorites, then sides and drinks. One cart at a time: adding
+  from another store asks first.
+- An order on its way shows on top (`order status`, every 15 s while it's processing, then every minute, half an hour
+  at most, only on screen). **Orders** has the receipts.
+
 Pictures are DoorDash's own: `parse.ts` looks under several field names (a store's `cover_image_url`, `cover_img_url`,
 `header_image_url`, `image_url` and near ones, its `logo_url`, a dish's `image_url`, `img_url`, `photo_url`, an
 `images` list, or an object with a `url`) and keeps only https on DoorDash's hosts or its `doordash-static` S3 bucket;
-the page loads them lazily with no referrer. `/haven/doordash?store=<id>` opens a store directly. The meal plan's
+the page loads them lazily with no referrer. `?store=<id>` opens a store and `?shop=<id>` a shop. The meal plan's
 order-in meals link here with `?slot=sat-dinner&week=<Monday>` (and `store` when one is remembered for that meal): the
 tab says "Ordering for Saturday dinner", and a store's page offers **Remember for Saturday dinners** (the planner's
 `order-store` edit). Signed out or expired, it shows the Sign in to DoorDash card in place of everything else. Every call is `POST /api/haven/doordash/order` (passkey session only; a phone key or
@@ -931,6 +940,11 @@ the light version), `PetsPage.tsx` has the controls. The fountain runs only whil
 it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
 niche says "waiting" and nothing else is put up.
 
+In the light version (his 2019 Mac, where the page didn't work at all) and where a browser can't draw 3D, the page is pictures of the
+same room, `PetsStill.tsx`, and three.js is never loaded. The pictures come from the real stage (`node scripts/pets-stills.mjs`, run it again
+after changing the stage, a machine or how Myshka sits). `petStills.ts` picks them: each machine has a picture for each state its reading can
+be matched to exactly (food low, lid open, water running), and every number, the lamps and the buttons are the page's own, live.
+
 Myshka is the Lattice's own model on the Lattice's own rig (`myshkaHouse.ts`, `apps/world/src/pets/myshkaPose.ts`: his walk, run
 and washing are real cat clips baked onto him by `scripts/retarget-cat.mjs`, one fix for every page that has him), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
@@ -942,6 +956,10 @@ His legs (2026-12-23): Meshy's rig put the elbow at the front of the foreleg and
 were repainted: each leg bends at the elbow at its back, the wrist, the knee and the hock, and a paw is one solid piece. His walk moves those joints by turning
 *and* placing the leg bones, so its position tracks must stay. When he sits or washes, a paw near the floor is levelled onto it and his tail lies on the floor, not through it. `scripts/retarget-cat.mjs` alone
 would undo this: it writes clips but knows nothing of the leg fix.
+
+How he sits (2026-12-24, Nikita: "his chest is super far forward"): the sit came from a cat of another build, whose paws ended up under his belly.
+His back is raised, his forelegs stand straight under his chest and his head stays level, in the sit and while he washes. The washing itself is unchanged.
+Look at any new pose from the side, beside photos of real cats, before it ships: chest and nose above the toes, paws flat, forelegs upright (matched that way later the same day).
 
 ## The Hall page
 
@@ -985,7 +1003,7 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   collected (matched by delivery time, `api/_haven/parcelAccount.ts`); or, 45 minutes after a reminder should have come and
   didn't, worded as "Looks picked up". Undo brings it back.
 - **The parcel account.** Its web API is unofficial. Nikita types the login once on the page; it is tried first, then sealed as
-  `parcel-account` in the home vault. Only the sign-in and the parcel list are ever called, and only while something waits:
+  `parcel-account` in the home vault. Only the sign-in, the parcel list and the locker plans (for vacation mode) are ever called, all reads, and only while something waits:
   twice a day, 20 minutes after a code was up at the kiosk, just before a fee question, and when a reminder is late. One
   refused sign-in forgets the login, so it never locks him out.
 - **History.** The page lists the last 30 days. The first run reads 31 days of parcel mail in one go; the account then gives the
@@ -998,11 +1016,15 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   of carrier, names what is in that parcel. If it could be either of two parcels it names neither. A delivery with no notice to match
   after an hour is listed as "no locker notice came".
 - **From afar.** "Have someone else pick it up" hands the place, code and time to the phone's own share sheet (the clipboard on a
-  computer); nothing is sent by the Desk, and the words never name the building. When the device's clock isn't the one at home,
-  the page points at Parcel Pending's vacation mode. A day's price after the free ones is said only when the mail said it.
+  computer); nothing is sent by the Desk, and the words never name the building. A day's price after the free ones is said only when the mail said it.
+- **Vacation mode.** The account read also brings the lockers' vacation dates (`readVacation`; the rest of that answer, which holds an
+  address, is dropped). While it is on, `holdFees` marks each waiting package and `feeAt` moves to the end of the day after it ends, so the
+  page, the to-do, the pings and Skippy stop warning together. It has no row on the page (his ask), but for one case: when the
+  account can't be read, a switch there is his own word for it (`by: "hand"`, 30 days at most). It changes nothing at Parcel Pending. A missing reminder clears nothing while it is on.
+- **Who brought it.** The carrier's own logo (`rooms/haven/web/carriers.ts`, `CarrierMark.tsx`), from the mail's "Delivered by" line; one with no logo is named in words.
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
-- **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.
+- **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `vacation`, `signin`, `signout`), passkey only.
 - **Today and Home.** One to-do stands for what waits, due when the first starts to cost (`api/_haven/packageTodo.ts`). It ticks itself
   off when they are gone; ticked by hand, the shelf clears the packages it stood for. A count and a time only, and no ping of its own.
 - **Pings.** Arrived (with when free pickup ends and what a day costs then), free pickup ending, "Did you get your package?" (Got it / Not yet), storage now charging. Counts only.

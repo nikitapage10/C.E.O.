@@ -7,6 +7,8 @@
  *                                               Bookie's asides (#345, no sports) and the pinned ones. Cached at the
  *                                               edge for a minute, and each warm instance reads Polymarket at most
  *                                               once a minute; any query string is sent back to the bare address.
+ * GET  /api/exchange-markets?market=<id>&span=week  → PmBars: one market's candlesticks over a day, a week or a month,
+ *                                               for the big chart. Cached at the edge for five minutes.
  * POST /api/exchange-markets { action, … }    → signed in with the Desk passkey (requireSession): "pin" with `ref`
  *                                               (a market id, slug or polymarket.com link) or "unpin" with `id`.
  *                                               Answers the fresh board, never cached.
@@ -18,13 +20,15 @@
 
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
-import { ID, readTop, readWatch, readWorld, resolveRef, type Fetcher } from "./polymarket.js";
-import { PM_WATCH_MAX, type PmBoard, type PmMarket, type PmWorld } from "./types.js";
+import { ID, readChart, readTop, readWatch, readWorld, resolveRef, type Fetcher } from "./polymarket.js";
+import { PM_SPANS, PM_WATCH_MAX, type PmBoard, type PmMarket, type PmWorld } from "./types.js";
 import { pickWatchStore, type WatchStore } from "./watchlist.js";
 
 export const PATH = "/api/exchange-markets";
 /** How long the edge and a warm instance keep an answer. */
 export const FRESH_S = 60;
+/** How long the edge keeps a market's chart. */
+const CHART_S = 300;
 /** How long a last good read may stand in when Polymarket doesn't answer. */
 const STALE_MS = 30 * 60_000;
 
@@ -110,7 +114,17 @@ async function board(deps: ExchangeDeps, ids: string[], force = false): Promise<
 
 export async function GET(request: Request, deps: ExchangeDeps = live()): Promise<Response> {
   const url = new URL(request.url);
-  // The board takes no parameters: a made-up query would miss the edge cache and cost Polymarket reads.
+  const market = url.searchParams.get("market");
+  const span = PM_SPANS.find((s) => s === url.searchParams.get("span"));
+  if (market !== null && ID.test(market) && span) {
+    try {
+      const bars = await readChart(deps.fetcher, market, span);
+      return bars ? json(bars, 200, `public, s-maxage=${CHART_S}, stale-while-revalidate=${CHART_S}`) : json({ error: "not-found" }, 404);
+    } catch {
+      return json({ error: "upstream" }, 502);
+    }
+  }
+  // The board itself takes no parameters: a made-up query would miss the edge cache and cost Polymarket reads.
   const extra = [...url.searchParams.keys()].some((k) => k !== "exchange") || url.searchParams.getAll("exchange").length > 1;
   if (extra) return new Response(null, { status: 308, headers: { Location: PATH, "Cache-Control": "public, s-maxage=3600" } });
   const ids = deps.watch ? await deps.watch.read().catch(() => []) : [];

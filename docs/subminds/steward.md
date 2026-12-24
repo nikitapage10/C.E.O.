@@ -25,8 +25,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   scene never leaves the room dark, always has an end that puts the lights back, and leaves the projector out. The room
   switches are on and off only: never promise a dim or a fade for them. Never test on the real lights without asking.
 - **Kitchen:** the week opens on Cook once it has started (Shop only before the week begins). Recipes have full steps
-  (5 to 8, with cues). DoorDash lives inside the Kitchen behind a Meal prep / DoorDash switch (#1208); on the phone,
-  one slim header and DoorDash as one feed with a floating cart (#1212).
+  (5 to 8, with cues). DoorDash lives inside the Kitchen behind a Meal prep / DoorDash switch (#1208) and
+  is a full page of its own, never tied to the meal plan: meals, any shop, a cart that changes, suggestions
+  (Nikita, 2026-12-24). Home's Kitchen entry stays the short one.
 - **Device rails:** the feed cap, the litter gate and named rooms always apply. The Petlibro schedule lives on the
   feeder, read by serial number.
 - **The closet** (`/haven/closet`, #1348): one rail, and every garment a real thing hanging from it. Pieces are always
@@ -115,6 +116,14 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   Moving a piece shows its path and the distance as a game counts it (an inch is 5 ft, `islandView.ts`). The d20 (`islandDie.ts`) draws its number
   first and rolls to it, never the other way round. If the table ever looks
   too thin, check the camera first: `setViewOffset` was given 1 by 1 and squashed it on a phone (2026-12-23).
+- **The island's scenes** (#1367; Nikita, 2026-12-24): what the island is for is a quick picture on the real counter from the
+  projector, without starting the whole Counter Intelligence project. `rooms/haven/web/table/` draws them: `/island/<scene>` is the
+  picture alone, full screen, one link a scene (`/island` is the last one shown), its own small page (`apps/world/island.html`,
+  about 40 kB, no React, no three.js) that needs no sign-in, so **nothing private, no words and no calls to the site ever go on it**.
+  A scene is one entry in `scenes.ts`: `paint` once, `draw` every frame, `inch` a real inch on the counter (the battle map's squares are
+  one inch). "Fit" drags four corners onto the island, which also undoes the mirror's flip, kept on that device (`fit.ts`). The
+  Island page lays the same scenes on the 3D island; pieces and the d20 are only on the Tide and the battle map. Switching the projector
+  on by itself is **not wanted yet** (Nikita, 2026-12-24).
 - **One scale, off the real floor plan** (Nikita, 2026-12-23): an inch is `RISE` (1.76) plan units everywhere, walls,
   furniture and island alike; nothing gets a scale of its own. The stored plan is marked `measured`, so `furnish.ts` keeps its
   rooms, doors, windows, balconies, fridge, range and sink exactly where they are; its older fixes (straightened,
@@ -209,6 +218,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   `tideTable.ts` (the chart, water and fog), `islandScene.ts`, `islandRoom.ts` (the real island, its stools and floor), `islandBirds.ts`, `islandPieces.ts`, `IslandTab.tsx` (the page).
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
+
+- The laundry is his **utility closet** (Nikita, 2026-12-23): no water heater in it, and its doorway to the kitchen is the one
+  inside doorway with a door drawn (`utilityDoorway`, `house.ts`). Its room id stays `laundry`.
 
 **One material, several shader hooks:** the block round the home is held back (`HUSH`, #1076, Nikita: too bright, it took
 the focus off the apartment) in its materials' `onBeforeCompile`. The weather (#1358) set that same hook and silently wiped

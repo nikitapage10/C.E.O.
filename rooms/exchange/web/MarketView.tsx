@@ -1,11 +1,11 @@
 import { useId, useState } from "react";
-import { KIND_LABEL, asideLine } from "../data/asides.ts";
+import { asideLine } from "../data/asides.ts";
 import { labels } from "../data/hall.ts";
 import { isPmWorld, money, move, moveTone, pct, PIN_ERROR, PM_WATCH_MAX, sparkAgo, sparkPath, sparkY, usePolymarket, type PmBoard, type PmMarket, type PmStatus } from "../data/polymarket.ts";
 
 /**
- * One market read in full (its chance, the day's move and price, what's traded, its link and pin): beside the columns
- * when one is pressed, and under its own row in the page's lists, which open in place.
+ * One market read in full (its chance, the day's move and price, what's traded, its link and pin): under
+ * its own row in the page's lists, which open in place. The big chart's words (FloorHud.tsx) use the same facts and pin.
  * Read-only public data: nothing here trades, and every word in it came from Polymarket, so it is drawn as text only.
  */
 
@@ -128,84 +128,71 @@ function Day({ m }: { m: PmMarket }) {
   );
 }
 
-/** `onClose`: it stands beside the columns with its own name, chance and way back; without it, its row says those. */
-export function MarketView({ m, onClose }: { m: PmMarket; onClose?: () => void }) {
+/** What's traded on it and when it closes. */
+export function Facts({ m }: { m: PmMarket }) {
+  return (
+    <dl className="xc-facts">
+      <div>
+        <dt>Traded today</dt>
+        <dd>{m.closed ? "Closed" : money(m.volume24h)}</dd>
+      </div>
+      <div>
+        <dt>Traded ever</dt>
+        <dd>{money(m.volume)}</dd>
+      </div>
+      <div>
+        <dt>Closes</dt>
+        <dd>{closes(m.endDate)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** Pin it, or read it where it lives. */
+export function Acts({ m }: { m: PmMarket }) {
   const board = usePolymarket((s) => s.board);
   const busy = usePolymarket((s) => s.busy);
   const error = usePolymarket((s) => s.error);
   const pin = usePolymarket((s) => s.pin);
   const unpin = usePolymarket((s) => s.unpin);
   const pinned = !!board?.watchlist.includes(m.id);
-  const world = isPmWorld(m) ? m : null;
   return (
-      <article key={m.id} className={onClose ? "xc-one" : "xc-one is-row"}>
-        {onClose && (
-          <>
-        <p className="xc-kick">
-          <span>{world ? KIND_LABEL[world.kind] : "Polymarket"}</span>
-            <button type="button" className="xc-x" onClick={onClose} aria-label="Back to the floor">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-              </svg>
-            </button>
+    <>
+      <p className="xc-acts">
+        {board?.canPin && (
+          <button type="button" className="xc-btn" aria-pressed={pinned} disabled={busy !== null} onClick={() => void (pinned ? unpin(m.id) : pin(m.id))}>
+            {pinned ? "Take off the watchlist" : "Pin to the watchlist"}
+          </button>
+        )}
+        {m.url && (
+          <a className="xc-link" href={m.url} target="_blank" rel="noopener noreferrer nofollow">
+            Open on Polymarket
+          </a>
+        )}
+      </p>
+      {error && (
+        <p className="xc-err" role="status">
+          {PIN_ERROR[error]}
         </p>
-        <h2 className="xc-q">{m.question}</h2>
-        <div className="xc-fig">
-          <strong>{pct(m.prob)}</strong>
-          <p>
-            <span>{m.outcome.toLowerCase() === "yes" ? "chance of yes" : `chance of ${m.outcome}`}</span>
-            <span>
-              {moveTone(m.change24h) === "flat" ? (
-                "Held since yesterday"
-              ) : (
-                <>
-                  <Move c={m.change24h} /> points since yesterday
-                </>
-              )}
-            </span>
-          </p>
-        </div>
-          </>
-        )}
-        <Day m={m} />
-        {world && (
-          <blockquote className="xc-say">
-            {asideLine(world)}
-            <cite>the Bookie</cite>
-          </blockquote>
-        )}
-        <dl className="xc-facts">
-          <div>
-            <dt>Traded today</dt>
-            <dd>{m.closed ? "Closed" : money(m.volume24h)}</dd>
-          </div>
-          <div>
-            <dt>Traded ever</dt>
-            <dd>{money(m.volume)}</dd>
-          </div>
-          <div>
-            <dt>Closes</dt>
-            <dd>{closes(m.endDate)}</dd>
-          </div>
-        </dl>
-        <p className="xc-acts">
-          {board?.canPin && (
-            <button type="button" className="xc-btn" aria-pressed={pinned} disabled={busy !== null} onClick={() => void (pinned ? unpin(m.id) : pin(m.id))}>
-              {pinned ? "Take off the watchlist" : "Pin to the watchlist"}
-            </button>
-          )}
-          {m.url && (
-            <a className="xc-link" href={m.url} target="_blank" rel="noopener noreferrer nofollow">
-              Open on Polymarket
-            </a>
-          )}
-        </p>
-        {error && (
-          <p className="xc-err" role="status">
-            {PIN_ERROR[error]}
-          </p>
-        )}
-      </article>
+      )}
+    </>
+  );
+}
+
+/** What opens under a market's row, which already says its name, chance and move. */
+export function MarketView({ m }: { m: PmMarket }) {
+  return (
+    <article className="xc-one">
+      <Day m={m} />
+      {isPmWorld(m) && (
+        <blockquote className="xc-say">
+          {asideLine(m)}
+          <cite>the Bookie</cite>
+        </blockquote>
+      )}
+      <Facts m={m} />
+      <Acts m={m} />
+    </article>
   );
 }
 

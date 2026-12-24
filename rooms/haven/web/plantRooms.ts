@@ -80,7 +80,8 @@ export function buildRooms(kit: RoomKit, { plaster, boards, now = new Date(), wi
     const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.007, 0.92, 6), black, 80), m4 = new THREE.Matrix4();
     for (let i = 0; i < 80; i++) bars.setMatrixAt(i, m4.makeTranslation(at(i * 0.112), 0.58, -1.45));
     s.add(bars);
-    add(s, new THREE.PlaneGeometry(22, 9), sky, at(6), 2.6, -5, false);
+    // Square to the room and a little nearer than the office's, so the garage across the way is what these windows look at.
+    add(cabinet, new THREE.PlaneGeometry(22, 9), sky, 7.9, 2.6, BACK - 4, false);
   }
   // A small black bed in front, for whoever comes to look.
   const bed = V(0.14, 0, 0.66);

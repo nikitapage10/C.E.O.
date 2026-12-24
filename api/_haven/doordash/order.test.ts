@@ -4,6 +4,7 @@ import { MemoryAuthStore } from "../../_desk/store.ts";
 import { signedInCookie } from "../../_desk/testing.ts";
 import { HomeVault, homeKey } from "../devices/vault.ts";
 import { KitchenList } from "../list.ts";
+import { picksOf } from "./picks.ts";
 import { commandName, resultOf, type DdCall, type DdResult, type DdRunner, type Spawned } from "./cli.ts";
 import { doordashOrderPost, errorOf, GROCERY_MAX, INTENT, listNameFor, PREVIEW_MS, type OrderDeps } from "./order.ts";
 import {
@@ -718,6 +719,70 @@ describe("Shop's DoorDash tab, the route's grocery actions (#1195, phase 3)", ()
     expect(add).toContain("eeeeeeee-0000-1111-2222-333333333333");
     for (const bad of [[], [{ id: "501", name: "x", qty: 0 }], [{ id: "5;01", name: "x", qty: 1 }], [{ id: "501", name: "x", qty: 1.234 }], Array.from({ length: GROCERY_MAX + 1 }, (_, i) => ({ id: String(600 + i), name: "x", qty: 1 }))])
       expect((await t.send({ action: "grocery-add", lines: bad })).status).toBe(400);
+  });
+});
+
+describe("the DoorDash page: any shop, a cart that changes, and what to order", () => {
+  const LINE = (qty: number) => ok({ cart_uuid: CART, cart: { store_name: "Ramen Bar", store_id: 928163, items: [{ id: "l1", item_id: "231", name: "Tonkotsu", quantity: qty }] } });
+  const start = async (answers: Record<string, Answer> = {}) => {
+    const t = await setup({ "cart add-items": LINE(2), "cart show": LINE(2), "cart remove-item": ok({ cart_uuid: CART, cart: { items: [] } }), ...answers });
+    await t.send({ action: "add", storeId: "928163", menuId: "1657275", storeName: "Ramen Bar", item: { id: "231", name: "Tonkotsu", qty: 2, options: [{ id: "o1", name: "Firm" }] } });
+    t.cli.calls.length = 0;
+    return t;
+  };
+  const added = (t: { cli: { calls: { cmd: readonly string[] }[] } }) =>
+    t.cli.calls.filter((c) => commandName(c.cmd) === "cart add-items").map((c) => (JSON.parse(c.cmd[c.cmd.indexOf("--items-json") + 1]!) as { quantity: number; nested_options?: { id: string }[] }[])[0]!);
+
+  it("more of a line adds the difference with the same choices, and never takes the line out", async () => {
+    const t = await start();
+    expect((await t.send({ action: "qty", lineId: "l1", qty: 5 })).body.ok).toBe(true);
+    expect(added(t)).toMatchObject([{ quantity: 3, nested_options: [{ id: "o1" }] }]);
+    expect(t.cli.calls.map((c) => commandName(c.cmd))).toEqual(["cart show", "cart add-items"]);
+  });
+
+  it("fewer takes the line out and puts back what's left, and says so when that fails", async () => {
+    const t = await start();
+    expect((await t.send({ action: "qty", lineId: "l1", qty: 1 })).body.ok).toBe(true);
+    expect(added(t)).toMatchObject([{ quantity: 1, nested_options: [{ id: "o1" }] }]);
+    expect(t.cli.calls.map((c) => commandName(c.cmd))).toEqual(["cart show", "cart remove-item", "cart add-items"]);
+    const bad = await start();
+    bad.cli.answers["cart add-items"] = ok({ item_errors: [{ item_name: "Tonkotsu", message: "Sold out" }] });
+    expect((await bad.send({ action: "qty", lineId: "l1", qty: 1 })).body).toMatchObject({ ok: false, error: "fell-out", name: "Tonkotsu" });
+  });
+
+  it("won't guess at a line it didn't add, or a silly quantity", async () => {
+    const t = await start({ "cart show": ok({ cart_uuid: CART, cart: { items: [{ id: "l9", item_id: "999", name: "Gyoza", quantity: 1 }] } }) });
+    expect(await t.send({ action: "qty", lineId: "l9", qty: 2 })).toMatchObject({ status: 409, body: { error: "cant-change", cart: { lines: [{ canChange: false }] } } });
+    for (const qty of [0, 21, 1.5, "2"]) expect((await t.send({ action: "qty", lineId: "l9", qty })).status).toBe(400);
+    expect(added(t)).toEqual([]);
+  });
+
+  it("a change of quantity drops the price he saw, so it can't be placed", async () => {
+    const t = await start();
+    const p = (await t.send({ action: "preview" })).body.preview as { id: string };
+    await t.send({ action: "qty", lineId: "l1", qty: 3 });
+    expect((await t.send({ action: "place", previewId: p.id, key: "key-0000-0000-0011", tipCents: 0, totalCents: 3820 })).body.error).toBe("stale");
+    expect(submits(t.cli)).toEqual([]);
+  });
+
+  it("finds anything at any shop, and adds it by looking up its menu", async () => {
+    const t = await setup({ "find-items": ok({ results: { "paper towels": [{ item_id: "i_77", name: "Paper Towels (6 ct)", price: 9.99 }] } }), "item-details": ok({ menu_id: "99002" }), "cart add-items": LINE(1) });
+    expect((await t.send({ action: "shop-find", storeId: "777001", query: "paper towels" })).body.items).toEqual([{ id: "77", name: "Paper Towels (6 ct)", priceCents: 999, image: null }]);
+    expect((await t.send({ action: "shop-find", storeId: "77; rm", query: "x" })).status).toBe(400);
+    const r = await t.send({ action: "add", storeId: "777001", storeName: "Fresh Mart", item: { id: "77", name: "Paper Towels (6 ct)", qty: 1, options: [] } });
+    expect(r.body.ok).toBe(true);
+    expect(t.cli.calls.at(-1)!.cmd).toContain("99002");
+  });
+
+  it("suggests from the history: this weekday and time first, never what was just had, and groceries not at all", () => {
+    const now = Date.parse("2026-12-24T01:00:00Z"); // Wednesday, 6 PM in Denver.
+    const o = (id: string, store: string, when: string, grocery = false) => ({ id, store, storeId: store, when, items: [id], reorderable: true, totalCents: 2000, pickup: false, grocery, image: null });
+    const got = picksOf([o("a1", "Ramen", "2026-12-17T01:00:00Z"), o("a2", "Ramen", "2026-12-10T01:00:00Z"), o("b1", "Tacos", "2026-12-23T01:00:00Z"), o("b2", "Tacos", "2026-12-20T01:00:00Z"), o("c", "Pancakes", "2026-10-04T15:00:00Z"), o("g", "Market", "2026-12-21T01:00:00Z", true)], now);
+    expect(got.map((p) => [p.store, p.why])).toEqual([
+      ["Ramen", "Your Wednesday place, 2 times"],
+      ["Tacos", "2 times for dinner"],
+      ["Pancakes", "Not since October"],
+    ]);
   });
 });
 

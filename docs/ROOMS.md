@@ -214,8 +214,12 @@ quests, trips and memories in it. `web/engine/` is the map: `world.js` (the came
 MapLibre with OpenFreeMap's tiles), `city.js` (three.js: buildings, streets, water and nanites round where he looks),
 `builder.js` and `paths.js` (two workers: a square's shapes, and a drive's route), `flow.js` (live traffic: only slow
 streets, through `/api/frontier-traffic`; when it can't answer, nothing says "live"). `web/places.ts` is what his items mean
-and how his calendar and to-dos become quests; a place it guesses is only ever offered. `web/outside.ts` is every
-request that isn't a map square. His items live with Home's (`api/_home`), and the Desk hands them over in
+and how his calendar and to-dos become quests. His places come only from him: the survey (`web/survey.tsx`, questions in
+`web/intake.ts`) opens on the map once, and nothing found in his email or calendar is offered as a place of his; it
+becomes a moment or a trip in the journal (`web/journal.tsx`), with his words and photos. A to-do is a quest only when it
+is out in the world. A quest's route goes to his phone (`/api/frontier-phone`) or its camera (`web/qr.ts`).
+`web/outside.ts` is every request that isn't a map square. The light version draws less here, but the lights keep moving
+(`asksStill()`, not `prefers-reduced-motion`, which the light version sets for every page). His items live with Home's (`api/_home`), and the Desk hands them over in
 `apps/desk/src/frontier/feed.ts`. Map credits stay on screen. Rules from Nikita: black and gold like the first network
 view, nothing invented, and his home only in the private store.
 

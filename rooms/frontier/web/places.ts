@@ -1,9 +1,11 @@
+import { errandOf, ROLES, type Role } from "./intake.ts";
 import type { Ev, Items, Todo, Trip } from "@ceo/desk/frontier/feed.ts";
 
 /**
  * What Frontier's items mean (#1381): the places, visits and memories read from his private store, and the quests made from
  * his own calendar, to-dos and trips. Pure, so it is tested on its own. Nothing here is ever made up: a quest is one of
- * his own entries, and a place it might happen at is only ever a suggestion until he keeps it.
+ * his own entries. A place is somewhere he goes, and only he says so (intake.ts); where an email or his calendar says he
+ * was or will be is a moment instead (Nikita, 2026-12-24: "these aren't like my places").
  */
 
 export const CATS = {
@@ -49,7 +51,9 @@ export interface Place {
   q: string[];
   /** The trip it is the end of. */
   trip?: string;
-  /** Not his yet: found in his email or calendar, waiting on Keep or Not mine. */
+  /** What it is to him ("grocery", "folks"), as he answered: an errand of that kind belongs here. */
+  k?: Role;
+  /** Found in his email or calendar, and still kept as a place: settleOf() makes a moment of it. */
   from?: "email" | "calendar" | "skippy";
   /** A suggestion's own appointment: day, hour, and a plain title. */
   when?: { d: string; a?: number; n: string };
@@ -57,19 +61,37 @@ export interface Place {
   offer?: { n: string; from: string; to: string };
   own?: Own;
 }
+/** Something that happened, or is about to, at a point in the world and on a day. */
 export interface Memory {
   id: string;
   n: string;
+  /** His story of it. */
   t: string;
   d: string;
   lat: number;
   lng: number;
+  /** The place of his it was at. */
   p?: string;
+  /** The hall, house or city it was at, in words. */
+  at?: string;
+  c?: Cat;
+  /** Its hour, on the clocks there, and its last day when it is longer than one. */
+  a?: number;
+  e?: string;
+  /** The trip it belongs to, when he said so. Otherwise its day and distance say it (storyOf). */
+  trip?: string;
+  /** His photos of it, by their names in the private store (api/_frontier/photos.ts). */
+  ph: string[];
+  /** Its own page, for a public event. */
+  u?: string;
+  /** Written down from his email or calendar, not by him. */
+  found?: boolean;
 }
 
 type Loose = Record<string, unknown>;
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
 const strings = (v: unknown, max: number, many: number): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "").slice(0, many).map((x) => x.slice(0, max)) : []);
+const isRole = (v: unknown): v is Role => typeof v === "string" && Object.hasOwn(ROLES, v);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (v: unknown): v is string => typeof v === "string" && DAY.test(v);
 const isPoint = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "number" && Number.isFinite(x));
@@ -92,7 +114,7 @@ export function readPlace(id: string, v: Loose): Place | null {
   return {
     id, n, ...at, c: isCat(v.c) ? v.c : "other", t: text(v.t, 1200),
     been: strings(v.been, 10, 400).filter(isDay).sort(), a: strings(v.a, 160, 20), q: strings(v.q, 80, 60),
-    ...(text(v.tr, 48) && { trip: text(v.tr, 48) }),
+    ...(text(v.tr, 48) && { trip: text(v.tr, 48) }), ...(isRole(v.k) && { k: v.k }),
     ...((v.s === "email" || v.s === "calendar" || v.s === "skippy") && { from: v.s }),
     ...(w && isDay(w.d) && text(w.n, 80) && { when: { d: w.d, n: text(w.n, 80), ...(typeof w.a === "number" && w.a >= 0 && w.a < 24 && { a: w.a }) } }),
     ...(o && text(o.n, 80) && isDay(o.from) && isDay(o.to) && o.to >= o.from && { offer: { n: text(o.n, 80), from: o.from, to: o.to } }),
@@ -103,7 +125,7 @@ const near6 = (x: number) => Math.round(x * 1e6) / 1e6;
 export const placeValue = (p: Place): Loose => ({
   n: p.n, la: near6(p.lat), ln: near6(p.lng), c: p.c,
   ...(p.t && { t: p.t }), ...(p.been.length && { been: p.been.slice(-400) }), ...(p.a.length && { a: p.a.slice(0, 20) }), ...(p.q.length && { q: p.q.slice(-60) }),
-  ...(p.trip && { tr: p.trip }), ...(p.from && { s: p.from }), ...(p.when && { w: p.when }), ...(p.offer && { tp: p.offer }), ...(p.own && { b: p.own }),
+  ...(p.trip && { tr: p.trip }), ...(p.k && { k: p.k }), ...(p.from && { s: p.from }), ...(p.when && { w: p.when }), ...(p.offer && { tp: p.offer }), ...(p.own && { b: p.own }),
 });
 const each = <T,>(items: Items, kind: string, read: (id: string, v: Loose) => T | null): T[] =>
   Object.entries(items).flatMap(([k, { v }]) => {
@@ -112,23 +134,56 @@ const each = <T,>(items: Items, kind: string, read: (id: string, v: Loose) => T 
   });
 /** His places, the ones he goes to most first; suggestions last. */
 export const placesOf = (items: Items): Place[] => each(items, "place", readPlace).sort((a, b) => +(b.id === HOME_ID) - +(a.id === HOME_ID) || +!!a.from - +!!b.from || b.been.length - a.been.length || a.n.localeCompare(b.n));
-/** What he has been offered: what is still ahead first and soonest, then the latest of what has passed. */
-export const offeredOf = (places: readonly Place[], today: string): Place[] => {
-  const d = (p: Place) => p.when?.d ?? p.offer?.from ?? "", ahead = (p: Place) => (p.when?.d ?? p.offer?.to ?? "") >= today;
-  return places.filter((p) => p.from).sort((a, b) => +ahead(b) - +ahead(a) || (ahead(a) ? d(a).localeCompare(d(b)) : d(b).localeCompare(d(a))) || a.n.localeCompare(b.n));
-};
-/** A suggestion he said yes to. What he had there on a day gone by is a visit, so the fog clears round it. */
-export function keptOf(p: Place, today: string): Place {
-  const { from: _f, offer: _o, ...own } = p;
-  const d = p.when?.d;
-  return d && d < today && !p.been.includes(d) ? { ...own, been: [...p.been, d].sort() } : own;
+/**
+ * What was found in his email and calendar, once offered as his places, put where it belongs: an outing becomes a moment on
+ * its own day, a trip one of his trips. The ids follow from the old ones, so two devices settling at once agree.
+ */
+export function settleOf(places: readonly Place[], today: string): Array<[key: string, v: Loose | null]> {
+  return places.flatMap((p): Array<[string, Loose | null]> => {
+    if (!p.from) return [];
+    const { from: _f, offer, ...own } = p, id = `f-${p.id}`.slice(0, 48);
+    if (offer) return [[`trip:${id}`, { n: offer.n, st: offer.to < today ? "Past" : "Booked", from: offer.from, to: offer.to, o: 0 }], [`place:${p.id}`, placeValue({ ...own, trip: id })]];
+    if (!p.when) return [[`place:${p.id}`, null]];
+    return [[`memory:${id}`, memoryValue({ id, n: p.when.n, d: p.when.d, t: p.t, at: p.n, c: p.c, lat: p.lat, lng: p.lng, ph: [], found: true, ...(p.when.a !== undefined && { a: p.when.a }) })], [`place:${p.id}`, null]];
+  });
 }
+export const MEMORY_COLOR = "#dcb6f2";
+export const TRIP_COLOR = "#9fb4e8";
+const links = /^https:\/\/[^\s"'<>]{4,300}$/;
+export const PHOTOS_MOST = 40;
+/** His moments, the latest first. */
 export const memoriesOf = (items: Items): Memory[] =>
-  each(items, "memory", (id, v) => {
+  each(items, "memory", (id, v): Memory | null => {
     const n = text(v.n, 90), at = spotOf(v);
-    return n && at && isDay(v.d) ? { id, n, t: text(v.t, 3000), d: v.d, ...at, ...(text(v.p, 48) && { p: text(v.p, 48) }) } : null;
-  }).sort((a, b) => b.d.localeCompare(a.d));
-export const memoryValue = (m: Memory): Loose => ({ n: m.n, d: m.d, la: near6(m.lat), ln: near6(m.lng), ...(m.t && { t: m.t }), ...(m.p && { p: m.p }) });
+    if (!n || !at || !isDay(v.d)) return null;
+    return {
+      id, n, t: text(v.t, 3000), d: v.d, ...at, ph: strings(v.ph, 16, PHOTOS_MOST).filter((x) => /^[0-9a-f]{16}$/.test(x)),
+      ...(text(v.p, 48) && { p: text(v.p, 48) }), ...(text(v.v, 90) && { at: text(v.v, 90) }), ...(isCat(v.c) ? { c: v.c } : {}), ...(typeof v.a === "number" && v.a >= 0 && v.a < 24 && { a: v.a }),
+      ...(isDay(v.e) && v.e > v.d && { e: v.e }), ...(text(v.tr, 48) && { trip: text(v.tr, 48) }), ...(links.test(text(v.u, 320)) && { u: text(v.u, 320) }), ...(v.s ? { found: true } : {}),
+    };
+  }).sort((a, b) => b.d.localeCompare(a.d) || (b.a ?? 0) - (a.a ?? 0));
+export const memoryValue = (m: Memory): Loose => ({
+  n: m.n, d: m.d, la: near6(m.lat), ln: near6(m.lng), ...(m.t && { t: m.t }), ...(m.p && { p: m.p }), ...(m.at && { v: m.at }), ...(m.c && { c: m.c }), ...(m.a !== undefined && { a: m.a }),
+  ...(m.e && { e: m.e }), ...(m.trip && { tr: m.trip }), ...(m.ph.length && { ph: m.ph.slice(0, PHOTOS_MOST) }), ...(m.u && { u: m.u }), ...(m.found && { s: 1 }),
+});
+const PIN = "m:";
+export const pinOf = (m: Memory): string => PIN + m.id;
+/** Which moment a pin on the map is, when it is one. */
+export const momentIn = (id: string): string | null => (id.startsWith(PIN) ? id.slice(PIN.length) : null);
+/** Whether it is still to come: today's counts until he has been, unless he wrote it down himself. */
+export const isAhead = (m: Memory, today: string): boolean => (m.e ?? m.d) > today || (!!m.found && (m.e ?? m.d) === today);
+/** A moment still ahead is somewhere to be, so the quests see it as they see a place. */
+export const aheadOf = (moments: readonly Memory[], today: string): Place[] =>
+  moments.filter((m) => isAhead(m, today) && !m.p).map((m) => ({ id: pinOf(m), n: m.at ?? m.n, lat: m.lat, lng: m.lng, c: m.c ?? "other", t: "", been: [], a: [], q: [], when: { d: m.d, n: m.n, ...(m.a !== undefined && { a: m.a }) } }));
+
+const THERE_KM = 90;
+/** What happened on a trip, in order: what he put in it, and what fell on its days near where it went. */
+export function storyOf(t: { id: string; from?: string; to?: string }, at: { lat: number; lng: number } | null, moments: readonly Memory[]): Memory[] {
+  const end = t.to ?? t.from;
+  return moments
+    .filter((m) => (m.trip ? m.trip === t.id : !!at && !!t.from && m.d >= t.from && m.d <= end! && kmBetween(m, at) < THERE_KM))
+    .sort((a, b) => a.d.localeCompare(b.d) || (a.a ?? 24) - (b.a ?? 24));
+}
 
 /* ── Which place some words mean ── */
 
@@ -136,14 +191,6 @@ const FILLER = new Set("the a an at to in on of for and with my st street ave av
 const words = (s: string): string[] => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f']/g, "").split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !FILLER.has(w));
 /** Words that say nothing about which place is meant. */
 const COMMON = new Set("appointment appt visit call book pick up drop off go get buy return meet meeting new old north south east west city park center centre town market shop store house home first week next check".split(" "));
-/** Errands whose words say the kind of place, when they name none. */
-const HINTS: Array<[RegExp, RegExp]> = [
-  [/\b(grocer|groceries|milk|eggs|produce)/i, /\b(king soopers|kroger|safeway|whole foods|trader joe|sprouts|market|grocery)\b/i],
-  [/\b(hair ?cut|barber|beard)\b/i, /\b(barber|salon)/i],
-  [/\b(vet|myshka|cat food|litter)\b/i, /\b(vet|veterinary|pet)\b/i],
-  [/\b(prescription|pharmacy|refill)\b/i, /\b(pharmacy|walgreens|cvs|king soopers)\b/i],
-  [/\b(gym|workout)\b/i, /\b(gym|fitness)\b/i],
-];
 export interface Guess {
   place: Place;
   /** He tied it himself, or the entry's own address says so. Otherwise it is offered, not assumed. */
@@ -174,10 +221,7 @@ export function guessPlace(places: readonly Place[], q: { key: string; title: st
       if (hit && like && hit + hit / w.length > most) [best, most] = [p, hit + hit / w.length];
     }
   }
-  if (best) return { place: best, sure: false };
-  const hint = HINTS.find((h) => h[0].test(q.title));
-  const kind = hint && open.find((p) => hint[1].test(p.n));
-  return kind ? { place: kind, sure: false } : null;
+  return best ? { place: best, sure: false } : null;
 }
 
 /* ── Quests ── */
@@ -187,7 +231,7 @@ export type QuestKind = "charter" | "errand" | "rumour";
 export const QUESTS: Record<QuestKind, { n: string; s: string }> = {
   charter: { n: "Charters", s: "From your calendar" },
   errand: { n: "Errands", s: "From your to-dos" },
-  rumour: { n: "Rumours", s: "Saved, and never visited" },
+  rumour: { n: "Rumours", s: "Places you want to try" },
 };
 export interface Quest {
   key: string;
@@ -203,8 +247,10 @@ export interface Quest {
   where?: string;
   /** The to-do to tick when it's done. */
   todo?: string;
-  /** Its words are about going somewhere, not about something done at home. */
-  out?: boolean;
+  /** The kind of place it needs, which he hasn't said yet (intake.ts). */
+  need?: Role;
+  /** Its words might mean going somewhere, or not: he is asked, once. */
+  ask?: boolean;
   guess: Guess | null;
 }
 /** Someone else's flight is theirs to catch: his part is the pick-up, which has its own entry. */
@@ -216,7 +262,6 @@ const alike = (a: string, b: string): boolean => {
   const x = new Set(words(a)), y = new Set(words(b)), [few, many] = x.size < y.size ? [x, y] : [y, x];
   return few.size > 0 && ![...few].every((w) => COMMON.has(w)) && [...few].filter((w) => many.has(w)).length >= few.size * 0.6;
 };
-const OUT = /\b(drop(ping)? off|pick(ing)? up|return|exchange|buy|shop|store|mail|post office|ship|bank|dmv|appointment|dentist|doctor|vet|pharmacy|laundr\w+|dry clean\w*|grocer\w*|car wash|gas|hair ?cut|visit|go to|take .+ to)\b/i;
 const ONLINE = /\b(zoom|meet\.google|teams|webex|https?:|phone call|online|virtual)\b/i;
 
 /** A moment on this device's clock, as the clocks at another place say it. */
@@ -230,7 +275,7 @@ export function hourThere(d: string, h: number, zone: string): { d: string; a: n
 const dayNo = (d: string): number => Date.parse(d) / 86_400_000;
 type ZoneOf = (lat: number, lng: number) => string;
 
-export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; events: readonly Ev[]; todos: readonly Todo[]; today: string; hour: number; no: ReadonlySet<string> }): Quest[] {
+export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; events: readonly Ev[]; todos: readonly Todo[]; today: string; hour: number; no: ReadonlySet<string>; rules?: Readonly<Record<string, unknown>> }): Quest[] {
   const out: Quest[] = [], seen = new Set<string>(), start = new Map<string, number>();
   for (const e of x.events) {
     const title = e.n.trim();
@@ -238,7 +283,7 @@ export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; e
     if (title === "Busy" || e.todo || (e.d === x.today && e.b < x.hour) || (e.where && ONLINE.test(e.where)) || THEIRS.test(title)) continue;
     // A weekly entry is one quest, at its next time.
     const key = `e:${e.own ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60)}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key) || x.no.has(`done|${key}|${e.d}`)) continue;
     // An email said exactly where, and the hour on the clocks there.
     const told = x.places.find((p) => p.when?.d === e.d && !x.no.has(`${key}|${p.id}`) && alike(p.when.n, title));
     const guess = guessPlace(told ? [told, ...x.places.filter((p) => p.q.includes(key))] : x.places, { key, title, ...(e.where && { where: e.where }), no: x.no }) ?? (told ? { place: told, sure: !told.from } : null);
@@ -260,14 +305,26 @@ export function questsOf(x: { zone?: ZoneOf | null;  places: readonly Place[]; e
   }
   // An appointment found in his email, until it has passed or his calendar has it at that place.
   for (const p of x.places)
-    if (p.when && p.when.d >= x.today && !out.some((q) => q.guess?.place.id === p.id && q.d === p.when!.d)) out.push({ key: `w:${p.id}`, kind: "charter", n: p.when.n, d: p.when.d, ...(p.when.a !== undefined && { a: p.when.a, ...(x.zone && hourThere(p.when.d, p.when.a, x.zone(p.lat, p.lng)).there && { there: true }) }), guess: { place: p, sure: !p.from } });
+    if (p.when && p.when.d >= x.today && !x.no.has(`done|w:${p.id}|${p.when.d}`) && !out.some((q) => q.guess?.place.id === p.id && q.d === p.when!.d)) out.push({ key: `w:${p.id}`, kind: "charter", n: p.when.n, d: p.when.d, ...(p.when.a !== undefined && { a: p.when.a, ...(x.zone && hourThere(p.when.d, p.when.a, x.zone(p.lat, p.lng)).there && { there: true }) }), guess: { place: p, sure: !p.from } });
   out.sort((a, b) => a.d!.localeCompare(b.d!) || (a.a ?? 0) - (b.a ?? 0));
+  // A to-do is a quest only when it happens out in the world. The rest stay on Home.
   for (const t of x.todos) {
-    const key = `t:${t.id}`;
-    const guess = guessPlace(x.places, { key, title: t.text, no: x.no });
-    out.push({ key, kind: "errand", n: t.title ?? t.text, todo: t.id, ...(OUT.test(t.text) && { out: true }), guess });
+    const key = `t:${t.id}`, quest = { key, kind: "errand" as const, n: t.title ?? t.text, todo: t.id };
+    const tied = x.places.find((p) => p.q.includes(key));
+    if (tied) {
+      out.push({ ...quest, guess: { place: tied, sure: true } });
+      continue;
+    }
+    if (x.no.has(`in|${key}`)) continue;
+    const kind = errandOf(t.text, x.rules ?? {});
+    if (kind.in) continue;
+    const guess = guessPlace(x.places, { key, title: t.text, no: x.no }), mine = kind.role && x.places.filter((p) => p.k === kind.role && !x.no.has(`${key}|${p.id}`)).sort((a, b) => b.been.length - a.been.length)[0];
+    if (guess && (!mine || guess.place.id === mine.id)) out.push({ ...quest, guess: { ...guess, sure: guess.sure || guess.place.id === mine?.id } });
+    else if (mine) out.push({ ...quest, guess: { place: mine, sure: true } });
+    else if (kind.role) out.push({ ...quest, need: kind.role, guess: null });
+    else if (kind.out) out.push({ ...quest, ask: true, guess: null });
   }
-  for (const p of x.places) if (p.id !== HOME_ID && !p.been.length && !p.trip && !p.from && !out.some((q) => q.guess?.place.id === p.id)) out.push({ key: `r:${p.id}`, kind: "rumour", n: p.n, guess: { place: p, sure: true } });
+  for (const p of x.places) if (p.id !== HOME_ID && !p.been.length && !p.trip && !p.from && !p.k && !p.when && !momentIn(p.id) && !out.some((q) => q.guess?.place.id === p.id)) out.push({ key: `r:${p.id}`, kind: "rumour", n: p.n, guess: { place: p, sure: true } });
   return out;
 }
 
@@ -328,7 +385,7 @@ export function awayAt(places: readonly Place[], pins: readonly TripPin[], quest
   const next = quests.find((q) => q.kind === "charter" && q.d === today && q.guess && here(q.guess.place))?.guess?.place;
   if (next) return { place: next, city: false };
   const on = (t: { from?: string; to?: string } | undefined) => !!t?.from && t.from <= today && (t.to ?? t.from) >= today;
-  const city = places.find((p) => on(p.offer) && here(p)) ?? pins.find((p) => p.place && p.trip.st !== "Idea" && on(p.trip) && here(p.place))?.place;
+  const city = pins.find((p) => p.place && p.trip.st !== "Idea" && on(p.trip) && here(p.place))?.place;
   return city ? { place: city, city: true } : null;
 }
 

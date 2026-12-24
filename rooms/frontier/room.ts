@@ -15,7 +15,7 @@ export default defineRoom({
   accent: "--room-frontier",
   submind: "skippy",
   live: true,
-  auth: { "frontier-traffic": ["passkey"] },
+  auth: { "frontier-traffic": ["passkey"], "frontier-photos": ["passkey"], "frontier-phone": ["passkey"] },
   keys: [],
   usesClaude: false,
   threat: ["TB1", "TB2"],
@@ -28,7 +28,7 @@ export default defineRoom({
       { name: "Open-Meteo", use: "the weather over the part on screen" },
       { name: "TomTom", use: "how fast the streets on screen are moving right now" },
     ],
-    measure: "places charted, trips and memories kept",
+    measure: "places charted, quests finished, trips and moments kept",
   },
   lore: { submind: "skippy", agents: [], house: [], section: "Frontier", lines: "skippy" },
 });

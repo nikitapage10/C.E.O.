@@ -13,7 +13,7 @@ export const call = (query = '', body, ms) => fetch(PATH + query, { ...(ms && { 
 /** The answer as JSON. Null when there's no connection, and the page stops when the link or the sign-in is over. */
 export async function ask(query, body, ms = 12e3) {
   let r; try { r = await call(query, body, ms); } catch { return null; }
-  if (guest ? r.status === 403 || r.status === 401 : r.status === 401) { if (guest) halt('This link is off', 'Links stop after a while, or when they’re turned off. Ask for a new one.'); else halt('Sign in first', 'The Desk needs your passkey before it opens the gym.', ['Sign in', '/api/site-login?next=/train']); return null; }
+  if (guest ? r.status === 403 || r.status === 401 : r.status === 401) { if (guest) halt('This link is off', 'Links stop after a while, or when they’re turned off. Ask for a new one.'); else halt('Sign in first', 'The Desk needs your passkey before it opens the gym.', ['Sign in', '/api/site-login?next=' + (window.top !== window ? '/haven/gym' : '/train')]); return null; }
   const got = await r.json().catch(() => null); return got && { ...got, status: r.status };
 }
 

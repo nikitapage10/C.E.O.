@@ -28,7 +28,23 @@ export interface PmMarket {
   closed: boolean;
   /** The last day's prices for the sparkline, oldest first, at most PM_SPARK_MAX points (empty when unknown). */
   spark: number[];
+  /** The last day hour by hour (empty when unknown). Optional: a board from before them still reads. */
+  bars?: PmBars;
 }
+
+/** One bar of a candlestick chart: where the price opened, its high, its low, where it closed, each 0..1. */
+export type PmBar = [open: number, high: number, low: number, close: number];
+
+/** Bars of one length side by side, oldest first, with no gaps: the first starts at `from` (seconds), each lasts `step`. */
+export interface PmBars {
+  from: number;
+  step: number;
+  bars: PmBar[];
+}
+
+/** How far back a chart reaches: a day of hours, a week of six-hour bars, a month of days. */
+export type PmSpan = "day" | "week" | "month";
+export const PM_SPANS: readonly PmSpan[] = ["day", "week", "month"];
 
 /**
  * What a world-moving market is about (#345): the Bookie's asides cover geopolitics, US and world politics and pop

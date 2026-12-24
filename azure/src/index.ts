@@ -11,6 +11,8 @@ import { app, type HttpMethod, type TimerFunctionOptions } from "@azure/function
 import { pickBlob, registerAzureBlob } from "../../api/_blob.js";
 import * as annex from "../../api/_annex/route.js";
 import { FIT_SCHEDULE, JOBS_SCHEDULE } from "../../api/_annex/jobs.js";
+import * as frontierphone from "../../api/_frontier/phone.js";
+import * as frontierphotos from "../../api/_frontier/photos.js";
 import * as frontiertraffic from "../../api/_frontier/traffic.js";
 import * as home from "../../api/_home/route.js";
 import * as daystory from "../../api/day-story.js";
@@ -120,6 +122,10 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // Frontier's live traffic (#1381, api/_frontier/traffic.ts): one square of TomTom's flow tiles at a time, a passkey
   // session only, the key kept here, our own monthly cap well under the free amount.
   ["frontier-traffic", frontiertraffic.trafficRoute],
+  // The photos on Frontier's moments (api/_frontier/photos.ts), in the private `haven-meals` container under frontier/,
+  // and a route sent to his own phone as a ping (api/_frontier/phone.ts). A passkey session only, both.
+  ["frontier-photos", frontierphotos.photosRoute],
+  ["frontier-phone", frontierphone.phoneRoute],
   // Hey Skippy from the iPhone (#627, docs/HEY-SKIPPY.md): POST with a phone key (hashed in the private store, paced
   // 30 an hour), and GET a signed, single-use link to the spoken answer. The Desk's Phones panel and Kitchen list read
   // and write through /api/haven (passkey session; ?view=status is counts only); /api/hey-skippy is the greeting clips.

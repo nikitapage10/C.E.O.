@@ -109,7 +109,7 @@ export function makeCity(ctx) {
      // the colour of the ground: gold, and each place's own colour round it
      vec3 region(vec2 p){vec3 c=gold*.12;float w=.12;for(int i=0;i<rings-1;i++){if(ring[i].z<1.)continue;vec2 d=(p-ring[i].xy)/620.;float a=exp(-dot(d,d));c+=tint[i]*a;w+=a;}return c/w;}
      vec3 bg(vec3 d){float h=d.y;vec3 c=mix(vec3(.034,.034,.050),vec3(.010,.011,.019),smoothstep(-.05,.35,h))+vec3(.018,.014,.011)*pow(max(0.,1.-abs(h)*7.),3.);
-      c+=day*mix(vec3(.050,.062,.088),vec3(.020,.032,.062),smoothstep(-.05,.4,h));c+=dusk*vec3(.17,.070,.028)*pow(max(0.,1.-abs(h)*3.2),2.);c+=noon*vec3(.050,.047,.045)*pow(max(0.,1.-abs(h)*1.5),2.);float az=max(0.,dot(normalize(vec3(d.x,.001,d.z)),normalize(vec3(sun.x,.001,sun.z))));c+=low*vec3(.21,.085,.026)*pow(max(0.,1.-abs(h)*2.6),3.)*(.25+.75*az*az);return mix(c,vec3(.075,.078,.090),murk*.5*(1.-smoothstep(.0,.4,h)));}
+      c+=day*mix(vec3(.150,.150,.175),vec3(.040,.070,.140),smoothstep(-.05,.45,h));c+=dusk*vec3(.17,.070,.028)*pow(max(0.,1.-abs(h)*3.2),2.);c+=noon*vec3(.050,.047,.045)*pow(max(0.,1.-abs(h)*1.5),2.);float az=max(0.,dot(normalize(vec3(d.x,.001,d.z)),normalize(vec3(sun.x,.001,sun.z))));c+=low*vec3(.21,.085,.026)*pow(max(0.,1.-abs(h)*2.6),3.)*(.25+.75*az*az);return mix(c,vec3(.075,.078,.090),murk*.5*(1.-smoothstep(.0,.4,h)));}
      float haze(vec3 p){float d=distance(p,eye)/(deep*(1.-.55*murk));return exp(-d*d)*(1.-smoothstep(far*.72,far,distance(p.xz,mid)));}
      // on a ride, whatever stands between him and the road sinks out of the way
      float sink(vec2 c){if(ride.z<=0.)return 1.;vec2 o=c-mid;float back=-dot(o,ride.xy),side=abs(o.x*ride.y-o.y*ride.x);return 1.-.88*ride.z*smoothstep(-40.,30.,back)*(1.-smoothstep(520.,620.,back))*(1.-smoothstep(48.+back*.14,95.+back*.14,side));}
@@ -146,7 +146,7 @@ export function makeCity(ctx) {
           `${own}attribute vec4 a,b,k;varying vec3 p,A,kk,rg;varying float h,kn,s;void main(){s=b.w/32767.;h=b.z*.1;vec2 c=at2(b.xy);kn=known(c)*fresh(s);rg=region(c);p=at(position);p.y*=sink(c);A=vec3(a.xy*.1,a.z*.001);kk=k.rgb/255.;gl_Position=projectionMatrix*vec4(p,1.);}`,
           `varying vec3 p,A,kk,rg;varying float h,kn,s;
           void main(){bool roof=A.y<0.;float mine=step(.01,dot(kk,vec3(1.))),H=haze(p),Y=clamp(p.y/(h*${TALL.toFixed(1)}),0.,1.);vec3 N=roof?vec3(0.,1.,0.):vec3(cos(A.z),0.,-sin(A.z)),V=normalize(p-eye);float fr=pow(max(0.,1.-abs(dot(V,N))),3.);
-           vec3 c=vec3(.007,.008,.013)+rg*(kn*(roof?.050+.030*s:.012+.085*Y*Y)+fr*.06*kn)+day*vec3(.020,.026,.040)*(roof?1.:.4+.5*Y)*(.4+.6*kn);
+           vec3 c=vec3(.007,.008,.013)+rg*(kn*(roof?.050+.030*s:.012+.085*Y*Y)+fr*.06*kn)+day*vec3(.034,.045,.070)*(roof?1.:.4+.5*Y)*(.4+.6*kn);
            // the sun on it: warm silver at noon, ember when it is low, and only on the sides that face it
            {vec3 O=roof?N:N*sign(-dot(V,N)+1e-4);float sl=max(0.,dot(O,sun)),on=.35+.65*kn;c+=noon*vec3(.104,.094,.078)*(.12+sl)*on*(roof?.55:.45+.55*Y)+low*vec3(.25,.098,.028)*sl*on*(roof?.4:.25+.75*Y);}
            if(!roof){
@@ -221,7 +221,9 @@ export function makeCity(ctx) {
           full,
           mat(
             `uniform mat4 inv;varying vec4 q;void main(){q=inv*vec4(position.xy,.9,1.);gl_Position=vec4(position.xy,0.,1.);}`,
-            `varying vec4 q;void main(){vec3 v=normalize(q.xyz/q.w-eye),c=bg(v),sv=v*150.;float s=step(.992,hs(floor(sv)))*smoothstep(.13,.03,length(fract(sv)-.5));c+=s*vec3(.5,.48,.44)*.35*smoothstep(.02,.2,v.y)*(1.-day);gl_FragColor=vec4(c,1.);}`,
+            `varying vec4 q;void main(){vec3 v=normalize(q.xyz/q.w-eye),c=bg(v),sv=v*150.,bv=v*62.;float id=hs(floor(sv)),big=hs(floor(bv)),up=smoothstep(.01,.12,v.y)*(1.-smoothstep(.12,.5,day))*(1.-murk);
+             float s=step(.985,id)*smoothstep(.20,.04,length(fract(sv)-.5))*(.35+.65*fract(id*917.)),b=step(.991,big)*smoothstep(.15,.0,length(fract(bv)-.5))*(.7+.3*sin(t*1.7+big*900.));
+             c+=(s*vec3(.62,.62,.60)*.8+b*mix(vec3(1.,.86,.66),vec3(.74,.84,1.),fract(big*433.))*1.5)*up;gl_FragColor=vec4(c,1.);}`,
             { depthTest: false, depthWrite: false },
           ),
         ),
@@ -234,7 +236,7 @@ export function makeCity(ctx) {
           flat,
           mat(
             `varying vec3 p,lit;void main(){p=vec3(position.x*far*1.3+mid.x,0.,position.z*far*1.3+mid.y);lit=region(p.xz)*known(p.xz);gl_Position=projectionMatrix*vec4(p,1.);}`,
-            `varying vec3 p,lit;void main(){vec3 V=normalize(p-eye);gl_FragColor=vec4(mix(bg(V),vec3(.010,.011,.017)+day*vec3(.012,.016,.026)+noon*vec3(.017,.016,.014)+low*vec3(.018,.007,.002)+lit*.05+white*vec3(.026,.031,.041)*(.4+.6*nz(p.xz*.018))+gold*wave(p.xz)*.1,haze(p)),1.);}`,
+            `varying vec3 p,lit;void main(){vec3 V=normalize(p-eye);gl_FragColor=vec4(mix(bg(V),vec3(.010,.011,.017)+day*vec3(.030,.040,.064)+noon*vec3(.017,.016,.014)+low*vec3(.018,.007,.002)+lit*.05+white*vec3(.026,.031,.041)*(.4+.6*nz(p.xz*.018))+gold*wave(p.xz)*.1,haze(p)),1.);}`,
             { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 },
           ),
         ),
@@ -810,6 +812,12 @@ export function makeCity(ctx) {
       this.r?.dispose();
       this.gone = true;
     },
+    // between two frames when nothing is touched: the lights keep running, and a slow machine is left three quarters of its time
+    rest(n) {
+      const took = performance.now() - n;
+      this.cost = (this.cost || took) * 0.8 + took * 0.2;
+      return this.lite ? Math.min(200, Math.max(60, this.cost * 3)) : 28;
+    },
     // a machine that can't keep up gets a softer picture and fewer nanites, one step at a time
     pace(n, busy) {
       const gap = n - (this.last || n);
@@ -991,7 +999,7 @@ export function makeCity(ctx) {
       // full speed while something is settling or the map is moving, gentler when it is only idling
       if (moving || map.isMoving()) map.triggerRepaint();
       else if (this.off) return;
-      else if (!document.hidden) setTimeout(() => !this.gone && map.triggerRepaint(), this.lite ? 60 : 28);
+      else if (!document.hidden) setTimeout(() => !this.gone && map.triggerRepaint(), this.rest(n));
       else document.addEventListener("visibilitychange", () => map.triggerRepaint(), { once: true });
     },
   };

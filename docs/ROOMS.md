@@ -232,6 +232,12 @@ back by itself. Its items live in one private file through `/api/home`, merged i
 stay in the Desk's own list and lists stay the Haven's (`web/lists.ts`), never copied. What it shows of other rooms (food,
 gym, plants, lights, mail) the Desk gathers for it in `apps/desk/src/home/`, since a room never imports another.
 
+On a computer 1080 pixels wide or more the day is the wall instead of the Tide (`web/wall/`): a rendered picture for day,
+dusk and night (`art/README.md`) with live panels laid on it, where `place.json` says. The window shows the real sky from
+`outside.ts`. `wallDay.ts` works out the schedule, what comes first and what to wear, with no drawing in it, so it is
+tested alone. What the wall already shows (`ON_WALL` in `wide.ts`) is left out of the panels below it. There is no left
+rail: Home's pages are in the Desk's top bar.
+
 Step 14 removed the one-line re-exports the moves left in `apps/world/src/desk` (the engine's old paths from step 2 and
 the rooms' from steps 5 to 13): every importer, in the Desk, the Lattice, the rooms and the tests, now imports the file
 where it lives, in `rooms/<id>/` or `@ceo/engine`. `desk/pings.ts` stays, since it hands the engine the Desk's router.

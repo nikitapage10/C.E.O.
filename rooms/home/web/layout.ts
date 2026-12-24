@@ -184,9 +184,10 @@ export function pageOf(a: Arranged, l: Learned, part: DayPart, now: number, has:
   // The calendar needs its width beside the to-dos, so while it shows it leads.
   if (good.includes("day")) good.unshift(...good.splice(good.indexOf("day"), 1));
   // A last panel alone on its row would stretch across the page: it waits under More.
-  if (good.length > 4 && (good.length - 1) % 3 === 1) good.pop();
-  const todo = up("todo") && !pins.includes("todo");
-  const main: Placed[] = todo && good.length ? [{ k: "todo", w: 5 }, { k: good[0]!, w: 7 }] : [...(todo ? [{ k: "todo", w: 12 }] : []), ...good.slice(0, 1).map((k) => ({ k, w: 12 }))];
+  const todo = up("todo") && !pins.includes("todo"), three = !todo && good.length > 1;
+  if (three ? good.length > 3 && good.length % 3 === 1 : good.length > 4 && (good.length - 1) % 3 === 1) good.pop();
+  // Without the to-dos (the wall has them) the panels stand three in a row.
+  const main: Placed[] = three ? [{ k: good[0]!, w: 4 }] : todo && good.length ? [{ k: "todo", w: 5 }, { k: good[0]!, w: 7 }] : [...(todo ? [{ k: "todo", w: 12 }] : []), ...good.slice(0, 1).map((k) => ({ k, w: 12 }))];
   // To-dos and the day come first, then what he pinned, then the rest.
   const shown = [...main, ...pins.map((k) => ({ k, w: pinWidth })), ...good.slice(1).map((k) => ({ k, w: 4 }))];
   const slim: Placed[] = up("hab") && !pins.includes("hab") && !out("hab") ? [{ k: "hab", w: 12 }] : [];

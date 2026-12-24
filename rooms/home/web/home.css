@@ -37,70 +37,8 @@
 .hm {
   position: relative;
 }
-.hm .hm-rail {
-  margin: 16px 0 16px 16px;
-  padding: 14px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: auto;
-  scrollbar-width: none;
-}
 .hm .hm-gl {
   position: relative;
-}
-.hm .hm-rail button {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  min-height: 42px;
-  padding: 0 13px;
-  font-size: 16px;
-  color: #cfccd6;
-  transition: background .18s, color .18s;
-}
-.hm .hm-rail button:hover {
-  background: rgba(255, 255, 255, .07);
-  color: #fff;
-}
-.hm .hm-rail .on {
-  color: #fff;
-}
-.hm .hm-rail .on svg {
-  color: var(--g);
-}
-.hm .hm-rail .qa {
-  min-height: 48px;
-  margin-bottom: 10px;
-  padding-left: 8px;
-}
-.hm .hm-rail .qa i {
-  width: 33px;
-  height: 33px;
-  background: var(--g);
-  color: #1b1406;
-  display: grid;
-  place-items: center;
-}
-.hm .hm-rail h6 {
-  font-weight: 400;
-  font-size: 14.5px;
-  color: var(--mu);
-  margin: 15px 13px 4px;
-}
-.hm .hm-rail .ar {
-  min-height: 33px;
-  font-size: 15px;
-}
-.hm .hm-rail .ar::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
-  margin: 0 6px;
-  box-shadow: 0 0 9px var(--c);
 }
 .hm .pg {
   display: grid;
@@ -784,29 +722,11 @@
   .hm .pg {
     gap: 18px;
   }
-  .hm .hm-rail button {
-    min-height: 46px;
-    font-size: 17px;
-  }
   .hm .c {
     padding: 24px 26px;
   }
 }
 @media (max-width:1180px) and (min-width:701px) {
-  .hm .hm-rail button {
-    font-size: 0;
-    gap: 0;
-    justify-content: center;
-    padding: 0;
-  }
-  .hm .hm-rail h6,
-  .hm .hm-rail .ar {
-    display: none;
-  }
-  .hm .hm-rail .qa {
-    padding: 0;
-    background: none;
-  }
   .hm .s8,
   .hm .s4,
   .hm .s5,
@@ -819,9 +739,6 @@
   }
 }
 @media (max-width:700px) {
-  .hm .hm-rail {
-    display: none;
-  }
   .hm .pg {
     grid-template-columns: repeat(2, 1fr);
     gap: 11px;
@@ -1074,16 +991,6 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-.hm .hm-rail button {
-  border-radius: 11px;
-}
-.hm .hm-rail .qa {
-  border-radius: 12px;
-  background: rgba(255, 236, 205, .06);
-}
-.hm .hm-rail .qa i {
-  border-radius: 9px;
 }
 .hm h2 {
   font-weight: 400;
@@ -1594,13 +1501,6 @@
 .hm .c {
   border-radius: 22px;
   padding: 22px 24px;
-}
-.hm .hm-rail {
-  border-radius: 22px;
-}
-.hm .hm-rail .on {
-  background: linear-gradient(90deg, rgba(232, 196, 128, .2), rgba(232, 196, 128, .05));
-  box-shadow: inset 2px 0 var(--g);
 }
 .hm h2 {
   font-size: 22px;
@@ -4453,7 +4353,7 @@
   font: 300 16px/1.4 "Jost Variable", Jost, system-ui, sans-serif;
   color: var(--ink);
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 .hm[data-phone] {
@@ -4498,36 +4398,6 @@
 }
 .hm .body {
   padding: 16px 18px 104px;
-}
-.hm .hm-rail {
-  position: sticky;
-  top: calc(var(--hm-top, 60px) + 16px);
-  max-height: calc(100dvh - var(--hm-top, 60px) - 32px);
-  margin: 16px 0 16px 16px;
-}
-.hm .hm-rail a {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 13px;
-  min-height: 42px;
-  padding: 0 13px;
-  border-radius: 11px;
-  font-size: 16px;
-  color: #cfccd6;
-  transition: background 0.18s, color 0.18s;
-}
-.hm .hm-rail a:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #fff;
-}
-.hm .hm-rail a.on {
-  background: linear-gradient(90deg, rgba(232, 196, 128, 0.2), rgba(232, 196, 128, 0.05));
-  box-shadow: inset 2px 0 var(--g);
-  color: #fff;
-}
-.hm .hm-rail::-webkit-scrollbar {
-  display: none;
 }
 .hm .hd {
   flex: none;
@@ -5020,19 +4890,6 @@
 
 /* ── A narrow computer window, then a phone ── */
 
-@media (max-width: 1180px) and (min-width: 701px) {
-  .hm {
-    grid-template-columns: 84px minmax(0, 1fr);
-  }
-  .hm .hm-rail a {
-    justify-content: center;
-    padding: 0;
-    gap: 0;
-  }
-  .hm .hm-rail span {
-    display: none;
-  }
-}
 @media (max-width: 760px) {
   .hm .net {
     background-image: url(/desk/home/net-s.webp);
@@ -5354,4 +5211,15 @@ html[data-lite] .hm :is(.md .on svg, .rn svg, .ar1 svg, .dl2 .sg.on, .pw .prg) {
   border-radius: 12px;
   background: rgba(232, 196, 128, 0.09);
   box-shadow: inset 0 0 0 1.5px var(--g);
+}
+.hm .hm-arr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  color: var(--mu);
+}
+.hm .hm-arr:hover {
+  color: var(--g);
 }

@@ -8,28 +8,15 @@ import type { PageProps } from "@ceo/desk/roomPages.ts";
 import { useCalendarSync } from "./calendar.ts";
 import { addLine, HomeContext, useHome, useHomeData } from "./data.ts";
 import { useHomeItems, useHomeSync } from "./homeStore.ts";
-import { Icon, type IconName } from "./icons.tsx";
+import { Icon } from "./icons.tsx";
 import { useListsSync } from "./lists.ts";
 import { AREAS, AREA_IDS, colorOf, type Area } from "./model.ts";
-import { css, Go } from "./parts.tsx";
-import { hush, open, pathOf, pick, useSaid, useUi, type PageId } from "./ui.ts";
+import { css } from "./parts.tsx";
+import { hush, pick, useSaid, useUi, type PageId } from "./ui.ts";
 import "./home.css";
 import "./phone.css";
 
-/** What every page of Home stands in: the rail at the left on a computer, quick add, and the line that says what was done. */
-
-const RAIL: ReadonlyArray<readonly [to: string, name: string, icon: IconName, page?: PageId]> = [
-  ["/home", "Today", "home", "home"],
-  [pathOf("calendar"), "Calendar", "cal", "calendar"],
-  [pathOf("todos"), "To do", "list", "todos"],
-  [pathOf("lists"), "Lists", "bag", "lists"],
-  [pathOf("habits"), "Habits", "leaf", "habits"],
-  [pathOf("goals"), "Goals", "goal", "goals"],
-  ["/haven/kitchen", "Meals", "meal"],
-  ["/haven/gym", "Gym", "gym"],
-  [pathOf("trips"), "Trips", "trip", "trips"],
-  [pathOf("papers"), "Papers", "doc", "papers"],
-];
+/** What every page of Home stands in: quick add, and the line that says what was done. Its pages are in the Desk's own bar. */
 
 export function Shell({ page, desk, children }: { page: PageId; desk: PageProps; children: React.ReactNode }) {
   useTodoSync();
@@ -40,7 +27,6 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
   const status = useHomeItems((s) => s.status), unsaved = useHomeItems((s) => s.unsaved);
   const auth = useDeskAuth((s) => s.auth.status);
   const phone = useIsPhone();
-  const area = useUi((s) => s.area);
   const adding = useUi((s) => s.quick);
   useRoomReady(status !== "idle");
   const shown = useRoomShown();
@@ -61,28 +47,6 @@ export function Shell({ page, desk, children }: { page: PageId; desk: PageProps;
     <HomeContext.Provider value={h}>
       <div className="hm" data-page={page} data-phone={phone || undefined}>
         <div className="net" aria-hidden="true" />
-        {!phone && (
-          <aside className="hm-rail hm-gl" aria-label="Home">
-            <button type="button" className="qa" onClick={() => pick({ quick: true })} disabled={out}>
-              <i>
-                <Icon n="plus" />
-              </i>
-              <span>Quick add</span>
-            </button>
-            {RAIL.map(([to, name, icon, id]) => (
-              <Go key={to} to={to} cls={id === page ? "on" : ""} icon={null} title={name}>
-                <Icon n={icon} />
-                <span>{name}</span>
-              </Go>
-            ))}
-            <h6>Life areas</h6>
-            {AREA_IDS.map((k) => (
-              <button key={k} type="button" className={`ar ${page === "goals" && area === k ? "on" : ""}`} style={css({ "--c": colorOf(k) })} onClick={() => open("goals", { area: k, goal: null })}>
-                {AREAS[k].n}
-              </button>
-            ))}
-          </aside>
-        )}
         <div className="body">
           {out ? (
             <div className="pg">

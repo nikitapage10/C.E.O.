@@ -45,8 +45,8 @@ export const ROOM_TABS: Record<RoomRoute, { line: string }> = {
 export const KEY_ORDER: Exclude<Route, "lattice">[] = [...NAV_ORDER];
 export const labelOf = pageName;
 
-/** A page's drop-down in the bar. Home has none (Nikita, 2026-12-23): its own rail beside the page lists the same pages. */
-const barSections = (id: DeskPage): readonly RoomSection[] => (id === "home" ? [] : pageSections(id));
+/** A page's drop-down in the bar. Home's pages are in it too (Nikita, 2026-12-24: never a bar at the top and another at the left). */
+const barSections = (id: DeskPage): readonly RoomSection[] => pageSections(id);
 
 export const pathOf = (id: Exclude<Route, "lattice">) => PATHS[id];
 

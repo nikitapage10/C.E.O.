@@ -36,12 +36,16 @@ test("Home opens first with the day, and one tap finishes the leading to-do", as
   const errors = errorsOf(page);
   const stub = await stubHome(page);
   await page.goto(`${BASE}/`);
-  await expect(page.locator(".hm-hero h1")).toContainText("Busy in 40 minutes.");
-  await expect(page.locator(".hm-hero h1")).toContainText("Call the vet.");
+  const now = page.getByRole("region", { name: "Now", exact: true });
+  await expect(now.locator("h1")).toHaveText("Busy");
+  await expect(now).toContainText("At 2:00, in 40 minutes");
+  await expect(now).toContainText("61°");
+  await expect(page.getByRole("region", { name: "Schedule" })).toContainText("40 minutes free");
+  await expect(page.locator(".hm-rail")).toHaveCount(0);
   await expect(page.locator(".wv-tab").nth(0)).toHaveText(/home/i);
   await expect(page.locator(".wv-tab").nth(1)).toHaveText(/senate/i);
   await page.getByRole("button", { name: "Done: Call the vet" }).first().click();
-  await expect(page.locator(".hm-hero h1")).not.toContainText("Call the vet.");
+  await expect(page.getByRole("button", { name: "Done: Call the vet" })).toHaveCount(0);
   await expect.poll(() => stub.todos.find((t) => t.text === "Call the vet")?.done ?? null).not.toBeNull();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/home.png` });
   await page.keyboard.press("2");
@@ -52,17 +56,18 @@ test("Home opens first with the day, and one tap finishes the leading to-do", as
 test("a snoozed panel leaves, stays away on a reload, and comes back by itself", async ({ page }) => {
   const stub = await stubHome(page);
   await page.goto(`${BASE}/`);
-  const goals = page.getByRole("button", { name: "Snooze Goals", exact: true });
-  await goals.click();
+  const lists = page.getByRole("button", { name: "Snooze Lists", exact: true });
+  await lists.click();
   await page.getByRole("menuitem", { name: "Until tomorrow" }).click();
-  await expect(goals).toHaveCount(0);
+  await expect(lists).toHaveCount(0);
   await expect.poll(() => stub.saved["ui:panels"]).toBeTruthy();
   await page.reload();
-  await expect(page.locator(".hm-hero h1")).toContainText("Busy in 40 minutes.");
-  await expect(goals).toHaveCount(0);
+  await expect(page.locator(".hm h1")).toHaveText("Busy");
+  await expect(page.locator(".hm .pn").first()).toBeVisible();
+  await expect(lists).toHaveCount(0);
   await page.clock.setFixedTime(new Date(2026, 9, 15, 13, 20));
   await page.reload();
-  await expect(goals).toHaveCount(1);
+  await expect(lists).toHaveCount(1);
 });
 
 for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a phone", { width: 390, height: 844 }]] as const)
@@ -71,7 +76,7 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
     const errors = errorsOf(page);
     await page.setViewportSize(size);
     await stubHome(page);
-    for (const [path, title] of [["/", name === "a phone" ? "Wednesday" : "Busy in 40 minutes."], ["/home/calendar", "Oct"], ["/home/todos", "To do"], ["/home/lists", "Lists"], ["/home/habits", "Habits"], ["/home/goals", "Goals"], ["/home/trips", "Trips"], ["/home/papers", "Papers"]] as const) {
+    for (const [path, title] of [["/", name === "a phone" ? "Wednesday" : "Busy"], ["/home/calendar", "Oct"], ["/home/todos", "To do"], ["/home/lists", "Lists"], ["/home/habits", "Habits"], ["/home/goals", "Goals"], ["/home/trips", "Trips"], ["/home/papers", "Papers"]] as const) {
       await page.goto(BASE + path);
       await expect(page.locator(".hm h1").first(), path).toContainText(title);
       expect(await sideways(page), `${path} scrolls sideways`).toBeLessThanOrEqual(0);
@@ -180,8 +185,32 @@ test("on a phone a badly heard to-do opens in its own row and can be put right, 
   }
 });
 
-test("a pickup reads as one plan: when to leave, the to-dos due together, and nothing drawn over anything", async ({ page }) => {
-  await page.setViewportSize({ width: 1288, height: 950 });
+test("on the wall a pickup is one plan with its drive, a parcel shows who brought it, and how he is gets kept", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const stub = await stubHome(page, { pickup: true, parcel: true, now: new Date(2026, 9, 14, 15, 58), sky: { snow: 0.4, words: "Snow", temp: 29 } });
+  await page.goto(BASE);
+  const now = page.getByRole("region", { name: "Now", exact: true }), hours = page.locator(".hm-hrs");
+  await expect(now.locator("h1")).toHaveText("Leave at 8:36");
+  await expect(now).toContainText("Pick up Alex at Lakeside at 9:30");
+  await expect(now).toContainText("29°");
+  await expect(now.getByRole("link", { name: "Directions to Lakeside" })).toHaveAttribute("href", /destination=Lakeside|daddr=Lakeside/);
+  await expect(hours).toContainText("Leave, 54 min drive");
+  await expect(hours).not.toContainText("Drive back");
+  await expect(page.getByRole("region", { name: "Packages" })).toContainText("Box 14. Free until Saturday");
+  await expect(page.getByRole("img", { name: "USPS" })).toBeVisible();
+  await page.getByRole("button", { name: "Steady" }).click();
+  await expect.poll(() => (Object.entries(stub.saved).find(([k]) => k.startsWith("day:"))?.[1] as { mood?: number } | undefined)?.mood).toBe(2);
+  await page.getByLabel("Add anything").fill("Lunch with Sam tomorrow 1pm");
+  await page.getByLabel("Add anything").press("Enter");
+  await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
+  await expect(hours).toContainText("Lunch with Sam");
+  // Its words stay in their alcoves, and the box he types in is on the first screen.
+  const y = (await page.getByLabel("Add anything").boundingBox())!;
+  expect(y.y + y.height).toBeLessThan(900);
+});
+
+test("in a narrow window a pickup reads as one plan: when to leave, the to-dos due together, and nothing drawn over anything", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 950 });
   const stub = await stubHome(page, { pickup: true, now: new Date(2026, 9, 14, 15, 58) });
   await page.goto(BASE);
   await expect(page.locator(".hm-hero h1")).toHaveText("Pick up Alex at Lakeside, leave by 8:36. 4 to-dos tonight.");
@@ -217,17 +246,17 @@ test("on a phone, a pickup soon to leave for is first, and everything he needs i
 });
 
 test("a to-do is carried onto the day on a computer, and swiped away on a phone", async ({ page, browser }) => {
-  await page.setViewportSize({ width: 1440, height: 1250 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   const stub = await stubHome(page);
   await page.goto(BASE);
   const words = page.getByRole("button", { name: /^Send the photos/ }).first();
-  const from = (await words.boundingBox())!, day = page.locator(".hm .cb .cl.t"), to = (await day.boundingBox())!;
+  const from = (await words.boundingBox())!, day = page.locator(".hm-hrs"), to = (await day.boundingBox())!;
   await page.mouse.move(from.x + 40, from.y + 10);
   await page.mouse.down();
-  await page.mouse.move(to.x + 60, to.y + to.height * 0.7, { steps: 8 });
+  await page.mouse.move(to.x + 60, to.y + to.height * 0.5, { steps: 8 });
   await expect(day).toHaveClass(/ov/);
   await page.mouse.up();
-  await expect(day.locator(".ev2", { hasText: "Send the photos" })).toBeVisible();
+  await expect(day.locator(".hm-ev", { hasText: "Send the photos" })).toBeVisible();
   // A tap on its words opens it; only the ring finishes it.
   await page.getByRole("button", { name: /^Call the vet/ }).first().click();
   await expect(page.getByLabel("What it says")).toHaveValue("Call the vet");

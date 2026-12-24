@@ -18,8 +18,8 @@ export interface HomeStub {
   ticked: string[];
 }
 
-export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Date; empty?: boolean; google?: boolean; rough?: boolean; pickup?: boolean } = {}): Promise<HomeStub> {
-  const { signedIn = true, now = new Date(2026, 9, 14, 13, 20), empty = false, google = true, rough = false, pickup = false } = opts;
+export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Date; empty?: boolean; google?: boolean; rough?: boolean; pickup?: boolean; parcel?: boolean; sky?: Record<string, unknown> } = {}): Promise<HomeStub> {
+  const { signedIn = true, now = new Date(2026, 9, 14, 13, 20), empty = false, google = true, rough = false, pickup = false, parcel = false, sky = {} } = opts;
   const at = now.getTime(), iso = (d: Date) => d.toISOString();
   const day = (n: number) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12));
   const time = (n: number, h: number) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, Math.floor(h), (h % 1) * 60));
@@ -126,6 +126,8 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
     return r.fulfill({ json: { items: s.items } });
   });
   await page.route((u) => u.pathname === "/api/haven/calendar", (r) => (google && signedIn ? r.fulfill({ json: { events } }) : r.fulfill({ status: 503, json: { error: "not-enabled" } })));
+  await page.route((u) => u.pathname === "/api/haven/sky", (r) => r.fulfill({ json: signedIn ? { here: { lat: 40, lon: 0, zone: "Etc/UTC", by: "home" }, sky: { words: "Partly cloudy", temp: 61, cloud: 0.4, rain: 0, snow: 0, fog: 0, storm: false, wind: 6, windFrom: 270, lying: 0, at, source: "station", ...sky } } : {} }));
+  await page.route((u) => u.pathname === "/api/haven-packages", (r) => (signedIn ? r.fulfill({ json: { packages: parcel ? [{ id: "p1", kiosk: "Lobby", spot: { kind: "box", box: "14", size: "M" }, code: null, undo: false, carrier: "USPS", deliveredAt: at - 86_400_000, freeDays: 4, fee: null, cleared: null, seenAt: null }] : [], onWay: [], account: { state: "none", checkedAt: null, okAt: null }, ready: true } }) : r.fulfill({ status: 401, json: {} })));
   await page.route((u) => u.pathname === "/api/haven-meals", (r) => (signedIn ? r.fulfill({ json: { ok: true, meals: { ...fakeMeals(), week: { ...fakeMeals().week, start: day(-((now.getDay() + 6) % 7)) } }, components: [] } }) : r.fulfill({ status: 401, json: {} })));
   const item = (id: string, name: string, done = false) => ({ id, name, addedAt: iso(new Date(at - 7_200_000)), source: "desk" as const, done });
   const lists = [

@@ -1804,10 +1804,10 @@
 .desk .wv-tab::after{left:14px;right:14px;bottom:0;height:1px;border-radius:0;z-index:1;background:var(--rc,#e7c58a);box-shadow:0 0 10px var(--rc,#e7c58a),0 0 2px var(--rc,#e7c58a);opacity:0;transform:scaleX(0);transform-origin:50% 50%;transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1)}
 .desk .wv-tabw>.wv-tab::after{right:3px}
 /* A laptop's width: the rooms draw in, step by step, so all fourteen end before the signed-in mark (#1381). */
-@media (max-width:1720px){.desk .wv-tab{padding:0 9px;letter-spacing:.15em}.desk .wv-tab::after{left:9px;right:9px}}
-@media (min-width:761px) and (max-width:1540px){.desk .wv-tab{padding:0 7px;font-size:11px;letter-spacing:.07em}.desk .wv-tab::after{left:7px;right:7px}}
-@media (min-width:761px) and (max-width:1390px){.desk .wv-tab{padding:0 5px;letter-spacing:.04em}.desk .wv-tab::after{left:5px;right:5px}.desk .wv-navbtn span{display:none}}
-@media (min-width:761px) and (max-width:1180px){.desk .wv-nav{gap:10px;padding-inline:12px}.desk .wv-logo span{display:none}.desk .wv-tab{padding:0 3px;font-size:10.5px;letter-spacing:0}.desk .wv-tab::after{left:3px;right:3px}}
+@media (max-width:1800px){.desk .wv-tab{padding:0 9px;letter-spacing:.15em}.desk .wv-tab::after{left:9px;right:9px}}
+@media (min-width:761px) and (max-width:1570px){.desk .wv-tab{padding:0 7px;font-size:11px;letter-spacing:.07em}.desk .wv-tab::after{left:7px;right:7px}}
+@media (min-width:761px) and (max-width:1410px){.desk .wv-tab{padding:0 5px;letter-spacing:.04em}.desk .wv-tab::after{left:5px;right:5px}.desk .wv-navbtn span{display:none}}
+@media (min-width:761px) and (max-width:1200px){.desk .wv-nav{gap:10px;padding-inline:12px}.desk .wv-logo span{display:none}.desk .wv-tab{padding:0 3px;font-size:10.5px;letter-spacing:0}.desk .wv-tab::after{left:3px;right:3px}}
 .desk .wv-tab:hover{color:#ece4d6}
 .desk .wv-tab:hover::after{opacity:.45;transform:scaleX(.4)}
 .desk .wv-tab[aria-current="page"]{color:#fff6e4}

@@ -67,6 +67,8 @@ export interface Stretch {
   stops: Stop[];
 }
 
+/** Without the flight number or other small print in brackets at its end: a tap shows that. */
+const bare = (n: string) => n.replace(/(\S)\s*\([^()]*\)\s*$/, "$1");
 const placeOf = (e: Ev) => (e.where ? titleOf(e.where.split(",")[0]!) : "");
 
 export interface Said {
@@ -82,6 +84,8 @@ export interface Said {
 }
 /** To-dos shown on the line, and events of days to come. */
 export const TODOS = 5, AHEAD = 3;
+/** Hours before he has to leave when that goes to the top. */
+const SOON = 1.5;
 
 export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): Stretch[] {
   const bars = (d: string): Stop[] => cal.bars(d).slice(0, 2).map((b) => ({ k: "all", b, n: titleOf(b.n) }));
@@ -103,15 +107,16 @@ export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): 
       // Said once: on every row it is only noise.
       const fits = !told && before && until - hour < 3;
       if (fits) told = true;
-      stops.push({ k: "todo", t, n: titleOf(t.t), s: d ? `${d !== "today" && t.due! < momentOf(today, hour) ? "Was due" : "Due"} ${d.replace(/^today, /, "")}` : late.has(t) ? "This evening" : fits ? `${lengthLong(len)}, fits before ${clock(until)}` : "" });
+      stops.push({ k: "todo", t, n: titleOf(t.t), s: d ? (d !== "today" && t.due! < momentOf(today, hour) ? "Late" : `Due ${d.replace(/^today, /, "")}`) : late.has(t) ? "Tonight" : fits ? `Before ${clock(until)}` : "" });
     }
   };
   for (const x of left) {
     const on = x.e.a <= hour, next = x === first;
-    if (!on) fill(x.leave ?? x.e.a, x.e.n);
-    const away = x.e.a - hour, soon = next && !on ? `In ${lengthLong(away)}` : "";
-    const leave = x.leave !== null && x.leave > hour ? `Leave by ${clock(x.leave)}` : "";
-    stops.push({ k: "ev", e: x.e, n: titleOf(x.e.n, next ? LARGE : TITLE), on, next, s: on ? `Until ${clock(x.e.b)}` : [soon, leave || placeOf(x.e)].filter(Boolean).join(". ") });
+    const go = x.leave !== null && x.leave > hour ? x.leave : null;
+    // Nearly time to leave: that comes first, and the to-dos after it.
+    if (!on && !(next && go !== null && go - hour <= SOON)) fill(x.leave ?? x.e.a, x.e.n);
+    const leave = go !== null ? `Leave by ${clock(go)}` : "", soon = next && !on ? `${leave ? ", in" : "In"} ${lengthLong((go ?? x.e.a) - hour)}` : "";
+    stops.push({ k: "ev", e: x.e, n: titleOf(bare(x.e.n), next ? LARGE : TITLE), on, next, s: on ? `${/\bflight\b/i.test(x.e.n) ? "Lands" : "Until"} ${clock(x.e.b)}` : leave ? leave + soon : [soon, placeOf(x.e)].filter(Boolean).join(". ") });
     // Someone else's flight takes none of his time.
     if (!x.theirs) at = Math.max(at, x.home ?? x.e.b);
   }
@@ -123,7 +128,7 @@ export function threadOf({ today, hour, now, eve, later = 0, cal, due }: Said): 
   let room = AHEAD;
   for (let i = 1; i < 7 && room > 0 && out.length < 3; i++) {
     const day = addDays(today, i);
-    const evs = plansOf(cal.day(day)).slice(0, room);
+    const evs = plansOf(cal.day(day), cal.day(addDays(day, -1))).slice(0, room);
     const has = [...bars(day).filter((b) => b.k === "all" && b.b.from === day), ...evs.map((x): Stop => ({ k: "ev", e: x.e, n: titleOf(x.e.n), on: false, next: !first && out.length === 1 && x === evs[0], s: x.leave !== null ? `Leave by ${clock(x.leave)}` : placeOf(x.e) }))];
     if (!has.length) continue;
     room -= evs.length;

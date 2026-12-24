@@ -36,7 +36,15 @@ describe("the line from now on", () => {
   it("folds the drive into its event", () => {
     const [today] = run({ evs: [ev("Drive to Airport", 15, 16), ev("Airport", 16, 17), ev("Drive back from Airport", 17, 18)] });
     expect(names(today!.stops)).toEqual(["Airport"]);
-    expect(today!.stops[0]).toMatchObject({ s: "In 3 hours. Leave by 3:00" });
+    expect(today!.stops[0]).toMatchObject({ s: "Leave by 3:00, in 2 hours" });
+  });
+  it("puts leaving first once it is near, and tells a night out once", () => {
+    const evs = [ev("Drive to Airport", 22, 23), ev("Airport", 23, 24), { ...ev("Airport", 0, 0.5, T), rest: true }, ev("Drive back from Airport", 0.5, 1.5, T), ev("Lunch", 13, 14, T)];
+    const got = run({ evs, now: [task("Short", 10)], hour: 21 });
+    expect(names(got[0]!.stops)).toEqual(["Airport", "Short"]);
+    expect(got[0]!.stops[0]).toMatchObject({ s: "Leave by 10:00, in an hour" });
+    expect(names(got[1]!.stops)).toEqual(["Lunch"]);
+    expect(names(run({ evs, now: [task("Short", 10)], hour: 18 })[0]!.stops)).toEqual(["Short", "Airport"]);
   });
   it("shows what is on now, and nothing that is over", () => {
     const [today] = run({ evs: [ev("Gone", 9, 10), ev("Here", 12.5, 13.5)] });

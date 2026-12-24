@@ -201,6 +201,20 @@ test("a pickup reads as one plan: when to leave, the to-dos due together, and no
   await expect.poll(() => stub.ticked).toEqual(["g5", "g7"]);
 });
 
+test("on a phone, a pickup soon to leave for is first, and everything he needs is above the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await stubHome(page, { pickup: true, now: new Date(2026, 9, 14, 19, 23) });
+  await page.goto(BASE);
+  const line = page.getByRole("region", { name: "Your day" });
+  await expect(line.locator(".nx1")).toContainText("Pick up Alex at Lakeside");
+  await expect(line.locator(".nx1")).toContainText("Leave by 8:36, in an hour");
+  await expect(line.locator(".td1")).toHaveCount(4);
+  const y = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+  expect((await y(".hm-th .nx1")).y).toBeLessThan((await y(".hm-th .td1")).y);
+  const row = (await page.getByRole("group", { name: "Quick views" }).boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual((await y(".ph-bar")).y);
+});
+
 test("a to-do is carried onto the day on a computer, and swiped away on a phone", async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 1250 });
   const stub = await stubHome(page);

@@ -130,7 +130,7 @@ function Row({ s }: { s: Stop }) {
       </li>
     );
   return (
-    <li style={css({ "--c": colorOf(s.e.c) })} className={s.on ? "on" : s.next ? "nx1" : ""}>
+    <li style={css({ "--c": colorOf(s.e.c) })} className={s.on ? "on" : s.next ? `nx1 ${s.s.startsWith("Leave") ? "hm-lv" : ""}` : ""}>
       <time>{clock(s.e.a)}</time>
       <i />
       <button type="button" onClick={() => open("calendar", { calView: "day", calDay: s.e.d, event: s.e.id })}>

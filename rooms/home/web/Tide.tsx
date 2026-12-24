@@ -36,7 +36,7 @@ export function stopsOf(evs: readonly Ev[], tomorrow: readonly Ev[], tasks: read
     const go = leave !== null && leave + plus > hour;
     return { id: e.id + plus, n: e.n, t: (go ? leave : e.a) + plus, c: e.c, size: 1, ...(go && { s: `Leave ${clock(leave)}` }) };
   };
-  const out: Stop[] = [...plansOf(evs).filter((p) => p.e.a > hour - 5).map((p) => at(p, 0)), ...(late ? plansOf(tomorrow).filter((p) => p.e.a < 15).map((p) => at(p, 24)) : [])];
+  const out: Stop[] = [...plansOf(evs).filter((p) => p.e.a > hour - 5).map((p) => at(p, 0)), ...(late ? plansOf(tomorrow, evs).filter((p) => p.e.a < 15).map((p) => at(p, 24)) : [])];
   const dues: Array<{ t: number; of: Task[] }> = [];
   for (const t of tasks) {
     const placed = evs.some((e) => e.todo === t.id);
@@ -79,7 +79,7 @@ export function wordsOf(h: Pick<HomeData, "hour" | "today" | "tasks" | "cal" | "
   if (next && next.e.a - h.hour <= 1) return [`${name(next.e)} in ${lengthLong(next.e.a - h.hour)}.`, second];
   if (on) return [`${name(on)} until ${clock(on.b)}.`, second];
   if (next) return [`${name(next.e)} at ${clock(next.e.a)}.`, second];
-  const early = h.hour >= 17 ? nextOf(plansOf(h.cal.day(addDays(h.today, 1))), -1) : undefined;
+  const early = h.hour >= 17 ? nextOf(plansOf(h.cal.day(addDays(h.today, 1)), h.cal.day(h.today)), -1) : undefined;
   if (early) return [`${name(early.e)} at ${clock(early.e.a)} tomorrow.`, second];
   return [h.hour < 12 ? "Your day is open." : h.hour < 17 ? "Your afternoon is open." : "Nothing booked tonight.", second];
 }

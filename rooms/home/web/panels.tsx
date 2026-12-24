@@ -124,13 +124,13 @@ export function DayPanel({ cls }: { cls: string }) {
   const google = useGoogleCalendar((s) => s.state);
   const start = h.part === "night" && h.hour > 12 ? addDays(h.today, 1) : h.today;
   const days = [0, 1, 2, 3].map((i) => addDays(start, i));
-  const plans = days.map((d) => plansOf(h.cal.day(d)).map((x): Plan => ({ ...x, e: { ...x.e, a: startOf(x), b: x.home ?? x.e.b } })));
+  const live = start === h.today;
+  const plans = days.map((d, i) => plansOf(h.cal.day(d), i || !live ? h.cal.day(addDays(d, -1)) : undefined).map((x): Plan => ({ ...x, e: { ...x.e, a: startOf(x), b: x.home ?? x.e.b } })));
   const evs = plans.flatMap((l) => l.map((x) => x.e));
   // The narrow days have no room for lanes; today does.
   const lanes = lanesOf(plans[0]!.map((x) => ({ ...x.e, b: Math.max(x.e.b, x.e.a + 0.75) })));
   const a = Math.min(9, ...evs.map((e) => Math.floor(e.a))), b = Math.max(21, ...evs.map((e) => Math.ceil(e.b)));
   const p = (x: number) => ((x - a) / (b - a)) * 100;
-  const live = start === h.today;
   const ghosts: Array<{ t: Task; a: number }> = [];
   if (live) {
     const waiting = sortTasks(h.tasks.filter((t) => (t.w === "now" || t.w === "eve") && !isPlaced(h, t.id)), "smart", h.facts.energy);
@@ -147,7 +147,7 @@ export function DayPanel({ cls }: { cls: string }) {
       from = f[0] + Math.max(0.6, taskLength(t)) + 0.25;
     }
   }
-  const next = nextOf(plansOf(h.cal.day(start)), live ? h.hour : -1);
+  const next = nextOf(plansOf(h.cal.day(start), live ? undefined : h.cal.day(h.today)), live ? h.hour : -1);
   const block = ({ e, leave }: Plan, big: boolean, [lane, of]: [number, number] = [0, 1]) => (
     <button key={e.id} type="button" className={`ev2 ${e.c === "busy" ? "w" : ""} ${e.b - e.a < 1 ? "sm" : ""} ${of > 1 ? "hm-ln" : ""}`} title={e.n} style={css({ "--c": colorOf(e.c), top: `${p(e.a)}%`, height: `calc(${((e.b - e.a) / (b - a)) * 100}% - 3px)`, ...(of > 1 && { left: `calc(${(lane / of) * 100}% + 4px)`, width: `calc(${100 / of}% - 6px)` }) })} onClick={() => open("calendar", { calView: "day", calDay: e.d, event: e.id })}>
       <b>{titleOf(e.n)}</b>

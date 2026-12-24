@@ -26,6 +26,8 @@ export interface Ev {
   todo?: string;
   weekly?: boolean;
   where?: string;
+  /** The rest of something that began the day before. */
+  rest?: boolean;
 }
 /** Something that takes whole days. */
 export interface Bar {
@@ -88,7 +90,7 @@ export function readGoogle(v: unknown): { evs: Ev[]; bars: Bar[] } {
     const s = Date.parse(e.start), f = Date.parse(e.end);
     if (!Number.isFinite(s) || !Number.isFinite(f) || f <= s) continue;
     const d0 = dayKey(s), span = Math.min(14, daysTo(d0, dayKey(f - 1)));
-    for (let i = 0; i <= span; i++) evs.push({ id: `g-${e.id}${i ? `-${i}` : ""}`, d: addDays(d0, i), a: i ? 0 : hourOf(s), b: i < span ? 24 : hourOf(f) || 24, n, c, ...(typeof e.where === "string" && e.where && { where: e.where.slice(0, 160) }) });
+    for (let i = 0; i <= span; i++) evs.push({ id: `g-${e.id}${i ? `-${i}` : ""}`, d: addDays(d0, i), a: i ? 0 : hourOf(s), b: i < span ? 24 : hourOf(f) || 24, n, c, ...(i && { rest: true }), ...(typeof e.where === "string" && e.where && { where: e.where.slice(0, 160) }) });
   }
   return { evs, bars };
 }

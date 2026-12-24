@@ -19,7 +19,15 @@ const THEIRS = /^\p{L}[\p{L}-]*['’]s\s+(?:\p{L}+\s+)?(?:flight|train|bus)\b/iu
 const NEAR = 0.1;
 const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-export function plansOf(day: readonly Ev[]): Plan[] {
+const SMALL = 5;
+/** A drive home in the small hours, from something the evening before. */
+const ends = (e: Ev, before: readonly Ev[]) => {
+  const m = DRIVE.exec(e.n);
+  return !!m && m[1]!.toLowerCase() !== "to" && before.some((x) => key(x.n) === key(m[2]!));
+};
+/** `before` is the day ahead of it, for a day still to come: what runs past midnight is told once, on the day it began. */
+export function plansOf(whole: readonly Ev[], before?: readonly Ev[]): Plan[] {
+  const day = before ? whole.filter((e) => !(e.rest && e.b <= SMALL) && !(e.a < SMALL && ends(e, before))) : whole;
   const drives = day.flatMap((e) => {
     const m = DRIVE.exec(e.n);
     return m ? [{ e, to: m[1]!.toLowerCase() === "to", of: key(m[2]!) }] : [];

@@ -1,7 +1,8 @@
 // The three published four-week plans, as printed, and the day builder.
 import { moves } from './more.js';
 import { can, warm } from './gym.js';
-import { keep, boot } from './store.js';
+import { keep, boot, alone, guest } from './store.js';
+import { iso, parse, dayDate, dayOn, resume, settle } from './calendar.js';
 export const by = id => moves.find(m => m.id === id);
 const A = 'https://www.acefitness.org/resources/';
 const MWF = [1, 3, 5], ACE = 'the American Council on Exercise';
@@ -105,36 +106,38 @@ export const warmFor = (prog, week) => WARMUP[prog]?.[week - 1] ?? 5;
 export const minutes = st => Math.round(st.reduce((a, s) => a + s.len + s.rest, 0) / 60);
 
 // ---------- the calendar: 30 days from the day a program starts. The trainer's days, if there is one, stay free
-const midnight = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })(), parse = t => { const [y, m, d] = t.split('-').map(Number); return new Date(y, m - 1, d); };
-export const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const since = t => Math.round((midnight - parse(t)) / 864e5) + 1, back = n => isoOf(new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate() - n)), NOW = isoOf(midnight);
-// where he is in each program: s is its first day, off is the day it was on when he put it aside, moved the days he shifted
+const midnight = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
+export const isoOf = iso, NOW = iso(midnight);
+// where he is in each program: see calendar.js. `off` is the day it was on when he put it aside
 const plans = { ...keep.get('plans', {}) };
 { const was = keep.get('start', null), k = keep.get('prog', null); if (was && k && !keep.get('plans', null) && PROGRAMS[k]) { plans[k] = { s: was, moved: keep.get('moved', null)?.start === was ? keep.get('moved', null).days : {} }; keep.set('plans', plans); keep.set('moved', null); keep.set('start', null); } }
 /** The program he is on, or null. TODAY is which of its 30 days it is. `ended` is one that just ran out. */
 export let prog = null, TODAY = 1, ended = null, moved = {};
-let start = midnight;
-export function arrange() { const k = keep.get('prog', null), p = plans[k]; prog = PROGRAMS[k] && p && !p.off ? k : null; ended = null; start = midnight; TODAY = 1; moved = {};
-  if (prog && since(p.s) > 30) { ended = prog; prog = null; } if (prog) { start = parse(p.s); TODAY = Math.max(1, since(p.s)); moved = { ...p.moved }; } }
+let at_ = { s: NOW };
+export function arrange() { const k = keep.get('prog', null), p = plans[k]; prog = PROGRAMS[k] && p && !p.off ? k : null; ended = null; at_ = { s: NOW }; TODAY = 1; moved = {};
+  if (prog && dayOn(p, NOW) > 30) { ended = prog; prog = null; } if (prog) { at_ = p; TODAY = Math.max(1, dayOn(p, NOW)); moved = { ...p.moved }; } }
 const put = (k, v) => { if (v) plans[k] = v; else delete plans[k]; keep.set('plans', { ...plans }); };
 /** Puts the running program aside. It keeps its place. */
-export const pause = () => { if (!prog) return; put(prog, { s: plans[prog].s, off: TODAY }); keep.set('prog', null); arrange(); };
+export const pause = () => { if (!prog) return; put(prog, { s: plans[prog].s, was: plans[prog].was, off: TODAY }); keep.set('prog', null); arrange(); };
 /** Starts a program today, or goes on from the day it was put aside on. */
-export const begin = (k, fresh) => { if (prog === k && !fresh) return; const off = !fresh && plans[k]?.off; pause(); put(k, { s: back(off ? off - 1 : 0) }); keep.set('prog', k); arrange(); };
+export const begin = (k, fresh) => { if (prog === k && !fresh) return; const off = !fresh && plans[k]?.off; pause(); put(k, off ? resume(plans[k], off, NOW) : { s: NOW }); keep.set('prog', k); arrange(); };
 export const drop = k => { put(k, null); if (keep.get('prog', null) === k) keep.set('prog', null); arrange(); };
 export const asideOn = k => k !== prog && plans[k]?.off || 0;
 /** Everything about programs as it is now, to put back with Undo. */
 export const snap = () => { const p = JSON.stringify(plans), k = keep.get('prog', null); return () => { for (const x in plans) delete plans[x]; Object.assign(plans, JSON.parse(p)); keep.set('plans', { ...plans }); keep.set('prog', k); arrange(); }; };
-export const date = d => new Date(start.getFullYear(), start.getMonth(), start.getDate() + d - 1);
+export const date = d => dayDate(at_, d);
 export const trainer = keep.get('trainer', null), coached = d => !!trainer && date(d).getDay() in trainer.days, trainerAt = d => trainer?.days[date(d).getDay()];
 export const keepMoved = () => { if (prog) put(prog, { ...plans[prog], moved: { ...moved } }); };
-export const weekOf = d => Math.min(4, Math.ceil(d / 7)), session = d => !!prog && (d in moved ? moved[d] : PROGRAMS[prog].on(weekOf(d)).includes(date(d).getDay()) && !coached(d)), turnOf = d => { let n = 0; for (let i = 1; i < d; i++) if (session(i)) n++; return n; };
+export const weekOf = d => Math.min(4, Math.ceil(d / 7)), session = d => !!prog && (d in moved ? moved[d] : PROGRAMS[prog].on(weekOf(d)).includes(date(d).getDay()) && !coached(d)), turnOf = d => { let n = 0; for (let i = 1; i < d; i++) if (i < TODAY ? didOn(i) : session(i)) n++; return n; }; // a missed day doesn't use up its turn
+const didOn = d => doneOn(d)?.p === prog;
+/** The day whose workout moved to today because it was missed, or 0. */
+export const lateFrom = () => prog && plans[prog].late?.[TODAY] || 0;
 /** The next day with a workout after day d, or 0. */
 export const nextAfter = d => { for (let i = d + 1; i <= 30; i++) if (session(i)) return i; return 0; };
 /** What was really done, by date. */
 export const log = () => keep.get('days', {}), doneOn = d => log()[isoOf(date(d))], doneNow = () => log()[NOW];
 /** A finished workout. A second one on the same day is added to the first. */
-export const record = x => { const all = { ...log() }, was = all[NOW]; all[NOW] = was ? { n: was.n.includes(x.n) ? was.n : `${was.n} and ${x.n}`.slice(0, 80), min: was.min + x.min, sets: was.sets + x.sets, lb: was.lb + x.lb } : x; const keys = Object.keys(all).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 200))) delete all[k]; keep.set('days', all); };
+export const record = x => { const all = { ...log() }, was = all[NOW]; all[NOW] = was ? { n: was.n.includes(x.n) ? was.n : `${was.n} and ${x.n}`.slice(0, 80), min: was.min + x.min, sets: was.sets + x.sets, lb: was.lb + x.lb, ...((x.p || was.p) && { p: x.p || was.p }) } : x; const keys = Object.keys(all).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 200))) delete all[k]; keep.set('days', all); };
 /** The best set of the day for each lift, so the weights can be shown over time. */
 /** A light first weight for each lift, in pounds, for someone who has trained before. From then on the app goes by what he did. */
 const START = { 'goblet-squat': 20, 'romanian-deadlift': 20, 'get-up': 10, deadlift: 65, 'barbell-rdl': 45, 'kettlebell-swing': 15, 'front-squat': 15, 'squat-press': 10, 'dumbbell-swing': 15, 'diagonal-raise': 5, 'lateral-lunge': 10, 'elevated-bridge': 15, 'single-leg-rdl': 10, 'front-raise': 5, 'chest-press': 15, 'renegade-row': 10, 'lateral-raise': 5, 'bent-arm-raise': 5, 'seated-press': 10, 'shoulder-press': 10, 'incline-row': 15, 'rear-raise': 5, 'lat-pulldown': 50, 'machine-row': 50, 'machine-press': 40, 'machine-shoulder-press': 30, 'pec-fly': 40, 'rear-fly': 30, 'leg-press': 90, 'leg-extension': 40, 'leg-curl': 40, 'back-squat': 45, 'smith-squat': 45, 'bench-press': 45, 'triceps-pushdown': 30, 'preacher-curl': 20, 'ball-slam': 10, lunge: 10, 'dumbbell-curl': 10, 'triceps-extension': 10, 'calf-raise': 15 };
@@ -150,3 +153,6 @@ export const past = () => [...Object.entries(log()).map(([d, x]) => ({ d, ...x }
 export const weeks8 = () => { const mon = new Date(midnight); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7); const out = Array(8).fill(0); for (const x of past()) { const w = Math.floor(Math.round((mon - parse(x.d)) / 864e5 + 6) / 7); if (w >= 0 && w < 8) out[7 - w]++; } return out; };
 export const nice = iso => iso === NOW ? 'Today' : parse(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 arrange();
+/** What the plan did by itself this morning: a missed workout moved to today, or weeks away it waited out. */
+export const settled = (() => { const k = keep.get('prog', null), p = plans[k], P = PROGRAMS[k]; if (guest || alone || !P || !p || p.off) return null; const wd = (q, d) => dayDate(q, d).getDay(), busy = (q, d) => !!trainer && wd(q, d) in trainer.days;
+  const got = settle(p, NOW, { busy, did: (q, d) => log()[iso(dayDate(q, d))]?.p === k, is: (q, d) => d in (q.moved || {}) ? q.moved[d] : P.on(weekOf(d)).includes(wd(q, d)) && !busy(q, d) }); if (got) { put(k, got.plan); arrange(); } return got; })();

@@ -4,6 +4,7 @@ import { X, Y, Z, n, I, S, J, mid, knee, elbow, deg, lineOf, hipAng, SUPINE, PRO
 import { moves as first } from './moves.js';
 import { machines } from './machines.js';
 import { added } from './added.js';
+import { free } from './free.js';
 const LIB = 'https://www.acefitness.org/resources/everyone/exercise-library/', STAND = [-28, 5, 4.5, [0, .02, .92]], FLOOR = [-14, 9, 3, [-.62, 0, .36]], by = id => first.find(m => m.id === id);
 // sideways arm: a degrees up from hanging. Palm turns to face the floor as it rises.
 const side = (sd, a, fwd, bend, ex = {}) => { const s = Math.sin(a * D), c = Math.cos(a * D); return { dir: nor([sd * s, -fwd, -c]), pole: [0, 1, .12], bend, palm: nor([-sd * c, 0, -s]), curl: 66, scap: .35, ...ex }; };
@@ -162,4 +163,5 @@ export const moves = [...first,
   tags: (o, s, e) => [['Body line', deg(lineOf(o)), add(mid(o, 'upperleg01'), Z, .1), 0, 1], ['Elbow', deg(elbow(o, 'R')), J(o, 'lowerarm01.R'), 1, 1]] },
 ...machines, ...added,
 ];
+moves.push(...free(moves));
 function p90(o, s) { const a = angle(add(J(o, 'upperarm01.' + s), Z, -1), J(o, 'upperarm01.' + s), J(o, 'wrist.' + s)); return a > 80 ? 'shoulder height' : deg(a); }

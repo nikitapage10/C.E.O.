@@ -283,3 +283,31 @@ describe("the coach out loud (#1379)", () => {
     expect(await lines([set("Left side", 10), set("Right side", 0)], "")).toEqual(["First, side plank, left side. 40 seconds.", "Hips up.", "Halfway.", "Now the right side.", "Halfway."]);
   });
 });
+
+describe("a plan that looks after itself (#1379)", () => {
+  interface Plan { s: string; was?: { to: number; s: string }[]; moved?: Record<number, boolean>; late?: Record<number, number> }
+  interface Calendar { dayDate(p: Plan, d: number): Date; dayOn(p: Plan, today: string): number; iso(d: Date): string; settle(p: Plan, today: string, x: object): { plan: Plan; why: string } | null }
+  // Mondays, Wednesdays and Fridays, with a trainer on Tuesday and Thursday. 2027-03-01 is a Monday.
+  const PLAN: Plan = { s: "2027-03-01" };
+  const run = async (plan: Plan, today: string, ...done: string[]) => {
+    const c = (await import(new URL("../../apps/world/public/train/calendar.js", import.meta.url).href)) as Calendar;
+    const wd = (p: Plan, d: number) => c.dayDate(p, d).getDay(), busy = (p: Plan, d: number) => [2, 4].includes(wd(p, d));
+    const got = c.settle(plan, today, { busy, did: (p: Plan, d: number) => done.includes(c.iso(c.dayDate(p, d))), is: (p: Plan, d: number) => p.moved?.[d] ?? [1, 3, 5].includes(wd(p, d)) });
+    return { c, got };
+  };
+  it("moves one missed workout to a free day, and never next to another", async () => {
+    const { got } = await run(PLAN, "2027-03-06", "2027-03-01", "2027-03-03");
+    expect(got).toMatchObject({ why: "missed", plan: { s: "2027-03-01", moved: { 5: false, 6: true }, late: { 6: 5 } } });
+    expect((await run(got!.plan, "2027-03-07", "2027-03-01", "2027-03-03")).got).toBeNull(); // Monday has one
+    expect((await run(PLAN, "2027-03-02")).got).toBeNull(); // the trainer's day
+    expect((await run(PLAN, "2027-03-06", "2027-03-01", "2027-03-03", "2027-03-05")).got).toBeNull();
+  });
+  it("waits out weeks away, on the same weekdays, and keeps what was done on its own date", async () => {
+    const { c, got } = await run(PLAN, "2027-03-22", "2027-03-01", "2027-03-03");
+    expect(got?.why).toBe("away");
+    expect(c.dayOn(got!.plan, "2027-03-22")).toBe(8);
+    expect([3, 8].map((d) => c.iso(c.dayDate(got!.plan, d)))).toEqual(["2027-03-03", "2027-03-22"]);
+    expect((await run(got!.plan, "2027-03-22", "2027-03-01", "2027-03-03")).got).toBeNull();
+    expect((await run(PLAN, "2027-04-02", "2027-03-29")).got).toBeNull(); // finished is finished
+  });
+});

@@ -18,6 +18,8 @@ export const setGym = (k, v) => { own[k] = v; keep.set('gym', { ...own }); };
 // what he never wants to see again, and the programs work around
 export const never = () => keep.get('never', []), setNever = (id, on) => keep.set('never', on ? [...new Set([...never(), id])] : never().filter(i => i !== id));
 // can this move be done here? `without` is what today's request rules out
+/** Everything but the floor. */
+export const NOGYM = items.map(i => i[0]).filter(k => k !== 'mats');
 export const can = (m, without = []) => !never().includes(m.id) && needOf(m).every(k => has(k) && !without.includes(k));
 // five easy minutes on something that is there. Never a bike
 const WARM = { legs: ['treadmill', 'stairs', 'elliptical'], back: ['rower', 'elliptical', 'treadmill'], shoulders: ['rower', 'elliptical', 'treadmill'], chest: ['rower', 'elliptical', 'treadmill'], core: ['treadmill', 'elliptical', 'rower'] }, ON = { treadmill: 'walking on a treadmill', stairs: 'on a StairMaster', rower: 'on the rower', elliptical: 'on the elliptical' };

@@ -23,13 +23,17 @@ export interface Way {
   /** Seconds from end to end. */
   takes: number;
   color?: string;
-  /** A band of soft light along it: half its width in metres, and how bright. */
+  /** Soft light along it: how far it reaches in metres, and how bright. */
   haze?: [number, number];
+  /** How far it comes apart, in metres: from a line it loosens into a drifting cloud and gathers again. */
+  wild?: number;
 }
 
 const GOLD = "#ffd591", IVORY = "#fff1dc", MIST = "#a9c2ff", EMBER = "#ff8d64";
 /** Points kept for each way. */
 export const STEPS = 48;
+/** Soft puffs of light on a way with haze, close enough to read as one glow. */
+const PUFFS = 72;
 const TAU = Math.PI * 2;
 
 const run = (n: number, f: (k: number) => P3): P3[] => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
@@ -83,7 +87,7 @@ const wind = (turns: number, from: number, f: (k: number) => { c: P3; a: P3; b: 
 export function ways(id: Floor, needs: Partial<Record<Floor, boolean>>, ideas: number, tall: boolean): Way[] {
   const out: Way[] = [];
   if (id === "tower") {
-    // Three soft strands wind up round the tower the way it twists itself, wide at its waist and closing at the tip.
+    // Three soft strands wind up round the tower the way it twists itself, lines at the foot that come apart as they climb.
     const strand = (from: number, off: number) =>
       run(120, (k) => {
         const h = 0.33 + 0.7 * k, a = from + 0.62 + (4.119 + 5.6) * k, r = (off + 37 * (1 - 0.5 * h ** 1.25)) * (1 - 0.72 * k ** 2.6);
@@ -91,7 +95,7 @@ export function ways(id: Floor, needs: Partial<Record<Floor, boolean>>, ideas: n
       });
     [GOLD, IVORY, MIST].forEach((color, i) => {
       const at = strand((i / 3) * TAU, 15 + i * 2);
-      out.push({ at, n: 120, stray: 4, glow: 0.6, thread: 0.09, takes: 75, color, haze: [9, 0.2] });
+      out.push({ at, n: 320, stray: 5, glow: 0.62, thread: 0.07, takes: 80, color, haze: [16, 0.075], wild: 32 });
     });
     // A floor that needs him wears a slow ring of its own. No haze: seen from the side, a band has nothing to show.
     for (const f of Object.keys(STOP_Z) as Inside[])
@@ -156,6 +160,24 @@ uniform sampler2D uWays; uniform float uT, uSeen, uPx;
 vec3 along(float w, float k) {
   float x = clamp(k, 0.0, 1.0) * ${(STEPS - 1).toFixed(1)}, i = min(floor(x), ${(STEPS - 2).toFixed(1)});
   return mix(texelFetch(uWays, ivec2(int(i), int(w)), 0).xyz, texelFetch(uWays, ivec2(int(i) + 1, int(w)), 0).xyz, x - i);
+}
+/** How far a way has come apart here and now, 0 a line to 1 a cloud: it travels, and no two do it alike. */
+float loose(float w, float k) {
+  float wave = 0.62 * sin(k * 8.5 - uT * 0.19 + w * 2.1) + 0.38 * sin(k * 21.0 + uT * 0.13 + w * 5.3);
+  return smoothstep(0.02, 0.38, k) * smoothstep(-0.55, 0.75, wave + 0.35 * k);
+}
+/** Slow eddies in the air: near points are carried the same way. */
+vec3 eddy(vec3 p, float w) {
+  vec3 q = p * 0.024 + w * 3.1;
+  float t = uT * 0.14;
+  return vec3(sin(q.z * 1.9 + t * 1.7 + 1.6 * sin(q.y * 1.7 - t)), sin(q.z * 1.4 - t * 1.3 + 1.4 * sin(q.x * 2.1 + t)), sin(q.x * 1.8 + t * 1.1 + 1.5 * sin(q.z * 1.2 + t * 0.8)));
+}
+float wild(float w) { return texelFetch(uWays, ivec2(0, int(w)), 0).w; }
+/** The middle of a way, carried by the eddies where it is loose. */
+vec3 drift(float w, float k) {
+  vec3 p = along(w, k);
+  float far = wild(w);
+  return far > 0.0 ? p + far * loose(w, k) * 0.42 * eddy(p, w) : p;
 }`;
 const FRONT = /* glsl */ `
 #ifdef TOWER
@@ -175,9 +197,9 @@ export class Flow {
 
   constructor(place: Floor, all: Way[], px: { value: number }, lite: boolean) {
     const r = rand(29 + place.length), tex = new THREE.DataTexture(new Float32Array(STEPS * Math.max(1, all.length) * 4), STEPS, Math.max(1, all.length), THREE.RGBAFormat, THREE.FloatType), data = tex.image.data as Float32Array;
-    const ride: number[] = [], look: number[] = [], tint: number[] = [], line: number[] = [], lineTint: number[] = [], band: number[] = [], bandTint: number[] = [], bandWide: number[] = [];
+    const ride: number[] = [], look: number[] = [], tint: number[] = [], line: number[] = [], lineTint: number[] = [], puff: number[] = [], puffLook: number[] = [], puffTint: number[] = [];
     all.forEach((w, i) => {
-      even(w.at).forEach((p, j) => data.set(p, (i * STEPS + j) * 4));
+      even(w.at).forEach((p, j) => data.set([...p, w.wild ?? 0], (i * STEPS + j) * 4));
       const hex = w.color ?? GOLD, c = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
       // A slower machine carries half of them.
       for (let k = 0; k < (lite ? Math.ceil(w.n / 2) : w.n); k++) {
@@ -185,13 +207,11 @@ export class Flow {
         look.push(w.stray * (0.25 + r() ** 2 * 0.75), r(), 0.55 + r() ** 3 * 0.9);
         tint.push(...c.map((v) => v * w.glow));
       }
-      if (w.haze)
-        for (let k = 0; k < STEPS - 1; k++)
-          for (const [e, side] of [[k, -1], [k, 1], [k + 1, 1], [k, -1], [k + 1, 1], [k + 1, -1]] as const) {
-            band.push(i, e / (STEPS - 1), side);
-            bandTint.push(...c.map((v) => v * w.haze![1]));
-            bandWide.push(w.haze[0], 1 / w.takes, i * 1.7);
-          }
+      for (let k = 0; w.haze && k < PUFFS; k++) {
+        puff.push(i, k / PUFFS, 0.6 / w.takes);
+        puffLook.push(w.haze[0], r(), 0);
+        puffTint.push(...c.map((v) => v * w.haze![1]));
+      }
       if (w.thread)
         for (let k = 0; k < STEPS - 1; k++)
           for (const e of [k, k + 1]) {
@@ -203,7 +223,7 @@ export class Flow {
     const tower = place === "tower";
     this.u = { uWays: { value: tex }, uT: { value: 0 }, uSeen: { value: 0 }, uPx: px };
     const base = { uniforms: this.u, defines: tower ? { TOWER: 1 } : {}, transparent: true, depthWrite: false, depthTest: !tower, toneMapped: false, blending: THREE.AdditiveBlending };
-    const add = (o: THREE.Points | THREE.LineSegments | THREE.Mesh, sets: Record<string, number[]>, m: THREE.ShaderMaterial) => {
+    const add = (o: THREE.Points | THREE.LineSegments, sets: Record<string, number[]>, m: THREE.ShaderMaterial) => {
       const g = o.geometry;
       for (const [k, v] of Object.entries(sets)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3));
       o.frustumCulled = false;
@@ -220,6 +240,14 @@ export class Flow {
           vec3 p = along(position.x, k);
           // Each strays on a slow path of its own.
           p += aLook.x * vec3(sin(uT * 0.31 + s), sin(uT * 0.23 + s * 2.7), sin(uT * 0.27 + s * 4.3));
+          float far = wild(position.x);
+          if (far > 0.0) {
+            // Loose ones are let go: each wanders round the strand its own way, and the eddies carry them all.
+            float apart = loose(position.x, k), t = uT * (0.10 + 0.13 * aLook.y);
+            vec3 air = eddy(p, position.x);
+            float a1 = s * 3.0 + t + 1.3 * air.x, a2 = s * 5.0 - t * 0.7 + 1.1 * air.z;
+            p += far * apart * (0.42 * air + (0.15 + 0.85 * fract(aLook.y * 41.7)) * vec3(cos(a1) * cos(a2), sin(a1) * cos(a2), 0.9 * sin(a2)));
+          }
           ${FRONT}
           float a = smoothstep(0.0, 0.08, k) * smoothstep(1.0, 0.92, k) * (0.45 + 0.55 * sin(uT * (0.5 + aLook.y) + s * 7.0)) * side * uSeen;
           vC = vec4(aTint, max(a, 0.0));
@@ -230,30 +258,26 @@ export class Flow {
       fragmentShader: `varying vec4 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC.rgb * (exp(-d * d * 5.0) + 0.5 * smoothstep(0.4, 0.1, d)), vC.a); }`,
     });
     add(new THREE.Points(new THREE.BufferGeometry(), dots), { position: ride, aLook: look, aTint: tint }, dots);
-    if (band.length) {
+    if (puff.length) {
+      // Round puffs, not a ribbon: a ribbon this wide folds into shards where the way turns toward the eye.
       const haze = new THREE.ShaderMaterial({
         ...base,
-        side: THREE.DoubleSide,
         vertexShader: `${ALONG}
-          attribute vec3 aTint, aWide; varying vec3 vC; varying vec4 vK;
+          attribute vec3 aLook, aTint; varying vec4 vC;
           void main() {
-            float k = position.y;
-            vec3 p = along(position.x, k), t = along(position.x, min(1.0, k + 0.02)) - along(position.x, max(0.0, k - 0.02));
+            float k = fract(position.y + uT * position.z), apart = wild(position.x) > 0.0 ? loose(position.x, k) : 0.0;
+            vec3 p = drift(position.x, k);
             ${FRONT}
-            // It breathes as it goes, and always faces the eye.
-            float wide = aWide.x * (0.8 + 0.3 * sin(k * 11.0 - uT * 0.25 + aWide.z));
-            p += normalize(cross(t, p - cameraPosition)) * wide * position.z;
-            vC = aTint;
-            vK = vec4(k, position.z, k * 9.0 - uT * aWide.y * 14.0 + aWide.z, side * uSeen);
-            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+            // The looser, the wider and fainter.
+            float wide = aLook.x * (1.0 + 2.4 * apart) * (0.85 + 0.3 * sin(uT * 0.3 + aLook.y * 6.2831853));
+            vC = vec4(aTint / (1.0 + 4.5 * apart), smoothstep(0.0, 0.16, k) * smoothstep(1.0, 0.8, k) * side * uSeen);
+            vec4 q = viewMatrix * vec4(p, 1.0);
+            gl_Position = projectionMatrix * q;
+            gl_PointSize = min(projectionMatrix[1][1] * 42.0 * wide * uPx / -q.z, 250.0);
           }`,
-        fragmentShader: `varying vec3 vC; varying vec4 vK;
-          void main() {
-            float across = exp(-vK.y * vK.y * 5.5) - 0.004, ends = smoothstep(0.0, 0.16, vK.x) * smoothstep(1.0, 0.8, vK.x);
-            gl_FragColor = vec4(vC * (0.72 + 0.28 * sin(vK.z) * sin(vK.z * 0.37 + 1.0)), max(across, 0.0) * ends * vK.w);
-          }`,
+        fragmentShader: `varying vec4 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC.rgb, vC.a * max(exp(-d * d * 4.0) - 0.0183, 0.0)); }`,
       });
-      add(new THREE.Mesh(new THREE.BufferGeometry(), haze), { position: band, aTint: bandTint, aWide: bandWide }, haze);
+      add(new THREE.Points(new THREE.BufferGeometry(), haze), { position: puff, aLook: puffLook, aTint: puffTint }, haze);
     }
     if (line.length) {
       const threads = new THREE.ShaderMaterial({
@@ -261,9 +285,10 @@ export class Flow {
         vertexShader: `${ALONG}
           attribute vec3 aTint; varying vec3 vC; varying vec4 vK;
           void main() {
-            vec3 p = along(position.x, position.y);
+            vec3 p = drift(position.x, position.y);
+            float apart = wild(position.x) > 0.0 ? loose(position.x, position.y) : 0.0;
             ${FRONT}
-            vC = aTint;
+            vC = aTint * (1.0 - 0.9 * apart);
             vK = vec4(position.y, position.z, fract(position.x * 0.618), side * uSeen);
             gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
           }`,

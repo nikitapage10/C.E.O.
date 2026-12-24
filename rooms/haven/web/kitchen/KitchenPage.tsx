@@ -1,11 +1,12 @@
 import "@fontsource-variable/bodoni-moda";
 import "@fontsource-variable/jost";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { KitchenItem } from "@ceo/desk/haven.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { navigateTo, usePathname } from "../../../../apps/world/src/route.ts";
 import { MEALS_NOTE, mealsAction, weekStage, type MealsFile } from "../meals.ts";
+import { KITCHEN_DOORDASH, kitchenModeOf } from "../orderIn.ts";
 import { Cook } from "./Cook.tsx";
 import { Likes } from "./Likes.tsx";
 import { useHandheld } from "./handheld.ts";
@@ -23,9 +24,12 @@ import "./kitchen.css";
 
 /**
  * The kitchen (#1357): the week as plates on a dark table, with every dish in a rack under it to drag up onto a day.
+ * DoorDash is its other half (../DoorDashTab.tsx), one word away in the title and never waiting on the plan.
  * No menu of its own: the week is the page, "to buy" opens Shopping, a dish opens the cook view, and
  * /haven/kitchen/screen is the tablet on the counter. Rules and the plan itself live in api/_haven/mealShape.ts.
  */
+
+const DoorDash = lazy(() => import("../DoorDashTab.tsx"));
 
 export const KITCHEN = "/haven/kitchen";
 export const KITCHEN_SCREEN = "/haven/kitchen/screen";
@@ -37,6 +41,9 @@ const span = (start: string) => {
 
 export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { items: KitchenItem[] | null; onTick: (i: KitchenItem) => void; onReread: () => void; kingSoopers: ReactNode }) {
   const path = usePathname().replace(/\/+$/, "");
+  const ordering = kitchenModeOf(path) === "doordash";
+  /** Where DoorDash puts its own ways (Orders, the cart) in the header. */
+  const [ways, setWays] = useState<HTMLElement | null>(null);
   const page = path === KITCHEN_SHOP ? "shop" : path === KITCHEN_SCREEN ? "screen" : "week";
   const meals = useMeals(onReread);
   const { view: f, file } = meals;
@@ -128,6 +135,31 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
       )}
     </button>
   );
+  /** The kitchen's two halves, as its title. */
+  const halves = (
+    <div className="kt-two" role="group" aria-label="The kitchen">
+      <button type="button" aria-pressed={!ordering} onClick={() => navigateTo(KITCHEN)}>
+        Meal prep
+      </button>
+      <button type="button" aria-pressed={ordering} onClick={() => navigateTo(KITCHEN_DOORDASH)}>
+        DoorDash
+      </button>
+    </div>
+  );
+  if (ordering)
+    return (
+      <div className={`kt kt-page is-dd${phone ? " is-ph" : ""}`} style={{ ["--stone" as string]: stone }}>
+        <header className="top">
+          {halves}
+          <div className="ways" ref={setWays} />
+        </header>
+        <main>
+          <Suspense fallback={<p className="hint">Opening DoorDash…</p>}>
+            <DoorDash items={items} ways={ways} />
+          </Suspense>
+        </main>
+      </div>
+    );
   const foot = (
     <>
       <button type="button" onClick={() => setLikes(true)}>
@@ -151,7 +183,7 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
       ) : (
         <>
           {phone && page !== "shop" ? null : <header className="top">
-            <h1>{page === "shop" ? "Shopping" : "Kitchen"}</h1>
+            {page === "shop" ? <h1>Shopping</h1> : halves}
             <div className="sum">
               {page === "shop" ? null : pager}
               {sum && page !== "shop" ? (
@@ -174,7 +206,7 @@ export default function KitchenPage({ items, onTick, onReread, kingSoopers }: { 
             {page === "shop" ? (
               <Shop f={f} meals={meals} items={items} today={today} onTick={onTick} onReread={onReread} onLook={(meal, from) => look({ meal }, from)} kingSoopers={kingSoopers} />
             ) : phone ? (
-              <PhoneKitchen key={w.start} f={f} meals={meals} today={today} title={today >= 0 && today < 7 ? "Tonight" : k === 1 ? "Next week" : span(w.start)} weeks={pager} buy={buy} foot={foot} hold={hold?.meal ?? null} onHeld={() => setHold(null)} onOpen={look} />
+              <PhoneKitchen key={w.start} f={f} meals={meals} today={today} title={today >= 0 && today < 7 ? "Tonight" : k === 1 ? "Next week" : span(w.start)} weeks={pager} buy={buy} halves={halves} foot={foot} hold={hold?.meal ?? null} onHeld={() => setHold(null)} onOpen={look} />
             ) : (
               <>
                 <Table key={w.start} f={f} meals={meals} today={today} onOpen={look} hold={hold} foot={foot} />

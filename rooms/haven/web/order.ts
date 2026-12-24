@@ -61,6 +61,8 @@ export interface CartLine {
   qty: number;
   unit: string | null;
   priceCents: number | null;
+  /** Its quantity can go up and down here (it was added from the Desk, so its choices are known). */
+  canChange: boolean;
 }
 
 export interface Cart {
@@ -274,7 +276,7 @@ export function readCart(v: unknown): Cart | null {
         const o = obj(l);
         const name = text(o.name, 90);
         const qty = num(o.qty, 999);
-        return name && qty ? { id: id(o.id), itemId: id(o.itemId), name, qty, unit: text(o.unit, 8), priceCents: cents(o.priceCents) } : null;
+        return name && qty ? { id: id(o.id), itemId: id(o.itemId), name, qty, unit: text(o.unit, 8), priceCents: cents(o.priceCents), canChange: o.canChange === true } : null;
       })
       .filter((l): l is CartLine => l !== null),
   };
@@ -299,6 +301,16 @@ export function readOrder(v: unknown): PastOrder | null {
     ...(typeof o.times === "number" ? { times: Math.min(99, Math.max(1, Math.round(o.times))) } : {}),
     image: ddImage(o.image),
   };
+}
+
+/** A place worth ordering from now, and why (api/_haven/doordash/picks.ts). */
+export interface Suggested extends PastOrder {
+  why: string;
+}
+export function readSuggested(v: unknown): Suggested | null {
+  const o = readOrder(v);
+  const why = text(obj(v).why, 80);
+  return o && why ? { ...o, why } : null;
 }
 
 const readBreakdown = (v: unknown): Breakdown[] =>

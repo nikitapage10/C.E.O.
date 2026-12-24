@@ -9,7 +9,6 @@ import { Said } from "./Said.tsx";
 /** The DoorDash tab (#1195): loaded when it is first opened, so the Haven's first load doesn't carry it. */
 /** The kitchen itself (#1357), with its plates and its 3D cooking. */
 const KitchenPage = lazy(() => import("./kitchen/KitchenPage.tsx"));
-const DoorDashDash = lazy(() => import("./DoorDashTab.tsx"));
 
 /**
  * The Haven's room content (#616), shown over the blurred house in the backdrop layout Nikita picked: Kitchen, Hall,
@@ -89,22 +88,6 @@ export function KitchenTab({ items, onTick, onDrop, onReread }: { items: Kitchen
   return (
     <Suspense fallback={<PageWait>Setting the table…</PageWait>}>
       <KitchenPage items={items} onTick={onTick} onReread={onReread} kingSoopers={rail} />
-    </Suspense>
-  );
-}
-
-/* ── DoorDash: ordering out (#1195), inside the Kitchen (#1206), its dashboard in DoorDashTab.tsx ── */
-
-export function DoorDashTab() {
-  return (
-    <Suspense
-      fallback={
-        <p className="hv-note" role="status">
-          Opening DoorDash…
-        </p>
-      }
-    >
-      <DoorDashDash />
     </Suspense>
   );
 }

@@ -5,7 +5,7 @@ export const KITCHEN_DOORDASH = "/haven/kitchen/doordash";
 /** Its old address as a Haven tab of its own (#1195), kept so old links still land. */
 const OLD_DOORDASH = "/haven/doordash";
 
-/** Which side of the Kitchen a path opens (#1206): DoorDash at /haven/kitchen/doordash, else meal prep. Pure. */
+/** Which side of the kitchen a path opens (#1206): DoorDash at /haven/kitchen/doordash, else meal prep. Pure. */
 export function kitchenModeOf(pathname: string): "prep" | "doordash" {
   return pathname.replace(/\/+$/, "") === KITCHEN_DOORDASH ? "doordash" : "prep";
 }

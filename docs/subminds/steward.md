@@ -25,8 +25,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   scene never leaves the room dark, always has an end that puts the lights back, and leaves the projector out. The room
   switches are on and off only: never promise a dim or a fade for them. Never test on the real lights without asking.
 - **Kitchen:** the week opens on Cook once it has started (Shop only before the week begins). Recipes have full steps
-  (5 to 8, with cues). DoorDash lives inside the Kitchen behind a Meal prep / DoorDash switch (#1208); on the phone,
-  one slim header and DoorDash as one feed with a floating cart (#1212).
+  (5 to 8, with cues). DoorDash lives inside the Kitchen behind a Meal prep / DoorDash switch (#1208) and
+  is a full page of its own, never tied to the meal plan: meals, any shop, a cart that changes, suggestions
+  (Nikita, 2026-12-24). Home's Kitchen entry stays the short one.
 - **Device rails:** the feed cap, the litter gate and named rooms always apply. The Petlibro schedule lives on the
   feeder, read by serial number.
 - **The closet** (`/haven/closet`, #1348): one rail, and every garment a real thing hanging from it. Pieces are always

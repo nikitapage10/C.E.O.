@@ -47,6 +47,7 @@ export const BUSY: Record<string, string> = {
   item: "Reading the choices…",
   add: "Adding to the cart…",
   cart: "Reading the cart…",
+  qty: "Changing the cart…",
   remove: "Taking it out…",
   clear: "Starting over…",
   promo: "Trying the code…",

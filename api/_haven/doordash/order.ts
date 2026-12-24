@@ -9,7 +9,9 @@
  *     nearby                    `find-nearby-stores` → stores (the DoorDash tab's Nearby; kept 20 minutes)
  *     menu     { storeId }      `menu` → sections and items
  *     item     { storeId, menuId, itemId }   `restaurant-item-details` → choices
- *     add      { storeId, menuId, storeName, item:{id,name,qty,options[]}, open? }   `cart add-items`
+ *     add      { storeId, menuId?, storeName, item:{id,name,qty,options[]}, for?, open? }   `cart add-items` (`item-details`
+ *                               first when a shop's item comes without its menu; `for`: the Kitchen list line it covers)
+ *     qty      { lineId, qty }  more of a line (added to it) or fewer (taken out and put back with its choices)
  *     cart / remove { lineId } / clear / promo { code }   `cart show` / `cart remove-item` / `cart delete` / `promo apply`
  *     preview  { fulfillment?, at?, priority? }   `order preview` → the breakdown, the card's name, the ETA
  *     place    { previewId, key, tipCents, totalCents }   `order submit` (the rules below)
@@ -18,6 +20,7 @@
  *     grocery-home { week }     the week's store (else the last one picked) and how many Kitchen items are open
  *     grocery-stores            `find-nearby-stores --vertical grocery` → stores
  *     grocery-pick { storeId, storeName, week }   remembers the store for that week (and as the last one)
+ *     shop-find { storeId, query }   `find-items` at any store, for what isn't on the list
  *     grocery-build { week }    `build-grocery-list` over the open Kitchen list (read here, not sent by the browser)
  *     grocery-find { query }    `find-items` at that store, to swap in a line it couldn't find
  *     grocery-add { lines:[{id,name,qty,for?}], open? }   `cart add-items` with the reviewed lines → the cart; `for` is
@@ -46,6 +49,7 @@ import { PHONE_KEY_HEADER } from "../links.js";
 import { KitchenList } from "../list.js";
 import { boughtForWeek } from "../meals.js";
 import type { DdResult } from "./cli.js";
+import { picksOf } from "./picks.js";
 import { amountOf, amountText, askName, packsFor, weightFor } from "./packs.js";
 import {
   cartOf,
@@ -150,6 +154,13 @@ export interface Placement {
   ticked?: number;
 }
 
+/** One chosen option, as `cart add-items` takes it. */
+interface Nested {
+  id: string;
+  name: string;
+  quantity: number;
+}
+
 export interface StoredCart {
   uuid: string;
   storeId: string | null;
@@ -159,6 +170,8 @@ export interface StoredCart {
   expected?: string[];
   /** Groceries: which Kitchen list lines each item in it is for, so they can be ticked off once it's ordered. */
   listed?: { itemId: string; names: string[] }[];
+  /** What was added from here, with its choices, so a line's quantity can change without losing them. */
+  made?: { itemId: string; name: string; options: Nested[] }[];
   /** Submit may have gone through on this cart: no more placing from it until Start over. */
   maybeSpentAt?: number;
 }
@@ -173,6 +186,8 @@ export interface OrderState {
   placed?: { id: string; at: number }[];
   /** The DoorDash tab's Nearby stores, read at most every 20 minutes. */
   nearby?: { at: number; stores: DdStore[] };
+  /** The shops nearby (groceries and the like), read as seldom. */
+  shops?: { at: number; stores: DdStore[] };
   /** The Shop step's DoorDash store (phase 3): the last one picked, each week's, and the last build's menu id. */
   shop?: { last?: ShopStore | null; byWeek?: Record<string, ShopStore>; menuId?: string | null; menuStore?: string | null };
 }
@@ -242,6 +257,12 @@ export function pruned(s: OrderState, now: number): OrderState {
       .slice(-8),
   );
   return { ...s, previews: (s.previews ?? []).filter((p) => now - p.at < 30 * 60_000).slice(-5), placements, placed: (s.placed ?? []).slice(0, 10), ...(s.shop ? { shop: { ...s.shop, byWeek } } : {}) };
+}
+
+/** Adds to what's known of how a cart was made: the same item with the same choices counts once. */
+function withMade(had: StoredCart["made"], added: NonNullable<StoredCart["made"]>): NonNullable<StoredCart["made"]> {
+  const key = (m: { itemId: string; options: Nested[] }) => `${m.itemId}|${m.options.map((o) => o.id).sort().join(",")}`;
+  return [...new Map([...(had ?? []), ...added].map((m) => [key(m), m])).values()].slice(-100);
 }
 
 /* ── The route ── */
@@ -369,6 +390,8 @@ export class Orders {
         return this.add(b);
       case "cart":
         return this.cart();
+      case "qty":
+        return this.qty(b.lineId, b.qty);
       case "remove":
         return this.remove(b.lineId);
       case "clear":
@@ -391,6 +414,8 @@ export class Orders {
         return this.groceryHome(b.week);
       case "grocery-stores":
         return this.groceryStores();
+      case "shop-find":
+        return this.shopFind(b.storeId, b.query);
       case "grocery-pick":
         return this.groceryPick(b);
       case "grocery-build":
@@ -428,7 +453,13 @@ export class Orders {
 
   private cartView(c: StoredCart | null | undefined, live?: DdCart | null) {
     if (!c) return null;
-    return { storeId: c.storeId, storeName: live?.storeName ?? c.storeName, lines: (live?.lines ?? []).map((l) => ({ ...l })), maybeSpent: Boolean(c.maybeSpentAt) };
+    return { storeId: c.storeId, storeName: live?.storeName ?? c.storeName, lines: (live?.lines ?? []).map((l) => ({ ...l, canChange: !l.unit && this.madeOf(c, l.itemId) !== null })), maybeSpent: Boolean(c.maybeSpentAt) };
+  }
+
+  /** How an item was added from here, when that's known and it was only one way. */
+  private madeOf(c: StoredCart, itemId: string | null) {
+    const hits = (c.made ?? []).filter((m) => m.itemId === itemId);
+    return c.menuId && hits.length === 1 ? hits[0]! : null;
   }
 
   private async home(): Promise<Out> {
@@ -440,7 +471,7 @@ export class Orders {
     // opens; when DoorDash can't be read just now, the cart as kept (its store, no lines).
     const live = s.cart ? await this.cart().catch(() => null) : null;
     const cart = live && (live[1] ?? 200) < 400 ? (live[0] as { cart: ReturnType<Orders["cartView"]> }).cart : this.cartView((await this.load()).cart);
-    return [{ ok: true, address: addr ? { label: addr.label } : null, usuals: usualsOf(orders), recent: orders.slice(0, 5), cart, active, ...("orders" in h ? {} : { historyError: errorOf(h).error }) }];
+    return [{ ok: true, address: addr ? { label: addr.label } : null, usuals: usualsOf(orders), recent: orders.slice(0, 5), picks: picksOf(orders, this.now), been: [...new Set(orders.map((o) => o.storeId).filter(Boolean))], cart, active, ...("orders" in h ? {} : { historyError: errorOf(h).error }) }];
   }
 
   /** The DoorDash tab's Nearby: `find-nearby-stores`, kept 20 minutes so opening the tab doesn't call DoorDash each time. */
@@ -489,22 +520,33 @@ export class Orders {
   /* ── The cart ── */
 
   /** Items to add: one item, its quantity and its chosen options (ids from the item's details). */
-  private itemsJson(raw: unknown): string | null {
+  private itemOf(raw: unknown): { id: string; name: string; qty: number; options: Nested[] } | null {
     const i = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     const id = itemIdOf(i.id);
     const name = str(i.name, 90);
     const qty = typeof i.qty === "number" && Number.isInteger(i.qty) && i.qty >= 1 && i.qty <= 20 ? i.qty : null;
     if (!id || !name || !qty) return null;
     const opts = Array.isArray(i.options) ? i.options.slice(0, 30) : [];
-    const nested: { id: string; name: string; quantity: number }[] = [];
+    const options: Nested[] = [];
     for (const raw of opts) {
       const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
       const oid = idOf(o.id);
       const oname = str(o.name, 80);
       if (!oid || !oname) return null;
-      nested.push({ id: oid, name: oname, quantity: 1 });
+      options.push({ id: oid, name: oname, quantity: 1 });
     }
-    return JSON.stringify([{ item_id: id, item_name: name, quantity: qty, ...(nested.length ? { nested_options: nested } : {}) }]);
+    return { id, name, qty, options };
+  }
+
+  private addCmd(at: { storeId: string; menuId: string; uuid: string | null }, i: { id: string; name: string; qty: number; options: Nested[] }): string[] {
+    const items = JSON.stringify([{ item_id: i.id, item_name: i.name, quantity: i.qty, ...(i.options.length ? { nested_options: i.options } : {}) }]);
+    return ["cart", "add-items", "--store-id", at.storeId, "--menu-id", at.menuId, "--items-json", items, ...(at.uuid ? ["--cart-uuid", at.uuid] : [])];
+  }
+
+  /** The menu a shop's item is on: `find-items` doesn't say, `item-details` does. */
+  private async menuFor(storeId: string, itemId: string): Promise<string | Out> {
+    const d = await this.run(["item-details", "--store-id", storeId, "--item-id", itemId], INTENT.grocery);
+    return (d.code === 0 ? menuIdOf(d.json) : null) ?? (d.code === 0 ? [{ error: "vendor" }, 502] : this.fail(d));
   }
 
   /**
@@ -527,9 +569,10 @@ export class Orders {
 
   private async add(b: Record<string, unknown>): Promise<Out> {
     const storeId = storeIdOf(b.storeId);
-    const menuId = idOf(b.menuId);
-    const items = this.itemsJson(b.item);
-    if (!storeId || !menuId || !items) return [{ error: "bad-request" }, 400];
+    const item = this.itemOf(b.item);
+    if (!storeId || !item) return [{ error: "bad-request" }, 400];
+    const menuId = idOf(b.menuId) ?? (await this.menuFor(storeId, item.id));
+    if (Array.isArray(menuId)) return menuId;
     const s = await this.load();
     let uuid = s.cart && s.cart.storeId === storeId && !s.cart.maybeSpentAt ? s.cart.uuid : null;
     if (!uuid) {
@@ -537,14 +580,19 @@ export class Orders {
       if (Array.isArray(got)) return got;
       uuid = got.uuid;
     }
-    const cmd = ["cart", "add-items", "--store-id", storeId, "--menu-id", menuId, "--items-json", items, ...(uuid ? ["--cart-uuid", uuid] : [])];
-    const r = await this.run(cmd, INTENT.cart);
+    const r = await this.run(this.addCmd({ storeId, menuId, uuid }, item), INTENT.cart);
     const errors = r.json ? itemErrorsOf(r.json) : [];
     if (r.code !== 0) return this.fail(r, errors.length ? { errors } : {});
     const cart = cartOf(r.json);
     const nextUuid = cart?.uuid ?? uuid;
     if (!nextUuid) return [{ error: errors.length ? "rejected" : "vendor", errors, message: failureOf(r.json) ?? textOf(r.json, 300) }, errors.length ? 422 : 502];
     const stored: StoredCart = { uuid: nextUuid, storeId, storeName: cart?.storeName ?? str(b.storeName, 80) ?? s.cart?.storeName ?? null, menuId };
+    const same = s.cart?.uuid === nextUuid ? s.cart : null;
+    const line = str(b.for, 60);
+    const listed = [...(same?.listed ?? []), ...(line && !errors.length ? [{ itemId: item.id, names: [line] }] : [])];
+    const made = errors.length ? (same?.made ?? []) : withMade(same?.made, [{ itemId: item.id, name: item.name, options: item.options }]);
+    if (listed.length) stored.listed = listed;
+    if (made.length) stored.made = made;
     await this.save({ ...s, cart: stored, previews: [] });
     return [{ ok: !errors.length, errors, cart: this.cartView(stored, cart) }];
   }
@@ -562,6 +610,41 @@ export class Orders {
       return this.fail(r);
     }
     return [{ ok: true, cart: this.cartView(s.cart, cartOf(r.json)) }];
+  }
+
+  /**
+   * A line's quantity. Whether DoorDash folds a second add into the first line isn't documented, so more is an add of
+   * the difference (right either way), and fewer takes the line out first, then adds what's left of it.
+   */
+  private async qty(rawLine: unknown, want: unknown): Promise<Out> {
+    const lineId = idOf(rawLine);
+    const s = await this.load();
+    const c = s.cart;
+    if (!lineId || !c || c.maybeSpentAt || typeof want !== "number" || !Number.isInteger(want) || want < 1 || want > 20) return [{ error: "bad-request" }, 400];
+    const shown = await this.run(["cart", "show", "--cart-uuid", c.uuid], INTENT.cart);
+    if (shown.code !== 0) return this.fail(shown);
+    const now = cartOf(shown.json);
+    const line = now?.lines.find((l) => l.id === lineId);
+    const made = line && !line.unit ? this.madeOf(c, line.itemId) : null;
+    if (!line || !made || !c.storeId || !c.menuId) return [{ error: "cant-change", cart: this.cartView(c, now) }, 409];
+    if (want === line.qty) return [{ ok: true, cart: this.cartView(c, now) }];
+    await this.save({ ...s, previews: [] });
+    const fewer = want < line.qty;
+    if (fewer) {
+      const out = await this.run(["cart", "remove-item", "--cart-uuid", c.uuid, "--cart-item-id", lineId], INTENT.cart);
+      if (out.code !== 0) return this.fail(out);
+    }
+    const r = await this.run(this.addCmd({ storeId: c.storeId, menuId: c.menuId, uuid: c.uuid }, { id: made.itemId, name: made.name, qty: fewer ? want : want - line.qty, options: made.options }), INTENT.cart);
+    const bad = r.code !== 0 || itemErrorsOf(r.json).length > 0;
+    // A cart whose last line was taken out may come back as a new one.
+    const uuid = (!bad && cartOf(r.json)?.uuid) || c.uuid;
+    const next = { ...c, uuid };
+    // Out of the cart and not back in: it isn't ordered, so it isn't ticked off either.
+    if (bad && fewer && next.listed) next.listed = next.listed.filter((l) => l.itemId !== made.itemId);
+    await this.save({ ...(await this.load()), cart: next, previews: [] });
+    if (!bad) return [{ ok: true, cart: this.cartView(next, cartOf(r.json)) }];
+    const after = (await this.cart())[0] as Record<string, unknown>;
+    return [{ ok: false, error: fewer ? "fell-out" : "cant-change", name: made.name, ...("cart" in after && { cart: after.cart }) }];
   }
 
   private async remove(raw: unknown): Promise<Out> {
@@ -882,9 +965,12 @@ export class Orders {
   }
 
   private async groceryStores(): Promise<Out> {
+    const s = await this.load();
+    if (s.shops && this.now - s.shops.at < NEARBY_MS && this.now >= s.shops.at) return [{ ok: true, stores: s.shops.stores }];
     const r = await this.run(["find-nearby-stores", "--vertical", "grocery", "--max", "12"], INTENT.grocery);
     if (r.code !== 0) return this.fail(r);
     const stores = storesOf(r.json, 12);
+    if (stores.length) await this.save({ ...(await this.load()), shops: { at: this.now, stores } });
     return [{ ok: true, stores, ...(stores.length ? {} : { text: textOf(r.json) }) }];
   }
 
@@ -927,6 +1013,17 @@ export class Orders {
     return [{ ok: true, store: used, asked: names, lines, missing: missing.slice(0, GROCERY_MAX), message: list.message }];
   }
 
+  /** Anything at any shop, on the list or not. */
+  private async shopFind(rawStore: unknown, q: unknown): Promise<Out> {
+    const storeId = storeIdOf(rawStore);
+    const query = str(q, 60);
+    if (!storeId || !query) return [{ error: "bad-request" }, 400];
+    const r = await this.run(["find-items", "--store-id", storeId, "-q", query], INTENT.browse);
+    if (r.code !== 0) return this.fail(r);
+    const items = foundItemsOf(r.json, query, 24);
+    return [{ ok: true, items, ...(items.length ? {} : { text: textOf(r.json) }) }];
+  }
+
   private async groceryFind(q: unknown): Promise<Out> {
     const query = str(q, 60);
     const s = await this.load();
@@ -959,9 +1056,9 @@ export class Orders {
     }
     let menuId = s.shop?.menuStore === storeId ? (s.shop?.menuId ?? null) : null;
     if (!menuId) {
-      const d = await this.run(["item-details", "--store-id", storeId, "--item-id", lines[0]!.item_id], INTENT.grocery);
-      menuId = d.code === 0 ? menuIdOf(d.json) : null;
-      if (!menuId) return d.code === 0 ? [{ error: "vendor" }, 502] : this.fail(d);
+      const got = await this.menuFor(storeId, lines[0]!.item_id);
+      if (Array.isArray(got)) return got;
+      menuId = got;
     }
     let uuid = s.cart && s.cart.storeId === storeId && !s.cart.maybeSpentAt ? s.cart.uuid : null;
     if (!uuid) {
@@ -981,7 +1078,9 @@ export class Orders {
     // Added in two goes: the first ones are still in it. One DoorDash turned down isn't.
     const refused = new Set(errors.map((e) => e.name.toLowerCase()));
     const kept = [...(fresh.cart?.uuid === nextUuid ? (fresh.cart.listed ?? []) : []), ...listed.filter((l) => !refused.has(l.name.toLowerCase())).map(({ itemId, names }) => ({ itemId, names }))];
-    const stored: StoredCart = { uuid: nextUuid, storeId, storeName, menuId, ...(kept.length && !refused.has("an item") && { listed: kept }) };
+    const whole = lines.filter((l) => Number.isInteger(l.quantity) && !refused.has(l.item_name.toLowerCase()));
+    const made = withMade(fresh.cart?.uuid === nextUuid ? fresh.cart.made : [], whole.map((l) => ({ itemId: l.item_id, name: l.item_name, options: [] })));
+    const stored: StoredCart = { uuid: nextUuid, storeId, storeName, menuId, made, ...(kept.length && !refused.has("an item") && { listed: kept }) };
     await this.save({ ...fresh, cart: stored, previews: [] });
     return [{ ok: !errors.length, errors, cart: this.cartView(stored, cart) }];
   }

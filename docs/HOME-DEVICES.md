@@ -358,20 +358,29 @@ $1,000 per order and no weekly cap (Nikita, 2026-11-17).
 
 ### Order: the DoorDash tab (phase 1)
 
-Haven → **DoorDash** (`/haven/doordash`) is ordering out, its own dashboard apart from the Kitchen's meal prep (Nikita,
-2026-11-17; the Kitchen's Order button and step are gone, and Shop's DoorDash grocery tab stays in the Kitchen). It is
-photo first, in DoorDash's orange on the Desk's dark chrome: an **Active order** strip while an order placed from the
-Desk (the last 3 hours) or one in the history (the last 2 hours) is on its way (`order status`, every 15 s while it's
-processing, then every minute, half an hour at most, only on screen); the **Tonight** hero with the search box and
-cuisine chips (each runs a search); **Your usuals** and **Order again** as large photo cards with one-tap **Reorder**
-and **Menu**; **Nearby** as a grid of store cards (`find-nearby-stores --max 16`, kept 20 minutes in the sealed file);
-a store's page with its header picture, logo, deals and the menu with each dish's photo, price and a **+** quick add
-(a dish with a required choice opens its sheet instead); a cart bar with the running subtotal that opens the cart
-drawer; and **Orders**. A store or dish without a picture gets a warm orange stand-in with its letter or cuisine.
+**DoorDash** (`/haven/kitchen/doordash`) is the other half of the kitchen, one word away in its title (**Meal prep /
+DoorDash**) on the computer and the phone, and it never waits on the week's plan (Nikita, 2026-12-24). It wears the
+kitchen's look (`ddtab.css`); only **Place order** is DoorDash's orange.
+
+- **A meal.** Search and cuisines; then up to four past orders worth repeating now, each with its reason ("Your
+  Wednesday place, 3 times"; [`picks.ts`](../api/_haven/doordash/picks.ts) reads the order history, no AI); **New to
+  you** (well-rated places nearby he hasn't ordered from); **Order again**; and everything **Nearby**
+  (`find-nearby-stores --max 16`, kept 20 minutes in the sealed file). A store's page has its picture, deals and menu.
+- **Anything else.** Any grocery, drug or corner store that delivers (`grocery-stores`, kept 20 minutes): search it
+  (`shop-find`, the CLI's `find-items`), tap an aisle, or tap a line of the Kitchen list. A list line bought this way is
+  ticked off when the order is placed.
+- **The cart** stays open beside the page on a computer, and is a bar and a sheet on a phone. **− / +** change a
+  quantity (`qty`): more adds the difference, fewer takes the line out and adds it back with the choices it was made
+  with (`made` on the stored cart), so a dish whose choices the Desk never saw can only be taken out. **Goes with it**
+  offers what he had from there before, then the place's favorites, then sides and drinks. One cart at a time: adding
+  from another store asks first.
+- An order on its way shows on top (`order status`, every 15 s while it's processing, then every minute, half an hour
+  at most, only on screen). **Orders** has the receipts.
+
 Pictures are DoorDash's own: `parse.ts` looks under several field names (a store's `cover_image_url`, `cover_img_url`,
 `header_image_url`, `image_url` and near ones, its `logo_url`, a dish's `image_url`, `img_url`, `photo_url`, an
 `images` list, or an object with a `url`) and keeps only https on DoorDash's hosts or its `doordash-static` S3 bucket;
-the page loads them lazily with no referrer. `/haven/doordash?store=<id>` opens a store directly. The meal plan's
+the page loads them lazily with no referrer. `?store=<id>` opens a store and `?shop=<id>` a shop. The meal plan's
 order-in meals link here with `?slot=sat-dinner&week=<Monday>` (and `store` when one is remembered for that meal): the
 tab says "Ordering for Saturday dinner", and a store's page offers **Remember for Saturday dinners** (the planner's
 `order-store` edit). Signed out or expired, it shows the Sign in to DoorDash card in place of everything else. Every call is `POST /api/haven/doordash/order` (passkey session only; a phone key or

@@ -263,6 +263,116 @@ test("nothing on the week is cut off on a laptop, however short the window", asy
   }
 });
 
+/** A made-up DoorDash: a few places, a shop, and one cart that really changes, with the site's own dish photos. */
+async function doordash(page: Page) {
+  const sent: Record<string, unknown>[] = [];
+  type Line = { id: string; itemId: string; name: string; qty: number; unit: null; priceCents: number; canChange: boolean };
+  let cart: { storeId: string; storeName: string; maybeSpent: boolean; lines: Line[] } | null = null;
+  const pic = (n: string) => `https://img.cdn4dd.com/${n}.webp`;
+  await page.route("https://img.cdn4dd.com/**", (r) => r.fulfill({ path: fileURLToPath(new URL(`../../apps/world/public/kitchen${new URL(r.request().url()).pathname}`, import.meta.url)) }));
+  const place = (id: string, name: string, n: string, rating: number, cuisine: string, eta = "25 to 35 min") => ({ id, name, image: pic(n), logo: null, rating, eta, fee: "$0 delivery", miles: 1.2, cuisine, pickup: true });
+  const nearby = [place("11", "Ramen Bar", "gochujang-beef", 4.7, "Ramen"), place("12", "Casa Tinga", "chicken-tinga", 4.8, "Mexican"), place("13", "Athens Grill", "lamb-gyro", 4.9, "Greek"), place("14", "Katsu House", "chicken-katsu", 4.6, "Japanese"), place("15", "Red Sauce Social", "rigatoni-vodka", 4.5, "Italian"), place("16", "Corner Burgers", "hamburg-steak", 4.2, "Burgers"), place("17", "Steak and Sea", "surf-turf", 4.4, "Steak")];
+  const past = (id: string, store: string, storeId: string, n: string, items: string[], why?: string) => ({ id, store, storeId, when: "2026-11-05T01:00:00Z", items, reorderable: true, totalCents: 3240, pickup: false, image: pic(n), ...(why && { why }) });
+  const dish = (id: string, name: string, n: string, priceCents: number, desc = "") => ({ id, name, desc, priceCents, image: pic(n), orderable: "asap" });
+  const menu = { storeId: "11", menuId: "900", storeName: "Ramen Bar", image: pic("gochujang-beef"), logo: null, nextOpen: null, deals: [], sections: [{ name: "Most Ordered", items: [dish("231", "Tonkotsu", "gochujang-beef", 1650, "Pork broth, soft egg, scallion"), dish("232", "Spicy miso", "bulgogi-steak", 1700, "Red miso, corn, chili oil"), dish("233", "Karaage", "karaage", 950)] }, { name: "Drinks", items: [dish("241", "Yuzu soda", "chicken-tinga", 450)] }] };
+  const goods = [["Paper Towels, 6 Rolls", 1099], ["Paper Towels, 2 Rolls", 499], ["Select-A-Size Paper Towels (12 ct)", 2199], ["Napkins (200 ct)", 379]].map(([name, priceCents], n) => ({ id: `${700 + n}`, name, priceCents, image: null }));
+  await page.route(/\/api\/haven\/doordash$/, (r) => r.fulfill({ json: { state: "live", expiresAt: null } }));
+  await page.route(/\/api\/haven\/doordash\/order$/, (r) => {
+    const b = r.request().postDataJSON() as { action: string; storeId?: string; storeName?: string; query?: string; lineId?: string; qty?: number; item?: { id: string; name: string; qty: number } };
+    sent.push(b);
+    const ok = (more: object) => r.fulfill({ json: { ok: true, ...more } });
+    switch (b.action) {
+      case "home":
+        return ok({ address: { label: "Home" }, usuals: [past("a0000001-0000", "Ramen Bar", "11", "gochujang-beef", ["Tonkotsu", "Karaage"])], recent: [past("a0000004-0000", "Red Sauce Social", "15", "rigatoni-vodka", ["Rigatoni alla vodka", "Focaccia", "Tiramisu", "Salad"])], picks: [past("a0000001-0000", "Ramen Bar", "11", "gochujang-beef", ["Tonkotsu", "Karaage"], "Your Wednesday place, 3 times"), past("a0000002-0000", "Casa Tinga", "12", "chicken-tinga", ["Tinga tacos", "Horchata"], "2 times for dinner")], been: ["11", "12", "15"], active: [], cart });
+      case "nearby":
+        return ok({ stores: nearby });
+      case "search":
+        return ok({ stores: nearby.slice(0, 2) });
+      case "menu":
+        return ok(b.storeId === "11" ? { menu } : { menu: null, text: "No menu" });
+      case "item":
+        return ok({ item: { ...dish("231", "Tonkotsu", "gochujang-beef", 1650), id: "231", groups: [] } });
+      case "grocery-stores":
+        return ok({ stores: [{ ...place("777", "Fresh Mart", "surf-turf", 4.6, "Groceries", "40 min"), image: null }, { ...place("778", "Night Owl Convenience", "surf-turf", 4.3, "Convenience", "20 min"), image: null }] });
+      case "grocery-home":
+        return ok({ store: { id: "777", name: "Fresh Mart" }, open: 1, cart: null });
+      case "shop-find":
+        return ok({ items: goods });
+      case "add": {
+        const line = { id: `l${b.item!.id}`, itemId: b.item!.id, name: b.item!.name, qty: b.item!.qty, unit: null, priceCents: 1650, canChange: true };
+        cart = { storeId: b.storeId!, storeName: b.storeName!, maybeSpent: false, lines: [...(cart?.storeId === b.storeId ? cart!.lines : []), line] };
+        return ok({ errors: [], cart });
+      }
+      case "qty":
+        cart = { ...cart!, lines: cart!.lines.map((l) => (l.id === b.lineId ? { ...l, qty: b.qty! } : l)) };
+        return ok({ cart });
+      case "remove":
+        cart = { ...cart!, lines: cart!.lines.filter((l) => l.id !== b.lineId) };
+        return ok({ cart });
+      case "preview":
+        return ok({ preview: { id: "0123456789abcdef", until: "2030-01-01T00:00:00Z", storeName: cart!.storeName, lines: cart!.lines.map((l) => ({ name: l.name, qty: l.qty, price: "$16.50" })), breakdown: [{ label: "Subtotal", cents: 3300 }, { label: "Fees and tax", cents: 620 }], netCents: 3920, fulfillment: "delivery", pickup: false, eta: "30 min", asap: true, scheduledAvailable: true, windows: [], tips: [{ label: "15%", cents: 495 }], tipDefault: 495, pretippable: true, card: "Visa ending in 4242", address: "Home", capCents: 100_000 } });
+      default:
+        return ok({ cart, orders: [], stores: [] });
+    }
+  });
+  return { sent, actions: () => sent.map((b) => b.action) };
+}
+
+test("DoorDash is the kitchen's other half: a meal, a cart that changes and suggests, and a price that waits for Place", async ({ page }) => {
+  await open(page);
+  const dd = await doordash(page);
+  await page.getByRole("button", { name: "DoorDash", exact: true }).click();
+  await expect(page).toHaveURL(/\/haven\/kitchen\/doordash$/);
+  await expect(page.getByText("Your Wednesday place, 3 times")).toBeVisible();
+  // New places leave out the ones he's ordered from.
+  const fresh = page.getByRole("region", { name: "New to you" });
+  await expect(fresh.getByRole("button")).toHaveCount(2);
+  await expect(fresh.getByRole("button").first()).toContainText("Athens Grill");
+  await page.waitForLoadState("networkidle");
+  await shoot(page, "dd-meal");
+  await page.getByRole("button", { name: "The menu at Ramen Bar" }).first().click();
+  await page.getByRole("button", { name: "Add Tonkotsu" }).first().click();
+  const cart = page.getByRole("complementary", { name: "Your cart" });
+  await cart.getByRole("button", { name: "One more Tonkotsu" }).click();
+  await expect(cart.getByText("$33.00")).toBeVisible();
+  // He had the karaage with it last time.
+  await expect(cart.getByRole("region", { name: "Goes with it" }).getByRole("listitem").first()).toContainText("KaraageYou had it before");
+  await shoot(page, "dd-store");
+  await cart.getByRole("button", { name: "Add Karaage" }).click();
+  await expect(cart.getByRole("button", { name: "Take out Karaage" })).toBeVisible();
+  await cart.getByRole("button", { name: "Take out Karaage" }).click();
+  await expect(cart.getByRole("button", { name: "Take out Karaage" })).toHaveCount(0);
+  await cart.getByRole("button", { name: "See the full price" }).click();
+  await expect(page.getByRole("button", { name: "Place order, $44.15" })).toBeVisible();
+  await shoot(page, "dd-price");
+  expect(dd.actions()).not.toContain("place");
+  await page.getByRole("button", { name: "Meal prep" }).click();
+  await expect(place(page, "Wednesday")).toBeVisible();
+});
+
+test("DoorDash shops for anything, with or without the list, and asks before a second cart", async ({ page }) => {
+  await open(page, "/haven/kitchen");
+  const dd = await doordash(page);
+  await page.getByRole("button", { name: "DoorDash", exact: true }).click();
+  await page.getByRole("button", { name: "Anything else" }).click();
+  await expect(page.getByRole("button", { name: /Fresh Mart/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Dish soap" }).click();
+  await page.getByRole("button", { name: "Add Napkins (200 ct)" }).click();
+  await expect.poll(() => dd.sent.find((b) => b.action === "add")).toMatchObject({ storeId: "777", for: "Dish soap", item: { id: "703", qty: 1 } });
+  await page.getByRole("searchbox", { name: "Search the shop" }).fill("paper towels");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Add Paper Towels, 6 Rolls" }).click();
+  await expect(page.getByRole("complementary", { name: "Your cart" }).getByText("Paper Towels, 6 Rolls")).toBeVisible();
+  await shoot(page, "dd-shop");
+  await page.getByRole("button", { name: /Night Owl/ }).click();
+  await page.getByRole("button", { name: "Add Paper Towels, 2 Rolls" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Your cart is at Fresh Mart");
+  expect(dd.actions().filter((a) => a === "add")).toHaveLength(2);
+  await ask.getByRole("button", { name: "Never mind" }).click();
+  await expect(ask).toHaveCount(0);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("nothing runs off the side", async ({ page }) => {
@@ -516,5 +626,32 @@ test.describe("on a phone", () => {
     expect(sent.filter((a) => a === "grocery-build")).toHaveLength(1);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Nothing to buy" })).toBeVisible();
+  });
+
+  test("DoorDash on a phone: the cart is a bar and a sheet, and nothing runs off the side", async ({ page }) => {
+    await open(page);
+    await doordash(page);
+    await page.getByRole("button", { name: "DoorDash", exact: true }).tap();
+    await expect(page.getByText("Your Wednesday place, 3 times")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await shoot(page, "phone-dd-meal");
+    await page.getByRole("button", { name: "The menu at Ramen Bar" }).first().tap();
+    await page.getByRole("button", { name: "Add Tonkotsu" }).first().tap();
+    await expect(page.getByRole("button", { name: /Your cart/ })).toBeVisible();
+    await expect(page.getByText("Tonkotsu is in the cart")).toBeVisible();
+    await page.waitForTimeout(500);
+    await shoot(page, "phone-dd-store");
+    await page.getByRole("button", { name: /Your cart/ }).tap();
+    const cart = page.getByRole("dialog", { name: "Your cart" });
+    await cart.getByRole("button", { name: "One more Tonkotsu" }).tap();
+    await expect(cart.getByText("$33.00")).toBeVisible();
+    await expect(cart.getByRole("region", { name: "Goes with it" })).toBeVisible();
+    await shoot(page, "phone-dd-cart");
+    await cart.getByRole("button", { name: "Close the cart" }).tap();
+    await page.goto(`${BASE}/haven/kitchen/doordash?shop=`);
+    await page.getByRole("button", { name: "Paper towels" }).tap();
+    await expect(page.getByRole("button", { name: "Add Paper Towels, 6 Rolls" })).toBeVisible();
+    await shoot(page, "phone-dd-shop");
+    expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector(".dd-page")!.scrollWidth) - innerWidth)).toBeLessThanOrEqual(0);
   });
 });

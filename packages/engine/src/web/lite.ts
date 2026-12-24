@@ -114,6 +114,9 @@ export const stillQuery = (q: string): string => q.replace(MOVES, "(max-width: 0
 
 let realMedia: typeof window.matchMedia | null = null;
 
+/** Whether the person's own computer asks for less motion, whatever the light version says. */
+export const asksStill = (): boolean => (realMedia ?? window.matchMedia.bind(window))("(prefers-reduced-motion: reduce)").matches;
+
 function patchMedia() {
   if (realMedia || typeof window.matchMedia !== "function") return;
   const real = (realMedia = window.matchMedia.bind(window));

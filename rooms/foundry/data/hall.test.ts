@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Change, Crate, FoundryData, Landing } from "../../../apps/world/src/foundry.ts";
 import type { HallRead, HallThread } from "../../../api/_foundry/line.ts";
-import { hallJobs, inOrder, LEFT_MS, modelWords, nameOf, progressAt, QUIET_MS, replay, SETTLE_MS, stationAt } from "./hall.ts";
+import { askedWords, hallJobs, inOrder, LEFT_MS, modelWords, nameOf, progressAt, QUIET_MS, replay, SETTLE_MS, standing, stationAt } from "./hall.ts";
 
 /** Where each job stands in the factory hall (#1372). Every job, title and figure is made up. */
 
@@ -95,6 +95,15 @@ describe("which station a job stands at", () => {
     expect(hallJobs(data([]), [], [], [], r, NOW).jobs).toEqual([]);
   });
 
+  it("counts what waits for Nikita apart from what is really going on, and says who asked for what", () => {
+    const { jobs } = hallJobs(data([crate(1, { kind: "idea", state: "queued", asked: "foundry", createdAt: Date.parse("2026-11-17T18:00:00Z") })]), [], [], [], read(thread("aaaaaaaa1", { state: "waiting", steps: [{ s: "done", t: "Build it" }] }), thread("bbbbbbbb2", { steps: [{ s: "done", t: "Build it" }, { s: "now", t: "Run the checks" }] })), NOW);
+    expect(standing(jobs, 3)).toEqual({ going: 1, yours: 1 });
+    expect(standing(jobs, 0)).toEqual({ going: 1, yours: 0 });
+    expect(askedWords(at(jobs, "i1")!.crate!)).toBe("The Foundry's own idea, Nov 17");
+    // Being worked on "now" takes a word in the last three quarters of an hour.
+    expect(at(hallJobs(data([]), [], [], [], read(thread("aaaaaaaa1", { at: NOW - HOUR })), NOW).jobs, "taaaaaaaa1")!.on).toBe(false);
+  });
+
   it("shows a thread at work that never sent its steps, and a new round after its last list was done", () => {
     const sign = (at: number, rooms = ["green", "exchange"]) => ({ at, first: at, rooms });
     const go = (o: Partial<HallThread>) => at(hallJobs(data([]), [], [], [], read(thread("aaaaaaaa1", o)), NOW).jobs, "taaaaaaaa1");
@@ -104,7 +113,7 @@ describe("which station a job stands at", () => {
     expect(go({ state: "done", at: NOW - 120_000, beat: sign(NOW - 60_000) })).toBeUndefined();
     expect(go({ at: null, state: null, steps: [], beat: sign(NOW - QUIET_MS - 1) })).toBeUndefined();
     // Mid-round, its own steps stay, and the sign keeps it from going quiet.
-    expect(go({ at: NOW - QUIET_MS - 1, beat: sign(NOW - HOUR) })).toMatchObject({ on: true, stepsBy: "thread" });
+    expect(go({ at: NOW - QUIET_MS - 1, beat: sign(NOW - HOUR / 2) })).toMatchObject({ on: true, stepsBy: "thread" });
   });
 
   it("shows the next round of a thread whose issue has shipped, until that round is done", () => {

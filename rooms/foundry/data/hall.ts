@@ -22,6 +22,8 @@ const HOUR = 3_600_000, DAY = 24 * HOUR;
  * says: it leaves the belt, and an issue is listed as left open.
  */
 export const QUIET_MS = 2 * HOUR;
+/** Someone is on it now only if there was word this recently; until QUIET_MS it stands still on the belt. */
+export const ON_MS = 0.75 * HOUR;
 /** Work that landed on main, with nothing said since for this long, has shipped. */
 export const SETTLE_MS = HOUR / 2;
 /** A job asked for, or waiting for Nikita, with no word for this long leaves the belt too. */
@@ -140,6 +142,16 @@ const isChecking = (steps: readonly LineStep[]) => {
   const at = steps.findIndex((s) => s.s === "now");
   return at > 0 && at >= steps.length / 2 && CHECK.test(steps[at]!.t);
 };
+/** Where something under Asked came from, in a few words. */
+export function askedWords(c: Pick<Crate, "asked" | "createdAt">): string {
+  const who = { skippy: "You asked Skippy", desk: "You sent it from the Desk", chat: "You asked in a chat", foundry: "The Foundry's own idea", check: "From a failed check or upkeep" }[c.asked ?? "foundry"];
+  return c.createdAt ? `${who}, ${new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : who;
+}
+/** What stands at a station: what is really being worked on or checked there, and what only waits for Nikita. */
+export function standing(jobs: readonly Job[], s: Station): { going: number; yours: number } {
+  const here = jobs.filter((j) => j.stage === s), yours = s > 0 && s < 4 ? here.filter((j) => j.needs).length : 0;
+  return { going: here.length - yours, yours };
+}
 /** Every step is ticked: nothing is being built any more. */
 const allDone = (steps: readonly LineStep[]) => steps.length > 0 && steps.every((s) => s.s === "done");
 /** The thread has nothing more to do, by its own word. */
@@ -240,7 +252,7 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
     jobs.push({
       // A thread's own title is the name Nikita knows it by, in his list of threads.
       id: `i${c.number}`, name: own ? t!.title : nameOf(c), ...lookOf(words, c.kind === "fix"), stage, needs,
-      on: stage > 0 && !c.paused && t?.state !== "waiting" && (said || (c.state === "working" && now - heard < QUIET_MS)),
+      on: stage > 0 && !c.paused && t?.state !== "waiting" && t?.state !== "done" && now - heard < ON_MS && (said || c.state === "working"),
       steps: own ? steps : stage > 0 ? github : [], stepsBy: own ? "thread" : stage > 0 && github.length ? "github" : null,
       progress: own ? share(steps) : p ? (p.pct / 100) * 0.92 : stage > 0 ? 0.08 : 0, ...usage(t), model: t?.model ?? c.model ?? null,
       times: [stage === 0 || c.kind === "idea" ? (c.createdAt ?? null) : null, null, stage > 0 ? (assigned.get(c.number) ?? c.createdAt ?? null) : null, stage === 3 ? (l?.pr?.at ?? t?.at ?? null) : null, null],
@@ -267,7 +279,7 @@ export function hallJobs(data: Pick<FoundryData, "crates" | "prs" | "branches" |
     const stage: Station = !t.steps.length ? 2 : isChecking(t.steps) || allDone(t.steps) ? 3 : half(t.steps.filter((s) => s.s === "done").length, t.steps.length) ? 2 : 1;
     const built = stage > 1 ? (t.log.find(([, done, of]) => half(done, of))?.[0] ?? t.at) : null;
     jobs.push({
-      id: `t${t.id}`, name: t.title, ...lookOf(t.title), stage, on: t.state === "working" && now - t.at < QUIET_MS, needs: t.state === "waiting" ? "Waiting for you" : null,
+      id: `t${t.id}`, name: t.title, ...lookOf(t.title), stage, on: t.state === "working" && now - Math.max(t.at, land?.at ?? 0) < ON_MS, needs: t.state === "waiting" ? "Waiting for you" : null,
       steps: t.steps, stepsBy: t.steps.length ? "thread" : null, progress: t.steps.length ? share(t.steps) : 0.08, ...usage(t), times: [null, t.started, built, stage === 3 ? t.at : null, null], issue: null, pr: null, thread: t.title, crate: null, change: null, heard: t.at,
     });
   }

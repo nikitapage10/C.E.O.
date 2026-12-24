@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { PmBoard, PmMarket, PmWorld, PmWorldKind } from "../../../api/_exchange/types.ts";
+import type { PmBar, PmBars, PmBoard, PmMarket, PmSpan, PmWorld, PmWorldKind } from "../../../api/_exchange/types.ts";
 import { PM_WATCH_MAX, PM_WORLD_KINDS } from "../../../api/_exchange/types.ts";
 import { useSystems, type LinkState } from "../../../apps/world/src/systems.ts";
 import { ensureSignedIn, useDeskAuth } from "@ceo/engine/web/signin.ts";
@@ -11,10 +11,10 @@ import { ensureSignedIn, useDeskAuth } from "@ceo/engine/web/signin.ts";
  * Room. Read-only: there is no trading anywhere in it.
  */
 
-export type { PmBoard, PmMarket, PmWorld, PmWorldKind };
+export type { PmBar, PmBars, PmBoard, PmMarket, PmSpan, PmWorld, PmWorldKind };
 export { PM_WATCH_MAX };
 
-const PATH = "/api/exchange-markets";
+export const PATH = "/api/exchange-markets";
 const POLL_MS = 60_000;
 /** After a pin, the edge may still hand out the minute-old board; the pin's own answer wins for this long. */
 const HOLD_MS = 75_000;
@@ -23,6 +23,13 @@ const HOLD_MS = 75_000;
 export type PmStatus = "idle" | "ready" | "off" | "failed";
 
 const isNum = (n: unknown, lo: number, hi: number) => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi;
+
+/** A chart's bars, as the server sent them; null when they aren't. */
+export function readBars(v: unknown): PmBars | null {
+  const b = v as Partial<PmBars> | null;
+  if (!b || typeof b !== "object" || !isNum(b.from, 0, 1e11) || !isNum(b.step, 60, 1e7) || !Array.isArray(b.bars) || b.bars.length > 200) return null;
+  return b.bars.every((x) => Array.isArray(x) && x.length === 4 && x.every((p) => isNum(p, 0, 1))) ? (b as PmBars) : null;
+}
 
 /** Just enough of a check that a market has the board's shape before it is drawn; anything else is dropped. */
 export function isPmMarket(v: unknown): v is PmMarket {
@@ -40,7 +47,8 @@ export function isPmMarket(v: unknown): v is PmMarket {
     isNum(m.volume, 0, 1e13) &&
     (m.url === null || (typeof m.url === "string" && /^https:\/\/polymarket\.com\/event\/[a-z0-9-]+$/.test(m.url))) &&
     Array.isArray(m.spark) &&
-    m.spark.every((p) => isNum(p, 0, 1))
+    m.spark.every((p) => isNum(p, 0, 1)) &&
+    (m.bars === undefined || readBars(m.bars) !== null)
   );
 }
 

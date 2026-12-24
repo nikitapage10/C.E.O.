@@ -1011,8 +1011,9 @@ The Drive API must be enabled once in the Google Cloud project.
   shown through tidySaid.
 - **His face**: the model's picture has a face painted on the head. `wipeFace` (hologram/rig.ts) fills it in from the skin
   around it, once per picture, for Listen, calls and the Senate, so only the face of light shows.
-- **Cortex**: three numbered parts (He needs you, Teach him, What he did), the notebook and abilities folded under
-  "Under the hood", and the notebook's pages scroll in their own box.
+- **Cortex**: one box to tell Skippy a rule or ask for an ability, what he needs confirmed (only when there is any),
+  and six cards (Your rules, Asked for, What he knows, What he did, Practice, What he can do). A card opens its detail
+  below, one at a time; the notebook's pages scroll in their own box.
 
 ## What Skippy digs out after he has answered
 

@@ -80,12 +80,6 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.pt-cols em {
-  margin-bottom: auto;
-  padding-top: 110px;
-  color: var(--gold);
-  font: 600 clamp(48px, 7vw, 116px) / 0.9 var(--hv-disp);
-}
 .pt-cols span {
   font-size: 21px;
   font-weight: 500;
@@ -106,6 +100,88 @@
 .pt-cols button:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: -8px;
+}
+
+/*
+ * The same room in pictures (PetsStill.tsx). `.pt-frame` is the part of a picture that must show, as large as its box
+ * allows; the picture runs on past it on every side. The numbers are petStills.ts's own (tested).
+ */
+.pt-still {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background: #1a120c;
+}
+.pt-frame {
+  --k: calc(2160 / 1260);
+  position: absolute;
+  inset: auto auto 0 50%;
+  width: max(min(100cqw, 100cqh * var(--k)), 75cqw);
+  aspect-ratio: var(--k);
+  transform: translateX(-50%);
+  container-type: inline-size;
+}
+.pt-frame.is-niche {
+  --k: calc(1200 / 1288);
+  /* Beside the words, which lie over the rest of the picture. */
+  --free: calc(100cqw - min(470px, 44cqw));
+  bottom: auto;
+  top: 50%;
+  left: calc(var(--free) / 2);
+  width: max(min(var(--free), 100cqh * var(--k)), var(--free) * 0.6);
+  transform: translate(-50%, -50%);
+}
+.pt-frame > img {
+  position: absolute;
+  top: calc(-440 / 1260 * 100%);
+  left: calc(-360 / 2160 * 100%);
+  width: calc(2880 / 2160 * 100%);
+  max-width: none;
+}
+.pt-frame.is-niche > img {
+  top: calc(-206 / 1288 * 100%);
+  left: calc(-400 / 1200 * 100%);
+  width: calc(2000 / 1200 * 100%);
+}
+/* A machine that doesn't answer: its lamp is out. */
+.pt-out {
+  position: absolute;
+  top: 25%;
+  bottom: 23.5%;
+  width: 20.4%;
+  border-radius: 50% 50% 0 0 / 34% 34% 0 0;
+  background: rgb(11 7 5 / 0.66);
+}
+.is-niche > .pt-out {
+  inset: 5% 32% 17% 5%;
+  width: auto;
+}
+.pt-brass {
+  position: absolute;
+  bottom: 77.5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 25%;
+  color: #24160b;
+  text-align: center;
+  white-space: nowrap;
+}
+.pt-brass small {
+  font: 500 max(14px, 1.45cqw) / 1.1 "Jost Variable", Jost, system-ui, sans-serif;
+}
+.pt-brass b {
+  color: #b27a2a;
+  font: 600 calc(var(--fit) * 1cqw) / 0.86 var(--hv-disp);
+  text-shadow: 1px 1px 0 #6b420f, 2px 2px 0 #5a370c, 3px 3px 0 #4a2d0a, 5px 7px 9px rgb(58 32 8 / 0.5);
+}
+.pt[data-gl="still"] {
+  container-type: size;
+}
+/* The picture ends somewhere behind the words. */
+.pt[data-gl="still"] .pt-panel {
+  background: linear-gradient(90deg, transparent, var(--dark) 56px);
 }
 
 /* One, opened. */
@@ -338,6 +414,15 @@
   /* The picture ends where the words begin: nothing is drawn behind them. */
   .pt-gl {
     height: 49%;
+  }
+  .pt-still {
+    bottom: 51%;
+  }
+  .pt-frame.is-niche {
+    --free: 100cqw;
+  }
+  .pt[data-gl="still"] .pt-panel {
+    background: var(--dark);
   }
   .pt-panel {
     inset: 49% 0 0;

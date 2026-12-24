@@ -6,8 +6,9 @@ import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { spaced } from "./barcode.ts";
-import { accountLine, atKiosk, carriersText, awayNow, clearedText, dueToday, feeText, insideText, Kiosk, OnWay, sendPass, spotOf, weeksOf, whenText } from "./packageParts.tsx";
-import { byFee, feeClock, loadPackages, sendPackages, spotText, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
+import { accountLine, atKiosk, carriersText, awayNow, clearedText, dueToday, feeText, insideText, Kiosk, OnWay, sendPass, spotOf, vacationText, weeksOf, whenText } from "./packageParts.tsx";
+import { byFee, feeClock, loadPackages, sendPackages, spotText, vacationOn, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
+import { CarrierMark } from "./CarrierMark.tsx";
 import { Parcel } from "./Parcel.tsx";
 import type { PackageScene, SceneInsets } from "./packageScene.ts";
 import "./packages.css";
@@ -91,6 +92,39 @@ function Account({ view, now, send }: { view: ShelfView; now: number; send: (b: 
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * The lockers' vacation mode, as the account says it. When it can't be read, or reads as off and he knows better, the switch
+ * is his own word: it only quiets the Desk's fee warnings and changes nothing at Parcel Pending.
+ */
+function VacationRow({ view, now, away, send }: { view: ShelfView; now: number; away: boolean; send: (b: Parameters<typeof sendPackages>[0]) => Promise<ShelfSent> }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const v = view.vacation ?? null;
+  const on = vacationOn(v, now);
+  const read = v?.by === "account";
+  const says = vacationText(view, now);
+  const flip = async () => {
+    setBusy(true);
+    const r = await send({ action: "vacation", on: !on });
+    setBusy(false);
+    setFailed(!r.ok);
+  };
+  return (
+    <div className="pk-vac">
+      <p>
+        <b>Vacation mode</b>
+        <span role="status">{failed ? "That didn't save. Try again." : says}</span>
+        {!on && away && (
+          <a href="https://myaccount.us.parcelpending.com/login" target="_blank" rel="noreferrer">
+            Set it in Parcel Pending
+          </a>
+        )}
+      </p>
+      {read && on ? <strong>On</strong> : <button type="button" className="pk-switch" role="switch" aria-checked={on} aria-label="Vacation mode is on" disabled={busy} onClick={() => void flip()} />}
+    </div>
   );
 }
 
@@ -262,8 +296,11 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
               const c = feeClock(p, now);
               return (
                 <button key={p.id} type="button" aria-pressed={p.id === pickId} data-tone={c.tone} onClick={() => setPick(p.id)}>
-                  <Private>{spotOf(p)}</Private>
-                  <small>{c.text}</small>
+                  <CarrierMark name={p.carrier} />
+                  <span>
+                    <Private>{spotOf(p)}</Private>
+                    <small>{c.text}</small>
+                  </span>
                 </button>
               );
             })}
@@ -278,9 +315,12 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
       <div className="pk-panel" ref={panel}>
         {chosen && fee ? (
           <section className="pk-now" aria-live="polite">
-            <h3>
-              <Private>{spotOf(chosen)}</Private>
-            </h3>
+            <div className="pk-who">
+              <h3>
+                <Private>{spotOf(chosen)}</Private>
+              </h3>
+              <CarrierMark name={chosen.carrier} say />
+            </div>
             <p className="pk-where">{[atKiosk(chosen), chosen.carrier && `from ${chosen.carrier}`, `in since ${whenText(chosen.deliveredAt, now)}`].filter(Boolean).join(", ")}</p>
             {chosen.inside && (
               <p className="pk-inside">
@@ -328,15 +368,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             )}
           </p>
         )}
-        {away && (
-          <p className="pk-away">
-            Away from home? Vacation mode in your{" "}
-            <a href="https://myaccount.us.parcelpending.com/login" target="_blank" rel="noreferrer">
-              Parcel Pending account
-            </a>{" "}
-            avoids the daily fee.
-          </p>
-        )}
+        {(open.length > 0 || away || view.vacation) && <VacationRow view={view} now={now} away={away} send={send} />}
         <OnWay trips={view.onWay} now={now} open={!open.length} />
         {had.length > 0 && (
           <details className="pk-had">
@@ -351,6 +383,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
                   <ul>
                     {w.packages.map((p) => (
                       <li key={p.id}>
+                        <CarrierMark name={p.carrier} />
                         <span>
                           <Private>{[spotOf(p), p.kiosk && `Kiosk ${p.kiosk}`, p.carrier].filter(Boolean).join(" · ")}</Private>
                           {p.inside?.what && (

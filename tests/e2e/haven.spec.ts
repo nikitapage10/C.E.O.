@@ -648,6 +648,20 @@ test("signed in: the cat's machines and the vacuum's floor, each drawn in 3D wit
   await shoot(page, "hall-1369");
 });
 
+test("signed in: the light version's Pets page is pictures of the same room, with every reading and button live and no 3D (#1369)", async ({ page }) => {
+  await stub(page, { signedIn: true, plan: FAKE_PLAN });
+  await page.goto(`${BASE}/haven/pets?lite=on`);
+  const sheet = page.getByRole("dialog", { name: "Pets" }), pictures = sheet.locator(".pt-still img");
+  await expect(sheet.locator(".pt-brass").first()).toContainText("LOW");
+  // The whole wall, and the dry feeder's quarter with its hopper low.
+  await expect(pictures).toHaveCount(2);
+  await expect.poll(() => pictures.evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth))).toEqual([2880, 2880]);
+  await expect(sheet.locator("canvas.pt-gl")).toHaveCount(0);
+  await sheet.getByRole("button", { name: /^Litter-Robot: 30%/ }).click();
+  await expect.poll(() => pictures.evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth))).toEqual([2000]);
+  await expect(sheet.getByRole("button", { name: "Clean now" })).toBeVisible();
+});
+
 test("signed in: each device gauge opens its controls, and they send the existing actions (#718)", async ({ page }) => {
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
   const sent: Record<string, unknown>[] = [];

@@ -28,9 +28,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Code: `api/_exchange`, `rooms/exchange`. Desk hand-offs: submind id `ticker`, `POST /api/skippy-answer`
   (docs/SKIPPY.md "The round trip").
 
-- The page (#1370): one screen, four views on the bottom bar (Floor, World, Watchlist, My book). Each market in the
-  open view is a glass column filled to its chance (`hallScene.ts`), and the open one reads in the sheet beside it.
-  Nothing goes above the hall, and nothing is said twice: the marquee runs only what isn't standing.
+- The page (#1370): one page, no views. On top one market as a giant 3D candlestick chart (`hallScene.ts`), by day, week
+  or month, its words beside it; under it the board of the ten busiest, and pressing one puts it on the chart; then
+  Moving the world, Watchlist and My book, whose rows open in place. Nikita turned down the split into views and the
+  glass columns ("tubes of beer"). Nothing is said twice: the marquee runs only what isn't on the board.
 
 ## What runs as a unit thread
 

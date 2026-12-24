@@ -218,6 +218,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
 
+- The laundry is his **utility closet** (Nikita, 2026-12-23): no water heater in it, and its doorway to the kitchen is the one
+  inside doorway with a door drawn (`utilityDoorway`, `house.ts`). Its room id stays `laundry`.
+
 **One material, several shader hooks:** the block round the home is held back (`HUSH`, #1076, Nikita: too bright, it took
 the focus off the apartment) in its materials' `onBeforeCompile`. The weather (#1358) set that same hook and silently wiped
 the hold-back out for a day. A second hook must call the first and join its cache key (`outdoors` in `skyFx.ts`, with a test).

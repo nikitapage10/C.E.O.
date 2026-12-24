@@ -1,14 +1,12 @@
 import { BOOKIE_WORLD_QUIPS, fillQuip } from "@ceo/simulator";
 import { sayNumber } from "../../green/data/league.ts";
-import { moveTone, pct, type PmWorld, type PmWorldKind } from "./polymarket.ts";
+import { moveTone, pct, type PmWorld } from "./polymarket.ts";
 
 /**
  * The Bookie's asides on world-moving odds (#345), worked out from the board's `world` list: what each market is about,
  * how far it moved, and one line in his voice on why it matters (BOOKIE_WORLD_QUIPS). Pure, shared by the Desk's
  * Exchange page (BookieAsides.tsx) and his podium in the Lattice (rooms/liveBoards.ts). Public odds only.
  */
-
-export const KIND_LABEL: Record<PmWorldKind, string> = { geopolitics: "Geopolitics", politics: "Politics", culture: "Pop culture" };
 
 /** A move of at least a point counts as a move; less is noise. */
 export const MOVED = 0.01;

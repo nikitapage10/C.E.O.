@@ -14,7 +14,7 @@ import { ensureSignedIn, useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { remarksByIssue, useWorldFeed } from "../../../apps/world/src/chronicle.ts";
 import { openIdeas, REPO, useFoundry, withTrails } from "../../../apps/world/src/foundry.ts";
 import { useUsage } from "../../../apps/world/src/usage.ts";
-import { hallJobs, inOrder, orderAt, replay, STATIONS, usd, type Job, type Station } from "../data/hall.ts";
+import { hallJobs, inOrder, orderAt, replay, STATIONS, usd, type Job, type Station, askedWords, standing } from "../data/hall.ts";
 import { useLine } from "../data/line.ts";
 import { Changelog } from "./Changelog.tsx";
 import type { HallScene, Insets, SceneJob } from "./hall/scene.ts";
@@ -221,7 +221,7 @@ export function FoundryPage({ now }: { now: number }) {
   }, [shown, panel, station, clock, show, step]);
 
   /* ── the words ── */
-  const works = jobs.filter((j) => j.stage > 0 && j.stage < 4), needs = clock === null ? hall.jobs.filter((j) => j.needs) : [];
+  const works = jobs.filter((j) => j.stage > 0 && j.stage < 4 && !j.needs), needs = clock === null ? hall.jobs.filter((j) => j.needs) : [];
   const spent = works.reduce((s, j) => s + (j.usd ?? 0), 0), busy = works.filter((j) => j.on).length;
   const title = !connected ? "Opening the hall" : works.length ? `${NUMBER[works.length] ?? works.length} in the works` : "All quiet";
   const words = (j: Job) => (hide && !j.issue ? "Private" : j.name);
@@ -236,13 +236,13 @@ export function FoundryPage({ now }: { now: number }) {
         }
       : null,
   );
-  const stateOf = (j: Job): string => (j.stage === 4 ? when(j.times[4]!, now) : (j.needs ?? (j.stage === 0 ? "Not started" : j.steps.length ? `${j.steps.filter((s) => s.s === "done").length} of ${j.steps.length}` : j.on ? "Under way" : "Quiet")));
+  const stateOf = (j: Job): string => (j.stage === 4 ? when(j.times[4]!, now) : ((j.stage === 0 && j.crate ? null : j.needs) ?? (j.stage === 0 ? (j.crate ? askedWords(j.crate) : "Not started") : j.steps.length ? `${j.steps.filter((s) => s.s === "done").length} of ${j.steps.length}` : j.on ? "Under way" : "Quiet")));
   const toStation = (s: Station) => {
     show(null);
     setStation((cur) => (cur === s && !phone ? null : s));
   };
   // A phone has one bar, the Desk's: its Foundry button opens the stations, and no strip is drawn over it.
-  const handed = useRoomViews("foundry", STATIONS.map((n, i) => ({ id: String(i), label: n, icon: MARKS[i], mark: i === 4 && clock === null ? hall.live : count(i as Station).length })), String(focus ?? busiest), (id) => toStation(Number(id) as Station));
+  const handed = useRoomViews("foundry", STATIONS.map((n, i) => ({ id: String(i), label: n, icon: MARKS[i], mark: i === 4 && clock === null ? hall.live : standing(jobs, i as Station).going })), String(focus ?? busiest), (id) => toStation(Number(id) as Station));
   const toggle = (kind: "ideas" | "usage" | "log") => {
     setWalking(false);
     setPanel((p) => (p?.kind === kind ? null : { kind }));
@@ -303,9 +303,9 @@ export function FoundryPage({ now }: { now: number }) {
             <button key={j.id} type="button" data-id={j.id} data-on={j.on || undefined} data-needs={j.needs ? "" : undefined} onClick={() => show(j.id)} onPointerEnter={() => setHover(j.id)} onPointerLeave={() => setHover(null)}>
               <i />
               <span>
-                {j.stage > 0 && j.stage < 4 && (clock === null || j.log.length > 0) && <b>{Math.round(j.progress * 100)}%</b>}
+                {j.stage > 0 && j.stage < 4 && j.steps.length > 0 && !j.needs && (clock === null || j.log.length > 0) && <b>{Math.round(j.progress * 100)}%</b>}
                 <em>{words(j)}</em>
-                <small>{j.stage === 4 ? stateOf(j) : (j.needs ?? (j.usd !== null && clock === null ? usd(j.usd) : j.stage === 0 ? "" : j.on ? "Under way" : "Quiet"))}</small>
+                <small>{j.stage === 4 || (j.stage === 0 && j.crate) ? stateOf(j) : (j.needs ?? (j.usd !== null && clock === null ? usd(j.usd) : j.stage === 0 ? "" : j.on ? "Under way" : "Quiet"))}</small>
               </span>
             </button>
           ))}
@@ -379,7 +379,7 @@ export function FoundryPage({ now }: { now: number }) {
                           <li key={c.number}>
                             <button type="button" onClick={() => show(`i${c.number}`)}>
                               <span>{ideaTitle(c.title)}</span>
-                              <b>{c.size ?? ""}</b>
+                              <b>{askedWords(c)}</b>
                             </button>
                           </li>
                         ))}
@@ -407,8 +407,9 @@ export function FoundryPage({ now }: { now: number }) {
           {!handed && <nav className="fh-stations" aria-label="Stations">
             {STATIONS.map((n, i) => (
               <button key={n} type="button" aria-pressed={focus === i} title={i === 4 ? "Live in the last day" : undefined} onClick={() => toStation(i as Station)}>
-                <b>{!connected ? "·" : i === 4 && clock === null ? hall.live : count(i as Station).length}</b>
+                <b>{!connected ? "·" : i === 4 && clock === null ? hall.live : standing(jobs, i as Station).going}</b>
                 {n}
+                {connected && standing(jobs, i as Station).yours > 0 && <small>{standing(jobs, i as Station).yours} for you</small>}
               </button>
             ))}
           </nav>}

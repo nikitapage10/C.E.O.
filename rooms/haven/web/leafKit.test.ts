@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { drape } from "./bedding.ts";
+import { basin, cushion, drape } from "./bedding.ts";
 import { Foliage, leafMat } from "./leafKit.ts";
 import { RISE } from "./style.ts";
 
@@ -30,5 +30,17 @@ describe("the house's plants and bedding", () => {
   it("hangs the duvet clear of the bed's sides", () => {
     const p = drape(1.4, -0.7, 0.3, 0.3, 0.04).attributes.position!;
     for (let i = 0; i < p.count; i++) if (p.getY(i) * RISE < -0.12 && p.getZ(i) > -0.6) expect(Math.abs(p.getX(i))).toBeGreaterThan(0.68);
+  });
+
+  it("stands a back cushion on its edge at its real height, its two halves facing apart", () => {
+    const [front, rear] = cushion(0.6, 0.3, 0.12, 0.2, true).map((g) => boxOf(g));
+    expect(front!.max.y * RISE).toBeCloseTo(0.15, 5);
+    expect(front!.max.z).toBeCloseTo(0.06, 2);
+    expect(rear!.min.z).toBeCloseTo(-0.06, 2);
+  });
+
+  it("keeps the tub's basin inside its outer walls and off the floor", () => {
+    const b = boxOf(basin(1.2, 0.7, 0.24));
+    expect([b.min.x, b.max.x, b.max.z, b.max.y]).toEqual([-0.6, 0.6, 0.35, 0.24].map((v) => expect.closeTo(v, 4)));
   });
 });

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { basin, curtain, cushion } from "./bedding.ts";
 import { Foliage, leafMat } from "./leafKit.ts";
 import { ramp, softSheet } from "./finish.ts";
 import type { Kind, Spot } from "./data.ts";
@@ -233,6 +234,16 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
     const n = Math.max(1, Math.round(L / wide));
     for (let i = 0; i < n; i++) b(M.door, L / n - gap, y1 - y0 - gap * 0.6, 0.012, -L / 2 + (L / n) * (i + 0.5), (y0 + y1) / 2, z - 0.004);
   };
+  /** Cloth and other shapes that are not blocks (bedding.ts). */
+  const lay = (mat: THREE.Material, geos: THREE.BufferGeometry[], x: number, y: number, z: number, tip = 0) => {
+    for (const geo of geos) {
+      const o = new THREE.Mesh(geo, mat);
+      made.push(geo);
+      o.position.set(x, y, z);
+      o.rotation.x = tip;
+      g.add(o);
+    }
+  };
   /** Plants, built in metres round the model's middle and turned to face the room. */
   const plants = (squash: number, fill: (f: Foliage) => void) => {
     const f = new Foliage(squash);
@@ -423,12 +434,17 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
       return g;
     }
     case "sofa": {
-      // A low black sofa: a base, seat cushions, a back along the wall side.
-      const back = Math.min(0.2, D * 0.28);
-      b(M.soft, L, H * 0.55, D, 0, (H * 0.55) / 2, 0);
-      b(M.soft, L, H, back, 0, H / 2, D / 2 - back / 2);
-      const n = Math.max(1, Math.round(L / 0.7));
-      for (let i = 0; i < n; i++) b(M.soft, L / n - 0.02, 0.06, D - back - 0.02, -L / 2 + (L / n) * (i + 0.5), H * 0.55 + 0.03, -back / 2);
+      // A low black sofa: a slim base standing off the floor in shadow, deep seat cushions, a padded back along the wall
+      // side with a loose cushion leaning on it for each seat.
+      const back = Math.min(0.16, D * 0.24), base = H * 0.36, seat = H * 0.62, n = Math.max(1, Math.round(L / 0.62)), w = L / n, deep = D - back - 0.01;
+      b(M.dark, L - 0.06, 0.03, D - 0.06, 0, 0.015, 0);
+      b(M.soft, L, base - 0.025, D, 0, 0.025 + (base - 0.025) / 2, 0);
+      b(M.soft, L, H * 0.86 - base, back, 0, base + (H * 0.86 - base) / 2, D / 2 - back / 2);
+      for (let i = 0; i < n; i++) {
+        const x = -L / 2 + w * (i + 0.5);
+        lay(M.soft, cushion(w - 0.006, deep + 0.012, (seat - base) * RISE + 0.03), x, base + (seat - base) / 2 + 0.004, -back / 2 - 0.01);
+        lay(M.soft, cushion(w - 0.02, (H - seat) * RISE + 0.05, 0.13, 0.3, true), x, seat + (H - seat) * 0.56, D / 2 - back - 0.05);
+      }
       return g;
     }
     case "cattree": {
@@ -470,18 +486,16 @@ export function homeModel(G: GymGeo, M: HomeMats, k: Kind, L: number, D: number,
     case "tub": {
       // An alcove tub: the white tub, marble-look tile on the wall, a chrome head, a steel rod and a black curtain,
       // two black wire caddies.
-      const rim = 0.055;
-      for (const e of [-1, 1]) {
-        b(M.white, L, 0.24, rim, 0, 0.12, e * (D / 2 - rim / 2));
-        b(M.white, rim, 0.24, D, e * (L / 2 - rim / 2), 0.12, 0);
-      }
-      b(M.white, L - 0.02, 0.05, D - 0.02, 0, 0.025, 0);
-      c(M.chrome, 0.02, 0.004, L * 0.38, 0.052, 0);
-      c(M.chrome, 0.014, 0.1, -L / 2 + 0.07, 0.34, D / 2 - 0.12, "z");
+      lay(M.white, [basin(L, D, 0.24)], 0, 0, 0);
+      c(M.chrome, 0.022, 0.003, 0.05, 0.0385, 0);
+      // The spout and its lever on the tiled wall.
+      c(M.chrome, 0.015, 0.1, -L * 0.3, 0.32, D / 2 - 0.07, "z").scale.z /= RISE;
+      c(M.chrome, 0.05, 0.012, -L * 0.3, 0.5, D / 2 - 0.026, "z").scale.z /= RISE;
+      b(M.chrome, 0.014, 0.012, 0.05, -L * 0.3, 0.5, D / 2 - 0.05);
       b(M.marble, L, 0.84, 0.02, 0, 0.66, D / 2 - 0.01);
       c(M.chrome, 0.04, 0.01, -L * 0.3, 0.88, D / 2 - 0.1);
       c(M.steel, 0.008, L, 0, 0.98, fz + 0.02, "x");
-      b(M.soft, L * 0.45, 0.72, 0.01, -L * 0.25, 0.62, fz + 0.03);
+      lay(M.soft, curtain(L * 0.42, 0.74 * RISE, 9), -L * 0.27, 0.975, fz + 0.02);
       for (const y of [0.55, 0.75]) b(M.black, 0.2, 0.06, 0.06, L * 0.22, y, D / 2 - 0.05);
       return g;
     }

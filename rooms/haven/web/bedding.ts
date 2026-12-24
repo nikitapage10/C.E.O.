@@ -52,3 +52,52 @@ export function pillow(w: number, d: number, h: number): THREE.BufferGeometry[] 
     return [(a * w * (1 - 0.035 * (1 - b * b))) / 2, side * (h / 2) * full * (1 + 0.1 * Math.sin(a * 5 + b * 3)), (b * d * (1 - 0.045 * (1 - a * a))) / 2, a * w, b * d];
   }, side < 0));
 }
+
+/** A firm seat or back cushion, `w` by `d` and `h` thick: straight sides with soft edges, a little crowned, its two halves meeting at the piping. `stand`: on its edge, its face to the room, `d` tall. */
+export function cushion(w: number, d: number, h: number, crown = 0.12, stand = false): THREE.BufferGeometry[] {
+  return [1, -1].map((side) => cloth(12, 10, (u, v) => {
+    // Closer together toward the edges, where it turns.
+    const a = Math.sin((u - 0.5) * Math.PI), b = Math.sin((v - 0.5) * Math.PI);
+    const full = Math.pow((1 - a ** 10) * (1 - b ** 10), 0.3) * (1 - crown + crown * (1 - a * a) * (1 - b * b));
+    const out = side * (h / 2) * full, along = (b * d) / 2;
+    return [(a * w) / 2, stand ? along : out, stand ? out : along, a * w, b * d];
+  }, side < 0 !== stand));
+}
+
+/** A curtain hanging from height 0 down `h`, gathered across `w` into `folds` folds, seen from both sides. */
+export function curtain(w: number, h: number, folds: number, deep = 0.03): THREE.BufferGeometry[] {
+  return [false, true].map((under) => cloth(folds * 6, 5, (u, v) => {
+    const low = 1 - v, wave = u * folds * Math.PI * 2;
+    // Tight at the rod, looser and a little uneven toward the hem.
+    return [(u - 0.5) * w * (1 + 0.05 * low) + Math.sin(wave * 0.5) * 0.008 * low, -h * low, (Math.sin(wave) + 0.35 * Math.sin(wave * 0.37 + 1) * low) * deep * (0.55 + 0.45 * low), u * w * 1.6, v * h];
+  }, !under));
+}
+
+/** An alcove tub `L` by `D` and `H` high (pressed like the rest): straight outside, a soft rim, a basin with sloping ends. */
+export function basin(L: number, D: number, H: number): THREE.BufferGeometry {
+  const n = 40, p: number[] = [], i: number[] = [];
+  // Rings from the floor up the outside, over the rim and down into the basin: [half length, half width, corner, height, toward the drain].
+  const x = L / 2, z = D / 2, rim = 0.06;
+  const rings = [
+    [x, z, 0.012, 0, 0], [x, z, 0.012, H - 0.016, 0], [x - 0.003, z - 0.003, 0.014, H - 0.005, 0], [x - 0.012, z - 0.012, 0.02, H, 0],
+    [x - rim + 0.012, z - rim + 0.012, 0.11, H, 0], [x - rim + 0.002, z - rim + 0.002, 0.12, H - 0.006, 0], [x - rim - 0.006, z - rim - 0.004, 0.125, H - 0.022, 0],
+    [x - rim - 0.05, z - rim - 0.025, 0.14, H * 0.42, 0.02], [x - rim - 0.085, z - rim - 0.045, 0.15, H * 0.22, 0.035], [x - rim - 0.13, z - rim - 0.085, 0.13, H * 0.16, 0.045], [0.02, 0.02, 0.02, H * 0.15, 0.05],
+  ] as const;
+  rings.forEach(([hx, hz, r, y, to], k) => {
+    const c = Math.min(r, hx, hz);
+    for (let j = 0; j < n; j++) {
+      // Ten points round each corner.
+      const q = Math.floor((j * 4) / n), t = ((j % (n / 4)) / (n / 4 - 1)) * (Math.PI / 2) + (q * Math.PI) / 2, sx = q === 0 || q === 3 ? 1 : -1, sz = q < 2 ? 1 : -1;
+      p.push(sx * (hx - c) + Math.cos(t) * c + to, y, sz * (hz - c) + Math.sin(t) * c);
+      if (k) {
+        const a = k * n + j, b = k * n + ((j + 1) % n);
+        i.push(a - n, a, b, a - n, b, b - n);
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setIndex(i);
+  g.computeVertexNormals();
+  return g;
+}

@@ -940,6 +940,11 @@ the light version), `PetsPage.tsx` has the controls. The fountain runs only whil
 it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
 niche says "waiting" and nothing else is put up.
 
+In the light version (his 2019 Mac, where the page didn't work at all) and where a browser can't draw 3D, the page is pictures of the
+same room, `PetsStill.tsx`, and three.js is never loaded. The pictures come from the real stage (`node scripts/pets-stills.mjs`, run it again
+after changing the stage, a machine or how Myshka sits). `petStills.ts` picks them: each machine has a picture for each state its reading can
+be matched to exactly (food low, lid open, water running), and every number, the lamps and the buttons are the page's own, live.
+
 Myshka is the Lattice's own model on the Lattice's own rig (`myshkaHouse.ts`, `apps/world/src/pets/myshkaPose.ts`: his walk, run
 and washing are real cat clips baked onto him by `scripts/retarget-cat.mjs`, one fix for every page that has him), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
@@ -951,6 +956,10 @@ His legs (2026-12-23): Meshy's rig put the elbow at the front of the foreleg and
 were repainted: each leg bends at the elbow at its back, the wrist, the knee and the hock, and a paw is one solid piece. His walk moves those joints by turning
 *and* placing the leg bones, so its position tracks must stay. When he sits or washes, a paw near the floor is levelled onto it and his tail lies on the floor, not through it. `scripts/retarget-cat.mjs` alone
 would undo this: it writes clips but knows nothing of the leg fix.
+
+How he sits (2026-12-24, Nikita: "his chest is super far forward"): the sit came from a cat of another build, whose paws ended up under his belly.
+His back is raised, his forelegs stand straight under his chest and his head stays level, in the sit and while he washes. The washing itself is unchanged.
+Look at any new pose from the side, beside photos of real cats, before it ships: chest and nose above the toes, paws flat, forelegs upright (matched that way later the same day).
 
 ## The Hall page
 
@@ -994,7 +1003,7 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   collected (matched by delivery time, `api/_haven/parcelAccount.ts`); or, 45 minutes after a reminder should have come and
   didn't, worded as "Looks picked up". Undo brings it back.
 - **The parcel account.** Its web API is unofficial. Nikita types the login once on the page; it is tried first, then sealed as
-  `parcel-account` in the home vault. Only the sign-in and the parcel list are ever called, and only while something waits:
+  `parcel-account` in the home vault. Only the sign-in, the parcel list and the locker plans (for vacation mode) are ever called, all reads, and only while something waits:
   twice a day, 20 minutes after a code was up at the kiosk, just before a fee question, and when a reminder is late. One
   refused sign-in forgets the login, so it never locks him out.
 - **History.** The page lists the last 30 days. The first run reads 31 days of parcel mail in one go; the account then gives the
@@ -1007,11 +1016,15 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   of carrier, names what is in that parcel. If it could be either of two parcels it names neither. A delivery with no notice to match
   after an hour is listed as "no locker notice came".
 - **From afar.** "Have someone else pick it up" hands the place, code and time to the phone's own share sheet (the clipboard on a
-  computer); nothing is sent by the Desk, and the words never name the building. When the device's clock isn't the one at home,
-  the page points at Parcel Pending's vacation mode. A day's price after the free ones is said only when the mail said it.
+  computer); nothing is sent by the Desk, and the words never name the building. A day's price after the free ones is said only when the mail said it.
+- **Vacation mode.** The account read also brings the lockers' vacation dates (`readVacation`; the rest of that answer, which holds an
+  address, is dropped). While it is on, `holdFees` marks each waiting package and `feeAt` moves to the end of the day after it ends, so the
+  page, the to-do, the pings and Skippy stop warning together. It has no row on the page (his ask), but for one case: when the
+  account can't be read, a switch there is his own word for it (`by: "hand"`, 30 days at most). It changes nothing at Parcel Pending. A missing reminder clears nothing while it is on.
+- **Who brought it.** The carrier's own logo (`rooms/haven/web/carriers.ts`, `CarrierMark.tsx`), from the mail's "Delivered by" line; one with no logo is named in words.
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.
-- **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `signin`, `signout`), passkey only.
+- **Routes.** `GET` and `POST /api/haven-packages` (`picked`, `undo`, `opened`, `vacation`, `signin`, `signout`), passkey only.
 - **Today and Home.** One to-do stands for what waits, due when the first starts to cost (`api/_haven/packageTodo.ts`). It ticks itself
   off when they are gone; ticked by hand, the shelf clears the packages it stood for. A count and a time only, and no ping of its own.
 - **Pings.** Arrived (with when free pickup ends and what a day costs then), free pickup ending, "Did you get your package?" (Got it / Not yet), storage now charging. Counts only.

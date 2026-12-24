@@ -268,7 +268,8 @@ is off, #313), but only Azure serves it.
   the same gate. No new setting: phone keys are hashed under a pepper derived from the Desk key, and the voice uses
   the ElevenLabs key and cap already here. [HEY-SKIPPY.md](HEY-SKIPPY.md).
 - **Monkey Bars (#1379) is Azure only.** `azure/src/index.ts` registers `/api/haven-train` (Nikita's side, passkey) and
-  `/api/train-guest` (a guest's link). The page is static, at `/train` (`apps/world/public/train/`). No new setting:
+  `/api/train-guest` (a guest's link). The page is static, at `/train` (`apps/world/public/train/`), and the Haven's Gym shows it in a frame, so `/train`
+  alone may be framed, by this site only (`staticwebapp.config.json`). No new setting:
   links are signed with a key derived from the Desk key, and the state and figure files are in the private store under
   `haven/bars/`.
 - **The home devices (#632) are Azure only.** `azure/src/index.ts` registers `/api/haven/devices` (readings, and the

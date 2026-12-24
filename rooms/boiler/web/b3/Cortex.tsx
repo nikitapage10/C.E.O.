@@ -7,7 +7,7 @@ import { DESK_SUBMINDS, SUBMINDS } from "@ceo/engine/lore";
 import { addNote, forget, kindOf, loadCortex, readPage, removeNote, saveCore, secs, setNoteState, settleFact, sparRound, timeline, typicalMs, useCortex, type Mind, type MindFact, type MindNote, type MindPage, type MindStep, type MindTrace, type SparRound } from "../../data/cortex.ts";
 import { usd } from "../../data/tokenomics.ts";
 import { scrub, useShowcase } from "../b2/showcase.ts";
-import { Al, Dash, HBars, Kpi, Legend, Meter, PAL, Pnl, RED, Row2 } from "./ui.tsx";
+import { Al, Dash, HBars, Legend, PAL, Pnl, RED, Row2 } from "./ui.tsx";
 import "./cortex.css";
 
 /**
@@ -47,89 +47,79 @@ export function CortexDash() {
   return <Inside mind={mind} said={said} showcase={showcase} />;
 }
 
+type Door = "rules" | "asked" | "knows" | "did" | "practice" | "can";
+
 function Inside({ mind, said, showcase }: { mind: Mind; said: string; showcase: boolean }) {
   const { facts, notes, traces, spend } = mind;
   const unsure = facts.filter((f) => !f.sure);
   const rules = notes.filter((n) => n.kind === "rule");
+  const requests = notes.filter((n) => n.kind === "request");
+  const waiting = requests.filter((r) => r.state !== "done");
   const typical = typicalMs(traces);
   const lessons = notes.filter((n) => n.kind === "lesson");
+  const needs = unsure.length + lessons.length;
+  const [open, setOpen] = useState<Door | null>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const pick = (d: Door) => {
+    setOpen((o) => (o === d ? null : d));
+    requestAnimationFrame(() => detail.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
+  // The page in one look (Nikita, 2026-12-23: "still a little bit convoluted"): one box to tell him something, what he
+  // needs from you when there is any, and six doors. Everything else is one tap deeper, one door open at a time.
+  const doors: { id: Door; title: string; n: string; line: string; c: string; personal?: boolean }[] = [
+    { id: "rules", title: "Your rules", n: String(rules.length), line: "what he follows in every answer", c: PAL.teal, personal: true },
+    { id: "asked", title: "Asked for", n: String(waiting.length), line: waiting.length ? "abilities waiting to be built" : "nothing waiting to be built", c: PAL.sky, personal: true },
+    { id: "knows", title: "What he knows", n: String(facts.length), line: "his memory and his notebook", c: PAL.gold, personal: true },
+    { id: "did", title: "What he did", n: typical === null ? "–" : secs(typical), line: `a typical answer${spend && !showcase ? ` · ${usd(spend.spentUsd)} this month` : ""}`, c: PAL.violet },
+    { id: "practice", title: "Practice", n: "A/B", line: "he answers two ways, you pick how he talks", c: PAL.sand, personal: true },
+    { id: "can", title: "What he can do", n: String(mind.tools.length), line: "every ability, by room", c: PAL.amber },
+  ];
   return (
     <Dash
       name="Cortex"
       accent={ACCENT}
       h="Skippy's mind."
-      em={unsure.length ? `${unsure.length} ${unsure.length === 1 ? "thing" : "things"} to confirm.` : "Nothing to confirm."}
-      sub="What he knows, how he thinks, and what you've told him to do."
-      kpis={[
-        <Kpi key="f" i={0} label="To confirm" value={String(unsure.length + lessons.length)} sub={unsure.length + lessons.length ? "his questions for you, just below" : "nothing waiting on you"} c={PAL.amber} />,
-        <Kpi key="r" i={1} label="Your rules" value={String(rules.length)} sub="followed in every answer" c={PAL.teal} />,
-        <Kpi key="t" i={2} label="Typical answer" value={typical === null ? "–" : secs(typical)} sub={traces.length ? `middle of the last ${traces.length}` : "no answers recorded yet"} c={PAL.violet} mv={traces.length ? <Speeds traces={traces} /> : null} what="How long an answer takes, from your words reaching Skippy to his words coming back. The time to say it out loud isn't in it." />,
-        <Kpi key="s" i={3} label="This month" value={showcase ? "$ —" : spend ? usd(spend.spentUsd) : "–"} sub={spend ? `${spend.calls} calls` : "not read"} c={PAL.mint} tone={spend?.state === "capped" ? "red" : spend?.state === "warn" ? "amber" : ""} mv={spend && !showcase ? <Meter n={spend.spentUsd} max={spend.capUsd} c={PAL.mint} lo="$0" hi={`$${spend.capUsd} cap`} mark={spend.warnUsd} /> : null} />,
-      ]}
+      em={needs ? `${needs} ${needs === 1 ? "thing" : "things"} to confirm.` : "All caught up."}
+      sub="Teach him here, and check what he has learned. Open a card for the detail."
+      kpis={[]}
     >
-      {/* Three things, in the order he uses them (Nikita, 2026-12-23: "it should be pretty intuitive for me to be able to
-          improve his model"): what Skippy needs from him, teaching him, and the log of what he did. The rest is folded. */}
-      {showcase ? (
-        <Pnl title="Personal" a={ACCENT}>
-          <p className="note big">What he knows, the conversations and the rules are hidden in Showcase.</p>
-        </Pnl>
-      ) : (
+      {showcase ? null : <Tell said={said} />}
+      {!showcase && needs ? (
         <>
-          {unsure.length + lessons.length ? (
-            <>
-              <Head n="1" title="He needs you" sub="Things he worked out by himself. Say yes, fix them, or throw them out." />
-              <Lessons lessons={lessons} />
-              {unsure.length ? <Knows facts={unsure} title="Did he get these right?" sub="confirm, correct or forget each one" /> : null}
-            </>
-          ) : null}
-          <Head n={unsure.length + lessons.length ? "2" : "1"} title="Teach him" sub="Say a rule and he follows it from the next answer on. Ask for something he can't do and it gets built." />
-          <Tell rules={rules} requests={notes.filter((n) => n.kind === "request")} said={said} />
-          <Spar />
-          <Head n={unsure.length + lessons.length ? "3" : "2"} title="What he did" sub="Every answer, step by step, and every conversation, kept for good." />
+          <Lessons lessons={lessons} />
+          {unsure.length ? <Knows facts={unsure} title="Did he get these right?" sub="he worked these out by himself: confirm, fix or forget each one" /> : null}
         </>
-      )}
-      <Answers traces={traces} hidden={showcase} />
-      {showcase ? null : <Conversations />}
-      <details className="ctx-more">
-        <summary>
-          <b>Under the hood</b>
-          <small>his notebook, everything he knows, and what he can do</small>
-        </summary>
-        {showcase ? null : (
+      ) : null}
+      <div className="ctx-doors" role="group" aria-label="What to open">
+        {doors
+          .filter((d) => !showcase || !d.personal)
+          .map((d) => (
+            <button key={d.id} type="button" aria-expanded={open === d.id} onClick={() => pick(d.id)} style={{ "--c": d.c } as CSSProperties}>
+              <small>{d.title}</small>
+              <b>{d.n}</b>
+              <span>{d.line}</span>
+            </button>
+          ))}
+      </div>
+      <div ref={detail} className="ctx-detail">
+        {open === "rules" ? <Rules rules={rules} /> : null}
+        {open === "asked" ? <Asked requests={requests} /> : null}
+        {open === "knows" ? (
           <Row2>
             <Knows facts={facts} />
             <Card core={mind.core} pages={mind.pages} recent={mind.recent} tidiedAt={mind.tidiedAt} />
           </Row2>
-        )}
-        <Abilities mind={mind} showcase={showcase} />
-      </details>
-    </Dash>
-  );
-}
-
-/** A numbered heading over one of the page's three parts. */
-function Head({ n, title, sub }: { n: string; title: string; sub: string }) {
-  return (
-    <div className="ctx-head">
-      <i>{n}</i>
-      <div>
-        <h3>{title}</h3>
-        <p>{sub}</p>
+        ) : null}
+        {open === "did" ? (
+          <>
+            <Answers traces={traces} hidden={showcase} />
+            {showcase ? null : <Conversations />}
+          </>
+        ) : null}
+        {open === "practice" ? <Spar /> : null}
+        {open === "can" ? <Abilities mind={mind} showcase={showcase} /> : null}
       </div>
-    </div>
-  );
-}
-
-/** The last answers as bars, oldest to newest, so a slow stretch shows. */
-function Speeds({ traces }: { traces: MindTrace[] }) {
-  const last = traces.slice(0, 28).reverse();
-  const top = Math.max(...last.map((t) => t.ms));
-  return (
-    <div className="ctx-speeds" aria-hidden="true">
-      {last.map((t, i) => (
-        <i key={i} style={{ height: `${Math.max(8, (t.ms / top) * 100)}%` }} />
-      ))}
-    </div>
+    </Dash>
   );
 }
 
@@ -137,7 +127,7 @@ function Speeds({ traces }: { traces: MindTrace[] }) {
 
 const QUIET_MS = 2_200;
 
-function Tell({ rules, requests, said }: { rules: MindNote[]; requests: MindNote[]; said: string }) {
+function Tell({ said }: { said: string }) {
   const [text, setText] = useState("");
   const [kind, setKind] = useState<MindNote["kind"]>("rule");
   const [hearing, setHearing] = useState(false);
@@ -185,10 +175,8 @@ function Tell({ rules, requests, said }: { rules: MindNote[]; requests: MindNote
     if (await addNote(kind, text.trim())) setText("");
     setBusy(false);
   };
-  const open = requests.filter((r) => r.state !== "done");
-  const done = requests.length - open.length;
   return (
-    <Pnl title="Tell Skippy" sub="a rule he follows from now on, or something you want him to be able to do" a={PAL.teal}>
+    <Pnl title="Tell Skippy" sub="say or type a rule he follows from now on, or an ability you want him to have" a={PAL.teal}>
       <form
         className="ctx-tell"
         onSubmit={(e) => {
@@ -219,36 +207,46 @@ function Tell({ rules, requests, said }: { rules: MindNote[]; requests: MindNote
           {said || miss}
         </p>
       ) : null}
-      <div className="ctx-two">
-        <div>
-          <div className="sub2">Rules</div>
-          {rules.length ? rules.map((r) => <Al key={r.id} c={PAL.teal} title={r.text} line={`since ${dayLabel(r.at).toLowerCase()}`} right={<Drop onDrop={() => removeNote(r.id)} what="rule" />} />) : <p className="note big">None yet. Say one here, or tell Skippy "from now on" anywhere.</p>}
-        </div>
-        <div>
-          <div className="sub2">Requests</div>
-          {open.length ? (
-            open.map((r) => (
-              <Al
-                key={r.id}
-                c={r.state === "building" ? PAL.amber : PAL.sky}
-                title={r.text}
-                line={r.state === "building" ? "being built" : `waiting since ${dayLabel(r.at).toLowerCase()}`}
-                right={
-                  <span className="ctx-acts">
-                    <button type="button" className="ghost" onClick={() => void setNoteState(r.id, "done")}>
-                      Done
-                    </button>
-                    <Drop onDrop={() => removeNote(r.id)} what="request" />
-                  </span>
-                }
-              />
-            ))
-          ) : (
-            <p className="note big">Nothing waiting.</p>
-          )}
-          {done ? <p className="note">{done} done</p> : null}
-        </div>
-      </div>
+    </Pnl>
+  );
+}
+
+/** The rules he follows, each one removable. */
+function Rules({ rules }: { rules: MindNote[] }) {
+  return (
+    <Pnl title="Your rules" sub="he follows these in every answer, on every page" a={PAL.teal}>
+      {rules.length ? rules.map((r) => <Al key={r.id} c={PAL.teal} title={r.text} line={`since ${dayLabel(r.at).toLowerCase()}`} right={<Drop onDrop={() => removeNote(r.id)} what="rule" />} />) : <p className="note big">None yet. Say one in the box above, or tell Skippy "from now on" anywhere.</p>}
+    </Pnl>
+  );
+}
+
+/** The abilities he asked for, or Skippy asked for himself when he came up short, until they are built. */
+function Asked({ requests }: { requests: MindNote[] }) {
+  const open = requests.filter((r) => r.state !== "done");
+  const done = requests.length - open.length;
+  return (
+    <Pnl title="Asked for" sub="abilities you asked for, or that he asked for when he came up short" a={PAL.sky}>
+      {open.length ? (
+        open.map((r) => (
+          <Al
+            key={r.id}
+            c={r.state === "building" ? PAL.amber : PAL.sky}
+            title={r.text}
+            line={r.state === "building" ? "being built" : `waiting since ${dayLabel(r.at).toLowerCase()}`}
+            right={
+              <span className="ctx-acts">
+                <button type="button" className="ghost" onClick={() => void setNoteState(r.id, "done")}>
+                  Done
+                </button>
+                <Drop onDrop={() => removeNote(r.id)} what="request" />
+              </span>
+            }
+          />
+        ))
+      ) : (
+        <p className="note big">Nothing waiting.</p>
+      )}
+      {done ? <p className="note">{done} done</p> : null}
     </Pnl>
   );
 }

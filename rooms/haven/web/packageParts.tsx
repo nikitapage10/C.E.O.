@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { barsOf, spaced } from "./barcode.ts";
-import { feeAt, feeClock, homeDay, HOME_ZONE, spotText, type Inside, type ShelfPackage, type ShelfView, type Trip } from "./packages.ts";
+import { feeAt, feeClock, homeDay, HOME_ZONE, isHeld, spotText, type Inside, type ShelfPackage, type ShelfView, type Trip } from "./packages.ts";
+import { CarrierMark } from "./CarrierMark.tsx";
 import "./packages.css";
 
 /**
@@ -15,7 +16,7 @@ const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-dig
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 /** "today, 1:10 PM", "yesterday, 4:45 PM", "Mon, 9:00 AM", and past the week "Dec 3, 9:00 AM". */
 export function whenText(at: number, now: number): string {
-  const d = sameDay(at, now) ? "today" : sameDay(at, now - 86_400_000) ? "yesterday" : now - at < 6 * 86_400_000 ? day.format(at) : date.format(at);
+  const d = sameDay(at, now) ? "today" : sameDay(at, now - 86_400_000) ? "yesterday" : Math.abs(now - at) < 6 * 86_400_000 ? day.format(at) : date.format(at);
   return `${d}, ${clock.format(at)}`;
 }
 
@@ -59,6 +60,10 @@ export function carriersText(had: readonly ShelfPackage[]): string {
 
 /** What the free days come to: until when, and what each one after costs. */
 export function feeText(p: ShelfPackage, now: number): string {
+  if (isHeld(p, now)) {
+    const said = p.fee !== null ? `. The lockers' last email still said $${p.fee}` : "";
+    return `${p.hold!.by === "hand" ? "Vacation mode is on" : `Vacation mode keeps it free until ${whenText(feeAt(p), now)}`}${said}`;
+  }
   const end = whenText(feeAt(p), now), more = p.rate ? `$${p.rate} a day` : "";
   return feeClock(p, now).tone === "fee" ? `${more ? `${more} since` : "Free pickup ended"} ${end}` : `Pick it up by ${end}${more ? `, then ${more}` : ""}`;
 }
@@ -73,7 +78,7 @@ const homeClock = new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "nu
 /** What to send whoever picks one up for him. The building isn't named: they know it, and a message can be passed on. */
 export function passText(p: ShelfPackage, now: number): string {
   const where = p.spot?.kind === "room" ? `It's in the package room. The code goes in at Kiosk ${p.kiosk}.` : `It's in ${spotOf(p).toLowerCase()}${p.kiosk ? ` at Kiosk ${p.kiosk}` : ""}.`;
-  return `Could you pick up a package for me? ${where} Type ${spaced(p.code ?? "")} on the locker screen.${feeAt(p) > now ? ` It's free until ${homeClock.format(feeAt(p))}.` : ""}`;
+  return `Could you pick up a package for me? ${where} Type ${spaced(p.code ?? "")} on the locker screen.${feeAt(p) > now && !isHeld(p, now) ? ` It's free until ${homeClock.format(feeAt(p))}.` : ""}`;
 }
 
 /** Hands the words to the phone's own share sheet, or to the clipboard where there is none, and says which. */
@@ -130,6 +135,7 @@ export function OnWay({ trips, now, open }: { trips: readonly Trip[]; now: numbe
       <ul>
         {trips.map((t) => (
           <li key={t.key}>
+            <CarrierMark name={t.shop} />
             <span className="pk-wayIn" data-stage={t.stage}>
               <Private>{t.what || `${t.shop} order`}</Private>
               <small>

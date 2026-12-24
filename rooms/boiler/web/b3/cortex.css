@@ -129,16 +129,22 @@
 }
 
 /* the page's three parts, and the folded rest */
-.desk .b3d .ctx-head { display: flex; gap: 16px; align-items: center; margin: 34px 0 14px; }
-.desk .b3d .ctx-head:first-of-type { margin-top: 6px; }
-.desk .b3d .ctx-head i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; font: 300 18px var(--b3-f); font-style: normal; color: var(--a, #e8c480); border: 1px solid color-mix(in srgb, var(--a, #e8c480) 55%, transparent); border-radius: 50%; box-shadow: 0 0 18px -6px var(--a, #e8c480); }
-.desk .b3d .ctx-head h3 { margin: 0; font: 200 27px/1.15 var(--b3-f); color: #f3ede2; }
-.desk .b3d .ctx-head p { margin: 3px 0 0; font: 300 14px/1.45 var(--b3-f); color: #9a9386; }
-.desk .b3d .ctx-more { margin-top: 34px; border-top: 1px solid rgba(255, 236, 205, 0.1); }
-.desk .b3d .ctx-more > summary { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; min-height: 48px; padding: 16px 0; cursor: pointer; list-style: none; }
-.desk .b3d .ctx-more > summary::-webkit-details-marker { display: none; }
-.desk .b3d .ctx-more > summary::before { content: "+"; width: 18px; font: 200 22px/1 var(--b3-f); color: var(--a, #e8c480); }
-.desk .b3d .ctx-more[open] > summary::before { content: "-"; }
-.desk .b3d .ctx-more > summary b { font: 300 19px var(--b3-f); color: #ece4d6; }
-.desk .b3d .ctx-more > summary small { font: 300 14px var(--b3-f); color: #8d867a; }
-.desk .b3d .ctx-more > * + * { margin-top: 18px; }
+
+/* the six doors: the whole page at a glance, the detail one tap deeper */
+.desk .b3d .ctx-doors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 22px 0 18px; }
+.desk .b3d .ctx-doors button { display: flex; flex-direction: column; gap: 6px; min-height: 132px; padding: 18px 20px; text-align: left; color: #b9b1a3; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 9%, transparent), rgba(255, 255, 255, 0.02)); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); border-radius: 16px; cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.2s; }
+.desk .b3d .ctx-doors button:hover { border-color: color-mix(in srgb, var(--c) 70%, transparent); transform: translateY(-2px); }
+.desk .b3d .ctx-doors button[aria-expanded="true"] { color: #f3ede2; border-color: var(--c); background: linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, transparent), rgba(255, 255, 255, 0.03)); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 22%, transparent); }
+.desk .b3d .ctx-doors button:focus-visible { outline: 1px solid var(--c); outline-offset: 2px; }
+.desk .b3d .ctx-doors small { font: 400 12px var(--b3-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
+.desk .b3d .ctx-doors b { font: 200 40px/1.05 var(--b3-f); color: #f3ede2; }
+.desk .b3d .ctx-doors span { font: 300 14px/1.35 var(--b3-f); }
+.desk .b3d .ctx-detail { scroll-margin-top: 90px; }
+.desk .b3d .ctx-detail:empty { display: none; }
+.desk .b3d .ctx-detail > * + * { margin-top: 18px; }
+@media (max-width: 760px) {
+  .desk .b3d .ctx-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .desk .b3d .ctx-doors button { min-height: 112px; padding: 14px; }
+  .desk .b3d .ctx-doors b { font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .desk .b3d .ctx-doors button { transition: none; } }

@@ -56,6 +56,8 @@ import "./sheetdeck.css";
 
 /** The closet (#1348) loads only when opened, so the house keeps its first-load size. */
 const ClosetTab = lazy(() => import("./ClosetTab.tsx").then((m) => ({ default: m.ClosetTab })));
+/** The Gym (#1379), the same. */
+const GymTab = lazy(() => import("./GymTab.tsx").then((m) => ({ default: m.GymTab })));
 /** The plants (#1352), the same. */
 const PlantsTab = lazy(() => import("./PlantsTab.tsx").then((m) => ({ default: m.PlantsTab })));
 /** The cat's machines and the vacuum's floor (#1369), the same. */
@@ -146,7 +148,7 @@ export function Haven() {
     if (routeOf(window.location.pathname) !== "haven") return;
     // DoorDash's own parameters (a store, a meal-plan slot) stay with it, not with the other tabs or meal prep.
     const q = new URLSearchParams(window.location.search);
-    for (const k of ["store", "slot", "week"]) q.delete(k);
+    for (const k of ["store", "shop", "slot", "week"]) q.delete(k);
     navigateTo((o && "tab" in o ? `/haven/${o.tab}` : "/haven") + (q.size ? `?${q}` : ""));
   }, []);
   // The old DoorDash tab's address (#1195) lands on the Kitchen's DoorDash side, its store, slot and week kept.
@@ -651,7 +653,7 @@ export function Haven() {
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
   sheetOpen.current = Boolean(open && signedIn);
   // These draw their own full scene, over the whole of the house.
-  const covers = openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "pets" || openTab === "hall" || openTab === "island" || openTab === "kitchen";
+  const covers = openTab === "gym" || openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "pets" || openTab === "hall" || openTab === "island" || openTab === "kitchen";
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
@@ -756,6 +758,10 @@ export function Haven() {
             ) : openTab === "pets" ? (
               <Suspense fallback={<PageWait>Calling the cat…</PageWait>}>
                 <PetsPage devices={devices} asking={asking} petlibro={stateWord[vendors.petlibro]} whisker={stateWord[vendors.whisker]} />
+              </Suspense>
+            ) : openTab === "gym" ? (
+              <Suspense fallback={<PageWait>Waking the monkey…</PageWait>}>
+                <GymTab />
               </Suspense>
             ) : openTab === "closet" ? (
               <Suspense fallback={<PageWait>Opening the closet…</PageWait>}>

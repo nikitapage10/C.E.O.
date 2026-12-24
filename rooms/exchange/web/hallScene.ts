@@ -9,53 +9,44 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
-  DirectionalLight,
   DoubleSide,
-  Fog,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
-  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
   PlaneGeometry,
-  PMREMGenerator,
   Points,
   RepeatWrapping,
-  RingGeometry,
   SRGBColorSpace,
   Scene,
   ShaderMaterial,
-  TorusGeometry,
-  Vector2,
   Vector3,
   WebGLRenderer,
-  type Texture,
+  type Material,
 } from "three";
 import { comeUndone, sigilAtlas } from "@ceo/engine/sigils/undone.ts";
 import { edgeFactor, SOFT, wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 import type { TapeItem } from "../data/floor.ts";
-import { COLUMNS, type HallCol, type HallView, type Tone } from "../data/hall.ts";
+import { barTicks, chartRange, gridLines, type HallView } from "../data/hall.ts";
 
 /**
- * The Exchange's floor in three.js (#823; glass columns since #1370). A dark hall with a polished floor, and on it a row
- * of glass columns, one for each market in the open view. A column is filled with gold nanites up to the market's
- * chance, so the row reads as a chart at a glance; a pale ring stands where it was a day ago, and the glass between the
- * two is lit green or rose for the way it moved. Wider columns have more money through them today. The floor mirrors
- * them, the marquee on the back wall runs the markets that aren't standing, and toward the frame's edges the hall comes
- * undone into gold wire (@ceo/engine/sigils/undone.ts).
+ * The Exchange's floor in three.js (#823; the big chart since 2026-12-24, when Nikita said the glass columns looked like
+ * "tubes of beer"). A dark trading floor with one thing on it: the chosen market's candlesticks, standing taller than a
+ * person, green where the price rose and rose where it fell. Each is a real stretch of time (an hour on a day), its
+ * body running from where the price opened to where it closed and its wick to the high and the low. The last price runs
+ * off to the right as a beam of light, the glass behind carries the scale, the lacquer floor mirrors it all, and the
+ * whole hall takes the colour of the day's direction. Over it the ticker runs the markets that aren't on the board.
  *
- * The same columns serve every view: when the page opens another, they slide, fill and drain to its markets. In the
- * book's view they are the open positions, filled to their share of the book; with none open they stand empty.
- *
- * The camera frames whatever is standing inside the part of the screen the page leaves free (`frame`), so nothing is
- * ever behind a sheet or the words. WASD swivels it within a set arc and dollies it (the shared helper's orbit mode);
- * dragging swivels the same arc. Each column reports where its top sits for the page's tags. Loaded lazily (Hall.tsx);
- * under reduced motion nothing moves by itself.
+ * Another market, or another span, doesn't swap the chart: every bar grows, shrinks and turns to its new place, a wave
+ * from left to right. The camera stands off to the right, so the newest bars are the nearest, and frames the chart
+ * inside the part of the screen the page leaves free (`frame`), so nothing is ever behind the words. WASD swivels it
+ * within a set arc and dollies it (the shared helper's orbit mode); dragging swivels the same arc. It reports where the
+ * page's labels belong. Loaded lazily (Hall.tsx); under reduced motion nothing moves by itself.
  */
 
 /** The page's margins round the free part of the stage, in px. */
@@ -71,35 +62,38 @@ export interface HallOpts {
   reduce: boolean;
   view: HallView;
   frame: () => Frame;
-  /** Where a column's top (its tag) and its foot sit on the stage, and how wide its place is, in px. */
-  onPlace: (id: string, x: number, y: number, foot: number, room: number) => void;
+  /** Where a label belongs on the stage, in px: "now" the last price, "g:0.35" a line's figure, "t:7" under a bar, "hot" over the bar being read. */
+  onPlace: (id: string, x: number, y: number) => void;
 }
 
 export interface Hall {
   set: (view: HallView) => void;
-  /** Light the column pointed at or open, or none. */
-  focus: (id: string | null) => void;
+  /** Light one bar, or none. */
+  focus: (i: number | null) => void;
+  /** The bar nearest a point on the stage (px from its left), if the chart is there. */
+  barAt: (x: number) => number | null;
   dispose: () => void;
 }
 
-const GOLD = 0xc9a85c;
-const GOLD_HI = 0xe8c77a;
-const TONE: Record<Tone, number> = { up: 0x5fe0a2, down: 0xf07a8f, flat: 0xe8c77a };
-const TONE_CSS: Record<Tone, string> = { up: "#6be6ab", down: "#f48a9c", flat: "#c4cad6" };
-/** A column's height, its narrowest and widest radius, and how far apart they stand. */
-const H = 4.8;
-const R0 = 0.42;
-const R1 = 0.7;
-const GAP = 2.15;
-const GAP_MAX = 3.1;
-/** Where the glass starts, on its foot. */
-const FOOT = 0.34;
-/** The marquee: a curved band on the back wall. */
-const MQ = { cz: 13, r: 25, y: 10.3, h: 1.5, arc: 1.5 };
-/** The back wall's height. */
-const WALL = 15;
-/** The swivel: how far either way the view turns (rad), and how far it dollies in or out (share). */
-const ARC = 0.4;
+const UP = new Color(0x1fd98a);
+const DOWN = new Color(0xff4d6d);
+const FLAT = new Color(0x9aa6bd);
+const TONE_CSS: Record<TapeItem["tone"], string> = { up: "#4fe3a1", down: "#ff7d92", flat: "#c4cad6" };
+/** The most bars there can be, the chart's width, the least and most it stands (it takes the shape of the free part of the stage), and how far it hangs over the floor. */
+const MAX = 32;
+const W = 15.5;
+const TALL: readonly [number, number] = [5.6, 14];
+const LOW = 1.15;
+/** How deep a bar is, and where the glass with the scale stands behind them. */
+const DEEP = 0.62;
+const GLASS_Z = -1.5;
+/** How far the last price's beam runs on past the newest bar. */
+const BEAM = 1.5;
+/** The ticker: a curved band high on the back wall. */
+const MQ = { cz: 13, r: 25, over: 1.9, h: 1.05, arc: 1.7 };
+/** The camera's own angle, the swivel either way of it (rad), and how far it dollies in or out (share). */
+const YAW = 0.36;
+const ARC = 0.42;
 const ZOOM_ARC = 0.2;
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -127,7 +121,7 @@ function drawTape(g: CanvasRenderingContext2D, w: number, h: number, items: Tape
   g.textBaseline = "middle";
   const mid = h / 2 + 6;
   if (!items.length) {
-    g.fillStyle = "#8f866f";
+    g.fillStyle = "#8b909b";
     g.font = `400 84px ${SANS}`;
     g.textAlign = "center";
     for (let x = w / 8; x < w; x += w / 4) g.fillText(idle, x, mid);
@@ -159,11 +153,11 @@ function drawTape(g: CanvasRenderingContext2D, w: number, h: number, items: Tape
     for (const p of fit) {
       const x0 = x;
       g.font = `400 84px ${SANS}`;
-      g.fillStyle = "#d9cba8";
+      g.fillStyle = "#c9ced8";
       g.fillText(p.m.name, x, mid);
       x += p.nw + 30;
       g.font = `500 92px ${SANS}`;
-      g.fillStyle = "#fff6e0";
+      g.fillStyle = "#ffffff";
       g.fillText(p.m.odds, x, mid);
       x += p.ow + 22;
       g.font = `500 66px ${SANS}`;
@@ -175,7 +169,7 @@ function drawTape(g: CanvasRenderingContext2D, w: number, h: number, items: Tape
   return reps;
 }
 
-/** A soft round glow, white on clear, laid on the floor and tinted at use. */
+/** A soft round glow, white on clear, tinted at use. */
 function glowTexture(): CanvasTexture {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -191,129 +185,46 @@ function glowTexture(): CanvasTexture {
   return t;
 }
 
-/** What the lacquer and brass reflect: long warm lights overhead and a cool one behind, in the dark. */
-function hallEnv(renderer: WebGLRenderer): Texture {
-  const s = new Scene();
-  s.background = new Color(0x050609);
-  const made: { dispose: () => void }[] = [];
-  const lamp = (x: number, y: number, z: number, w: number, h: number, d: number, c: number, k: number) => {
-    const g = new BoxGeometry(w, h, d);
-    const m = new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k) });
-    made.push(g, m);
-    const b = new Mesh(g, m);
-    b.position.set(x, y, z);
-    s.add(b);
-  };
-  for (const x of [-6, 0, 6]) lamp(x, 8, 2, 1, 0.4, 12, 0xffe6bd, 12);
-  lamp(-10, 2, 6, 0.4, 8, 2, 0xffd9a0, 5);
-  lamp(10, 2, 6, 0.4, 8, 2, 0xffd9a0, 5);
-  lamp(0, 4, -11, 20, 1, 0.4, 0xc99a4a, 2);
-  const pm = new PMREMGenerator(renderer);
-  const rt = pm.fromScene(s, 0.03);
-  pm.dispose();
-  for (const d of made) d.dispose();
-  return rt.texture;
-}
+/** A bar's body: a block of lit glass, dark in the middle of each face and bright along its edges, a sheen sweeping by. */
+const BODY_V = `attribute vec3 tint; attribute float hot; varying vec3 vTint, vP, vH, vN, vW; varying float vHot;
+  void main(){ vec3 s = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+    vH = s * .5; vP = position * s; vN = normal; vTint = tint; vHot = hot;
+    vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const BODY_F = `uniform float t, dim; varying vec3 vTint, vP, vH, vN, vW; varying float vHot;
+  void main(){ vec3 d = vH - abs(vP); vec3 a = abs(vN);
+    float e = a.x > .5 ? min(d.y, d.z) : a.y > .5 ? min(d.x, d.z) : min(d.x, d.y);
+    float line = 1. - smoothstep(.012, .034, e), halo = exp(-e * 7.);
+    float face = a.x > .5 ? .5 : a.y > .5 ? 1.15 : .8;
+    float up = clamp(vP.y / max(vH.y, .001) * .5 + .5, 0., 1.);
+    float sheen = pow(max(0., 1. - abs(fract((vW.x + vW.y * .35) * .045 - t * .055) - .5) * 9.), 2.);
+    vec3 c = vTint * face * (.2 + .24 * up + .55 * halo + sheen * .4) + mix(vTint, vec3(1.), .35) * line * (1.05 + vHot);
+    gl_FragColor = vec4(c * (1. + vHot * .7) * dim, 1.); }`;
+/** The light a bar lets down to the floor. */
+const SHAFT_V = `attribute vec3 tint; attribute float hot; varying vec3 vTint; varying vec2 vUv; varying float vHot; void main(){ vUv = uv; vTint = tint; vHot = hot; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
+const SHAFT_F = `varying vec3 vTint; varying vec2 vUv; varying float vHot; void main(){ gl_FragColor = vec4(vTint, pow(vUv.y, 1.7) * (.2 + vHot * .3)); }`;
+/** The back of the hall: the day's colour along the horizon, dying into the dark. */
+const SKY_F = `uniform vec3 tone; varying vec3 vP; void main(){ float y = vP.y / 60.; float side = 1. - smoothstep(.1, .95, abs(vP.x) / 60.);
+  float glow = exp(-max(y, 0.) * 13.) * .2 + exp(-abs(y - .015) * 90.) * .16; gl_FragColor = vec4(vec3(.012, .014, .02) + tone * glow * side, 1.); }`;
+/** Lights on the move over the floor: along the time axis, toward the newest bar. */
+const MOTE_V = `attribute float seed; uniform float t, px; varying float vA; varying float vS;
+  void main(){ vec3 p = position; float go = fract(seed * 7.31 + t * (.012 + seed * .03)); p.x = mix(-24., 24., go); p.y += sin(t * .5 + seed * 40.) * .12;
+    vec4 mv = modelViewMatrix * vec4(p, 1.); vS = seed; vA = smoothstep(0., .12, go) * (1. - smoothstep(.85, 1., go)) * (.35 + .65 * fract(seed * 13.));
+    gl_PointSize = (1.1 + seed * seed * 2.6) * px * (15. / -mv.z); gl_Position = projectionMatrix * mv; }`;
+const MOTE_F = `uniform vec3 tone; varying float vA, vS; void main(){ vec2 q = gl_PointCoord - .5; float d = dot(q, q); if (d > .25) discard; gl_FragColor = vec4(mix(vec3(.75, .82, 1.), tone, step(.45, vS)), vA * (1. - d * 4.) * .6); }`;
 
-/** The glass: lit at its rim and down two tall highlights, with a scale etched up it (a tick every ten, longer at the quarters). */
-const GLASS_V = `varying vec3 vN; varying vec3 vV; varying float vY; varying vec3 vO;
-  void main(){ vO = normalize(vec3(position.x, 0., position.z)); vY = position.y + .5; vec4 mv = modelViewMatrix * vec4(position, 1.);
-    vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
-const GLASS_F = `uniform float hot, dim, was, level; uniform vec3 tone; varying vec3 vN; varying vec3 vV; varying float vY; varying vec3 vO;
-  float tick(float every, float w){ float f = vY / every; float d = abs(fract(f + .5) - .5) / max(fwidth(f), 1e-5); return 1. - smoothstep(w, w + 1., d); }
-  void main(){
-    float nv = abs(dot(normalize(vN), normalize(vV)));
-    float rim = pow(1. - nv, 2.6);
-    float side = normalize(vN).x * sign(dot(vN, vV));
-    float glint = smoothstep(.06, 0., abs(side + .62)) * .5 + smoothstep(.03, 0., abs(side + .5)) * .25 + smoothstep(.05, 0., abs(side - .74)) * .28;
-    vec3 c = vec3(.86, .82, .74) * (rim * .62 + .012) + vec3(1., .95, .86) * glint * (gl_FrontFacing ? .55 : .12);
-    float q = tick(.25, .35), t = tick(.05, .2) * step(abs(side), .13);
-    if (gl_FrontFacing) c += vec3(1., .9, .68) * (q * .13 + t * .16);
-    if (was >= 0.) { float a = min(was, level), b = max(was, level);
-      float in_ = step(a, vY) * step(vY, b); c += tone * in_ * (gl_FrontFacing ? .09 + rim * .5 : .05);
-      float r = 1. - smoothstep(.8, 2.2, abs(vY - was) / max(fwidth(vY), 1e-5)); c += vec3(.95, .97, 1.) * r * (gl_FrontFacing ? .85 : .3); }
-    float ends = smoothstep(0., .01, vY) * smoothstep(1., .99, vY);
-    gl_FragColor = vec4(c * ends * (dim * (1. + hot * .55)), 1.); }`;
-
-/** What fills it: a body of light, thick in the middle, brightest where it ends. */
-const FILL_V = `varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vY; uniform float tall;
-  void main(){ vP = vec3(position.x, (position.y + .5) * tall, position.z); vY = (.5 - position.y) * tall; vec4 mv = modelViewMatrix * vec4(position, 1.);
-    vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
-const FILL_F = `uniform float t, hot, dim; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying float vY;
-  float h3(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
-  float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-  void main(){ float nv = abs(dot(normalize(vN), normalize(vV)));
-    float a = t * .14; vec3 p = vP; p.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xz;
-    float n = n3(p * vec3(3.2, 1.5, 3.2) - vec3(0., t * .22, 0.)) * .65 + n3(p * vec3(7., 3.4, 7.) - vec3(0., t * .4, 0.)) * .35;
-    float body = pow(nv, .8) * (.1 + .42 * n * n * 2.);
-    float top = exp(-vY * 3.2) * .55 + exp(-vY * 26.) * .8;
-    vec3 c = mix(vec3(.62, .4, .13), vec3(1., .8, .42), clamp(n * .8 + top, 0., 1.)) * (body + top * (.35 + .65 * nv));
-    gl_FragColor = vec4(c * dim * (1. + hot * .35), 1.); }`;
-
-/** The top of the fill: a skin of molten light, rings crossing it, a bright lip where it meets the glass. It churns while more pours in. */
-const TOP_V = `varying vec2 vP; void main(){ vP = position.xy / .88; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const TOP_F = `uniform float t, dim, hot, pour, seed; varying vec2 vP;
-  void main(){ float r = length(vP);
-    float k = .35 + pour * 1.4;
-    float w = sin(r * 26. - t * (2.2 + pour * 9.) + seed) * exp(-r * 1.6) * k;
-    w += sin(dot(vP, vec2(7.3, 4.1)) + t * 1.1 + seed * 3.) * .22 + sin(dot(vP, vec2(-5.2, 8.7)) - t * .9 + seed) * .22;
-    float lip = smoothstep(.86, 1., r); float heart = exp(-r * r * 5.) * pour;
-    float a = .34 + w * .24 + lip * .75 + heart * 1.2;
-    gl_FragColor = vec4(mix(vec3(.95, .62, .2), vec3(1., .9, .62), clamp(a, 0., 1.)) * max(a, 0.) * dim * (1. + hot * .3), 1.); }`;
-
-/** Gold pouring in from the cap while a column rises to its chance. */
-const POUR_V = `varying vec2 vU; varying float vE; uniform float len; void main(){ vU = vec2(uv.x, uv.y * len); vec4 mv = modelViewMatrix * vec4(position, 1.);
-  vE = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`;
-const POUR_F = `uniform float t, pour, dim; varying vec2 vU; varying float vE;
-  void main(){ float s = sin(vU.y * 9. + t * 26. + sin(vU.x * 12.57) * 2.) * .5 + .5; float f = sin(vU.y * 23. + t * 41. + vU.x * 25.) * .5 + .5;
-    gl_FragColor = vec4(vec3(1., .78, .4) * pow(vE, 1.4) * (.35 + s * .5 + f * .3) * pour * dim, 1.); }`;
-
-/** The nanites in every column at once: they climb inside the glass and thin out where the fill ends. */
-const NANO_V = `attribute float col; attribute vec4 seed; uniform float t, px; uniform vec3 at[${COLUMNS}]; uniform vec3 st[${COLUMNS}];
-  varying float vA; varying float vS; varying vec2 vCell;
-  void main(){ int k = int(col + .5); vec3 a = at[k]; vec3 s = st[k];
-    float y = fract(seed.z + t * (.012 + .03 * seed.w)); float lv = s.x;
-    float th = seed.x * 6.2832 + t * (.1 + .25 * seed.w); float r = sqrt(seed.y) * a.y * .82;
-    float over = max(0., y - lv); float stray = step(.93, seed.w);
-    vA = s.y * mix(1. - smoothstep(-.012, .012, y - lv), exp(-over * 16.) * .8, stray * step(lv, y)) * smoothstep(0., .02, y) * (1. - smoothstep(.96, 1., y)) * step(.002, lv);
-    vA *= .45 + .55 * sin(t * (1. + seed.w * 2.) + seed.x * 40.) * .5 + .35 * smoothstep(lv - .06, lv, y);
-    vS = fract(seed.x * 17.3); float g = floor(fract(seed.y * 91.7) * 60.); vCell = vec2(mod(g, 8.), floor(g / 8.));
-    vec4 mv = modelViewMatrix * vec4(a.x + cos(th) * r, ${FOOT} + y * ${H.toFixed(2)}, a.z + sin(th) * r, 1.);
-    gl_PointSize = (vS > .55 ? 2.1 + seed.w * 1.4 : .7 + seed.w * .7) * px * (62. / -mv.z) * .5;
-    gl_Position = projectionMatrix * mv; }`;
-const NANO_F = `uniform sampler2D atlas; varying float vA; varying float vS; varying vec2 vCell;
-  void main(){ if (vA < .01) discard; float m;
-    if (vS > .55) { vec2 uv = (vCell + gl_PointCoord) / 8.; uv.y = 1. - uv.y; m = texture2D(atlas, uv).a; }
-    else { vec2 q = gl_PointCoord - .5; m = 1. - smoothstep(.1, .25, dot(q, q)); }
-    if (m < .04) discard; gl_FragColor = vec4(mix(vec3(1., .74, .34), vec3(1., .93, .72), vS), m * vA); }`;
-
-/** Gold dust drifting up through the whole hall. */
-const DUST_V = `attribute float seed; uniform float t, px; varying float vA;
-  void main(){ vec3 p = position; p.y = mod(p.y + t * (.08 + seed * .2), 12.); p.x += sin(t * .2 + seed * 31.) * .4;
-    vec4 mv = modelViewMatrix * vec4(p, 1.); vA = (.4 + .6 * sin(t * (1. + seed * 2.) + seed * 40.)) * smoothstep(0., 1., p.y) * (1. - smoothstep(8., 12., p.y));
-    gl_PointSize = (1.2 + seed * seed * 3.) * px * (13. / -mv.z); gl_Position = projectionMatrix * mv; }`;
-const DUST_F = `varying float vA; void main(){ vec2 q = gl_PointCoord - .5; float d = dot(q, q); if (d > .25 || vA < 0.) discard; gl_FragColor = vec4(1., .82, .5, vA * (1. - d * 4.) * .5); }`;
-
-interface Column {
-  g: Group;
-  mirror: Group;
-  glassU: { hot: { value: number }; dim: { value: number }; was: { value: number }; level: { value: number }; tone: { value: Color } };
-  fillU: { t: { value: number }; hot: { value: number }; dim: { value: number }; tall: { value: number } };
-  topU: { pour: { value: number } };
-  pourU: { len: { value: number } };
-  body: Mesh[];
-  disc: Mesh;
-  stream: Mesh;
-  strip: MeshBasicMaterial;
-  pool: Mesh;
-  col: HallCol | null;
+/** One bar on the floor as it stands now and where it is going, in the chart's own heights (0 to 1). */
+interface Bar {
+  o: number;
+  h: number;
+  l: number;
+  c: number;
   x: number;
-  r: number;
-  level: number;
-  was: number;
   on: number;
   hot: number;
+  tint: Color;
+  /** Seconds before it starts to move, so a change runs along the chart as a wave. */
+  wait: number;
+  to: { o: number; h: number; l: number; c: number; x: number; on: number; tint: Color };
 }
 
 export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, opts: HallOpts): Promise<Hall> {
@@ -324,92 +235,52 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   renderer.setPixelRatio(sceneDpr()); // 2x on a phone, stepped down while frames run slow (#1070)
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.1;
   const scene = new Scene();
-  scene.background = new Color(0x050508);
-  scene.fog = new Fog(0x050508, 22, 58);
-  const cam = new PerspectiveCamera(32, 1, 0.1, 160);
+  scene.background = new Color(0x050609);
+  const cam = new PerspectiveCamera(30, 1, 0.1, 200);
   const disposables: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
   const px = { value: renderer.getPixelRatio() };
   const time = { value: 0 };
+  const tone = { value: FLAT.clone() };
+  const dim = { value: 1 };
   try {
     await Promise.all([document.fonts.load(`400 40px ${SANS}`), document.fonts.load(`500 40px ${SANS}`)]);
   } catch {
     /* the fallback faces are fine */
   }
   const atlas = keep(await sigilAtlas());
-  scene.environment = keep(hallEnv(renderer));
-  scene.environmentIntensity = 0.85;
-  const key = new DirectionalLight(0xffe4b8, 0.9);
-  key.position.set(5, 12, 10);
-  scene.add(key);
-
-  // ---- the hall: a polished floor inlaid with brass, a curved wall of fins, the marquee on it ----------------------
-  const lacquer = keep(new MeshStandardMaterial({ color: 0x0b0c10, metalness: 0.55, roughness: 0.24 }));
-  const brass = keep(new MeshStandardMaterial({ color: 0xb98f45, metalness: 1, roughness: 0.24 }));
   const glowTex = keep(glowTexture());
-  // The floor is a dark sheet over the mirrored columns, so they show through it as reflections.
-  const floor = new Mesh(keep(new PlaneGeometry(90, 60)), keep(new MeshBasicMaterial({ color: 0x07070a, transparent: true, opacity: 0.8 })));
+  const put = new Object3D();
+  const glow = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
+
+  // ---- the hall: the horizon, a lacquer floor ruled like a chart, the ticker -----------------------------------------
+  const sky = new Mesh(keep(new CylinderGeometry(60, 60, 120, 48, 1, true)), keep(new ShaderMaterial({ side: BackSide, depthWrite: false, uniforms: { tone }, vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: SKY_F })));
+  sky.renderOrder = -6;
+  scene.add(sky);
+  // The floor is a dark sheet over the mirrored chart, so it shows through as a reflection.
+  const floor = new Mesh(keep(new PlaneGeometry(120, 90)), keep(new MeshBasicMaterial({ color: 0x06070b, transparent: true, opacity: 0.84, depthWrite: false })));
   floor.rotation.x = -Math.PI / 2;
   floor.renderOrder = -1;
   scene.add(floor);
-  const inlay = keep(new MeshBasicMaterial({ color: 0x8a6d35, transparent: true, opacity: 0.5, depthWrite: false }));
-  for (const [r, w] of [
-    [9.2, 0.03],
-    [9.5, 0.1],
-    [13.6, 0.03],
-    [18, 0.03],
-  ] as const) {
-    const m = new Mesh(keep(new RingGeometry(r, r + w, 160)), inlay);
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = 0.012;
-    scene.add(m);
-  }
-  const spokes = new InstancedMesh(keep(new PlaneGeometry(0.02, 8.3)), inlay, 36);
-  const put = new Object3D();
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * Math.PI * 2;
-    put.position.set(Math.cos(a) * 13.75, 0.011, Math.sin(a) * 13.75);
-    put.rotation.set(-Math.PI / 2, 0, -a + Math.PI / 2);
+  const ruled = new InstancedMesh(keep(new BoxGeometry(1, 0.004, 1)), keep(new MeshBasicMaterial({ color: 0x3c465c, transparent: true, opacity: 0.4, depthWrite: false })), 60);
+  let r = 0;
+  const rule = (x: number, z: number, w: number, d: number) => {
+    put.position.set(x, 0.006, z);
+    put.rotation.set(0, 0, 0);
+    put.scale.set(w, 1, d);
     put.updateMatrix();
-    spokes.setMatrixAt(i, put.matrix);
-  }
-  scene.add(spokes);
-  // The fins stand in a curve behind, lit from the floor and from under the marquee.
-  const FINS = 74;
-  const fins = new InstancedMesh(keep(new BoxGeometry(0.2, WALL, 0.7)), keep(new MeshStandardMaterial({ color: 0x1b1a1b, metalness: 0.7, roughness: 0.38 })), FINS);
-  const slots = new InstancedMesh(keep(new BoxGeometry(0.02, WALL - 0.6, 0.02)), keep(new MeshBasicMaterial({ color: 0x6b5023 })), FINS);
-  for (let i = 0; i < FINS; i++) {
-    const a = Math.PI + (i / (FINS - 1) - 0.5) * 2.3;
-    const at = (r: number) => put.position.set(Math.sin(a) * r, WALL / 2, MQ.cz + Math.cos(a) * r);
-    at(MQ.r + 1.2);
-    put.rotation.set(0, a, 0);
-    put.updateMatrix();
-    fins.setMatrixAt(i, put.matrix);
-    at(MQ.r + 0.84);
-    put.updateMatrix();
-    slots.setMatrixAt(i, put.matrix);
-  }
-  scene.add(fins, slots);
-  const wash = keep(
-    new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: BackSide,
-      blending: AdditiveBlending,
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `varying vec2 vUv; void main(){ float x = 1. - pow(abs(vUv.x - .5) * 2., 1.6); float y = exp(-vUv.y * 8.) * .36 + exp(-abs(vUv.y - .7) * 9.) * .12; gl_FragColor = vec4(vec3(1., .72, .34) * x * y, 1.); }`,
-    }),
-  );
-  const washM = new Mesh(keep(new CylinderGeometry(MQ.r + 0.7, MQ.r + 0.7, WALL, 64, 1, true, Math.PI - 1.15, 2.3)), wash);
-  washM.position.set(0, WALL / 2, MQ.cz);
-  scene.add(washM);
+    ruled.setMatrixAt(r++, put.matrix);
+  };
+  for (let i = 0; i <= 32; i++) rule((i - 16) * 1.55, -1, 0.018, 26);
+  for (let i = 0; i <= 16; i++) rule(0, -14 + i * 1.6, 52, 0.018);
+  ruled.count = r;
+  scene.add(ruled);
 
   const STRIP = 8192;
-  const TW = PH ? STRIP / 2 : STRIP;
   const tapeCv = document.createElement("canvas");
-  tapeCv.width = TW;
+  tapeCv.width = PH ? STRIP / 2 : STRIP;
   tapeCv.height = PH ? 96 : 192;
   const tapeG = tapeCv.getContext("2d")!;
   if (PH) tapeG.scale(0.5, 0.5);
@@ -417,157 +288,130 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   tapeTex.colorSpace = SRGBColorSpace;
   tapeTex.wrapS = RepeatWrapping;
   tapeTex.anisotropy = 8;
-  const th0 = Math.PI - MQ.arc / 2;
+  const th0 = Math.PI - MQ.arc / 2 - 0.12;
   // Seen from inside the curve, so the strip is flipped to read left to right; the band shows this much of it at once.
   tapeTex.repeat.set(-(MQ.r * MQ.arc) / MQ.h / (STRIP / 192), 1);
-  const band = new Mesh(keep(new CylinderGeometry(MQ.r, MQ.r, MQ.h, 96, 1, true, th0, MQ.arc)), keep(new MeshBasicMaterial({ map: tapeTex, side: DoubleSide, color: 0xb0b0b0, fog: false })));
-  band.position.set(0, MQ.y, MQ.cz);
-  // A phone's words stand where it would hang.
-  band.visible = !PH;
-  scene.add(band);
-  const railG = keep(new CylinderGeometry(MQ.r - 0.05, MQ.r - 0.05, 0.09, 96, 1, true, th0 - 0.01, MQ.arc + 0.02));
-  const railM = keep(new MeshBasicMaterial({ color: 0xb08a43, side: DoubleSide, fog: false }));
-  for (const dy of [MQ.h / 2 + 0.06, -MQ.h / 2 - 0.06]) {
+  const ticker = new Group();
+  const band = new Mesh(keep(new CylinderGeometry(MQ.r, MQ.r, MQ.h, 96, 1, true, th0, MQ.arc)), keep(new MeshBasicMaterial({ map: tapeTex, side: DoubleSide, color: 0xa8a8a8 })));
+  const railG = keep(new CylinderGeometry(MQ.r - 0.05, MQ.r - 0.05, 0.05, 96, 1, true, th0, MQ.arc));
+  const railM = keep(new MeshBasicMaterial({ color: 0x4a556d, side: DoubleSide }));
+  ticker.add(band);
+  for (const dy of [MQ.h / 2 + 0.05, -MQ.h / 2 - 0.05]) {
     const rail = new Mesh(railG, railM);
-    rail.position.set(0, MQ.y + dy, MQ.cz);
-    rail.visible = !PH;
-    scene.add(rail);
+    rail.position.y = dy;
+    ticker.add(rail);
   }
+  // A phone's words stand where it would hang.
+  ticker.visible = !PH;
+  scene.add(ticker);
   let reps = 0;
   const paintTape = () => {
     reps = drawTape(tapeG, STRIP, 192, view.tape, view.status === "failed" ? "Polymarket isn't answering" : view.status === "off" ? "Polymarket isn't connected here" : view.status === "reading" ? "Reading the odds" : "");
     tapeTex.needsUpdate = true;
   };
 
-  // ---- the columns ------------------------------------------------------------------------------------------------
-  const tubeG = keep(new CylinderGeometry(1, 1, 1, 72, 1, true));
-  const fillG = keep(new CylinderGeometry(0.88, 0.88, 1, 48, 1, true));
-  const discG = keep(new RingGeometry(0, 0.88, 48));
-  const p = (...xy: number[]) => Array.from({ length: xy.length / 2 }, (_, i) => new Vector2(xy[i * 2], xy[i * 2 + 1]));
-  const footG = keep(new LatheGeometry(p(0, 0, 1.62, 0, 1.62, 0.1, 1.56, 0.13, 1.3, 0.13, 1.3, 0.24, 1.24, 0.28, 1.12, FOOT, 0, FOOT), 72));
-  const collarG = keep(new LatheGeometry(p(1.02, 0, 1.13, 0, 1.15, 0.03, 1.13, 0.06, 1.02, 0.06, 1.02, 0), 72));
-  const capG = keep(new LatheGeometry(p(1.01, 0, 1.1, 0.01, 1.12, 0.07, 1.1, 0.14, 1.0, 0.17, 0.9, 0.17, 0.9, 0.03, 1.01, 0), 72));
-  const stripG = keep(new TorusGeometry(1.59, 0.022, 8, 96));
-  const poolG = keep(new PlaneGeometry(1, 1));
-  const streamG = keep(new CylinderGeometry(0.035, 0.05, 1, 12, 1, true));
-  const columns: Column[] = Array.from({ length: COLUMNS }, (_, at) => {
-    const glassU = { hot: { value: 0 }, dim: { value: 1 }, was: { value: -1 }, level: { value: 0 }, tone: { value: new Color(TONE.flat) } };
-    const fillU = { t: time, hot: glassU.hot, dim: glassU.dim, tall: { value: 1 } };
-    const add = { transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide };
-    const glass = keep(new ShaderMaterial({ ...add, uniforms: glassU, vertexShader: GLASS_V, fragmentShader: GLASS_F }));
-    const fill = keep(new ShaderMaterial({ ...add, uniforms: fillU, vertexShader: FILL_V, fragmentShader: FILL_F }));
-    const strip = keep(new MeshBasicMaterial({ color: TONE.flat, toneMapped: false }));
-    const topU = { t: time, hot: glassU.hot, dim: glassU.dim, pour: { value: 0 }, seed: { value: at * 1.7 } };
-    const pourU = { t: time, dim: glassU.dim, pour: topU.pour, len: { value: 1 } };
-    const discM = keep(new ShaderMaterial({ ...add, uniforms: topU, vertexShader: TOP_V, fragmentShader: TOP_F }));
-    const stream = new Mesh(streamG, keep(new ShaderMaterial({ ...add, uniforms: pourU, vertexShader: POUR_V, fragmentShader: POUR_F })));
-    stream.renderOrder = 2;
-    stream.visible = false;
-    scene.add(stream);
-    const body: Mesh[] = [];
-    let disc!: Mesh;
-    const build = (mirrored: boolean) => {
-      const g = new Group();
-      const order = mirrored ? -3 : 2;
-      const tube = new Mesh(tubeG, glass);
-      tube.scale.y = H;
-      tube.position.y = FOOT + H / 2;
-      tube.renderOrder = order + 1;
-      const f = new Mesh(fillG, fill);
-      f.renderOrder = order;
-      body.push(f);
-      const foot = new Mesh(footG, lacquer);
-      const collar = new Mesh(collarG, brass);
-      collar.position.y = FOOT;
-      const cap = new Mesh(capG, brass);
-      cap.position.y = FOOT + H;
-      const st = new Mesh(stripG, strip);
-      st.rotation.x = Math.PI / 2;
-      st.position.y = 0.12;
-      g.add(tube, f, foot, collar, cap, st);
-      if (mirrored) g.scale.y = -1;
-      else {
-        disc = new Mesh(discG, discM);
-        disc.rotation.x = -Math.PI / 2;
-        disc.renderOrder = order;
-        g.add(disc);
-      }
-      scene.add(g);
-      return g;
-    };
-    const g = build(false);
-    const mirror = build(true);
-    const pool = new Mesh(poolG, keep(new MeshBasicMaterial({ map: glowTex, color: GOLD, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending })));
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.y = 0.02;
-    scene.add(pool);
-    return { g, mirror, glassU, fillU, topU, pourU, body, disc, stream, strip, pool, col: null, x: 0, r: R0, level: 0, was: -1, on: 0, hot: 0 };
+  // ---- the chart: bodies, wicks and the light under them, once standing and once in the floor ------------------------
+  const chart = new Group();
+  const mirror = new Group();
+  mirror.scale.y = -1;
+  scene.add(chart, mirror);
+  const tints = new InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+  const hots = new InstancedBufferAttribute(new Float32Array(MAX), 1);
+  const many = (g: BufferGeometry, m: Material, order: number, into: Group[]) => {
+    g.setAttribute("tint", tints);
+    g.setAttribute("hot", hots);
+    const mesh = new InstancedMesh(keep(g), keep(m), MAX);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    into[0]!.add(mesh);
+    if (into[1]) {
+      // The same bars again: one set of matrices serves both.
+      const twin = new InstancedMesh(g, m, MAX);
+      twin.instanceMatrix = mesh.instanceMatrix;
+      twin.frustumCulled = false;
+      twin.renderOrder = -3;
+      into[1].add(twin);
+    }
+    return mesh;
+  };
+  const bodyM = new ShaderMaterial({ side: DoubleSide, uniforms: { t: time, dim }, vertexShader: BODY_V, fragmentShader: BODY_F });
+  const bodies = many(new BoxGeometry(1, 1, 1), bodyM, 1, [chart, mirror]);
+  const wicks = many(new BoxGeometry(1, 1, 1), new ShaderMaterial({ side: DoubleSide, uniforms: { dim }, vertexShader: `attribute vec3 tint; attribute float hot; varying vec3 vC; void main(){ vC = mix(tint, vec3(1.), .18) * (.75 + hot * .8); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`, fragmentShader: `uniform float dim; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * dim, 1.); }` }), 1, [chart, mirror]);
+  const shafts = many(new PlaneGeometry(1, 1), new ShaderMaterial({ ...glow, side: DoubleSide, vertexShader: SHAFT_V, fragmentShader: SHAFT_F }), 2, [chart]);
+  const pools = many(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShaderMaterial({ ...glow, uniforms: { map: { value: glowTex } }, vertexShader: SHAFT_V, fragmentShader: `uniform sampler2D map; varying vec3 vTint; varying vec2 vUv; varying float vHot; void main(){ gl_FragColor = vec4(vTint, texture2D(map, vUv).a * (.26 + vHot * .4)); }` }), 0, [chart]);
+
+  // The scale's glass: a line for every round figure, and the last price as a beam that runs on past the newest bar.
+  const lineG = keep(new BoxGeometry(1, 1, 1));
+  const lineM = keep(new MeshBasicMaterial({ color: 0x7d8aa6, transparent: true, opacity: 0.34, depthWrite: false }));
+  const lines = Array.from({ length: 7 }, () => {
+    const m = new Mesh(lineG, lineM);
+    m.scale.set(W + BEAM + 0.8, 0.014, 0.014);
+    m.position.set(BEAM / 2, 0, GLASS_Z);
+    chart.add(m);
+    return m;
   });
+  const beamM = keep(new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  const beam = new Mesh(lineG, beamM);
+  const haze = new Mesh(keep(new PlaneGeometry(1, 1)), keep(new MeshBasicMaterial({ ...glow, map: glowTex, opacity: 0.6 })));
+  const spark = new Mesh(keep(new PlaneGeometry(1, 1)), keep(new MeshBasicMaterial({ ...glow, map: glowTex, opacity: 0.9 })));
+  haze.renderOrder = spark.renderOrder = 4;
+  chart.add(beam, haze, spark);
 
-  // ---- the nanites in them, and the dust in the hall -----------------------------------------------------------------
-  const PER = PH ? 420 : 1100;
-  const NN = PER * COLUMNS;
-  const nCol = new Float32Array(NN);
-  const nSeed = new Float32Array(NN * 4).map(() => Math.random());
-  for (let i = 0; i < NN; i++) nCol[i] = i % COLUMNS;
-  const nGeo = keep(new BufferGeometry());
-  nGeo.setAttribute("position", new BufferAttribute(new Float32Array(NN * 3), 3));
-  nGeo.setAttribute("col", new BufferAttribute(nCol, 1));
-  nGeo.setAttribute("seed", new BufferAttribute(nSeed, 4));
-  const at = Array.from({ length: COLUMNS }, () => new Vector3());
-  const st = Array.from({ length: COLUMNS }, () => new Vector3());
-  const nMat = keep(new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { t: time, px, atlas: { value: atlas }, at: { value: at }, st: { value: st } }, vertexShader: NANO_V, fragmentShader: NANO_F }));
-  for (const up of [1, -1]) {
-    if (PH && up < 0) continue;
-    const m = new Points(nGeo, nMat);
-    m.frustumCulled = false;
-    m.scale.y = up;
-    m.renderOrder = up > 0 ? 4 : -2;
-    scene.add(m);
-  }
-  const ND = PH ? 260 : 900;
-  const dGeo = keep(new BufferGeometry());
-  dGeo.setAttribute("position", new BufferAttribute(Float32Array.from({ length: ND * 3 }, (_, i) => (i % 3 === 1 ? Math.random() * 12 : i % 3 ? Math.random() * 22 - 12 : (Math.random() - 0.5) * 40)), 3));
-  dGeo.setAttribute("seed", new BufferAttribute(Float32Array.from({ length: ND }, Math.random), 1));
-  const dust = new Points(dGeo, keep(new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { t: time, px }, vertexShader: DUST_V, fragmentShader: DUST_F })));
-  dust.frustumCulled = false;
-  scene.add(dust);
-
-  // ---- the edges come undone ----------------------------------------------------------------------------------------
+  // ---- lights on the move, and the edges coming undone ----------------------------------------------------------------
+  const NM = PH ? 260 : 900;
+  const mGeo = keep(new BufferGeometry());
+  mGeo.setAttribute("position", new BufferAttribute(Float32Array.from({ length: NM * 3 }, (_, i) => (i % 3 === 1 ? (Math.random() < 0.6 ? 0.05 : Math.random() * 9) : i % 3 ? -12 + Math.random() * 20 : 0)), 3));
+  mGeo.setAttribute("seed", new BufferAttribute(Float32Array.from({ length: NM }, Math.random), 1));
+  const motes = new Points(mGeo, keep(new ShaderMaterial({ ...glow, uniforms: { t: time, px, tone }, vertexShader: MOTE_V, fragmentShader: MOTE_F })));
+  motes.frustumCulled = false;
+  scene.add(motes);
   const wire: number[] = [];
   for (let x = -26; x <= 26; x += 2) wire.push(x, 0.02, -14, x, 0.02, 12);
   for (let z = -14; z <= 12; z += 2) wire.push(-26, 0.02, z, 26, 0.02, z);
-  for (let i = 0; i < 40; i++) {
-    const a = Math.PI + (i / 39 - 0.5) * 2.3;
-    const b = Math.PI + ((i + 1) / 39 - 0.5) * 2.3;
-    const r = MQ.r + 0.5;
-    wire.push(Math.sin(a) * r, 0, MQ.cz + Math.cos(a) * r, Math.sin(a) * r, WALL, MQ.cz + Math.cos(a) * r);
-    if (i < 39) for (let y = 1; y <= WALL; y += 2) wire.push(Math.sin(a) * r, y, MQ.cz + Math.cos(a) * r, Math.sin(b) * r, y, MQ.cz + Math.cos(b) * r);
-  }
-  const grains = PH ? 260 : 800;
-  const strewn = new Float32Array(grains * 3);
-  for (let i = 0; i < grains; i++) {
-    const a = Math.PI + (Math.random() - 0.5) * 2.3;
-    if (Math.random() < 0.6) strewn.set([(Math.random() - 0.5) * 50, 0.05, -14 + Math.random() * 26], i * 3);
-    else strewn.set([Math.sin(a) * (MQ.r + 0.4), Math.random() * WALL, MQ.cz + Math.cos(a) * (MQ.r + 0.4)], i * 3);
-  }
-  const undone = comeUndone({ wire, dust: strewn, atlas, px, peel: PH ? 80 : 260, keep, shape: [0.8, 1.3] });
+  const grains = PH ? 160 : 500;
+  const strewn = Float32Array.from({ length: grains * 3 }, (_, i) => (i % 3 === 1 ? Math.random() ** 3 * 12 : i % 3 ? -14 + Math.random() * 26 : (Math.random() - 0.5) * 52));
+  const undone = comeUndone({ wire, dust: strewn, atlas, px, peel: PH ? 50 : 160, keep, shape: [0.8, 1.34], tint: { wire: [0.42, 0.5, 0.64], hi: [0.72, 0.8, 0.94] } });
   undone.addTo(scene);
 
-  // ---- what the floor shows ---------------------------------------------------------------------------------------
-  let sig = "";
+  // ---- what the chart shows ---------------------------------------------------------------------------------------
+  const rest = () => ({ o: 0.5, h: 0.5, l: 0.5, c: 0.5, x: 0, on: 0, tint: FLAT.clone() });
+  const bars: Bar[] = Array.from({ length: MAX }, () => ({ ...rest(), hot: 0, wait: 0, to: rest() }));
+  let n = 0;
+  let last = 0.5;
+  let lastTo = 0.5;
+  let grid: number[] = [];
+  let ticks: number[] = [];
+  let range = { lo: 0, hi: 1 };
+  let toneTo = FLAT;
+  let tapeSig = "";
+  let shownId: string | null = null;
   const apply = () => {
-    columns.forEach((c, i) => {
-      const next = view.cols[i] ?? null;
-      c.col = next;
-      const tone = TONE[next?.tone ?? "flat"];
-      c.strip.color.setHex(next ? tone : 0x3a3020);
-      c.glassU.tone.value.setHex(tone);
-      (c.pool.material as MeshBasicMaterial).color.setHex(next && next.tone !== "flat" ? tone : GOLD_HI);
+    const list = view.chart.bars.slice(-MAX);
+    range = chartRange(list);
+    grid = gridLines(range);
+    ticks = barTicks(list.length, PH ? 4 : 6);
+    const at = (p: number) => (p - range.lo) / (range.hi - range.lo || 1);
+    // A new market or span runs along the chart as a wave; the minute's fresh prices just settle in.
+    const wave = shownId !== `${view.id}:${view.chart.step}`;
+    shownId = `${view.id}:${view.chart.step}`;
+    n = list.length;
+    bars.forEach((b, i) => {
+      const src = list[i];
+      if (wave) b.wait = i * 0.018;
+      if (!src) {
+        b.to = { ...b.to, on: 0 };
+        return;
+      }
+      const [o, h, l, c] = src.map(at) as [number, number, number, number];
+      b.to = { o, h, l, c, x: (i + 0.5) / n - 0.5, on: 1, tint: Math.abs(src[3] - src[0]) < 0.0004 ? FLAT : src[3] > src[0] ? UP : DOWN };
+      if (b.on < 0.02) Object.assign(b, { x: b.to.x, o: b.to.o, c: b.to.o, h: b.to.o, l: b.to.o });
     });
+    const now = list[n - 1]?.[3] ?? 0;
+    lastTo = n ? at(now) : 0.5;
+    toneTo = !n || !view.move || Math.abs(view.move) < 0.005 ? FLAT : view.move > 0 ? UP : DOWN;
     const s = JSON.stringify([view.tape, view.status]);
-    if (s !== sig) paintTape();
-    sig = s;
+    if (s !== tapeSig) paintTape();
+    tapeSig = s;
   };
   apply();
 
@@ -587,8 +431,8 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   let yawTo = 0;
   let zoom = 1;
   let zoomTo = 1;
-  const look = new Vector3(0, 0, 0);
-  // Escape is left to the page (it closes the open view), so the keys only swivel and dolly here.
+  let H = TALL[0];
+  const look = new Vector3(BEAM / 2, LOW + H * 0.46, 0);
   const pan = wasdPan({
     el: host,
     reduce,
@@ -596,7 +440,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
     origin: () => [0, 0],
     forward: () => [look.x - cam.position.x, look.z - cam.position.z],
     orbit: {
-      turn: (r) => (yawTo = swing(yawTo, r * 0.7, ARC)),
+      turn: (d) => (yawTo = swing(yawTo, d * 0.7, ARC)),
       zoom: (a) => (zoomTo = 1 + swing(zoomTo - 1, -a * 0.3, ZOOM_ARC)),
       home: () => {
         yawTo = 0;
@@ -620,93 +464,139 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   canvas.addEventListener("pointerdown", onDown);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
-  let focusId: string | null = null;
+  let hot: number | null = null;
 
   const tmp = new Vector3();
-  const placed = new Map<string, string>();
   const project = (x: number, y: number, z: number): [number, number] => {
     tmp.set(x, y, z).project(cam);
     return [((tmp.x + 1) / 2) * host.clientWidth, ((1 - tmp.y) / 2) * host.clientHeight];
+  };
+  const aim = (angle: number, d: number) => {
+    cam.position.set(look.x + Math.sin(angle) * d, look.y + d * 0.09, look.z + Math.cos(angle) * d);
+    cam.lookAt(look);
+  };
+  /** How far back the camera stands so the chart just fills the free part of the stage, and where that puts its middle. */
+  let fitted = { key: "", D: 30, cx: 0, cy: 0 };
+  const fit = (w: number, h: number, f: Frame) => {
+    const key = [w, h, f.left, f.right, f.top, f.bottom].map(Math.round).join();
+    if (key === fitted.key) return fitted;
+    const fw = Math.max(120, w - f.left - f.right);
+    const fh = Math.max(120, h - f.top - f.bottom);
+    H = Math.max(TALL[0], Math.min(TALL[1], ((W + BEAM) * 0.86 * fh) / fw));
+    look.y = LOW + H * 0.46;
+    ticker.position.set(0, LOW + H + MQ.over, MQ.cz);
+    cam.aspect = w / h;
+    cam.clearViewOffset();
+    let D = 30;
+    let box = [0, 0, 0, 0];
+    for (let k = 0; k < 6; k++) {
+      aim(YAW, D);
+      cam.updateMatrixWorld();
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const x of [-W / 2, W / 2 + BEAM])
+        for (const y of [LOW, LOW + H])
+          for (const z of [GLASS_Z, DEEP / 2]) {
+            const p = project(x, y, z);
+            xs.push(p[0]);
+            ys.push(p[1]);
+          }
+      box = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      D *= Math.max((box[1]! - box[0]!) / fw, (box[3]! - box[2]!) / fh);
+    }
+    fitted = { key, D, cx: f.left + fw / 2 - (box[0]! + box[1]!) / 2, cy: f.top + fh / 2 - (box[2]! + box[3]!) / 2 };
+    return fitted;
+  };
+
+  const placed = new Map<string, string>();
+  const place = (id: string, x: number, y: number, z: number) => {
+    const [sx, sy] = project(x, y, z);
+    const k = `${sx.toFixed(1)}|${sy.toFixed(1)}`;
+    if (placed.get(id) === k) return;
+    placed.set(id, k);
+    opts.onPlace(id, sx, sy);
   };
 
   // ---- each frame ---------------------------------------------------------------------------------------------------
   let scroll = 0;
   let first = true;
   let D = 0;
-  let gap = GAP;
   let cx = 0;
   let cy = 0;
-  const zAt = (x: number) => 0.035 * x * x;
+  const yOf = (u: number) => LOW + u * H;
   const draw = (dt: number) => {
     // Under reduced motion everything is simply where it belongs.
     const go = (a: number, b: number, k: number) => (reduce || first ? b : damp(a, b, k, dt));
     if (!reduce) time.value += dt;
     undone.step(time.value, renderer);
     if (!reduce && reps) {
-      scroll += (dt * 0.75) / ((STRIP / 192) * MQ.h);
+      scroll += (dt * 0.8) / ((STRIP / 192) * MQ.h);
       tapeTex.offset.x = -(scroll % 1);
     }
-    const n = view.cols.length;
-    // With nothing to stand, the glass stands empty.
-    const shown = n || (PH ? 4 : 5);
-    const w = Math.max(1, host.clientWidth);
-    const h = Math.max(1, host.clientHeight);
-    const f = opts.frame();
-    const fw = Math.max(120, w - f.left - f.right);
-    const fh = Math.max(120, h - f.top - f.bottom);
-    const half = Math.tan((cam.fov * Math.PI) / 360);
-    const need = Math.max(((shown - 1) * GAP + 1.9) / 2 / ((half * fw) / h), (H + 0.9) / 2 / ((half * fh) / h));
-    // Where the height is what limits it, the row spreads to use the width.
-    gap = shown > 1 ? Math.min(GAP_MAX, Math.max(GAP, (2 * need * ((half * fw) / h) - 1.9) / (shown - 1))) : GAP;
-    const lit = focusId !== null && view.cols.some((c) => c.id === focusId);
-    columns.forEach((c, i) => {
-      const live = i < shown;
-      const was = c.on;
-      c.on = go(c.on, live ? 1 : 0, 5);
-      const x = (i - (shown - 1) / 2) * gap;
-      // A column coming in rises where it belongs, not from where it last stood.
-      c.x = was < 0.02 ? x : go(c.x, live ? x : c.x, 4);
-      c.r = go(c.r, R0 + (R1 - R0) * Math.sqrt(c.col?.share ?? 0.3), 4);
-      const fill = c.col?.fill ?? 0;
-      c.level = go(c.level, fill, 1.9);
-      // How hard it is pouring: with what is still to come, and only on the way up.
-      const pour = reduce ? 0 : Math.min(1, Math.max(0, (fill - c.level - 0.004) * 14));
-      c.topU.pour.value += (pour - c.topU.pour.value) * Math.min(1, dt * 7);
-      c.was = c.col?.was == null ? -1 : c.was < 0 ? c.col.was : go(c.was, c.col.was, 2.6);
-      const hot = !!c.col && c.col.id === focusId;
-      c.hot = go(c.hot, hot ? 1 : 0, 7);
-      c.glassU.hot.value = c.hot;
-      c.glassU.dim.value = go(c.glassU.dim.value, lit && !hot ? 0.5 : c.col ? 1 : 0.6, 6) * (c.on < 0.98 ? c.on : 1);
-      c.glassU.level.value = c.level;
-      c.glassU.was.value = c.was;
-      const z = zAt(c.x);
-      const tall = Math.max(0.001, c.level * H);
-      c.fillU.tall.value = tall;
-      for (const m of c.body) {
-        m.visible = c.level > 0.0005;
-        m.scale.y = tall;
-        m.position.y = FOOT + tall / 2;
+    const wide = (W / Math.max(1, n)) * 0.7;
+    bars.forEach((b, i) => {
+      if (b.wait > 0 && !reduce && !first) b.wait -= dt;
+      else {
+        for (const k of ["o", "h", "l", "c", "on"] as const) b[k] = go(b[k], b.to[k], 5.5);
+        b.x = go(b.x, b.to.x, 5.5);
+        if (reduce || first) b.tint.copy(b.to.tint);
+        else b.tint.lerp(b.to.tint, 1 - Math.exp(-6 * dt));
       }
-      c.disc.position.y = FOOT + tall;
-      c.disc.visible = c.level > 0.0005;
-      const drop = Math.max(0.01, H - tall);
-      c.stream.visible = c.topU.pour.value > 0.01 && c.on > 0.9;
-      c.stream.scale.set(1, drop, 1);
-      c.stream.position.set(c.x, FOOT + tall + drop / 2, z);
-      c.pourU.len.value = drop;
-      for (const g of [c.g, c.mirror]) {
-        g.visible = c.on > 0.02;
-        g.position.set(c.x, 0, z);
-        g.scale.set(c.r, (g === c.mirror ? -1 : 1) * Math.max(0.001, c.on), c.r);
-      }
-      const pool = c.pool.material as MeshBasicMaterial;
-      pool.opacity = c.on * (c.col ? 0.2 + 0.3 * c.hot : 0.06);
-      c.pool.position.set(c.x, 0.02, z);
-      c.pool.scale.setScalar(c.r * (7 + 2 * c.hot));
-      at[i]!.set(c.x, c.r, z);
-      st[i]!.set(c.level * c.on, c.glassU.dim.value * (0.85 + 0.4 * c.hot), 0);
+      b.hot = go(b.hot, hot === i && b.to.on ? 1 : 0, 12);
+      tints.setXYZ(i, b.tint.r, b.tint.g, b.tint.b);
+      // The newest bar is still being written: it breathes.
+      hots.setX(i, Math.max(b.hot, i === n - 1 && !reduce ? 0.28 + 0.22 * Math.sin(time.value * 2.6) : 0));
+      const x = b.x * W;
+      const on = Math.max(0.0001, b.on);
+      const top = yOf(Math.max(b.o, b.c));
+      const bottom = yOf(Math.min(b.o, b.c));
+      const tall = Math.max(0.07, top - bottom);
+      const mid = (top + bottom) / 2;
+      const w = wide * on;
+      put.rotation.set(0, 0, 0);
+      put.position.set(x, mid, 0);
+      put.scale.set(w, tall * on, DEEP * on);
+      put.updateMatrix();
+      bodies.setMatrixAt(i, put.matrix);
+      put.position.set(x, yOf((b.h + b.l) / 2), 0);
+      put.scale.set(0.045 * on, Math.max(0.001, (b.h - b.l) * H * on), 0.045 * on);
+      put.updateMatrix();
+      wicks.setMatrixAt(i, put.matrix);
+      const under = Math.max(0.01, mid - tall / 2);
+      put.position.set(x, under / 2, 0);
+      put.scale.set(w, under, on);
+      put.updateMatrix();
+      shafts.setMatrixAt(i, put.matrix);
+      put.position.set(x, 0.02, 0);
+      put.scale.set(wide * 4.6 * on, 1, 3.6 * on);
+      put.updateMatrix();
+      pools.setMatrixAt(i, put.matrix);
     });
-    // The camera: far enough back that the row fits the free part of the stage, looking so that it sits in its middle.
+    for (const m of [bodies, wicks, shafts, pools]) m.instanceMatrix.needsUpdate = true;
+    tints.needsUpdate = hots.needsUpdate = true;
+    lines.forEach((m, i) => {
+      const p = grid[i];
+      m.visible = p !== undefined && n > 0;
+      if (p !== undefined) m.position.y = yOf((p - range.lo) / (range.hi - range.lo || 1));
+    });
+    last = go(last, lastTo, 5);
+    if (reduce || first) tone.value.copy(toneTo);
+    else tone.value.lerp(toneTo, 1 - Math.exp(-2.4 * dt));
+    const end = W / 2 + BEAM;
+    const from = W / 2 - W / Math.max(1, n) / 2;
+    beam.visible = haze.visible = spark.visible = n > 0;
+    beamM.color.copy(tone.value).lerp(new Color(1, 1, 1), 0.45);
+    beam.position.set((from + end) / 2, yOf(last), 0);
+    beam.scale.set(end - from, 0.03, 0.03);
+    (haze.material as MeshBasicMaterial).color.copy(tone.value);
+    (spark.material as MeshBasicMaterial).color.copy(beamM.color);
+    haze.position.set((from + end) / 2, yOf(last), 0.02);
+    haze.scale.set((end - from) * 1.5, 0.7, 1);
+    // A pulse runs down the beam, over and over: this is a price that is still moving.
+    const run = reduce ? 1 : (time.value * 0.45) % 1;
+    spark.position.set(from + (end - from) * run, yOf(last), 0.04);
+    spark.scale.setScalar(0.75 * (1 - run * 0.4));
+
     pan.step(dt);
     if (!pan.busy && !down) {
       if (Math.abs(yawTo) > ARC * SOFT) yawTo = damp(yawTo, Math.sign(yawTo) * ARC * SOFT, 4, dt);
@@ -714,48 +604,42 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
     }
     yaw = go(yaw, yawTo, 4);
     zoom = go(zoom, zoomTo, 4);
-    D = go(D, need + 1, 3.2);
-    cx = go(cx, f.left + fw / 2 - w / 2, 3.2);
-    cy = go(cy, f.top + fh / 2 - h / 2, 3.2);
-    const a = yaw + (reduce ? 0 : Math.sin(time.value * 0.07) * 0.035);
-    const d = D * zoom;
-    look.set(0, FOOT + H / 2, 0.6);
+    const w = Math.max(1, host.clientWidth);
+    const h = Math.max(1, host.clientHeight);
+    const to = fit(w, h, opts.frame());
+    D = go(D, to.D, 3.2);
+    cx = go(cx, to.cx, 3.2);
+    cy = go(cy, to.cy, 3.2);
     cam.aspect = w / h;
-    cam.position.set(look.x + Math.sin(a) * d, look.y + d * 0.1, look.z + Math.cos(a) * d);
-    cam.lookAt(look);
+    aim(YAW + yaw + (reduce ? 0 : Math.sin(time.value * 0.11) * 0.03), D * zoom);
     cam.setViewOffset(w, h, -cx, -cy, w, h);
     renderer.render(scene, cam);
     first = false;
-    const [x0] = project(-gap / 2, H, 0);
-    const [x1] = project(gap / 2, H, 0);
-    for (const c of columns) {
-      if (!c.col) continue;
-      const [x, y] = project(c.x, FOOT + H + 0.22, zAt(c.x));
-      const [, foot] = project(c.x, 0, zAt(c.x));
-      const k = `${Math.round(x)}|${Math.round(y)}|${Math.round(x1 - x0)}`;
-      if (placed.get(c.col.id) === k) continue;
-      placed.set(c.col.id, k);
-      opts.onPlace(c.col.id, x, y, foot, x1 - x0);
-    }
+    if (!n) return;
+    place("now", end, yOf(last), 0);
+    for (const p of grid) place(`g:${p}`, W / 2 + BEAM + 0.4, yOf((p - range.lo) / (range.hi - range.lo || 1)), GLASS_Z);
+    for (const i of ticks) place(`t:${i}`, bars[i]!.x * W, 0, DEEP / 2 + 0.55);
+    const b = hot === null ? undefined : bars[hot];
+    if (b) place("hot", b.x * W, yOf(b.h) + 0.15, 0);
   };
 
   // ---- the loop ---------------------------------------------------------------------------------------------------
   let visible = true;
   const io = typeof IntersectionObserver === "function" ? new IntersectionObserver((en) => (visible = en[en.length - 1]!.isIntersecting)) : null;
   io?.observe(host);
-  let last = performance.now();
+  let then = performance.now();
   let raf = 0;
   const minStep = PH ? 1000 / 30 - 2 : 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     guard.frame(now);
     if (!visible || document.visibilityState === "hidden") {
-      last = now;
+      then = now;
       return;
     }
-    if (now - last < Math.max(minStep, liteStep())) return;
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    last = now;
+    if (now - then < Math.max(minStep, liteStep())) return;
+    const dt = Math.min(0.05, Math.max(0, (now - then) / 1000));
+    then = now;
     draw(dt);
   };
   // Compile before the first frame (#759), then one draw, still unseen, so the first frame on screen doesn't stall.
@@ -771,8 +655,18 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
       placed.clear();
       apply();
     },
-    focus: (id) => {
-      focusId = id;
+    focus: (i) => {
+      hot = i;
+      placed.delete("hot");
+    },
+    barAt: (x) => {
+      let best: number | null = null;
+      let near = Infinity;
+      for (let i = 0; i < n; i++) {
+        const d = Math.abs(project(bars[i]!.x * W, LOW, 0)[0] - x);
+        if (d < near) [near, best] = [d, i];
+      }
+      return near < 60 ? best : null;
     },
     dispose: () => {
       cancelAnimationFrame(raf);
@@ -784,9 +678,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       for (const x of disposables) x.dispose();
-      fins.dispose();
-      slots.dispose();
-      spokes.dispose();
+      for (const m of [bodies, wicks, shafts, pools, ruled]) m.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

@@ -5,8 +5,9 @@
  *
  *   POST /api/consumer/login                     { login, password } → { token }
  *   GET  /api/consumer/tracking-parcel/parcels   the Pending and History lists
+ *   GET  /api/consumer/account-holders/{id}/plans   vacation mode's dates; the rest of the answer is dropped unread
  *
- * Nothing else is ever called: no payment, profile, vacation or pickup-code endpoint. The login is typed by Nikita on
+ * Nothing else is ever called, and nothing is ever changed: no payment, profile or pickup-code endpoint. The login is typed by Nikita on
  * the shelf's page and sealed in the private store (./devices/vault.ts, `parcel-account`). One refused sign-in forgets
  * it, so a wrong password is never tried twice. Failures carry a kind only, never a body, a token or an address.
  *
@@ -15,7 +16,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { HomeVault } from "./devices/vault.js";
-import type { AccountParcel } from "./packageShape.js";
+import { DAY, type AccountParcel, type Vacation } from "./packageShape.js";
 
 export const PARCEL_HOST = "https://myaccount.us.parcelpending.com";
 const BASE = `${PARCEL_HOST}/api/consumer`;
@@ -92,16 +93,61 @@ const both = async (f: Fetch, token: string): Promise<AccountParcel[]> => {
   return [...before, ...now.filter((p) => !before.some((b) => b.id === p.id))];
 };
 
-export type AccountRead = { state: "ok"; parcels: AccountParcel[] } | { state: "none" | "failing" | "refused" };
+/** The account's own id, from its token (only ever used to ask that same account). */
+function holderOf(token: string): string | null {
+  try {
+    const id = (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { id?: unknown }).id;
+    const text = typeof id === "number" ? String(id) : id;
+    return typeof text === "string" && /^[\w-]{1,80}$/.test(text) ? text : null;
+  } catch {
+    return null;
+  }
+}
 
-/** Both lists on the stored login: signs in again once when the token ran out, forgets a login that is refused. */
-export async function readAccount(f: Fetch, vault: HomeVault): Promise<AccountRead> {
+const OVER = ["CLOSED", "DEACTIVATED"];
+/**
+ * Vacation mode, from the account's locker plans (untrusted): the one that ends last, null when none is set or left, and
+ * undefined when the answer isn't one this can read. A parcel stays free to the end of the day after the last day.
+ */
+export function readVacation(raw: unknown, now: number): Vacation | null | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const plans = (raw.slice(0, 50) as { status?: unknown; vacation?: { start?: unknown; end?: unknown } | null }[]).filter((p) => p && typeof p.status === "string" && !OVER.includes(p.status));
+  if (!plans.length) return undefined;
+  let best: Vacation | null = null;
+  for (const p of plans) {
+    const start = Date.parse(String(p.vacation?.start)), end = Date.parse(String(p.vacation?.end));
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+      // It says it is on, in dates this can't read.
+      if (p.status === "VACATION") return undefined;
+      continue;
+    }
+    if (end > start && end + DAY > now && (!best || end > best.end!)) best = { by: "account", start, end, until: end + DAY };
+  }
+  return best;
+}
+
+/** Never fails the parcel list: what can't be read is undefined. */
+async function vacationOf(f: Fetch, token: string, now: number): Promise<Vacation | null | undefined> {
+  const id = holderOf(token);
+  if (!id) return undefined;
+  try {
+    const res = await f(`${BASE}/account-holders/${id}/plans`, { method: "GET", headers: headers(token), redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return res.ok ? readVacation(await bodyOf(res), now) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export type AccountRead = { state: "ok"; parcels: AccountParcel[]; vacation: Vacation | null | undefined } | { state: "none" | "failing" | "refused" };
+
+/** Both lists and vacation mode on the stored login: signs in again once when the token ran out, forgets a login that is refused. */
+export async function readAccount(f: Fetch, vault: HomeVault, now: number): Promise<AccountRead> {
   const kept = await vault.read<StoredAccount>("parcel-account").catch(() => null);
   if (!kept?.login || !kept.password) return { state: "none" };
   try {
     if (kept.token) {
       try {
-        return { state: "ok", parcels: await both(f, kept.token) };
+        return { state: "ok", parcels: await both(f, kept.token), vacation: await vacationOf(f, kept.token, now) };
       } catch (e) {
         if (!(e instanceof AccountRefused)) throw e;
       }
@@ -115,7 +161,7 @@ export async function readAccount(f: Fetch, vault: HomeVault): Promise<AccountRe
       return { state: "refused" };
     }
     await vault.write("parcel-account", { ...kept, token } satisfies StoredAccount);
-    return { state: "ok", parcels: await both(f, token) };
+    return { state: "ok", parcels: await both(f, token), vacation: await vacationOf(f, token, now) };
   } catch {
     return { state: "failing" };
   }

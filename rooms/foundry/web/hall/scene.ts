@@ -4,7 +4,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
+import { asksStill, isLite, LITE_STEP, liteStep } from "@ceo/engine/web/lite.ts";
 import { sceneDpr } from "@ceo/engine/web/phone.ts";
 import { wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { AIR, AIRY, along, armMaker, at, BELT, cartMaker, DEEP, droneMaker, finish, free, glow, hall, LEN, light, OUT, painted, scanner, SHELF, shelf, studio, type Drone, type Shared } from "./hall.ts";
@@ -51,6 +51,8 @@ export interface Anchor { x: number; y: number; under: boolean }
 /** Cubbies on the shelf. */
 export const SHELF_ROOM = 9;
 const STREAMS = 16;
+/** Between frames in the light version while someone is on a job: about fifteen a second. */
+const GOING_MS = 66;
 /** How much line a carrier lets out to take hold. */
 const LINE = 1.1;
 const GOLD = new THREE.Color("#ffb04d").multiplyScalar(3), VIOLET = new THREE.Color("#a77dff").multiplyScalar(3.4);
@@ -162,6 +164,11 @@ export function createHall(canvas: HTMLCanvasElement, hooks: Hooks): HallScene {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches, lite = isLite();
   // Nothing drifts by itself, but in the light version the camera still travels.
   const jump = still && !lite;
+  // There, the only thing that moves is work: while someone is on a job, its arms, cart, sparks and light run (Nikita,
+  // 2026-12-23, on his Mac: "nothing is moving in here"). A computer that asks for less motion itself gets none.
+  const calm = asksStill();
+  let going = false;
+  const holds = () => still && !going;
   const R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   R.toneMapping = THREE.ACESFilmicToneMapping;
   R.toneMappingExposure = 1.05;
@@ -491,7 +498,8 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
   const draw = (dt: number, snap: boolean) => {
     measure();
     if (!cw) return;
-    if (!still) clock += dt;
+    if (lite && !calm) going = [...riders.values()].some((r) => !r.gone && r.job.on && r.job.stage > 0 && r.job.stage < 4);
+    if (!holds()) clock += dt;
     const t = (U.time.value = clock), k = snap ? 1 : 1 - Math.exp(-dt * 2.6);
     let lane = 0, waits: Rider | null = null, busy = 0;
     for (const v of to) v.w = 0;
@@ -592,17 +600,17 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
         tip.copy(p.p).addScaledVector(p.t, on ? side * 0.42 + Math.sin(w) * 0.34 : side * 1.55).addScaledVector(p.n, on ? 0.05 + Math.cos(w * 1.7) * 0.3 : -0.8);
         tip.y = on ? y + 0.06 + Math.max(0, Math.sin(w * 0.5 + 1)) * 0.12 : y + 1.5;
         a.reach(tip, on ? -0.85 : -0.4);
-        spark.set(tip.x, tip.y, tip.z, on && !still ? 1 : 0);
+        spark.set(tip.x, tip.y, tip.z, on && !holds() ? 1 : 0);
         if (on && !welding) {
           welding = true;
           weld.position.copy(tip).addScaledVector(p.n, 0.5).y += 0.45;
-          weld.intensity = still ? 2 : 2.2 + 1.2 * Math.sin(t * 13) * Math.sin(t * 7);
+          weld.intensity = holds() ? 2 : 2.2 + 1.2 * Math.sin(t * 13) * Math.sin(t * 7);
         }
       });
       if (r) c.shaft.position.copy(r.g.position).setY(5.3);
       // Its cart: over from the computers with parts, a pause at the arms, and back for more.
       const v = carts[x]!;
-      v.g.visible = !!r && r.job.on && !still;
+      v.g.visible = !!r && r.job.on && !holds();
       if (!r || !v.g.visible) return;
       const p = at(r.d), f = (t * 0.045 + x * 0.29) % 1, ease = (a: number) => a * a * (3 - 2 * a), go = f < 0.36 ? ease(f / 0.36) : f < 0.5 ? 1 : f < 0.86 ? 1 - ease((f - 0.5) / 0.36) : 0;
       a1.copy(p.p).addScaledVector(p.n, -3.7);
@@ -737,6 +745,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
   canvas.addEventListener("webglcontextlost", lost, on);
 
   /* ── the loop ── */
+  let pace: number = GOING_MS, stalls = 0, beats = 0;
   let running = false, raf = 0, last = 0, until = 0, seen = 0, slow = 0;
   // Asked for less motion, it draws while something changes and then rests.
   function wake(ms: number) {
@@ -747,9 +756,20 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
     raf = requestAnimationFrame(loop);
     const raw = ms - last;
     if (still && !lite && ms > until && !pan.busy) return void (last = ms);
-    if (raw < liteStep()) return;
-    if (lite && ms > until && raw < 2000 && !pan.busy) return;
+    if (raw < (going ? Math.min(pace, liteStep()) : liteStep())) return;
+    if (lite && !going && ms > until && raw < 2000 && !pan.busy) return;
     last = ms;
+    // Work moves as often as this machine can draw it: a little less often first, then drawn lighter.
+    if (going && raw < 1000 && ++beats) {
+      stalls += raw;
+      if (beats >= 40) {
+        const behind = stalls / beats > pace * 1.6;
+        if (behind && pace < LITE_STEP.busy) pace = LITE_STEP.busy;
+        else if (behind && level < 3) setLevel(3);
+        else if (behind) pace = Math.min(LITE_STEP.rest, pace * 1.6);
+        beats = stalls = 0;
+      }
+    }
     draw(clamp(raw / 1000, 0.001, lite ? 0.12 : 0.05), jump);
     // It can't keep up: draw it lighter until it can.
     if (still || raw > 400 || ++seen < 90) return;

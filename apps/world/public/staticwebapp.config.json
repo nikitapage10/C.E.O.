@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/staticwebapp.config.json",
   "globalHeaders": {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' blob: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.github.com https://api.elevenlabs.io wss://api.elevenlabs.io https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io; media-src 'self' blob: https://media.zernio.com https://*.blob.core.windows.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src https://www.tiktok.com https://www.instagram.com; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' blob: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.github.com https://api.elevenlabs.io wss://api.elevenlabs.io https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io; media-src 'self' blob: https://media.zernio.com https://*.blob.core.windows.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' https://www.tiktok.com https://www.instagram.com; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Frame-Options": "DENY",
@@ -10,10 +10,11 @@
   "routes": [
     { "route": "/sw.js", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
-    { "route": "/haven/gym", "redirect": "/train", "statusCode": 302 },
-    { "route": "/train", "rewrite": "/train/index.html", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
+    { "route": "/train", "rewrite": "/train/index.html", "headers": { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self'; connect-src 'self' blob: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://api.open-meteo.com https://api.github.com https://api.elevenlabs.io wss://api.elevenlabs.io https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io; media-src 'self' blob: https://media.zernio.com https://*.blob.core.windows.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self' https://www.tiktok.com https://www.instagram.com; frame-ancestors 'self'", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
     { "route": "/train/sw.js", "headers": { "Cache-Control": "no-cache", "Service-Worker-Allowed": "/train" } },
     { "route": "/train/*", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" } },
+    { "route": "/island", "rewrite": "/island.html", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow" } },
+    { "route": "/island/*", "rewrite": "/island.html", "headers": { "Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow" } },
     { "route": "/relay", "rewrite": "/index.html" },
     { "route": "/relay/*", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/listen", "rewrite": "/listen.html" },

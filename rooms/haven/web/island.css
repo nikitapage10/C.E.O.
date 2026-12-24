@@ -124,7 +124,7 @@
   padding: 0 12px;
   pointer-events: none;
 }
-.isl-does button {
+.isl-does :is(button, a) {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid rgb(214 222 234 / 0.3);
@@ -136,7 +136,7 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.isl-does button:hover {
+.isl-does :is(button, a):hover {
   border-color: rgb(214 222 234 / 0.6);
 }
 .isl-does button[aria-pressed="true"] {
@@ -144,7 +144,7 @@
   background: #d6dee9;
   color: #0a0c11;
 }
-.isl-does button:focus-visible {
+.isl-does :is(button, a):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
@@ -161,5 +161,46 @@
   .isl-gl,
   .isl-far {
     transition: none;
+  }
+}
+.isl-does a {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+/* The scene on the island, and the way to the next; its own line on a phone. */
+.isl-pick {
+  display: flex;
+  align-items: center;
+  border: 1px solid rgb(214 222 234 / 0.3);
+  border-radius: 6px;
+  background: rgb(9 11 16 / 0.86);
+  pointer-events: auto;
+}
+.isl-pick output {
+  min-width: 6.4em;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+}
+.isl-does .isl-pick button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.isl-pick svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 760px) {
+  .isl-does i {
+    flex: 0 0 100%;
   }
 }

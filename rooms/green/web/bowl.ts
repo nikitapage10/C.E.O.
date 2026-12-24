@@ -264,7 +264,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   let hot = "";
   const draw = (dt: number) => {
     if (!reduce) T += dt;
-    plate.tick(T);
+    plate.tick(T, !reduce);
     const k = (n: number) => (reduce ? 1 : 1 - Math.exp(-dt * n));
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);

@@ -524,7 +524,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
     spark.position.set(from + (end - from) * run, yOf(last), 0.04);
     spark.scale.setScalar(0.75 * (1 - run * 0.4));
 
-    plate.tick(time.value);
+    plate.tick(time.value, !reduce);
     plate.tone.copy(tone.value);
     plate.glow = n ? 0.4 + (reduce ? 0 : 0.03 * Math.sin(time.value * 1.3)) : 0;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Items } from "../../../api/_home/shape.ts";
 import type { Todo } from "../../../api/_today/todos.ts";
-import { calendarOf, freeOf, lanesOf, readGoogle, type Ev } from "./calendar.ts";
+import { calendarOf, freeOf, lanesOf, momentIn, readGoogle, type Ev } from "./calendar.ts";
 import { bestOf, folderOf, goalPct, habitsOf, nameOfUrl, nextRound, noted, paceOf, papersOf, rateOf, readGoal, safeUrl, sortTasks, streakOf, taskOf, tripsOf } from "./model.ts";
 import { readLine } from "./nl.ts";
 import { addDays, clockAp, dayKey, dayWord, lengthLong, mondayOf, weekday } from "./time.ts";
@@ -86,6 +86,17 @@ describe("the calendar", () => {
     const got = readGoogle({ events: [{ id: "a", title: "Dinner with Alex", start: "2026-12-23T19:00:00", end: "2026-12-23T21:00:00", allDay: false }, { id: "b", title: "", start: "2026-12-24", end: "2026-12-26", allDay: true }, { id: "c", title: "Late", start: "2026-12-23T23:00:00", end: "2026-12-24T01:00:00", allDay: false }, null] });
     expect(got.evs.map((e) => [e.d, e.a, e.b])).toEqual([[WED, 19, 21], [WED, 23, 24], ["2026-12-24", 0, 1]]);
     expect(got.bars).toMatchObject([{ from: "2026-12-24", to: "2026-12-25", n: "Busy", c: "busy" }]);
+  });
+  it("reads a time in the calendar's own zone, wherever he is", () => {
+    // His calendar keeps Denver time: ten at night there is midnight in New York, five in the morning in UTC.
+    expect(momentIn("America/Denver", "2026-12-23T22:00")).toBe(Date.parse("2026-12-24T05:00:00Z"));
+    expect(momentIn("America/Denver", "2026-07-04T22:00")).toBe(Date.parse("2026-07-05T04:00:00Z"));
+    expect(momentIn("America/Denver", "2027-03-14T03:30")).toBe(Date.parse("2027-03-14T09:30:00Z"));
+    expect(momentIn("America/Denver", "2026-12-23T22:00:00-05:00")).toBe(Date.parse("2026-12-24T03:00:00Z"));
+    expect(momentIn("Not/AZone", "2026-12-23T22:00")).toBe(Date.parse("2026-12-23T22:00"));
+    const got = readGoogle({ zone: "America/Denver", events: [{ id: "a", title: "Pickup", start: "2026-12-23T22:00", end: "2026-12-23T22:45", allDay: false }] }).evs[0]!;
+    const here = new Date("2026-12-24T05:00:00Z");
+    expect([got.d, got.a]).toEqual([dayKey(here.getTime()), here.getHours() + here.getMinutes() / 60]);
   });
   it("repeats a weekly one from its first day, but for the weeks skipped", () => {
     const cal = calendarOf({ "event:e": at({ n: "Class", c: "body", d: WED, a: 12, b: 13, weekly: 1, skip: ["2026-12-30"] }) }, { evs: [], bars: [] }, []);

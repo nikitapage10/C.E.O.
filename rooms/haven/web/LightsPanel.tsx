@@ -47,6 +47,8 @@ export interface LightsPanelProps {
   note: string | null;
   onSet: (id: string, on: boolean) => void;
   onScene: (id: string) => void;
+  /** A scene has just changed the lights: put them back as they were. */
+  onPutBack?: () => void;
   onLook: (id: string, look: Look) => void;
   onPlace: (id: string | null) => void;
   /** Whether the panel is on screen (#1077): the Haven reads Govee's lamps faster only then. */
@@ -55,7 +57,7 @@ export interface LightsPanelProps {
   onPoint?: OnPoint;
 }
 
-export function LightsPanel({ view, placed, placing, placingStep = null, canPlace, busy, sending, note, onSet, onScene, onLook, onPlace, onSeen, onPoint }: LightsPanelProps) {
+export function LightsPanel({ view, placed, placing, placingStep = null, canPlace, busy, sending, note, onSet, onScene, onPutBack, onLook, onPlace, onSeen, onPoint }: LightsPanelProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
   const box = useRef<HTMLElement | null>(null);
@@ -212,10 +214,17 @@ export function LightsPanel({ view, placed, placing, placingStep = null, canPlac
         </div>
       )}
       {down && <p className="hv-lt-note">{down}</p>}
-      {note && (
-        <p className="hv-lt-note" role="status">
-          {note}
-        </p>
+      {(note || onPutBack) && (
+        <div className="hv-lt-said" ref={onPutBack && intoView}>
+          <p className="hv-lt-note" role="status">
+            {note}
+          </p>
+          {onPutBack && (
+            <button type="button" className="hv-lt-mini" disabled={busy !== null} onClick={onPutBack}>
+              Put them back
+            </button>
+          )}
+        </div>
       )}
       </div>
     </section>

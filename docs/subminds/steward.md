@@ -145,6 +145,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   A light waits only for its own switch, never for another's, and a lamp dims by a drag along it, sent once when the finger lifts
   (`Lamp.tsx`), and opens its colors by a press and hold. **The house never waits for a maker's cloud**: the page opens on the house's
   first frame, each control says it is still reading, and nothing says "all quiet" or "not connected" before it has been read.
+  Warmer and cooler sit on the Climate card (`Plinth.tsx`), a degree a tap, sent together three seconds after the last; what it is about to
+  send lies over the next card, so the buttons never move. A one-tap scene leaves "Put them back" for 90 seconds (`lights.ts` `putBack`): it
+  switches only what the scene changed, never a light he has set himself since.
   A machine's ring is its level: charge, water, litter. What a card opens carries
   the card's own name (never the vendor's), stands level with it and comes out of it (`Plinth.tsx`, `Beside`). On a phone
   it is a sheet over the dimmed page: its name and close stay put while it scrolls, and a tap outside or a pull down shuts it. **On a phone the house comes first, in full light**, with the

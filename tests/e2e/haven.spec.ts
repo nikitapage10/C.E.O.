@@ -485,6 +485,12 @@ test("signed in: the plinth's Climate dial opens the control and turns the set p
   await strip.getByRole("status").getByRole("button", { name: "Cancel" }).click({ force: true });
   await page.waitForTimeout(3500);
   expect(sent.length).toBe(1);
+  // Warmer and cooler on the card itself: the taps add up and go out once.
+  const before = sent.length;
+  await strip.getByRole("button", { name: "Climate: one degree cooler" }).click();
+  await strip.getByRole("button", { name: "Climate: one degree cooler" }).click();
+  await expect(strip.getByRole("status")).toContainText("Setting");
+  await expect.poll(() => sent.length, { timeout: 8_000 }).toBe(before + 1);
 });
 
 test("signed in, phone: heat-and-cool reads heat warm and cool blue, and a drag sends once, the knobs never crossing (#742)", async ({ page }) => {

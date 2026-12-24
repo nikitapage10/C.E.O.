@@ -164,7 +164,16 @@ function ClimateDial({ g, thermo, open, onToggle, point }: { g: Gauge; thermo: D
         {body}
       </div>
     );
-  return (
+  const at = held ?? dial?.set ?? null;
+  // One degree a tap, right on the card: the taps add up, and go out together three seconds after the last.
+  const step = (by: number, word: string) => (
+    <button type="button" className="hv-step" aria-label={`Climate: one degree ${word}`} disabled={!turnable || at === null || at + by > THERMO_MAX_F || at + by < THERMO_MIN_F} onClick={() => at !== null && commit(at + by)}>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d={by > 0 ? "M3 8h10M8 3v10" : "M3 8h10"} />
+      </svg>
+    </button>
+  );
+  const card = (
     <button
       type="button"
       ref={face}
@@ -194,6 +203,18 @@ function ClimateDial({ g, thermo, open, onToggle, point }: { g: Gauge; thermo: D
     >
       {body}
     </button>
+  );
+  return (
+    <div className="hv-climate">
+      {card}
+      {dial && (
+        <span className="hv-steps">
+          {step(1, "warmer")}
+          {step(-1, "cooler")}
+        </span>
+      )}
+      <ClimateHeld thermo={thermo} />
+    </div>
   );
 }
 
@@ -398,7 +419,6 @@ export function Plinth({ gauges, devices, thermo, pop, onPop, onClose, canPop, o
         </div>
         {lists}
       </div>
-      <ClimateHeld thermo={thermo} />
       {children && (
         <Beside key={pop} pop={pop} onClose={onClose}>
           {children}

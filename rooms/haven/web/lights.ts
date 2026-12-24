@@ -81,6 +81,19 @@ export function afterSet(view: LightsView, set: Readonly<Record<string, boolean>
   return { ...view, lights: view.lights.map((l) => (l.id in set ? { ...l, on: set[l.id]! } : l)) };
 }
 
+/** How long after a scene its lights can be put back with one tap. */
+export const BACK_MS = 90_000;
+/**
+ * What it takes to put the lights back as they were before a scene: each one that has changed since, and only where
+ * both its states are known. `before` holds each light's state from just ahead of the scene.
+ */
+export function putBack(before: ReadonlyMap<string, boolean>, now: readonly Light[]): { id: string; on: boolean }[] {
+  return now.flatMap((l) => {
+    const was = before.get(l.id);
+    return was === undefined || !l.online || l.on === null || l.on === was ? [] : [{ id: l.id, on: was }];
+  });
+}
+
 /** How long a switch or a scene's target holds against reads that still say otherwise (#1022). */
 export const HOLD_MS = 40_000;
 /** The targets held: a light's id, what it was set to, until when. */

@@ -237,6 +237,16 @@ test("the off scene shows every room switch off at once, then reads them again f
   // Then the real state, read fresh, agrees.
   await expect.poll(() => reads.some((u) => u.endsWith("?fresh=1")), { timeout: 6_000 }).toBe(true);
   await expect(panel.getByRole("button", { name: /^Kitchen, off/ })).toHaveAttribute("aria-pressed", "false");
+  // He turns the porch on himself; "Put them back" then only has the kitchen left to do, and goes away.
+  await panel.getByRole("button", { name: /^Porch, off/ }).click();
+  await expect.poll(() => posts.length).toBe(2);
+  await panel.getByRole("button", { name: "Put them back" }).click();
+  await expect.poll(() => posts.slice(1)).toEqual([
+    { op: "set", id: "a0000000000b", on: true },
+    { op: "set", id: "a0000000000a", on: true },
+  ]);
+  await expect(panel.getByRole("button", { name: /^Kitchen, on/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Put them back" })).toHaveCount(0);
 });
 
 test("movie night is one tap in the panel, on the computer and the phone, then reads Movie over (#1351)", async ({ page }) => {

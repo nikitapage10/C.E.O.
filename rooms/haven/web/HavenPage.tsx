@@ -10,7 +10,7 @@ import { DoorDashTab, KitchenTab, PageWait, RoomTab, TAB_NAME } from "./panels.t
 import { doordashMoved, kitchenModeOf } from "./orderIn.ts";
 import { HavenLists } from "./HavenLists.tsx";
 import { LightsPanel, LightsWaiting, rememberCount, type Look } from "./LightsPanel.tsx";
-import { afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type Light, type LightsLoad } from "./lights.ts";
+import { BACK_MS, putBack, afterScene, afterSet, held as heldLights, HOLD_MS, holdScene, LIGHTS_IDLE_MS, LIGHTS_LIVE_MS, loadLights, placeLightAt, placeLights, postLights, shownLights, type Holds, type Light, type LightsLoad } from "./lights.ts";
 import { lightKey, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { isRun, kindOf } from "./fixtures.ts";
 import { ClimatePop } from "./ClimatePop.tsx";
@@ -315,13 +315,30 @@ export function Haven() {
       // A Govee lamp shows what it was set to (#1077): no read straight back, its next read in turn says.
     } else if (!govee) window.setTimeout(() => void refresh(), 3_000);
   }, [lights, refresh, mark]);
+  // How the lights stood just before a one-tap scene, kept a while so a slip is one tap to undo (a house scene has its own way back).
+  const [before, setBefore] = useState<ReadonlyMap<string, boolean> | null>(null);
+  useEffect(() => {
+    if (!before) return;
+    const t = window.setTimeout(() => setBefore(null), BACK_MS);
+    return () => window.clearTimeout(t);
+  }, [before]);
+  const back = useMemo(() => (before && lightView ? putBack(before, lightView.lights) : []), [before, lightView]);
+  // A light he sets himself after the scene stays as he set it.
+  const keepAsSet = (id: string) => setBefore((cur) => cur && new Map([...cur].filter(([k]) => k !== id)));
+  const undoScene = () => {
+    setBefore(null);
+    for (const l of back) void setLight(l.id, l.on);
+  };
   const runScene = useCallback(async (id: string) => {
+    const were = lightView?.scenes.some((s) => s.id === id) ? new Map(lightView.lights.flatMap((l) => (l.on === null ? [] : [[l.id, l.on] as const]))) : null;
+    setBefore(null);
     setLightBusy(id);
     setLightNote(null);
     const r = await postLights({ op: "scene", id });
     setLightBusy(null);
     setLightNote(r.say);
     if (!r.ok) return;
+    setBefore(were);
     // An off scene shows every switch off at once (#1020) and holds them off (#1022) while the real switches follow:
     // reads that still say on don't turn them back on; one that agrees, or the hold's end, hands back to the reads.
     setLights((cur) => {
@@ -334,7 +351,7 @@ export function Haven() {
     });
     if (r.set) void refresh();
     for (const ms of [2_500, 8_000, 20_000, HOLD_MS + 2_000]) window.setTimeout(() => void refresh(), ms);
-  }, [refresh]);
+  }, [refresh, lightView]);
   // A Govee light's colour, white, brightness or mood (#974): Skippy's line back when it didn't take.
   const setLook = useCallback(async (id: string, look: Look) => {
     mark(id, true);
@@ -668,7 +685,7 @@ export function Haven() {
             )}
             {signedIn && (lights.state === "idle" || lights.state === "failed") && <LightsWaiting failed={lights.state === "failed"} onRetry={() => (setLights({ state: "idle" }), void loadLights().then((l) => setLights(shown(l))))} />}
             {signedIn && lightView && (
-              <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} sending={sending} note={lightNote} onSet={(id, on) => void setLight(id, on)} onScene={(id) => void runScene(id)} onLook={(id, look) => void setLook(id, look)} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} onPoint={onPoint} />
+              <LightsPanel view={lightView} placed={placedIds} placing={placing} placingStep={placingRun ? (runStart ? "end" : "start") : null} canPlace={gl === "on"} busy={lightBusy} sending={sending} note={lightNote} onSet={(id, on) => (keepAsSet(id), void setLight(id, on))} onPutBack={back.length ? undoScene : undefined} onScene={(id) => void runScene(id)} onLook={(id, look) => (keepAsSet(id), void setLook(id, look))} onPlace={setPlacing} onSeen={(v) => void (panelSeen.current = v)} onPoint={onPoint} />
             )}
           </header>
           {!signedIn && (

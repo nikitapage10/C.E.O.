@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FAKE_PLAN } from "../../../api/_haven/plan.fixture.ts";
 import { readPlan } from "../../../api/_haven/planShape.ts";
 import { gymBeyond } from "./gymFill.ts";
-import { afterScene, afterSet, deskRoom, downNote, fixtureOf, held, HIDDEN_LIGHTS, HOLD_MS, holdScene, isOffScene, loadLights, type Holds, placeLights, roomLightOf, shownLights, type Light, type LightsView } from "./lights.ts";
+import { afterScene, afterSet, deskRoom, downNote, fixtureOf, held, HIDDEN_LIGHTS, HOLD_MS, holdScene, isOffScene, loadLights, putBack, type Holds, placeLights, roomLightOf, shownLights, type Light, type LightsView } from "./lights.ts";
 import { boxOf, colourOf, drawList, roomReach } from "./realLights.ts";
 import { dayLevel, sunAt } from "@ceo/engine/web/home/daylight.ts";
 
@@ -154,6 +154,14 @@ describe("a scene that turns the lights off (#1020)", () => {
     await loadLights(f, true);
     expect(urls[0]!.endsWith("/api/haven/lights")).toBe(true);
     expect(urls[1]!.endsWith("/api/haven/lights?fresh=1")).toBe(true);
+  });
+});
+
+describe("putting the lights back after a scene", () => {
+  it("names only the lights the scene changed, and never one whose state isn't known", () => {
+    const before = new Map([["a", true], ["b", false], ["c", true], ["d", true]]);
+    const now = [light("A", "a"), light("B", "b"), { ...light("C", "c"), on: null }, { ...light("D", "d"), online: false }, light("E", "e")];
+    expect(putBack(before, now)).toEqual([{ id: "a", on: true }]);
   });
 });
 

@@ -411,13 +411,80 @@
 [data-room="haven"] .hv-popAt > :is(.hv-dp, .hv-th) {
   background-color: #121016;
 }
-/* The held change sits over the console. */
+/* Warmer and cooler, on the card's right edge. */
+[data-room="haven"] .hv-climate {
+  position: relative;
+}
+[data-room="haven"] .hv-climate > .hv-gauge {
+  padding-right: 44px;
+}
+[data-room="haven"] .hv-steps {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  gap: 6px;
+  transform: translateY(-50%);
+}
+[data-room="haven"] .hv-step {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--hv-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.2s ease, transform 0.12s ease;
+}
+[data-room="haven"] .hv-step svg {
+  width: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+[data-room="haven"] .hv-step:is(:hover, :focus-visible):not(:disabled) {
+  border-color: rgb(var(--hv-gold));
+  outline: none;
+}
+[data-room="haven"] .hv-step:active:not(:disabled) {
+  transform: scale(0.92);
+}
+[data-room="haven"] .hv-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* The held change lies over the next card, so the buttons above it never move under a finger. */
 [data-room="haven"] .hv-plinth .hv-held {
-  position: static;
-  align-self: center;
-  order: -1;
-  margin-bottom: 8px;
+  inset: calc(100% - 2px) 0 auto;
+  z-index: 2;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+  background: #1a171f;
   transform: none;
+}
+/* What a scene did, and the way back from it. */
+[data-room="haven"] .hv-lt-said {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  margin-top: 6px;
+  padding-left: 4px;
+}
+[data-room="haven"] .hv-lt-said .hv-lt-mini {
+  border-color: rgba(var(--hv-gold), 0.6);
+  color: rgb(var(--hv-gold));
+}
+[data-room="haven"] .hv-lt-said .hv-lt-note {
+  margin: 0;
 }
 
 /* ── the lights, down the left under the house's name ── */
@@ -838,6 +905,23 @@
   }
   [data-room="haven"] .hv-gauge.is-dial.is-btn {
     touch-action: pan-y;
+  }
+  [data-room="haven"] .hv-climate > .hv-gauge {
+    padding-right: 108px;
+  }
+  [data-room="haven"] .hv-steps {
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 8px;
+    right: 8px;
+  }
+  [data-room="haven"] .hv-step {
+    width: 44px;
+    height: 44px;
+  }
+  [data-room="haven"] .hv-plinth .hv-held button {
+    min-height: 36px;
+    padding: 0 14px;
   }
   [data-room="haven"] .hv-lists-body {
     position: static;

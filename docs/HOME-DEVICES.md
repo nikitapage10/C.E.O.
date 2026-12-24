@@ -1007,12 +1007,11 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   of carrier, names what is in that parcel. If it could be either of two parcels it names neither. A delivery with no notice to match
   after an hour is listed as "no locker notice came".
 - **From afar.** "Have someone else pick it up" hands the place, code and time to the phone's own share sheet (the clipboard on a
-  computer); nothing is sent by the Desk, and the words never name the building. When the device's clock isn't the one at home,
-  the page points at Parcel Pending's own page to set vacation mode. A day's price after the free ones is said only when the mail said it.
+  computer); nothing is sent by the Desk, and the words never name the building. A day's price after the free ones is said only when the mail said it.
 - **Vacation mode.** The account read also brings the lockers' vacation dates (`readVacation`; the rest of that answer, which holds an
   address, is dropped). While it is on, `holdFees` marks each waiting package and `feeAt` moves to the end of the day after it ends, so the
-  page, the to-do, the pings and Skippy stop warning together. A switch on the page is his own word for it (`by: "hand"`, 30 days at most),
-  for when the account can't be read or says off; it changes nothing at Parcel Pending. A missing reminder clears nothing while it is on.
+  page, the to-do, the pings and Skippy stop warning together. It has no row on the page (his ask), but for one case: when the
+  account can't be read, a switch there is his own word for it (`by: "hand"`, 30 days at most). It changes nothing at Parcel Pending. A missing reminder clears nothing while it is on.
 - **Who brought it.** The carrier's own logo (`rooms/haven/web/carriers.ts`, `CarrierMark.tsx`), from the mail's "Delivered by" line; one with no logo is named in words.
 - **Store.** `haven/packages.json`, sealed whole (AES-256-GCM, `GMAIL_TOKEN_KEY`, purpose `packages`). Codes are dropped when a
   cleared package can no longer be undone. Disconnecting Gmail deletes it.

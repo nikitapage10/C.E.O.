@@ -40,7 +40,7 @@ async function stub(page: Page, some: boolean) {
   ];
   let account = { state: "none", checkedAt: null as number | null, okAt: null as number | null, found: undefined as { waiting: number; collected: number } | undefined };
   let vacation: { by: string; start: number; end: null; until: number } | null = null;
-  const view = () => ({ vacation, vacationRead: null, onWay: some ? [] : trips, packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
+  const view = () => ({ vacation, vacationRead: some ? "failed" : "ok", onWay: some ? [] : trips, packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * HOUR, device: "Test device", devices: [] } }));
@@ -85,8 +85,6 @@ test("the shelf: the most urgent first, the code at the kiosk, Got it and Undo (
   await expect(pk.getByRole("heading", { name: "3 packages waiting" })).toBeVisible({ timeout: 20_000 });
   await expect(pk.locator("h3")).toHaveText("Box 32");
   await expect(pk.locator(".pk-fee")).toContainText("then $5 a day");
-  // The test browser's clock is not the one at home.
-  await expect(pk.locator(".pk-vac a")).toHaveAttribute("href", /^https:\/\/myaccount\.us\.parcelpending\.com/);
   await page.evaluate(() => Object.defineProperty(navigator, "share", { configurable: true, value: async (d: { text: string }) => void ((window as unknown as { sent: string }).sent = d.text) }));
   await pk.getByRole("button", { name: "Have someone else pick it up" }).click();
   expect(await page.evaluate(() => (window as unknown as { sent: string }).sent)).toContain("box 32 at Kiosk B. Type 5060 7080");

@@ -151,15 +151,6 @@ export function OnWay({ trips, now, open }: { trips: readonly Trip[]; now: numbe
   );
 }
 
-const homeDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: HOME_ZONE });
-/** Where vacation mode stands, and who says so. */
-export function vacationText(v: Pick<ShelfView, "vacation" | "vacationRead">, now: number): string {
-  const a = v.vacation;
-  if (a?.by === "account" && a.end !== null) return now < a.start ? `Starts ${homeDate.format(a.start)}, from your Parcel Pending account` : `Until ${homeDate.format(a.end)}, from your Parcel Pending account`;
-  if (a) return "On, as you said. No fee warnings";
-  return v.vacationRead === "ok" ? "Off, says your Parcel Pending account" : "Parcel Pending hasn't told the Desk. Switch it on here if it's on";
-}
-
 /** What the page can say about pickups, in one line. */
 export function accountLine(v: ShelfView, now: number): string {
   const a = v.account;

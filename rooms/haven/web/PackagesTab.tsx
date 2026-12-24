@@ -6,7 +6,7 @@ import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { spaced } from "./barcode.ts";
-import { accountLine, atKiosk, carriersText, awayNow, clearedText, dueToday, feeText, insideText, Kiosk, OnWay, sendPass, spotOf, vacationText, weeksOf, whenText } from "./packageParts.tsx";
+import { accountLine, atKiosk, carriersText, clearedText, dueToday, feeText, insideText, Kiosk, OnWay, sendPass, spotOf, weeksOf, whenText } from "./packageParts.tsx";
 import { byFee, feeClock, loadPackages, sendPackages, spotText, vacationOn, type Package, type ShelfLoad, type ShelfPackage, type ShelfSent, type ShelfView } from "./packages.ts";
 import { CarrierMark } from "./CarrierMark.tsx";
 import { Parcel } from "./Parcel.tsx";
@@ -96,16 +96,14 @@ function Account({ view, now, send }: { view: ShelfView; now: number; send: (b: 
 }
 
 /**
- * The lockers' vacation mode, as the account says it. When it can't be read, or reads as off and he knows better, the switch
- * is his own word: it only quiets the Desk's fee warnings and changes nothing at Parcel Pending.
+ * The lockers' vacation mode is read from the account and follows by itself, with no row of its own (Nikita, 2026-12-24: no need
+ * to add it). Only when the account can't say is there this switch, his own word: it quiets the Desk's fee warnings and changes
+ * nothing at Parcel Pending.
  */
-function VacationRow({ view, now, away, send }: { view: ShelfView; now: number; away: boolean; send: (b: Parameters<typeof sendPackages>[0]) => Promise<ShelfSent> }) {
+function VacationRow({ view, now, send }: { view: ShelfView; now: number; send: (b: Parameters<typeof sendPackages>[0]) => Promise<ShelfSent> }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const v = view.vacation ?? null;
-  const on = vacationOn(v, now);
-  const read = v?.by === "account";
-  const says = vacationText(view, now);
+  const on = vacationOn(view.vacation, now);
   const flip = async () => {
     setBusy(true);
     const r = await send({ action: "vacation", on: !on });
@@ -116,14 +114,9 @@ function VacationRow({ view, now, away, send }: { view: ShelfView; now: number; 
     <div className="pk-vac">
       <p>
         <b>Vacation mode</b>
-        <span role="status">{failed ? "That didn't save. Try again." : says}</span>
-        {!on && away && (
-          <a href="https://myaccount.us.parcelpending.com/login" target="_blank" rel="noreferrer">
-            Set it in Parcel Pending
-          </a>
-        )}
+        <span role="status">{failed ? "That didn't save. Try again." : on ? "On, as you said. No fee warnings" : "The Desk couldn't read it. Switch it on here if it's on"}</span>
       </p>
-      {read && on ? <strong>On</strong> : <button type="button" className="pk-switch" role="switch" aria-checked={on} aria-label="Vacation mode is on" disabled={busy} onClick={() => void flip()} />}
+      <button type="button" className="pk-switch" role="switch" aria-checked={on} aria-label="Vacation mode is on" disabled={busy} onClick={() => void flip()} />
     </div>
   );
 }
@@ -274,8 +267,6 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
   };
   const close = useCallback(() => setKiosk(null), []);
   const fee = chosen ? feeClock(chosen, now) : null;
-  // His clock isn't the one at home, and something is there or coming.
-  const away = awayNow(now) && (open.length > 0 || view.onWay.some((t) => t.stage !== "delivered"));
   const today = dueToday(view.onWay, now);
 
   return (
@@ -368,7 +359,7 @@ export function PackageRoom({ view, send, foot }: { view: ShelfView; send: (b: P
             )}
           </p>
         )}
-        {(open.length > 0 || away || view.vacation) && <VacationRow view={view} now={now} away={away} send={send} />}
+        {(view.vacation?.by === "hand" || (!view.vacation && view.vacationRead === "failed" && open.length > 0)) && <VacationRow view={view} now={now} send={send} />}
         <OnWay trips={view.onWay} now={now} open={!open.length} />
         {had.length > 0 && (
           <details className="pk-had">

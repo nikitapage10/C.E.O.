@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { DENVER } from "@ceo/engine/web/home/daylight.ts";
 import { BACK, BENCH, PRINTER, buildOffice, glazing, shell, spool, type RoomKit } from "@ceo/engine/web/home/office.ts";
 import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { fuse } from "@ceo/engine/web/kit3d.ts";
@@ -34,7 +35,7 @@ export interface Rooms {
 
 export function buildRooms(kit: RoomKit, { plaster, boards, now = new Date(), windows }: { plaster: THREE.Texture; boards: THREE.Texture; now?: Date; windows?: OfficeWall | null }): Rooms {
   const { add, rod, black } = kit;
-  const sh = shell(kit, { plaster, boards, now }), { day, sky, white, wall, floor, flank } = sh, chrome = std({ color: 0xb9bcc2, roughness: 0.25, metalness: 0.9 });
+  const sh = shell(kit, { plaster, boards, now, over: DENVER }), { day, sky, white, wall, floor, flank } = sh, chrome = std({ color: 0xb9bcc2, roughness: 0.25, metalness: 0.9 });
 
   const weather = weatherOn(sky, day);
 

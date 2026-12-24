@@ -64,7 +64,7 @@ or tap and sends it once, with Cancel and Send now while it waits.
 - `GET /api/haven/sky`: passkey session only. The weather outside now where Nikita is, for every page (#1358, #1386,
   [`sky.ts`](../api/_haven/sky.ts)): the nearest National Weather Service station's latest observation, Open-Meteo when
   there is none and for snow on the ground. No key, no new setting; kept 10 minutes. Only a place's rounded coordinates
-  go out, never an address. The answer is `{ sky, here }`: `sky` is null when nothing answers, `here` is the place to a
+  go out, never an address. The answer is `{ sky, here, homeSky? }` (`homeSky`, his home's own, only while he is away; the Haven shows that one): `sky` is null when nothing answers, `here` is the place to a
   tenth of a degree, its time zone and how it is known ([`here.ts`](../api/_haven/here.ts): his phone's position, else his
   phone's clock with today's trip, else today's trip, else home).
 - `POST /api/haven/sky`: passkey session only, `{ lat, lon, zone }`, from his phone or Mac. The position is rounded to a

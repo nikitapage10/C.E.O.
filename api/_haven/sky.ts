@@ -18,7 +18,7 @@ import { pickBlob } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { HOME_TZ } from "../_skippy/clock.js";
-import { METEO_BASE, NWS_AGENT, NWS_BASE } from "../_skippy/weather.js";
+import { homeSpot, METEO_BASE, NWS_AGENT, NWS_BASE } from "../_skippy/weather.js";
 import { hereNow, tellHere, type HereDeps, type Spot } from "./here.js";
 import { readKroger } from "./kroger/store.js";
 import type { Here, SkyNow } from "./skyShape.js";
@@ -140,16 +140,18 @@ export function modelSky(v: unknown, now: number): SkyNow | null {
 }
 
 const stations = new Map<string, { at: number; ids: string[] }>();
-let kept: { at: number; key: string; sky: SkyNow } | null = null;
+/** The last reading over each town: where he is, and his home. */
+const kept = new Map<string, { at: number; sky: SkyNow }>();
 export const forgetSky = () => {
   stations.clear();
-  kept = null;
+  kept.clear();
 };
 
 /** The sky over a town now; null when nobody answers and the last one is too old. */
 export async function skyNow(d: SkyDeps, spot: Pick<Spot, "lat" | "lon">): Promise<SkyNow | null> {
   const key = `${spot.lat},${spot.lon}`;
-  if (kept?.key === key && d.now - kept.at < SKY_KEEP_MS) return kept.sky;
+  const had = kept.get(key);
+  if (had && d.now - had.at < SKY_KEEP_MS) return had.sky;
   const get = async (url: string, nws: boolean): Promise<unknown> => {
     const res = await d.fetch(url, { headers: nws ? { "User-Agent": NWS_AGENT, Accept: "application/geo+json" } : { Accept: "application/json" }, signal: AbortSignal.timeout(REQUEST_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -180,10 +182,12 @@ export async function skyNow(d: SkyDeps, spot: Pick<Spot, "lat" | "lon">): Promi
   // A station speaks about once an hour, and a storm comes up faster than that: the model may add the thunder and its rain.
   const sky = !station ? model : !model?.storm || station.storm ? { ...station, lying: model?.lying ?? null } : { ...station, words: model.words, storm: true, rain: Math.max(station.rain, model.rain), cloud: Math.max(station.cloud, model.cloud), lying: model.lying };
   if (sky) {
-    kept = { at: d.now, key, sky };
+    // Only the towns read lately, so no list of places builds up.
+    for (const [k, v] of kept) if (d.now - v.at >= STALE_MS) kept.delete(k);
+    kept.set(key, { at: d.now, sky });
     return sky;
   }
-  return kept?.key === key && d.now - kept.sky.at < STALE_MS ? kept.sky : null;
+  return had && d.now - had.sky.at < STALE_MS ? had.sky : null;
 }
 
 /* ── The endpoint ── */
@@ -195,10 +199,14 @@ export interface SkyRouteDeps {
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 
-/** The answer to both: the sky (null when nothing could be read) and the place it is over, which also gives the hour. */
-async function answer(d: HereDeps): Promise<{ sky: SkyNow | null; here: Here }> {
-  const spot = await hereNow(d);
-  return { sky: await skyNow(d, spot).catch(() => null), here: { lat: spot.lat, lon: spot.lon, zone: spot.zone ?? HOME_TZ, by: spot.by } };
+/**
+ * The answer to both: the sky (null when nothing could be read) and the place it is over, which also gives the hour.
+ * While he is away, his home's own sky too: the Haven shows only that one.
+ */
+async function answer(d: HereDeps): Promise<{ sky: SkyNow | null; here: Here; homeSky?: SkyNow | null }> {
+  const spot = await hereNow(d), away = spot.by !== "home";
+  const [sky, homeSky] = await Promise.all([skyNow(d, spot).catch(() => null), away ? homeSpot(d).then((home) => skyNow(d, home)).catch(() => null) : null]);
+  return { sky, ...(away && { homeSky }), here: { lat: spot.lat, lon: spot.lon, zone: spot.zone ?? HOME_TZ, by: spot.by } };
 }
 
 export async function skyGet(request: Request, deps: SkyRouteDeps): Promise<Response> {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { HOME } from "@ceo/engine/web/home/outside.ts";
 import type { MealsFile } from "../meals.ts";
 import { low } from "./cooking.js";
 import { eveningOf } from "./evening.ts";
@@ -38,7 +39,7 @@ export function Screen({ f, today, onOpen, onLeave }: { f: MealsFile; today: num
         )}
         <div className="told">
           <div>
-            <p className="clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/ ?[AP]M/i, "")}</p>
+            <p className="clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: HOME.zone }).replace(/ ?[AP]M/i, "")}</p>
             {timers.map((t) => (
               <p key={t.id} className="due">
                 {t.rung ? `${t.what} is ready` : `${t.what}, ${clockWords(t.end - Date.now())}`}

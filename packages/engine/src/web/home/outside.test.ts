@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { dayLevel, standAt, sunAt } from "./daylight.ts";
-import { CLEAR, flashAt, hourIn, kindOf, roams, skyTones, sunHour } from "./outside.ts";
+import { CLEAR, flashAt, homeView, hourIn, kindOf, roams, skyTones, sunHour } from "./outside.ts";
 
 /** The Desk's one sky (#1386): the place it stands in, the hour there, and the words for it. */
 describe("the place the sky stands in", () => {
@@ -20,6 +20,17 @@ describe("the place the sky stands in", () => {
     expect(hourIn("America/New_York", when)).toBeCloseTo(17.5);
     expect(hourIn("America/Denver", when)).toBeCloseTo(15.5);
     expect(hourIn("America/New_York", new Date("2026-12-24T05:00:00Z"))).toBe(0);
+  });
+  it("keeps the Haven under his home's sky and hour while he is away", () => {
+    const sky = (words: string, storm: boolean) => ({ words, temp: 50, cloud: 1, rain: 0, snow: 0, fog: 0, storm, wind: 0, windFrom: null, lying: null, at: when.getTime(), source: "station" as const });
+    const here = { lat: 40.7, lon: -74, zone: "America/New_York", by: "clock" as const };
+    standAt(here.lat, here.lon);
+    const home = homeView({ here, sky: sky("Thunderstorms", true), homeSky: sky("Cloudy", false), at: when.getTime() });
+    expect(home).toMatchObject({ kind: "cloud", sky: { words: "Cloudy" }, here: { zone: "America/Denver" } });
+    expect(home.hour).toBeCloseTo(15.5);
+    expect(home.alt).toBeCloseTo(sunAt(when, 39.7, -105).alt);
+    // Never his sky in its place: with none read at home, it is clear.
+    expect(homeView({ here, sky: sky("Thunderstorms", true), homeSky: null, at: when.getTime() })).toMatchObject({ kind: "clear", sky: null });
   });
   it("paints by the sun: sunset is 17 and sunrise 7 at any time of the year", () => {
     const over = (day: string) => Array.from({ length: 288 }, (_, i) => new Date(Date.parse(`${day}T07:00:00Z`) + i * 300_000));

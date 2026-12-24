@@ -204,7 +204,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
           </svg>
         </button>
         <div className="ph-r">
-          <SkyNote />
+          <SkyNote home={route === "haven"} />
           <HandsFreeLive />
           <BarMic route={route} />
           <AccountMenu />

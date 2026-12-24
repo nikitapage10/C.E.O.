@@ -414,7 +414,7 @@ export function DeskNav({ route, owed }: { route: Exclude<Route, "lattice">; owe
         />
       )}
       <div className="wv-navr">
-        <SkyNote />
+        <SkyNote home={route === "haven"} />
         <HandsFreeLive />
         <AccountMenu />
         <a className="wv-navbtn wv-navlat" href="/lattice" onClick={link("lattice")} onMouseEnter={() => void loadLattice()} onFocus={() => void loadLattice()} title="Enter the Lattice">

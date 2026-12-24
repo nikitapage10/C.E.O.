@@ -19,7 +19,7 @@ import { CatBrain, navGrid, type CatSignals } from "./catBrain.ts";
 import { furnish } from "./furnish.ts";
 import type { Light } from "./lights.ts";
 import { drawList, RealLights } from "./realLights.ts";
-import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
+import { dayLevel, DENVER, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
 import { flashAt } from "@ceo/engine/web/home/outside.ts";
 import { Falling, outdoors, throughPanes } from "./skyFx.ts";
 import { CLEAR, type SkyLook } from "./skyNow.ts";
@@ -455,7 +455,6 @@ export class House {
   /** The weather (#1358): what was last read, and what is drawn, easing toward it. */
   private skyWant: SkyLook = CLEAR;
   private skyNow: SkyLook = CLEAR;
-  private skyPlace = "";
   private skySeen = false;
   private skyState: { -readonly [K in keyof SkyState]: SkyState[K] } = { sun: [0, -1, 0], moon: [0, -1, 0], glow: 0, cloud: 0, fog: 0, flash: 0, blown: [0, 0] };
   private falling: Falling | null = null;
@@ -1325,11 +1324,8 @@ export class House {
   }
 
   /** The weather outside (#1358, skyNow.ts). The first reading is simply there; a change eases in. */
-  setSky(look: SkyLook, place = "") {
+  setSky(look: SkyLook) {
     this.skyWant = look;
-    // Somewhere else, the sun stands elsewhere: looked up again straight away.
-    if (place !== this.skyPlace) this.dayAt = -Infinity;
-    this.skyPlace = place;
     if (!this.skySeen || this.opts.reduce) this.skyNow = look;
     this.skySeen = true;
     this.host.dataset.sky = look.storm ? "storm" : look.rain && look.snow ? "sleet" : look.snow ? "snow" : look.rain ? "rain" : look.fog > 0.3 ? "fog" : look.cloud > 0.6 ? "cloud" : "clear";
@@ -2303,13 +2299,13 @@ export class House {
   }
 
   private updateLights(t: number, dt: number, now: number) {
-    // Day or night (#974): the sun over the place Nikita is in (#1386), looked up every half minute and eased in.
+    // Day or night (#974): the sun over the home itself, wherever Nikita is (#1386), looked up every half minute and eased in.
     if (now - this.dayAt > 30_000) {
       this.dayAt = now;
-      const when = new Date(), sun = sunAt(when);
+      const when = new Date(), sun = sunAt(when, DENVER.lat, DENVER.lon);
       this.dayWant = dayLevel(sun.alt);
       this.skyState.sun = toward(sun);
-      this.skyState.moon = toward(moonAt(when));
+      this.skyState.moon = toward(moonAt(when, DENVER.lat, DENVER.lon));
       this.skyState.glow = glowLevel(sun.alt);
       // North is the top of the plan (-z), east its right (+x).
       const c = Math.cos(sun.alt);

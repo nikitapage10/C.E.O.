@@ -6,7 +6,7 @@ import { backlightRun, bedLampSpots, kindOf, kitchenRun, laundrySpot, overheadZo
 import { drawList, spillOf } from "./realLights.ts";
 import type { Light } from "./lights.ts";
 import { cut, cutAll, layout, LV, nearFor } from "./surroundings.ts";
-import { courtyardEast } from "./house.ts";
+import { courtyardEast, utilityDoorway } from "./house.ts";
 
 /** The home's own fixtures, the hob's place and the block round the home (#1007), on the made-up plan only. */
 
@@ -307,5 +307,13 @@ describe("the island's under-light in the Studio's green (#1122)", () => {
     expect(studioGreenOf([L("Studio lamp NE", "#ffd6a0")])).toBeNull();
     expect(studioGreenOf([L("Studio lamp NE", "#00ff22", false)])).toBeNull();
     expect(studioGreenOf(null)).toBeNull();
+  });
+});
+
+describe("the utility closet's door", () => {
+  const plan = (doors: [number, number, number, number][]) => ({ rooms: [{ id: "kitchen", name: "Kitchen", parts: [[0, 0, 300, 200]] }, { id: "laundry", name: "Utility", parts: [[100, 200, 90, 200]] }], doors }) as never;
+  it("is the doorway between the closet and the kitchen, never another of its doors", () => {
+    expect(utilityDoorway(plan([[100, 260, 100, 310], [120, 200, 170, 200]]))).toEqual({ hz: true, line: 200, span: [120, 170], into: 1 });
+    expect(utilityDoorway(plan([[100, 260, 100, 310]]))).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { AccountStatus, Cleared, Inside, Spot, Trip } from "../../../api/_haven/packageShape.ts";
+import type { AccountStatus, Cleared, Hold, Inside, Spot, Trip, Vacation } from "../../../api/_haven/packageShape.ts";
 
 export * from "../../../api/_haven/packageShape.ts";
 
@@ -23,6 +23,8 @@ export interface ShelfPackage {
   fee: number | null;
   /** What each day past the free ones costs, in dollars. */
   rate?: number;
+  /** Vacation mode is keeping it free. */
+  hold?: Hold;
   cleared: Cleared | null;
   seenAt: number | null;
   /** What is probably in it, from the shop's delivery mail of the same time. */
@@ -36,6 +38,9 @@ export interface ShelfView {
   account: AccountStatus;
   /** The past month of parcel mail has been read. */
   ready: boolean;
+  /** The lockers' vacation mode, now or planned, and whether the account could be asked about it. */
+  vacation?: Vacation | null;
+  vacationRead?: "ok" | "failed" | null;
 }
 
 export type ShelfLoad = { state: "idle" } | { state: "ready"; view: ShelfView } | { state: "out" } | { state: "off" } | { state: "failed" };
@@ -56,7 +61,7 @@ export async function loadPackages(f: typeof fetch = fetch): Promise<ShelfLoad> 
 
 export type ShelfSent = { ok: true; view: ShelfView } | { ok: false; error: string };
 
-export async function sendPackages(body: { action: "picked" | "undo" | "opened"; ids: string[] } | { action: "signin"; login: string; password: string } | { action: "signout" }, f: typeof fetch = fetch): Promise<ShelfSent> {
+export async function sendPackages(body: { action: "picked" | "undo" | "opened"; ids: string[] } | { action: "signin"; login: string; password: string } | { action: "signout" } | { action: "vacation"; on: boolean }, f: typeof fetch = fetch): Promise<ShelfSent> {
   try {
     const res = await f(PATH, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
     const got: unknown = isJson(res) ? await res.json().catch(() => null) : null;

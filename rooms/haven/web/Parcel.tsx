@@ -1,6 +1,8 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { barsOf, spaced } from "./barcode.ts";
+import { carrierOf } from "./carriers.ts";
+import { CarrierMark } from "./CarrierMark.tsx";
 import { Barcode, spotOf } from "./packageParts.tsx";
 import type { ShelfPackage } from "./packages.ts";
 import "./parcel.css";
@@ -68,8 +70,9 @@ export function Parcel({ p, going }: { p: ShelfPackage | null; going?: boolean }
             <div className="pcl-front">
               <div className="pcl-label">
                 <p>
+                  <CarrierMark name={p.carrier} />
                   <Private>{spotOf(p)}</Private>
-                  <span>{p.kiosk && `Kiosk ${p.kiosk}`}</span>
+                  {!carrierOf(p.carrier) && <span>{p.kiosk && `Kiosk ${p.kiosk}`}</span>}
                 </p>
                 {code && (
                   <Private as="div" block className="pcl-code">

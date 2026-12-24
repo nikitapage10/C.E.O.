@@ -106,8 +106,6 @@ export function BowlStage({ view, ups, week, label, onMan, children }: StageProp
             phone: isPhone(),
             reduce: reducedMotion(),
             view: live.current,
-            // Clear of the words in the corner.
-            shift: isPhone() ? 0 : -0.16,
             onPlace: (id, x, y, on) => {
               at.current.set(id, [x, y, on]);
               respread.current();

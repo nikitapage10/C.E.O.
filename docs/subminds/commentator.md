@@ -33,8 +33,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Desk hand-offs: submind id `turf`; `GET /api/skippy-log`, `GET /api/green-league`, `POST /api/skippy-answer`
   (docs/SKIPPY.md "The round trip"). Code: `api/_green`, `rooms/green`.
 
-- The page (#1370): one screen, five views on the bottom bar (Game, Lineup, Moves, League, Booth) over the stadium
-  (`bowl.ts`). The game's corner holds the score and the one or two things to do, and everything else is a view.
+- The page (#1370): one page, no views (Nikita turned the split down). On top this week's game in a stadium: a rendered picture
+  (`scripts/room-art`) with both lineups as helmets on its turf and the score on its board (`bowl.ts`); beside it the win
+  chance and the one or two things to do. Then Lineup, Moves, League and Booth.
 
 ## What runs as a unit thread
 

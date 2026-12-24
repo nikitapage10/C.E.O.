@@ -1,7 +1,7 @@
 /*
  * The Green (Green.tsx): one page. The stadium on top with this week's game beside the field, and the page's parts under
  * it (`@ceo/engine/web/roomPart.css` lays them out). Everything is .gd-*, scoped to the page. Gold is the accent, steel is theirs, amber is
- * kept for a warning. Thin Jost figures (the Boiler Room's), Bodoni for the headline. Text sits on solid dark, never on
+ * kept for a warning. One face, Jost, thin when it is large. Text sits on solid dark, never on
  * a blur; nothing moves under prefers-reduced-motion, which the light version turns on.
  */
 .desk .gd-root {
@@ -13,7 +13,7 @@
   --gd-steel: #c3cad8;
   --gd-warn: #f0a860;
   --gd-line: rgba(255, 236, 205, 0.1);
-  --gd-disp: var(--fl-disp);
+  --gd-disp: var(--fl-text);
   --gd-sans: var(--fl-text);
   --rc: var(--gd-gold);
   --rp-ink: var(--gd-ink);
@@ -62,7 +62,7 @@
   isolation: isolate;
   overflow: clip;
   /* The first of the parts under it shows at the foot of the screen. */
-  height: clamp(600px, calc(100svh - 176px), 900px);
+  height: clamp(560px, calc(100svh - 140px), 1100px);
   background: #040508;
 }
 .desk .gd-bowl-host,
@@ -127,7 +127,7 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(4, 5, 8, 0.97), rgba(4, 5, 8, 0.92) 24%, transparent 44%), linear-gradient(0deg, #07080b, transparent 16%);
+  background: linear-gradient(90deg, rgba(5, 7, 12, 0.92), rgba(5, 7, 12, 0.72) 20%, transparent 40%), linear-gradient(0deg, #07080b, transparent 12%);
 }
 
 /* ---------- a starter's tag: his points and his name, over his helmet ---------- */
@@ -149,7 +149,8 @@
   padding: 3px 7px 4px;
   border: 0;
   border-radius: 6px;
-  background: radial-gradient(closest-side, rgba(4, 5, 8, 0.78), rgba(4, 5, 8, 0.5) 70%, transparent);
+  background: none;
+  text-shadow: 0 0 6px #04060a, 0 1px 3px #04060a, 0 0 14px rgba(4, 6, 10, 0.9);
   color: var(--gd-ink);
   font: 400 12.5px/1.15 var(--gd-sans);
   white-space: nowrap;
@@ -195,7 +196,7 @@
 }
 /* ---------- type ---------- */
 .desk .gd-h1 {
-  font: 500 clamp(38px, 3.5vw, 56px) / 1.02 var(--gd-disp);
+  font: 200 clamp(38px, 3.3vw, 54px) / 1.06 var(--gd-disp);
   letter-spacing: -0.02em;
   color: var(--gd-ink);
   text-wrap: balance;
@@ -206,7 +207,7 @@
 }
 .desk .gd-h3 {
   margin: 38px 0 12px !important;
-  font: 500 22px/1.1 var(--gd-disp);
+  font: 400 19px/1.2 var(--gd-disp);
   color: var(--gd-ink);
 }
 .desk .gd-eyb {
@@ -243,13 +244,25 @@
   color: var(--gd-mute);
 }
 
+/* On a computer the score is on the stadium's own board; the words keep it for a screen reader, and for when there is no 3D. */
+@media (min-width: 761px) and (min-aspect-ratio: 5/4) {
+  .desk .gd-bowl[data-gl="on"] .gd-score {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* ---------- this week's game ---------- */
 .desk .gd-hud {
   position: absolute;
   z-index: 2;
   left: clamp(24px, 3vw, 56px);
   top: clamp(28px, 6.5vh, 72px);
-  width: min(400px, 34vw);
+  width: min(360px, 28vw);
   pointer-events: none;
   animation: gd-in 0.7s var(--fl-ease) backwards;
 }

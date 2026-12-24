@@ -148,6 +148,17 @@ export function Facts({ m }: { m: PmMarket }) {
   );
 }
 
+/** The same, in a line, for the words beside the big chart. */
+export function Traded({ m }: { m: PmMarket }) {
+  return (
+    <p className="xc-cap">
+      {m.closed ? "Closed" : `${money(m.volume24h)} traded today, ${money(m.volume)} ever.`}
+      <br />
+      Closes {closes(m.endDate)}.
+    </p>
+  );
+}
+
 /** Pin it, or read it where it lives. */
 export function Acts({ m }: { m: PmMarket }) {
   const board = usePolymarket((s) => s.board);

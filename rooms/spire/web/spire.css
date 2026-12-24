@@ -1,14 +1,14 @@
 /*
- * The Spire (#1374): the tower is the page, one full screen under the Desk's bar; the words for the floor in view stand
- * in one panel beside it, and the strip at the foot is the lift. The same shape as the Workshop's page (#1366).
+ * The Spire (#1374): the picture is the page, one full screen under the Desk's bar; the words for the floor in view stand
+ * on one pane of dark glass beside it, and the strip at the foot is the lift.
  */
 .desk .rm-spire {
-  --sp-gold: #e3c98d;
-  --sp-ink: #f5efe3;
-  --sp-soft: #cbc2b2;
-  --sp-dim: #a1988a;
-  --sp-deep: #100e0d;
-  --sp-line: rgb(227 201 141 / 0.18);
+  --sp-gold: #f0cd8f;
+  --sp-ink: #f8f1e6;
+  --sp-soft: #cdc7c4;
+  --sp-dim: #a5a0a6;
+  --sp-line: rgb(214 208 236 / 0.13);
+  --sp-glass: linear-gradient(155deg, rgb(20 24 42 / 0.9), rgb(9 10 19 / 0.93) 46%, rgb(16 13 21 / 0.93));
   --sp-alarm: #ff9a7c;
   --sp-fine: #86cdbf;
   --sp-strip: 56px;
@@ -25,7 +25,7 @@
   isolation: isolate;
   overflow: clip;
   height: max(560px, calc(100svh - 64px));
-  background: #0d0b16;
+  background: #0b0d18;
   color: var(--sp-ink);
   font: 400 15px/1.45 "Geist Variable", "Geist", system-ui, sans-serif;
 }
@@ -40,7 +40,7 @@
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--sp-foot, 0px));
   touch-action: none;
   opacity: 0;
   transition: opacity 0.9s ease;
@@ -48,9 +48,135 @@
 .desk .sp-hall[data-gl="on"] .sp-cv {
   opacity: 1;
 }
-/* Without 3D, the page is its words on an evening sky. */
+/* Without 3D, the page is its words over the tower's picture. */
 .desk .sp-hall[data-gl="none"] {
-  background: linear-gradient(#10132a, #4a2a44 70%, #a8623f);
+  background: url("/desk/spire/tower-dusk-wide.webp?v=4") 40% 50% / cover;
+}
+.desk .sp-hall:not([data-gl="on"]) :is(.sp-tags, .sp-wall) {
+  display: none;
+}
+
+/* ---------- laid in the picture: each floor's tag, and the show's posts on its screen ---------- */
+.desk .sp-tags,
+.desk .sp-wall {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.desk .sp-tags button {
+  position: absolute;
+  top: -22px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 14px 0 0;
+  border: 0;
+  background: none;
+  color: var(--sp-ink);
+  font: 400 22px/1 var(--ink-sans);
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 14px rgb(8 10 24 / 0.75), 0 1px 3px rgb(8 10 24 / 0.6);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.desk .sp-tags i {
+  width: 58px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--sp-gold) 60%);
+  transform-origin: 0 50%;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.desk .sp-tags b {
+  font-weight: 400;
+}
+.desk .sp-tags span {
+  color: #f3dcb4;
+  font: 400 14px/1 "Geist Variable", "Geist", system-ui, sans-serif;
+}
+.desk .sp-tags [data-needs] span {
+  color: #ffb79c;
+}
+.desk .sp-tags :is(button:hover, button:focus-visible) i {
+  transform: scaleX(1.25);
+}
+.desk .sp-tags :is(button:hover, button:focus-visible) b {
+  color: #fff;
+}
+.desk .sp-wall button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 248px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #27355f, #141a33 55%, #2a2036);
+  color: #fff;
+  text-align: left;
+  transform-origin: 0 0;
+  cursor: pointer;
+}
+.desk .sp-wall button[data-span="2"] {
+  width: 480px;
+  height: 496px;
+}
+.desk .sp-wall img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.desk .sp-wall button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 45%, rgb(5 7 16 / 0.86));
+  box-shadow: inset 0 0 0 1px rgb(200 214 255 / 0.16);
+  border-radius: inherit;
+  transition: box-shadow 0.25s;
+}
+.desk .sp-wall :is(button:hover, button[data-on])::after {
+  box-shadow: inset 0 0 0 3px var(--sp-gold);
+}
+.desk .sp-wall :is(span, b) {
+  position: absolute;
+  z-index: 1;
+  right: 14px;
+  left: 14px;
+}
+.desk .sp-wall b {
+  bottom: 12px;
+  font: 300 42px/1 var(--ink-sans);
+  font-variant-numeric: tabular-nums;
+}
+.desk .sp-wall span {
+  bottom: 62px;
+  display: -webkit-box;
+  overflow: hidden;
+  font: 400 21px/1.22 "Geist Variable", "Geist", system-ui, sans-serif;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.desk .sp-wall [data-span="2"] b {
+  bottom: 22px;
+  left: 24px;
+  color: var(--sp-gold);
+  font-size: 72px;
+  font-weight: 200;
+}
+.desk .sp-wall [data-span="2"] span {
+  right: 24px;
+  bottom: 110px;
+  left: 24px;
+  font-size: 28px;
 }
 
 /* ---------- the panel ---------- */
@@ -66,10 +192,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(227 201 141 / 0.3) transparent;
-  border-top: 1px solid var(--sp-gold);
-  background: rgb(15 13 18 / 0.95);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+  scrollbar-color: rgb(214 208 236 / 0.28) transparent;
+  border-radius: 14px;
+  background: var(--sp-glass);
+  box-shadow: inset 0 0 0 1px rgb(214 208 236 / 0.13), inset 0 1px 0 rgb(255 236 205 / 0.34), 0 30px 70px rgb(4 5 14 / 0.5);
 }
 .desk .sp-words {
   animation: sp-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -87,7 +213,7 @@
   margin-top: 14px;
 }
 .desk .sp-panel h2 {
-  font: 400 27px/1.15 var(--ink-sans);
+  font: 300 30px/1.12 var(--ink-sans);
   letter-spacing: -0.005em;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -187,7 +313,8 @@
   width: 58px;
   height: 58px;
   overflow: hidden;
-  background: #24201c;
+  border-radius: 7px;
+  background: linear-gradient(160deg, #27355f, #141a33);
 }
 .desk .sp-thumb img {
   display: block;
@@ -233,8 +360,8 @@
   min-height: 40px;
   box-sizing: border-box;
   padding: 0 15px;
-  border: 1px solid rgb(227 201 141 / 0.5);
-  border-radius: 2px;
+  border: 1px solid rgb(240 205 143 / 0.42);
+  border-radius: 9px;
   background: transparent;
   color: var(--sp-ink);
   font: 500 14px/1.2 "Geist Variable", "Geist", system-ui, sans-serif;
@@ -296,8 +423,8 @@
   box-sizing: border-box;
   padding: 0 12px;
   border: 1px solid rgb(245 239 227 / 0.22);
-  border-radius: 2px;
-  background: #1b1820;
+  border-radius: 9px;
+  background: rgb(6 8 17 / 0.62);
   color: var(--sp-ink);
   font: 400 16px/1 "Geist Variable", "Geist", system-ui, sans-serif;
   color-scheme: dark;
@@ -338,7 +465,7 @@
   left: 24px;
   display: flex;
   height: var(--sp-strip);
-  background: rgb(12 11 13 / 0.86);
+  border-radius: 14px;
 }
 .desk .sp-hall .sp-views button {
   min-width: 44px;
@@ -370,7 +497,20 @@
     inset: auto 0 var(--sp-strip);
     width: auto;
     max-height: 54%;
-    padding: 18px 18px 20px;
+    padding: 20px 18px;
+    border-radius: 20px 20px 0 0;
+    background: linear-gradient(170deg, #141829, #0a0b15 60%);
+  }
+  .desk .sp-tags button {
+    font-size: 17px;
+    gap: 8px;
+  }
+  .desk .sp-tags i {
+    width: 26px;
+  }
+  /* The list below says what each floor holds; a phone has no room to say it twice. */
+  .desk .sp-tags span {
+    display: none;
   }
   .desk .sp-panel h2 {
     font-size: 24px;
@@ -389,7 +529,7 @@
     min-height: 44px;
   }
 }
-/* A phone on its side: the panel beside the tower again. */
+/* A phone on its side: the panel beside the picture again. */
 @media (max-height: 480px) and (min-width: 600px) {
   .desk .sp-hall {
     min-height: 0;
@@ -496,7 +636,7 @@
   font-size: 13px;
 }
 
-/* What the pointer is on, in the tower. */
+/* What the pointer is on. */
 .desk .sp-tip {
   position: absolute;
   z-index: 2;
@@ -504,8 +644,9 @@
   left: 0;
   max-width: 260px;
   padding: 8px 12px 9px;
-  border-top: 1px solid var(--sp-gold);
-  background: rgb(15 13 18 / 0.95);
+  border-radius: 10px;
+  background: var(--sp-glass);
+  box-shadow: inset 0 0 0 1px rgb(214 208 236 / 0.16);
   pointer-events: none;
 }
 .desk .sp-tip[hidden] {

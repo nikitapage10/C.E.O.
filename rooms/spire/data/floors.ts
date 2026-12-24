@@ -11,10 +11,11 @@ import type { InvoicesLoad, InvoiceStatus } from "./invoices.ts";
  * the passkey session and only read. Invoices are in ./invoices.ts. A floor with no answer says so; nothing is made up.
  */
 
-export type Floor = "tower" | "ideas" | "show" | "invoices" | "costs";
+export type Floor = "tower" | "boardroom" | "ideas" | "show" | "invoices" | "costs";
 /** Top to bottom, as they stand. */
 export const FLOORS: readonly { id: Floor; name: string }[] = [
   { id: "tower", name: "Tower" },
+  { id: "boardroom", name: "Boardroom" },
   { id: "ideas", name: "Ideas" },
   { id: "show", name: "The show" },
   { id: "invoices", name: "Invoices" },
@@ -129,9 +130,49 @@ export interface Told {
   status: InvoiceStatus | null;
 }
 const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-/** One line for each floor, and whether it wants him. `short` is what its sign in the tower says. */
+
+/* ── the boardroom ── */
+
+/** One thing on the board's agenda: something to decide or do, and the floor (and the thing on it) it is about. */
+export interface Agendum {
+  id: string;
+  floor: Exclude<Floor, "tower" | "boardroom">;
+  /** The thing to open there: an idea or a pile of invoices. */
+  pick?: string;
+  title: string;
+  why: string;
+}
+const DAY = 86_400_000;
+/** What the business has to decide, most pressing first. Each comes from a real number or his own words; nothing is guessed. */
+export function agendaOf(t: Told, now = Date.now()): Agendum[] {
+  const out: Agendum[] = [], s = t.status?.paypal === "live" ? t.status : null, test = s?.mode === "sandbox" ? " (Test money.)" : "";
+  if (s?.overdue) out.push({ id: "late", floor: "invoices", pick: "overdue", title: `${some(s.overdue, "invoice")} past due`, why: `Send a reminder, or call them.${test}` });
+  if (s?.drafts) out.push({ id: "drafts", floor: "invoices", pick: "drafts", title: `${some(s.drafts, "invoice")} to send`, why: `${s.drafts === 1 ? "It's written and waits" : "They're written and wait"} for your Send.${test}` });
+  if (t.costs.state === "ready")
+    for (const g of gaugesOf(t.costs.data).filter((g) => g.used >= 0.9)) out.push({ id: `cap-${g.id}`, floor: "costs", pick: g.id, title: `${g.label} is nearly used up`, why: `${g.says}. Slow down, or raise it.` });
+  if (t.ideas.state === "ready") {
+    const { data } = t.ideas;
+    for (const i of data.filter((i) => i.stage === "test")) {
+      const days = Math.floor((now - i.movedAt) / DAY);
+      if (!i.kill) out.push({ id: `idea-${i.id}`, floor: "ideas", pick: i.id, title: `When would you stop ${i.title}?`, why: "You're trying it, and nothing says what would end it." });
+      else if (days >= 30 && i.movedAt > DAY * 365) out.push({ id: `idea-${i.id}`, floor: "ideas", pick: i.id, title: `Keep ${i.title}, or drop it?`, why: `You've been trying it for ${days} days. You'd end it if: ${i.kill}` });
+    }
+    for (const i of data.filter((i) => i.stage === "spark" && i.cost && i.first && i.kill)) out.push({ id: `idea-${i.id}`, floor: "ideas", pick: i.id, title: `Start ${i.title}?`, why: `It's all worked out. First step: ${i.first}` });
+  }
+  if (t.show.state === "ready") {
+    const top = standout(latest(t.show.data.posts));
+    if (top) out.push({ id: "best", floor: "show", pick: postKey(top.post), title: `“${postTitle(top.post)}” did ${top.times} times your usual`, why: "Make another like it?" });
+  }
+  return out;
+}
+
+/** One line for each floor, and whether it wants him. `short` is what its tag on the tower says. */
 export function lineOf(floor: Exclude<Floor, "tower">, t: Told): { line: string; short: string; needs: boolean } {
   const quiet = (r: Read<unknown>) => ({ line: r.state === "wait" ? "Reading…" : r.state === "off" ? "Not connected on this copy" : "Not answering", short: "", needs: false });
+  if (floor === "boardroom") {
+    const n = agendaOf(t).length, line = n ? `${some(n, "thing")} to decide` : t.ideas.state === "wait" ? "Reading…" : "Nothing to decide";
+    return { line, short: n ? `${n} to decide` : "", needs: false };
+  }
   if (floor === "invoices") {
     const s = t.status;
     if (!s || s.paypal !== "live") return { line: t.load === "off" ? "Not connected on this copy" : !s ? (t.load === "failed" ? "Not answering" : "Reading…") : s.paypal === "waiting" ? "Waiting for the PayPal keys" : "PayPal isn't answering", short: "", needs: false };

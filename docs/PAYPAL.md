@@ -19,7 +19,7 @@ The Spire on the Desk (`/spire`) has an **Invoices** floor, behind the passkey:
    time), **Cancelled** or **Refunded**, with **Open in PayPal** for the full view. A sent, unpaid invoice can be
    cancelled the same two-step way (PayPal tells the client).
 
-The counting house in the tower stands one folder for each invoice (drafts, open, late, paid; counts only), Today's Spire thread reports them in the
+The Invoices floor stands a stack of glass sheets for each kind (to send, open, past due, paid; counts only), Today's Spire thread reports them in the
 Executive's voice, the Lattice's Spire room has the open-invoice count on the Executive's easel, and Systems and the
 Boiler Room have a PayPal pipe.
 

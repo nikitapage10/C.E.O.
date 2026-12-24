@@ -96,7 +96,7 @@ const small = (page: Page) =>
   page.locator(".sp-hall :is(.sp-panel, .sp-views) :is(button, input, select, summary, a):visible").evaluateAll((all) => all.map((e) => ({ r: e.getBoundingClientRect(), t: `${e.className} ${e.textContent}` })).filter(({ r }) => Math.min(r.width, r.height) < 43.5).map(({ r, t }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
 const heading = (page: Page) => panel(page).getByRole("heading", { level: 2 });
 
-test("the lift rides the four floors, each with its own real numbers (#1374)", async ({ page }) => {
+test("the lift rides the five floors, each with its own real numbers (#1374)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors = errorsOf(page);
   await stub(page);
@@ -104,7 +104,7 @@ test("the lift rides the four floors, each with its own real numbers (#1374)", a
   await expect(heading(page)).toHaveText("2 floors need you", { timeout: 25_000 });
   await expect(panel(page)).toContainText("1 past due, 2 open (test money)");
   await shot(page, "tower");
-  for (const [name, text, also] of [["Ideas", "4 ideas standing", "1 set aside"], ["The show", "1,850 followers", "9 times your usual post"], ["Invoices", "1 past due, 2 open", "$1,500.00"], ["Costs", "$31 on AI this month", "the month ends near $46"]] as const) {
+  for (const [name, text, also] of [["Boardroom", "4 things to decide", "It's written and waits for your Send. (Test money.)"], ["Ideas", "4 ideas standing", "1 set aside"], ["The show", "1,850 followers", "9 times your usual post"], ["Invoices", "1 past due, 2 open", "$1,500.00"], ["Costs", "$31 on AI this month", "the month ends near $46"]] as const) {
     await ride(page, name);
     await expect(heading(page)).toHaveText(text);
     await expect(panel(page)).toContainText(also);
@@ -115,6 +115,37 @@ test("the lift rides the four floors, each with its own real numbers (#1374)", a
   await panel(page).getByRole("button", { name: /^Invoices/ }).click();
   await panel(page).getByRole("button", { name: "Send", exact: true }).click();
   await expect(panel(page).getByRole("alertdialog")).toContainText("client1@example.com");
+  expect(errors).toEqual([]);
+});
+
+test("the board's agenda leads to each floor, and Skippy holds the meeting", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = errorsOf(page), posts = await stub(page);
+  await page.goto(`${BASE}/spire`);
+  await expect(page.locator(".sp-hall[data-gl=on]")).toBeVisible({ timeout: 25_000 });
+  // From outside, a floor's tag goes straight in.
+  await page.locator(".sp-tags").getByRole("button", { name: /^Boardroom/ }).click({ timeout: 25_000 });
+  await expect(heading(page)).toHaveText("4 things to decide");
+  await panel(page).getByRole("button", { name: "Hold the meeting with Skippy" }).click();
+  await expect.poll(() => String(posts.at(-1)?.message ?? "")).toContain("1 invoice past due");
+  await panel(page).getByRole("button", { name: /^1 invoice to send/ }).click();
+  await expect(heading(page)).toHaveText("1 past due, 2 open");
+  await expect(panel(page)).toContainText("Acme Bakery");
+  await expect(panel(page)).not.toContainText("Corner Books");
+  // The wheel rides back up, one floor a turn, and the best post is on the screen (which drifts a little, so no waiting for stillness).
+  await page.mouse.move(400, 300);
+  await page.mouse.wheel(0, -120);
+  await expect(heading(page)).toHaveText("1,850 followers");
+  const tile = page.locator(".sp-wall").getByRole("button", { name: /Made-up post number 7/ });
+  const top = async () => (await tile.boundingBox())?.y ?? -1;
+  await expect(async () => {
+    const was = await top();
+    await page.waitForTimeout(400);
+    expect(was).toBeGreaterThan(0);
+    expect(Math.abs((await top()) - was)).toBeLessThan(3);
+  }, "the ride has ended").toPass({ timeout: 40_000 });
+  await tile.click({ force: true });
+  await expect(panel(page).locator("li[data-on]")).toContainText("Made-up post number 7");
   expect(errors).toEqual([]);
 });
 
@@ -150,14 +181,14 @@ test("signed out, only the invoice counts show", async ({ page }) => {
   await stub(page, false);
   await page.goto(`${BASE}/spire`);
   await expect(panel(page)).toContainText("1 past due, 2 open", { timeout: 25_000 });
-  for (const name of ["Ideas", "The show", "Invoices", "Costs"]) {
+  for (const name of ["Boardroom", "Ideas", "The show", "Invoices", "Costs"]) {
     await ride(page, name);
     await expect(panel(page).getByRole("button", { name: "Sign in" })).toBeVisible();
-    await expect(panel(page)).not.toContainText(/Trail mugs|1,850|Acme|\$31/);
+    await expect(panel(page)).not.toContainText(/Trail mugs|1,850|Acme|\$31|to decide/);
   }
 });
 
-test("on a phone: the tower above, the words under the thumb", async ({ page }) => {
+test("on a phone: the picture above, the words under the thumb", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = errorsOf(page);
   await stub(page);
@@ -165,7 +196,7 @@ test("on a phone: the tower above, the words under the thumb", async ({ page }) 
   await expect(heading(page)).toHaveText("2 floors need you", { timeout: 25_000 });
   expect(await small(page)).toEqual([]);
   await shot(page, "phone-tower");
-  for (const name of ["Ideas", "The show", "Invoices", "Costs"]) {
+  for (const name of ["Boardroom", "Ideas", "The show", "Invoices", "Costs"]) {
     await ride(page, name);
     expect(await small(page), name).toEqual([]);
     await shot(page, `phone-${name.toLowerCase().replace(" ", "-")}`);

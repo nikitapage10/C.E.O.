@@ -3,7 +3,7 @@ import type { UsageReport } from "../../../api/_usage/aggregate.ts";
 import { emptyInvoiceStatus } from "../../../api/_paypal/status.ts";
 import { firstIdeas } from "../../../api/_spire/shape.ts";
 import type { PostStat } from "../../../api/_studio/stats.ts";
-import { byDay, gaugesOf, latest, lineOf, postTitle, standout, typical, type Told } from "./floors.ts";
+import { agendaOf, byDay, gaugesOf, latest, lineOf, postTitle, standout, typical, type Told } from "./floors.ts";
 
 /** What the Spire's floors say (#1374), on made-up numbers. */
 const wait = { state: "wait" } as const;
@@ -47,5 +47,28 @@ describe("the Spire's floors (#1374)", () => {
     expect(standout([...usual, post(900, 6)])).toMatchObject({ post: { views: 900 }, times: 9 });
     expect(standout([post(900, 1), post(10, 2)])).toBeNull();
     expect(byDay(report({ byDay: [{ day: "2026-12-02", usd: { openai: 1, google: 0.5 }, calls: 2 }, { day: "2026-12-01", usd: { openai: 2 }, calls: 1 }] }))).toEqual([{ day: "2026-12-01", usd: 2 }, { day: "2026-12-02", usd: 1.5 }]);
+  });
+
+  it("puts on the board's agenda only what really waits for a decision", () => {
+    expect(agendaOf(told())).toEqual([]);
+    expect(lineOf("boardroom", told({ ideas: ready([]) })).line).toBe("Nothing to decide");
+    const now = Date.UTC(2026, 11, 24), idea = (id: string, stage: string, o: object = {}) => ({ id, title: id, pitch: "", cost: "", first: "", kill: "", stage, addedAt: now, movedAt: now - 40 * 86_400_000, ...o });
+    const all = told({
+      status: { ...emptyInvoiceStatus(1, "live", "sandbox"), drafts: 2, open: 2, overdue: 1 },
+      costs: ready(report({ claudeWeek: { left: 6 } })),
+      ideas: ready([idea("Mugs", "test"), idea("Props", "test", { kill: "No sales" }), idea("Cards", "spark", { cost: "$5", first: "Print one", kill: "No taps" }), idea("Later", "shelf"), idea("Vague", "spark"), idea("Shop", "run")] as never),
+      show: ready({ profiles: [], posts: [post(10, 1), post(12, 2), post(9, 3), post(11, 4), post(90, 5)] }),
+    });
+    expect(agendaOf(all, now).map((a) => [a.floor, a.title])).toEqual([
+      ["invoices", "1 invoice past due"],
+      ["invoices", "2 invoices to send"],
+      ["costs", "Claude's week is nearly used up"],
+      ["ideas", "When would you stop Mugs?"],
+      ["ideas", "Keep Props, or drop it?"],
+      ["ideas", "Start Cards?"],
+      ["show", "“Who owns the river?” did 8 times your usual"],
+    ]);
+    expect(agendaOf(all, now)[0]!.why).toContain("Test money");
+    expect(lineOf("boardroom", all)).toMatchObject({ line: "7 things to decide", needs: false });
   });
 });

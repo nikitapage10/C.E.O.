@@ -633,7 +633,7 @@ every edition. He runs long. It says so.
 
 **The Desk's rooms.** On the C.E.O.'s Desk, beyond the Veil, each room keeps a page of its own, drawn in its own
 look: the Foundry's loom, the Relay's post, the Boiler Room's brass and steam, the Archive as a war table
-(a drowned world in silver and black since the Undertow: its places are ruins half under the water, glass stasis monoliths with sleepers inside and a glass-lit lab, threads of light run between them toward a planet's limb, and the Tide's shattered isle is still only wire until its feed comes in), the Spire as the whole tower, cut open over four floors (below), the Exchange
+(a drowned world in silver and black since the Undertow: its places are ruins half under the water, glass stasis monoliths with sleepers inside and a glass-lit lab, threads of light run between them toward a planet's limb, and the Tide's shattered isle is still only wire until its feed comes in), the Spire as the whole tower and its five floors (below), the Exchange
 as a trade floor in black and gold under a curved marquee of live odds, the Green as the bowl (a football stadium under the lights, below), and the
 Workshop as one long bench with the C.E.O.'s four stages along it, from a picture to a print, and the one printer at
 the end of the line. A room whose real line isn't connected
@@ -655,15 +655,17 @@ the book, a lit ticket over it and nanites rising off its top. The pillars are o
 key; to anyone else they stand empty, wire to the floor. Gold dust drifts up through the whole hall now, which the
 Bookie says is what money looks like when nobody is allowed to count it.
 
-**The tower.** Since #1374 the Spire's page is the Spire itself, the way the C.E.O. sees it through the Veil: a deco
-tower standing out of a sea of cloud at dusk, four floors of its front cut away and lit, a brass lift riding up its side,
-and a gilded crown whose last tiers are still gold wire. The model room is at the top, where every idea stands on a
-plinth as a little building: wire until it is worked out, scaffolded while it is being tried, gold once it earns. Under
-it the theatre, where the show's last posts stand on the stage as columns and nobody has ever sat in the front row. Then
-the counting house, a green-lamped counter before a vault, with a folder for every invoice, which Ledger counts by hand
-because the vault won't tell it. At the bottom is the engine room: a glass gauge for every limit, and a brass wheel the
-Executive says is ornamental. The boardroom was closed when nobody could name a decision taken in it. The Executive
-calls that a pivot, and kept the chair.
+**The tower.** Since #1374 the Spire's page is the Spire itself, the way the C.E.O. sees it through the Veil: one long
+lens of glass standing out of a sea of cloud, turning as it rises, with a line of light up each edge and the top cut like
+a sail. The first one was all gilt and brass, with a crown. The C.E.O. took one look and had it down by the weekend, and
+the Executive has called it a phase ever since. Five floors are lit. The boardroom is at the top, under two rings of
+light, one long table with the tower itself standing over it in nanites and a pane of glass at a seat for each thing
+that waits for a decision. It used to be closed because nobody could name a decision taken in it. Now the list is short
+and the chairs are full. Under it every idea stands on the studio floor as a sheet of glass, with a line that lights
+for each question it has answered. Then the screening room, where the show's last posts hang on a curved wall and nobody
+has ever sat in the front row. Then the gallery, a stack of glass sheets for each kind of invoice, which Ledger still
+counts by hand. At the bottom is the pool, black water with the month's spending turning over it in rings of light, one
+ring for each limit. The Executive says it finds the red one motivating.
 
 **The bowl.** Since #824 the Green's page is a stadium: a bowl of solid stands round a lit field at night, floodlight
 towers at the corners, a ribbon board scrolling the score along the fascia and a jumbotron hung over midfield on

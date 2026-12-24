@@ -169,9 +169,11 @@ rooms/green/
   tests/         unit tests and an e2e smoke test
 ```
 
-The Spire's page is one tower (#1374), the same shape as the Workshop's bench: `web/Spire.tsx` (page and lift),
-`web/panels.tsx` and `web/InvoicesSection.tsx` (a floor's words), `web/towerScene.ts` with `towerShell.ts` and
-`towerFloors.ts` (the 3D), `web/towerSky.ts` (the hour in Denver, as colours), and `data/floors.ts`, which reads the ideas, the Studio's numbers and Tokenomics. The three.js
+The Spire's page is one tower (#1374): `web/Spire.tsx` (page and lift), `web/panels.tsx` and `web/InvoicesSection.tsx`
+(a floor's words), `web/stage.ts` (the picture you travel through), `web/live.ts` (the real ideas, posts, invoices and
+costs standing in it), `web/mood.ts` (day, dusk or night in Denver), and `data/floors.ts`, which reads the ideas, the
+Studio's numbers and Tokenomics and draws up the boardroom's agenda. The rooms themselves are finished pictures, rendered
+once in Blender (`art/README.md`), so a slow computer shows the same quality as a fast one. The three.js
 helpers it shares with the Workshop (`Kit`, `Ease`) are `@ceo/engine/web/kit3d.ts`.
 
 The Workshop and the Studio were the first in this shape (step 4): `web/Workshop.tsx` and `workshop.css`,

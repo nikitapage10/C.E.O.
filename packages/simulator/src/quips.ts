@@ -317,7 +317,7 @@ export const AGENT_QUIPS: Record<string, string[]> = {
     "Cheapest model that moves the needle. Operational excellence.",
     "Memo, love the energy. Let's align on actually doing it.",
     "I don't leave the corner office for less than a launch. Launching. Now.",
-    "Corner office upgraded to a whole tower. Love that. The front wall is gone. We're calling it transparency.",
+    "Corner office upgraded to a whole tower. Love that. It's all glass, and it twists. We're calling it transparency.",
   ],
   ticker: [
     "Senate session. I tap, I count, I check the door. Odds someone notices: nine percent. Eight.",

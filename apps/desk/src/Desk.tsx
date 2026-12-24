@@ -56,7 +56,7 @@ const scenes = [
   () => import("../../../rooms/foundry/web/hall/scene.ts"),
   () => import("../../../rooms/archive/web/warTableScene.ts"),
   () => import("../../../rooms/exchange/web/hallScene.ts"),
-  () => import("../../../rooms/spire/web/towerScene.ts"),
+  () => import("../../../rooms/spire/web/stage.ts"),
 ];
 
 const idle = (run: () => void, timeout: number) => {

@@ -16,14 +16,16 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   Key Vault.
 - **No money on the public site.** Amounts, clients and invoices stay behind the passkey.
 - **Real data only:** if a feed isn't connected, say so; no demo numbers in the Spire.
-- **Ideas live on the Spire's top floor**, sealed, never in the repo. Skippy reads and changes them with `spire_ideas` and
-  `spire_idea`. Stages: idea, trying it, running, set aside. Each answered question builds a storey of its model.
+- **Ideas live on the Spire's Ideas floor**, sealed, never in the repo. Skippy reads and changes them with `spire_ideas` and
+  `spire_idea`. Stages: idea, trying it, running, set aside. Each answered question lights a line on its pane.
 - Pressure-test ideas: shape them into a pitch with the cost, the first step and what would kill it.
 
 ## Where things live
 
-- The page is a tower with four floors (#1374): Ideas, The show, Invoices, Costs. Code: `rooms/spire` (page and 3D),
-  `api/_spire` (the ideas), `api/_paypal`. The Studio's growth notes: `studio/zombie-guide/rules/growth.md` in the project files.
+- The page is a tower with five floors (#1374): Boardroom, Ideas, The show, Invoices, Costs. The boardroom's agenda is
+  only what really waits for a decision (`agendaOf` in `rooms/spire/data/floors.ts`), and "Hold the meeting" takes it to
+  Skippy. The look is sleek, elegant and futuristic: Nikita called the deco tower before it corny (2026-12-24). Its
+  pictures are rendered in Blender (`rooms/spire/art/README.md`). Code: `rooms/spire` (page and pictures), `api/_spire` (the ideas), `api/_paypal`. The Studio's growth notes: `studio/zombie-guide/rules/growth.md` in the project files.
 
 ## What runs as a unit thread
 

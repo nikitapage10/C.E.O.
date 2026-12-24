@@ -2,7 +2,7 @@ import { defineRoom } from "@ceo/engine/manifest";
 import { nav } from "./nav.ts";
 import { TOOLS } from "./tools.ts";
 
-/** The Spire: a tower with the business on four floors (#1374): ideas, the show, invoices (docs/PAYPAL.md) and costs. Data only (docs/ROOMS.md). */
+/** The Spire: a tower with the business on five floors (#1374): the boardroom, ideas, the show, invoices (docs/PAYPAL.md) and costs. Data only (docs/ROOMS.md). */
 export default defineRoom({
   id: "spire",
   ...nav,
@@ -18,7 +18,7 @@ export default defineRoom({
   tools: [...TOOLS],
   budgetKb: 40,
   purpose: {
-    goal: "Shows Nikita's small business on four floors: ideas and how far each has come, the show's audience, invoices, and what the AI costs. An agent drafts PayPal invoices, and only Nikita presses Send.",
+    goal: "The small business on five floors: a boardroom of decisions, ideas, the show's audience, invoices and AI costs. An agent drafts PayPal invoices, and only Nikita presses Send.",
     agents: [{ name: "PayPal", use: "draft, send and track invoices" }],
     measure: "invoices open, paid and overdue",
   },

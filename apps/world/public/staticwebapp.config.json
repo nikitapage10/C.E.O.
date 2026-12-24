@@ -28,6 +28,7 @@
     ".glb": "model/gltf-binary",
     ".webmanifest": "application/manifest+json",
     ".wasm": "application/wasm",
+    ".bin": "application/octet-stream",
     ".mjs": "text/javascript",
     ".sh": "text/plain; charset=utf-8",
     ".sha256": "text/plain; charset=utf-8"

@@ -4,9 +4,9 @@ import { useSkippy } from "@ceo/desk/skippy/chat.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import type { UsageReport } from "../../../api/_usage/aggregate.ts";
-import { byDay, dollars, FLOORS, followersOf, gaugesOf, latest, lineOf, platformName, postKey, postTitle, standout, typical, useFloors, type Floor, type Read, type Show, type Told } from "../data/floors.ts";
+import { agendaOf, byDay, dollars, FLOORS, followersOf, gaugesOf, latest, lineOf, platformName, postKey, postTitle, standout, typical, useFloors, type Agendum, type Floor, type Read, type Show, type Told } from "../data/floors.ts";
 
-/** What is written beside the tower (#1374): the whole of it, the ideas, the show and the costs. Invoices are in InvoicesSection.tsx. */
+/** What is written beside the picture (#1374): the whole tower, the board's agenda, the ideas, the show and the costs. Invoices are in InvoicesSection.tsx. */
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -16,10 +16,10 @@ export function Quiet({ read }: { read: Read<unknown> }) {
 }
 
 type Point = (id: string | null) => void;
-/** Pointing at a row puts the ring round its thing in the tower. */
+/** Pointing at a row puts the light on its thing in the room. */
 const pointing = (id: string, onPoint: Point) => ({ onPointerEnter: () => onPoint(id), onPointerLeave: () => onPoint(null) });
 
-/** The row that was tapped in the tower comes into view. */
+/** The row that was tapped in the room comes into view. */
 function usePicked(pick: string | null) {
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), [pick]);
@@ -39,6 +39,46 @@ export function TowerPanel({ told, locked, onGo }: { told: Told; locked: boolean
             <button type="button" className="sp-name" data-needs={r.needs || undefined} onClick={() => onGo(r.id)}>
               <b>{r.name}</b>
               <span>{locked && r.id !== "invoices" ? "Locked" : <Private>{r.line}</Private>}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/* ── the boardroom ── */
+
+/** Every decision the floors under it are waiting for, on one table. */
+export function BoardPanel({ told, onOpen, onPoint }: { told: Told; onOpen: (a: Agendum) => void; onPoint: Point }) {
+  const all = agendaOf(told), reading = [told.ideas, told.show, told.costs].some((r) => r.state === "wait");
+  const meet = () => {
+    const chat = useSkippy.getState();
+    chat.setOpen(true);
+    void chat
+      .send(`Let's hold a board meeting on my business in the Spire. The agenda: ${all.map((a, i) => `${i + 1}. ${a.title} (${a.why})`).join(" ")} Take them one at a time: say what you would do and why in a sentence or two, then ask me to decide. Write down what I decide about an idea on the idea itself.`)
+      .then(() => useFloors.getState().refresh());
+  };
+  return (
+    <>
+      <h2>{all.length ? `${all.length} ${all.length === 1 ? "thing" : "things"} to decide` : reading ? "The boardroom" : "Nothing to decide"}</h2>
+      {all.length > 0 ? (
+        <button type="button" className="sp-btn is-main" onClick={meet}>
+          Hold the meeting with Skippy
+        </button>
+      ) : (
+        <p>{reading ? "Reading…" : "Invoices, limits and ideas all look settled."}</p>
+      )}
+      <ul className="sp-rows">
+        {all.map((a) => (
+          <li key={a.id} {...pointing(a.id, onPoint)}>
+            <button type="button" className="sp-name" onClick={() => onOpen(a)}>
+              <b>
+                <Private>{a.title}</Private>
+              </b>
+              <span>
+                <Private>{a.why}</Private>
+              </span>
             </button>
           </li>
         ))}
@@ -144,7 +184,7 @@ function OneIdea({ idea, onBack }: { idea: Idea; onBack: () => void }) {
           {note.text}
         </p>
       )}
-      {!idea.cost && !idea.first && !idea.kill && <p className="sp-small">Each answer builds a storey of its model in the tower.</p>}
+      {!idea.cost && !idea.first && !idea.kill && <p className="sp-small">Each answer lights a line on its glass.</p>}
     </>
   );
 }

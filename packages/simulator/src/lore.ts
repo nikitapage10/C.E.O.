@@ -540,7 +540,7 @@ export const LORE: Record<string, Lore> = {
       "Held an all-hands for a floor of four. Memo attended from inside the wall.",
       "Brokered a peace between the espresso machine and the Spire. Terms undisclosed. The machine still says no.",
       "When the Spire's PayPal line came up, swapped 'Q4 SYNERGY' on its easel for the real open-invoice count. Called it a pivot. Ledger called it the easel's first true line.",
-      "Had the front of its tower taken off so everyone could see in. Calls it transparency. Rides the lift between four floors all day, pitching each one to the floor below.",
+      "Had its tower rebuilt in one long twist of glass so everyone could see in. Calls it transparency. Rides the lift between five floors all day, pitching each one to the floor below.",
     ],
   },
   ticker: {

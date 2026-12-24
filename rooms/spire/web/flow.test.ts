@@ -33,7 +33,7 @@ describe("the Spire's nanites and threads", () => {
     expect(new Set(pairs.map((p) => p.join())).size).toBe(pairs.length);
   });
 
-  it("turns the thread of a floor that needs him", () => {
+  it("rings a floor that needs him", () => {
     const hot = (needs: object) => ways("tower", needs, 0, false).filter((w) => w.color === "#ff8d64").length;
     expect([hot({}), hot({ invoices: true, costs: true })]).toEqual([0, 2]);
   });

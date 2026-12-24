@@ -88,7 +88,7 @@ def panel(NICHE, outer, M=None, streets=None, threads=(), fine=()):
         else:
             loft('liner', [ring(.012, .001), ring(deep - .004, .001)], inner); disc('back', ring(deep - .006), inner)
             box('led', (x, .10, d - .012), (w - .26, .018, .008), lin)
-            box('led2', (x, deep - .03, c + .008), (w - .26, .012, .006), lamp('n2', WARM, 1.6))
+            if h > .7: box('led2', (x, deep - .03, c + .008), (w - .26, .012, .006), lamp('n2', WARM, 1.6))
             area((x, .16, d - .03), (x, .34, c), (w - .3, .05), WARM, 6 * w)
         for y, g, rr in ((-.004, -.004, .0065), ): tube('rim', ring(y, g), rr, gold, loop=True, k=8)
         quad(k, (a, -.01 if k != 'todo' else .1, d), (b, -.01 if k != 'todo' else .1, d), (b, -.01 if k != 'todo' else .1, c), (a, -.01 if k != 'todo' else .1, c))
@@ -225,7 +225,7 @@ def outside():
     Z = np.clip((Y - 900) / 3600, 0, 1) ** 1.2 * np.clip(ridges(X / 2900 + 2.6, Y / 2900 + 4.2, 13) - .20, 0, 1) * 1350 + peaks(X / 400, Y / 400, 55, 7) * 30 - 110
     grid('range', X, Y, Z, snowrock(X, Y, Z, -200, .97, steep=.56), .7); skyline('ridge', X, Y, Z, VIEW)
     k = max(1, X.shape[1] // 420); V, E, F = facets('wire', X[::k, ::k], Y[::k, ::k], Z[::k, ::k], 8500); u = V[:, 0] / V[:, 1]
-    far = np.clip((V[:, 1] - V[:, 1].min()) / 900, 0, 1); lit = GILT[0] + GILT[1] * np.clip((u - GILT[2]) / .20, 0, 1) ** 1.2; wires('gilt', V, E, .00019, np.clip(lit, 0, 1), VIEW, 1.5)
+    far = np.clip((V[:, 1] - V[:, 1].min()) / 900, 0, 1); lit = GILT[0] + GILT[1] * np.clip((u - GILT[2]) / .20, 0, 1) ** 1.2; wires('gilt', V, E, .00010 if SHAPE == 'tall' else .00019, np.clip(lit, 0, 1), VIEW, 1.5)
 
 def hall(z=.80, w=8.3):
     disc('floor', [(-14, -14, 0), (14, -14, 0), (14, 4, 0), (-14, 4, 0)], stone)

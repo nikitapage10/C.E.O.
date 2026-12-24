@@ -16,17 +16,20 @@ export interface Stage {
   W: number;
   H: number;
   AIR: readonly [number, number, number, number];
+  /** How dark the window's foot goes, for the words there. */
+  dim: number;
   LINES: Partial<Lines> & Pick<Lines, "ridge">;
 }
-export const WALL: Stage = { W, H, AIR: [542, 106, 557, 354], LINES: place.lines as unknown as Lines };
+export const WALL: Stage = { W, H, AIR: [542, 106, 557, 354], dim: 0.66, LINES: place.lines as unknown as Lines };
 
 /** The phone's picture comes in three parts: the window and the top of the long alcove, its middle (which stretches), its foot. */
-export const PHONE = { W: 780, TOP: 560, FOOT: 1230, H: 1547 } as const;
+export const PHONE = { W: 780, TOP: 560, FOOT: 1200, H: 1547 } as const;
 const down = (l: readonly Point[]): Point[] => l.filter((p) => p[1] < PHONE.TOP);
 export const PHONE_WALL: Stage = {
   W: PHONE.W,
   H: PHONE.TOP,
-  AIR: [30, 74, 720, 376],
+  AIR: [68, 97, 644, 356],
+  dim: 0.3,
   LINES: Object.fromEntries(Object.entries(phone.lines as unknown as Record<string, Point[]>).map(([k, l]) => [k, k === "ridge" ? l : down(l)]).filter(([, l]) => l!.length > 1)) as unknown as Stage["LINES"],
 };
 /** Where a lamp stands on the phone's sill, as parts of that top piece. */

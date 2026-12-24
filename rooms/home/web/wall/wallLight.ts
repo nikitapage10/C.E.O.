@@ -87,7 +87,7 @@ interface Fleck {
 const FRAME = 31;
 
 /** Starts both canvases: `air` over the window, `lines` over the whole picture. */
-export function startLight(air: HTMLCanvasElement, lines: HTMLCanvasElement, { W, H, AIR, LINES }: Stage = WALL): Light {
+export function startLight(air: HTMLCanvasElement, lines: HTMLCanvasElement, { W, H, AIR, LINES, dim }: Stage = WALL): Light {
   const { dot, runes, puff } = (sprites ??= draw());
   const [ax, ay, w, h] = AIR, R = Math.random, still = asksStill();
   air.width = w;
@@ -128,7 +128,7 @@ export function startLight(air: HTMLCanvasElement, lines: HTMLCanvasElement, { W
   haze.addColorStop(0, "rgba(12,8,20,.46)");
   haze.addColorStop(0.34, "rgba(12,8,20,.04)");
   haze.addColorStop(0.58, "rgba(12,8,20,.04)");
-  haze.addColorStop(1, "rgba(12,8,20,.66)");
+  haze.addColorStop(1, `rgba(12,8,20,${dim})`);
   const weather = (t: number, d: number) => {
     A.clearRect(0, 0, w, h);
     A.globalAlpha = 1;
@@ -219,16 +219,25 @@ export function startLight(air: HTMLCanvasElement, lines: HTMLCanvasElement, { W
   let last = 0, id = 0;
   const frame = (t: number) => {
     // A slow computer gets fewer frames, at the same speed.
-    const d = Math.min(0.13, (t - last) / 1000 || 0.03);
+    const d = Math.min(0.24, (t - last) / 1000 || 0.03);
     last = t;
     weather(t, d);
     threads(t, d);
   };
+  // Where the screen itself can't keep up, the wall is the first to slow down, and it stays slow until he comes back.
+  let gap = 16, was = 0, since = 0, step = FRAME;
   const tick = (t: number) => {
     id = requestAnimationFrame(tick);
-    if (t - last >= Math.max(FRAME, Math.min(110, liteStep()))) frame(t);
+    if (was) gap += (Math.min(250, t - was) - gap) * 0.08;
+    since ||= t;
+    was = t;
+    if (t - since > 1200 && gap > 26) step = Math.max(step, gap > 45 ? 220 : 80);
+    if (t - last >= Math.max(step, Math.min(110, liteStep()))) frame(t);
   };
   const go = () => {
+    was = since = 0;
+    gap = 16;
+    step = FRAME;
     cancelAnimationFrame(id);
     if (!still && seen && !document.hidden) id = requestAnimationFrame(tick);
   };

@@ -4,7 +4,7 @@ import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
 import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, dayNumber, daysLeft, dueWord, inGroup, levelOf, repotOf, taleId, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
-import { useOutside } from "@ceo/engine/web/home/outside.ts";
+import { useHomeSky } from "@ceo/engine/web/home/outside.ts";
 import { overheard } from "./plantOverheard.ts";
 import { loadOfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
@@ -46,12 +46,7 @@ export function summaryLine(plants: readonly PlantState[], at: number): string {
   return `${words[0]!.toUpperCase()}${words.slice(1)}.`;
 }
 
-/** The light in the rooms is set as they are built, so they are built again when he is somewhere else (#1386). */
-export function PlantsTab(props: { start?: Place }) {
-  return <Plants key={useOutside(false).place} {...props} />;
-}
-
-function Plants({ start = "cabinet" }: { start?: Place }) {
+export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   const shown = useRoomShown();
   const [load, setLoad] = useState<PlantsLoad>({ state: "idle" });
   const [now, setNow] = useState(() => Date.now());
@@ -114,7 +109,7 @@ function Plants({ start = "cabinet" }: { start?: Place }) {
     };
   }, [go, label]);
   useEffect(() => scene.current?.run(shown), [shown, drawn]);
-  const { sky, look: outside } = useOutside(shown);
+  const { sky, look: outside } = useHomeSky(shown);
   useEffect(() => scene.current?.weather(outside), [outside, drawn]);
   const absent = load.state === "ready" ? load.absent : [], told = absent.find((a) => a.name === story), fate = told?.fate, species = told?.species ?? "";
   useEffect(() => {

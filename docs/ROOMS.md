@@ -368,7 +368,8 @@ then refuses the pinch back out. Use `holdPageZoom` (`rooms/haven/web/pageZoom.t
 
 ## The sky
 
-Every page has one sky (#1386, Nikita, 2026-12-24): the weather, the hour and the sun **where he is now**, from
+Every page has one sky (#1386, Nikita, 2026-12-24): the weather, the hour and the sun **where he is now**
+(the Haven: his home), from
 `@ceo/engine/web/home/outside.ts`. A page that paints a sky, a window or a time of day reads it there and nowhere else.
 
 - `useOutside()` in a component, `outsideNow()` in a draw loop, `onOutside(f)` outside React. One request for the whole
@@ -378,6 +379,9 @@ Every page has one sky (#1386, Nikita, 2026-12-24): the weather, the hour and th
 - A storm is rain, dark cloud (`gloom`) and `flashAt(Date.now() / 1000)`, one soft far flash now and then, on every page
   at the same moment. Never a strobe, and none with reduced motion.
 - `sunAt()` and `moonAt()` (`daylight.ts`) follow him. A scene lit once, as it is built, takes `place` as its React `key`.
+- **The Haven is the exception** (Nikita, 2026-12-24: "The Haven should only reflect the current weather in Denver, specifically
+  my home"): every page under `/haven`, with the bar and the backdrop over it, reads `useHomeSky()`, and its hour is
+  `HOME.zone`. Its scenes pass `DENVER` to `sunAt()` and `moonAt()`.
 - What belongs to a place keeps that place: plant care, the home's climate, a trip's own forecast, a far spot on Frontier.
 - A page with no window shows it in the Desk's bar (`SkyNote`).
 - His place is private: passkey session only, a town and never a street, only the latest. Never log it, never write it in

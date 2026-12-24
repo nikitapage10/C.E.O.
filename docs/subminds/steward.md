@@ -100,8 +100,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
   pet machines are black (his word, 2026-12-23). A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".
-- **The sky is where Nikita is, not always Denver** (#1386, his ask 2026-12-24): the house, the plants' windows and their light
-  read the Desk's one sky (docs/ROOMS.md "The sky"). Plant care, climate and anything about the home itself stay on the home's own place.
+- **The Haven shows only his home's weather and time** (#1386, Nikita 2026-12-24: "The Haven should only reflect the current
+  weather in Denver, specifically my home"). Every Haven page reads `useHomeSky()` and Denver's sun and hour, never
+  `useOutside()`, which follows him for the other rooms (docs/ROOMS.md "The sky").
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
   invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
   the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its

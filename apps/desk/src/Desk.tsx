@@ -200,7 +200,7 @@ export function Desk({ route }: { route: DeskPage }) {
 
   return (
     <div ref={deskRoot} className="desk" data-route={route} data-hide={hide || undefined} data-phone={phone || undefined}>
-      <DeskSky />
+      <DeskSky home={route === "haven"} />
       {/* On a phone the Desk wears its own frame (#1045, PhoneNav.tsx): a slim bar at the top, the main rooms at the bottom. */}
       {phone ? <PhoneNav route={route} owed={owed} /> : <DeskNav route={route} owed={owed} now={now} />}
 

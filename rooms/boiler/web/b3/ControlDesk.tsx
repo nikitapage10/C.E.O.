@@ -84,7 +84,7 @@ function SkyRow({ signedIn }: { signedIn: boolean }) {
   const can = signedIn && roamsHere();
   return (
     <SwitchRow
-      name="Weather and daylight" line="Every page shows the sky over the place you are in."
+      name="Weather and daylight" line="Every page shows the sky over the place you are in. The Haven always shows your home's."
       state={said === "no" ? "This browser isn't sharing its location. Allow it for this site in the browser's settings." : `Now from: ${here ? SKY_FROM[here.by] : "nothing read yet."}${!can && signedIn ? " Set the exact town from your phone." : ""}`}
     >
       {can && (

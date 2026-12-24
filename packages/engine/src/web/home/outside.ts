@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { readHere, readSky, type Here, type SkyNow } from "../../../../../api/_haven/skyShape.ts";
 import { useDeskAuth } from "../signin.ts";
-import { dayLevel, glowLevel, standAt, sunAt } from "./daylight.ts";
+import { dayLevel, DENVER, glowLevel, standAt, sunAt } from "./daylight.ts";
 
 /**
  * The one sky of the Desk (#1386; Nikita, 2026-12-24: "let's have the weather match all across every page", "based on
@@ -12,6 +12,9 @@ import { dayLevel, glowLevel, standAt, sunAt } from "./daylight.ts";
  * It is the town he is in, which the server works out (api/_haven/here.ts), and only the picture of the sky: what runs
  * the home, and a forecast for a trip or a place on the map, keeps that place's own weather. While this page stands in
  * a place, `sunAt` and `moonAt` with no place of their own mean that place too.
+ *
+ * The Haven is the one exception (Nikita, the same day: "The Haven should only reflect the current weather in Denver,
+ * specifically my home"): it reads `useHomeSky()`, the same thing over his home, wherever he is.
  *
  * Asked for once for the whole Desk, signed in and in sight only, every ten minutes. The last answer is kept on the
  * device, so a page opens under the right sky. Signed out, or with nothing ever read: a clear sky over Denver.
@@ -132,15 +135,23 @@ const STALE_MS = 3 * 60 * 60_000;
 /** A device says where it is this often at most. */
 const TELL_MS = 30 * 60_000;
 
-function kept(): { here: Here | null; sky: SkyNow | null } {
+interface Read {
+  here: Here | null;
+  sky: SkyNow | null;
+  /** The reading over his home. */
+  homeSky: SkyNow | null;
+}
+const NOTHING: Read = { here: null, sky: null, homeSky: null };
+
+function kept(): Read {
   try {
-    const v = JSON.parse(localStorage.getItem(KEPT) ?? "null") as { here?: unknown; sky?: unknown } | null;
-    return { here: readHere(v?.here), sky: readSky(v?.sky) };
+    const v = JSON.parse(localStorage.getItem(KEPT) ?? "null") as { here?: unknown; sky?: unknown; homeSky?: unknown } | null;
+    return { here: readHere(v?.here), sky: readSky(v?.sky), homeSky: readSky(v?.homeSky) };
   } catch {
-    return { here: null, sky: null };
+    return NOTHING;
   }
 }
-function keep(v: { here: Here | null; sky: SkyNow | null } | null) {
+function keep(v: Read | null) {
   try {
     if (v?.here) localStorage.setItem(KEPT, JSON.stringify(v));
     else localStorage.removeItem(KEPT);
@@ -150,16 +161,20 @@ function keep(v: { here: Here | null; sky: SkyNow | null } | null) {
 }
 
 /** `at` moves on every minute, so the light and the hour do too. */
-const useStore = create<{ here: Here | null; sky: SkyNow | null; at: number }>(() => {
+const useStore = create<Read & { at: number }>(() => {
   const was = kept();
   if (was.here) standAt(was.here.lat, was.here.lon);
   return { ...was, at: Date.now() };
 });
 
-function view({ here, sky: last, at }: { here: Here | null; sky: SkyNow | null; at: number }): Outside {
-  const sky = last && at - last.at < STALE_MS ? last : null, look = lookOf(sky), when = new Date(at), { alt } = sunAt(when);
+function view({ here, sky: last, at }: Pick<Read, "here" | "sky"> & { at: number }): Outside {
+  const sky = last && at - last.at < STALE_MS ? last : null, look = lookOf(sky), when = new Date(at), { alt } = sunAt(when, here?.lat, here?.lon);
   return { known: here !== null, here, place: here ? `${Math.round(here.lat)},${Math.round(here.lon)}` : "", sky, look, ...kindOf(look), alt, day: dayLevel(alt), glow: glowLevel(alt), hour: hourIn(here?.zone, when) };
 }
+/** His home's town and clock, whether or not anything has been read. */
+export const HOME: Here = { ...DENVER, zone: "America/Denver", by: "home" };
+/** The same reading over his home. */
+export const homeView = (s: Read & { at: number }): Outside => ({ ...view({ here: HOME, sky: s.homeSky, at: s.at }), known: s.here !== null });
 export const outsideNow = (): Outside => view({ ...useStore.getState(), at: Date.now() });
 
 /* ── asking ── */
@@ -180,13 +195,15 @@ async function ask(tell?: { lat?: number; lon?: number; zone?: string }): Promis
       ...(tell ? { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(tell) } : { headers: { Accept: "application/json" } }),
     });
     if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return;
-    const got = (await res.json()) as { sky?: unknown; here?: unknown }, here = readHere(got.here), had = useStore.getState();
+    const got = (await res.json()) as { sky?: unknown; here?: unknown; homeSky?: unknown }, here = readHere(got.here), had = useStore.getState();
     if (!here) return;
     // A failed reading keeps the last one, but only over the same place.
     const sky = readSky(got.sky) ?? (had.here && had.here.lat === here.lat && had.here.lon === here.lon ? had.sky : null);
+    // Said on its own only while he is away: at home it is the one sky.
+    const homeSky = here.by === "home" ? sky : (readSky(got.homeSky) ?? had.homeSky);
     standAt(here.lat, here.lon);
-    keep({ here, sky });
-    useStore.setState({ here, sky, at: Date.now() });
+    keep({ here, sky, homeSky });
+    useStore.setState({ here, sky, homeSky, at: Date.now() });
   } catch {
     // No answer: the sky it has stays until it is too old to call now.
   }
@@ -258,7 +275,7 @@ function watch(): () => void {
         askedAt = clockAt = toldAt = 0;
         keep(null);
         standAt();
-        useStore.setState({ here: null, sky: null, at: Date.now() });
+        useStore.setState({ ...NOTHING, at: Date.now() });
       }
     });
     void look();
@@ -290,4 +307,11 @@ export function useOutside(on = true): Outside {
   const s = useStore();
   useEffect(() => (on ? watch() : undefined), [on]);
   return useMemo(() => view(s), [s]);
+}
+
+/** The sky and the hour over his home, wherever he is: for the Haven's pages only. */
+export function useHomeSky(on = true): Outside {
+  const s = useStore();
+  useEffect(() => (on ? watch() : undefined), [on]);
+  return useMemo(() => homeView(s), [s]);
 }

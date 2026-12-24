@@ -37,9 +37,7 @@ const TOWER_TALL: [number, number] = [0.7, 0.56];
 /** Changes when the pictures do, so nobody keeps an old one. */
 const V = "4";
 const at = (file: string) => `/desk/spire/${file}?v=${V}`;
-/** The hours whose pictures are finished; the others show dusk until theirs are. */
-const DONE: readonly Mood[] = ["dusk"];
-export const pictureOf = (place: Floor, mood: Mood, shape: Shape) => at(`${place}-${DONE.includes(mood) ? mood : "dusk"}-${shape}.webp`);
+export const pictureOf = (place: Floor, mood: Mood, shape: Shape) => at(`${place}-${mood}-${shape}.webp`);
 
 interface View {
   eye: number[];

@@ -4,6 +4,8 @@ import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { navigateTo } from "../../../apps/world/src/route.ts";
 import { EVERY_MAX, EVERY_MIN, GROUP_NAME, PLANTS, PLANT_GROUPS, dayKey, dayNumber, daysLeft, dueWord, inGroup, levelOf, repotOf, taleId, type Absent, type PlantId, type PlantState } from "../../../api/_haven/plantShape.ts";
 import { loadPlants, sendPlant, type PlantAct, type PlantsLoad } from "./plants.ts";
+import { lookOf, useSky } from "./skyNow.ts";
+import { overheard } from "./plantOverheard.ts";
 import { loadOfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import type { Place, PlantScene } from "./plantScene.ts";
 import { COURT, COURT_STORY } from "./plantCourt.ts";
@@ -107,6 +109,8 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
     };
   }, [go, label]);
   useEffect(() => scene.current?.run(shown), [shown, drawn]);
+  const sky = useSky(shown);
+  useEffect(() => scene.current?.weather(lookOf(sky)), [sky, drawn]);
   const absent = load.state === "ready" ? load.absent : [], told = absent.find((a) => a.name === story), fate = told?.fate, species = told?.species ?? "";
   useEffect(() => {
     if (open) scene.current?.focus(open);
@@ -186,6 +190,7 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
       <input id="pl-ahead" type="range" min={0} max={AHEAD_MAX} value={ahead} onChange={(e) => setAhead(Number(e.target.value))} aria-valuetext={ahead ? dayWord(at) : "Today"} />
     </footer>
   );
+  const said = plants && !ahead ? overheard(plants, sky, now) : null;
   let panel: ReactNode;
   if (!plants)
     panel = (
@@ -202,7 +207,13 @@ export function PlantsTab({ start = "cabinet" }: { start?: Place }) {
   else if (told) panel = <Story a={told} told={!!tale} onBack={() => go(null)} />;
   else
     // The room being looked at comes first.
-    panel = [...[...PLANT_GROUPS].sort((a, b) => Number(b === place && b === "office") - Number(a === place && a === "office")).map((g) => {
+    panel = [said && (
+      <button type="button" className="pl-said" key="said" onClick={() => go(said.who)}>
+        <span>“{said.text}”</span>
+        <small>{PLANTS[said.who].name}, overheard at court</small>
+      </button>
+    ),
+    ...[...PLANT_GROUPS].sort((a, b) => Number(b === place && b === "office") - Number(a === place && a === "office")).map((g) => {
       const ids = inGroup(g), empty = ids.filter((id) => (daysLeft(by(id)!, at) ?? 1) <= 0);
       return (
         <section className="pl-grp" key={g}>

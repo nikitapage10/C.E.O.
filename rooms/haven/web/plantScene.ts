@@ -13,6 +13,7 @@ import { createAct, type Act } from "./plantActs.ts";
 import { wither, type Skin } from "./plantProps.ts";
 import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { OFFICE_X, buildRooms, catRounds } from "./plantRooms.ts";
+import type { SkyLook } from "./skyNow.ts";
 import { movers, weld } from "./plantWeld.ts";
 import { createStage, hasHouse, type Stage, type StageId } from "./plantStage.ts";
 
@@ -475,6 +476,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
     [sun.power, sun.tint, sun.angle] = [6 + 34 * day, day > 0.5 ? 0xffeccd : 0x93abe6, 0.46];
     [sill.power, sill.tint] = [0.25 + 0.7 * day, day > 0.5 ? 0xdbe8fa : 0x7f93cc];
   }
+  // The sun lamps: what the clock gives them, less what the cloud takes.
+  const suns = [[home.cabinet[1]!, 6, 34 * day], [home.office[0]!, 15, 6 * day], [home.office[1]!, 5, 26 * day]] as const;
   const AIR = { cabinet: 0.12 + 0.2 * day, office: 0.16 + 0.2 * day };
   const stages = new Map<StageId, Stage>();
   /** The plants who aren't here, built when their page is first opened. */
@@ -769,6 +772,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
 
   const col = new THREE.Color(), m4 = new THREE.Matrix4();
   function step(dt: number, t: number) {
+    rooms.weather.step(dt, t, still);
+    for (const [lamp, base, by] of suns) lamp.power = base + by * (0.35 + 0.65 * rooms.weather.sun);
     wind.value = still ? 0 : t;
     blades.rotation.z -= still ? 0 : dt * 9;
     for (const p of Object.values(P)) {
@@ -866,6 +871,10 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
       wanted = isHouse(id) ? id : null;
       place = id === "snake" || id === "zz" ? "office" : "cabinet";
       drag.yaw = drag.pitch = 0;
+    },
+    /** The sky outside, as the station near home reports it. */
+    weather(look: SkyLook) {
+      rooms.weather.set(look);
     },
     /** Acts out the open noble's tale by the recording's clock, or, with null, lets the light come back. */
     tell(tale: Telling | null) {

@@ -93,9 +93,9 @@ export function ways(id: Floor, needs: Partial<Record<Floor, boolean>>, ideas: n
       const at = strand((i / 3) * TAU, 15 + i * 2);
       out.push({ at, n: 120, stray: 4, glow: 0.6, thread: 0.09, takes: 75, color, haze: [9, 0.2] });
     });
-    // A floor that needs him wears a slow ring of its own.
+    // A floor that needs him wears a slow ring of its own. No haze: seen from the side, a band has nothing to show.
     for (const f of Object.keys(STOP_Z) as Inside[])
-      if (needs[f]) out.push({ at: run(60, (k) => skin(TAU * k, (STOP_Z[f] + 190) / 560, 7)), n: 26, stray: 2, glow: 0.6, thread: 0, takes: 34, color: EMBER, haze: [6, 0.16] });
+      if (needs[f]) out.push({ at: run(60, (k) => skin(TAU * k, (STOP_Z[f] + 190) / 560, 7)), n: 64, stray: 3, glow: 0.42, thread: 0, takes: 34, color: EMBER });
   }
   if (id === "boardroom") {
     // Each seat on the agenda is wired to the tower over the table.

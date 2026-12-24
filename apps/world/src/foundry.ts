@@ -86,6 +86,16 @@ export const MODEL: Record<CrewId, { name: "Haiku" | "Sonnet" | "Opus"; colour: 
   caret: { name: "Opus", colour: "#ffb04a" },
 };
 
+/** Nikita through Skippy, from the Desk's idea box, or in a chat; the Foundry's own suggestion; or a check that failed or came due. */
+export type AskedBy = "skippy" | "desk" | "chat" | "foundry" | "check";
+
+/** Who asked for a job, from its kind and what its issue says. */
+export function askedBy(kind: CrateKind, body: string): AskedBy {
+  if (/filed by Desk Skippy|\*\*From Nikita \(asked Skippy/.test(body)) return "skippy";
+  if (/\*\*From Nikita\b/.test(body)) return "desk";
+  return kind === "chat" ? "chat" : kind === "idea" || kind === "build" ? "foundry" : "check";
+}
+
 export interface Crate {
   number: number;
   title: string;
@@ -111,6 +121,8 @@ export interface Crate {
    * feature thread's name; "" when the issue has none ({@link threadOf} then infers one).
    */
   thread?: string;
+  /** Who asked for it, from the issue's own words ({@link askedBy}). */
+  asked?: AskedBy;
   /** Date.now() the issue was opened. */
   createdAt?: number;
   /** Small, medium or large, when the issue says. */
@@ -613,7 +625,7 @@ export function parseCrates(issues: GhIssue[], now = Date.now()): Crate[] {
       state = labels.has("foundry:stuck") || labels.has("foundry:blocked") ? "stuck" : labels.has("foundry:ready") ? "ready" : labels.has("foundry:working") ? "working" : "queued";
     }
     const rung = labels.has("rung:3") ? 3 : labels.has("rung:2") ? 2 : labels.has("rung:1") ? 1 : null;
-    crates.push({ number: issue.number, title: issue.title, kind, state, rung, url: issue.html_url, updatedAt, ...(closedAt !== undefined && { closedAt }), ...(issue.created_at && { createdAt: Date.parse(issue.created_at) }), revising: labels.has("foundry:revise"), asking: kind === "idea" && labels.has("foundry:question"), paused: state === "working" && labels.has("foundry:paused"), ...(labels.has(AUTO_LABEL) && { auto: true }), ...readBody(issue.body ?? "") });
+    crates.push({ number: issue.number, title: issue.title, kind, state, rung, url: issue.html_url, updatedAt, ...(closedAt !== undefined && { closedAt }), ...(issue.created_at && { createdAt: Date.parse(issue.created_at) }), revising: labels.has("foundry:revise"), asking: kind === "idea" && labels.has("foundry:question"), paused: state === "working" && labels.has("foundry:paused"), ...(labels.has(AUTO_LABEL) && { auto: true }), asked: askedBy(kind, issue.body ?? ""), ...readBody(issue.body ?? "") });
   }
   return crates.sort((a, b) => b.updatedAt - a.updatedAt);
 }

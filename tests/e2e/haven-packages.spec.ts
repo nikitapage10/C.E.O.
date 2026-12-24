@@ -39,7 +39,8 @@ async function stub(page: Page, some: boolean) {
     { key: "bbbbbbbbbbbb", shop: "eBay", stage: "shipped", count: 1, what: "Brass desk clock", due: day(1), hours: "", at: now - 20 * HOUR },
   ];
   let account = { state: "none", checkedAt: null as number | null, okAt: null as number | null, found: undefined as { waiting: number; collected: number } | undefined };
-  const view = () => ({ onWay: some ? [] : trips, packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
+  let vacation: { by: string; start: number; end: null; until: number } | null = null;
+  const view = () => ({ vacation, vacationRead: null, onWay: some ? [] : trips, packages: shelf.map((p) => (p.cleared ? { ...p, code: null, undo: true } : p)), account, ready: true });
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: { issues: [], runs: { workflow_runs: [] }, e2e: { workflow_runs: [] }, pulls: [], commits: [] } }));
   await page.route(`${BASE}/api/desk-auth`, (r) => r.fulfill({ json: { ready: true, signedIn: true, until: now + 30 * 60_000, hardUntil: now + 8 * HOUR, device: "Test device", devices: [] } }));
@@ -53,6 +54,10 @@ async function stub(page: Page, some: boolean) {
       posts.push(b);
       if (b.action === "signin" && b.password !== "right-one") return r.fulfill({ status: 422, json: { error: "refused" } });
       if (b.action === "signin") account = { state: "ok", checkedAt: Date.now(), okAt: Date.now(), found: { waiting: 0, collected: 3 } };
+      if (b.action === "vacation") {
+        vacation = { by: "hand", start: Date.now(), end: null, until: Date.now() + 30 * 24 * HOUR };
+        shelf = shelf.map((p) => ({ ...p, hold: { by: "hand", until: vacation!.until } }));
+      }
       if (b.action === "picked" || b.action === "undo") shelf = shelf.map((p) => (b.ids!.includes(p.id) ? { ...p, cleared: b.action === "picked" ? { how: "tap", at: Date.now() } : null } : p));
     }
     return r.fulfill({ json: view() });
@@ -81,10 +86,11 @@ test("the shelf: the most urgent first, the code at the kiosk, Got it and Undo (
   await expect(pk.locator("h3")).toHaveText("Box 32");
   await expect(pk.locator(".pk-fee")).toContainText("then $5 a day");
   // The test browser's clock is not the one at home.
-  await expect(pk.locator(".pk-away a")).toHaveAttribute("href", /^https:\/\/myaccount\.us\.parcelpending\.com/);
+  await expect(pk.locator(".pk-vac a")).toHaveAttribute("href", /^https:\/\/myaccount\.us\.parcelpending\.com/);
   await page.evaluate(() => Object.defineProperty(navigator, "share", { configurable: true, value: async (d: { text: string }) => void ((window as unknown as { sent: string }).sent = d.text) }));
   await pk.getByRole("button", { name: "Have someone else pick it up" }).click();
   expect(await page.evaluate(() => (window as unknown as { sent: string }).sent)).toContain("box 32 at Kiosk B. Type 5060 7080");
+  await expect(pk.locator(".pk-now").getByRole("img", { name: "USPS" })).toBeVisible();
   await settle(page, "phone", 9_000);
   await pk.getByRole("button", { name: "Show at the kiosk" }).click();
   const pass = page.getByRole("dialog", { name: "Pickup code" });
@@ -97,7 +103,12 @@ test("the shelf: the most urgent first, the code at the kiosk, Got it and Undo (
   await expect(pk.getByRole("heading", { name: "2 packages waiting" })).toBeVisible();
   await pk.getByRole("button", { name: "Undo" }).click();
   await expect(pk.getByRole("heading", { name: "3 packages waiting" })).toBeVisible();
-  expect(posts.map((p) => p.action)).toEqual(["opened", "picked", "undo"]);
+  const vacation = pk.getByRole("switch", { name: "Vacation mode is on" });
+  await expect(vacation).toHaveAttribute("aria-checked", "false");
+  await vacation.click();
+  await expect(vacation).toHaveAttribute("aria-checked", "true");
+  await expect(pk.locator(".pk-fee")).toHaveText(/No daily fee/);
+  expect(posts.map((p) => p.action)).toEqual(["opened", "picked", "undo", "vacation"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import "@fontsource-variable/bodoni-moda";
 import "@fontsource-variable/jost";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLite } from "@ceo/engine/web/lite.ts";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
 import { closeClock, useHome, type DeviceReading, type PetHabit } from "@ceo/desk/homeDevices.ts";
@@ -11,6 +12,7 @@ import { Said } from "./Said.tsx";
 import { ago, pct, waitFor } from "./say.ts";
 import { flowing } from "./plates.ts";
 import { BOOTHS, postersOf, statesOf, type Booth, type Pets } from "./petBooths.ts";
+import { PetsStill } from "./PetsStill.tsx";
 import type { Insets, PetStage } from "./petStage.ts";
 import "./sheetfull.css";
 import "./pets.css";
@@ -84,7 +86,10 @@ export function PetsPage({ devices, asking = false, petlibro, whisker }: { devic
   const step = useCallback((by: 1 | -1) => setPick((p) => BOOTHS[(BOOTHS.findIndex((b) => b.id === (p ?? atNow.current ?? "dry")) + by + BOOTHS.length) % BOOTHS.length]!.id), []);
   const atNow = useRef(at);
   atNow.current = at;
+  // A Mac that struggles with the 3D gets pictures of the same room, and so does a browser that can't draw it at all.
+  const lite = useLite(), still = lite || gl === "none";
   useEffect(() => {
+    if (lite) return setGl("idle");
     let gone = false, ro: ResizeObserver | null = null;
     void import("./petStage.ts")
       .then((m) => {
@@ -103,7 +108,7 @@ export function PetsPage({ devices, asking = false, petlibro, whisker }: { devic
       stage.current?.dispose();
       stage.current = null;
     };
-  }, [insets, step]);
+  }, [insets, step, lite]);
   useEffect(() => {
     stage.current?.set(statesOf(pets, cycled));
     stage.current?.setPosters(posters);
@@ -210,8 +215,8 @@ export function PetsPage({ devices, asking = false, petlibro, whisker }: { devic
   };
   const open = at ? BOOTHS.find((b) => b.id === at)! : null;
   return (
-    <div className="pt" ref={root} data-gl={gl} data-at={at ?? "all"}>
-      <canvas ref={canvas} className="pt-gl" aria-hidden="true" />
+    <div className="pt" ref={root} data-gl={still ? "still" : gl} data-at={at ?? "all"}>
+      {still ? <PetsStill at={at} states={statesOf(pets, cycled)} posters={posters} /> : <canvas ref={canvas} className="pt-gl" aria-hidden="true" />}
       <header className="pt-head" ref={head}>
         <p className="pt-say" role="status">
           {asking ? "Asking the cat's machines…" : sentence(pets, habit)}
@@ -239,10 +244,9 @@ export function PetsPage({ devices, asking = false, petlibro, whisker }: { devic
           </section>
         </div>
       ) : (
-        <div className="pt-cols">
+        <div className={`pt-cols${still ? " pt-frame is-wall" : ""}`}>
           {BOOTHS.map((b) => (
             <button key={b.id} type="button" data-warn={posters[b.id].warn || undefined} onClick={() => setPick(b.id)} aria-label={`${b.name}: ${[posters[b.id].big, posters[b.id].small].filter(Boolean).join(", ")}${posters[b.id].warn ? ", needs a look" : ""}`}>
-              {gl === "none" && <em>{posters[b.id].big}</em>}
               <span>{b.name}</span>
               <small>{posters[b.id].warn ? "Needs a look" : "Open"}</small>
             </button>

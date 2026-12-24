@@ -3,6 +3,7 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
+import sharp from "sharp";
 import { startDistServer } from "./dist-server.ts";
 
 /**
@@ -152,3 +153,31 @@ test("signed in, a thread's own steps, model and usage show on its job, and the 
   await expect(hall.getByRole("slider", { name: "Time" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for (const [name, at, moves] of [
+  ["runs the work while someone is on a job", minsAgo(2), true],
+  ["rests when nobody is on anything", minsAgo(70), false],
+] as const)
+  test(`the light version ${name}`, async ({ page }) => {
+    await stub(page, false);
+    const still = { ...FEED, open: [], issues: FEED.issues.map((i) => ({ ...i, updated_at: at })) };
+    await page.route(`${BASE}/api/foundry-feed`, (r) => r.fulfill({ json: still }));
+    await page.setViewportSize({ width: 1000, height: 640 });
+    await page.goto(`${BASE}/foundry?lite=on`);
+    const canvas = page.locator(".fh-cv");
+    await expect(page.locator('.fh-hall[data-gl="on"]')).toBeVisible({ timeout: 120_000 });
+    let last: Buffer | null = null;
+    /** How much of the picture changed since the last look, in color values. */
+    const changed = async () => {
+      const raw = await sharp(await canvas.screenshot()).removeAlpha().raw().toBuffer(), was = last;
+      last = raw;
+      return was ? raw.reduce((n, v, k) => n + (Math.abs(v - was[k]!) > 6 ? 1 : 0), 0) : Infinity;
+    };
+    if (moves) {
+      // Past the time the camera takes to settle, what still changes is work.
+      await page.waitForTimeout(45_000);
+      await changed();
+      await page.waitForTimeout(3000);
+      expect(await changed()).toBeGreaterThan(5000);
+    } else await expect.poll(changed, { timeout: 120_000, intervals: [5000] }).toBeLessThan(2000);
+  });

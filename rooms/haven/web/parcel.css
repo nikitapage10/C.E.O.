@@ -184,13 +184,21 @@
 }
 .pcl-label p {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
   font-size: 15px;
   font-weight: 650;
   line-height: 1.2;
 }
-.pcl-label p > span:last-child {
+.pcl-label .pk-mark {
+  width: 32px;
+  height: 22px;
+  border-radius: 2px;
+}
+.pcl-label .pk-mark + * {
+  margin-left: auto;
+}
+.pcl-label p > span:last-child:not(.pk-mark + *) {
   color: #50575e;
   font-weight: 450;
 }

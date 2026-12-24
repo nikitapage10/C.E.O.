@@ -76,8 +76,51 @@ export interface Package {
   feePinged: boolean;
   openedAt: number | null;
   rate?: number;
+  /** Vacation mode at the lockers keeps it free this long (holdFees). */
+  hold?: Hold;
   /** What a shop's own delivery mail says came at that time (nameInside). An inference, worded as one. */
   inside?: Inside;
+}
+
+/* ── vacation mode ── */
+
+/** The lockers' vacation mode: no daily fee until the end of the day after it ends. Read from the account, or his own word for it. */
+export interface Vacation {
+  by: "account" | "hand";
+  start: number;
+  /** Its last moment, or null when he only said that it is on. */
+  end: number | null;
+  /** When a fee can start again. */
+  until: number;
+}
+export interface Hold {
+  by: Vacation["by"];
+  until: number;
+}
+/** The lockers allow 30 days of it at a time, so his own word for it lasts no longer. */
+export const VACATION_MAX_MS = 30 * DAY;
+
+export const vacationOn = (v: Vacation | null | undefined, now: number): v is Vacation => Boolean(v && now >= v.start && now < v.until);
+/** Whether vacation mode is keeping this one free right now. */
+export const isHeld = (p: { hold?: Hold }, now: number): boolean => p.hold !== undefined && now < p.hold.until;
+
+/**
+ * Marks what vacation mode keeps free, so every date, ping and to-do that asks feeAt follows it. One whose free days end
+ * before it starts isn't kept until it does. A new end asks the one question again when that end comes.
+ */
+export function holdFees(s: Shelf, now: number): Shelf {
+  const v = s.vacation;
+  const packages = s.packages.map((p): Package => {
+    if (p.cleared) return p;
+    // It ran out while the package waited: the fee counts from there.
+    if (p.hold && now >= p.hold.until && !vacationOn(v, now)) return p;
+    const raw = p.deliveredAt + p.freeDays * DAY;
+    const hold = v && now < v.until && raw < v.until && (raw >= v.start || now >= v.start) ? { by: v.by, until: v.until } : null;
+    if (hold?.by === p.hold?.by && hold?.until === p.hold?.until) return p;
+    const { hold: _, ...rest } = p;
+    return hold ? { ...rest, hold, asked: false } : rest;
+  });
+  return { ...s, packages };
 }
 
 /* ── on the way ── */
@@ -197,19 +240,25 @@ export interface Shelf {
   shipped?: boolean;
   /** The to-do on Today that stands for what waits (./packageTodo.ts). */
   todo?: ShelfTodo;
+  /** Vacation mode at the lockers, and whether the account's last answer about it could be read. */
+  vacation?: Vacation;
+  vacationRead?: "ok" | "failed";
 }
 export interface ShelfTodo {
   id: string;
   /** The packages it last stood for. */
   ids: string[];
+  /** The time it was given, null for none. A different one on the to-do is his own. */
+  due?: string | null;
 }
 
 export const emptyShelf = (): Shelf => ({ v: 1, packages: [], backfilled: false, mailAt: null, account: { state: "none", checkedAt: null, okAt: null } });
 
 export const waiting = (s: Pick<Shelf, "packages">): Package[] => s.packages.filter((p) => !p.cleared);
 
-/** When free pickup ends. */
-export const feeAt = (p: Pick<Package, "deliveredAt" | "freeDays">): number => p.deliveredAt + p.freeDays * DAY;
+type Clocked = Pick<Package, "deliveredAt" | "freeDays" | "hold">;
+/** When free pickup ends: after the free days, or once vacation mode stops keeping it free. */
+export const feeAt = (p: Clocked): number => Math.max(p.deliveredAt + p.freeDays * DAY, p.hold?.until ?? 0);
 
 export const sameSpot = (a: Spot | null, b: Spot | null): boolean => (!a || !b ? a === b : a.kind === "box" && b.kind === "box" ? a.box === b.box : a.kind === b.kind);
 
@@ -289,6 +338,8 @@ export function clearQuiet(packages: readonly Package[], now: number): Package[]
     const missed = nextReminder(p) + REMINDER_GRACE_MS;
     if (p.cleared || now < missed) return p;
     if (p.seenAt !== null && p.seenAt >= nextReminder(p)) return p;
+    // The lockers may send no reminders on vacation, so silence says nothing then: the account or his tap clears it.
+    if (isHeld(p, now)) return p;
     return { ...p, cleared: { how: "quiet", at: missed } };
   });
 }
@@ -354,9 +405,10 @@ export function fillHistory(packages: readonly Package[], parcels: readonly Acco
 
 export type FeeTone = "free" | "soon" | "fee";
 /** The free-pickup clock: how long is left, or the fee that is running. */
-export function feeClock(p: Pick<Package, "deliveredAt" | "freeDays" | "fee">, now: number): { tone: FeeTone; text: string; left: number } {
+export function feeClock(p: Clocked & Pick<Package, "fee">, now: number): { tone: FeeTone; text: string; left: number } {
   const left = feeAt(p) - now;
   if (left <= 0) return { tone: "fee", text: p.fee ? `$${p.fee} storage fee` : "Storage fee running", left };
+  if (isHeld(p, now) && (p.hold!.by === "hand" || left > DAY)) return { tone: "free", text: "No daily fee", left };
   const h = Math.floor(left / HOUR);
   const text = left < HOUR ? `${Math.max(1, Math.floor(left / MINUTE))} min free` : h < 48 ? `${h} h free` : `${Math.floor(h / 24)} days free`;
   return { tone: left <= 6 * HOUR ? "soon" : "free", text, left };

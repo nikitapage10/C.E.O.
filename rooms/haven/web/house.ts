@@ -217,6 +217,19 @@ export function fitView(box: { x0: number; x1: number; z0: number; z1: number; h
   return { r: hi, pan: [W / 2 + (b.x0 + b.x1) / 2 - icx, H / 2 - (b.y0 + b.y1) / 2 - icy] as [number, number] };
 }
 
+/** The doorway between the kitchen and the utility closet (the laundry's machines stand in it): along x or not, its line, its two ends, and which way the closet lies. */
+export function utilityDoorway(plan: HavenPlan): { hz: boolean; line: number; span: [number, number]; into: 1 | -1 } | null {
+  const room = plan.rooms.find((r) => r.id === "laundry"), kitchen = plan.rooms.find((r) => r.id === "kitchen");
+  if (!room || !kitchen) return null;
+  for (const [x0, y0, x1, y1] of plan.doors) {
+    const hz = y0 === y1, line = hz ? y0 : x0, span: [number, number] = hz ? [Math.min(x0, x1), Math.max(x0, x1)] : [Math.min(y0, y1), Math.max(y0, y1)];
+    const mid = (span[0] + span[1]) / 2;
+    const has = (r: HavenPlan["rooms"][number], d: number): boolean => r.parts.some(([x, y, w, h]) => (hz ? mid > x && mid < x + w && line + d > y && line + d < y + h : mid > y && mid < y + h && line + d > x && line + d < x + w));
+    for (const into of [1, -1] as const) if (has(room, into * 4) && has(kitchen, -into * 4)) return { hz, line, span, into };
+  }
+  return null;
+}
+
 /** The walls: every room part's edges, merged where they run together, with the doors and balcony doors cut out. Generic. */
 /** Storeys of the building under the home (#1035): it is up on an upper floor, the ground and the street well below. */
 export const STOREYS_BELOW = 5;
@@ -709,6 +722,7 @@ export class House {
     wear.cloth(G.mats.pad, 0.02, 0.4);
     this.disposers.push(() => (G.dispose(), disposeMats(G.mats), disposeHomeMats(M), Object.values(S).forEach((m) => m.dispose()), wear.dispose()));
     this.windows(G);
+    this.utilityDoor(G, M);
     this.balconies(G);
     this.rugs(G, wear.cloth);
     this.furniture(G, M, S);
@@ -1029,6 +1043,36 @@ export class House {
     if (!list.length) return;
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), mat, list, 2));
     this.world.add(this.instanced(new THREE.BoxGeometry(1, 1, 1), lights, list.map((b) => ({ ...b, sx: b.sx + 0.002, sz: b.sz + 0.002 })), 3));
+  }
+
+  /**
+   * The utility closet by the projector is the one room with its door drawn (Nikita, 2026-12-23): a plain white leaf in
+   * its frame, standing a little open into the closet, 80 inches high like a real one.
+   */
+  private utilityDoor(G: GymGeo, M: HomeMats) {
+    const seg = utilityDoorway(this.plan);
+    if (!seg) return;
+    const { hz, into } = seg, [a, b] = seg.span;
+    const len = (b - a) / U, high = 0.8, jamb = 0.03, deep = T + 0.03, leaf = len - jamb * 2 - 0.012, thick = 0.032;
+    const g = new THREE.Group();
+    // Built along local X from the hinge, the closet toward local +Z.
+    g.position.set(this.wx(hz ? a : seg.line), 0, this.wz(hz ? seg.line : a));
+    g.rotation.y = hz ? 0 : -Math.PI / 2;
+    const flip = hz ? into : -into;
+    for (const x of [jamb / 2, len - jamb / 2]) G.b(g, M.white, jamb, high + jamb, deep, x, (high + jamb) / 2, 0);
+    G.b(g, M.white, len, jamb, deep, len / 2, high + jamb / 2, 0);
+    const door = new THREE.Group();
+    door.position.set(jamb + 0.006, 0, flip * (deep / 2 - thick / 2));
+    door.rotation.y = -flip * 0.5;
+    G.b(door, M.white, leaf, high - 0.012, thick, leaf / 2, high / 2, 0);
+    // Two flat raised panels a side, and a black lever.
+    for (const s of [-1, 1]) {
+      for (const [y, h] of [[0.21, 0.3], [0.57, 0.36]] as const) G.b(door, M.white, leaf * 0.7, h, 0.008, leaf / 2, y, s * (thick / 2 + 0.003));
+      G.b(door, M.black, 0.075, 0.009, 0.014, leaf - 0.065, 0.38, s * (thick / 2 + 0.028));
+      G.b(door, M.black, 0.02, 0.014, 0.03, leaf - 0.035, 0.38, s * (thick / 2 + 0.014));
+    }
+    g.add(door);
+    this.still.add(g);
   }
 
   private furniture(G: GymGeo, M: HomeMats, S: SeatMats) {

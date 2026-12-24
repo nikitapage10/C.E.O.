@@ -135,6 +135,32 @@ function style(tiles) {
   };
 }
 
+/** The kinds of real place the open map can light up, by its own words for them. */
+const kinds = (...c) => ["any", ["in", ["get", "class"], ["literal", c]], ["in", ["get", "subclass"], ["literal", c]]];
+const exact = (...c) => ["in", ["get", "subclass"], ["literal", c]];
+// what a kind mostly means, before the rest of it
+const FIRST = /^(supermarket|nightclub|music_venue|department_store|mall)$/;
+const KINDS = {
+  food: kinds("restaurant", "fast_food", "cafe", "bakery", "ice_cream", "food_court"),
+  night: kinds("bar", "beer", "pub", "nightclub", "music_venue", "theatre", "cinema", "arts_centre"),
+  shop: kinds("shop", "grocery", "supermarket", "clothing_store", "alcohol_shop", "music", "hardware", "mall", "department_store"),
+  air: kinds("park", "garden", "playground", "pitch", "stadium", "sports_centre", "swimming", "golf", "attraction", "viewpoint", "dog_park"),
+  ride: kinds("railway", "bus", "airport", "aerialway", "harbor", "bicycle_rental", "tram_stop", "station"),
+  grocery: exact("supermarket", "greengrocer", "grocery", "health_food", "organic", "farm", "butcher"),
+  club: exact("nightclub", "music_venue", "arts_centre", "bar", "events_venue"),
+  eat: exact("restaurant", "fast_food", "food_court"),
+  coffee: exact("cafe", "coffee", "bakery"),
+  bar: exact("bar", "biergarten", "pub"),
+  move: exact("sports_centre", "fitness_centre", "climbing", "swimming", "swimming_pool", "tennis", "basketball"),
+  park: kinds("park", "garden", "dog_park", "nature_reserve"),
+  show: kinds("cinema", "theatre", "music_venue", "arts_centre"),
+  vet: kinds("veterinary"),
+  barber: kinds("hairdresser", "barber"),
+  pharmacy: kinds("pharmacy", "chemist"),
+  store: kinds( "clothing_store", "music", "hardware", "mall", "department_store", "books", "electronics", "sports"),
+  clean: kinds("laundry", "dry_cleaning"),
+};
+
 let glyphs = null;
 let ready = null;
 let lights = null;
@@ -261,6 +287,11 @@ export async function createWorld(el, opts) {
   city.lost = opts.onLost;
   map.addLayer(city);
   for (const l of over) map.addLayer(l);
+  // one kind of real place, lit up when he asks for it
+  const lamp = { source: "omt", "source-layer": "poi", minzoom: 12.5, filter: false };
+  map.addLayer({ id: "lensglow", type: "circle", ...lamp, paint: { "circle-radius": Z(13, 11, 17, 30), "circle-blur": 1, "circle-opacity": 0.6 } });
+  map.addLayer({ id: "lens", type: "circle", ...lamp, paint: { "circle-color": "#fffaf0", "circle-radius": Z(13, 2.6, 17, 5.5), "circle-stroke-width": 1.6 } });
+  map.addLayer({ id: "lensnames", type: "symbol", ...lamp, layout: { "text-font": ["Jost Medium"], "text-field": NAME, "text-size": Z(13, 13, 18, 17), "text-anchor": "top", "text-offset": [0, 0.7], "text-max-width": 9, "text-padding": 5, "symbol-sort-key": ["get", "rank"] }, paint: { "text-halo-color": "rgba(7,8,13,.9)", "text-halo-width": 1.8 } });
 
   lights ||= fetch("/frontier/lights.json").then((r) => r.json()).then(night);
   void lights
@@ -346,10 +377,14 @@ export async function createWorld(el, opts) {
     shown = key;
     // close in, the city draws its own sky; from further out there is only the dark and a thin gold air round the globe
     map.setSky(z > SHOW - 0.5 ? undefined : { "sky-color": "#07080d", "horizon-color": css(mix([0.1, 0.08, 0.06], [0.3, 0.14, 0.06], z > 8 ? dusk : 0)), "fog-color": "#0a0b11", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.75, "atmosphere-blend": L(0, 0.2, 5, 0.12, 7.5, 0) });
-    // it stays the night network at every hour (Nikita, 2026-12-23): the sky only breathes, and the sun falls on the walls that face it
+    // still black and gold at noon (Nikita, 2026-12-23), but by day the sky is open and the ground and water come up out of the dark ("does it look different when it's daytime?", 2026-12-24)
+    const lift = day * (1 - 0.3 * murk);
+    map.setPaintProperty("bg", "background-color", css(mix([0.039, 0.043, 0.067], [0.071, 0.080, 0.108], lift)));
+    map.setPaintProperty("water", "fill-color", L(0, "#04050a", 6, "#060a14", 13, css(mix([0.027, 0.051, 0.106], [0.062, 0.125, 0.235], lift))));
+    opts.onDay?.(day, dusk);
     const rise = Math.max(0.06, Math.sin(alt)),
       flat = Math.sqrt(1 - rise * rise);
-    city.light({ day: day * 0.3, dusk: dusk * 0.7, murk, white: sky.lies, sun: [Math.sin(az) * flat, rise, -Math.cos(az) * flat], noon: day, low: up > -5 ? dusk : dusk * 0.4 });
+    city.light({ day: day * 0.5, dusk: dusk * 0.85, murk, white: sky.lies, sun: [Math.sin(az) * flat, rise, -Math.cos(az) * flat], noon: day, low: up > -5 ? dusk : dusk * 0.4 });
   }
   const hourly = setInterval(() => (shade(), daylight()), 60000);
   shade();
@@ -364,6 +399,7 @@ export async function createWorld(el, opts) {
     e.type = "button";
     e.className = "fr-pin";
     e.append(document.createElement("span"), document.createElement("i"), document.createElement("u"));
+    e.dataset.kind = p.kind || "place";
     e.onclick = (v) => {
       v.stopPropagation();
       opts.onPick(p.id);
@@ -403,6 +439,13 @@ export async function createWorld(el, opts) {
       if (!lo) used.push(b);
     }
   }
+  // the stars stand still while the world turns under them
+  const stars = () => {
+    const c = map.getCenter();
+    opts.onTurn?.(c.lng, c.lat, map.getZoom());
+  };
+  map.on("move", stars);
+  stars();
   map.on("move", tidy);
   map.on("moveend", () => setTimeout(tidy, 0));
   function marks() {
@@ -422,7 +465,9 @@ export async function createWorld(el, opts) {
       const s = o.e.firstChild;
       s.textContent = "";
       if (p.tag) s.append(Object.assign(document.createElement("small"), { textContent: p.tag }));
+      if (p.mark) s.insertAdjacentHTML("beforeend", p.mark);
       s.append(p.name);
+      o.e.dataset.kind = p.kind || "place";
       o.e.setAttribute("aria-label", p.name);
       o.e.classList.toggle("fr-on", !!p.on);
       o.e.classList.toggle("fr-home", p === ctx.home);
@@ -476,7 +521,7 @@ export async function createWorld(el, opts) {
     const z = map.getZoom();
     if (z < 12.5) return goTo({ lng: e.lngLat.lng, lat: e.lngLat.lat, zoom: z < 6 ? Math.max(z + 3, 5.5) : 14.7 });
     const box = [[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]],
-      f = map.queryRenderedFeatures(box, { layers: ["spots"] })[0],
+      f = map.queryRenderedFeatures(box, { layers: ["lens", "lensnames", "spots"].filter((l) => map.getLayer(l)) })[0],
       name = f?.properties.name_en || f?.properties["name:latin"] || f?.properties.name,
       c = f?.geometry.type === "Point" ? f.geometry.coordinates : null;
     opts.onTap({ lng: c ? c[0] : e.lngLat.lng, lat: c ? c[1] : e.lngLat.lat, ...(name && { name, kind: String(f.properties.subclass || f.properties.class || "").replace(/_/g, " ") }) });
@@ -542,6 +587,31 @@ export async function createWorld(el, opts) {
       open = id;
       city.pick([ctx.home, ...ctx.spots].find((p) => p?.id === id) || null);
       marks();
+    },
+    // lights one kind of real place all over the map, in its own colour; null puts them out
+    setLens(kind, color) {
+      const on = (kind && KINDS[kind] && ["all", ["has", "name"], KINDS[kind]]) || false;
+      for (const l of ["lensglow", "lens", "lensnames"]) map.setFilter(l, on);
+      map.setLayoutProperty("spots", "visibility", on ? "none" : "visible");
+      if (!on) return;
+      map.setPaintProperty("lensglow", "circle-color", color);
+      map.setPaintProperty("lens", "circle-stroke-color", color);
+      map.setPaintProperty("lensnames", "text-color", color);
+    },
+    // the nearest real places of a kind, from the squares already here
+    near(kind, at, n = 8) {
+      if (!KINDS[kind]) return [];
+      const seen = new Map();
+      for (const f of map.querySourceFeatures("omt", { sourceLayer: "poi", filter: ["all", ["has", "name"], KINDS[kind]] })) {
+        const p = f.properties,
+          name = p.name_en || p["name:latin"] || p.name,
+          c = f.geometry.type === "Point" ? f.geometry.coordinates : null;
+        if (!c || !name) continue;
+        const d = km({ lng: c[0], lat: c[1] }, at);
+        if (!(seen.get(name)?.d <= d)) seen.set(name, { name, kind: String(p.subclass || p.class || "").replace(/_/g, " "), lng: c[0], lat: c[1], d });
+      }
+      const far = (x) => x.d / (FIRST.test(x.kind.replace(/ /g, "_")) ? 5 : 1);
+      return [...seen.values()].sort((a, b) => far(a) - far(b)).slice(0, n);
     },
     setFog(on) {
       ctx.fog = on;

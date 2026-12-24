@@ -22,6 +22,9 @@ export interface Spot extends At {
   /** Only suggested: drawn dashed. */
   maybe?: boolean;
   own?: Own;
+  /** What sort of thing it is, which gives its foot its shape, and its small drawing (our own SVG, never his words). */
+  kind?: "place" | "moment" | "coming" | "trip" | "home";
+  mark?: string;
 }
 export interface Pad {
   left: number;
@@ -54,6 +57,10 @@ export interface Options {
   onLost?: () => void;
   /** Live traffic is really on the map (true), or it has stopped answering (false). */
   onTraffic?: (on: boolean) => void;
+  /** How much day and how much dusk there is where he looks, 0 to 1. */
+  onDay?: (day: number, dusk: number) => void;
+  /** The middle of the view, as it moves. */
+  onTurn?: (lng: number, lat: number, zoom: number) => void;
   gone?: () => boolean;
 }
 export interface SkyFacts {
@@ -70,6 +77,8 @@ export interface World {
   setPlaces(p: { home: Spot | null; spots: Spot[]; only?: string[] | null }): void;
   setOpen(id: string | null): void;
   setFog(on: boolean): void;
+  setLens(kind: string | null, color?: string): void;
+  near(kind: string, at: At, n?: number): Array<At & { name: string; kind: string; d: number }>;
   setArcs(list: Array<{ a: [number, number]; b: [number, number]; color: string; w: number }>): void;
   setSky(s: Partial<SkyFacts>): void;
   setTraffic(on: boolean): void;

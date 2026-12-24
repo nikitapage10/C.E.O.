@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, Items, Todo } from "@ceo/desk/frontier/feed.ts";
-import { awayAt, facing, guessPlace, hourThere, keptOf, kmBetween, memoriesOf, miles, movedOf, offeredOf, placesOf, placeValue, questsOf, roundOf } from "./places.ts";
+import { aheadOf, awayAt, facing, guessPlace, hourThere, kmBetween, memoriesOf, memoryValue, miles, movedOf, placesOf, placeValue, questsOf, roundOf, settleOf, storyOf } from "./places.ts";
+import { askedOf, errandOf, ROLE_IDS } from "./intake.ts";
+import { pilesOf, readTaken } from "./photos.ts";
+import { qr } from "./qr.ts";
 import { joined, readDays, readFound, readWeather } from "./outside.ts";
 
 const put = (v: Record<string, unknown>) => ({ v, at: 1 });
@@ -27,8 +30,8 @@ describe("Frontier's places", () => {
   });
   it("only suggests where an errand might be, until he ties it there himself", () => {
     const p = placesOf(ITEMS);
-    expect(guessPlace(p, { key: "t:1", title: "Pick up milk and eggs" })).toMatchObject({ place: { id: "m" }, sure: false });
-    expect(guessPlace(p, { key: "t:1", title: "Pick up milk and eggs", no: new Set(["t:1|m"]) })).toBeNull();
+    expect(guessPlace(p, { key: "t:1", title: "Stop by King Soopers" })).toMatchObject({ place: { id: "m" }, sure: false });
+    expect(guessPlace(p, { key: "t:1", title: "Stop by King Soopers", no: new Set(["t:1|m"]) })).toBeNull();
     expect(guessPlace([{ ...p[1]!, q: ["t:1"] }], { key: "t:1", title: "Anything" })).toMatchObject({ sure: true });
     expect(guessPlace(p, { key: "t:3", title: "Veterinary appointment" })).toMatchObject({ place: { id: "v" }, sure: false });
     expect(guessPlace(p, { key: "t:2", title: "Reply to the landlord" })).toBeNull();
@@ -40,8 +43,9 @@ describe("Frontier's quests", () => {
     const events = [ev("Dinner at Sample Ramen", "2026-12-24"), ev("Dinner at Sample Ramen", "2026-12-31"), ev("Standup", "2026-12-24", { where: "https://zoom.us/x" }), ev("Barber", "2026-12-23", { where: "1 Main St" }), ev("Haircut", "2026-12-26", { where: "1 Main St" }), ev("Think", "2026-12-24")];
     const q = questsOf({ places: placesOf(ITEMS), events, todos: [todo("1", "Buy groceries")], ...ask });
     expect(q.filter((x) => x.kind === "charter").map((x) => x.n)).toEqual(["Dinner at Sample Ramen", "Haircut", "Check-up"]);
-    expect(questsOf({ places: [], events: [], todos: [todo("1", "Drop off laundry"), todo("2", "Clean my room")], ...ask }).map((x) => !!x.out)).toEqual([true, false]);
-    expect(q.find((x) => x.kind === "errand")).toMatchObject({ todo: "1", guess: { place: { id: "m" }, sure: false } });
+    expect(q.find((x) => x.kind === "errand")).toMatchObject({ todo: "1", need: "grocery", guess: null });
+    const his = placesOf({ ...ITEMS, "place:m": put({ ...ITEMS["place:m"]!.v, k: "grocery" }) });
+    expect(questsOf({ places: his, events: [], todos: [todo("1", "Buy groceries")], ...ask }).find((x) => x.todo)).toMatchObject({ guess: { place: { id: "m" }, sure: true } });
     // Saved and never seen, but the dinner already leads there.
     expect(q.some((x) => x.kind === "rumour")).toBe(false);
   });
@@ -71,14 +75,15 @@ describe("something his calendar moved", () => {
 });
 
 describe("away from home", () => {
-  const items = { "place:home": put({ n: "Home", la: 39.75, ln: -105 }), "place:air": put({ n: "Sample Airport", la: 40.77, ln: -73.87, c: "travel", s: "calendar", w: { d: "2026-12-23", a: 21, n: "Airport pickup" } }), "place:city": put({ n: "Sampleville", la: 40.7, ln: -74, s: "email", tp: { n: "Sampleville trip", from: "2026-12-20", to: "2026-12-28" } }) };
+  const items = { "place:home": put({ n: "Home", la: 39.75, ln: -105 }), "place:air": put({ n: "Sample Airport", la: 40.77, ln: -73.87, c: "travel", s: "calendar", w: { d: "2026-12-23", a: 21, n: "Airport pickup" } }), "place:city": put({ n: "Sampleville", la: 40.7, ln: -74, tr: "t1" }) };
   const places = placesOf(items), mine = Intl.DateTimeFormat().resolvedOptions().timeZone, other = "Asia/Tokyo";
   const zone = (_: number, lng: number) => (lng < -100 ? other : mine);
+  const pins = [{ trip: { id: "t1", n: "Sampleville trip", st: "Booked", from: "2026-12-20", to: "2026-12-28" }, place: places.find((p) => p.id === "city")! }] as unknown as Parameters<typeof awayAt>[1];
   it("opens on what is next today, then on the trip's city, and at home when he is home", () => {
     const quests = questsOf({ zone, places, events: [], todos: [], ...ask });
     expect(awayAt(places, [], quests, ask.today, zone)).toMatchObject({ place: { id: "air" }, city: false });
-    expect(awayAt(places, [], [], ask.today, zone)).toMatchObject({ place: { id: "city" }, city: true });
-    expect(awayAt(places, [], [], "2027-02-01", zone)).toBeNull();
+    expect(awayAt(places, pins, [], ask.today, zone)).toMatchObject({ place: { id: "city" }, city: true });
+    expect(awayAt(places, pins, [], "2027-02-01", zone)).toBeNull();
     expect(awayAt(places, [], quests, ask.today, () => mine)).toBeNull();
   });
 });
@@ -95,12 +100,49 @@ describe("quests said twice", () => {
   });
 });
 
-describe("keeping a suggestion", () => {
-  it("counts what he had there on a day gone by as a visit, and nothing still ahead", () => {
-    const v = placesOf(ITEMS).find((p) => p.id === "v")!;
-    expect(keptOf(v, "2026-12-23")).toMatchObject({ been: [] });
-    expect(keptOf(v, "2027-01-06").been).toEqual(["2027-01-05"]);
-    expect(keptOf(v, "2027-01-06").from).toBeUndefined();
+describe("which errands are out in the world", () => {
+  const q = (text: string, more: Partial<Parameters<typeof questsOf>[0]> = {}) => questsOf({ places: [], events: [], todos: [todo("1", text)], ...ask, ...more })[0];
+  it("leaves out what is in his own building or done at a desk, and asks once about the rest", () => {
+    for (const x of ["Pick up package from lockers", "Grab my packages", "Clean my room", "Order a new mail server online", "Renew the car registration", "Call the vet"]) expect(q(x), x).toBeUndefined();
+    expect(q("Drop off laundry")).toMatchObject({ need: "folks" });
+    expect(q("Return the shoes")).toMatchObject({ ask: true });
+    expect(q("Drop a package at UPS")).toMatchObject({ ask: true });
+    expect(q("Return the shoes", { no: new Set(["in|t:1"]) })).toBeUndefined();
+    expect(q("Drop off laundry", { rules: { laundry: "in" } })).toBeUndefined();
+    expect(errandOf("Haircut", {})).toMatchObject({ role: "barber" });
+  });
+  it("asks each question once", () => {
+    expect(askedOf(new Set(["grocery"]), ["club", "nonsense"])).toHaveLength(ROLE_IDS.length - 2);
+  });
+});
+
+describe("the story", () => {
+  const trip = { id: "t1", from: "2026-10-30", to: "2026-11-01" }, city = { lat: 37.77, lng: -122.42 };
+  it("turns what was once suggested into moments and trips, the same way on every device", () => {
+    const all = placesOf({ "place:v": ITEMS["place:v"]!, "place:t": put({ n: "Lisbon", la: 38.7, ln: -9.1, s: "email", tp: { n: "Lisbon trip", from: "2027-02-01", to: "2027-02-05" } }), "place:r": ITEMS["place:r"]! });
+    const out = Object.fromEntries(settleOf(all, "2026-12-23"));
+    expect(out).toMatchObject({ "place:v": null, "memory:f-v": { n: "Check-up", v: "Sample Veterinary", d: "2027-01-05", a: 9.5, s: 1 }, "trip:f-t": { st: "Booked" }, "place:t": { tr: "f-t" } });
+    expect("place:r" in out).toBe(false);
+    const [m] = memoriesOf({ "memory:f-v": put(out["memory:f-v"]!) });
+    expect(aheadOf([m!], "2026-12-23")[0]).toMatchObject({ id: "m:f-v", when: { d: "2027-01-05" } });
+    expect(aheadOf([m!], "2027-01-06")).toEqual([]);
+  });
+  it("tells a trip by its days and its city, and keeps every fact of a moment", () => {
+    const v = { n: "The set", d: "2026-10-31", la: 37.75, ln: -122.39, v: "Sample Hall", c: "fun", a: 23, ph: ["0123456789abcdef", "../x"], u: "https://example.com/x", tr: "t9" };
+    const list = memoriesOf({ "memory:a": put({ ...v, tr: undefined }), "memory:b": put({ ...v, tr: "t1", d: "2026-01-01" }), "memory:c": put(v), "memory:d": put({ ...v, tr: undefined, la: 40 }), "memory:e": put({ ...v, u: "javascript:x" }) });
+    expect(storyOf(trip, city, list).map((m) => m.id)).toEqual(["b", "a"]);
+    expect(memoryValue(list.find((m) => m.id === "c")!)).toEqual({ ...v, ph: ["0123456789abcdef"] });
+    expect(list.find((m) => m.id === "e")!.u).toBeUndefined();
+  });
+  it("sorts photos by the day and place they say, and reads nothing from a file that says nothing", () => {
+    const [m] = memoriesOf({ "memory:a": put({ n: "The set", d: "2026-10-31", la: 37.75, ln: -122.39 }) });
+    const piles = pilesOf([{ d: "2026-10-31", lat: 37.7505, lng: -122.3905 }, { d: "2026-10-31", lat: 37.8, lng: -122.4 }, { d: "2026-10-31", lat: 37.801, lng: -122.4 }, {}], [m!], { ...city, d: "2026-10-30" });
+    expect(piles.map((p) => [p.moment?.id ?? null, p.d, p.photos])).toEqual([[null, "2026-10-30", [3]], ["a", "2026-10-31", [0]], [null, "2026-10-31", [1, 2]]]);
+    expect(readTaken(new Uint8Array([1, 2, 3]).buffer)).toEqual({});
+  });
+  it("writes a code a camera can read, and none for words too long", () => {
+    expect(qr("https://maps.apple.com/?daddr=40.77690,-73.87400&dirflg=d")).toHaveLength(33);
+    expect(qr("x".repeat(107))).toBeNull();
   });
 });
 
@@ -156,10 +198,6 @@ describe("what comes from outside", () => {
     expect(p!.offer).toEqual({ n: "New York trip", from: "2027-02-01", to: "2027-02-05" });
     expect(placesOf({ "place:t": put(placeValue(p!) as Record<string, unknown>) })[0]!.offer).toEqual(p!.offer);
     expect(placesOf({ "place:t": put({ ...v, tp: { n: "x", from: "2027-02-05", to: "2027-02-01" } }) })[0]!.offer).toBeUndefined();
-  });
-  it("puts what is still ahead first among suggestions", () => {
-    const at = (n: string, d?: string) => put({ n, la: 39.7, ln: -105, s: "email", ...(d && { w: { d, n } }) });
-    expect(offeredOf(placesOf({ "place:a": at("Old", "2026-10-01"), "place:b": at("Later", "2027-03-01"), "place:c": at("Soon", "2026-12-28"), "place:d": at("Mine") }), "2026-12-23").map((p) => p.n)).toEqual(["Soon", "Later", "Old", "Mine"]);
   });
   it("looks at his building with his windows toward the camera", () => {
     const r: [number, number][] = [[-105, 39.7], [-104.99, 39.7], [-104.99, 39.71], [-105, 39.71]];

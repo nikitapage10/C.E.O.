@@ -77,7 +77,7 @@ export async function webPushSend(sub: PingSub, text: PingText): Promise<Sent> {
       TTL: PING_TTL_S,
       urgency: "normal",
       // A newer ping replaces one the phone hasn't collected yet, so a phone that was off gets the latest, once.
-      topic: text.url === "/haven/packages" ? "ceo-packages" : "ceo-desk",
+      topic: text.url === "/haven/packages" ? "ceo-packages" : text.url.startsWith("/frontier") ? "ceo-route" : "ceo-desk",
       timeout: 8_000,
     });
     return "ok";

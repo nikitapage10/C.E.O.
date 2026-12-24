@@ -460,16 +460,23 @@ test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }
   await expect(page.getByText(/dead bugs|pallof|plank/i)).toHaveCount(0);
 });
 
-test("the Gym is Monkey Bars, its own page: by its button and by its old address (#1382)", async ({ page }) => {
+test("the Gym is Monkey Bars, inside the Haven with the menus around it; a computer's /train opens it there (#1379)", async ({ page }) => {
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
+  const inHaven = async () => {
+    await expect(page).toHaveURL(`${BASE}/haven/gym`);
+    // The page itself, not a frame the browser refused to fill.
+    await expect(page.frameLocator('iframe[title="Monkey Bars"]').locator("#screen")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Haven rooms" })).toBeVisible();
+  };
   await page.goto(`${BASE}/haven`);
   await toRoom(page, "Gym");
-  await expect(page).toHaveURL(`${BASE}/train`);
+  await inHaven();
+  await page.goto(`${BASE}/train`);
+  await inHaven();
+  // A guest's link stays on the page alone.
+  await page.goto(`${BASE}/train#g=made-up`);
   await expect(page).toHaveTitle("Monkey Bars");
-  await page.goBack();
-  await expect(page).toHaveURL(`${BASE}/haven`);
-  await page.goto(`${BASE}/haven/gym`);
-  await expect(page).toHaveURL(`${BASE}/train`);
+  await expect(page).toHaveURL(`${BASE}/train#g=made-up`);
 });
 
 test("signed in: the plinth's Climate dial opens the control and turns the set point (#680)", async ({ page }) => {

@@ -144,7 +144,10 @@ export function outdoors(root: THREE.Object3D, centre: [number, number]): { snow
     const mat = (o as THREE.Mesh).material;
     if (!mat || Array.isArray(mat) || done.has(mat) || mat.transparent || !(mat instanceof THREE.MeshBasicMaterial) || !mat.vertexColors) return;
     done.add(mat);
-    mat.onBeforeCompile = (sh) => {
+    // What the material already does stays (the hold-back of #1076, surroundings.ts, which this once wiped out): it is
+    // written last, right before the final line, so the snow and the fog are held back too.
+    const was = mat.onBeforeCompile, wasKey = mat.customProgramCacheKey();
+    mat.onBeforeCompile = (sh, gl) => {
       Object.assign(sh.uniforms, { uSnow, uFog, uHaze, uHome });
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSn;").replace("#include <project_vertex>", "#include <project_vertex>\nvec4 snw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nsnw=instanceMatrix*snw;\n#endif\nvSn=(modelMatrix*snw).xyz;");
       sh.fragmentShader = sh.fragmentShader
@@ -164,23 +167,42 @@ float thick=uFog*(1.2*smoothstep(5.,26.,length(vSn.xz-uHome))+0.7*smoothstep(-0.
 outgoingLight=mix(outgoingLight,uHaze,1.-exp(-1.6*thick));
 #include <opaque_fragment>`.replace("SNOW_LIT", "(vec3(0.86,0.9,0.97)*max(diffuse.r,max(diffuse.g,diffuse.b)))"),
         );
+      was.call(mat, sh, gl);
     };
-    mat.customProgramCacheKey = () => "haven-outdoors";
+    mat.customProgramCacheKey = () => `haven-outdoors ${wasKey}`;
   });
   return { snow: uSnow, fog: uFog, haze: uHaze.value };
 }
 
-/** Rain running down the glass and snow falling past it, drawn in the panes' own material: no draw call of its own. */
-export function throughPanes(mat: THREE.MeshBasicMaterial): { set(t: number, rain: number, snow: number): void } {
-  const u = { uPaneT: { value: 0 }, uPaneRain: { value: 0 }, uPaneSnow: { value: 0 } };
+/**
+ * What is seen in the window glass, drawn in the panes' own material: no draw call of its own. Clouds as many as are
+ * reported, one sky across all the panes; the room's sheen on the glass, which slides as you look round and turns the
+ * pane pale at a slant; rain running down it and snow falling past.
+ */
+export function throughPanes(mat: THREE.MeshBasicMaterial): { set(t: number, rain: number, snow: number): void; sky(cloud: number, blown: readonly [number, number], day: number): void } {
+  const u = { uPaneT: { value: 0 }, uPaneRain: { value: 0 }, uPaneSnow: { value: 0 }, uPaneCloud: { value: 0 }, uPaneDay: { value: 0 }, uPaneBlown: { value: new THREE.Vector2() } };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPane;").replace("#include <project_vertex>", "#include <project_vertex>\nvPane=uv;\n#ifdef USE_INSTANCING\nvPane+=floor(fract(instanceMatrix[3].xz*vec2(3.17,5.41))*37.);\n#endif");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPane;\nvarying vec3 vPaneAt;").replace("#include <project_vertex>", "#include <project_vertex>\nvPane=uv;\n#ifdef USE_INSTANCING\nvPane+=floor(fract(instanceMatrix[3].xz*vec2(3.17,5.41))*37.);\nvPaneAt=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvPaneAt=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vPane;\nuniform float uPaneT;\nuniform float uPaneRain;\nuniform float uPaneSnow;\nfloat pnH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}")
+      .replace("#include <common>", "#include <common>\nvarying vec2 vPane;\nuniform float uPaneT;\nuniform float uPaneRain;\nuniform float uPaneSnow;\nvarying vec3 vPaneAt;\nuniform float uPaneCloud;\nuniform float uPaneDay;\nuniform vec2 uPaneBlown;\nfloat pnH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}\nfloat pnN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(pnH(i),pnH(i+vec2(1.,0.)),f.x),mix(pnH(i+vec2(0.,1.)),pnH(i+vec2(1.,1.)),f.x),f.y);}")
       .replace(
         "#include <opaque_fragment>",
-        `if(uPaneRain>0.){
+        `vec3 paneN=normalize(cross(dFdx(vPaneAt),dFdy(vPaneAt))),paneV=normalize(vPaneAt-cameraPosition);
+{
+  // The sky lies far behind the glass, so it moves with the eye, not with the pane.
+  vec2 sk=vec2(vPaneAt.x+vPaneAt.z,vPaneAt.y*1.9)+vec2(paneV.x+paneV.z,paneV.y)*1.4+uPaneBlown*vec2(9.,2.);
+  float puff=0.55*pnN(sk*0.9)+0.28*pnN(sk*2.1+7.)+0.17*pnN(sk*4.7+3.);
+  float edge=0.66-0.34*uPaneCloud;
+  float cl=smoothstep(edge,edge+0.26,puff);
+  outgoingLight=mix(outgoingLight,outgoingLight*0.45+vec3(0.5,0.52,0.55)*(0.03+0.97*uPaneDay)*(1.-0.45*uPaneCloud),cl*(0.75-0.35*uPaneCloud));
+  // The sheen: two soft slanted bands, and the glass paler the more it is seen from the side.
+  float slant=fract((vPaneAt.x+vPaneAt.z)*0.55+vPaneAt.y*0.42+(paneV.x-paneV.z)*0.9);
+  float band=smoothstep(0.1,0.16,slant)*smoothstep(0.42,0.36,slant)+0.6*smoothstep(0.5,0.53,slant)*smoothstep(0.62,0.59,slant);
+  float side=pow(1.-abs(dot(paneN,paneV)),3.);
+  outgoingLight+=vec3(0.8,0.88,1.)*(0.06*band+0.22*side)*(0.1+0.9*uPaneDay);
+}
+if(uPaneRain>0.){
   float col=floor(vPane.x*22.),k=pnH(vec2(col,3.));
   float y=vPane.y*1.6+uPaneT*(0.5+k*0.9)+k*9.;
   float on=step(1.-uPaneRain*0.8-0.1,pnH(vec2(col,floor(y))));
@@ -202,6 +224,11 @@ if(uPaneSnow>0.)for(int i=0;i<2;i++){
       u.uPaneT.value = t;
       u.uPaneRain.value = rain;
       u.uPaneSnow.value = snow;
+    },
+    sky(cloud, blown, day) {
+      u.uPaneCloud.value = cloud;
+      u.uPaneBlown.value.set(blown[0], blown[1]);
+      u.uPaneDay.value = day;
     },
   };
 }

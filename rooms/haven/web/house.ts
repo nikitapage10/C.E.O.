@@ -1306,6 +1306,7 @@ export class House {
       this.out.haze.copy(FOG_NIGHT).lerp(FOG_DAY, day);
     }
     this.paneWeather?.set(t, w.rain, w.snow);
+    this.paneWeather?.sky(w.cloud, s.blown, day);
     this.falling?.update(t, w.rain, w.snow, w.drift, day, (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.height));
   }
 

@@ -210,6 +210,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - Code: `rooms/haven`, `api/_haven`. DoorDash runs `dd-cli` in the Function app (re-sign-in from the Desk about every
   3 days). docs/HOME-DEVICES.md.
 
+**One material, several shader hooks:** the block round the home is held back (`HUSH`, #1076, Nikita: too bright, it took
+the focus off the apartment) in its materials' `onBeforeCompile`. The weather (#1358) set that same hook and silently wiped
+the hold-back out for a day. A second hook must call the first and join its cache key (`outdoors` in `skyFx.ts`, with a test).
+The window glass (clouds as reported, the sheen, rain, snow) is all in `throughPanes`, one material, no extra draw call.
+
 **Real plants and cloth in the 3D house:** `leafKit.ts` builds his five plants as one geometry in one material (a small
 painted sheet, no canvas, so Safari can't speckle it), placed in metres as `plantScene.ts` has them. When a plant or the
 cabinet changes there, change it here too. `bedding.ts` is everything soft or molded: duvet, pillows, sofa cushions, the shower curtain, the tub. Heights are pressed by `RISE` before the

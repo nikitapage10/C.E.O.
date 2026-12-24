@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
-import { Falling, flashAt } from "./skyFx.ts";
+import { Falling, flashAt, outdoors } from "./skyFx.ts";
 import { along, DRIVE_MS, LiveVacuum, wayTo } from "./vacuumLive.ts";
 
 /** What the living house draws (#1358): the moon and the light, what falls and where, and the vacuum's drive. */
@@ -113,5 +113,20 @@ describe("the vacuum's drive", () => {
     expect(robot.visible).toBe(false);
     v.set(null, 1);
     expect(robot.visible).toBe(true);
+  });
+});
+
+describe("the weather on the block", () => {
+  // The hold-back he asked for (#1076) lives in the block's own shader hook; the weather's hook once replaced it.
+  it("keeps what the material already does, and does it last", () => {
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    mat.onBeforeCompile = (sh) => void (sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", "HELD_BACK\n#include <opaque_fragment>"));
+    mat.customProgramCacheKey = () => "held";
+    outdoors(new THREE.Mesh(new THREE.BoxGeometry(), mat), [0, 0]);
+    const sh = { uniforms: {}, vertexShader: "#include <common>\n#include <project_vertex>", fragmentShader: "#include <common>\n#include <opaque_fragment>" };
+    mat.onBeforeCompile(sh as never, null as never);
+    expect(sh.fragmentShader.indexOf("uFog*")).toBeGreaterThan(0);
+    expect(sh.fragmentShader.indexOf("HELD_BACK")).toBeGreaterThan(sh.fragmentShader.indexOf("uFog*"));
+    expect(mat.customProgramCacheKey()).toContain("held");
   });
 });

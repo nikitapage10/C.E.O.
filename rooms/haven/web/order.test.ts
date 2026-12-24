@@ -104,9 +104,9 @@ describe("Shop's DoorDash tab, browser side (#1195, phase 3)", () => {
       ["502", true],
       ["504", false],
     ]);
-    expect(b.rows[1]!.subs).toEqual([{ id: "503", name: "Curly Kale", priceCents: 199, image: null }]);
+    expect(b.rows[1]!.subs).toEqual([{ id: "503", name: "Curly Kale", priceCents: 199, image: null, qty: 1, need: null }]);
     expect(readGroceryBuild({ store: { id: "x y" } })).toBeNull();
-    expect(readFound({ id: "9", name: "Red Boat", priceCents: 549, image: "https://img.cdn4dd.com/r.jpg" })).toEqual({ id: "9", name: "Red Boat", priceCents: 549, image: "https://img.cdn4dd.com/r.jpg" });
+    expect(readFound({ id: "9", name: "Red Boat", priceCents: 549, image: "https://img.cdn4dd.com/r.jpg" })).toEqual({ id: "9", name: "Red Boat", priceCents: 549, image: "https://img.cdn4dd.com/r.jpg", qty: 1, need: null });
   });
 
   it("sends the kept, in-stock rows once each, and adds up about what they cost", () => {

@@ -468,6 +468,8 @@ week's shopping. Signed out or expired, it shows the same Sign in to DoorDash ca
 - **Build.** **Build the cart from the list** reads the open Kitchen list on the server (never a list from the
   browser; ticked items left out, repeats once, at most 60) and runs `build-grocery-list --items-json [{name}]
   --store-id <the store>` in one call (90 s at most). Its `menu_id` is kept for the add.
+  DoorDash is asked for the thing without its amount, and `packs.ts` then picks how many of the item it matched cover
+  the amount, from the size in the item's name (1½ lb of beef from 1 lb packs is two; one when it can't tell).
 - **Review.** What it matched, each with its price, a quantity (− / +; weight-priced lines keep DoorDash's weight) and
   **Drop**; what's **out of stock**, with DoorDash's suggested swaps (**Swap**) or left out; and what it **couldn't
   find** (read from its "couldn't find: …" message), each with **Find** (`find-items --store-id … -q …`, pick one) or

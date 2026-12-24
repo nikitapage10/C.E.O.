@@ -270,6 +270,12 @@ function Stores({ call, busy, onNote, onBack, onPick }: { call: Call; busy: stri
   );
 }
 
+/** What the week needs of it, next to what it costs: "for Ground beef, 1½ lb". */
+const forWhat = (r: GroceryRow): string | null => {
+  const other = r.forName && r.forName.toLowerCase() !== r.name.toLowerCase() ? r.forName : null;
+  return other ? `for ${[other, r.need].filter(Boolean).join(", ")}` : r.need ? `needs ${r.need}` : null;
+};
+
 /** The review: matched lines (quantity, drop), out of stock (swap or drop) and not found (find or skip). */
 function Review({ build, call, busy, onChange, onBack, onAdd }: { build: GroceryBuild; call: Call; busy: string | null; onChange: (b: GroceryBuild) => void; onBack: () => void; onAdd: () => void }) {
   const set = (key: string, patch: Partial<GroceryRow>) => onChange({ ...build, rows: build.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) });
@@ -281,7 +287,7 @@ function Review({ build, call, busy, onChange, onBack, onAdd }: { build: Grocery
     onChange({
       ...build,
       missing: build.missing.filter((m) => m !== name),
-      rows: [...build.rows, { key: `f${build.rows.length}-${f.id}`, id: f.id, name: f.name, forName: name, qty: 1, unit: null, priceCents: f.priceCents, out: false, subs: [], drop: false }],
+      rows: [...build.rows, { key: `f${build.rows.length}-${f.id}`, id: f.id, name: f.name, forName: name, need: f.need, qty: f.qty, unit: null, priceCents: f.priceCents, out: false, subs: [], drop: false }],
     });
 
   return (
@@ -300,11 +306,11 @@ function Review({ build, call, busy, onChange, onBack, onAdd }: { build: Grocery
               <li key={r.key}>
                 <span>
                   <b>{r.name}</b>
-                  <small>{r.forName ? `for ${r.forName}` : "out of stock"}</small>
+                  <small>{r.forName ? `for ${[r.forName, r.need].filter(Boolean).join(", ")}` : "out of stock"}</small>
                 </span>
                 <div className="hv-btns">
                   {r.subs.slice(0, 3).map((s) => (
-                    <button key={s.id} type="button" className="hv-btn" onClick={() => set(r.key, { id: s.id, name: s.name, priceCents: s.priceCents, out: false, drop: false, subs: [] })}>
+                    <button key={s.id} type="button" className="hv-btn" onClick={() => set(r.key, { id: s.id, name: s.name, qty: s.qty, unit: null, priceCents: s.priceCents, out: false, drop: false, subs: [] })}>
                       Swap: {s.name.slice(0, 40)}
                       {s.priceCents !== null ? ` ${money(s.priceCents)}` : ""}
                     </button>
@@ -334,7 +340,7 @@ function Review({ build, call, busy, onChange, onBack, onAdd }: { build: Grocery
               <span>
                 <b>{r.name}</b>
                 <small>
-                  {[r.forName && r.forName.toLowerCase() !== r.name.toLowerCase() ? `for ${r.forName}` : null, r.priceCents !== null ? `${money(r.priceCents)}${r.unit ? ` / ${r.unit}` : " each"}` : null].filter(Boolean).join(" · ")}
+                  {[forWhat(r), r.priceCents !== null ? `${money(r.priceCents)}${r.unit ? ` / ${r.unit}` : " each"}` : null].filter(Boolean).join(" · ")}
                 </small>
               </span>
               <div className="hv-btns hv-ddQty">

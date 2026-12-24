@@ -490,9 +490,9 @@ test.describe("on a phone", () => {
       const open = store.items.filter((i) => !i.done);
       const shop = { id: "777001", name: "Fresh Mart" };
       if (body.action === "grocery-home") return r.fulfill({ json: { ok: true, store: shop, open: open.length, cart: null } });
-      if (body.action === "grocery-build") return r.fulfill({ json: { ok: true, store: shop, asked: [], missing: [], lines: open.map((i, n) => ({ id: `${500 + n}`, name: i.name, forName: i.name, qty: 1, priceCents: 300, out: false, subs: [] })) } });
+      if (body.action === "grocery-build") return r.fulfill({ json: { ok: true, store: shop, asked: [], missing: [], lines: open.map((i, n) => ({ id: `${500 + n}`, name: `Store ${i.name.replace(/ \(.*/, "")}, 16 oz`, forName: i.name.replace(/ \(.*/, ""), need: /\((.*)\)/.exec(i.name)?.[1] ?? null, qty: n % 4 === 3 ? 2 : 1, priceCents: 300, out: false, subs: [] })) } });
       if (body.action === "grocery-add") {
-        expect(body.lines!.flatMap((l) => l.for)).toEqual(open.map((i) => i.name));
+        expect(body.lines!.flatMap((l) => l.for)).toEqual(open.map((i) => i.name.replace(/ \(.*/, "")));
         return r.fulfill({ json: { ok: true, cart: { storeName: "Fresh Mart", lines: [] } } });
       }
       if (body.action === "preview") return r.fulfill({ json: { ok: true, preview: { id: "0123456789abcdef", until: "2030-01-01T00:00:00Z", storeName: "Fresh Mart", lines: [], breakdown: [], netCents: 4200, pickup: true, windows: [], capCents: 100_000 } } });
@@ -506,7 +506,8 @@ test.describe("on a phone", () => {
     });
     await page.getByRole("button", { name: "Order it on DoorDash" }).click();
     const drawer = page.getByRole("dialog", { name: "DoorDash" });
-    await expect(drawer.getByText("Dish soap").first()).toBeVisible();
+    await expect(drawer.getByText("Store Dish soap, 16 oz")).toBeVisible();
+    await expect(drawer.getByText("for Jasmine rice, 2 cups")).toBeVisible();
     await shoot(page, "phone-doordash");
     await drawer.getByRole("button", { name: /Add .*cart/i }).click();
     await drawer.getByRole("button", { name: "Place order, $42.00" }).click();

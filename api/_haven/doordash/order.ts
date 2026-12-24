@@ -46,6 +46,7 @@ import { PHONE_KEY_HEADER } from "../links.js";
 import { KitchenList } from "../list.js";
 import { boughtForWeek } from "../meals.js";
 import type { DdResult } from "./cli.js";
+import { amountOf, amountText, askName, packsFor, weightFor } from "./packs.js";
 import {
   cartOf,
   cartsOf,
@@ -765,7 +766,8 @@ export class Orders {
 
   /** What was ordered is off the Kitchen list, and what the week needed counts as in the house. */
   private async tickListed(names: string[]): Promise<number> {
-    const hit = await new KitchenList(this.deps.blob!).tickNamed(names, this.now);
+    const want = new Set(names.map((n) => askName(n).toLowerCase()));
+    const hit = await new KitchenList(this.deps.blob!).tickWhere((n) => want.has(askName(n).toLowerCase()), this.now);
     if (hit.length) await boughtForWeek(this.deps.blob!, hit, true).catch(() => undefined);
     return hit.length;
   }
@@ -848,23 +850,35 @@ export class Orders {
     return (w ? s.shop?.byWeek?.[w] : undefined) ?? s.shop?.last ?? null;
   }
 
-  private async kitchenOpen(): Promise<string[]> {
+  /** The open Kitchen lines, by what DoorDash is asked for (`packs.ts`): two lines of butter are one thing to find. */
+  private async kitchenOpen(): Promise<Map<string, string[]>> {
     const items = await new KitchenList(this.deps.blob!).items(this.now).catch(() => []);
-    const seen = new Set<string>();
-    const out: string[] = [];
+    const out = new Map<string, string[]>();
     for (const i of items) {
-      const name = i.done ? null : str(i.name, 60);
-      if (!name || seen.has(name.toLowerCase())) continue;
-      seen.add(name.toLowerCase());
-      out.push(name);
+      const line = i.done ? null : str(i.name, 60);
+      if (!line) continue;
+      const ask = askName(line);
+      const key = [...out.keys()].find((k) => k.toLowerCase() === ask.toLowerCase());
+      if (key) out.get(key)!.push(line);
+      else if (out.size < GROCERY_MAX) out.set(ask, [line]);
     }
-    return out.slice(0, GROCERY_MAX);
+    return out;
+  }
+
+  /** An item with enough of it for the lines it's for, and what they asked for ("1½ lb"). */
+  private enough<T extends { name: string }>(lines: string[] | undefined, item: T, had = 1, unit: string | null = null): T & { qty: number; need: string | null } {
+    const amounts = [...new Set(lines ?? [])].map(amountOf).filter((a) => a !== null);
+    const sum = (unit: string) => ({ unit, qty: amounts.reduce((n, a) => n + (a.unit === unit ? a.qty : 0), 0) });
+    const needs = [...new Set(amounts.map((a) => a.unit))].map(sum);
+    const qty = unit ? Math.max(had, ...needs.map((n) => weightFor(n, had, unit) ?? had)) : Math.max(had, ...needs.map((n) => packsFor(n, item.name)));
+    const need = [...new Set(lines ?? [])].map(amountText).filter(Boolean).join(" + ");
+    return { ...item, qty, need: need || null };
   }
 
   private async groceryHome(week: unknown): Promise<Out> {
     const s = await this.load();
     const open = await this.kitchenOpen();
-    return [{ ok: true, store: this.shopStore(s, week), open: open.length, cart: this.cartView(s.cart) }];
+    return [{ ok: true, store: this.shopStore(s, week), open: open.size, cart: this.cartView(s.cart) }];
   }
 
   private async groceryStores(): Promise<Out> {
@@ -890,7 +904,8 @@ export class Orders {
     const s = await this.load();
     const store = this.shopStore(s, week);
     if (!store) return [{ error: "no-store" }, 409];
-    const names = await this.kitchenOpen();
+    const open = await this.kitchenOpen();
+    const names = [...open.keys()];
     if (!names.length) return [{ error: "empty-list" }, 409];
     const items = JSON.stringify(names.map((name) => ({ name })));
     const r = await this.run(["build-grocery-list", "--items-json", items, "--store-id", store.id], INTENT.grocery, 90_000);
@@ -901,9 +916,15 @@ export class Orders {
     const used = list.storeId && list.storeId !== store.id ? { id: list.storeId, name: list.storeName ?? store.name } : store;
     const fresh = await this.load();
     await this.save({ ...fresh, shop: { ...fresh.shop, menuId: list.menuId, menuStore: used.id } });
+    const lines = list.lines.map((l) => {
+      const forName = l.forName ?? listNameFor(l.name, names);
+      const on = names.find((n) => n.toLowerCase() === forName?.toLowerCase());
+      const asked = on ? open.get(on) : undefined;
+      return { ...this.enough(asked, l, l.qty, l.unit), forName, subs: l.subs.map((s) => this.enough(asked, s)) };
+    });
     const found = new Set(list.lines.map((l) => (l.forName ?? "").toLowerCase()).filter(Boolean));
     const missing = list.missing.length ? list.missing : list.lines.some((l) => l.forName) ? names.filter((n) => !found.has(n.toLowerCase())) : [];
-    return [{ ok: true, store: used, asked: names, lines: list.lines.map((l) => ({ ...l, forName: l.forName ?? listNameFor(l.name, names) })), missing: missing.slice(0, GROCERY_MAX), message: list.message }];
+    return [{ ok: true, store: used, asked: names, lines, missing: missing.slice(0, GROCERY_MAX), message: list.message }];
   }
 
   private async groceryFind(q: unknown): Promise<Out> {
@@ -914,7 +935,9 @@ export class Orders {
     if (!store) return [{ error: "no-store" }, 409];
     const r = await this.run(["find-items", "--store-id", store.id, "-q", query], INTENT.grocery);
     if (r.code !== 0) return this.fail(r);
-    return [{ ok: true, items: foundItemsOf(r.json, query) }];
+    const open = await this.kitchenOpen();
+    const asked = [...open].find(([name]) => name.toLowerCase() === query.toLowerCase())?.[1];
+    return [{ ok: true, items: foundItemsOf(r.json, query).map((i) => this.enough(asked, i)) }];
   }
 
   /** The reviewed lines into one DoorDash cart at the week's store (asking first about a cart already open there). */

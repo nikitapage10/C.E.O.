@@ -614,7 +614,7 @@ describe("Shop's DoorDash tab, the route's grocery actions (#1195, phase 3)", ()
     const t = await groceries();
     await t.send({ action: "grocery-pick", storeId: "777001", storeName: "Fresh Mart", week: WEEK_A });
     const r = await t.send({ action: "grocery-find", query: "fish sauce" });
-    expect(r.body).toEqual({ ok: true, items: [{ id: "9", name: "Red Boat", priceCents: 549, image: null }] });
+    expect(r.body).toEqual({ ok: true, items: [{ id: "9", name: "Red Boat", priceCents: 549, image: null, qty: 1, need: null }] });
     expect(t.cli.calls.at(-1)!.cmd).toEqual(["find-items", "--store-id", "777001", "-q", "fish sauce"]);
     expect((await t.send({ action: "grocery-find", query: "" })).status).toBe(400);
   });
@@ -665,6 +665,25 @@ describe("Shop's DoorDash tab, the route's grocery actions (#1195, phase 3)", ()
     const r = await t.place();
     expect(r.body).toMatchObject({ placement: { status: "placed", ticked: 2 } });
     expect(await t.open()).toEqual(["kale"]);
+  });
+
+  it("asks for each thing once, without its amount, and matches enough of it", async () => {
+    const item = (id: string, name: string, query: string) => ({ id, name, price: 5, quantity: 1, store_id: 777001, query });
+    const t = await groceries({ "build-grocery-list": ok({ ...GROCERY, message: "", items: [item("601", "Ground Beef 85/15 (1 lb)", "Ground beef"), item("602", "Unsalted Butter (8 oz)", "Butter")] }) });
+    const list = new KitchenList(t.blob);
+    for (const line of ["Ground beef (1½ lb)", "Butter (2 tbsp)", "butter"]) await list.add([line], NOW);
+    await t.send({ action: "grocery-pick", storeId: "777001", storeName: "Fresh Mart", week: WEEK_A });
+    const r = await t.send({ action: "grocery-build", week: WEEK_A });
+    const asked = JSON.parse(t.cli.calls.find((c) => c.cmd[0] === "build-grocery-list")!.cmd[2]!) as { name: string }[];
+    expect(asked.map((a) => a.name.toLowerCase()).sort()).toEqual(["butter", "ground beef"]);
+    expect(r.body.lines).toMatchObject([
+      { name: "Ground Beef 85/15 (1 lb)", qty: 2, need: "1½ lb" },
+      { name: "Unsalted Butter (8 oz)", qty: 1, need: "2 tbsp" },
+    ]);
+    await t.send({ action: "grocery-add", lines: [{ id: "602", name: "Unsalted Butter (8 oz)", qty: 1, for: ["Butter"] }] });
+    const p = (await t.send({ action: "preview" })).body.preview as { id: string };
+    await t.send({ action: "place", previewId: p.id, key: "key-0000-0000-0010", tipCents: 0, totalCents: 3820 });
+    expect((await list.items(NOW)).filter((i) => !i.done).map((i) => i.name)).toEqual(["Ground beef (1½ lb)"]);
   });
 
   it("ticks nothing when the order failed or may not have gone through", async () => {

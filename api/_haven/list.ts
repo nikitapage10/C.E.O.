@@ -227,12 +227,11 @@ export class PrivateList {
     });
   }
 
-  /** Ticks off every open item with one of these names, in one write (a DoorDash order went through). */
-  async tickNamed(names: readonly string[], now: number): Promise<ListItem[]> {
-    const want = new Set(names.map((n) => n.toLowerCase()));
+  /** Ticks off every open item that `fits`, in one write (a DoorDash order went through). */
+  async tickWhere(fits: (name: string) => boolean, now: number): Promise<ListItem[]> {
     return updateJson<unknown, ListItem[]>(this.blob, this.path, [] as unknown, (raw) => {
       const cur = cleanItems(raw, now);
-      const hit = cur.filter((i) => !i.done && !i.removedAt && want.has(i.name.toLowerCase()));
+      const hit = cur.filter((i) => !i.done && !i.removedAt && fits(i.name));
       return { next: hit.length ? cur.map((i) => (hit.includes(i) ? { ...i, done: true, doneAt: new Date(now).toISOString() } : i)) : null, result: hit };
     });
   }

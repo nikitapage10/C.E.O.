@@ -482,6 +482,10 @@ export interface Found {
   name: string;
   priceCents: number | null;
   image: string | null;
+  /** How many cover what the list asks for. */
+  qty: number;
+  /** What the list asks for: "1½ lb". */
+  need: string | null;
 }
 
 /** One row of the review: what DoorDash matched (or Nikita found), kept or dropped. */
@@ -491,6 +495,8 @@ export interface GroceryRow {
   name: string;
   /** The Kitchen list's words it stands for. */
   forName: string | null;
+  /** What the list asks for: "1½ lb". */
+  need: string | null;
   qty: number;
   unit: string | null;
   priceCents: number | null;
@@ -512,7 +518,7 @@ export const readFound = (v: unknown): Found | null => {
   const f = obj(v);
   const fid = id(f.id);
   const name = text(f.name, 90);
-  return fid && name ? { id: fid, name, priceCents: cents(f.priceCents), image: ddLink(f.image) } : null;
+  return fid && name ? { id: fid, name, priceCents: cents(f.priceCents), image: ddLink(f.image), qty: num(f.qty, 99) || 1, need: text(f.need, 60) } : null;
 };
 
 const names = (v: unknown, max = 60): string[] => list(v, max).map((x) => text(x, 60)).filter((x): x is string => x !== null);
@@ -534,6 +540,7 @@ export function readGroceryBuild(d: Record<string, unknown>): GroceryBuild | nul
       id: lid,
       name,
       forName: text(l.forName, 60),
+      need: text(l.need, 60),
       qty: num(l.qty, 99) || 1,
       unit: text(l.unit, 8),
       priceCents: cents(l.priceCents),

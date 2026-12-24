@@ -1,4 +1,5 @@
 import type { Point } from "./places.ts";
+import type { SkyNow } from "@ceo/engine/web/home/outside.ts";
 import type { SkyFacts } from "./engine/world.d.ts";
 
 /**
@@ -81,8 +82,10 @@ export function readWeather(v: unknown): Weather | null {
   if (!Number.isFinite(code) || !Number.isFinite(temp)) return null;
   const snows = (code >= 71 && code <= 77) || code === 85 || code === 86, rains = !snows && code >= 51;
   const much = Math.min(1, 0.25 + (n("precipitation") || 0) / 4);
-  return { temp: Math.round(temp), words: CODES.find((x) => code <= x[0])?.[1] ?? "Cloud", offset: typeof o.utc_offset_seconds === "number" ? o.utc_offset_seconds : 0, cloud: Math.max(0, Math.min(1, (n("cloud_cover") || 0) / 100)), rain: rains ? much : 0, snow: snows ? Math.max(0.35, much) : 0, fog: code === 45 || code === 48 ? 1 : 0, lies: Math.max(0, Math.min(1, (n("snow_depth") || 0) / 0.06)) };
+  return { temp: Math.round(temp), words: CODES.find((x) => code <= x[0])?.[1] ?? "Cloud", offset: typeof o.utc_offset_seconds === "number" ? o.utc_offset_seconds : 0, storm: code >= 95, cloud: Math.max(0, Math.min(1, (n("cloud_cover") || 0) / 100)), rain: rains ? much : 0, snow: snows ? Math.max(0.35, much) : 0, fog: code === 45 || code === 48 ? 1 : 0, lies: Math.max(0, Math.min(1, (n("snow_depth") || 0) / 0.06)) };
 }
+/** Over the town he is in, the map shows the Desk's one sky (#1386), so it never argues with the other pages. */
+export const ownSky = (w: Weather, s: SkyNow | null): Weather => (s ? { ...w, ...(s.temp !== null && { temp: Math.round(s.temp) }), words: s.words, cloud: s.cloud, rain: s.rain, snow: s.snow, fog: s.fog, storm: s.storm, lies: s.lying ?? w.lies } : w);
 export interface DayAhead {
   d: string;
   hi: number;

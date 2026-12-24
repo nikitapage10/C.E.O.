@@ -253,7 +253,7 @@ function vacuumMap() {
 
 test("signed in: the weather outside is said and falls, and the vacuum is out on the floor (#1358)", async ({ page }) => {
   await stub(page, { signedIn: true, plan: FAKE_PLAN });
-  await page.route(/\/api\/haven\/sky$/, (r) => r.fulfill({ json: { sky: { words: "Light Snow", temp: 19, cloud: 1, rain: 0, snow: 0.4, fog: 0, storm: false, wind: 12, windFrom: 290, lying: 0.5, at: Date.now(), source: "station" } } }));
+  await page.route(/\/api\/haven\/sky$/, (r) => r.fulfill({ json: { sky: { words: "Light Snow", temp: 19, cloud: 1, rain: 0, snow: 0.4, fog: 0, storm: false, wind: 12, windFrom: 290, lying: 0.5, at: Date.now(), source: "station" }, here: { lat: 39.7, lon: -105, zone: "America/Denver", by: "home" } } }));
   await page.route(/\/api\/haven\/devices\/map(\?.*)?$/, (r) => r.fulfill({ json: { map: vacuumMap() } }));
   await page.goto(`${BASE}/haven`);
   await expect(page.locator(".hv-out-now")).toContainText("19°F and light snow outside");

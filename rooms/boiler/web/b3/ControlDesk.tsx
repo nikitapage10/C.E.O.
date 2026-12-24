@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { askHere, roamsHere, useOutside } from "@ceo/engine/web/home/outside.ts";
 import { setLiteChoice, useLite, useLiteChoice, type LiteChoice } from "@ceo/engine/web/lite.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
@@ -74,6 +75,29 @@ function SwitchRow({ name, line, state, children }: { name: string; line: string
 
 const LIGHT: [LiteChoice, string][] = [["auto", "Auto"], ["on", "Light"], ["off", "Full"]];
 
+const SKY_FROM = { device: "Where your phone or laptop says you are, to the nearest town.", trip: "The place of today's trip.", clock: "Your phone's time zone, so it is that zone's main city.", home: "Home." };
+
+/** Whose sky the pages show (#1386), and the one tap that makes it exact. The browser asks the first time. */
+function SkyRow({ signedIn }: { signedIn: boolean }) {
+  const { here } = useOutside(false);
+  const [said, setSaid] = useState<"" | "wait" | "no">("");
+  const can = signedIn && roamsHere();
+  return (
+    <SwitchRow
+      name="Weather and daylight" line="Every page shows the sky over the place you are in."
+      state={said === "no" ? "This browser isn't sharing its location. Allow it for this site in the browser's settings." : `Now from: ${here ? SKY_FROM[here.by] : "nothing read yet."}${!can && signedIn ? " Set the exact town from your phone." : ""}`}
+    >
+      {can && (
+        <div className="sgm">
+          <button type="button" disabled={said === "wait"} onClick={() => (setSaid("wait"), void askHere().then((ok) => setSaid(ok ? "" : "no")))}>
+            Use my town
+          </button>
+        </div>
+      )}
+    </SwitchRow>
+  );
+}
+
 function Switches({ breakers, signedIn }: { breakers: BreakerSpec[]; signedIn: boolean }) {
   const hide = useHide((s) => s.on);
   const toggleHide = useHide((s) => s.toggle);
@@ -106,6 +130,7 @@ function Switches({ breakers, signedIn }: { breakers: BreakerSpec[]; signedIn: b
             ))}
           </div>
         </SwitchRow>
+        <SkyRow signedIn={signedIn} />
         <PlanWatch className="cdk-plan" />
       </Pnl>
     </div>

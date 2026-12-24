@@ -365,6 +365,23 @@ brick and panels come as files too (`CITY` in `surroundings.ts`, listed in `CITY
 `touch-action: none` on the canvas is not enough: a finger on a label or button over it zooms the whole page, and the canvas
 then refuses the pinch back out. Use `holdPageZoom` (`rooms/haven/web/pageZoom.ts`) on the scene's whole box.
 
+## The sky
+
+Every page has one sky (#1386, Nikita, 2026-12-24): the weather, the hour and the sun **where he is now**, from
+`@ceo/engine/web/home/outside.ts`. A page that paints a sky, a window or a time of day reads it there and nowhere else.
+
+- `useOutside()` in a component, `outsideNow()` in a draw loop, `onOutside(f)` outside React. One request for the whole
+  Desk every ten minutes, whoever asks.
+- `look` is what to paint: `cloud`, `rain`, `snow`, `fog`, `lying`, `sun` and `gloom` from 0 to 1, `storm` true or false.
+  `kind` says it in a word. `skyTones()` gives the colours overhead, at the horizon and of the cloud, 0 to 255.
+- A storm is rain, dark cloud (`gloom`) and `flashAt(Date.now() / 1000)`, one soft far flash now and then, on every page
+  at the same moment. Never a strobe, and none with reduced motion.
+- `sunAt()` and `moonAt()` (`daylight.ts`) follow him. A scene lit once, as it is built, takes `place` as its React `key`.
+- What belongs to a place keeps that place: plant care, the home's climate, a trip's own forecast, a far spot on Frontier.
+- A page with no window shows it in the Desk's bar (`SkyNote`).
+- His place is private: passkey session only, a town and never a street, only the latest. Never log it, never write it in
+  an issue or in code.
+
 ## Class names
 
 A room's styles stay loaded after he leaves it, so every room keeps its class names to itself: a prefix of its own

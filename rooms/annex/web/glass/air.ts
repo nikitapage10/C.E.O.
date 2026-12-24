@@ -3,7 +3,7 @@ import { rng } from "./geo.ts";
 
 /**
  * What moves in the air (#1375): butterflies by day and fireflies by night inside the glass, and outside it the weather
- * that is really falling (the Haven's sky reading, `GET /api/haven/sky`). No reading, no weather: a clear sky. All of it
+ * that is really falling (the Desk's one sky, #1386). No reading, no weather: a clear sky. All of it
  * moves in the shaders, so nothing is worked out here from frame to frame.
  */
 type Keep = <T extends { dispose: () => void }>(x: T) => T;
@@ -126,8 +126,11 @@ export interface Weather {
   fog: number;
   /** Snow on the ground. */
   lying: number;
+  /** Thunder about, and how much of the daylight the cloud takes away (0 to 1). */
+  storm: boolean;
+  gloom: number;
 }
-export const FAIR: Weather = { cloud: 0.25, rain: 0, snow: 0, fog: 0, lying: 0 };
+export const FAIR: Weather = { cloud: 0.25, rain: 0, snow: 0, fog: 0, lying: 0, storm: false, gloom: 0 };
 
 /** Snow and rain coming down past the glass, all round the house: never inside it. Made when first needed. */
 export function falling(keep: Keep, t: IUniform<number>, px: IUniform<number>, R: number, few: boolean): { root: Group; set: (w: Weather, light: Color) => void } {

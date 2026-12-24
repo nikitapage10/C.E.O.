@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { BACK, BENCH, PRINTER, buildOffice, glazing, shell, spool, type RoomKit } from "@ceo/engine/web/home/office.ts";
 import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { fuse } from "@ceo/engine/web/kit3d.ts";
-import { weatherOn, type PlantSky } from "./plantSky.ts";
+import { weatherOn, type OfficeSky } from "@ceo/engine/web/home/officeSky.ts";
 import type { PetMode } from "../../../apps/world/src/pets/types.ts";
 import { V, clamp, lerp, picture } from "@ceo/engine/web/home/leaves.ts";
 
@@ -26,7 +26,7 @@ export interface Rooms {
   /** 0 at night, 1 in the day. */
   day: number;
   /** The real weather past the glass. */
-  weather: PlantSky;
+  weather: OfficeSky;
   step(cam: THREE.Vector3): void;
   /** Turns down what lights itself (the sky, the screens): 1 as it is, 0 dark. */
   dim(k: number): void;

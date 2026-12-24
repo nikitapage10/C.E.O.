@@ -20,7 +20,8 @@ import { furnish } from "./furnish.ts";
 import type { Light } from "./lights.ts";
 import { drawList, RealLights } from "./realLights.ts";
 import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
-import { Falling, flashAt, outdoors, throughPanes } from "./skyFx.ts";
+import { flashAt } from "@ceo/engine/web/home/outside.ts";
+import { Falling, outdoors, throughPanes } from "./skyFx.ts";
 import { CLEAR, type SkyLook } from "./skyNow.ts";
 import { LiveVacuum } from "./vacuumLive.ts";
 import type { VacuumRun } from "./vacuumPlace.ts";
@@ -454,6 +455,7 @@ export class House {
   /** The weather (#1358): what was last read, and what is drawn, easing toward it. */
   private skyWant: SkyLook = CLEAR;
   private skyNow: SkyLook = CLEAR;
+  private skyPlace = "";
   private skySeen = false;
   private skyState: { -readonly [K in keyof SkyState]: SkyState[K] } = { sun: [0, -1, 0], moon: [0, -1, 0], glow: 0, cloud: 0, fog: 0, flash: 0, blown: [0, 0] };
   private falling: Falling | null = null;
@@ -1323,11 +1325,14 @@ export class House {
   }
 
   /** The weather outside (#1358, skyNow.ts). The first reading is simply there; a change eases in. */
-  setSky(look: SkyLook) {
+  setSky(look: SkyLook, place = "") {
     this.skyWant = look;
+    // Somewhere else, the sun stands elsewhere: looked up again straight away.
+    if (place !== this.skyPlace) this.dayAt = -Infinity;
+    this.skyPlace = place;
     if (!this.skySeen || this.opts.reduce) this.skyNow = look;
     this.skySeen = true;
-    this.host.dataset.sky = look.rain && look.snow ? "sleet" : look.snow ? "snow" : look.rain ? "rain" : look.fog > 0.3 ? "fog" : look.cloud > 0.6 ? "cloud" : "clear";
+    this.host.dataset.sky = look.storm ? "storm" : look.rain && look.snow ? "sleet" : look.snow ? "snow" : look.rain ? "rain" : look.fog > 0.3 ? "fog" : look.cloud > 0.6 ? "cloud" : "clear";
     this.dirty = true;
   }
 
@@ -1335,13 +1340,13 @@ export class House {
     const a = this.skyNow, b = this.skyWant;
     if (a !== b) {
       const k = Math.min(1, dt * 0.4), to = (x: number, y: number) => (Math.abs(y - x) < 0.002 ? y : x + (y - x) * k);
-      const next: SkyLook = { cloud: to(a.cloud, b.cloud), rain: to(a.rain, b.rain), snow: to(a.snow, b.snow), fog: to(a.fog, b.fog), storm: b.storm, lying: to(a.lying, b.lying), drift: [to(a.drift[0], b.drift[0]), to(a.drift[1], b.drift[1])], sun: to(a.sun, b.sun) };
-      this.skyNow = (["cloud", "rain", "snow", "fog", "lying", "sun"] as const).every((f) => next[f] === b[f]) && next.drift[0] === b.drift[0] && next.drift[1] === b.drift[1] ? b : next;
+      const next: SkyLook = { cloud: to(a.cloud, b.cloud), rain: to(a.rain, b.rain), snow: to(a.snow, b.snow), fog: to(a.fog, b.fog), storm: b.storm, lying: to(a.lying, b.lying), drift: [to(a.drift[0], b.drift[0]), to(a.drift[1], b.drift[1])], sun: to(a.sun, b.sun), gloom: to(a.gloom, b.gloom) };
+      this.skyNow = (["cloud", "rain", "snow", "fog", "lying", "sun", "gloom"] as const).every((f) => next[f] === b[f]) && next.drift[0] === b.drift[0] && next.drift[1] === b.drift[1] ? b : next;
     }
-    const w = this.skyNow, s = this.skyState, day = Math.max(0, this.dayNow);
+    const w = this.skyNow, s = this.skyState, day = this.lightNow();
     s.cloud = w.cloud;
     s.fog = w.fog;
-    s.flash = w.storm && !this.opts.reduce ? flashAt(t) : 0;
+    s.flash = w.storm && !this.opts.reduce ? flashAt(Date.now() / 1000) : 0;
     // The clouds go with the wind, slowly; a still day's barely move.
     if (!this.opts.reduce) s.blown = [s.blown[0] - (w.drift[0] * 0.004 + 0.0008) * dt, s.blown[1] - w.drift[1] * 0.004 * dt];
     if (this.out) {
@@ -2182,9 +2187,9 @@ export class House {
       this.night.group.visible = !this.backdrop;
       if (this.around) {
         this.around.group.visible = !this.backdrop;
-        this.around.update(Math.max(0, this.dayNow), this.skyNow.cloud, this.skyState.glow);
+        this.around.update(this.lightNow(), this.skyNow.cloud, this.skyState.glow);
       }
-      this.night.update(this.renderer.domElement.width, this.renderer.domElement.height, t, this.camera, this.renderer.getPixelRatio(), Math.max(0, this.dayNow), this.skyState);
+      this.night.update(this.renderer.domElement.width, this.renderer.domElement.height, t, this.camera, this.renderer.getPixelRatio(), this.lightNow(), this.skyState);
     }
     if (this.falling && this.backdrop) this.falling.mesh.visible = false;
     this.paintAtlas();
@@ -2292,8 +2297,13 @@ export class House {
     x.globalCompositeOperation = "source-over";
   }
 
+  /** The daylight that reaches the ground: a storm's cloud keeps near half of it (#1386). */
+  private lightNow(): number {
+    return Math.max(0, this.dayNow) * (1 - this.skyNow.gloom);
+  }
+
   private updateLights(t: number, dt: number, now: number) {
-    // Day or night (#974): the sun over Denver, looked up every half minute and eased in.
+    // Day or night (#974): the sun over the place Nikita is in (#1386), looked up every half minute and eased in.
     if (now - this.dayAt > 30_000) {
       this.dayAt = now;
       const when = new Date(), sun = sunAt(when);
@@ -2307,7 +2317,7 @@ export class House {
       this.sunAtNow.set(Math.sin(sun.az) * c * 10, Math.max(4.5, Math.sin(sun.alt) * 10), -Math.cos(sun.az) * c * 10).normalize();
     }
     this.dayNow = this.dayNow < 0 || this.opts.reduce ? this.dayWant : this.dayNow + (this.dayWant - this.dayNow) * Math.min(1, dt * 0.5);
-    const day = this.dayNow;
+    const day = this.lightNow();
     if (Math.abs(day - this.shotDay) > 0.15) {
       this.shotDay = day;
       this.retake();

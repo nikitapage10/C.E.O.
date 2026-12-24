@@ -89,10 +89,12 @@ export function skyMesh(h: Hour): Mesh<SphereGeometry, ShaderMaterial> {
       cover: { value: 0.25 },
       lying: { value: 0 },
       murk: { value: 0 },
+      gloom: { value: 0 },
+      flash: { value: 0 },
       far: { value: h.low.clone().lerp(h.hill, 0.62) },
     },
     vertexShader: `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `uniform float t, stars, lamps, day, cover, lying, murk; uniform vec3 top, mid, low, glow, hill, sun, beam, far; varying vec3 vD;
+    fragmentShader: `uniform float t, stars, lamps, day, cover, lying, murk, gloom, flash; uniform vec3 top, mid, low, glow, hill, sun, beam, far; varying vec3 vD;
       float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -127,6 +129,9 @@ export function skyMesh(h: Hour): Mesh<SphereGeometry, ShaderMaterial> {
         cloud = mix(cloud, vec3(dot(mix(mid, low, .6), vec3(.3, .5, .2))) * vec3(.94, .98, 1.06) * (.5 + .5 * lit), over * .9);
         c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(.93, .98, 1.07), over * .8);
         c = mix(c, cloud, thick * mix(.62, .93, max(day, cover)));
+        // A storm: the cloud goes dark, heaviest in its folds, and lightning lights it from inside.
+        c *= 1. - gloom * (.55 + .5 * (1. - lit));
+        c += vec3(.5, .57, .8) * flash * (.12 + .75 * thick * lit);
         // The stars, the pale river they thicken into, and the sun or the moon itself.
         if (stars > .02 && h > .02) {
           vec2 sp = vec2(atan(d.z, d.x) * 6.2, asin(h) * 6.2 * 1.0) ; sp.x *= mix(1., .45, h);

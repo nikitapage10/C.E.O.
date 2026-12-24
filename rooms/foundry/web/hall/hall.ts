@@ -127,6 +127,8 @@ export interface Hall {
   /** Draws the words again, once their typeface has arrived. */
   redraw(): void;
   shaft(c: string): THREE.Mesh;
+  /** The sky behind the open door (#1386): `w` is cloud, rain, snow and daylight, `x` the low sun's warmth, storm gloom and lightning. */
+  out: { w: { value: THREE.Vector4 }; x: { value: THREE.Vector3 } };
 }
 
 export function hall(S: THREE.Scene, U: Shared): Hall {
@@ -321,15 +323,22 @@ void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X),Y=v.y*30.,bl=floor(Y),by=
   for (let i = 0; i < 15; i++) lamps.setMatrixAt(i, m4.makeTranslation(((i % 5) - 2) * 7, 10.1, -15 + Math.floor(i / 5) * 7.2));
   S.add(lamps);
 
-  /* the way out: a tall door with dusk behind it */
+  /* the way out: a tall door with the real sky behind it, the hour and the weather where Nikita is (#1386) */
+  const out = { w: { value: new THREE.Vector4(0, 0, 0, 0) }, x: { value: new THREE.Vector3(1, 0, 0) } };
   const door = new THREE.Group();
   const sky = new THREE.Mesh(
     new THREE.PlaneGeometry(5.4, 7.6),
     new THREE.ShaderMaterial({
+      uniforms: { W: out.w, X: out.x, time: U.time },
       vertexShader: UVW,
-      fragmentShader: `varying vec2 v;varying vec3 w;void main(){float r1=.30+.07*sin(v.x*7.+1.)+.045*sin(v.x*17.+.4)+.02*sin(v.x*43.)+.008*sin(v.x*97.),r2=.17+.03*sin(v.x*11.)+.015*sin(v.x*29.)+.008*sin(v.x*71.);
+      fragmentShader: `uniform vec4 W;uniform vec3 X;uniform float time;varying vec2 v;varying vec3 w;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+  void main(){float r1=.30+.07*sin(v.x*7.+1.)+.045*sin(v.x*17.+.4)+.02*sin(v.x*43.)+.008*sin(v.x*97.),r2=.17+.03*sin(v.x*11.)+.015*sin(v.x*29.)+.008*sin(v.x*71.);
   vec3 c=mix(vec3(1.5,.52,.16),vec3(.05,.08,.24),smoothstep(.24,.92,v.y));c+=vec3(1.3,.55,.18)*exp(-pow(distance(v*vec2(1.,1.4),vec2(.6,.46))*3.6,2.));
-  c=mix(c,vec3(.10,.07,.13),smoothstep(.006,0.,v.y-r1)*.9);c=mix(c,vec3(.022,.024,.045),smoothstep(.006,0.,v.y-r2));gl_FragColor=vec4(c*.62,1.);${OUT}}`,
+  vec3 plain=mix(mix(vec3(.05,.06,.12),vec3(.012,.016,.04),v.y),mix(vec3(.72,.86,.98),vec3(.2,.42,.8),smoothstep(.2,1.,v.y)),W.w);c=mix(plain,c,X.x*(1.-.75*W.x));
+  float puff=n(v*vec2(2.6,5.)+time*vec2(.02,.004))*.6+n(v*vec2(6.,12.)+time*.02)*.4,edge=mix(.8,-.25,W.x);
+  c=mix(c,mix(vec3(.03,.034,.05),vec3(.5,.54,.6),W.w)*(.7+.6*puff)*(1.-.75*X.y),smoothstep(edge,edge+.25,puff)*min(1.,W.x*3.));c+=vec3(.6,.68,.95)*X.z*(.3+.7*puff);
+  c=mix(c,vec3(.10,.07,.13),smoothstep(.006,0.,v.y-r1)*.9);c=mix(c,vec3(.022,.024,.045),smoothstep(.006,0.,v.y-r2));vec2 q=vec2((v.x+v.y*.05)*70.,v.y*4.+time*4.);q.y+=h(vec2(floor(q.x),1.))*9.;c+=vec3(.35,.4,.5)*step(1.-.45*W.y,h(floor(q)))*smoothstep(.5,.1,abs(fract(q.x)-.5))*smoothstep(.4,1.,fract(q.y))*.5;
+  vec2 s=vec2(v.x*26.+sin(v.y*9.+time)*.6,v.y*36.+time*2.2);c+=vec3(.7,.75,.85)*step(1.-.4*W.z,h(floor(s)))*smoothstep(.3,.08,length(fract(s)-.5));gl_FragColor=vec4(c*.62,1.);${OUT}}`,
     }),
   );
   sky.position.y = 3.8;
@@ -434,7 +443,8 @@ void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X),Y=v.y*30.,bl=floor(Y),by=
       shaftG,
       light({ uniforms: { c: { value: new THREE.Color(c) }, time: U.time }, vertexShader: AIR }, `varying vec2 v;varying vec3 n,p;uniform vec3 c;uniform float time;void main(){float e=pow(abs(dot(normalize(n),normalize(p)))+1e-4,2.2),a=e*pow(max(v.y,0.),1.3)*smoothstep(0.,.12,v.y)*.17*(.85+.15*sin(v.x*37.+time*.3));gl_FragColor=vec4(c*a,1.);${OUT}}`),
     );
-  return { floor, load, hush, warm, dust, signs, moveSign, redraw: () => again.forEach((f) => f()), shaft };
+  return {
+    out, floor, load, hush, warm, dust, signs, moveSign, redraw: () => again.forEach((f) => f()), shaft };
 }
 
 /* ── the robot arms ── */

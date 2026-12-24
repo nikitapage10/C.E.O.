@@ -22,8 +22,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   applied; bigger, brighter and lower for a better match); Election night is a bed of flowers in the winners' colours; an
   idea is a seedling under a bell jar; a shelved pop-up is a dried plant in a jar under the floor. A new pop-up gets its
   own kind of plant (`glass/plants.ts`), never a generic one, and nothing grows that no data stands behind.
-- **Outside the glass is the real weather** (2026-12-23): snow, rain, cloud and fog from the Haven's own reading
-  (`GET /api/haven/sky`, passkey only), and the temperature under the title. No reading: a fair sky, and no line.
+- **Outside the glass is the real weather** (2026-12-23): snow, rain, cloud, fog and thunder where Nikita is, from
+  the Desk's one sky (`outside.ts`, docs/ROOMS.md "The sky"), and the temperature under the title. No reading: a fair sky, and no line.
   Butterflies by day and fireflies by night are only life in the air; they stand for nothing.
 - **Ideas are private until sent.** The nursery holds seven, in the private store, passkey only. Sending one to the
   Foundry puts its words on a public issue, so it asks once more first.

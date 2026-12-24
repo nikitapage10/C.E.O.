@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { BENCH, BESIDE_PRINTER, OFFICE_SKIN, PRINTER, RAILS, SIDE_WALL, buildOffice, finishes, greenLamp, shell, snakeLeaves, zzLeaves, type RoomKit, type Shell } from "@ceo/engine/web/home/office.ts";
+import { weatherOn, type OfficeSky } from "@ceo/engine/web/home/officeSky.ts";
+import type { SkyLook } from "@ceo/engine/web/home/outside.ts";
 import type { OfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { leafMaker, reseed } from "@ceo/engine/web/home/leaves.ts";
 import { liteStep } from "@ceo/engine/web/lite.ts";
@@ -159,6 +161,7 @@ export class BenchScene {
   private readonly sun = new THREE.SpotLight(0xfff0da, 0, 60, 0.5, 1, 1.7);
   private readonly office = new THREE.Group();
   private readonly walls: Shell;
+  private readonly weather: OfficeSky;
   private readonly screens: THREE.Mesh[];
   private readonly wind = { value: 0 };
   private readonly picks: THREE.Object3D[] = [];
@@ -260,6 +263,7 @@ export class BenchScene {
     this.spools = spoolParts(k);
     reseed();
     this.walls = shell(this.set3d(), finishes());
+    this.weather = weatherOn(this.walls.sky, this.walls.day);
     this.screens = this.room();
     this.machine = buildPrinter(k);
     this.scene.add(this.machine.group);
@@ -343,6 +347,11 @@ export class BenchScene {
     this.scene.add(rack);
     this.pickable(rack, "filament");
     return screens;
+  }
+
+  /** The Desk's one sky (#1386), past these windows too. */
+  setWeather(look: SkyLook) {
+    this.weather.set(look);
   }
 
   /** By day the windows do most of it; after dark, the lamps and the green one in the corner. */
@@ -929,6 +938,11 @@ export class BenchScene {
     this.cam.lookAt(cx, cy, cz);
     this.cam.setViewOffset(this.W, this.H, (right - left) / 2, (bottom - top) / 2, this.W, this.H);
     this.cam.updateMatrixWorld();
+    this.weather.step(dt, this.t, still);
+    // A dull sky takes most of the sun's patch off the wall, and a storm dims the room with it.
+    this.sun.intensity = 120 + 130 * this.weather.sun + 1300 * this.walls.day * (0.08 + 0.92 * this.weather.sun);
+    this.key.intensity = 720 + 330 * this.walls.day * (0.2 + 0.8 * this.weather.sun) - 220 * this.weather.gloom;
+    this.scene.environmentIntensity = (0.17 + 0.2 * this.walls.day) * (1 - 0.45 * this.weather.gloom);
     this.walls.step((this.cam.position.x - HERE.x) / M);
     const kx = Math.min(cx, -1);
     this.key.position.set(kx - 9.5, 17, 18);

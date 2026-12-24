@@ -1523,6 +1523,9 @@
 .desk .wv-clock p b{display:block;font-weight:500;color:var(--wv-soft)}
 .desk .wv-clock .wv-now{padding-left:12px;border-left:1px solid var(--wv-line2)}
 .desk .wv-navbtn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 4px;border:0;background:none;color:var(--wv-mute);font-size:13px;white-space:nowrap;transition:color .3s}
+/* The sky where he is, on every page (#1386). */
+.desk .wv-navsky{display:inline-flex;align-items:center;gap:6px;color:var(--wv-mute);font:400 12.5px "Jost Variable","Jost",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.desk .wv-navsky svg{width:17px;height:17px;flex:none}
 .desk .wv-navbtn svg{width:16px;height:16px;flex:none}
 .desk .wv-navbtn:hover,.desk .wv-navbtn[aria-expanded="true"]{color:var(--wv-hot)}
 .desk .wv-navlat svg{width:13px;height:13px;transition:transform .4s var(--wv-ease)}

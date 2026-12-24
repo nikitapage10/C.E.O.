@@ -61,10 +61,15 @@ or tap and sends it once, with Cancel and Send now while it waits.
   With `&last=1`: what it remembers on its dock, `{ log, map? }` ([`vacuumLog.ts`](../api/_haven/devices/vacuumLog.ts)): its last
   clean, totals and parts from `get_clean_summary`, `get_clean_record` and `get_consumable`, and its map with the path it last
   drove. Read-only, once when the Hall opens on a docked vacuum, as private as the live map. What it didn't say is left out.
-- `GET /api/haven/sky`: passkey session only. The weather outside now, for the 3D house (#1358,
+- `GET /api/haven/sky`: passkey session only. The weather outside now where Nikita is, for every page (#1358, #1386,
   [`sky.ts`](../api/_haven/sky.ts)): the nearest National Weather Service station's latest observation, Open-Meteo when
   there is none and for snow on the ground. No key, no new setting; kept 10 minutes. Only a place's rounded coordinates
-  go out, never an address, and the answer carries no place.
+  go out, never an address. The answer is `{ sky, here }`: `sky` is null when nothing answers, `here` is the place to a
+  tenth of a degree, its time zone and how it is known ([`here.ts`](../api/_haven/here.ts): his phone's position, else his
+  phone's clock with today's trip, else today's trip, else home).
+- `POST /api/haven/sky`: passkey session only, `{ lat, lon, zone }`, from his phone or Mac. The position is rounded to a
+  tenth of a degree (a town) before it is stored, only the latest is kept (`desk/here.json`, 48 hours), never a trail.
+  A page sends a position only when he has already allowed it in that browser; otherwise a phone sends its time zone alone.
 - Every surface reaches the devices through Skippy's one brain (#926, [SKIPPY.md](SKIPPY.md), "One brain on every
   surface"): the phone, hold L or the mic on any Desk page, the Senate's floor and a Talk call. Plain words ("vacuum
   the kitchen", "vacuum, go home", "pause the vacuum", "feed the cat 2 portions", "dispense one portion of dry food",

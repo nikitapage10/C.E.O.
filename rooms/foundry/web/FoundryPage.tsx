@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOutside } from "@ceo/engine/web/home/outside.ts";
 import { mountainHour } from "@ceo/desk/ilyrTime.ts";
 import { heldMessage, IdeaCard, ideaTitle, nextCheck, useSetup } from "@ceo/desk/IdeaCard.tsx";
 import { ago } from "@ceo/desk/foundryGraph.ts";
@@ -200,6 +201,8 @@ export function FoundryPage({ now }: { now: number }) {
   const openId = open?.id ?? null;
   useEffect(() => void scene.current?.view({ station: focus, open: openId }), [focus, openId, gl]);
   useEffect(() => void scene.current?.run(shown), [shown, gl]);
+  const { look: weather, day, glow } = useOutside(shown);
+  useEffect(() => void scene.current?.outside({ look: weather, day, glow }), [weather, day, glow, gl]);
   useEffect(() => void refit.current(), [panel, gl]);
   /* ── the keys: Escape steps back, the arrows step through the jobs once one is open ── */
   useEffect(() => {

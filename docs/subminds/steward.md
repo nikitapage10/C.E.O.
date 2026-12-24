@@ -100,6 +100,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   reading: nothing pours, opens, turns or drives that the device didn't report. The Hall's slow sweep on the dock
   only says the vacuum can be reached; it goes dark when it can't. The vacuum and its dock are white (Nikita, 2026-12-23); the
   pet machines are black (his word, 2026-12-23). A page opens on its whole scene: he read an opening close-up as "it just shows the vacuum".
+- **The sky is where Nikita is, not always Denver** (#1386, his ask 2026-12-24): the house, the plants' windows and their light
+  read the Desk's one sky (docs/ROOMS.md "The sky"). Plant care, climate and anything about the home itself stay on the home's own place.
 - **The living house** (#1358): the sky, sun, moon, rain, snow and fog round the 3D house are the real ones, measured, never
   invented: with no reading it is a clear sky by the real clock and the weather line is left out. Nothing falls inside
   the rooms. The vacuum stands only where its own map put it (a reading behind, about five seconds); docked it is on its
@@ -200,7 +202,7 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   no cuts or moving scenes. Everything is a function of the recording's own time, so pausing holds the scene. The cues that start each scene, the retimed pauses and
   the soft sound effects are made privately and filed as one mix (`PUT /api/haven { tale: { id, audio, starts, secs, cues } }`). He likes the narrator: fix pauses in the
   mix, don't record him again. Outside the windows are low roofs, trees and hills, never skyscrapers.
-- Plants, what is outside (`plantSky.ts`): the windows show the same station weather as the house (`skyNow.ts`); with none reported, the painted sky stands. The line
+- Plants, what is outside (`officeSky.ts` in the engine): the windows show the same station weather as the house (`skyNow.ts`); with none reported, the painted sky stands. The line
   at the top of the list (`plantOverheard.ts`) is one remark a day, picked in code from the date, the dry pots and the weather. No model writes it. No real person is named in it.
 - Plants, drawing cost: every set, plant and toy is joined into one piece per kind of paint by `plantWeld.ts`, which plays each act through once, unseen, to see
   what moves. So move a part from the act's own `step` (or, in `plantScene.ts`, add it to `free`); one moved from anywhere else would be frozen in place.

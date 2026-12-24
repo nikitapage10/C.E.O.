@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { dayLevel, glowLevel, moonAt, sunAt, toward } from "@ceo/engine/web/home/daylight.ts";
-import { Falling, flashAt, outdoors } from "./skyFx.ts";
+import { flashAt } from "@ceo/engine/web/home/outside.ts";
+import { Falling, outdoors } from "./skyFx.ts";
 import { along, DRIVE_MS, LiveVacuum, wayTo } from "./vacuumLive.ts";
 
 /** What the living house draws (#1358): the moon and the light, what falls and where, and the vacuum's drive. */

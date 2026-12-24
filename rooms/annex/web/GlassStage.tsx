@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reducedMotion } from "@ceo/engine/sigils/wvCanvas.ts";
+import { sunHour } from "@ceo/engine/web/home/outside.ts";
 import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
 import { useSceneReady } from "@ceo/engine/web/roomReady.ts";
@@ -40,11 +41,6 @@ export interface StageProps {
   onPick: (hit: GlassHit) => void;
   children?: ReactNode;
 }
-
-const hourNow = () => {
-  const d = new Date();
-  return d.getHours() + d.getMinutes() / 60;
-};
 
 /** How far the clock may run on, hours, before the light in the house is wrong. */
 const DRIFT = 1;
@@ -127,7 +123,7 @@ function Stage({ view, focus, paused, names, weather, tip, onPick, children }: S
             reduce: reducedMotion(),
             lite: isLite(),
             view: live.current.view,
-            hour: hourNow(),
+            hour: sunHour(),
             onPlace: (id, x, y, on) => {
               at.current.set(id, [x, y, on]);
               respread();

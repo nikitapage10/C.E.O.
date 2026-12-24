@@ -40,6 +40,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { comeUndone, glyphMaterial, sigilAtlas, SIGIL_GLYPHS } from "@ceo/engine/sigils/undone.ts";
 import { edgeFactor, SOFT, wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
+import { flashAt } from "@ceo/engine/web/home/outside.ts";
 import { liteStep } from "@ceo/engine/web/lite.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { butterflies, FAIR, falling, fireflies, type Weather } from "./glass/air.ts";
@@ -203,7 +204,8 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   }
   scene.add(sky);
   scene.fog = new FogExp2(now.low.clone().lerp(now.hill, 0.62), 0.0085);
-  scene.add(new HemisphereLight(now.fill, 0x1a120a, now.fillPower * 1.5));
+  const fill = new HemisphereLight(now.fill, 0x1a120a, now.fillPower * 1.5);
+  scene.add(fill);
   scene.add(new AmbientLight(0xffe2c0, 0.12));
   const sun = new DirectionalLight(now.beam, now.power);
   sun.position.copy(beamFrom(now)).multiplyScalar(46);
@@ -274,9 +276,13 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   if (now.lamps > 0.6) scene.add(fireflies(keep, green.t, px, few ? 34 : 90, R, clamp((now.lamps - 0.55) * 2.6)));
   const fall = falling(keep, green.t, px, R, few);
   scene.add(fall.root);
+  let storm = false, filled = fill.intensity;
   const setWeather = (w: Weather) => {
     const u = sky.material.uniforms;
-    const dim = 1 - 0.62 * Math.pow(w.cloud, 2.2);
+    const dim = (1 - 0.62 * Math.pow(w.cloud, 2.2)) * (1 - w.gloom);
+    storm = w.storm;
+    u.gloom!.value = w.gloom;
+    filled = now.fillPower * 1.5 * (1 - 0.45 * w.gloom);
     u.cover!.value = w.cloud;
     u.lying!.value = outside.snow.value = w.lying;
     u.murk!.value = outside.murk.value = clamp(Math.max(w.fog, w.rain * 0.6, w.snow * 0.75));
@@ -650,6 +656,10 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
     green.t.value = T;
     sky.material.uniforms.t!.value = T;
     pollen.mat.uniforms.t!.value = T;
+    // Lightning out past the glass, and its light in the leaves: soft, and never where motion isn't wanted.
+    const flash = storm && !reduce ? flashAt(Date.now() / 1000) : 0;
+    sky.material.uniforms.flash!.value = flash;
+    fill.intensity = filled + flash * 1.3;
     stepUndone?.(T, renderer);
     // The carousel brings the chosen bed round to the front, the short way.
     const go = Math.atan2(Math.sin(turnTo - turned), Math.cos(turnTo - turned));

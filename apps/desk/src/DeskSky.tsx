@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
-import { clamp, RC, useViz, WHITE, type VizSpec } from "@ceo/engine/sigils/wvCanvas.ts";
+import { flashAt, outsideNow, useOutside, type SkyLook } from "@ceo/engine/web/home/outside.ts";
+import { clamp, RC, reducedMotion, useViz, WHITE, type VizSpec } from "@ceo/engine/sigils/wvCanvas.ts";
 
 /**
  * The sky behind every Desk page (the approved Weave, 81-sky-fx.js): a fine dust drifting on a slow flow field, mostly
  * white with a few motes in the rooms' colours, parting around the pointer. One small canvas, drawn by the Desk's one
  * shared loop (wvCanvas.ts) in the same frames as the page's own canvases, so the two never ask the browser for frames
  * of their own (#417); it stops when the tab is hidden and holds one still frame with reduced motion.
+ *
+ * The weather where Nikita is falls through it (#1386), so a page with no window of its own is under the same sky as the
+ * rest: a few faint streaks of rain or flakes of snow behind the words, and a soft far flash in a storm. Dry, nothing.
  *
  * Performance (#417, Nikita: "still kind of laggy"): the motes are filled in runs of one colour and one alpha (the
  * alpha in 48 steps, finer than the eye can tell on dust this faint), so a frame sets the canvas's colour and alpha a
@@ -37,7 +41,68 @@ interface Mote {
   col: number;
 }
 
-function skySpec(mouse: { x: number; y: number }): VizSpec {
+/** How many drops or flakes a heavy fall has, on a phone and on a big window. */
+const FALLS = [60, 170] as const;
+interface Drop {
+  x: number;
+  y: number;
+  /** Its own depth, 0 far to 1 near: size, speed and light. */
+  z: number;
+}
+
+function skySpec(mouse: { x: number; y: number }, sky: { look: SkyLook }): VizSpec {
+  const D: Drop[] = [];
+  const fall = (c: CanvasRenderingContext2D, t: number, dt: number) => {
+    const l = sky.look, much = Math.max(l.rain, l.snow), want = much > 0.02 ? Math.round(clamp((W * H) / 9000, ...FALLS) * (0.35 + 0.65 * much)) : 0;
+    while (D.length < want) D.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() });
+    if (D.length > want) D.length = want;
+    if (want) {
+      const snows = Math.round((want * l.snow) / (l.rain + l.snow)), wind = clamp(l.drift[0] / 4, -0.35, 0.35);
+      c.fillStyle = "rgb(226,234,246)";
+      c.strokeStyle = "rgb(150,176,220)";
+      for (let i = 0; i < want; i++) {
+        const p = D[i]!, snow = i < snows, v = snow ? 26 + 34 * p.z : 620 + 480 * p.z;
+        p.y += v * dt;
+        p.x += (v * wind + (snow ? 14 * Math.sin(t * 0.8 + p.z * 40) : 0)) * dt;
+        if (p.y > H + 30) {
+          p.y = -30;
+          p.x = Math.random() * W;
+        }
+        p.x = ((p.x % W) + W) % W;
+        if (snow) {
+          const r = 0.8 + 1.3 * p.z;
+          c.globalAlpha = 0.1 + 0.24 * p.z;
+          c.beginPath();
+          c.arc(p.x, p.y, r, 0, 6.283);
+          c.fill();
+        }
+      }
+      // The rain in one stroke for each of three depths.
+      for (let d = 0; d < 3 && snows < want; d++) {
+        c.globalAlpha = 0.08 + 0.05 * d;
+        c.lineWidth = 0.8 + 0.2 * d;
+        c.beginPath();
+        for (let i = snows; i < want; i++) {
+          const p = D[i]!, len = 12 + 16 * p.z;
+          if (Math.min(2, (p.z * 3) | 0) !== d) continue;
+          c.moveTo(p.x, p.y);
+          c.lineTo(p.x - len * wind, p.y - len);
+        }
+        c.stroke();
+      }
+    }
+    const flash = l.storm ? flashAt(Date.now() / 1000) : 0;
+    if (flash > 0.01) {
+      const g = c.createLinearGradient(0, 0, 0, H * 0.8);
+      g.addColorStop(0, `rgba(170,190,255,${(0.13 * flash).toFixed(3)})`);
+      g.addColorStop(1, "rgba(170,190,255,0)");
+      c.globalAlpha = 1;
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+    }
+    c.globalAlpha = 1;
+  };
+
   let W = 0;
   let H = 0;
   const P: Mote[] = [];
@@ -110,6 +175,7 @@ function skySpec(mouse: { x: number; y: number }): VizSpec {
     },
     draw(_V, c, t, dt) {
       if (dt) step(t, dt);
+      if (!reducedMotion()) fall(c, t, dt);
       count.fill(0);
       const n = P.length;
       for (let i = 0; i < n; i++) {
@@ -146,7 +212,11 @@ function skySpec(mouse: { x: number; y: number }): VizSpec {
 export function DeskSky() {
   const ref = useRef<HTMLCanvasElement>(null);
   const mouse = useRef({ x: -1e4, y: -1e4 }).current;
-  const spec = useMemo(() => skySpec(mouse), [mouse]);
+  // The Desk's one asker for the sky: every page's own `useOutside` shares its answer.
+  const { look } = useOutside();
+  const sky = useRef({ look: outsideNow().look }).current;
+  sky.look = look;
+  const spec = useMemo(() => skySpec(mouse, sky), [mouse, sky]);
   useViz(ref, spec);
   useEffect(() => {
     const onMove = (e: PointerEvent) => {

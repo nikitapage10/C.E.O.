@@ -93,6 +93,7 @@ export function makeCity(ctx) {
         day: { value: 0 },
         dusk: { value: 0 },
         murk: { value: 0 },
+        flash: { value: 0 }, // lightning, 0 to 1
         white: { value: 0 },
         sun: { value: new THREE.Vector3(0, 1, 0) }, // where it stands over that place
         noon: { value: 0 }, // how much of its light reaches the city, 0 to 1
@@ -100,7 +101,7 @@ export function makeCity(ctx) {
         inv: { value: new THREE.Matrix4() },
         G: { value: runes() },
       };
-      const head = `precision highp float;uniform float t,far,deep,foc,px,day,dusk,murk,white,noon,low;uniform vec3 sun;uniform vec2 mid;uniform vec3 eye,hot,ping,sel,sc,ride;uniform int rings;uniform vec4 ring[${MAXP}];uniform vec3 tint[${MAXP}];
+      const head = `precision highp float;uniform float t,far,deep,foc,px,day,dusk,murk,white,noon,low,flash;uniform vec3 sun;uniform vec2 mid;uniform vec3 eye,hot,ping,sel,sc,ride;uniform int rings;uniform vec4 ring[${MAXP}];uniform vec3 tint[${MAXP}];
      const vec3 gold=vec3(1.,.76,.40);
      float hs(vec3 p){p=fract(p*vec3(.1031,.1130,.1377));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
      float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(vec3(i,1.)),hs(vec3(i+vec2(1,0),1.)),f.x),mix(hs(vec3(i+vec2(0,1),1.)),hs(vec3(i+1.,1.)),f.x),f.y);}
@@ -109,7 +110,7 @@ export function makeCity(ctx) {
      // the colour of the ground: gold, and each place's own colour round it
      vec3 region(vec2 p){vec3 c=gold*.12;float w=.12;for(int i=0;i<rings-1;i++){if(ring[i].z<1.)continue;vec2 d=(p-ring[i].xy)/620.;float a=exp(-dot(d,d));c+=tint[i]*a;w+=a;}return c/w;}
      vec3 bg(vec3 d){float h=d.y;vec3 c=mix(vec3(.034,.034,.050),vec3(.010,.011,.019),smoothstep(-.05,.35,h))+vec3(.018,.014,.011)*pow(max(0.,1.-abs(h)*7.),3.);
-      c+=day*mix(vec3(.150,.150,.175),vec3(.040,.070,.140),smoothstep(-.05,.45,h));c+=dusk*vec3(.17,.070,.028)*pow(max(0.,1.-abs(h)*3.2),2.);c+=noon*vec3(.050,.047,.045)*pow(max(0.,1.-abs(h)*1.5),2.);float az=max(0.,dot(normalize(vec3(d.x,.001,d.z)),normalize(vec3(sun.x,.001,sun.z))));c+=low*vec3(.21,.085,.026)*pow(max(0.,1.-abs(h)*2.6),3.)*(.25+.75*az*az);return mix(c,vec3(.075,.078,.090),murk*.5*(1.-smoothstep(.0,.4,h)));}
+      c+=day*mix(vec3(.150,.150,.175),vec3(.040,.070,.140),smoothstep(-.05,.45,h));c+=dusk*vec3(.17,.070,.028)*pow(max(0.,1.-abs(h)*3.2),2.);c+=noon*vec3(.050,.047,.045)*pow(max(0.,1.-abs(h)*1.5),2.);float az=max(0.,dot(normalize(vec3(d.x,.001,d.z)),normalize(vec3(sun.x,.001,sun.z))));c+=low*vec3(.21,.085,.026)*pow(max(0.,1.-abs(h)*2.6),3.)*(.25+.75*az*az);c+=flash*vec3(.20,.23,.33)*(.35+.65*smoothstep(-.05,.3,h));return mix(c,vec3(.075,.078,.090),murk*.5*(1.-smoothstep(.0,.4,h)));}
      float haze(vec3 p){float d=distance(p,eye)/(deep*(1.-.55*murk));return exp(-d*d)*(1.-smoothstep(far*.72,far,distance(p.xz,mid)));}
      // on a ride, whatever stands between him and the road sinks out of the way
      float sink(vec2 c){if(ride.z<=0.)return 1.;vec2 o=c-mid;float back=-dot(o,ride.xy),side=abs(o.x*ride.y-o.y*ride.x);return 1.-.88*ride.z*smoothstep(-40.,30.,back)*(1.-smoothstep(520.,620.,back))*(1.-smoothstep(48.+back*.14,95.+back*.14,side));}
@@ -743,7 +744,9 @@ export function makeCity(ctx) {
       this.speed = speed;
     },
     // rain or snow falling round wherever he looks
-    weather({ rain = 0, snow = 0 } = {}) {
+    weather({ rain = 0, snow = 0, storm = false } = {}) {
+      this.storm = storm && !calm;
+      if (!this.storm) this.u.flash.value = 0;
       if (this.sky3) {
         this.scene.remove(this.sky3);
         this.sky3.geometry.dispose();
@@ -898,6 +901,7 @@ export function makeCity(ctx) {
         map = this.map;
       this.was = n;
       U.t.value += calm ? 0 : dt;
+      if (this.storm && ctx.flash) U.flash.value = ctx.flash(Date.now() / 1000);
       U.run.value = (U.run.value + (calm ? 0 : dt * 13 * this.speed)) % 40000;
       let moving = false;
       for (const r of this.ring) {

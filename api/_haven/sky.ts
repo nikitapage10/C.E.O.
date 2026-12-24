@@ -1,8 +1,10 @@
 /**
- * The weather outside the Haven's windows, right now. GET /api/haven/sky, a passkey session only → { sky } (skyShape.ts).
+ * The one sky every page of the Desk draws, right now (#1358, #1386). A passkey session only:
+ *   GET  /api/haven/sky                      → { sky, here } (skyShape.ts)
+ *   POST /api/haven/sky  { lat, lon, zone }  → the same, once the device has said where it is (here.ts)
  *
- * Measured, not forecast: the latest reading from the nearest National Weather Service stations to the home's town
- * (weather.ts `homeSpot`: city level, from the private ZIP, never said or logged). A station reports about once an
+ * Measured, not forecast: the latest reading from the nearest National Weather Service stations to the town Nikita is in
+ * (here.ts: a town at most, never said or logged; home when nothing says otherwise). A station reports about once an
  * hour, and sooner when the weather turns. Open-Meteo's current conditions stand in when no station has a fresh
  * reading, and are the only source for snow lying on the ground. Both are free and keyless.
  *
@@ -15,9 +17,11 @@
 import { pickBlob } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
-import { homeSpot, METEO_BASE, NWS_AGENT, NWS_BASE } from "../_skippy/weather.js";
+import { HOME_TZ } from "../_skippy/clock.js";
+import { METEO_BASE, NWS_AGENT, NWS_BASE } from "../_skippy/weather.js";
+import { hereNow, tellHere, type HereDeps, type Spot } from "./here.js";
 import { readKroger } from "./kroger/store.js";
-import type { SkyNow } from "./skyShape.js";
+import type { Here, SkyNow } from "./skyShape.js";
 
 export const SKY_KEEP_MS = 10 * 60_000;
 /** A reading older than this isn't "now" (stations report hourly, a little late). */
@@ -30,7 +34,6 @@ const STATIONS = 3;
 
 export interface SkyDeps {
   fetch: typeof fetch;
-  zip: () => Promise<string>;
   now: number;
 }
 
@@ -61,16 +64,17 @@ export function stationSky(v: unknown, now: number): SkyNow | null {
   if (!words && !layers.length) return null;
   let rain = 0, snow = 0, storm = false, murk = false;
   for (const w of list(p.presentWeather).map(obj)) {
-    // "In the vicinity" is weather somewhere else.
-    if (w.inVicinity === true) continue;
     const kind = String(w.weather);
     const force = FORCE[String(w.intensity)] ?? 0.6;
+    // Thunder a few miles off is still seen and heard; anything else "in the vicinity" is weather somewhere else.
     if (kind.startsWith("thunderstorm")) storm = true;
+    if (w.inVicinity === true) continue;
     if (WET.has(kind)) rain = Math.max(rain, kind.includes("drizzle") ? force * 0.5 : force);
     if (WHITE.has(kind)) snow = Math.max(snow, force);
     if (BOTH.has(kind)) [rain, snow] = [Math.max(rain, force * 0.5), Math.max(snow, force * 0.5)];
     if (MURK.has(kind)) murk = true;
   }
+  if (/thunder/i.test(words)) storm = true;
   const falling = Math.max(rain, snow);
   const c = val(p.temperature), kmh = val(p.windSpeed);
   // Snow and rain cut the view by themselves; only the air's own murk is drawn as fog.
@@ -78,7 +82,7 @@ export function stationSky(v: unknown, now: number): SkyNow | null {
   return {
     words: words || "Clear",
     temp: c === null ? null : Math.round((c * 9) / 5 + 32),
-    cloud: Math.max(layers.length ? Math.max(...layers) : cloudWords(words), falling ? 0.75 : 0),
+    cloud: Math.max(layers.length ? Math.max(...layers) : cloudWords(words), storm ? 0.9 : falling ? 0.75 : 0),
     rain,
     snow,
     fog,
@@ -121,7 +125,7 @@ export function modelSky(v: unknown, now: number): SkyNow | null {
   return {
     words,
     temp: temp === null ? null : Math.round(temp),
-    cloud: clamp((num(c.cloud_cover) ?? cloudWords(words) * 100) / 100),
+    cloud: Math.max(clamp((num(c.cloud_cover) ?? cloudWords(words) * 100) / 100), falls.storm ? 0.9 : 0),
     rain: falls.rain ?? 0,
     snow: falls.snow ?? 0,
     fog: falls.fog ?? 0,
@@ -142,9 +146,8 @@ export const forgetSky = () => {
   kept = null;
 };
 
-/** The sky over the home's town now; null when nobody answers and the last one is too old. */
-export async function skyNow(d: SkyDeps): Promise<SkyNow | null> {
-  const spot = await homeSpot(d);
+/** The sky over a town now; null when nobody answers and the last one is too old. */
+export async function skyNow(d: SkyDeps, spot: Pick<Spot, "lat" | "lon">): Promise<SkyNow | null> {
   const key = `${spot.lat},${spot.lon}`;
   if (kept?.key === key && d.now - kept.at < SKY_KEEP_MS) return kept.sky;
   const get = async (url: string, nws: boolean): Promise<unknown> => {
@@ -174,7 +177,8 @@ export async function skyNow(d: SkyDeps): Promise<SkyNow | null> {
       d.now,
     );
   const [station, model] = await Promise.all([measured().catch(() => null), modelled().catch(() => null)]);
-  const sky = station ? { ...station, lying: model?.lying ?? null } : model;
+  // A station speaks about once an hour, and a storm comes up faster than that: the model may add the thunder and its rain.
+  const sky = !station ? model : !model?.storm || station.storm ? { ...station, lying: model?.lying ?? null } : { ...station, words: model.words, storm: true, rain: Math.max(station.rain, model.rain), cloud: Math.max(station.cloud, model.cloud), lying: model.lying };
   if (sky) {
     kept = { at: d.now, key, sky };
     return sky;
@@ -186,25 +190,48 @@ export async function skyNow(d: SkyDeps): Promise<SkyNow | null> {
 
 export interface SkyRouteDeps {
   desk: DeskDeps;
-  sky: () => Promise<SkyNow | null>;
+  here: HereDeps;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 
+/** The answer to both: the sky (null when nothing could be read) and the place it is over, which also gives the hour. */
+async function answer(d: HereDeps): Promise<{ sky: SkyNow | null; here: Here }> {
+  const spot = await hereNow(d);
+  return { sky: await skyNow(d, spot).catch(() => null), here: { lat: spot.lat, lon: spot.lon, zone: spot.zone ?? HOME_TZ, by: spot.by } };
+}
+
 export async function skyGet(request: Request, deps: SkyRouteDeps): Promise<Response> {
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
-  const sky = await deps.sky().catch(() => null);
-  return withCookie(sky ? json({ sky }) : json({ error: "no-sky" }, 503), signed);
+  return withCookie(json(await answer(deps.here)), signed);
 }
 
+/** A device says where it is, and gets the sky there back. */
+export async function skyPost(request: Request, deps: SkyRouteDeps): Promise<Response> {
+  const signed = await requireSession(request, deps.desk);
+  if (!signed.ok) return signed.response;
+  if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) return withCookie(json({ error: "bad-request" }, 415), signed);
+  const raw = await request.text().catch(() => "");
+  let body: unknown = null;
+  try {
+    body = raw.length <= 400 ? JSON.parse(raw) : null;
+  } catch {
+    /* refused below */
+  }
+  if (!(await tellHere(deps.here, body))) return withCookie(json({ error: "bad-request" }, 400), signed);
+  return withCookie(json(await answer(deps.here)), signed);
+}
+
+const live = (): SkyRouteDeps => {
+  const blob = pickBlob(process.env);
+  const now = Date.now();
+  return {
+    desk: { deskKey: process.env.FOUNDRY_DESK_KEY ?? "", store: pickAuthStore(process.env), now },
+    here: { fetch: (u, i) => fetch(u, i), blob, zip: async () => (blob ? (await readKroger(blob)).zip : ""), now },
+  };
+};
 export const skyRoute = {
-  GET: (request: Request) => {
-    const blob = pickBlob(process.env);
-    const now = Date.now();
-    return skyGet(request, {
-      desk: { deskKey: process.env.FOUNDRY_DESK_KEY ?? "", store: pickAuthStore(process.env), now },
-      sky: () => skyNow({ fetch: (u, i) => fetch(u, i), zip: async () => (blob ? (await readKroger(blob)).zip : ""), now }),
-    });
-  },
+  GET: (request: Request) => skyGet(request, live()),
+  POST: (request: Request) => skyPost(request, live()),
 };

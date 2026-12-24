@@ -872,7 +872,7 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
       place = id === "snake" || id === "zz" ? "office" : "cabinet";
       drag.yaw = drag.pitch = 0;
     },
-    /** The sky outside, as the station near home reports it. */
+    /** The sky outside, the Desk's one (#1386). */
     weather(look: SkyLook) {
       rooms.weather.set(look);
     },

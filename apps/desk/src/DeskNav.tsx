@@ -5,6 +5,7 @@ import { mountainHour, PART } from "./ilyrTime.ts";
 import { link } from "./nav.ts";
 import { insideDrop, onDropEvent, shownDrop, type DropEvent } from "./navDrop.ts";
 import { pageName, pageSections, type DeskPage } from "./roomPages.ts";
+import { SkyNote } from "./SkyNote.tsx";
 import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
 import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
@@ -413,6 +414,7 @@ export function DeskNav({ route, owed }: { route: Exclude<Route, "lattice">; owe
         />
       )}
       <div className="wv-navr">
+        <SkyNote />
         <HandsFreeLive />
         <AccountMenu />
         <a className="wv-navbtn wv-navlat" href="/lattice" onClick={link("lattice")} onMouseEnter={() => void loadLattice()} onFocus={() => void loadLattice()} title="Enter the Lattice">

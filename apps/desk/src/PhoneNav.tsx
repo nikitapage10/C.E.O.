@@ -7,6 +7,7 @@ import { AccountMenu, KEY_ORDER, LatticeMark, pathOf } from "./DeskNav.tsx";
 import { link } from "./nav.ts";
 import { phoneShelf } from "./phoneShelf.ts";
 import { handsViews, pageName, pageSections, warmPage, type DeskPage } from "./roomPages.ts";
+import { SkyNote } from "./SkyNote.tsx";
 import { BarMic, HandsFreeLive } from "./roomvoice/RoomMic.tsx";
 import { TabFan, type FanItem } from "./TabFan.tsx";
 import { askSkippy } from "./skippy/callFirst.ts";
@@ -203,6 +204,7 @@ export function PhoneNav({ route, owed }: { route: DeskPage; owed: number }) {
           </svg>
         </button>
         <div className="ph-r">
+          <SkyNote />
           <HandsFreeLive />
           <BarMic route={route} />
           <AccountMenu />

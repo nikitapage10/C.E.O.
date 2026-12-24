@@ -360,6 +360,13 @@ Since #627 the iPhone's Action Button runs a "Skippy" shortcut that posts what N
   Desk under ElevenLabs' cap.
 - **If a phone is lost**, revoke it on the Desk. If a key may have leaked, revoke that phone and add it again.
 
+## Where Nikita is (#1386)
+
+`GET` and `POST /api/haven/sky`, passkey session only, the POST same-origin like every Desk write.
+Kept in the private blob store (`desk/here.json`): the latest town (a tenth of a degree) and time zone, 48 hours, no
+history. Only that rounded position goes out, to the National Weather Service and Open-Meteo. The browser that shows it
+keeps the last answer in its own storage and drops it at sign-out.
+
 ## Home devices
 
 Since #632 the Function App reads and runs Nikita's vacuum (Roborock), cat feeders and fountain (Petlibro) and

@@ -1,7 +1,15 @@
 /**
- * The sky over the Haven's house: what the weather is doing outside right now, as the drawing needs it. Shared by the
- * function that reads it (sky.ts) and the browser that draws it (rooms/haven/web/skyNow.ts). Pure.
+ * The sky where Nikita is: what the weather is doing outside right now, as the pages' drawings need it. Shared by the
+ * function that reads it (sky.ts) and the browser that draws it (packages/engine/src/web/home/outside.ts). Pure.
  */
+
+/** The town the sky is over, to a tenth of a degree or so, with its clock and how the Desk knows. */
+export interface Here {
+  lat: number;
+  lon: number;
+  zone: string;
+  by: "device" | "trip" | "clock" | "home";
+}
 
 export interface SkyNow {
   /** In plain words: "Light snow", "Mostly cloudy". */
@@ -30,6 +38,18 @@ export interface SkyNow {
 const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** A place from the wire, checked; null when it isn't one. */
+export function readHere(v: unknown): Here | null {
+  const h = obj(v), lat = num(h.lat), lon = num(h.lon);
+  if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180 || typeof h.zone !== "string") return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: h.zone });
+  } catch {
+    return null;
+  }
+  return { lat, lon, zone: h.zone, by: h.by === "device" || h.by === "trip" || h.by === "clock" ? h.by : "home" };
+}
 
 /** A sky from the wire, every field checked; null when it isn't one. */
 export function readSky(v: unknown): SkyNow | null {

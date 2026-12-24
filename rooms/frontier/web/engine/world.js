@@ -255,7 +255,7 @@ export async function createWorld(el, opts) {
   const tiles = await load(),
     { small, calm } = opts,
     { over, ...look } = style(tiles),
-    ctx = { small, calm, fog: opts.fog, home: null, spots: [] },
+    ctx = { small, calm, flash: opts.flash, fog: opts.fog, home: null, spots: [] },
     city = makeCity(ctx),
     begin = opts.at || { lng: -98, lat: 38, zoom: 2.2 },
     tilt = (z) => (z < 9 ? 0 : z < 12.5 ? 30 : small ? 58 : 66);
@@ -357,14 +357,14 @@ export async function createWorld(el, opts) {
   const flow = makeFlow(map, city, { small, on: (yes) => !gone && opts.onTraffic?.(yes) });
 
   /* the hour there: the sun over that place, not over his window */
-  let sky = { cloud: 0, rain: 0, snow: 0, fog: 0, lies: 0 },
+  let sky = { cloud: 0, rain: 0, snow: 0, fog: 0, lies: 0, storm: false },
     shown = "";
   function shade() {
     const c = map.getCenter(),
       z = map.getZoom(),
       { alt, az } = opts.sun(opts.when?.() || new Date(), c.lat, c.lng),
       up = alt / RAD,
-      day = Math.max(0, Math.min(1, (up + 3) / 16)) * (1 - 0.35 * sky.cloud),
+      day = Math.max(0, Math.min(1, (up + 3) / 16)) * (1 - 0.35 * sky.cloud) * (sky.storm ? 0.6 : 1),
       dusk = Math.exp(-(((up - 1.5) / 6) ** 2)) * (1 - 0.6 * sky.cloud),
       murk = Math.min(1, Math.max(sky.fog, sky.snow * 0.5, sky.rain * 0.3)),
       key = [day, dusk, murk, sky.lies, az].map((x) => x.toFixed(2)).join() + (z > SHOW - 0.5);
@@ -624,7 +624,7 @@ export async function createWorld(el, opts) {
       links();
     },
     setSky(s) {
-      sky = { cloud: 0, rain: 0, snow: 0, fog: 0, lies: 0, ...s };
+      sky = { cloud: 0, rain: 0, snow: 0, fog: 0, lies: 0, storm: false, ...s };
       city.weather(sky);
       shown = "";
       shade();

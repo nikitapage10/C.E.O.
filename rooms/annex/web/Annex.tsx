@@ -8,7 +8,8 @@ import { lanternJobs, matchOf, useJobs, type JobState } from "../data/jobs.ts";
 import { GlassStage, type StageName, type Tip } from "./GlassStage.tsx";
 import type { BedState, GlassFocus, GlassHit, GlassView } from "./glasshouse.ts";
 import { NurseryCard } from "./NurseryCard.tsx";
-import { outsideLine, useOutside, weatherOf } from "./outside.ts";
+import { useOutside } from "@ceo/engine/web/home/outside.ts";
+import { outsideLine, weatherOf } from "./outside.ts";
 import { PopupCard } from "./PopupCard.tsx";
 import { ShelfCard } from "./ShelfCard.tsx";
 import "./annex.css";
@@ -76,7 +77,7 @@ export function Annex() {
   const jobsView = useJobs((s) => s.view);
   const pickJob = useJobs((s) => s.pickJob);
   const [focus, setFocus] = useState<GlassFocus>(null);
-  const sky = useOutside(signedIn);
+  const outside = useOutside(signedIn);
   useEffect(() => {
     void useAnnex.getState().refresh();
   }, []);
@@ -212,13 +213,13 @@ export function Annex() {
 
   return (
     <div className="an" data-room="annex">
-      <GlassStage view={view} focus={focus} paused={!!openId} names={names} weather={sky && weatherOf(sky)} tip={tip} onPick={onHit}>
+      <GlassStage key={outside.place} view={view} focus={focus} paused={!!openId} names={names} weather={outside.sky && weatherOf(outside.look)} tip={tip} onPick={onHit}>
         <header className="an-head">
           <h1 className="an-h1 desk__title">The Glasshouse</h1>
           <p className="an-sub">
             {running.length} growing, {shelf.length} on the Shelf{out.length ? `, ${out.length} graduated` : ""}
           </p>
-          {sky && <p className="an-sub an-out">{outsideLine(sky)}</p>}
+          {outside.sky && <p className="an-sub an-out">{outsideLine(outside)}</p>}
         </header>
 
         {near && status[near.id] !== "archived" && (

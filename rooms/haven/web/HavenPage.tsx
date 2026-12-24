@@ -14,7 +14,8 @@ import { BACK_MS, putBack, afterScene, afterSet, held as heldLights, HOLD_MS, ho
 import { lightKey, type PlanLight } from "../../../api/_haven/planShape.ts";
 import { isRun, kindOf } from "./fixtures.ts";
 import { ClimatePop } from "./ClimatePop.tsx";
-import { lookOf, skyLine, useSky } from "./skyNow.ts";
+import { useOutside } from "@ceo/engine/web/home/outside.ts";
+import { isAway, skyLine } from "./skyNow.ts";
 import { useLiveMap } from "./liveRun.ts";
 import { runOnPlan } from "./vacuumPlace.ts";
 import { PetlibroPop, VacuumPop, WhiskerPop } from "./DevicePops.tsx";
@@ -497,10 +498,10 @@ export function Haven() {
   // The weather outside and the vacuum's place (#1358), read only while the house itself is on screen: the Hall has its
   // own map of a run, and a page over the house has the machine to itself.
   const watching = signedIn && onScreen && !!thePlan && gl === "on";
-  const sky = useSky(watching);
+  const out = useOutside(watching);
   useEffect(() => {
-    if (gl === "on") house.current?.setSky(lookOf(sky));
-  }, [gl, sky]);
+    if (gl === "on") house.current?.setSky(out.look, out.place);
+  }, [gl, out.look, out.place]);
   const vac = devices?.find((d) => d.kind === "vacuum") ?? null;
   const vacOut = !!vac?.online && ["cleaning", "returning", "paused"].includes(vac.state);
   const live = useLiveMap(vac?.id ?? null, watching && !open && vacOut);
@@ -672,7 +673,7 @@ export function Haven() {
             </p>
             <h1 className="hv-h1">The Haven</h1>
             <p className="hv-sum">{summary}</p>
-            {watching && sky && <p className="hv-sum hv-out-now">{skyLine(sky)}</p>}
+            {watching && out.sky && <p className="hv-sum hv-out-now">{skyLine(out.sky, isAway(out))}</p>}
             {phone && gl === "on" && !explore && (
               <button type="button" className="hv-explore" ref={windowOn} onClick={() => setExplore(true)}>
                 <span>Explore the house</span>

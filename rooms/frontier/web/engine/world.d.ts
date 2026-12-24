@@ -47,6 +47,8 @@ export interface Options {
   /** Boxes on the screen no name may sit under. */
   bars: () => Array<[number, number, number, number]>;
   /** The sun over a point, in radians. */
+  /** Lightning at a moment (s), the same on every page. */
+  flash?: (t: number) => number;
   sun: (when: Date, lat: number, lng: number) => { alt: number; az: number };
   /** The moment to show, when it isn't now. */
   when?: () => Date;
@@ -68,6 +70,8 @@ export interface SkyFacts {
   rain: number;
   snow: number;
   fog: number;
+  /** Thunder about: darker, with soft lightning. */
+  storm?: boolean;
   /** Snow lying on the ground, 0 to 1. */
   lies: number;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useOutside } from "@ceo/engine/web/home/outside.ts";
 import { loadOfficeWall } from "@ceo/engine/web/home/officePlan.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
@@ -39,7 +40,12 @@ const REREAD_MS = 60_000;
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const same = (a: string, b: string) => a.toLowerCase().replace(/[^a-z0-9]/g, "") === b.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/** The bench is lit as it is built, so it is built again when Nikita is somewhere else (#1386). */
 export function Workshop() {
+  return <Bench key={useOutside(false).place} />;
+}
+
+function Bench() {
   const auth = useDeskAuth((s) => s.auth.status);
   const hide = useHide((s) => s.on);
   const shown = useRoomShown();
@@ -129,6 +135,8 @@ export function Workshop() {
     };
   }, [go, insets]);
   useEffect(() => scene.current?.setShown(shown), [shown, gl]);
+  const { look: outside } = useOutside(shown);
+  useEffect(() => scene.current?.setWeather(outside), [outside, gl]);
   useEffect(() => {
     scene.current?.go(at);
     if (panel.current) panel.current.scrollTop = 0;

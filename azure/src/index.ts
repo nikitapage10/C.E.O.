@@ -160,8 +160,8 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   ["haven/devices/connect", homedevices.connectRoute],
   // The vacuum's live run on the Hall's map (#814): the home's floor plan, passkey session only, never stored.
   ["haven/devices/map", homedevices.mapRoute],
-  // The weather outside the Haven's windows (api/_haven/sky.ts): the nearest weather station's latest reading, keyless,
-  // passkey session only (it is the home's town's weather).
+  // The weather where Nikita is, for every page's sky (api/_haven/sky.ts, #1386): the nearest weather station's latest
+  // reading, keyless, passkey session only (it says what town he is in). A POST is his own device telling where that is.
   ["haven/sky", havensky.skyRoute],
   // The Haven's lights (#931): SwitchBot and Govee's cloud APIs, read and switched with their keys from this Key Vault.
   // A passkey session only, for the list and every switch.

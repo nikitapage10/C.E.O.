@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { flashAt, type SkyLook } from "@ceo/engine/web/home/outside.ts";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -155,6 +156,8 @@ export interface HallScene {
   anchor(id: string): Anchor | null;
   /** Draws the stations' words again, once their typeface has arrived. */
   redraw(): void;
+  /** The hour and the weather outside the open door. */
+  outside(o: { look: SkyLook; day: number; glow: number }): void;
   /** One frame now, for a test or a still page. */
   frame(ms?: number): void;
   dispose(): void;
@@ -580,6 +583,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
         lane++;
       }
     }
+    H.out.x.value.z = storm && !still ? flashAt(Date.now() / 1000) : 0;
     H.load.value += (0.18 + 0.06 * Math.min(12, busy) - H.load.value) * k;
     H.hush.value += ((look.station === 0 || riders.get(look.open ?? "")?.job.stage === 0 ? 0.28 : 1) - H.hush.value) * k;
 
@@ -747,6 +751,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
   /* ── the loop ── */
   let pace: number = GOING_MS, stalls = 0, beats = 0;
   let running = false, raf = 0, last = 0, until = 0, seen = 0, slow = 0;
+  let storm = false;
   // Asked for less motion, it draws while something changes and then rests.
   function wake(ms: number) {
     until = Math.max(until, performance.now() + ms);
@@ -818,6 +823,12 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
     },
     redraw() {
       H.redraw();
+      wake(500);
+    },
+    outside({ look: l, day, glow }) {
+      H.out.w.value.set(l.cloud, l.rain, l.snow, day * (1 - l.gloom));
+      H.out.x.value.set(glow, l.gloom, 0);
+      storm = l.storm;
       wake(500);
     },
     frame(ms = 16) {

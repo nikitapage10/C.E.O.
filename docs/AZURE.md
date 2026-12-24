@@ -274,7 +274,7 @@ is off, #313), but only Azure serves it.
   `haven/bars/`.
 - **The home devices (#632) are Azure only.** `azure/src/index.ts` registers `/api/haven/devices` (readings, and the
   public `?view=status`), `/api/haven/devices/action`, `/api/haven/devices/connect`, and `/api/haven/sky` (the weather
-  outside, #1358), behind the same gate. The
+  where he is, #1358, #1386), behind the same gate. The
   template wires five Key Vault references (`home-token-key`, `petlibro-email`, `petlibro-login-digest`, `whisker-email`,
   `whisker-srp-digest`) and the plain `HOME_FEED_CAP` (2), kept at its live value on each deploy. The one paste and
   Connect Roborock are in [HOME-DEVICES.md](HOME-DEVICES.md).

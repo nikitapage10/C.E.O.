@@ -102,6 +102,14 @@
   align-items: center;
   gap: 2px;
 }
+.desk .ph-r .wv-navsky {
+  margin-right: 4px;
+}
+@media (max-width: 359px) {
+  .desk .ph-r .wv-navsky {
+    display: none;
+  }
+}
 .desk .ph-r .wv-navbtn {
   justify-content: center;
   min-width: 44px;

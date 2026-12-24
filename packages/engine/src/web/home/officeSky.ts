@@ -1,29 +1,31 @@
-import { GARAGE } from "@ceo/engine/web/home/office.ts";
 import * as THREE from "three";
-import { CLEAR, type SkyLook } from "./skyNow.ts";
+import { GARAGE } from "./office.ts";
+import { CLEAR, flashAt, type SkyLook } from "./outside.ts";
 
 /**
- * The real weather past the plants' windows (#1352). The painted town outside (home/office.ts) is one picture on a
- * plane; here its paint learns cloud, rain, snow, fog and snow on the roofs, from what the station near home reports.
+ * The real weather past the office's windows (#1352, #1386): the Plants page and the Workshop. The painted town outside
+ * (office.ts) is one picture on a plane; here its paint learns cloud, rain, snow, fog, storm and snow on the roofs.
  * Nothing reported leaves the picture as it was painted.
  */
-export interface PlantSky {
+export interface OfficeSky {
   /** The weather as it is now; it eases over. */
   set(look: SkyLook): void;
   step(dt: number, t: number, still: boolean): void;
   /** How much of the daylight still comes through, 0 to 1. */
   readonly sun: number;
+  /** How dark a storm makes it, 0 to 1. */
+  readonly gloom: number;
 }
 
-const KEYS = ["cloud", "rain", "snow", "fog", "lying", "sun"] as const;
+const KEYS = ["cloud", "rain", "snow", "fog", "lying", "sun", "gloom"] as const;
 
-export function weatherOn(sky: THREE.MeshBasicMaterial, day: number): PlantSky {
-  const now = { ...CLEAR }, u = { uW: { value: new THREE.Vector4() }, uL: { value: new THREE.Vector3(0, day, 0) }, uT: { value: 0 }, uFlash: { value: 0 } };
+export function weatherOn(sky: THREE.MeshBasicMaterial, day: number): OfficeSky {
+  const now = { ...CLEAR }, u = { uW: { value: new THREE.Vector4() }, uL: { value: new THREE.Vector3(0, day, 0) }, uT: { value: 0 }, uFlash: { value: 0 }, uGloom: { value: 0 } };
   let want: SkyLook = CLEAR, first = true, drift = 0;
   sky.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.fragmentShader = s.fragmentShader
-      .replace("void main() {", `uniform vec4 uW; uniform vec3 uL; uniform float uT, uFlash;
+      .replace("void main() {", `uniform vec4 uW; uniform vec3 uL; uniform float uT, uFlash, uGloom;
         float wh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + 1.), f.x), f.y); }
         float wf(vec2 p) { return wn(p) * .52 + wn(p * 2.1 + 7.) * .28 + wn(p * 4.3 + 3.) * .2; }
@@ -37,11 +39,13 @@ export function weatherOn(sky: THREE.MeshBasicMaterial, day: number): PlantSky {
       .replace("#include <map_fragment>", `
         vec3 w = texture2D(map, vMapUv).rgb; vec2 q = vMapUv * vec2(2.44, 1.);
         float cloud = uW.x, rain = uW.y, snow = uW.z, fog = uW.w, day = uL.y, up = smoothstep(.3, .37, vMapUv.y) * (1. - step(${GARAGE.left - 0.003}, vMapUv.x) * step(vMapUv.x, ${GARAGE.right + 0.003}) * step(vMapUv.y, ${GARAGE.top}));
-        vec3 grey = mix(vec3(.035, .038, .055), vec3(.5, .54, .6), day);
+        vec3 grey = mix(vec3(.035, .038, .055), vec3(.5, .54, .6), day) * (1. - uGloom * .9);
         float puff = wf(vec2(q.x * 5. + uL.z * .02 + uT * .006, q.y * 11.)), edge = mix(.7, .02, cloud), cover = smoothstep(edge, edge + .2, puff);
         // Broken cloud is white with a grey belly; a full cover is grey right across.
         vec3 white = mix(vec3(.045, .05, .072), vec3(1.3, 1.32, 1.35), day);
         w = mix(w, mix(white * (.62 + .5 * smoothstep(edge, edge + .45, puff)), grey * (.72 + .62 * puff), smoothstep(.45, .95, cloud)), cover * up * min(1., cloud * 4.));
+        // A storm's cloud is dark, and darkens the town.
+        w *= 1. - uGloom * .55;
         // No sun on the town under a full sky.
         w = mix(w, vec3(dot(w, vec3(.3, .55, .15))) * vec3(.8, .86, .95), (1. - up) * cloud * .5);
         // Snow lies where something ends against what is behind it: the roofs, the ledges, the tops of the trees.
@@ -57,7 +61,7 @@ export function weatherOn(sky: THREE.MeshBasicMaterial, day: number): PlantSky {
         w += mix(vec3(.2, .22, .28), vec3(.55, .57, .6), day) * fall + vec3(.5, .55, .7) * uFlash * (.4 + up);
         diffuseColor.rgb *= w;`);
   };
-  sky.customProgramCacheKey = () => "plant-sky";
+  sky.customProgramCacheKey = () => "office-sky";
   return {
     set(look) { want = look; },
     step(dt, t, still) {
@@ -68,10 +72,11 @@ export function weatherOn(sky: THREE.MeshBasicMaterial, day: number): PlantSky {
       u.uW.value.set(now.cloud, now.rain, now.snow, now.fog);
       u.uL.value.set(now.lying, day, drift);
       u.uT.value = still ? 0 : t;
-      // Far-off lightning: a soft double glow in the cloud every ten seconds or so.
-      const s = t % 11.7;
-      u.uFlash.value = want.storm && !still ? 0.5 * Math.exp(-s * 5) + 0.35 * Math.exp(-Math.abs(s - 0.35) * 14) : 0;
+      u.uGloom.value = now.gloom;
+      // Far-off lightning: a soft glow in the cloud, the same moment on every page.
+      u.uFlash.value = want.storm && !still ? 0.6 * flashAt(Date.now() / 1000) : 0;
     },
-    get sun() { return now.sun; },
+    get sun() { return now.sun * (1 - now.gloom); },
+    get gloom() { return now.gloom; },
   };
 }

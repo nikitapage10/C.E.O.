@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dayKey, finishTodo, itemNow, navigateTo, newId, put, shortDate, undoTodo, useFrontierFeed } from "@ceo/desk/frontier/feed.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { sunAt } from "@ceo/engine/web/home/daylight.ts";
+import { flashAt, hereIs, outsideNow, useOutside } from "@ceo/engine/web/home/outside.ts";
 import { useLite, asksStill } from "@ceo/engine/web/lite.ts";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
@@ -9,7 +10,7 @@ import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
 import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
-import { drive, endDrives, joined, find, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
+import { drive, endDrives, joined, find, ownSky, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
 import { askedOf, ROLE_IDS, ROLES, type Role } from "./intake.ts";
 import { JournalPanel, MemoryCard, TripCard, type Told } from "./journal.tsx";
 import { markOf } from "./marks.tsx";
@@ -184,7 +185,7 @@ export function Frontier() {
     void import("./engine/world.js")
       .then((m) =>
         m.createWorld(el, {
-          small: el.clientWidth <= 760, calm: calmNow(), lite, fog: true, at: begin.current!, pad, sun: (when, lat, lng) => sunAt(when, lat, lng), when: () => moment.current ?? new Date(),
+          small: el.clientWidth <= 760, calm: calmNow(), lite, fog: true, at: begin.current!, pad, sun: (when, lat, lng) => sunAt(when, lat, lng), when: () => moment.current ?? new Date(), flash: flashAt,
           bars: () => {
             if (!hall.current) return []; // one last frame can come after the page is left
             const o = hall.current.getBoundingClientRect();
@@ -276,7 +277,16 @@ export function Frontier() {
   const unchart = (p: Place) => put(`place:${p.id}`, p.been.length || p.t ? placeValue((({ k: _k, ...own }) => own)(p)) : null);
 
   /* ── the hour and the weather there ── */
-  const asked = useRef<{ lat: number; lng: number } | null>(null);
+  const asked = useRef<{ lat: number; lng: number } | null>(null), read = useRef<Weather | null>(null);
+  const own = useOutside(shown).sky;
+  const showSky = useCallback((x: Weather, at: { lat: number; lng: number }) => {
+    const o = outsideNow(), here = o.here && kmBetween({ lat: o.here.lat, lng: o.here.lon }, at) < 40, y = here ? ownSky(x, o.sky) : x;
+    setWeather(y);
+    world.current?.setSky(y);
+  }, []);
+  useEffect(() => {
+    if (own && w && read.current && asked.current) showSky(read.current, asked.current);
+  }, [own, w, showSky]);
   useEffect(() => {
     if (!w || !there || there.zoom < 11 || !shown) return;
     if (weather && asked.current && kmBetween(asked.current, there) < 25) return;
@@ -285,15 +295,15 @@ export function Frontier() {
       void weatherAt(there.lat, there.lng).then((x) => {
         if (gone || !x) return;
         asked.current = there;
-        setWeather(x);
-        w.setSky(x);
+        read.current = x;
+        showSky(x, there);
       });
     }, 500);
     return () => {
       gone = true;
       window.clearTimeout(t);
     };
-  }, [w, there, weather, shown]);
+  }, [w, there, weather, shown, showSky]);
   const offset = weather?.offset ?? Math.round((there?.lng ?? 0) / 15) * 3600;
   const local = new Date(now + offset * 1000), localHour = local.getUTCHours() + local.getUTCMinutes() / 60;
   moment.current = hour === null ? null : new Date(now + (hour - localHour) * 3_600_000);
@@ -336,8 +346,9 @@ export function Frontier() {
       ({ coords }) => {
         const p = { lat: coords.latitude, lng: coords.longitude };
         setMe(p);
+        hereIs({ lat: p.lat, lon: p.lng });
         if (first && !again.current && !wanted.current) void world.current?.goTo({ ...p, zoom: 15.6 });
-        if (first && !again.current) setToast({ text: "The blue dot is you. Where you go isn't saved." });
+        if (first && !again.current) setToast({ text: "The blue dot is you. Only the town is kept, for the Desk's weather." });
         first = false;
       },
       (e) => {

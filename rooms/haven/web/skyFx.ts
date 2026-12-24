@@ -232,13 +232,3 @@ if(uPaneSnow>0.)for(int i=0;i<2;i++){
     },
   };
 }
-
-/**
- * Lightning: a soft flash every ten to thirty seconds while thunder is reported, up and gone in half a second, never a
- * strobe. 0 to 1 at a moment (s).
- */
-export function flashAt(t: number): number {
-  const slot = Math.floor(t / 20), at = slot * 20 + 3 + 14 * (Math.abs(Math.sin(slot * 91.7)) % 1);
-  const d = t - at;
-  return d < 0 || d > 0.6 ? 0 : d < 0.06 ? d / 0.06 : (1 - (d - 0.06) / 0.54) ** 2;
-}

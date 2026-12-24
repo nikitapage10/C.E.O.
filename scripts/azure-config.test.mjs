@@ -39,6 +39,15 @@ describe("staticwebapp.config.json matches vercel.json (#214)", () => {
     for (const path of ["/api/*", "/assets/*", "/models/*"]) expect(swa.navigationFallback.exclude).toContain(path);
   });
 
+  it("lets the Desk frame Monkey Bars and its own pages, and nobody frame anything else (#1379)", () => {
+    const csp = swa.globalHeaders["Content-Security-Policy"];
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(swa.globalHeaders["X-Frame-Options"]).toBe("DENY");
+    const framed = swa.routes.filter((r) => r.headers?.["Content-Security-Policy"] || r.headers?.["X-Frame-Options"]);
+    expect(framed.map((r) => r.route)).toEqual(["/train"]);
+    expect(framed[0].headers).toMatchObject({ "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'") });
+  });
+
   it("lists no route twice, trailing slash ignored, since Azure refuses the whole deploy over one (#857)", () => {
     const keys = swa.routes.map((r) => r.route.replace(/\/+$/, "") || "/");
     expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);

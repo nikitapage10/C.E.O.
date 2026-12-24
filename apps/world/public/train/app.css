@@ -135,3 +135,12 @@ section>header .coach{position:absolute;right:0;top:4px;font-size:16px;min-heigh
 #lkps b{font-size:33px}#lkps b:has(+i){white-space:nowrap}#lkps div{padding-right:6px}
 #mute{position:absolute;z-index:2;left:22px;top:calc(var(--t) + 62px)}#mute .x,#mute .v,#mute[data-m=off] .w,#mute[data-m=voice] .w,#mute[data-m=voice] .s{display:none}#mute[data-m=off] .x,#mute[data-m=voice] .v{display:block}.lead #mute,.rude #mute{opacity:0;pointer-events:none}.land #mute{left:124px;top:26px}
 #screen.gag #cue,#screen.gag #log{opacity:0;pointer-events:none}#screen.gag #heard{bottom:calc(var(--b) + 340px);font-size:26px;font-weight:200;color:var(--ink)}
+.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* inside the Desk: its own menus are above and below, so on a phone these pages are named in a slim row at the top */
+.in #home{display:none!important}
+.in:not(.desk){--b:14px;--t:12px}
+.in:not(.desk) #screen:not([data-s=move],[data-s=live],[data-s=done],[data-s=program],[data-s=built],[data-s=opening]){--t:46px}
+.in:not(.desk) #tabs{inset:0 0 auto;padding:2px 14px 12px 10px;background:linear-gradient(var(--bg) 62%,transparent)}
+.in:not(.desk) #today footer{bottom:18px}.in:not(.desk) .cal{bottom:18px}.in:not(.desk) .none{bottom:22px}.in:not(.desk) .scroll{padding-bottom:40px}
+.in #ask{display:none}
+.in:not(.desk) #screen:not([data-s=live]) #toast{bottom:12px}

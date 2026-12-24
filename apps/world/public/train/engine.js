@@ -1,3 +1,4 @@
+import { isLite, mac, tired } from './lite.js';
 import * as THREE from './three.js';
 import { drawn, bell, kettle, barbell, bench, tower, post as beam, M as MAT } from './iron.js';
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from './three.js';
@@ -93,7 +94,7 @@ const rimL = new THREE.DirectionalLight(0x9dbdf5, 2.3); rimL.position.set(-3, .7
 const ringK = { value: 1 }, floor = new THREE.Mesh(new THREE.CircleGeometry(7, 64), new THREE.MeshStandardMaterial({ color: 0x191b20, roughness: .95, metalness: 0, envMapIntensity: .1, transparent: true }));
 floor.material.onBeforeCompile = s => { s.vertexShader = 'varying vec2 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position.xy;'); s.uniforms.ringK = ringK; s.fragmentShader = 'varying vec2 vP;uniform float ringK;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n float r=length(vP); float a=atan(vP.y,vP.x),tk=abs(fract(a*28.6479)-.5),w=.0016+fwidth(r)*.35,maj=step(.5,fract(a*28.6479/10.+.05))*0.; float ring=(1.-smoothstep(w,w*2.5,abs(r-1.42)))*.55+(1.-smoothstep(.03,.06,.5-tk))*step(1.45,r)*step(r,1.49)*.5; float sp=fract(sin(dot(floor(vP*210.),vec2(12.9898,78.233)))*43758.5453); gl_FragColor.rgb*=.86+.3*sp; gl_FragColor.rgb+=vec3(.95,.72,.38)*ring*.30*ringK; gl_FragColor.a=1.-smoothstep(.9,3.6,r);'); };
 floor.receiveShadow = true; world.add(floor);
-const crew = {}, get = (who, two) => crew[who + two] ||= (f => { world.add(f.mesh); return f; })(figure(who, two)); let A = null, Bf = null; export const A_ = () => A;
+const crew = {}, get = (who, two) => crew[who + two] ||= (f => { world.add(f.mesh); if (lite) f.mesh.children.forEach(m => m.userData.hair?.(STEPS[lvl][1])); return f; })(figure(who, two)); let A = null, Bf = null; export const A_ = () => A;
 // equipment: one set for each figure, in the figure's own space
 const YU = new THREE.Vector3(0, 1, 0);
 const kit = [0, 1].map(() => { const all = new THREE.Group(); world.add(all); const K = { all, one: bell(.19, .082, .085), pair: [bell(.20, .062, .075), bell(.20, .062, .075)], ket: [kettle(), kettle()], bar: [barbell(false), barbell(true)], bench: bench(), tower: tower() }; for (const o of [K.one, ...K.pair, ...K.ket, ...K.bar, K.bench, K.tower]) { o.visible = false; all.add(o); } return K; });
@@ -110,19 +111,23 @@ function settle(dt) { shake *= Math.exp(-dt * 8); for (let i = 0; i < DUST; i++)
 const heavy = {}; function lands(f, m, dt) { const ball = f.q.draw?.find(d => d[0] === 'b'), bar = f.q.bell?.bar, at = ball ? [ball[1], ball[1][2] - ball[2]] : bar ? [bar, bar[2] - .225] : null, h = at?.[1], was = heavy.m === m ? heavy.h : null; if (dt && at && was !== null && h < .035 && was >= .035 && (was - h) / dt > .12) { const hard = Math.min(1, (was - h) / dt / 2.4); if (ball) thud(at[0][0], at[0][1], .35 + .55 * hard, .1); else for (const s of [-1, 1]) thud(s * .62, at[0][1], .22 + .3 * hard, .08); } heavy.m = m; heavy.h = h ?? null; }
 const pts = new THREE.Points(pg, pm); pts.frustumCulled = false; world.add(pts); const sig = Array.from({ length: sigN }, (_, i) => ({ t: Math.random(), v: 0, d: .4 + Math.random() * .6, g: i % 8 }));
 
-const cam = new THREE.PerspectiveCamera(30, 1, .1, 40); const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(R, rt); comp.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .55, .62); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(Math.round(w / 2), Math.round(h / 2)); } comp.addPass(bloom); comp.addPass(new OutputPass()); // the glow is soft, so half size looks the same
+const cam = new THREE.PerspectiveCamera(30, 1, .1, 40); const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(R, rt); comp.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .55, .62); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(Math.round(w / 2), Math.round(h / 2)); } comp.addPass(bloom); comp.addPass(new OutputPass());
+// on a Mac that can't keep up: fewer pixels, no glow, softer work for the shadow
+export let lite = isLite(R.getContext()); const lighten = () => { lite = true; document.body.classList.add('lite'); bloom.enabled = false; key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null; for (const t of [comp.renderTarget1, comp.renderTarget2]) { t.samples = 2; t.dispose(); } }; if (lite) lighten();
+// the glow is soft, so half size looks the same
 let W = 393, H = 852, Q = 1, slow = 0, seen = 0, sc0 = 1;
 // the canvas follows the phone's own size, whether that is the drawn one or a real one
 const HI = matchMedia('(pointer:coarse)').matches ? 2.5 : 2.25;
 // Keeps it smooth without letting him go fuzzy: a little less sharp, then a few less hairs, and both come back when there is time to spare. Loading and one-off hitches don't count, and nor does the 30 a second of Low Power Mode
-const STEPS = [[1, 1], [.88, 1], [.8, .85], [.74, .7]]; let lvl = 0, wait = 0, spare = 0;
+const FULL = [[1, 1], [.88, 1], [.8, .85], [.74, .7]], LITE = [[1, .45], [.8, .4], [.66, .3], [.52, .2]]; let STEPS = lite ? LITE : FULL, lvl = 0, wait = 0, spare = 0;
 function setLevel(n) { lvl = clamp(n, 0, STEPS.length - 1); Q = STEPS[lvl][0]; size(W, H, sc0); hairs(); }
 const hairs = () => { for (const k in crew) crew[k].mesh.children.forEach(m => m.userData.hair?.(STEPS[lvl][1])); };
 let probe = 0, fixed = false, bad = 0; // probe: how slow it was before the last step down
-function pace(now, dt) { if (dt < .05) bad = 0; else if (++bad < 20) { slow = seen = 0; return; } slow += dt; if (++seen < 90) return; const ms = slow / seen * 1000; slow = seen = 0; if (wait-- > 0) return;
+function pace(now, dt) { if (lite) { slow += dt; if (++seen < 24) return; const ms = slow / seen * 1000; slow = seen = 0; if (wait-- > 0) return; if (ms > 52 && lvl < STEPS.length - 1) { setLevel(lvl + 1); wait = 1; } return; } if (dt < .05) bad = 0; else if (++bad < 20) { slow = seen = 0; return; } slow += dt; if (++seen < 90) return; const ms = slow / seen * 1000; slow = seen = 0; if (wait-- > 0) return;
   if (probe) { const was = probe; probe = 0; if (ms > was * .9) { fixed = ms < 37; if (fixed) { setLevel(lvl - 1); wait = 1; return; } } } // no faster for it: the phone itself is holding it at that speed, so keep him sharp
-  if ((ms > 37 || ms > 21 && !fixed) && lvl < STEPS.length - 1) { probe = ms; setLevel(lvl + 1); wait = 1; spare = 0; } else if (ms < 17.5 && lvl && ++spare > 8) { setLevel(lvl - 1); wait = 1; spare = -30; } }
-export function size(w, h, scale = 1) { W = w; H = h; sc0 = scale; const r = Math.min(devicePixelRatio * scale, HI) * Q; R.setPixelRatio(r); comp.setPixelRatio(r); R.setSize(w, h, false); comp.setSize(w, h); pm.uniforms.s.value = 7 * r; puffs.material.uniforms.s.value = 11 * r; $('#lines').setAttribute('viewBox', `0 0 ${w} ${h}`); }
+  if (ms > 37 && mac && tired()) { lighten(); STEPS = LITE; setLevel(0); wait = 1; return; } if ((ms > 37 || ms > 21 && !fixed) && lvl < STEPS.length - 1) { probe = ms; setLevel(lvl + 1); wait = 1; spare = 0; } else if (ms < 17.5 && lvl && ++spare > 8) { setLevel(lvl - 1); wait = 1; spare = -30; } }
+// never more pixels than the machine can fill
+export function size(w, h, scale = 1) { W = w; H = h; sc0 = scale; const most = lite ? 1.25e6 : mac ? 4.2e6 : 1e9, r = Math.min(devicePixelRatio * scale, HI, Math.sqrt(most / Math.max(1, w * h))) * Q;  R.setPixelRatio(r); comp.setPixelRatio(r); R.setSize(w, h, false); comp.setSize(w, h); pm.uniforms.s.value = 7 * r; puffs.material.uniforms.s.value = 11 * r; $('#lines').setAttribute('viewBox', `0 0 ${w} ${h}`); }
 
 const meta = { muscles: ['rectus', 'oblique', 'serratus', 'pec', 'delt', 'biceps', 'triceps', 'forearm', 'trap', 'lat', 'erector', 'rhomboid', 'glutemax', 'glutemed', 'quad', 'adductor', 'ham', 'calf', 'tibialis'] };
 // ---------- what is on show: the page sets these
@@ -172,7 +177,7 @@ function sway(f, dt) { const d = f.mesh.userData.drag; if (!d) return; ['spine02
 let C = null, last = 0, yaw = 0, pit = 0;
 export const cut = () => { C = null; yaw = S.goY; pit = S.goP; };
 export function frame(now) {
-  const dt = Math.max(0, Math.min(.05, (now - last) / 1000 || 0)); last = now; if (!S.still && dt && !S.dry) pace(now, dt); if (!S.paused && !S.still) S.t += dt * S.speed; S.err += (S.errTo - S.err) * (1 - Math.exp(-dt * 5)); if (Math.abs(S.errTo - S.err) < .002) S.err = S.errTo; if (S.still) S.err = S.errTo = S.still.e || 0;
+  const dt = Math.max(0, Math.min(lite ? .12 : .05, (now - last) / 1000 || 0)); last = now; if (!S.still && dt && !S.dry) pace(now, dt); if (!S.paused && !S.still) S.t += dt * S.speed; S.err += (S.errTo - S.err) * (1 - Math.exp(-dt * 5)); if (Math.abs(S.errTo - S.err) < .002) S.err = S.errTo; if (S.still) S.err = S.errTo = S.still.e || 0;
   const body = !!S.load, m = body ? STAND : S.move, ph = body ? { p: 0, s: 'L', br: 0 } : S.still || phase(m, S.t), e = body ? 0 : S.err;
   A = get(S.who, 0); for (const k in crew) crew[k].mesh.visible = crew[k] === A; if (A.mv !== m) { A.pad = null; kit[0].bench.post = null; A.mv = m; A.since = now; } const { nv, mu } = A.src;
   step(A, m, ph, e, dt); if (body) { kit[0].all.visible = false; A.str.fill(0); meta.muscles.forEach((n, i) => A.act[i + 1] = A.act[i + 21] = (S.load[n] || 0) * .5); } else { acts(A, m, ph, e); kit[0].all.visible = true; gear(A, 0); }
@@ -196,9 +201,12 @@ export function frame(now) {
 /** Builds everything the first picture needs off to the side, so the page keeps moving. Drawn after four seconds either way. */
 export async function prepare() {
   const dry = S.dry; S.dry = 1; frame(performance.now()); S.dry = dry;
-  const was = R.getRenderTarget(); R.setRenderTarget(comp.readBuffer); let p; try { p = R.compileAsync(scene, cam); } catch { p = null; } R.setRenderTarget(was);
+  const was = R.getRenderTarget(); R.setRenderTarget(comp.readBuffer); const off = []; scene.traverse(o => { const kids = o.children.filter(k => !k.visible); if (kids.length) off.push([o, o.children]); }); for (const [o, all] of off) o.children = all.filter(k => k.visible);
+  let p; try { p = R.compileAsync(scene, cam); } catch { p = null; } for (const [o, all] of off) o.children = all; R.setRenderTarget(was);
   await Promise.race([p, new Promise(f => setTimeout(f, 4000))]).catch(() => {});
 }
+/** The rest of the equipment, once the first picture is up. */
+export function rest() { const was = R.getRenderTarget(); R.setRenderTarget(comp.readBuffer); try { R.compileAsync(scene, cam).catch(() => {}); } catch { /* it is built when it's needed */ } R.setRenderTarget(was); }
 const PEAK = { 'goblet-squat': .8, 'front-squat': .85, 'squat-press': .06, 'get-up': .76, deadlift: .72, 'reverse-crunch': .8, 'push-up': .6, 'kettlebell-swing': .86, 'dumbbell-swing': .86, 'chin-up': .8, 'seated-press': .9 };
 // small stills of every move, for lists
 export function stills(list, w, h) {

@@ -1,7 +1,7 @@
 import { readGymPlan, type GymPlan } from "../../../api/_haven/gymShape.ts";
 
 /**
- * What Home shows of the Gym (#660). The Gym itself is Monkey Bars (/train, apps/world/public/train/), since #1382; a
+ * What Home shows of the Gym (#660). The Gym itself is Monkey Bars (GymTab.tsx, apps/world/public/train/), since #1382; a
  * passkey session reads its program and this week's workouts here from /api/haven?view=gym (api/_haven/gym.ts), beside
  * the first plan and log, which Hey Skippy still keeps. Signed out the Haven gets the counts only, from the status view.
  */

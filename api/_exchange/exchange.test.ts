@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryAuthStore } from "../_desk/store.ts";
 import { signedInCookie } from "../_desk/testing.ts";
-import { cleanText, parseRef, pickTop, shapeMarket, sparkOf, topUrl, type Fetcher } from "./polymarket.ts";
+import { barsOf, cleanText, parseRef, pickTop, shapeMarket, sparkOf, topUrl, type Fetcher } from "./polymarket.ts";
 import { GET, POST, PATH, forgetKept, isExchange, type ExchangeDeps } from "./route.ts";
 import { PM_TOP_MAX, PM_WATCH_MAX, type PmBoard } from "./types.ts";
 import { MemoryWatchStore, cleanIds } from "./watchlist.ts";
@@ -112,6 +112,15 @@ describe("Polymarket's answers, trimmed and checked", () => {
     expect(sparkOf(null)).toEqual([]);
   });
 
+  it("turns prices into bars that open where the last one closed, with the quiet hours held", () => {
+    const at = (h: number, m: number, price: number) => ({ timestamp: 1_800_000_000 + h * 3600 + m * 60, price });
+    const got = barsOf({ data: [at(0, 5, 0.3), at(0, 30, 0.4), at(0, 55, 0.35), at(2, 10, 0.2), at(2, 40, 0.25), { timestamp: "x", price: 0.9 }, at(1, 0, 7)] }, 3600, 24);
+    expect(got).toEqual({ from: 1_800_000_000, step: 3600, bars: [[0.3, 0.4, 0.3, 0.35], [0.35, 0.35, 0.35, 0.35], [0.35, 0.35, 0.2, 0.25]] });
+    // Only the newest are kept, and the first of those still opens where the one before it closed.
+    expect(barsOf({ data: [at(0, 5, 0.3), at(1, 5, 0.5)] }, 3600, 1)).toEqual({ from: 1_800_003_600, step: 3600, bars: [[0.3, 0.5, 0.3, 0.5]] });
+    expect(barsOf(null, 3600, 24).bars).toEqual([]);
+  });
+
   it("reads a pin as an id, a slug or a polymarket.com link, and nothing else", () => {
     expect(parseRef("562831")).toEqual({ id: "562831" });
     expect(parseRef("https://polymarket.com/event/fed-decision-in-october")).toEqual({ slug: "fed-decision-in-october" });
@@ -148,6 +157,18 @@ describe("GET /api/exchange-markets", () => {
     expect(pm.calls.length).toBe(n);
     await GET(get(), { ...d, now: NOW + 61_000 });
     expect(pm.calls.length).toBeGreaterThan(n);
+  });
+
+  it("answers one market's bars over a week or a month, and nothing for a span or an id it doesn't know", async () => {
+    const pm = fakePolymarket([raw(1)]);
+    const res = await GET(get(`${PATH}?market=1&span=week`), deps(pm.fetcher));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("s-maxage=300");
+    expect(await res.json()).toMatchObject({ step: 21600, bars: [[0.4, 0.45, 0.4, 0.45]] });
+    expect(pm.calls.at(-1)).toContain("interval=1w");
+    expect((await GET(get(`${PATH}?market=9&span=week`), deps(pm.fetcher))).status).toBe(404);
+    expect((await GET(get(`${PATH}?market=1&span=year`), deps(pm.fetcher))).status).toBe(308);
+    expect((await GET(get(`${PATH}?market=x&span=week`), deps(pm.fetcher))).status).toBe(308);
   });
 
   it("sends any query back to the bare address, except the rewrite's own", async () => {

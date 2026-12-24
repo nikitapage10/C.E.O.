@@ -23,6 +23,8 @@ export interface Way {
   /** Seconds from end to end. */
   takes: number;
   color?: string;
+  /** A band of soft light along it: half its width in metres, and how bright. */
+  haze?: [number, number];
 }
 
 const GOLD = "#ffd591", IVORY = "#fff1dc", MIST = "#a9c2ff", EMBER = "#ff8d64";
@@ -81,15 +83,19 @@ const wind = (turns: number, from: number, f: (k: number) => { c: P3; a: P3; b: 
 export function ways(id: Floor, needs: Partial<Record<Floor, boolean>>, ideas: number, tall: boolean): Way[] {
   const out: Way[] = [];
   if (id === "tower") {
-    // Up the two edges of light, and on up out of the top.
-    for (const t of [0, Math.PI]) out.push({ at: run(48, (k) => skin(t, 0.36 + 0.62 * k, 3)), n: 150, stray: 5, glow: 0.8, thread: 0, takes: 46 });
-    for (const t of [0.8, 2.3, 3.9, 5.4]) out.push({ at: run(48, (k) => skin(t + k * 1.1, 0.38 + 0.58 * k, 4)), n: 34, stray: 7, glow: 0.5, thread: 0.1, takes: 60, color: IVORY });
-    // A web of neurons in the evening beside it, thinning out as it goes, and one thread from it to each floor.
-    const at = nerves(out, 40, 17, (u, v) => [-70 - 400 * u ** 1.15, 0, 84 + 285 * v - 30 * u], (u) => (1 - u) ** 0.8, 34, 4, 0.2);
-    for (const f of Object.keys(STOP_Z) as Inside[]) {
-      const to: P3 = [-27, -12, STOP_Z[f]], near = [...at].sort((a, b) => Math.hypot(a[0] - to[0], (a[2] - to[2]) * 1.4) - Math.hypot(b[0] - to[0], (b[2] - to[2]) * 1.4))[0]!;
-      out.push({ at: arc(near, to, [0, 0, (near[2] - to[2]) * 0.12]), n: 4, stray: 1.5, glow: 0.8, thread: 0.3, takes: 9, color: needs[f] ? EMBER : GOLD });
-    }
+    // Three soft strands wind up round the tower the way it twists itself, wide at its waist and closing at the tip.
+    const strand = (from: number, off: number) =>
+      run(120, (k) => {
+        const h = 0.33 + 0.7 * k, a = from + 0.62 + (4.119 + 5.6) * k, r = (off + 37 * (1 - 0.5 * h ** 1.25)) * (1 - 0.72 * k ** 2.6);
+        return [r * Math.cos(a), r * 0.8 * Math.sin(a), -190 + 560 * h];
+      });
+    [GOLD, IVORY, MIST].forEach((color, i) => {
+      const at = strand((i / 3) * TAU, 15 + i * 2);
+      out.push({ at, n: 120, stray: 4, glow: 0.6, thread: 0.09, takes: 75, color, haze: [9, 0.2] });
+    });
+    // A floor that needs him wears a slow ring of its own.
+    for (const f of Object.keys(STOP_Z) as Inside[])
+      if (needs[f]) out.push({ at: run(60, (k) => skin(TAU * k, (STOP_Z[f] + 190) / 560, 7)), n: 26, stray: 2, glow: 0.6, thread: 0, takes: 34, color: EMBER, haze: [6, 0.16] });
   }
   if (id === "boardroom") {
     // Each seat on the agenda is wired to the tower over the table.
@@ -153,9 +159,11 @@ vec3 along(float w, float k) {
 }`;
 const FRONT = /* glsl */ `
 #ifdef TOWER
-  // Only on the side of the tower that faces the door, and never in the cloud at its foot.
-  float side = abs(p.x) > 42.0 ? 1.0 : smoothstep(5.0, -7.0, p.y);
-  side *= smoothstep(6.0, 60.0, p.z);
+  // Behind the tower it is hidden by the glass, and a little fainter where it shows on either side. None in the cloud.
+  float h = (p.z + 190.0) / 560.0, w = 1.0 - 0.5 * pow(clamp(h, 0.0, 1.0), 1.25), b = 0.62 + 4.119 * h;
+  float half_ = w * length(vec2(37.0 * cos(b), 18.5 * sin(b))) * step(h, 1.0);
+  float side = p.y < 0.0 ? 1.0 : 0.6 * smoothstep(half_ - 1.0, half_ + 6.0, abs(p.x));
+  side *= smoothstep(4.0, 80.0, p.z) * smoothstep(395.0, 340.0, p.z);
 #else
   float side = 1.0;
 #endif`;
@@ -167,7 +175,7 @@ export class Flow {
 
   constructor(place: Floor, all: Way[], px: { value: number }, lite: boolean) {
     const r = rand(29 + place.length), tex = new THREE.DataTexture(new Float32Array(STEPS * Math.max(1, all.length) * 4), STEPS, Math.max(1, all.length), THREE.RGBAFormat, THREE.FloatType), data = tex.image.data as Float32Array;
-    const ride: number[] = [], look: number[] = [], tint: number[] = [], line: number[] = [], lineTint: number[] = [];
+    const ride: number[] = [], look: number[] = [], tint: number[] = [], line: number[] = [], lineTint: number[] = [], band: number[] = [], bandTint: number[] = [], bandWide: number[] = [];
     all.forEach((w, i) => {
       even(w.at).forEach((p, j) => data.set(p, (i * STEPS + j) * 4));
       const hex = w.color ?? GOLD, c = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
@@ -177,6 +185,13 @@ export class Flow {
         look.push(w.stray * (0.25 + r() ** 2 * 0.75), r(), 0.55 + r() ** 3 * 0.9);
         tint.push(...c.map((v) => v * w.glow));
       }
+      if (w.haze)
+        for (let k = 0; k < STEPS - 1; k++)
+          for (const [e, side] of [[k, -1], [k, 1], [k + 1, 1], [k, -1], [k + 1, 1], [k + 1, -1]] as const) {
+            band.push(i, e / (STEPS - 1), side);
+            bandTint.push(...c.map((v) => v * w.haze![1]));
+            bandWide.push(w.haze[0], 1 / w.takes, i * 1.7);
+          }
       if (w.thread)
         for (let k = 0; k < STEPS - 1; k++)
           for (const e of [k, k + 1]) {
@@ -188,7 +203,7 @@ export class Flow {
     const tower = place === "tower";
     this.u = { uWays: { value: tex }, uT: { value: 0 }, uSeen: { value: 0 }, uPx: px };
     const base = { uniforms: this.u, defines: tower ? { TOWER: 1 } : {}, transparent: true, depthWrite: false, depthTest: !tower, toneMapped: false, blending: THREE.AdditiveBlending };
-    const add = (o: THREE.Points | THREE.LineSegments, sets: Record<string, number[]>, m: THREE.ShaderMaterial) => {
+    const add = (o: THREE.Points | THREE.LineSegments | THREE.Mesh, sets: Record<string, number[]>, m: THREE.ShaderMaterial) => {
       const g = o.geometry;
       for (const [k, v] of Object.entries(sets)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3));
       o.frustumCulled = false;
@@ -215,6 +230,31 @@ export class Flow {
       fragmentShader: `varying vec4 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC.rgb * (exp(-d * d * 5.0) + 0.5 * smoothstep(0.4, 0.1, d)), vC.a); }`,
     });
     add(new THREE.Points(new THREE.BufferGeometry(), dots), { position: ride, aLook: look, aTint: tint }, dots);
+    if (band.length) {
+      const haze = new THREE.ShaderMaterial({
+        ...base,
+        side: THREE.DoubleSide,
+        vertexShader: `${ALONG}
+          attribute vec3 aTint, aWide; varying vec3 vC; varying vec4 vK;
+          void main() {
+            float k = position.y;
+            vec3 p = along(position.x, k), t = along(position.x, min(1.0, k + 0.02)) - along(position.x, max(0.0, k - 0.02));
+            ${FRONT}
+            // It breathes as it goes, and always faces the eye.
+            float wide = aWide.x * (0.8 + 0.3 * sin(k * 11.0 - uT * 0.25 + aWide.z));
+            p += normalize(cross(t, p - cameraPosition)) * wide * position.z;
+            vC = aTint;
+            vK = vec4(k, position.z, k * 9.0 - uT * aWide.y * 14.0 + aWide.z, side * uSeen);
+            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          }`,
+        fragmentShader: `varying vec3 vC; varying vec4 vK;
+          void main() {
+            float across = exp(-vK.y * vK.y * 5.5) - 0.004, ends = smoothstep(0.0, 0.16, vK.x) * smoothstep(1.0, 0.8, vK.x);
+            gl_FragColor = vec4(vC * (0.72 + 0.28 * sin(vK.z) * sin(vK.z * 0.37 + 1.0)), max(across, 0.0) * ends * vK.w);
+          }`,
+      });
+      add(new THREE.Mesh(new THREE.BufferGeometry(), haze), { position: band, aTint: bandTint, aWide: bandWide }, haze);
+    }
     if (line.length) {
       const threads = new THREE.ShaderMaterial({
         ...base,

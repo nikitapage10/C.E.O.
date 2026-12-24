@@ -1,8 +1,7 @@
 import { useMemo } from "react";
-import { floorWord } from "../data/floor.ts";
 import { labels } from "../data/hall.ts";
 import { money, moveTone, pct, sparkPath, type PmBoard, type PmMarket, type PmSpan, type PmStatus } from "../data/polymarket.ts";
-import { Acts, Facts, Move, readLine } from "./MarketView.tsx";
+import { Acts, Move, readLine, Traded } from "./MarketView.tsx";
 
 const SPAN: Record<PmSpan, { name: string; over: string }> = {
   day: { name: "Day", over: "since yesterday" },
@@ -25,10 +24,12 @@ export interface FloorHudProps {
 export function FloorHud({ board, status, m, move, span, onSpan, phone, now }: FloorHudProps) {
   return (
     <div className="xc-hud">
-      <p className="xc-eyb" data-state={board?.stale ? "stale" : status}>
-        <i aria-hidden="true" />
-        {readLine(status, board, now)}
-      </p>
+      {(status !== "ready" || board?.stale) && (
+        <p className="xc-eyb" data-state={board?.stale ? "stale" : status}>
+          <i aria-hidden="true" />
+          {readLine(status, board, now)}
+        </p>
+      )}
       <h1 className="xc-h1 desk__title">{m ? m.question : "The Exchange"}</h1>
       {m ? (
         <>
@@ -56,7 +57,7 @@ export function FloorHud({ board, status, m, move, span, onSpan, phone, now }: F
           </div>
           {!phone && (
             <>
-              <Facts m={m} />
+              <Traded m={m} />
               <Acts m={m} />
             </>
           )}
@@ -72,7 +73,7 @@ export function FloorHud({ board, status, m, move, span, onSpan, phone, now }: F
 const FEW = 4;
 
 /** The board under the chart: the busiest markets, each with its day. Pressing one puts it on the big chart. */
-export function Board({ board, markets, sel, all, phone, onAll, onPick }: { board: PmBoard | null; markets: readonly PmMarket[]; sel: string | null; all: boolean; phone: boolean; onAll: () => void; onPick: (id: string) => void }) {
+export function Board({ board, markets, sel, all, phone, now, onAll, onPick }: { board: PmBoard | null; now: number; markets: readonly PmMarket[]; sel: string | null; all: boolean; phone: boolean; onAll: () => void; onPick: (id: string) => void }) {
   const called = useMemo(() => labels(markets), [markets]);
   if (!markets.length) return null;
   const traded = markets.reduce((x, m) => x + m.volume24h, 0);
@@ -82,7 +83,7 @@ export function Board({ board, markets, sel, all, phone, onAll, onPick }: { boar
       <header>
         <h2 id="xc-board-h">On the board</h2>
         <p>
-          The floor is {floorWord(board)}. {money(traded)} traded today on the busiest markets, no sports.
+          {money(traded)} traded today, {readLine("ready", board, now).replace(/^P.*read /, "read ")}
         </p>
       </header>
       <ul>

@@ -72,6 +72,14 @@ export function hallView(status: PmStatus, board: PmBoard | null, id: string | n
 
 /* ── the chart ── */
 
+/** The chart brought up to the board's price: prices for a chart are read less often, and the page must not say two things. */
+export function upToNow(chart: PmBars, prob: number | null | undefined): PmBars {
+  const last = chart.bars.at(-1);
+  if (!last || prob === null || prob === undefined || last[3] === prob) return chart;
+  const bar: PmBar = [last[0], Math.max(last[1], prob), Math.min(last[2], prob), prob];
+  return { ...chart, bars: [...chart.bars.slice(0, -1), bar] };
+}
+
 /** How far a market moved over the span shown: Polymarket's own figure for a day, first bar to last for longer. */
 export function spanMove(m: Pick<PmMarket, "change24h"> | null, span: PmSpan, chart: PmBars): number | null {
   if (span === "day") return m?.change24h ?? null;

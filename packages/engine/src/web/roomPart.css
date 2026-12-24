@@ -32,7 +32,7 @@
   color: var(--rc);
 }
 .desk .rp-says {
-  font: 500 clamp(28px, 2.5vw, 38px) / 1.08 var(--rp-disp);
+  font: 300 clamp(26px, 2.1vw, 34px) / 1.15 var(--rp-disp);
   letter-spacing: -0.015em;
   color: var(--rp-ink);
   text-wrap: balance;

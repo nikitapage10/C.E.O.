@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barSays, barTicks, barWhen, chartRange, deadline, floorMarkets, gridLines, hallStatus, hallView, labels, leadMarket, NO_BARS, spanMove } from "./hall.ts";
+import { barSays, barTicks, barWhen, chartRange, deadline, floorMarkets, gridLines, hallStatus, hallView, labels, leadMarket, NO_BARS, spanMove, upToNow } from "./hall.ts";
 import type { PmBars, PmBoard, PmMarket } from "./polymarket.ts";
 
 const M = (id: string, prob: number, change24h: number | null, volume24h = 1e6, closed = false): PmMarket => ({ id, question: `Will thing ${id} happen by December 31, 2026?`, outcome: "Yes", prob, change24h, volume24h, volume: volume24h * 10, endDate: null, url: null, closed, spark: [] });
@@ -21,6 +21,12 @@ describe("the Exchange's hall (#823, #1370)", () => {
     expect(leadMarket([])).toBeNull();
     expect(floorMarkets(board([M("1", 0.5, 0), M("2", 0.5, 0, 1e6, true)])).map((m) => m.id)).toEqual(["1"]);
     expect(floorMarkets(null)).toEqual([]);
+  });
+
+  it("ends the chart on the price the board shows", () => {
+    expect(upToNow(BARS, 0.44).bars).toEqual([BARS.bars[0], [0.4, 0.44, 0.4, 0.44]]);
+    expect(upToNow(BARS, 0.4)).toBe(BARS);
+    expect(upToNow(NO_BARS, 0.4)).toBe(NO_BARS);
   });
 
   it("tells two markets with the same name apart by their deadlines", () => {

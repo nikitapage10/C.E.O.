@@ -10,13 +10,13 @@ import { usePathname } from "../../../apps/world/src/route.ts";
 import { byMove } from "../data/asides.ts";
 import { biggestMoves } from "../data/floor.ts";
 import { needChart, useChart } from "../data/chart.ts";
-import { floorMarkets, hallView, leadMarket, NO_BARS, spanMove, worthPinning } from "../data/hall.ts";
+import { floorMarkets, hallView, leadMarket, NO_BARS, spanMove, upToNow, worthPinning } from "../data/hall.ts";
 import { startPolymarket, usePolymarket, type PmMarket, type PmSpan } from "../data/polymarket.ts";
 import { startPositions, usePositions } from "../data/positions.ts";
 import { PARTS } from "../parts.ts";
 import { Board, FloorHud } from "./FloorHud.tsx";
 import { Hall } from "./Hall.tsx";
-import { Acts, Facts, PinForm, readLine, Rows } from "./MarketView.tsx";
+import { Acts, PinForm, readLine, Rows, Traded } from "./MarketView.tsx";
 import { bookSays, PositionsView } from "./PositionsBoard.tsx";
 // The flow kit's type (Bodoni, Jost); the hall draws its own scene.
 import "@ceo/desk/flow/index.ts";
@@ -79,7 +79,7 @@ export function Exchange() {
   const chosen = top.find((m) => m.id === picked) ?? lead;
   const read = useChart(chosen, span);
   useEffect(() => needChart(chosen?.id ?? null, span), [chosen?.id, span]);
-  const chart = typeof read === "string" ? NO_BARS : read;
+  const chart = useMemo(() => upToNow(typeof read === "string" ? NO_BARS : read, chosen?.prob), [read, chosen?.prob]);
   const move = spanMove(chosen, span, chart);
   const hall = useMemo(() => hallView(status, board, chosen?.id ?? null, chart, move), [status, board, chosen?.id, chart, move]);
   const watch = board?.watch ?? [];
@@ -103,12 +103,12 @@ export function Exchange() {
         </Hall>
         {phone && chosen && (
           <div className="xc-under">
-            <Facts m={chosen} />
+            <Traded m={chosen} />
             <Acts m={chosen} />
           </div>
         )}
       </div>
-      <Board board={board} markets={top} sel={chosen?.id ?? null} all={tiles} phone={phone} onAll={() => setTiles((t) => !t)} onPick={pick} />
+      <Board board={board} markets={top} sel={chosen?.id ?? null} all={tiles} phone={phone} now={now} onAll={() => setTiles((t) => !t)} onPick={pick} />
       <div className="rp-page">
         <div className="rp-col">
           <RoomPart {...part} id="world" label="Moving the world" says={board ? worldSays(world) : waiting} order={1}>

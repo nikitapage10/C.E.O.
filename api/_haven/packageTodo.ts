@@ -4,6 +4,8 @@
  * itself off when they are gone. Ticked off by hand it means he has them, and the shelf clears the ones it stood for;
  * a reminder mail still brings back one that wasn't. Taken off the list, it stays off until another package comes.
  *
+ * While vacation mode keeps the lockers free, its time is when that ends, or none when only he said that it is on.
+ *
  * It says how many and by when, never a box, a carrier or a code. The shelf has pings of its own, so this one never pings.
  *
  * Underscore folder: Vercel never serves it as a function.
@@ -39,14 +41,21 @@ export async function syncTodo(store: ShelfStore, todos: TodoStore, now: number)
     }
     // Taken off the list by him: nothing until a package it never stood for.
     if (had && !mine && ids.every((id) => had.ids.includes(id))) return { state: null, out: { note: had, got } };
-    const text = textOf(open.length), due = new Date(Math.min(...open.map(feeAt))).toISOString();
+    const text = textOf(open.length);
+    const first = Math.min(...open.filter((p) => p.hold?.by !== "hand").map(feeAt));
+    const due = Number.isFinite(first) ? new Date(first).toISOString() : undefined;
     if (mine && !mine.done) {
       // While it stands for the same packages, a time or words he gave it himself stay.
       const same = ids.length === had!.ids.length && ids.every((id) => had!.ids.includes(id));
-      return { state: same ? null : { ...state, todos: state.todos.map((t) => (t === mine ? { ...t, text, due, updated: stamp, pinged: stamp } : t)) }, out: { note: { id: mine.id, ids }, got } };
+      const plain = new Date(Math.min(...open.map((p) => feeAt({ ...p, hold: undefined })))).toISOString();
+      const moved = due !== mine.due && (mine.due ?? null) === (had!.due === undefined ? plain : had!.due);
+      if (same && !moved) return { state: null, out: { note: had, got } };
+      const { due: _, ...rest } = mine;
+      const next = { ...rest, text: same ? mine.text : text, ...(due && { due }), updated: stamp, pinged: stamp };
+      return { state: { ...state, todos: state.todos.map((t) => (t === mine ? next : t)) }, out: { note: { id: mine.id, ids, due: due ?? null }, got } };
     }
     const id = `packages-${now.toString(36)}`;
-    return { state: { ...state, todos: [...state.todos, { id, text, at: stamp, updated: stamp, due, pinged: stamp, from: "haven:packages" }] }, out: { note: { id, ids }, got } };
+    return { state: { ...state, todos: [...state.todos, { id, text, at: stamp, updated: stamp, ...(due && { due }), pinged: stamp, from: "haven:packages" }] }, out: { note: { id, ids, due: due ?? null }, got } };
   });
   const same = JSON.stringify(note) === JSON.stringify(had);
   if (same && !got.length) return;

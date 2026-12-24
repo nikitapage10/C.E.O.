@@ -950,7 +950,7 @@ would undo this: it writes clips but knows nothing of the leg fix.
 
 How he sits (2026-12-24, Nikita: "his chest is super far forward"): the sit came from a cat of another build, whose paws ended up under his belly.
 His back is raised, his forelegs stand straight under his chest and his head stays level, in the sit and while he washes. The washing itself is unchanged.
-Look at any new pose from the side before it ships.
+Look at any new pose from the side, beside photos of real cats, before it ships: chest and nose above the toes, paws flat, forelegs upright (matched that way later the same day).
 
 ## The Hall page
 

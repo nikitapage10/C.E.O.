@@ -38,6 +38,15 @@ export async function addLook(blob: BlobBackend, items: string[], now: number, d
   });
 }
 
+/** Lets go of the outfits laid out for days before `today`, once they're logged (./closetPlan.ts). */
+export async function dropPast(blob: BlobBackend, today: string): Promise<Look[]> {
+  return updateJson<unknown, Look[]>(blob, LOOKS_PATH, [], (cur) => {
+    const list = readLooks(cur);
+    const next = list.filter((l) => !l.day || l.day >= today);
+    return { next: next.length === list.length ? null : next, result: next };
+  });
+}
+
 export async function dropLook(blob: BlobBackend, id: string): Promise<Look[]> {
   return updateJson<unknown, Look[]>(blob, LOOKS_PATH, [], (cur) => {
     const list = readLooks(cur);

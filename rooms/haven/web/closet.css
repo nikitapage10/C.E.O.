@@ -531,6 +531,11 @@
   min-height: 2.9em;
   margin: 0;
 }
+[data-room="haven"] .cl-on {
+  margin: 0;
+  font-size: 15px;
+  animation: cl-rise 0.7s var(--slow) both;
+}
 [data-room="haven"] .cl-hint {
   font-size: 14px;
 }

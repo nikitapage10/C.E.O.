@@ -9,9 +9,11 @@ import {
   SEASONS,
   colorFamily,
   goesWith,
+  planLine,
   swatch,
   type Category,
   type ClosetItem,
+  type DayPlan,
   type Gap,
   type HomeWeather,
   type ItemPatch,
@@ -72,6 +74,9 @@ export interface ShopProps {
   sky: HomeWeather | null;
   occasion: Occasion;
   onOccasion: (o: Occasion) => void;
+  /** The event on his calendar that set the occasion, and the trip it filled in. */
+  planned: DayPlan | null;
+  tripWhat: string | null;
   look: { ids: string[]; why: string; n: number };
   onAnother: () => void;
   more: boolean;
@@ -588,6 +593,11 @@ export function ClosetShop(p: ShopProps) {
             <p className="sh-sub">{sky ? `${sky.sky ? sky.sky.charAt(0) + sky.sky.slice(1).toLowerCase() : "Clear"}, down to ${Math.round(sky.low)}° ${p.ahead ? "at night" : "tonight"}.` : p.weather === "wait" ? "" : "The forecast didn't answer, so this is for a cool, dry day."}</p>
             <Chips all={["today", "tomorrow"] as const} names={{ today: "Today", tomorrow: "Tomorrow" }} label="Day" on={(d) => (d === "tomorrow") === p.ahead} onPick={(d) => p.setAhead(d === "tomorrow")} />
             <Chips all={OCCASIONS} names={OCCASION_NAME} label="Occasion" on={(o) => p.occasion === o} onPick={p.onOccasion} />
+            {p.planned && (
+              <p className="sh-sub">
+                On your calendar: <Private>{planLine(p.planned)}</Private>
+              </p>
+            )}
             <p>{look.why}</p>
             <div className="sh-row">
               {wearIt}
@@ -674,6 +684,11 @@ export function ClosetShop(p: ShopProps) {
               <span>High °F</span>
               <input type="number" value={trip.high} onChange={(e) => setTrip((t) => ({ ...t, high: Number(e.target.value) || 0 }))} />
             </label>
+            {p.tripWhat && (
+              <p className="sh-sub">
+                From your calendar: <Private>{p.tripWhat}</Private>
+              </p>
+            )}
             <Chips all={OCCASIONS} names={OCCASION_NAME} label="What's on" on={(o) => trip.occasions.includes(o)} onPick={(o) => setTrip((t) => ({ ...t, occasions: t.occasions.includes(o) ? t.occasions.filter((x) => x !== o) : [...t.occasions, o] }))} />
             <div className="cl-chips" role="group" aria-label="Trip">
               <button type="button" aria-pressed={trip.wet} onClick={() => setTrip((t) => ({ ...t, wet: !t.wet }))}>

@@ -1,5 +1,8 @@
 import { readCloset, readItem, readLooks, type ClosetItem, type DayWeather, type Look } from "../../../api/_haven/closetShape.ts";
 
+import type { DayPlan, TripPlan } from "../../../api/_haven/closetPlan.ts";
+
+export type { DayPlan };
 export * from "../../../api/_haven/closetShape.ts";
 
 /**
@@ -107,6 +110,32 @@ export async function loadWeather(tomorrow = false, f: typeof fetch = fetch): Pr
   } catch {
     return null;
   }
+}
+
+/** What his calendar says about dressing (api/_haven/closetPlan.ts). */
+export interface Plan {
+  today: DayPlan | null;
+  tomorrow: DayPlan | null;
+  trip: TripPlan | null;
+}
+
+/** Null when the calendar has nothing to say or doesn't answer in good time. */
+export async function loadPlan(f: typeof fetch = fetch): Promise<Plan | null> {
+  try {
+    const res = await f(`${PATH}?view=plan`, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
+    if (!res.ok || !isJson(res)) return null;
+    const got = (await res.json().catch(() => null)) as { plan?: Plan } | null;
+    return got?.plan ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The event behind an outfit, in a line: "Dinner with Sam, 7:00 PM". */
+export function planLine(p: DayPlan): string {
+  if (!p.at) return p.what;
+  const [h = 0, m = 0] = p.at.split(":").map(Number);
+  return `${p.what}, ${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
 export interface TripWeather {

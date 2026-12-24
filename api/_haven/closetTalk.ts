@@ -6,13 +6,8 @@
  */
 
 import type { BlobBackend } from "../_blob.js";
-import { HOME_TZ } from "../_skippy/clock.js";
-import { ClosetStore, dayWeather, liveClosetDeps } from "./closet.js";
+import { ClosetStore, dayWeather, homeDay, liveClosetDeps, readPlan, readTidy } from "./closet.js";
 import { isOccasion, suggestOutfits, type Closet, type ClosetItem, type DayWeather, type Look } from "./closetShape.js";
-import { savedLooks } from "./looks.js";
-
-/** A day at home, YYYY-MM-DD. */
-const homeDay = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: HOME_TZ });
 
 export function outfitText(items: ClosetItem[], looks: Look[], w: (DayWeather & { place: string; sky: string }) | null, day: string, tomorrow: boolean, occasion: string): string {
   if (!items.length) return "The closet has none of his own clothes yet, only samples. He can add some with photos or a video on the Haven's Closet page.";
@@ -36,9 +31,12 @@ export function outfitText(items: ClosetItem[], looks: Look[], w: (DayWeather & 
 export async function outfitWords(env: Record<string, string | undefined>, tomorrow: boolean, occasion: string, now: number): Promise<string> {
   const deps = liveClosetDeps(env);
   if (!deps.store) return "The closet isn't set up on this copy.";
-  const [closet, looks, w] = await Promise.all([deps.store.read(), savedLooks(deps.store.blob).catch(() => []), deps.homeWeather().catch(() => null)]);
+  const [{ closet, looks }, w, plan] = await Promise.all([readTidy(deps.store, now), deps.homeWeather().catch(() => null), isOccasion(occasion) ? null : readPlan(deps, now)]);
+  // Nothing said about the occasion: his calendar decides.
+  const on = plan?.[tomorrow ? "tomorrow" : "today"];
   const day = homeDay(now + (tomorrow ? 86_400_000 : 0));
-  return outfitText(closet.items, looks, w && dayWeather(w, tomorrow, now), day, tomorrow, occasion);
+  const text = outfitText(closet.items, looks, w && dayWeather(w, tomorrow, now), day, tomorrow, on?.occasion ?? occasion);
+  return on && closet.items.length ? `${text} Picked for "${on.what}" on his calendar.` : text;
 }
 
 const words = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => !["the", "my", "a", "an", "pair", "of", "and"].includes(w)).map((w) => w.replace(/s$/, "")) ?? [];
@@ -64,7 +62,7 @@ export async function logPieces(blob: BlobBackend, action: string, pieces: strin
     const items = c.items.map((i): ClosetItem => {
       if (!ids.has(i.id)) return i;
       const updated = new Date(now).toISOString();
-      return action === "wore" ? { ...i, worn: [...new Set([...i.worn, day])].sort(), updated } : { ...i, wash: action === "washing", updated };
+      return action === "wore" ? { ...i, worn: [...new Set([...i.worn, day])].sort(), updated } : { ...i, wash: action === "washing", ...(action === "washing" && !i.wash && { washed: day }), updated };
     });
     const result = { done: items.filter((i) => ids.has(i.id)).map((i) => i.name), unsure: named.filter((n) => !n.item).map((n) => n.said) };
     return { next: ids.size ? { ...c, items } : null, result };

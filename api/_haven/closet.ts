@@ -12,6 +12,7 @@
  *   GET  /api/haven-closet?img=<id>[&v=photo]   passkey session: the flat-lay (or the photo), 720 px JPEG
  *   GET  /api/haven-closet?view=weather[&day=tomorrow][&place=<town>&from=<day>&to=<day>]   passkey session: today near home, or a
  *                                               trip's range at a town (Open-Meteo, keyless; within 16 days)
+ *   GET  /api/haven-closet?view=plan            passkey session: how dressed up today and tomorrow are and the next trip, from his calendar
  *   POST /api/haven-closet { action: "upload", image, id? }     one photo in (base64 JPEG or PNG) → { item }; the
  *                                               tags and the flat-lay are made after the answer
  *   POST /api/haven-closet { action: "edit", id, patch }        his own tags → { item }
@@ -38,13 +39,15 @@ import { HOME_TZ } from "../_skippy/clock.js";
 import { homeWeather, type Weather } from "../_skippy/weather.js";
 import { readKroger } from "./kroger/store.js";
 import { readJson } from "./json.js";
+import { planOf, tidied, tripOf, type DayPlan, type TripPlan } from "./closetPlan.js";
+import type { Read } from "./google/calendar.js";
 import { ImageLedger } from "./photoGen.js";
 import { deflateSync } from "node:zlib";
 import { decodeImage, kindOf, smallJpeg, SMALL_WIDTH, type Rgba } from "./photoImage.js";
-import { CATEGORIES, ITEM_ID, colorsOf, isCategory, plainText, readCloset, readPatch, seasonsOf, SEASONS, WORN_KEEP, type Closet, type ClosetItem, type DayWeather } from "./closetShape.js";
+import { CATEGORIES, ITEM_ID, colorsOf, isCategory, plainText, readCloset, readPatch, seasonsOf, SEASONS, WORN_KEEP, type Closet, type ClosetItem, type DayWeather, type Look } from "./closetShape.js";
 
 export * from "./closetShape.js";
-import { addLook, dropLook, lookOf, savedLooks } from "./looks.js";
+import { addLook, dropLook, lookOf, dropPast, savedLooks } from "./looks.js";
 import { WISH_ID, WISH_TEXT_MAX, addWishes, readWishes, removeWish } from "./wishlist.js";
 
 type Env = Record<string, string | undefined>;
@@ -147,6 +150,10 @@ export class ClosetStore {
   }
 }
 
+/** How far ahead his calendar is read for the next trip, and how many events at most. */
+const PLAN_DAYS = 45;
+const PLAN_EVENTS = 200;
+
 export interface ClosetDeps {
   desk: DeskDeps;
   store: ClosetStore | null;
@@ -155,6 +162,8 @@ export interface ClosetDeps {
   fetch: Fetch;
   /** The home's forecast (api/_skippy/weather.ts). */
   homeWeather: () => Promise<Awaited<ReturnType<typeof homeWeather>>>;
+  /** His calendar between two moments; absent where it isn't connected. */
+  calendar?: (from: number, to: number) => Promise<Read>;
   log: (line: string) => void;
   kick: (run: () => Promise<unknown>) => void;
 }
@@ -169,6 +178,10 @@ export function liveClosetDeps(env: Env = process.env): ClosetDeps {
     openaiKey: env.OPENAI_STUDIO_KEY?.trim() ?? "",
     fetch: meteredFetch("haven.closet"),
     homeWeather: () => homeWeather({ fetch: (u, i) => fetch(u, i), zip: async () => (base ? (await readKroger(base)).zip : ""), now: Date.now() }),
+    calendar: async (from, to) => {
+      const [{ calendarDeps }, { readEvents }] = await Promise.all([import("./google/live.js"), import("./google/calendar.js")]);
+      return readEvents(calendarDeps(env), from, to, PLAN_EVENTS);
+    },
     log: (line) => console.log(line),
     kick: (run) => waitUntil(run()),
   };
@@ -425,6 +438,35 @@ function json(body: unknown, status = 200): Response {
 /** Pieces whose clean-up was cut off show as failed, so they can be tried again. */
 const settled = (c: Closet, now: number): ClosetItem[] => c.items.map((i) => (i.status === "cleaning" && now - Date.parse(i.updated) > STUCK_MS ? { ...i, status: "failed" as const, error: "clean-up was cut off" } : i));
 
+/** A day at home, YYYY-MM-DD. */
+export const homeDay = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: HOME_TZ });
+
+/** The closet and its outfits, with what works itself out done first (./closetPlan.ts). */
+export async function readTidy(store: ClosetStore, now: number): Promise<{ closet: Closet; looks: Look[] }> {
+  const today = homeDay(now);
+  const [closet, looks] = await Promise.all([store.read(), savedLooks(store.blob).catch((): Look[] => [])]);
+  const past = looks.some((l) => l.day && l.day < today);
+  if (!tidied(closet, looks, today) && !past) return { closet, looks };
+  try {
+    const next = await store.change((c) => {
+      const got = tidied(c, looks, today);
+      return { next: got, result: got ?? c };
+    });
+    return { closet: next, looks: past ? await dropPast(store.blob, today) : looks };
+  } catch {
+    return { closet, looks };
+  }
+}
+
+/** What his calendar says about dressing today and tomorrow, and the next trip. Empty when it can't be read. */
+export async function readPlan(deps: Pick<ClosetDeps, "calendar" | "homeWeather">, now: number): Promise<{ today: DayPlan | null; tomorrow: DayPlan | null; trip: TripPlan | null }> {
+  const got = await deps.calendar?.(now - 12 * 3_600_000, now + PLAN_DAYS * 86_400_000).catch(() => null);
+  if (!got?.ok) return { today: null, tomorrow: null, trip: null };
+  const day = homeDay(now);
+  const home = (await deps.homeWeather().catch(() => null))?.place ?? "";
+  return { today: planOf(got.events, day), tomorrow: planOf(got.events, homeDay(now + 86_400_000)), trip: tripOf(got.events, day, home) };
+}
+
 /** A town's daily range between two days (Open-Meteo, keyless), or null. */
 async function tripWeather(place: string, from: string, to: string, f: Fetch): Promise<{ place: string; high: number; low: number; rain: number; days: number } | null> {
   const geo = (await (await f(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: place, count: "1", language: "en", format: "json" })}`, { signal: AbortSignal.timeout(4000) })).json().catch(() => null)) as { results?: { latitude?: number; longitude?: number; name?: string; country_code?: string; admin1?: string }[] } | null;
@@ -460,13 +502,14 @@ export async function closetGet(request: Request, deps: ClosetDeps): Promise<Res
   }
   const view = q.get("view");
   if (view === "closet") {
-    const c = await deps.store.read().catch(() => null);
-    if (!c) return reply({ error: "store" }, 503);
+    const got = await readTidy(deps.store, deps.desk.now).catch(() => null);
+    if (!got) return reply({ error: "store" }, 503);
+    const { closet: c, looks } = got;
     const budget = deps.ledger ? await deps.ledger.read(deps.desk.now).catch(() => null) : null;
     const wishes = await readWishes(deps.store.blob).catch(() => []);
-    const looks = await savedLooks(deps.store.blob).catch(() => []);
     return reply({ items: settled(c, deps.desk.now), wishes, looks, ready: Boolean(deps.openaiKey && deps.ledger), budget: budget && { usd: budget.usd, capUsd: budget.capUsd, reached: budget.reached } });
   }
+  if (view === "plan") return reply({ plan: await readPlan(deps, deps.desk.now) });
   if (view === "weather") {
     const place = plainText(q.get("place"), 80);
     if (!place) {
@@ -590,7 +633,7 @@ export async function closetPost(request: Request, deps: ClosetDeps): Promise<Re
   if (body.action === "edit") {
     const patch = readPatch(body.patch);
     if (!patch) return reply({ error: "bad-request" }, 400);
-    const item = await store.update(id, (i) => ({ ...i, ...patch, tagged: true, updated: iso(now) }));
+    const item = await store.update(id, (i) => ({ ...i, ...patch, ...(patch.wash && !i.wash && { washed: homeDay(now) }), tagged: true, updated: iso(now) }));
     return item ? reply({ item }) : reply({ error: "not-found" }, 404);
   }
   if (body.action === "clean") {

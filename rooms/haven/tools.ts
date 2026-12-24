@@ -52,7 +52,7 @@ export const TOOLS: readonly RoomTool[] = [
     room: "haven",
     title: "Pick an outfit",
     description:
-      "An outfit from Nikita's own closet for the weather at home, today or tomorrow, with a second choice. One he already laid out for the day comes first. Any \"what should I wear\", \"pick me an outfit for tomorrow\", \"do I need a coat\": call this. occasion: lounge, casual (the default), smart, or dressy.",
+      "An outfit from Nikita's own closet for the weather at home, today or tomorrow, with a second choice. One he already laid out for the day comes first. Any \"what should I wear\", \"pick me an outfit for tomorrow\", \"do I need a coat\": call this. occasion: lounge, casual, smart, or dressy; leave it out unless he says, and his calendar decides.",
     input: { type: "object", properties: { day: { type: "string", enum: ["today", "tomorrow"] }, occasion: { type: "string", enum: ["lounge", "casual", "smart", "dressy"] } }, required: ["day"], additionalProperties: false },
     effect: "read",
   },

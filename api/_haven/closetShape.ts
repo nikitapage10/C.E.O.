@@ -42,6 +42,8 @@ export interface ClosetItem {
   worn: string[];
   /** In the wash: kept off the outfits until it's clean. */
   wash?: boolean;
+  /** The day it went in the wash. */
+  washed?: string;
   added: string;
   updated: string;
   error?: string;
@@ -97,6 +99,7 @@ export function readItem(v: unknown): ClosetItem | null {
     tagged: b.tagged === true,
     worn: (Array.isArray(b.worn) ? b.worn : []).filter((d): d is string => typeof d === "string" && DAY.test(d)).slice(-WORN_KEEP),
     ...(b.wash === true && { wash: true }),
+    ...(b.wash === true && typeof b.washed === "string" && DAY.test(b.washed) && { washed: b.washed }),
     added,
     updated: typeof b.updated === "string" && Number.isFinite(Date.parse(b.updated)) ? b.updated : added,
     ...(typeof b.error === "string" && b.error && { error: plainText(b.error, 80) }),

@@ -102,7 +102,7 @@ export function ClosetWorn({ items, src, today, laid, onWear, onWash, onOpen }: 
         {washing.length > 0 && (
           <div>
             <h4>In the wash</h4>
-            <p className="cw-note">Kept off your outfits until they're clean.</p>
+            <p className="cw-note">Kept off your outfits. They come back by themselves after three days.</p>
             <ul className="cw-pieces">
               {washing.map((i) => (
                 <li key={i.id}>

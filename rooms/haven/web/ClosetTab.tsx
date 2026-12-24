@@ -22,7 +22,10 @@ import {
   gapsOf,
   imageUrl,
   loadCloset,
+  loadPlan,
   loadTrip,
+  planLine,
+  type Plan,
   loadWeather,
   packFor,
   recleanItem,
@@ -327,7 +330,12 @@ export function ClosetTab() {
   const weather = ahead ? skies.ahead : skies.today;
   const lookDay = ahead ? plusDays(today, 1) : today;
   const [find, setFind] = useState("");
-  const [occasion, setOccasion] = useState<Occasion>("casual");
+  /** The occasion he tapped; until he does, his calendar decides. */
+  const [picked, setPicked] = useState<Occasion | null>(null);
+  const [plan, setPlan] = useState<Plan | null | "wait">("wait");
+  const planned = plan && plan !== "wait" ? plan[ahead ? "tomorrow" : "today"] : null;
+  const usual = planned?.occasion ?? "casual";
+  const occasion = picked ?? usual;
   const [look, setLook] = useState<{ ids: string[]; why: string; n: number }>({
     ids: [],
     why: "",
@@ -474,6 +482,7 @@ export function ClosetTab() {
   );
   /** What he laid out for a day, while every piece of it is still in the closet. */
   const laidRef = useRef<(day: string) => Look | undefined>(() => undefined);
+  const planRef = useRef<(got: Plan | null) => void>(() => undefined);
   const dealRef = useRef(deal);
   useEffect(() => {
     dealRef.current = deal;
@@ -484,11 +493,18 @@ export function ClosetTab() {
       void loadWeather(ahead).then((w) => setSkies((s) => ({ ...s, [ahead ? "ahead" : "today"]: w })));
       return;
     }
-    const laid = occasion === "casual" ? laidRef.current(lookDay) : undefined;
+    if (plan === "wait") return;
+    const laid = occasion === usual ? laidRef.current(lookDay) : undefined;
     if (!laid) return dealRef.current(0, false);
     stopDeal();
     setLook({ ids: laid.items, why: ahead ? "Laid out for tomorrow." : "You laid this out for today.", n: -1 });
-  }, [view, weather, ahead, lookDay, occasion, demo, wide, auth, load.state]);
+  }, [view, weather, ahead, lookDay, occasion, usual, plan, demo, wide, auth, load.state]);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (auth !== "in" || asked.current || !(wide || view === "today" || view === "pack")) return;
+    asked.current = true;
+    void loadPlan().then((got) => planRef.current(got));
+  }, [auth, view, wide]);
   const way = useRef(1);
   const swap = (id: string, dir = 1) => {
     stopDeal();
@@ -560,10 +576,10 @@ export function ClosetTab() {
     [items, days, trip],
   );
   const inCase = useMemo(() => list.lines.flatMap((l) => l.items), [list]);
-  const checkTrip = async () => {
-    if (!trip.place.trim()) return;
+  const checkTrip = async ({ place, from, to }: { place: string; from: string; to: string } = trip) => {
+    if (!place.trim()) return;
     setForecast("wait");
-    const got = await loadTrip(trip.place.trim(), trip.from, trip.to);
+    const got = await loadTrip(place.trim(), from, to);
     setForecast(got ?? "none");
     if (got)
       setTrip((t) => ({
@@ -573,6 +589,18 @@ export function ClosetTab() {
         wet: got.rain >= 50,
       }));
   };
+  /** The next trip on his calendar fills in the case, unless he typed one first. */
+  const fillPlan = (got: Plan | null) => {
+    setPlan(got);
+    const next = got?.trip;
+    if (!next || trip.place) return;
+    setTrip((t) => ({ ...t, place: next.place, from: next.from, to: next.to }));
+    void checkTrip(next);
+  };
+  useEffect(() => {
+    planRef.current = fillPlan;
+  });
+  const tripWhat = plan && plan !== "wait" && plan.trip?.place === trip.place ? plan.trip.what : null;
   const tick = (id: string) =>
     setPacked((s) =>
       s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id]),
@@ -864,10 +892,12 @@ export function ClosetTab() {
       <ClosetShop
         {...{ view, go, items, today, demo, gaps, openItem, setOpen, srcOf, adding, addFiles: take, note, setNote, patch, wear, clean, remove }}
         {...{ weather, sky, occasion, look, wearing, swap, trip, setTrip, forecast, checkTrip, list, inCase, packed, tick, days }}
-        onOccasion={(o) => (setSkip([]), setOccasion(o))}
+        onOccasion={(o) => (setSkip([]), setPicked(o))}
+        planned={planned && planned.occasion === occasion ? planned : null}
+        tripWhat={tripWhat}
         onAnother={() => deal(look.n + 1, false)}
         more={outfits.length > 1}
-        {...{ saved, ahead, setAhead, layOut, isLaid, wash }}
+        {...{ saved, ahead, setAhead: (on: boolean) => (setPicked(null), setAhead(on)), layOut, isLaid, wash }}
         laid={looks}
         wishes={load.state === "ready" ? load.view.wishes : null}
       />
@@ -1063,7 +1093,7 @@ export function ClosetTab() {
             ) : (
               "The forecast didn't answer, so this is for a cool, dry day."
             )}
-            <button type="button" className="cl-day" onClick={() => (stopDeal(), setAhead(!ahead))}>
+            <button type="button" className="cl-day" onClick={() => (stopDeal(), setPicked(null), setAhead(!ahead))}>
               {ahead ? "Back to today" : "Tomorrow"}
             </button>
           </p>
@@ -1072,8 +1102,13 @@ export function ClosetTab() {
             names={OCCASION_NAME}
             label="Occasion"
             on={(o) => occasion === o}
-            onPick={(o) => (setSkip([]), setOccasion(o))}
+            onPick={(o) => (setSkip([]), setPicked(o))}
           />
+          {planned && planned.occasion === occasion && (
+            <p className="cl-on">
+              On your calendar: <Private>{planLine(planned)}</Private>
+            </p>
+          )}
           <p className="cl-why" key={look.why}>
             {look.why ||
               (look.ids.length
@@ -1179,6 +1214,11 @@ export function ClosetTab() {
               />
             </label>
           </form>
+          {tripWhat && (
+            <p className="cl-on">
+              From your calendar: <Private>{tripWhat}</Private>
+            </p>
+          )}
           {forecast === "none" && (
             <p className="cl-note">
               No forecast for that place and those dates. It reaches about 16

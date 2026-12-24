@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { Ease } from "@ceo/engine/web/kit3d.ts";
-import { liteStep } from "@ceo/engine/web/lite.ts";
+import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import type { Floor } from "../data/floors.ts";
+import { Flow, ways } from "./flow.ts";
 import { build, LiveFloor, type SpireFacts, type Tip } from "./live.ts";
 import type { Mood } from "./mood.ts";
 import { STOP_Z, tileQuad } from "./places.ts";
@@ -103,6 +104,7 @@ class Place {
   readonly scene = new THREE.Scene();
   readonly cam = new THREE.PerspectiveCamera();
   live: LiveFloor | null = null;
+  flow: Flow | null = null;
   tex: THREE.Texture | null = null;
   private mesh: THREE.Mesh | null = null;
   private view: View | null = null;
@@ -118,7 +120,7 @@ class Place {
     uDrift: { value: 0 },
     uTime: { value: 0 },
   };
-  private readonly mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG });
+  readonly mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG });
   private loading = "";
   key = "";
 
@@ -227,6 +229,7 @@ class Place {
   }
   dispose() {
     this.live?.dispose();
+    this.flow?.dispose();
     this.tex?.dispose();
     this.mesh?.geometry.dispose();
     this.mat.dispose();
@@ -335,6 +338,11 @@ export class SpireStage {
     void document.fonts?.load('300 40px "Jost Variable"').then((got) => got.length && !this.dead && this.facts === f && this.put(f));
   }
   private put(f: SpireFacts) {
+    for (const [id, p] of this.places) {
+      p.flow?.dispose();
+      p.flow = new Flow(id, ways(id, f.needs, f.ideas.length, this.shape === "tall"), LiveFloor.px, isLite());
+      p.scene.add(p.flow.group);
+    }
     for (const id of ORDER) {
       const p = this.places.get(id)!, old = p.live;
       p.live = build(id, f, old?.grown ?? 0, this.shape === "tall");
@@ -532,7 +540,9 @@ export class SpireStage {
     for (const f of ORDER) {
       const p = this.places.get(f)!, off = Math.abs(this.lift.x - ORDER.indexOf(f));
       if (off < 1) p.live?.step(this.t, dt, off < 0.5 && this.out.x < 0.5, still);
+      if (off < 1) p.flow?.step(still ? 40 : this.t + 40, p.live?.grown ?? 0);
     }
+    this.places.get("tower")!.flow?.step(still ? 40 : this.t + 40, smooth(0.7, 1, this.out.x));
   }
 
   private draw() {
@@ -563,7 +573,7 @@ export class SpireStage {
     if (o > 0.001 && t.ready) {
       const stop = new THREE.Vector3(0, 0, STOP_Z[ORDER[Math.round(x)]!]), e = 1 - o;
       t.u.uFade.value = smooth(0.12, 0.5, o);
-      (t.scene.children[0] as THREE.Mesh & { material: THREE.ShaderMaterial }).material.transparent = o < 0.5;
+      t.mat.transparent = o < 0.5;
       t.u.uTime.value = this.still ? 0 : this.t;
       t.aim(W, H, free, this.shape, zoom * Math.exp(e * e * 3.4), t.share(stop), dx * 40, dz * 40, 0);
       gl.clearDepth();

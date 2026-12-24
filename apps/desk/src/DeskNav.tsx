@@ -44,6 +44,9 @@ export const ROOM_TABS: Record<RoomRoute, { line: string }> = {
 export const KEY_ORDER: Exclude<Route, "lattice">[] = [...NAV_ORDER];
 export const labelOf = pageName;
 
+/** A page's drop-down in the bar. Home has none (Nikita, 2026-12-23): its own rail beside the page lists the same pages. */
+const barSections = (id: DeskPage): readonly RoomSection[] => (id === "home" ? [] : pageSections(id));
+
 export const pathOf = (id: Exclude<Route, "lattice">) => PATHS[id];
 
 /**
@@ -233,7 +236,7 @@ export function DeskNav({ route, owed }: { route: Exclude<Route, "lattice">; owe
   const tabs = useRef<HTMLElement>(null);
   const head = useRef<HTMLElement>(null);
   const pathname = usePathname();
-  const pages: { id: Exclude<Route, "lattice">; label: string; sections: readonly RoomSection[] }[] = KEY_ORDER.map((id) => ({ id, label: labelOf(id), sections: pageSections(id) }));
+  const pages: { id: Exclude<Route, "lattice">; label: string; sections: readonly RoomSection[] }[] = KEY_ORDER.map((id) => ({ id, label: labelOf(id), sections: barSections(id) }));
 
   // The open drop-down (#871), placed under its room's name; a hover's waits a moment before closing, so the pointer
   // can cross to it.
@@ -402,8 +405,8 @@ export function DeskNav({ route, owed }: { route: Exclude<Route, "lattice">; owe
       {drop && (
         <RoomDrop
           drop={drop}
-          sections={pageSections(drop.id)}
-          current={route === drop.id ? sectionOf(pageSections(drop.id), pathname).id : null}
+          sections={barSections(drop.id)}
+          current={route === drop.id ? sectionOf(barSections(drop.id), pathname).id : null}
           label={labelOf(drop.id)}
           onClose={close}
           onHover={(on) => (on ? hold() : later())}

@@ -73,10 +73,32 @@ export function ownOf(items: Items): Own[] {
 }
 export const ownValue = (o: Own): Record<string, unknown> => ({ n: o.n, c: o.c, d: o.d, a: o.a, b: o.b, ...(o.todo && { todo: o.todo }), ...(o.weekly && { weekly: 1 }), ...(o.skip.length && { skip: o.skip.slice(-60) }) });
 
-/** Google's events from what the server sent, each day's part of a timed one apart. */
+/**
+ * A local time in the calendar's own zone as the moment it is. Google's calendar keeps the zone he lives in, so read as
+ * this machine's time every plan would be hours off whenever he is away. A time that names its offset needs none of this.
+ */
+export function momentIn(zone: string | null, local: string): number {
+  const at = Date.parse(local);
+  if (!zone || !Number.isFinite(at) || /(?:Z|[+-]\d{2}:?\d{2})$/.test(local)) return at;
+  try {
+    const f = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+    const wall = Date.parse(`${local}Z`);
+    const off = (t: number) => {
+      const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, Number(x.value)])) as Record<string, number>;
+      return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!) - Math.floor(t / 60_000) * 60_000;
+    };
+    // Twice, so a time just after the clocks change still lands right.
+    return wall - off(wall - off(wall));
+  } catch {
+    return at;
+  }
+}
+
+/** Google's events from what the server sent, in this machine's time, each day's part of a timed one apart. */
 export function readGoogle(v: unknown): { evs: Ev[]; bars: Bar[] } {
   const evs: Ev[] = [], bars: Bar[] = [];
   const events = v && typeof v === "object" ? (v as { events?: unknown }).events : null;
+  const z = v && typeof v === "object" ? (v as { zone?: unknown }).zone : null, zone = typeof z === "string" && z ? z : null;
   for (const e of (Array.isArray(events) ? events : []) as GoogleEvent[]) {
     if (!e || typeof e.id !== "string" || typeof e.start !== "string" || typeof e.end !== "string") continue;
     const n = (typeof e.title === "string" && e.title.trim()) || "Busy";
@@ -87,7 +109,7 @@ export function readGoogle(v: unknown): { evs: Ev[]; bars: Bar[] } {
       if (DAY.test(from)) bars.push({ id: `g-${e.id}`, from, to: last < from ? from : last, n, c });
       continue;
     }
-    const s = Date.parse(e.start), f = Date.parse(e.end);
+    const s = momentIn(zone, e.start), f = momentIn(zone, e.end);
     if (!Number.isFinite(s) || !Number.isFinite(f) || f <= s) continue;
     const d0 = dayKey(s), span = Math.min(14, daysTo(d0, dayKey(f - 1)));
     for (let i = 0; i <= span; i++) evs.push({ id: `g-${e.id}${i ? `-${i}` : ""}`, d: addDays(d0, i), a: i ? 0 : hourOf(s), b: i < span ? 24 : hourOf(f) || 24, n, c, ...(i && { rest: true }), ...(typeof e.where === "string" && e.where && { where: e.where.slice(0, 160) }) });

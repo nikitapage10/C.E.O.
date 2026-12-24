@@ -931,6 +931,11 @@ the light version), `PetsPage.tsx` has the controls. The fountain runs only whil
 it really is, and two eyes show in the globe only while the Litter-Robot says the cat is inside. With no reading the line over a
 niche says "waiting" and nothing else is put up.
 
+In the light version (his 2019 Mac, where the page didn't work at all) and where a browser can't draw 3D, the page is pictures of the
+same room, `PetsStill.tsx`, and three.js is never loaded. The pictures come from the real stage (`node scripts/pets-stills.mjs`, run it again
+after changing the stage, a machine or how Myshka sits). `petStills.ts` picks them: each machine has a picture for each state its reading can
+be matched to exactly (food low, lid open, water running), and every number, the lamps and the buttons are the page's own, live.
+
 Myshka is the Lattice's own model on the Lattice's own rig (`myshkaHouse.ts`, `apps/world/src/pets/myshkaPose.ts`: his walk, run
 and washing are real cat clips baked onto him by `scripts/retarget-cat.mjs`, one fix for every page that has him), 13.4 times his size in the house, which is his true size
 beside the machines. `catWalk.ts` (pure, tested) plans each walk: a curve that leaves the way he faces and arrives the way he will
@@ -942,6 +947,10 @@ His legs (2026-12-23): Meshy's rig put the elbow at the front of the foreleg and
 were repainted: each leg bends at the elbow at its back, the wrist, the knee and the hock, and a paw is one solid piece. His walk moves those joints by turning
 *and* placing the leg bones, so its position tracks must stay. When he sits or washes, a paw near the floor is levelled onto it and his tail lies on the floor, not through it. `scripts/retarget-cat.mjs` alone
 would undo this: it writes clips but knows nothing of the leg fix.
+
+How he sits (2026-12-24, Nikita: "his chest is super far forward"): the sit came from a cat of another build, whose paws ended up under his belly.
+His back is raised, his forelegs stand straight under his chest and his head stays level, in the sit and while he washes. The washing itself is unchanged.
+Look at any new pose from the side before it ships.
 
 ## The Hall page
 

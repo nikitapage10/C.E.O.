@@ -33,6 +33,9 @@ describe("Desk Skippy's stack sheet (#312)", () => {
     expect(languagesOf(["x/index.php"]).present).toContain("PHP");
     expect(languagesOf(["tools/requirements.txt"]).present).toContain("Python");
     expect(languagesOf(["svc/pom.xml"]).present).toContain("Java");
+    // What draws a room's pictures never runs on the site; anything beside it still counts.
+    expect(languagesOf(["rooms/spire/art/scenes.py"]).absent).toContain("Python");
+    expect(languagesOf(["rooms/spire/data/x.py"]).present).toContain("Python");
   });
 
   it("resolves each workspace's own dependencies to their locked versions, runtime and dev apart", () => {

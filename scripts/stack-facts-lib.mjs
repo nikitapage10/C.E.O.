@@ -51,8 +51,8 @@ const LANGUAGES = [
   { name: "C#/.NET", ext: ["cs", "csproj", "fs"] },
 ];
 
-/** Tools that draw a room's pictures ahead of time (rooms/<room>/art): kept beside the pictures, never run by the site. */
-const isArt = (f) => /^rooms\/[^/]+\/art\//.test(f);
+/** Tools that draw a room's pictures ahead of time (rooms/<room>/art, scripts/room-art): kept beside the pictures, never run by the site. */
+const isArt = (f) => /^(rooms\/[^/]+\/art|scripts\/room-art)\//.test(f);
 
 /** Which languages the repo has code in, and which of the common server languages it has none of. */
 export function languagesOf(all) {

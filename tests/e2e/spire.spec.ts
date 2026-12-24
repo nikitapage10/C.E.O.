@@ -221,3 +221,17 @@ test("the light version draws the same tower", async ({ page }) => {
   await shot(page, "light", 5_000);
   expect(errors).toEqual([]);
 });
+
+test("the tower stands in the weather where he is (#1386)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 760 });
+  const errors = errorsOf(page);
+  await stub(page);
+  await page.route(/\/api\/haven\/sky$/, (r) => r.fulfill({ json: { sky: { words: "Thunderstorm", temp: 48, cloud: 1, rain: 0.7, snow: 0, fog: 0, storm: true, wind: 18, windFrom: 270, lying: 0, at: Date.now(), source: "station" }, here: { lat: 40, lon: -75, zone: "America/New_York", by: "home" } } }));
+  await page.goto(`${BASE}/spire`);
+  await expect(page.locator(".sp-hall[data-gl=on][data-sky=storm]")).toBeVisible({ timeout: 25_000 });
+  await shot(page, "storm", 12_000);
+  await ride(page, "Boardroom");
+  await expect(heading(page)).toHaveText("4 things to decide");
+  await shot(page, "storm-boardroom");
+  expect(errors).toEqual([]);
+});

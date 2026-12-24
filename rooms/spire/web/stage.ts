@@ -6,8 +6,9 @@ import { wasdPan, type WasdPan } from "@ceo/engine/web/wasdPan.ts";
 import type { Floor } from "../data/floors.ts";
 import { Flow, ways } from "./flow.ts";
 import { build, LiveFloor, type SpireFacts, type Tip } from "./live.ts";
-import type { Mood } from "./mood.ts";
+import { FAIR, type Mood, type Weather } from "./mood.ts";
 import { STOP_Z, tileQuad } from "./places.ts";
+import { noiseTexture, SKY_GLSL, skyUniforms } from "./weather.ts";
 
 /**
  * Runs the Spire (#1374). Each place is one finished picture (rendered in Blender, rooms/spire/art) laid over a coarse
@@ -25,6 +26,7 @@ export interface Insets {
 export type { SpireFacts, Tip };
 type Inside = Exclude<Floor, "tower">;
 type Shape = "wide" | "tall";
+const AMOUNTS = ["cloud", "rain", "snow", "fog", "storm", "wind"] as const;
 /** Top to bottom: the way the lift goes. */
 export const ORDER: readonly Inside[] = ["boardroom", "ideas", "show", "invoices", "costs"];
 /** The slab between two floors, as a share of the window's height. */
@@ -66,12 +68,36 @@ uniform vec3 uEye, uRight, uUp, uBack;
 uniform vec4 uLens; // tan, shift x, shift y, width over height
 uniform float uBlur, uFade, uDrift, uTime;
 varying vec3 vAt;
+#ifdef SKY
+${SKY_GLSL}
+#endif
 vec3 pic(vec2 p) { return texture2D(uPic, vec2(p.x, 1.0 - p.y)).rgb; }
 void main() {
   vec3 q = vAt - uEye;
   vec2 f = vec2(dot(q, uRight), dot(q, uUp)) / (-dot(q, uBack) * uLens.x) - 2.0 * uLens.yz;
   vec2 p = vec2(f.x * 0.5 + 0.5, 0.5 - f.y * 0.5 * uLens.w);
   vec3 c;
+#ifdef SKY
+  vec3 dir = normalize(q);
+  float open = 1.0, solid = 0.0, rel = 1.0;
+#ifdef TOWER
+  // The tower itself, from its own shape (flow.ts), stands in the weather and is not sky.
+  vec3 w = uEye + dir * (-uEye.y / dir.y);
+  float h = (w.z + 190.0) / 560.0, b0 = 0.62 + 4.119 * h, half_ = (1.0 - 0.5 * pow(clamp(h, 0.0, 1.0), 1.25)) * length(vec2(37.0 * cos(b0), 18.5 * sin(b0)));
+  // Its top is cut on a slant, and one of its two edges goes on to a point.
+  half_ *= sqrt(max(0.0, 1.0 - pow(max(0.0, w.z - 353.0) / 48.0, 2.0)));
+  solid = smoothstep(half_ + 1.2, half_ - 0.6, abs(w.x)) * smoothstep(-40.0, 45.0, w.z) * smoothstep(0.0, 1.5, half_);
+  open = 1.0 - solid;
+#else
+  open = texture2D(uAir, vec2(p.x, 1.0 - p.y)).r;
+  if (uSky.y > 0.01 && uBlur <= 0.0015 && open > 0.0) {
+    vec3 drop = beads(f * vec2(1.0, 1.0)) * open * min(1.0, uSky.y * 2.0);
+    p += drop.xy * 0.09;
+    dir = normalize(dir + uRight * drop.x * 0.5 - uUp * drop.y * 0.5);
+    rel += drop.z * 0.22;
+  }
+#endif
+#endif
   if (uBlur > 0.0015) {
     c = vec3(0.0);
     float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -84,6 +110,16 @@ void main() {
     vec2 go = vec2(0.030, -0.004) * w * (0.5 + p.y);
     c = mix(pic(p - go * (a - 0.5)), pic(p - go * (b - 0.5)), abs(a - 0.5) * 2.0);
   } else c = pic(p);
+#ifdef SKY
+#ifdef TOWER
+  if (w.z > 392.0 && abs(w.x) < 8.0) {
+    float unlike = min(length(c - pic(p - vec2(0.006, 0.0))), length(c - pic(p + vec2(0.006, 0.0))));
+    solid = max(solid, smoothstep(0.10, 0.28, unlike) * step(half_, 0.01));
+    open = 1.0 - solid;
+  }
+#endif
+  c = weathered(c, dir, f, open, rel, solid);
+#endif
   gl_FragColor = vec4(c, uFade);
 }`;
 const SLAB_FRAG = /* glsl */ `
@@ -119,14 +155,29 @@ class Place {
     uFade: { value: 1 },
     uDrift: { value: 0 },
     uTime: { value: 0 },
+    ...skyUniforms(),
   };
-  readonly mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG });
+  readonly mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG, defines: {} });
   private loading = "";
   key = "";
+  /** The hour of the picture it has. */
+  lit: Mood = "dusk";
 
   constructor(readonly id: Floor) {
     this.cam.matrixAutoUpdate = false;
-    if (id === "tower") this.u.uDrift.value = 1;
+    if (id === "tower") {
+      this.u.uDrift.value = 1;
+      this.mat.defines.TOWER = 1;
+    }
+  }
+  /** Whether there is weather to draw. A clear sky runs the plain shader. */
+  set sky(on: boolean) {
+    if (on === "SKY" in this.mat.defines) return;
+    if (on) {
+      this.mat.defines.SKY = 1;
+      this.u.uNoise.value = noiseTexture();
+    } else delete this.mat.defines.SKY;
+    this.mat.needsUpdate = true;
   }
   get ready() {
     return !!this.mesh && !!this.tex;
@@ -138,18 +189,19 @@ class Place {
     this.loading = key;
     try {
       const view = (await readViews())[`${this.id}-${shape}`]!;
-      const [img, far] = await Promise.all([picture(pictureOf(this.id, mood, shape)), this.view === view ? null : fetch(at(`${this.id}-${shape}.bin`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no relief"))))]);
+      const [img, far, air] = await Promise.all([picture(pictureOf(this.id, mood, shape)), this.view === view ? null : fetch(at(`${this.id}-${shape}.bin`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("no relief")))), this.view === view || this.id === "tower" ? null : picture(at(`${this.id}-${shape}-air.webp`)).catch(() => null)]);
       if (gone() || this.loading !== key) return;
-      const tex = new THREE.Texture(img);
-      tex.colorSpace = THREE.NoColorSpace;
-      tex.generateMipmaps = false;
-      tex.minFilter = THREE.LinearFilter;
-      tex.needsUpdate = true;
+      const tex = plain(img);
       gl.initTexture(tex);
+      if (air) {
+        this.u.uAir.value?.dispose();
+        this.u.uAir.value = plain(air, THREE.RedFormat);
+      }
       if (far) this.relief(view, new Uint16Array(far));
       this.tex?.dispose();
       this.tex = this.u.uPic.value = tex;
       this.key = key;
+      this.lit = mood;
     } finally {
       if (this.loading === key) this.loading = "";
     }
@@ -231,9 +283,20 @@ class Place {
     this.live?.dispose();
     this.flow?.dispose();
     this.tex?.dispose();
+    this.u.uAir.value?.dispose();
     this.mesh?.geometry.dispose();
     this.mat.dispose();
   }
+}
+
+function plain(img: HTMLImageElement, format: THREE.PixelFormat = THREE.RGBAFormat): THREE.Texture {
+  const tex = new THREE.Texture(img);
+  tex.format = format;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 function picture(src: string): Promise<HTMLImageElement> {
@@ -252,6 +315,10 @@ export class SpireStage {
   private facts: SpireFacts | null = null;
   private factsKey = "";
   private mood: Mood = "dusk";
+  private weather: Weather = FAIR;
+  private readonly air: Record<(typeof AMOUNTS)[number], number> = { cloud: 0, rain: 0, snow: 0, fog: 0, storm: 0, wind: 0 };
+  private flash: () => number = () => 0;
+  private flashed = 0;
   private shape: Shape = "wide";
   private at: Floor;
   private marked: string | null = null;
@@ -356,6 +423,13 @@ export class SpireStage {
     if (m === this.mood) return;
     this.mood = m;
     void this.loadAll();
+  }
+  /** What it is like outside. `flash` says how bright the lightning is right now, the same on every page. */
+  setWeather(w: Weather, flash: () => number = () => 0) {
+    this.weather = w;
+    this.flash = flash;
+    // What it opens on is simply there; a change while he watches comes over in a few seconds.
+    if (!this.first) for (const k of AMOUNTS) this.air[k] = k === "storm" ? Number(w.storm) : w[k];
   }
   /** Brightens the thing in hand. */
   mark(id: string | null) {
@@ -542,7 +616,27 @@ export class SpireStage {
       if (off < 1) p.live?.step(this.t, dt, off < 0.5 && this.out.x < 0.5, still);
       if (off < 1) p.flow?.step(still ? 40 : this.t + 40, p.live?.grown ?? 0);
     }
+    this.blow(dt);
     this.places.get("tower")!.flow?.step(still ? 40 : this.t + 40, smooth(0.7, 1, this.out.x));
+  }
+
+  private blow(dt: number) {
+    const { air: a, weather: w } = this, k = this.still ? 1 : 1 - Math.exp(-dt * 0.5);
+    for (const n of AMOUNTS) {
+      a[n] += (Number(w[n]) - a[n]) * k;
+      if (Math.abs(a[n]) < 0.004 && !w[n]) a[n] = 0;
+    }
+    const on = a.cloud + a.rain + a.snow + a.fog + a.storm > 0.02, lit = this.still || !on ? 0 : this.flash() * a.storm * 0.75;
+    // Each strike is somewhere else.
+    if (lit > 0.02 && this.flashed <= 0.02) for (const p of this.places.values()) p.u.uBolt.value.set(Math.sin(this.t * 91.7) * 0.42 + 0.06, 0.05 + 0.16 * Math.abs(Math.sin(this.t * 37.1)));
+    this.flashed = lit;
+    for (const p of this.places.values()) {
+      p.sky = on;
+      if (!on) continue;
+      p.u.uSky.value.set(a.cloud, a.rain, a.snow, a.fog);
+      p.u.uGust.value.set(a.wind, a.storm, lit, this.still ? 40 : this.t + 40);
+      p.u.uHour.value.set(Number(p.lit === "day"), Number(p.lit === "dusk"), Number(p.lit === "night"));
+    }
   }
 
   private draw() {

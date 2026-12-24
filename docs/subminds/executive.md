@@ -25,7 +25,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - The page is a tower with five floors (#1374): Boardroom, Ideas, The show, Invoices, Costs. The boardroom's agenda is
   only what really waits for a decision (`agendaOf` in `rooms/spire/data/floors.ts`), and "Hold the meeting" takes it to
   Skippy. The look is sleek, elegant and futuristic: Nikita called the deco tower before it corny (2026-12-24). Its
-  pictures are rendered in Blender (`rooms/spire/art/README.md`). Code: `rooms/spire` (page and pictures), `api/_spire` (the ideas), `api/_paypal`. The Studio's growth notes: `studio/zombie-guide/rules/growth.md` in the project files.
+  pictures are rendered in Blender (`rooms/spire/art/README.md`), and the real weather where he is
+  is drawn over them (`web/weather.ts`, #1386). Code: `rooms/spire` (page and pictures), `api/_spire` (the ideas), `api/_paypal`. The Studio's growth notes: `studio/zombie-guide/rules/growth.md` in the project files.
 
 ## What runs as a unit thread
 

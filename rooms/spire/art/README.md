@@ -8,6 +8,7 @@ rendered in Blender. The page adds only what is alive in them, so an old laptop 
 | `sky.c` | the sky and the sea of cloud, by day, at dusk and at night: as light for the rooms, and as the clouds round the tower |
 | `scenes.py` | the tower, boardroom, ideas studio, screening room, invoice gallery and the pool |
 | `develop.py` | turns a render into the page's `.webp`, and writes how far off everything is (`.bin`) and the cameras (`views.json`) |
+| `glass.py` | finds where each floor's picture shows open air (`-air.webp`), so the page can put weather outside the windows (`web/weather.ts`) |
 
 To render one again (about 6 minutes a picture on four cores, no graphics card needed):
 
@@ -24,4 +25,5 @@ v/bin/python $A/develop.py out boardroom dusk wide <repo>/apps/world/public/desk
 Moods are `dusk`, `night` and `day`; shapes are `wide` (computers) and `tall` (phones). The `.bin` files come from the
 dusk render only, so do that one first. After changing any picture, raise `V` in `web/stage.ts`, and in the address in
 `web/spire.css`, so browsers fetch it again. If a wall, screen or stop moves, `web/places.ts` and `web/live.ts` hold the
-same numbers.
+same numbers. After rendering a floor again in all three moods, run `python3 $A/glass.py <repo>/apps/world/public/desk/spire`
+(about 10 seconds; needs only numpy and pillow).

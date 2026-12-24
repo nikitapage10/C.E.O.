@@ -1,16 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import { lines, stand } from "./live.ts";
-import { moodAt } from "./mood.ts";
+import { sunAt } from "@ceo/engine/web/home/daylight.ts";
+import { moodOf, weatherOf } from "./mood.ts";
 import { COLS, ROWS, tileQuad, tiles } from "./places.ts";
 import { warp } from "./stage.ts";
 
 vi.mock("@ceo/engine/web/lite.ts", () => ({ liteStep: () => 0, isLite: () => false }));
 
 describe("the Spire's rooms", () => {
-  it("shows Denver's hour", () => {
+  it("shows the hour of the place he is in", () => {
+    const moodAt = (when: Date, lat = 39.7, lon = -105) => moodOf(sunAt(when, lat, lon).alt);
     expect(moodAt(new Date("2026-12-24T19:00:00Z"))).toBe("day");
     expect(moodAt(new Date("2026-12-24T23:35:00Z"))).toBe("dusk");
     expect(moodAt(new Date("2026-12-24T07:00:00Z"))).toBe("night");
+    // The same moment further east is two hours on.
+    expect(moodAt(new Date("2026-12-24T23:35:00Z"), 40.8, -74.3)).toBe("night");
+  });
+
+  it("draws the weather it is told", () => {
+    const fair = { cloud: 0, rain: 0, snow: 0, fog: 0, storm: false, drift: [0, 0] as const };
+    expect(weatherOf(fair)).toEqual({ cloud: 0, rain: 0, snow: 0, fog: 0, storm: false, wind: 0 });
+    // Rain needs cloud to fall from, and a storm is never dry or bright.
+    expect(weatherOf({ ...fair, rain: 0.3 }).cloud).toBe(0.8);
+    expect(weatherOf({ ...fair, storm: true, drift: [-9, 0] })).toMatchObject({ cloud: 1, rain: 0.5, wind: -1.6 });
   });
 
   it("gives every post a tile of its own, the best one the big one", () => {

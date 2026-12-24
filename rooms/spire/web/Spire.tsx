@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { answered } from "../../../api/_spire/shape.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
+import { flashAt, outsideNow, useOutside } from "@ceo/engine/web/home/outside.ts";
 import { useRoomViews } from "@ceo/engine/web/roomViews.ts";
 import { useRoomShown, useSceneReady } from "@ceo/engine/web/roomReady.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
@@ -9,7 +10,7 @@ import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import { agendaOf, dollars, FLOORS, gaugesOf, latest, lineOf, platformName, postKey, postTitle, useFloors, type Agendum, type Floor, type Told } from "../data/floors.ts";
 import { startInvoices, useInvoices } from "../data/invoices.ts";
 import { InvoicesSection } from "./InvoicesSection.tsx";
-import { moodAt, type Mood } from "./mood.ts";
+import { moodOf, weatherOf } from "./mood.ts";
 import { BoardPanel, CostsPanel, IdeasPanel, inOrder, ShowPanel, TowerPanel } from "./panels.tsx";
 import { tiles } from "./places.ts";
 import type { Insets, SpireFacts, SpireStage, Tip } from "./stage.ts";
@@ -69,7 +70,8 @@ export function Spire() {
   const tags = useRef<HTMLDivElement>(null);
   const wall = useRef<HTMLDivElement>(null);
   const scene = useRef<SpireStage | null>(null);
-  const [mood, setMood] = useState<Mood>(() => moodAt(new Date()));
+  // The weather and the hour where Nikita is, the same on every page.
+  const out = useOutside(shown), weather = useMemo(() => weatherOf(out.look), [out.look]), mood = moodOf(out.alt);
   const [gl, setGl] = useState<"wait" | "on" | "none">("wait");
   const [made, setMade] = useState(false);
   useSceneReady(gl !== "wait");
@@ -104,7 +106,8 @@ export function Spire() {
     void import("./stage.ts")
       .then((m) => {
         if (gone || !canvas.current) return;
-        const s = new m.SpireStage(canvas.current, { tags: tags.current, wall: wall.current }, { onGo: go, onPick: setPick, onOver, onReady: (ok) => !gone && setGl(ok ? "on" : "none") }, reduced(), { floor: "tower", mood: moodAt(new Date()) });
+        const now = outsideNow(), s = new m.SpireStage(canvas.current, { tags: tags.current, wall: wall.current }, { onGo: go, onPick: setPick, onOver, onReady: (ok) => !gone && setGl(ok ? "on" : "none") }, reduced(), { floor: "tower", mood: moodOf(now.alt) });
+        s.setWeather(weatherOf(now.look));
         scene.current = s;
         s.setInsets(insets());
         ro = new ResizeObserver(() => s.setInsets(insets()));
@@ -138,15 +141,8 @@ export function Spire() {
   );
   useEffect(() => scene.current?.set(facts), [facts, made]);
   useEffect(() => scene.current?.mark(point ?? pick), [point, pick, facts, made]);
-  // The sky keeps the hour in Denver.
   useEffect(() => scene.current?.setMood(mood), [mood, made]);
-  useEffect(() => {
-    if (!shown) return;
-    const look = () => setMood(moodAt(new Date()));
-    look();
-    const t = window.setInterval(look, REREAD_MS);
-    return () => window.clearInterval(t);
-  }, [shown]);
+  useEffect(() => scene.current?.setWeather(weather, () => flashAt(Date.now() / 1000)), [weather, made]);
   // The show's latest posts play on its screen, the best one largest.
   const posts = useMemo(() => {
     const all = show.state === "ready" ? latest(show.data.posts, 13) : [], best = all.reduce((b, p, i) => (p.views > (all[b]?.views ?? -1) ? i : b), -1);
@@ -192,7 +188,7 @@ export function Spire() {
   const name = FLOORS.find((f) => f.id === at)!.name;
   return (
     <div className="wv-page rm rm-spire sp-page" data-room="spire">
-      <div className="sp-hall" ref={root} data-gl={gl}>
+      <div className="sp-hall" ref={root} data-gl={gl} data-sky={out.kind}>
         <h1 className="sp-title">The Spire</h1>
         <canvas ref={canvas} className="sp-cv" aria-hidden="true" />
         <div className="sp-wall" ref={wall} data-private={hide || undefined}>

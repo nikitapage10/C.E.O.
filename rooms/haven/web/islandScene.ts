@@ -12,6 +12,9 @@ import { islandRoom, IN, RIM, shadeMaterial, STOOL_TOPS } from "./islandRoom.ts"
 import { ISLAND_IN, PICTURE_LONG } from "./islandSize.ts";
 import { keepSpots, readSpots, STAND } from "./islandStand.ts";
 import { feetMoved, slideView } from "./islandView.ts";
+import { screenToIsland, turned, type Fit } from "./table/fit.ts";
+import { sceneOf } from "./table/scenes.ts";
+import { Table } from "./table/table.ts";
 import { chart, RING, tableMaterial, Waves, type Chart } from "./tideTable.ts";
 
 /**
@@ -39,6 +42,8 @@ const RAIN = 16;
 /** How high a drop is first seen, how long it falls, and how many can be in the air. */
 const FALL = { high: 0.75, time: 0.28, most: 12 };
 const FOV = 30;
+/** A scene laid square on its whole canvas. */
+const FLAT: Fit = [[0, 1], [1, 1], [1, 0], [0, 0]];
 
 interface Piece {
   mesh: THREE.Mesh;
@@ -58,6 +63,12 @@ export class IslandScene {
   private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
   private map: Chart;
   private mat: ReturnType<typeof tableMaterial>;
+  private picture = new THREE.Mesh(new THREE.PlaneGeometry(PICTURE_LONG, 1));
+  /** The other scenes (table/): drawn on a canvas of their own, made on the first one picked, and laid on the counter. */
+  private other: { table: Table; map: THREE.CanvasTexture; mat: THREE.MeshBasicMaterial } | null = null;
+  private scenic = "tide";
+  /** The scene lies turned half way round. */
+  private about = false;
   private waves: Waves;
   private flock: Flock;
   private wings: THREE.InstancedMesh;
@@ -153,7 +164,8 @@ export class IslandScene {
     const env = roomLight(this.renderer);
     scene.environment = env.texture;
     scene.environmentIntensity = 0.3;
-    const picture = new THREE.Mesh(new THREE.PlaneGeometry(PICTURE_LONG, 1), this.mat);
+    const { picture } = this;
+    picture.material = this.mat;
     picture.rotation.x = -Math.PI / 2;
     picture.position.y = 0.0015;
     picture.renderOrder = 1;
@@ -224,6 +236,50 @@ export class IslandScene {
   setFog(on: boolean) {
     this.fogTo = on ? 1 : 0;
     if (this.opts.still) this.fog = this.fogTo;
+    this.wake();
+  }
+
+  /** A finger on a scene other than the chart. */
+  private tap(h: { x: number; y: number }, force: number) {
+    this.other?.table.touch(this.about ? PICTURE_LONG - h.x : h.x, this.about ? 1 - h.y : h.y, force);
+  }
+
+  /** Whether the pieces and the die are out: the Tide's chart and the battle map are for playing on. */
+  private get playing() {
+    return this.scenic === "tide" || this.scenic === "battle";
+  }
+
+  /** Lays one of the island's scenes on the counter; the Tide's chart is this page's own. */
+  setScene(key: string) {
+    const scene = sceneOf(key);
+    if (!scene || key === this.scenic) return;
+    this.scenic = key;
+    if (key !== "tide") {
+      if (!this.other) {
+        const c = document.createElement("canvas"), tall = Math.min(window.innerWidth, window.innerHeight) < 600 ? 720 : 1000;
+        c.width = Math.round(tall * PICTURE_LONG);
+        c.height = tall;
+        const table = new Table(c, { aspect: PICTURE_LONG, inch: 1 / (ISLAND_IN.deep - ISLAND_IN.rim * 2), still: this.opts.still });
+        const map = new THREE.CanvasTexture(c);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = 8;
+        this.other = { table, map, mat: new THREE.MeshBasicMaterial({ map, toneMapped: false }) };
+      }
+      // The places are laid where the stools are, which is this camera's far side.
+      this.about = key === "dinner";
+      this.other.table.fit = screenToIsland(this.about ? turned(turned(FLAT)) : FLAT);
+      this.other.table.show(scene);
+      this.other.table.frame(0);
+      this.other.map.needsUpdate = true;
+    }
+    this.picture.material = key === "tide" ? this.mat : this.other!.mat;
+    if (!this.playing) {
+      this.landed = false;
+      this.die.clear();
+      this.opts.onRoll?.(null);
+      this.trail = 0;
+    }
+    for (const p of this.pieces) p.mesh.visible = p.shade.visible = this.playing;
     this.wake();
   }
 
@@ -375,7 +431,7 @@ export class IslandScene {
     const mid = new THREE.Vector3();
     const under = () => {
       let best: Piece | null = null, near = 0.1;
-      for (const p of this.pieces) {
+      for (const p of this.playing ? this.pieces : []) {
         if (p.held !== null) continue;
         const d = ray.ray.distanceToPoint(mid.copy(p.mesh.position).setY(TALL / 2));
         if (d < near) [best, near] = [p, d];
@@ -412,7 +468,8 @@ export class IslandScene {
         p.from = { u: p.u, v: p.v };
         this.moved = p;
         this.trail = 1;
-      } else if (h) this.waves.press(h.x / L, h.y, 1.1, 3);
+      } else if (h && this.scenic !== "tide") this.tap(h, 1);
+      else if (h) this.waves.press(h.x / L, h.y, 1.1, 3);
       if (h) this.hands.set(e.pointerId, { ...h, down: true });
       this.wake();
     });
@@ -456,6 +513,9 @@ export class IslandScene {
       const down = !!was?.down;
       if (p) {
         this.put(p, Math.max(0.03, Math.min(0.97, h.x / L)), Math.max(0.06, Math.min(0.94, h.y)));
+      } else if (down && was && this.scenic !== "tide") {
+        if (Math.hypot(h.x - was.x, h.y - was.y) < 0.05) return;
+        this.tap(h, 0.5);
       } else if (down && was) {
         // The finger's whole path, so a quick stroke leaves a wake and not a row of dots.
         const go = Math.hypot(h.x - was.x, h.y - was.y), n = Math.min(24, Math.ceil(go / 0.02));
@@ -542,7 +602,7 @@ export class IslandScene {
 
   /** Whether anything still moves that it was asked for (all the light version draws for). */
   private busy() {
-    return this.dirty || this.trail > 0 || this.die.rolling || this.waves.energy > 0.002 || this.fog !== this.fogTo || this.pieces.some((p) => p.held !== null || p.up > 0.001) || !!this.keys?.keys;
+    return this.dirty || (this.scenic !== "tide" && !!this.other?.table.busy) || this.trail > 0 || this.die.rolling || (this.scenic === "tide" && this.waves.energy > 0.002) || this.fog !== this.fogTo || this.pieces.some((p) => p.held !== null || p.up > 0.001) || !!this.keys?.keys;
   }
 
   private run() {
@@ -564,7 +624,7 @@ export class IslandScene {
     if (!this.opts.still) this.t += dt;
     const go = Math.sign(this.fogTo - this.fog) * dt * 0.9;
     this.fog = Math.abs(this.fogTo - this.fog) <= Math.abs(go) ? this.fogTo : this.fog + go;
-    if (this.raining && !this.opts.still)
+    if (this.raining && this.scenic === "tide" && !this.opts.still)
       for (this.owed = Math.min(3, this.owed + dt * RAIN); this.owed >= 1; this.owed--)
         if (this.drops.length < FALL.most) this.drops.push({ u: Math.random(), v: Math.random(), left: FALL.time, force: 0.5 + Math.random() * 0.5 });
     this.drops = this.drops.filter((d) => {
@@ -573,7 +633,11 @@ export class IslandScene {
       return d.left > 0;
     });
     if (this.die.step(dt, (x, y, f) => this.waves.press(x / PICTURE_LONG, y, f, 3))) this.settle();
-    this.waves.step(dt);
+    if (this.scenic === "tide") this.waves.step(dt);
+    if (this.other && this.scenic !== "tide") {
+      this.other.table.frame(dt);
+      this.other.map.needsUpdate = true;
+    }
     if (this.birdsOn && (!this.opts.still || [...this.hands.values()].some((h) => h.down))) this.flock.step(dt, [...this.hands.values()], this.t);
     if (this.open < 1) this.open = Math.min(1, this.open + dt / 2.6);
     if (this.trail && this.moved?.held == null) this.trail = Math.max(0, this.trail - dt / 1.8);
@@ -608,7 +672,7 @@ export class IslandScene {
     });
     this.streaks.instanceMatrix.needsUpdate = true;
     if (this.landed) this.opts.onRoll?.({ n: this.die.n, ...this.onPage(this.die.top, 0.12) });
-    wings.visible = this.birdsOn && this.open > 0.7;
+    wings.visible = this.birdsOn && this.scenic === "tide" && this.open > 0.7;
     this.flock.birds.forEach((b, i) => {
       const flap = 0.62 + 0.38 * Math.cos(b.beat);
       o.position.set(b.x - L / 2, 0.006, 0.5 - b.y);
@@ -642,6 +706,10 @@ export class IslandScene {
     this.off.splice(0).forEach((f) => f());
     this.waves.dispose();
     this.map.dispose();
+    this.mat.dispose();
+    this.other?.table.dispose();
+    this.other?.map.dispose();
+    this.other?.mat.dispose();
     this.die.dispose();
     this.scene.traverse((m) => {
       if (!(m instanceof THREE.Mesh)) return;

@@ -13,7 +13,7 @@
  *                                             key, removing a device a Desk session; its GET says only whether this
  *                                             browser is signed in. ?site=password (the lock's control) stays gated.
  *   3. Static files built from the public repo pass on GET or HEAD: the hashed bundles (/assets/), the models
- *      (/models/), the Desk's and the Lattice's images (/desk/, /tide/), the workout page (/train, #1379), the PWA manifest and the service worker. They
+ *      (/models/), the Desk's and the Lattice's images (/desk/, /tide/), the workout page (/train, #1379), the kitchen island's scenes (/island, #1367), the PWA manifest and the service worker. They
  *      hold nothing that isn't already public on GitHub, the manifest and its icons are fetched without cookies by
  *      the browser, and keeping them out of the gate saves a check per model.
  *   4. Machine callers with their own key:
@@ -97,8 +97,8 @@ export const MIN_BYPASS = 32;
 export const LOGIN_PATH = "/api/site-login";
 /** The Desk's sign-in function (api/desk-auth.ts): the passkey ceremony the login page uses (#238). */
 export const PASSKEY_PATH = "/api/desk-auth";
-const STATIC_PREFIXES = ["/assets/", "/models/", "/desk/", "/tide/", "/train/"];
-const STATIC_FILES = new Set(["/train", "/manifest.webmanifest", "/sw.js", "/favicon.ico", "/robots.txt"]);
+const STATIC_PREFIXES = ["/assets/", "/models/", "/desk/", "/tide/", "/train/", "/island/"];
+const STATIC_FILES = new Set(["/train", "/island", "/manifest.webmanifest", "/sw.js", "/favicon.ico", "/robots.txt"]);
 
 /** Why a request was let through (for tests, and the x-ceo-site-gate header on the way out). */
 export type Pass = "off" | "login" | "passkey" | "static" | "world-step" | "pings-secret" | "submind-token" | "probe-token" | "bypass" | "builder-read" | "room-log" | "room-feed" | "voice-tool" | "relay-hub" | "relay-pair" | "relay-status" | "annex-results" | "phone-key" | "phone-audio" | "kit-link" | "greeting" | "train-guest" | "session";

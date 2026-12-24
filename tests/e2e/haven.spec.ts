@@ -406,8 +406,49 @@ test("the Island: the table draws, answers a touch, and holds still under reduce
   await expect(page.locator(".isl-far:not(.is-roll)")).toHaveText("20 ft");
   // Where it was left is where it is next time.
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem("ceo:island-pieces") ?? "[]") as { v: number }[])[2]?.v)).toBeCloseTo(0.6, 2);
+  // Another scene: the pieces are put away for the koi, and the link opens it on its own.
+  await page.getByRole("button", { name: "The next scene" }).click();
+  await expect(page.getByRole("button", { name: "Roll", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Full screen" })).toHaveAttribute("href", "/island/koi");
+  await still();
+  await page.getByRole("button", { name: "The scene before" }).click();
   await page.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(page.locator(".isl-far.is-roll[data-on='1']")).toHaveText(/^([1-9]|1\d|20)$/);
+});
+
+test("the island's scenes: every link draws full screen with no sign-in, and holds still under reduced motion (#1367)", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const wrong: string[] = [], asked: string[] = [];
+  page.on("pageerror", (e) => wrong.push(e.message));
+  page.on("request", (r) => new URL(r.url()).pathname.startsWith("/api/") && asked.push(r.url()));
+  await page.goto(`${BASE}/island/tide`);
+  const name = page.locator(".tb-name"), seen: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    seen.push((await name.textContent())!);
+    // Something is lit in the middle band of the picture, whatever the scene.
+    await expect.poll(async () => {
+      const shot = await page.locator(".tb-gl").screenshot({ type: "png" });
+      return shot.length;
+    }, { timeout: 30_000 }).toBeGreaterThan(9_000);
+    await page.keyboard.press("ArrowRight");
+  }
+  expect(new Set(seen).size).toBe(8);
+  await expect(page).toHaveURL(/\/island\/tide$/);
+  // The fit: a corner moved by the arrow keys is kept on this device, and Turn and Mirror are only there with it.
+  await expect(page.getByRole("button", { name: "Mirror" })).toBeHidden();
+  await page.keyboard.press("f");
+  await page.getByRole("button", { name: /^Near left corner/ }).focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.getByRole("button", { name: "Mirror" }).click();
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("ceo:island-fit") ?? "null") as [number, number][]);
+  expect(kept[1]![0]).toBeCloseTo(10 / 640, 3);
+  await page.reload();
+  await expect(name).toHaveText("Tide");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ceo:island-fit") ?? "null") as unknown)).toEqual(kept);
+  expect(wrong).toEqual([]);
+  expect(asked).toEqual([]);
 });
 
 test("signed out: the Gym is a count, never an exercise (#660)", async ({ page }) => {

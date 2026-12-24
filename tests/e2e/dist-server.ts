@@ -94,6 +94,7 @@ export function startDistServer(port: number, front?: Front): Promise<Server> {
     const rewrite = vercelConfig.rewrites.find((r) => r.source === pathname);
     if (rewrite) pathname = rewrite.destination;
     if (pathname === "/train") pathname = "/train/index.html"; // Monkey Bars, as public/staticwebapp.config.json has it (Azure)
+    if (/^\/island(?:\/|$)/.test(pathname)) pathname = "/island.html"; // the island's scenes, likewise
     const file = normalize(join(DIST, pathname === "/" ? "/index.html" : pathname));
     const headers = headersFor(url.pathname, url.searchParams);
     // Read in one step (no check-then-read): a missing file or a folder answers 404.

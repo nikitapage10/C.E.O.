@@ -337,7 +337,7 @@ void main(){float X=v.x*${RN}.,ri=floor(X),rx=fract(X),Y=v.y*30.,bl=floor(Y),by=
   vec3 plain=mix(mix(vec3(.05,.06,.12),vec3(.012,.016,.04),v.y),mix(vec3(.72,.86,.98),vec3(.2,.42,.8),smoothstep(.2,1.,v.y)),W.w);c=mix(plain,c,X.x*(1.-.75*W.x));
   float puff=n(v*vec2(2.6,5.)+time*vec2(.02,.004))*.6+n(v*vec2(6.,12.)+time*.02)*.4,edge=mix(.8,-.25,W.x);
   c=mix(c,mix(vec3(.03,.034,.05),vec3(.5,.54,.6),W.w)*(.7+.6*puff)*(1.-.75*X.y),smoothstep(edge,edge+.25,puff)*min(1.,W.x*3.));c+=vec3(.6,.68,.95)*X.z*(.3+.7*puff);
-  c=mix(c,vec3(.10,.07,.13),smoothstep(.006,0.,v.y-r1)*.9);c=mix(c,vec3(.022,.024,.045),smoothstep(.006,0.,v.y-r2));vec2 q=vec2((v.x+v.y*.05)*70.,v.y*4.+time*4.);q.y+=h(vec2(floor(q.x),1.))*9.;c+=vec3(.35,.4,.5)*step(1.-.45*W.y,h(floor(q)))*smoothstep(.5,.1,abs(fract(q.x)-.5))*smoothstep(.4,1.,fract(q.y))*.5;
+  c=mix(c,vec3(.10,.07,.13),smoothstep(.006,0.,v.y-r1)*.9);c=mix(c,vec3(.022,.024,.045),smoothstep(.006,0.,v.y-r2));vec2 q=vec2((v.x+v.y*.05)*70.,v.y*4.+time*4.);q.y+=h(vec2(floor(q.x),1.))*9.;c+=vec3(.35,.4,.5)*mix(.4,1.,W.w)*step(1.-.45*W.y,h(floor(q)))*smoothstep(.5,.1,abs(fract(q.x)-.5))*smoothstep(.4,1.,fract(q.y))*.5;
   vec2 s=vec2(v.x*26.+sin(v.y*9.+time)*.6,v.y*36.+time*2.2);c+=vec3(.7,.75,.85)*step(1.-.4*W.z,h(floor(s)))*smoothstep(.3,.08,length(fract(s)-.5));gl_FragColor=vec4(c*.62,1.);${OUT}}`,
     }),
   );

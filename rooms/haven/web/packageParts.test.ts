@@ -1,3 +1,4 @@
+import { carrierOf } from "./carriers.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { awayNow, carriersText, dueText, feeText, passText, weeksOf } from "./packageParts.tsx";
@@ -46,4 +47,11 @@ it("every surface and picture the package room asks for is a file on the site", 
   const asked = [...Object.keys(PACKAGE_SHEETS).map((n) => `haven-${n}`), ...["lobby", "locker", "shelf", "door", "lobby-wide"].map((n) => `packages-${n}`)];
   for (const name of asked) expect(existsSync(`apps/world/public/desk/${name}.webp`), name).toBe(true);
   for (const [, name] of readFileSync("rooms/haven/web/parcel.css", "utf8").matchAll(/\/desk\/([\w-]+)\.webp/g)) expect(existsSync(`apps/world/public/desk/${name}.webp`), name).toBe(true);
+});
+
+describe("carrier logos", () => {
+  it("knows a carrier by the way the lockers' mail writes it, and no one else's", () => {
+    expect(["USPS", "Amazon", "UPS", "FedEx Ground", "Amazon Logistics", "United States Postal Service"].map((n) => carrierOf(n)?.name)).toEqual(["USPS", "Amazon", "UPS", "FedEx", "Amazon", "USPS"]);
+    expect(["", "OnTrac", "Upstairs Bakery", "Front desk"].map(carrierOf)).toEqual([null, null, null, null]);
+  });
 });

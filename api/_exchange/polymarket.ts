@@ -14,7 +14,7 @@
  * Underscore folder: Vercel never serves it as a function.
  */
 
-import { PM_SPARK_MAX, PM_TEXT_MAX, PM_TOP_MAX, PM_WATCH_MAX, PM_WORLD_MAX, type PmMarket, type PmWorld, type PmWorldKind } from "./types.js";
+import { PM_SPARK_MAX, PM_TEXT_MAX, PM_TOP_MAX, PM_WATCH_MAX, PM_WORLD_MAX, type PmBar, type PmBars, type PmMarket, type PmSpan, type PmWorld, type PmWorldKind } from "./types.js";
 
 export const GAMMA = "https://gamma-api.polymarket.com";
 export const DATA = "https://data-api.polymarket.com";
@@ -141,6 +141,44 @@ export function sparkOf(body: unknown): number[] {
   return Array.from({ length: PM_SPARK_MAX }, (_, i) => round(ps[Math.round(i * step)]!, 4));
 }
 
+/** What each span asks Polymarket for (its interval, how close the prices are), how long a bar is, and how many. */
+export const SPANS: Record<PmSpan, { interval: string; every: number; step: number; max: number }> = {
+  day: { interval: "1d", every: 300, step: 3600, max: 24 },
+  week: { interval: "1w", every: 1800, step: 6 * 3600, max: 28 },
+  month: { interval: "1m", every: 4 * 3600, step: 24 * 3600, max: 30 },
+};
+
+/**
+ * Prices as candlestick bars: each opens where the last one closed, a stretch nothing was sent for holds that price, and
+ * the newest `max` are kept. The highs and lows are of the prices Polymarket sends (every five minutes on a day), not of
+ * every trade.
+ */
+export function barsOf(body: unknown, step: number, max: number): PmBars {
+  const hist = body && typeof body === "object" && Array.isArray((body as { data?: unknown }).data) ? (body as { data: unknown[] }).data : [];
+  const ps = hist
+    .map((h) => (h && typeof h === "object" ? { t: num((h as { timestamp?: unknown }).timestamp), p: num((h as { price?: unknown }).price) } : { t: null, p: null }))
+    .filter((x): x is { t: number; p: number } => x.t !== null && x.t > 0 && x.p !== null && x.p >= 0 && x.p <= 1)
+    .sort((a, b) => a.t - b.t);
+  if (!ps.length) return { from: 0, step, bars: [] };
+  const last = Math.floor(ps[ps.length - 1]!.t / step);
+  const first = Math.max(Math.floor(ps[0]!.t / step), last - max + 1);
+  const bars: PmBar[] = [];
+  const before = ps.filter((x) => x.t < first * step);
+  let price = (before[before.length - 1] ?? ps[0]!).p;
+  let i = before.length;
+  for (let k = first; k <= last; k++) {
+    const bar: PmBar = [price, price, price, price];
+    for (; i < ps.length && ps[i]!.t < (k + 1) * step; i++) {
+      price = ps[i]!.p;
+      bar[1] = Math.max(bar[1], price);
+      bar[2] = Math.min(bar[2], price);
+    }
+    bar[3] = price;
+    bars.push(bar.map((p) => round(p, 4)) as PmBar);
+  }
+  return { from: first * step, step, bars };
+}
+
 /** GET a JSON answer from Polymarket, with a timeout and a size cap. */
 export async function getJson(fetcher: Fetcher, url: string): Promise<unknown> {
   const res = await fetcher(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
@@ -154,30 +192,39 @@ export async function getJson(fetcher: Fetcher, url: string): Promise<unknown> {
 
 export const topUrl = () => `${GAMMA}/markets?limit=${TOP_ASK}&active=true&closed=false&order=volume24hr&ascending=false&include_tag=true`;
 export const byIdsUrl = (ids: string[]) => `${GAMMA}/markets?${ids.map((id) => `id=${id}`).join("&")}`;
-export const historyUrl = (token: string) => `${DATA}/v2/prices-history?token_id=${token}&interval=1d&bucket_seconds=1800`;
+export const historyUrl = (token: string, span: PmSpan = "day") => `${DATA}/v2/prices-history?token_id=${token}&interval=${SPANS[span].interval}&bucket_seconds=${SPANS[span].every}`;
 
-/** The sparkline for a market; empty on any failure (the board just draws no line). */
-export async function sparkFor(fetcher: Fetcher, token: string | null): Promise<number[]> {
-  if (!token) return [];
+/** A market's last day, as a line and as hours; empty on any failure (the board just draws neither). */
+export async function dayFor(fetcher: Fetcher, token: string | null): Promise<{ spark: number[]; bars: PmBars }> {
+  const { step, max } = SPANS.day;
   try {
-    return sparkOf(await getJson(fetcher, historyUrl(token)));
+    const body = token ? await getJson(fetcher, historyUrl(token)) : null;
+    return { spark: sparkOf(body), bars: barsOf(body, step, max) };
   } catch {
-    return [];
+    return { spark: [], bars: { from: 0, step, bars: [] } };
   }
 }
 
-/** Drops the server-only fields, adds the sparkline, and fills a missing 24-hour move from it. */
-export function forBoard(m: NonNullable<ReturnType<typeof shapeMarket>>, spark: number[]): PmMarket {
+/** One market's bars over a span, for the big chart; null when Polymarket doesn't list it. Throws when it doesn't answer. */
+export async function readChart(fetcher: Fetcher, id: string, span: PmSpan): Promise<PmBars | null> {
+  const raw = (list(await getJson(fetcher, byIdsUrl([id]))) as unknown[])[0];
+  const token = raw && typeof raw === "object" ? tokenOf(raw as Raw) : null;
+  if (!token) return null;
+  return barsOf(await getJson(fetcher, historyUrl(token, span)), SPANS[span].step, SPANS[span].max);
+}
+
+/** Drops the server-only fields, adds the last day, and fills a missing 24-hour move from it. */
+export function forBoard(m: NonNullable<ReturnType<typeof shapeMarket>>, { spark, bars }: { spark: number[]; bars: PmBars }): PmMarket {
   const { token: _t, event: _e, ...rest } = m;
   void _t;
   void _e;
   const change24h = rest.change24h ?? (spark.length >= 2 ? round(spark[spark.length - 1]! - spark[0]!, 4) : null);
-  return { ...rest, spark, change24h };
+  return { ...rest, spark, bars, change24h };
 }
 
 export async function readTop(fetcher: Fetcher, now: number): Promise<PmMarket[]> {
   const top = pickTop(await getJson(fetcher, topUrl()), now).filter((m): m is NonNullable<typeof m> => m !== null);
-  return Promise.all(top.map(async (m) => forBoard(m, await sparkFor(fetcher, m.token))));
+  return Promise.all(top.map(async (m) => forBoard(m, await dayFor(fetcher, m.token))));
 }
 
 /** The pinned markets, in pin order. Ids Polymarket doesn't list are left out. */
@@ -187,7 +234,7 @@ export async function readWatch(fetcher: Fetcher, ids: string[]): Promise<PmMark
   const got = (list(await getJson(fetcher, byIdsUrl(want))) as unknown[]).map(shapeMarket).filter((m): m is NonNullable<typeof m> => m !== null);
   const byId = new Map(got.map((m) => [m.id, m]));
   const ordered = want.map((id) => byId.get(id)).filter((m): m is NonNullable<typeof m> => m !== undefined);
-  return Promise.all(ordered.map(async (m) => forBoard(m, await sparkFor(fetcher, m.token))));
+  return Promise.all(ordered.map(async (m) => forBoard(m, await dayFor(fetcher, m.token))));
 }
 
 /**
@@ -325,5 +372,5 @@ export async function readWorld(fetcher: Fetcher, now: number): Promise<PmWorld[
   if (got.every((g) => g.status === "rejected")) throw new Error("polymarket world: no answer");
   const answers = got.map((g) => (g.status === "fulfilled" ? list(g.value) : null));
   const picked = pickWorld(answers, now);
-  return Promise.all(picked.map(async (m) => ({ ...forBoard(m, await sparkFor(fetcher, m.token)), kind: m.kind })));
+  return Promise.all(picked.map(async (m) => ({ ...forBoard(m, await dayFor(fetcher, m.token)), kind: m.kind })));
 }

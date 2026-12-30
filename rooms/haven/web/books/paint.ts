@@ -7,7 +7,7 @@ import type { Dress, Pace, Patch, Set as Cuts } from "./scene.ts";
 /**
  * Painting felt for a book's little world (#1393). Thousands of fibres go into every piece, a second or more for a whole scene, so it is done
  * beside the page, by a few workers (painter.ts), and the page only hangs up what comes back. A browser that can't do that paints a little
- * at a time between frames, and so does anything with words on it: only the page has the fonts.
+ * at a time between frames.
  */
 
 export type Part = "tail" | "wing" | "cape" | "leg" | "upper" | "lower" | "prop" | "body" | "tie" | "head" | "lids" | "boat";
@@ -59,7 +59,7 @@ export async function work(j: Job, pace: Pace): Promise<Painted[]> {
   return out;
 }
 
-/** Words are set in the page's own fonts, which a worker doesn't have. */
+/** Whether there are words on it, which need the page's own face. */
 export const wordy = (j: Job): boolean => JSON.stringify(j).includes('"say":');
 
 type Asked = { done: (p: Painted[]) => void; no: (e: unknown) => void };
@@ -102,7 +102,7 @@ export function hire(): Painter[] {
   }
 }
 export async function paint(job: Job, pace: Pace): Promise<Painted[]> {
-  const who = broken || wordy(job) ? null : hire().reduce<Painter | null>((a, b) => (a && a.busy <= b.busy ? a : b), null);
+  const who = broken ? null : hire().reduce<Painter | null>((a, b) => (a && a.busy <= b.busy ? a : b), null);
   if (who)
     try {
       return await who.ask(job);

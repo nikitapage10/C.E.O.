@@ -281,12 +281,15 @@ const own3 = ({ tone, tracks, air, land, more }: Scene) => `const vec3 SKY = ${V
   float air(vec3 p, inout vec3 glow) { ${air} }
   vec3 land(vec3 p, vec3 n, float h, float g) { ${land} }`;
 
-/** The world is walked twice: once for what has an edge (`firm`), once for the air. */
-const FRAG = (part: "firm" | "air", { e, scene }: Worn, steps: number) => {
+/**
+ * The world is walked twice: once for what has an edge, once for the air (`uAir`). Both are one program, because a graphics card
+ * holds the page for a third of a second the first time it draws with any new one.
+ */
+const FRAG = ({ e, scene }: Worn, steps: number) => {
   const s = new THREE.Vector3(...(scene?.sun ?? SUN[e])).normalize(), wet = scene ? scene.ground.water : e === "sea";
   const own = scene ? (scene.solid ? { solid: `float solid(vec3 p) { ${scene.solid} } void ready() {}`, skin: `vec3 skin(vec3 p, vec3 n) { ${scene.skin ?? "return vec3(.3);"} }` } : null) : e in SOLIDS ? SOLIDS[e as Own] : null;
   return `precision highp float; precision highp sampler3D;
-  uniform sampler3D uN; uniform sampler2D uG; uniform float uT, uUp, uFlash; uniform vec3 uBolt; varying vec3 vAt; varying vec3 vEye;
+  uniform sampler3D uN; uniform sampler2D uG; uniform float uT, uUp, uFlash; uniform vec3 uBolt; uniform bool uAir; varying vec3 vAt; varying vec3 vEye;
   const vec3 LO = vec3(${-BOX.x}, ${BOX.foot}, ${-BOX.z}), HI = vec3(${BOX.x}, ${BOX.top}, ${BOX.z}), L = vec3(${s.toArray().map((v) => v.toFixed(4)).join()}); vec3 gOwn = vec3(0.);
   vec2 N(vec3 p) { return texture(uN, p).rg; }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -318,9 +321,8 @@ const FRAG = (part: "firm" | "air", { e, scene }: Worn, steps: number) => {
   layout(location = 0) out highp vec4 oA; layout(location = 1) out highp vec4 oB;
   /** Where the ray meets the box. */
   void box(vec3 ro, vec3 rd, out float t0, out float t1) { vec3 a = (LO - ro) / rd, b = (HI - ro) / rd; t0 = max(max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z)), 0.); t1 = min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z)); }
-  ${part === "firm" ? `
   // Everything with an edge: the ground, and what stands on it. Colour, how much of it covers, and how far off it is.
-  void main() {
+  void walkHard() {
     vec3 ro = vEye, rd = normalize(vAt - vEye); float t0, t1; box(ro, rd, t0, t1); oA = vec4(0.); oB = vec4(9., 0., 0., 1.);
     if (t1 <= t0 || uUp < .01) return;
     float tS = 1e3, tG = 1e3;
@@ -346,10 +348,10 @@ const FRAG = (part: "firm" | "air", { e, scene }: Worn, steps: number) => {
       gOwn = vec3(0.); vec3 base = skin(p, n) * (.72 + .5 * dab); col = base * (LIT * sun + DARK * (.8 + .8 * n.y)) + LIT * (base * .7 + .012) * pow(1. - clamp(-dot(n, rd), 0., 1.), 3.) + base * vec3(.6, .8, 1.2) * uFlash * .6 + gOwn; T = 0.; far = tS;
     }` : ""}
     oA = vec4(min(col, vec3(40.)), 1. - T); oB = vec4(far, 0., 0., 1.);
-  }` : `
+  }
   // The air in front of it: soft, so a much smaller picture will do. Its own light, and how much it lets through; beside it, the two together.
   uniform sampler2D uFirm, uDeep; uniform vec2 uWhole;
-  void main() {
+  void walkSoft() {
     vec3 ro = vEye, rd = normalize(vAt - vEye); float t0, t1; box(ro, rd, t0, t1); vec2 at = gl_FragCoord.xy / uWhole; vec4 firm = texture2D(uFirm, at); float tS = texture2D(uDeep, at).r;
     const int STEPS = ${steps}; float dt = .52 / float(STEPS), t = t0 + dt * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(floor(uT * 60.), 16.), vec2(.06711056, .00583715)))); vec3 col = vec3(0.); float T = 1.;
     for (int i = 0; i < STEPS; i++) {
@@ -366,7 +368,8 @@ const FRAG = (part: "firm" | "air", { e, scene }: Worn, steps: number) => {
       t += dt;
     }
     col = min(col, vec3(40.)); oA = vec4(col, T); oB = vec4(col + T * firm.rgb, 1. - T * (1. - firm.a));
-  }`}`;
+  }
+  void main() { if (uAir) walkSoft(); else walkHard(); }`;
 };
 
 /** The shared settings every part of a tale reads. */
@@ -380,7 +383,7 @@ export type Shared = { uT: THREE.IUniform; uUp: THREE.IUniform; uFlash: THREE.IU
  */
 const MOST = 9;
 interface Take { firm: THREE.WebGLRenderTarget; air: THREE.WebGLRenderTarget; view: THREE.Matrix4; t: number }
-interface Made { firm: THREE.ShaderMaterial; air: THREE.ShaderMaterial; own: { uT: { value: number }; uUp: { value: number }; uFlash: { value: number }; uBolt: { value: THREE.Vector3 } }; uK: { value: THREE.Vector3[] }; live: THREE.Vector3[] }
+interface Made { walk: THREE.ShaderMaterial; own: { uT: { value: number }; uUp: { value: number }; uFlash: { value: number }; uBolt: { value: THREE.Vector3 } }; uK: { value: THREE.Vector3[] }; live: THREE.Vector3[] }
 
 export class World {
   readonly mesh: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
@@ -401,6 +404,8 @@ export class World {
   private lens = new THREE.PerspectiveCamera();
   private walk: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
   private rows: [number, number] = [0, 1];
+  /** One dot, for the first draw of a new program. */
+  private spare = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, count: 2 });
   constructor(private steps: number, private shared: Shared) {
     const g = new THREE.BoxGeometry(BOX.x * 2, BOX.top - BOX.foot, BOX.z * 2).translate(0, (BOX.top + BOX.foot) / 2, 0);
     const over = { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
@@ -441,19 +446,29 @@ export class World {
     if (this.made.has(w.key)) return uG.dispose();
     // The world's own clock: it stands still while one picture is being drawn.
     const spots = () => Array.from({ length: PLACES }, () => new THREE.Vector3()), own = { uT: { value: 0 }, uUp: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3() } }, uK = { value: spots() };
-    const cut = (part: "firm" | "air") => new THREE.ShaderMaterial({
-      uniforms: { ...own, uK, uN: { value: uN }, uG: { value: uG }, uFirm: { value: null }, uDeep: { value: null }, uWhole: { value: new THREE.Vector2(1, 1) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NoBlending, glslVersion: THREE.GLSL3,
+    const walk = new THREE.ShaderMaterial({
+      uniforms: { ...own, uK, uN: { value: uN }, uG: { value: uG }, uFirm: { value: null }, uDeep: { value: null }, uWhole: { value: new THREE.Vector2(1, 1) }, uAir: { value: false } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NoBlending, glslVersion: THREE.GLSL3,
       vertexShader: "varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: FRAG(part, w, this.steps),
+      fragmentShader: FRAG(w, this.steps),
     });
-    const m: Made = { firm: cut("firm"), air: cut("air"), own, uK, live: spots() };
+    const m: Made = { walk, own, uK, live: spots() };
     if (gl) {
-      const probe = new THREE.Scene(), was = gl.getRenderTarget();
-      probe.add(new THREE.Mesh(this.walk.geometry, m.firm), new THREE.Mesh(this.walk.geometry, m.air));
-      gl.setRenderTarget(this.takes[0].firm);
-      const ready = gl.compileAsync(probe, camera);
-      gl.setRenderTarget(was);
+      const probe = new THREE.Scene(), box = new THREE.Mesh(this.walk.geometry, walk), on = (f: () => void) => {
+        const was = gl.getRenderTarget(), shade = gl.shadowMap.needsUpdate;
+        gl.shadowMap.needsUpdate = false;
+        gl.setRenderTarget(this.spare);
+        f();
+        gl.setRenderTarget(was);
+        gl.shadowMap.needsUpdate = shade;
+      };
+      box.frustumCulled = false;
+      probe.add(box);
+      let ready: Promise<unknown> = Promise.resolve();
+      on(() => (ready = gl.compileAsync(probe, camera)));
       await ready.catch(() => undefined);
+      // The card finishes a program only when it first draws with it, so it draws one dot nobody sees, long before the world is due.
+      on(() => gl.render(probe, camera));
+      await pace();
     }
     this.made.set(w.key, m);
     for (const [key, old] of this.made) {
@@ -552,8 +567,8 @@ export class World {
   }
   /** The next slice of the picture being drawn, and the change to it once it is done. */
   private part(gl: THREE.WebGLRenderer, n: number) {
-    const m = this.on!, k = this.takes[2], air = this.at >= n - 1, both = n === 1, [lo, hi] = this.rows;
-    const lay = (to: THREE.WebGLRenderTarget, mat: THREE.ShaderMaterial, a: number, b: number) => {
+    const m = this.on!, k = this.takes[2], air = this.at >= n - 1, both = n === 1, [lo, hi] = this.rows, u = m.walk.uniforms;
+    const lay = (to: THREE.WebGLRenderTarget, a: number, b: number) => {
       const y0 = Math.floor(to.height * a), y1 = Math.ceil(to.height * b);
       gl.setRenderTarget(to);
       if (a <= lo) {
@@ -564,21 +579,24 @@ export class World {
       to.scissorTest = true;
       to.scissor.set(0, y0, to.width, Math.max(1, y1 - y0));
       gl.setRenderTarget(to);
-      this.walk.material = mat;
+      this.walk.material = m.walk;
       gl.render(this.inside, this.lens);
       to.scissorTest = false;
     };
     if (!air || both) {
       // The middle rows hold the most, so they are cut thinner.
       const of = Math.max(1, n - 1), cut = (i: number) => { const v = (i / of) * 2 - 1; return lo + (hi - lo) * (0.5 + 0.5 * Math.sign(v) * Math.abs(v) ** 1.25); };
-      lay(k.firm, m.firm, cut(this.at), cut(this.at + 1));
+      // The air's own pictures are put away first: nothing may read what it is painting.
+      u.uAir!.value = false;
+      u.uFirm!.value = u.uDeep!.value = null;
+      lay(k.firm, cut(this.at), cut(this.at + 1));
     }
     if (air || both) {
-      const u = m.air.uniforms;
       u.uFirm!.value = k.firm.textures[0];
       u.uDeep!.value = k.firm.textures[1];
       (u.uWhole!.value as THREE.Vector2).set(k.air.width, k.air.height);
-      lay(k.air, m.air, lo, hi);
+      u.uAir!.value = true;
+      lay(k.air, lo, hi);
       const [a, b, c] = this.takes;
       this.takes = [b, c, a];
       this.at = 0;
@@ -587,6 +605,7 @@ export class World {
   dispose() {
     for (const m of this.made.values()) drop(m);
     this.made.clear();
+    this.spare.dispose();
     for (const k of this.takes) { k.firm.dispose(); k.air.dispose(); }
     this.mesh.material.dispose();
     void block?.then((b) => b.dispose());
@@ -594,4 +613,4 @@ export class World {
   }
 }
 const CORNER = new THREE.Vector3();
-const drop = (m: Made) => { (m.firm.uniforms.uG!.value as THREE.Texture).dispose(); m.firm.dispose(); m.air.dispose(); };
+const drop = (m: Made) => { (m.walk.uniforms.uG!.value as THREE.Texture).dispose(); m.walk.dispose(); };

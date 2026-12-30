@@ -16,7 +16,7 @@ describe("painting felt beside the page (#1393)", () => {
     expect(names({ ...plain, body: "tux", tie: "#c22" })).not.toContain("tie");
     expect(names({ ...plain, face: "goggles" })).not.toContain("lids");
   });
-  it("keeps anything with words on the page, which has the fonts", () => {
+  it("knows a sign with words, which needs the page's own face", () => {
     const job = (say?: string): Job => ({ kind: "cut", box: [0, 0, 1, 1], px: 300, layers: [[{ p: [[0, 0]], c: "#fff", ...(say && { say }) }]] });
     expect(wordy(job("OPEN"))).toBe(true);
     expect(wordy(job())).toBe(false);

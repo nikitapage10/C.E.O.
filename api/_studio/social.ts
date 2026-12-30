@@ -14,9 +14,11 @@
  *   POST /api/studio-social { mode: "status", id }                                → { id, status, platforms: [{ platform, status, url? }] }
  *   POST /api/studio-social { mode: "comments", cursor? }                         → { posts: [{ id, accountId, platform, permalink, comments, text }], next? }  (newest first; `next` is the cursor for older Instagram posts, TikTok gives only its newest page)
  *   POST /api/studio-social { mode: "posts", page? }                              → { posts: [{ id, platform, url, at, comments, text }] }  (every published post, 50 a page; a TikTok post's id works in "thread", so older posts' comments can be read)
+ *   POST /api/studio-social { mode: "yt-comments", page? }                        → { comments: [{ id, video, message, from, at, likes, replies, answered }], next? }  (the show's YouTube comments, ./ytcomments.ts)
+ *   POST /api/studio-social { mode: "yt-reply", commentId, message }              → { id }  (answers one as the show)
  *   POST /api/studio-social { mode: "like", postId, accountId, commentId }        → { liked: true }  (likes a comment as the show; 409 like-not-supported where the platform's connection can't)
  *   POST /api/studio-social { mode: "reply", postId, accountId, commentId, message } → { id }  (a reply Nikita OKed, as the show)
- *   POST /api/studio-social { mode: "thread", postId, accountId }                 → { comments: [{ id, message, from, at, likes, replies, canReply }] }
+ *   POST /api/studio-social { mode: "thread", postId, accountId, commentId? }     → { comments: [{ id, message, from, at, likes, replies, canReply, liked }] }  (`liked`: by the show, TikTok only; with `commentId`, that comment's replies)
  *   POST /api/studio-social { mode: "slot", slot } | { mode: "slots" } | { mode: "slot-state", id, state, confirmed? } | { mode: "slot-rehearse", id }
  *                                                                                   the backup poster's slots (./slots.ts, 2026-12-23): a finished post kept
  *                                                                                   for its time, so it goes out even when no Claude session is awake. Every
@@ -37,7 +39,10 @@
  */
 
 import { pickBlob, type BlobBackend } from "../_blob.js";
+import { homeKey, HomeVault } from "../_haven/devices/vault.js";
+import { havenClientFrom } from "../_haven/google/oauth.js";
 import { roomKeyOf, STUDIO_SOCIAL_PATH } from "../_site/roomkeys.js";
+import type { YtCommentsDeps } from "./ytcomments.js";
 
 export { STUDIO_SOCIAL_PATH };
 const API = "https://zernio.com/api/v1";
@@ -80,8 +85,10 @@ export type SocialJob =
   | { mode: "slot-rehearse"; id: string }
   | { mode: "cancel"; id: string }
   | { mode: "reply"; postId: string; accountId: string; commentId: string; message: string }
+  | { mode: "yt-comments"; page?: string }
+  | { mode: "yt-reply"; commentId: string; message: string }
   | { mode: "like"; postId: string; accountId: string; commentId: string }
-  | { mode: "thread"; postId: string; accountId: string };
+  | { mode: "thread"; postId: string; accountId: string; commentId?: string };
 
 export interface StudioSocialDeps {
   key: string;
@@ -90,6 +97,8 @@ export interface StudioSocialDeps {
   fetcher?: typeof fetch;
   /** Where the backup poster's slots are kept (./slots.ts). */
   blob?: BlobBackend | null;
+  /** The YouTube comments grant (./ytcomments.ts), when Google is set up. */
+  youtube?: YtCommentsDeps | null;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -164,8 +173,17 @@ export function parseSocialJob(body: unknown): SocialJob | null {
     return null;
   }
   if (b.mode === "slot-rehearse" && only("mode", "id") && typeof b.id === "string" && SLOT.test(b.id)) return { mode: "slot-rehearse", id: b.id };
-  if (b.mode === "thread" && only("mode", "postId", "accountId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
-    return { mode: "thread", postId: b.postId, accountId: b.accountId };
+  if (b.mode === "thread" && only("mode", "postId", "accountId", "commentId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
+    if (b.commentId !== undefined && !(typeof b.commentId === "string" && COMMENT_ID.test(b.commentId))) return null;
+    return { mode: "thread", postId: b.postId, accountId: b.accountId, ...(b.commentId ? { commentId: b.commentId as string } : {}) };
+  }
+  if (b.mode === "yt-comments" && only("mode", "page")) {
+    if (b.page !== undefined && !isText(b.page, 2_000)) return null;
+    return { mode: "yt-comments", ...(b.page ? { page: b.page as string } : {}) };
+  }
+  if (b.mode === "yt-reply" && only("mode", "commentId", "message")) {
+    if (typeof b.commentId !== "string" || !COMMENT_ID.test(b.commentId) || !isText(b.message, REPLY_MAX)) return null;
+    return { mode: "yt-reply", commentId: b.commentId, message: b.message };
   }
   if (b.mode === "like" && only("mode", "postId", "accountId", "commentId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
     if (typeof b.commentId !== "string" || !COMMENT_ID.test(b.commentId)) return null;
@@ -386,6 +404,18 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
       console.log(JSON.stringify({ at: new Date(deps.now).toISOString(), event: "studio.social.reply", platform: acct.platform, postId: job.postId }));
       return json({ id: str((sent.data as { data?: { commentId?: unknown } } | null)?.data?.commentId) ?? "" }, 201);
     }
+    if (job.mode === "yt-comments" || job.mode === "yt-reply") {
+      if (!deps.youtube) return json({ error: "not-set-up" }, 503);
+      const { readYtComments, replyYtComment } = await import("./ytcomments.js");
+      if (job.mode === "yt-comments") {
+        const r = await readYtComments(deps.youtube, job.page);
+        return r.ok ? json({ comments: r.comments, ...(r.next ? { next: r.next } : {}) }) : json({ error: r.error }, r.status);
+      }
+      const r = await replyYtComment(deps.youtube, job.commentId, job.message);
+      if (!r.ok) return json({ error: r.error }, r.status);
+      console.log(JSON.stringify({ at: new Date(deps.now).toISOString(), event: "studio.social.reply", platform: "youtube" }));
+      return json({ id: r.id }, 201);
+    }
     if (job.mode === "like") {
       const r = await accounts(deps);
       if (!r.ok) return fail(r.status);
@@ -428,13 +458,13 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
         posts: list.map((p) => ({ id: str(p.id) ?? "", accountId: str(p.accountId) ?? "", platform: str(p.platform) ?? "", permalink: isMediaUrl(p.permalink) ? p.permalink : undefined, comments: num(p.commentCount), text: (str(p.content) ?? "").slice(0, 200) })),
       });
     }
-    const r = await zernio(deps, "GET", `/inbox/comments/${encodeURIComponent(job.postId)}?accountId=${encodeURIComponent(job.accountId)}&limit=100`);
+    const r = await zernio(deps, "GET", `/inbox/comments/${encodeURIComponent(job.postId)}?accountId=${encodeURIComponent(job.accountId)}&limit=100${job.commentId ? `&commentId=${encodeURIComponent(job.commentId)}` : ""}`);
     if (!r.ok) return fail(r.status);
     const list = ((r.data as { comments?: Record<string, unknown>[] } | null)?.comments ?? []).filter((c) => c && typeof c === "object");
     return json({
       comments: list.map((c) => {
         const from = c.from as { username?: unknown; name?: unknown } | undefined;
-        return { id: str(c.id) ?? "", message: (str(c.message) ?? "").slice(0, 2_200), from: str(from?.username) ?? str(from?.name) ?? "", at: str(c.createdTime) ?? "", likes: num(c.likeCount), replies: num(c.replyCount), canReply: c.canReply === true };
+        return { id: str(c.id) ?? "", message: (str(c.message) ?? "").slice(0, 2_200), from: str(from?.username) ?? str(from?.name) ?? "", at: str(c.createdTime) ?? "", likes: num(c.likeCount), replies: num(c.replyCount), canReply: c.canReply === true, liked: c.isLiked === true };
       }),
     });
   } catch {
@@ -443,5 +473,11 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
 }
 
 export function POST(request: Request): Promise<Response> {
-  return studioSocial(request, { key: process.env.ZERNIO_API_KEY?.trim() ?? "", env: process.env, now: Date.now(), blob: pickBlob(process.env) });
+  const env = process.env;
+  const now = Date.now();
+  const blob = pickBlob(env);
+  const sealKey = homeKey(env.HOME_TOKEN_KEY, "seal");
+  const client = havenClientFrom(env);
+  const youtube = blob && sealKey && client ? { fetch: (u: string, i?: RequestInit) => fetch(u, i), client, vault: new HomeVault(blob, sealKey), now } : null;
+  return studioSocial(request, { key: env.ZERNIO_API_KEY?.trim() ?? "", env, now, blob, youtube });
 }

@@ -12,6 +12,7 @@
  *   haven/devices/google-nest.json       the Google refresh token for the Nest thermostat (Connect Nest, #637)
  *   haven/devices/google-tasks.json      the Google refresh token for Google Tasks (Connect Google Tasks, #637)
  *   haven/devices/google-youtube.json    the Google refresh token for YouTube uploads (Connect YouTube, #1261)
+ *   haven/devices/google-ytcomments.json the Google refresh token for the show's YouTube comments (#1391)
  *   haven/devices/kroger.json            the Kroger refresh token for the King Soopers cart (Connect King Soopers, #664)
  *   haven/devices/doordash.json          the DoorDash CLI's access token and its expiry (Sign in to DoorDash, #1195)
  *   haven/devices/doordash-pending.json  a DoorDash sign-in in progress: the CLI's pending-login file, 10 minutes
@@ -46,7 +47,7 @@ export const MIN_HOME_KEY = 32;
  * Each vendor's login, Connect Roborock's pending code, the Haven's two Google grants (#637), the King Soopers cart
  * grant (#664), and DoorDash's token, pending sign-in, ordering state and placement lease (#1195).
  */
-export type VaultName = Vendor | "roborock-pending" | "google-nest" | "google-tasks" | "google-youtube" | "google-calendar" | "google-drive" | "kroger" | "doordash" | "doordash-pending" | "doordash-order" | "doordash-place" | "doordash-voice" | "parcel-account" | "bambu-account" | "bambu-pending";
+export type VaultName = Vendor | "roborock-pending" | "google-nest" | "google-tasks" | "google-youtube" | "google-ytcomments" | "google-calendar" | "google-drive" | "kroger" | "doordash" | "doordash-pending" | "doordash-order" | "doordash-place" | "doordash-voice" | "parcel-account" | "bambu-account" | "bambu-pending";
 export const vaultPath = (name: VaultName) => `haven/devices/${name}.json`;
 /** A short lease beside a login (#683): it holds only when it runs out, nothing sealed or secret. */
 export const leasePath = (name: VaultName) => `haven/devices/${name}.lease.json`;

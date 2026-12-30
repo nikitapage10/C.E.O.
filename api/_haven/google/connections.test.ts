@@ -349,6 +349,17 @@ describe("Connect Nest and Connect Google Tasks (#637)", () => {
     expect(kept.youtube).toEqual([]);
     expect(kept.episodes).toEqual([{ id: "ep1" }]);
   });
+
+  it("disconnects YouTube comments without ending uploads, which one revoke at Google would (#1391)", async () => {
+    const f = fakeFetch([[/POST https:\/\/oauth2\.googleapis\.com\/revoke$/, () => ({})]]);
+    const { deps, cookie, vault } = await googleSetup({ fetch: f });
+    await vault.write("google-youtube", { refresh: "test-refresh-yt", connectedAt: NOW });
+    await vault.write("google-ytcomments", { refresh: "test-refresh-ytc", connectedAt: NOW });
+    expect((await googlePost(post("/api/haven/google", { action: "disconnect", grant: "ytcomments" }, { Cookie: cookie }), deps)).status).toBe(200);
+    expect(f.calls).toHaveLength(0);
+    expect(await vault.read("google-ytcomments")).toBeNull();
+    expect(await vault.read("google-youtube")).not.toBeNull();
+  });
 });
 
 /* ── Google Tasks quick-add ── */

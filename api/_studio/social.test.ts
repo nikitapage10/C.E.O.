@@ -225,7 +225,7 @@ describe("studio-social", () => {
     const list = await (await post({ mode: "comments" }, fetcher)).json();
     expect(list.posts).toHaveLength(1);
     const thread = await (await post({ mode: "thread", postId: "p1aaaa", accountId: "acc_tt_0001" }, fetcher)).json();
-    expect(thread.comments[0]).toEqual({ id: "c1", message: "do taxes next", from: "fan", at: "2026-11-25T05:00:00Z", likes: 2, replies: 0, canReply: true });
+    expect(thread.comments[0]).toEqual({ id: "c1", message: "do taxes next", from: "fan", at: "2026-11-25T05:00:00Z", likes: 2, replies: 0, canReply: true, liked: false });
   });
 
   it("hands the thread both profiles' numbers for the growth log, never the comments", async () => {

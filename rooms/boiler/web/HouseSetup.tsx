@@ -19,6 +19,9 @@ export const HAVEN_RESULT: Record<string, string> = {
   "youtube-connected": "YouTube is connected. The Studio can upload Shorts when you press Publish to YouTube.",
   "youtube-cancelled": "Connect YouTube was cancelled at Google. Nothing was connected.",
   "youtube-failed": "Google didn't hand over YouTube uploads. Try again, and pick the show's channel.",
+  "ytcomments-connected": "YouTube comments are connected. The Studio can read and answer them.",
+  "ytcomments-cancelled": "Connect YouTube comments was cancelled at Google. Nothing was connected.",
+  "ytcomments-failed": "Google didn't hand over YouTube comments. Try again, and pick the show's channel.",
   "calendar-connected": "Google Calendar is connected. Skippy can say what's on and add appointments.",
   "calendar-cancelled": "Connect Google Calendar was cancelled at Google. Nothing was connected.",
   "calendar-failed": "Google didn't hand over the calendar. Try again, and leave the box for events ticked.",
@@ -97,6 +100,20 @@ export function GoogleLinks() {
           <>
             <button type="button" disabled={busy} onClick={() => void run({ action: "connect", grant: "youtube" })}>{g.youtube.refused ? "Reconnect YouTube" : "Connect YouTube"}</button>{" "}
             <small>At Google, pick the show's channel.</small>
+          </>
+        )}
+      </p>
+      <p>
+        <b>YouTube comments</b>{" "}
+        {g.ytcomments.connected ? (
+          <>
+            The Studio reads and answers them.{" "}
+            <button type="button" disabled={busy} onClick={() => void run({ action: "disconnect", grant: "ytcomments" }, "YouTube comments disconnected.")}>Disconnect</button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={busy} onClick={() => void run({ action: "connect", grant: "ytcomments" })}>{g.ytcomments.refused ? "Reconnect YouTube comments" : "Connect YouTube comments"}</button>{" "}
+            <small>At Google, pick the show's channel. Google's wording is broad (it has no comments-only permission). The Desk only reads comments and answers them.</small>
           </>
         )}
       </p>

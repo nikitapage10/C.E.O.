@@ -7,7 +7,7 @@
  *   GET  /api/haven/google               passkey session: what is set up and connected, and the Tasks list's title and
  *                                        its last run's counts.
  *   POST /api/haven/google               passkey session only (a phone key or bearer is refused):
- *          { action: "connect", grant: "nest" | "tasks" | "youtube" | "calendar" | "drive" } → { url }: Google's page, and a short state cookie
+ *          { action: "connect", grant: "nest" | "tasks" | "youtube" | "ytcomments" | "calendar" | "drive" } → { url }: Google's page, and a short state cookie
  *          { action: "disconnect", grant }                   forgets that grant (and asks Google to revoke it)
  *          { action: "tasks-list", title }                   which Tasks list to read (default "Shopping")
  *          { action: "tasks-sync" }                          runs the quick-add now → { result, imported, skipped }
@@ -79,7 +79,7 @@ export async function checkState(deskKey: string, cookieValue: string | null, st
   return { grant: p.g, passkey: p.c };
 }
 
-export const vaultName = (g: Grant): "google-nest" | "google-tasks" | "google-youtube" | "google-calendar" | "google-drive" => `google-${g}`;
+export const vaultName = (g: Grant): "google-nest" | "google-tasks" | "google-youtube" | "google-ytcomments" | "google-calendar" | "google-drive" => `google-${g}`;
 
 async function grantOf(deps: GoogleRouteDeps, g: Grant): Promise<StoredGrant | null> {
   return deps.vault ? await deps.vault.read<StoredGrant>(vaultName(g)).catch(() => null) : null;
@@ -106,7 +106,7 @@ export async function googleGet(request: Request, deps: GoogleRouteDeps): Promis
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
   const reply = (body: unknown, status = 200) => withCookie(json(body, status), signed);
-  const [nest, tasks, youtube, calendar, drive, links] = await Promise.all([grantOf(deps, "nest"), grantOf(deps, "tasks"), grantOf(deps, "youtube"), grantOf(deps, "calendar"), grantOf(deps, "drive"), havenLinks(deps)]);
+  const [nest, tasks, youtube, ytcomments, calendar, drive, links] = await Promise.all([grantOf(deps, "nest"), grantOf(deps, "tasks"), grantOf(deps, "youtube"), grantOf(deps, "ytcomments"), grantOf(deps, "calendar"), grantOf(deps, "drive"), havenLinks(deps)]);
   const tasksState = deps.blob ? await readTasksState(deps.blob).catch(() => null) : null;
   return reply({
     ready: Boolean(deps.blob && deps.vault),
@@ -115,6 +115,7 @@ export async function googleGet(request: Request, deps: GoogleRouteDeps): Promis
     nest: { project: Boolean(deps.project), connected: Boolean(nest && !nest.refused), refused: Boolean(nest?.refused) },
     tasks: { connected: Boolean(tasks && !tasks.refused), refused: Boolean(tasks?.refused), ...(tasksState ?? {}) },
     youtube: { connected: Boolean(youtube && !youtube.refused), refused: Boolean(youtube?.refused) },
+    ytcomments: { connected: Boolean(ytcomments && !ytcomments.refused), refused: Boolean(ytcomments?.refused) },
     calendar: { connected: Boolean(calendar && !calendar.refused), refused: Boolean(calendar?.refused) },
     drive: { connected: Boolean(drive && !drive.refused), refused: Boolean(drive?.refused) },
   });
@@ -157,8 +158,12 @@ export async function googlePost(request: Request, deps: GoogleRouteDeps): Promi
   if (body.action === "disconnect") {
     if (!isGrant(body.grant)) return reply({ error: "bad-request" }, 400);
     const g = await grantOf(deps, body.grant);
-    if (g) await revoke(deps.fetch, g.refresh);
+    // Google revokes everything one account gave this app at once, and the show's channel gave two grants (#1391): so
+    // disconnecting comments while uploads are connected only deletes our token, and disconnecting uploads ends both.
+    const uploads = body.grant === "ytcomments" ? await grantOf(deps, "youtube") : null;
+    if (g && !uploads) await revoke(deps.fetch, g.refresh);
     await deps.vault.forget(vaultName(body.grant));
+    if (body.grant === "youtube") await deps.vault.forget(vaultName("ytcomments"));
     forgetTokens();
     // YouTube's records go with its grant: the uploads' video ids and privacy (the privacy policy's promise, #1268).
     if (body.grant === "youtube") await (await import("../../_studio/desk.js")).forgetYoutubeUploads(deps.blob).catch(() => deps.log("haven: youtube records not cleared"));

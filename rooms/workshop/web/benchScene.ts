@@ -358,7 +358,8 @@ export class BenchScene {
   private lamps() {
     const s = this.scene, day = this.walls.day;
     s.environmentIntensity = 0.17 + 0.2 * day;
-    this.key.color.set(day > 0.5 ? 0xfff6ea : 0xfff0e0);
+    // Tungsten bulbs (Nikita, 2026-12-30): amber after dark, and by day only a little, so the walls stay white.
+    this.key.color.set(day > 0.5 ? 0xffd9ab : 0xffbd7c);
     this.key.intensity = 720 + 330 * day;
     this.sun.color.set(day > 0.5 ? 0xfff0da : 0x8fa8e0);
     this.sun.intensity = 250 + 1300 * day;
@@ -375,7 +376,7 @@ export class BenchScene {
       s.add(l, l.target);
     }
     for (const [color, power, reach, x, y, z] of [
-      [0xffe6cc, 46, 60, -1.7, 1.7, 2.2],
+      [0xffc890, 46, 60, -1.7, 1.7, 2.2],
       [0x39ff7a, 30, 24, -0.8, 1.15, -0.12],
       // Low in front of the rails, so the colours under the top read.
       [0xffe3c2, 26, 22, -0.45, 0.62, 1.25],

@@ -9,7 +9,8 @@
  *          { action: "refresh" }            reads it again now (at most every ten minutes)
  *          { action: "disconnect" }         takes the device off his Amazon account and forgets keys and books
  *   PUT  /api/haven-library   the feed key alone, no query: { volumes: [{ title, part?, left?, cover? }] }, what is known of
- *          GraphicAudio volumes that their order emails don't say. `cover` is a JPEG in base64. Counts back, never a title.
+ *          GraphicAudio volumes that their order emails don't say. `cover` is a JPEG in base64. Counts back, of the whole
+ *          shelf too (and whether the Audible sign-in works), never a title.
  *
  * Read once a day on the Haven's five-minute timer (azure/src/index.ts); a failed read waits an hour, and a refused one waits for him.
  * The device's keys are sealed in the private store (./devices/vault.ts, `audible`), and the books in haven/library.json.
@@ -222,7 +223,10 @@ export async function libraryPut(request: Request, deps: LibraryDeps): Promise<R
     if (cover) covers += 1;
   }
   deps.log(`haven library: ${kept} volumes noted, ${covers} covers`);
-  return json({ ok: true, volumes: kept, covers });
+  // Whether the sign-in and the order mails work, in counts, so a thread can check without a session.
+  const [lib, graphic] = await Promise.all([readStore(deps.blob), shelf.books()]);
+  const count = (books: readonly Book[]) => ({ books: books.length, finished: books.filter((b) => b.finished).length, covers: books.filter((b) => b.cover).length });
+  return json({ ok: true, volumes: kept, covers, audible: { state: lib.state, readAt: lib.readAt, triedAt: lib.triedAt, ...count(lib.books) }, graphic: count(graphic) });
 }
 
 function liveDeps(env: Env = process.env): LibraryDeps {

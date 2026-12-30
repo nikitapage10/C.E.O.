@@ -218,11 +218,12 @@ streets, through `/api/frontier-traffic`; when it can't answer, nothing says "li
 and how his calendar and to-dos become quests. His places come only from him: the survey (`web/survey.tsx`, questions in
 `web/intake.ts`) opens on the map once, and nothing found in his email or calendar is offered as a place of his; it
 becomes a moment or a trip in the journal (`web/journal.tsx`), with his words and photos. A to-do is a quest only when it
-is out in the world. A quest's route goes to his phone (`/api/frontier-phone`) or its camera (`web/qr.ts`).
+is out in the world. A quest's route goes to his phone (`/api/frontier-phone`) or its camera (`web/qr.ts`). His photo library
+comes in as dates and places only (`scripts/photo-dates.py`, then `web/album.ts` groups them and `web/album.tsx` asks keep or skip).
 `web/outside.ts` is every request that isn't a map square. The light version draws less here, but the lights keep moving
 (`asksStill()`, not `prefers-reduced-motion`, which the light version sets for every page). His items live with Home's (`api/_home`), and the Desk hands them over in
 `apps/desk/src/frontier/feed.ts`. Map credits stay on screen. Rules from Nikita: black and gold like the first network
-view, nothing invented, and his home only in the private store.
+view, nothing invented, and his home only in the private store. Once a day it writes what was in his calendar and is over into the journal (`web/past.ts`: only outings with a hall of their own); Skippy writes a memory he tells (`frontier_remember`).
 
 Home (#1360) came later and is the Desk's first page, at `/` and `/home`; the Senate moved to `/senate`. `web/HomePage.tsx`
 is the day: the Tide (`tide.ts`, one WebGL sheet of points, where now is a line of light and each thing ahead a swell),

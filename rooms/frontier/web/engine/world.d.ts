@@ -83,6 +83,8 @@ export interface World {
   setFog(on: boolean): void;
   setLens(kind: string | null, color?: string): void;
   near(kind: string, at: At, n?: number): Array<At & { name: string; kind: string; d: number }>;
+  /** What has a name round a point: the places there, nearest first, and the town it is in. */
+  named(at: At): { spots: string[]; town: string | null };
   setArcs(list: Array<{ a: [number, number]; b: [number, number]; color: string; w: number }>): void;
   setSky(s: Partial<SkyFacts>): void;
   setTraffic(on: boolean): void;

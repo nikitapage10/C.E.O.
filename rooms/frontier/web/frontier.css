@@ -211,6 +211,38 @@
   color: var(--fr-dim);
   font-size: 14.5px;
 }
+.desk .fr-year button {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desk .fr-year b {
+  font: 300 23px/1.2 var(--ink-sans);
+}
+.desk .fr-year button::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 0 auto;
+  border: solid var(--fr-dim);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translate(-3px, -3px);
+}
+.desk .fr-year button[aria-expanded="true"]::after {
+  transform: rotate(-135deg) translate(-3px, -3px);
+}
+.desk .fr-year button:hover b {
+  color: var(--fr-soft);
+}
 .desk .fr-panel p {
   color: var(--fr-soft);
   text-wrap: pretty;
@@ -989,6 +1021,24 @@
   max-width: 42ch;
   color: var(--fr-soft);
   font-size: 17px;
+}
+.desk .fr-album h2 svg {
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.3em;
+  color: var(--c);
+  vertical-align: -0.04em;
+}
+.desk .fr-survey .fr-al-left {
+  font-size: 15px;
+}
+.desk .fr-album .fr-sv-near [aria-pressed="true"] {
+  border-color: var(--c, #f2cb86);
+  background: color-mix(in srgb, var(--c, #f2cb86) 18%, transparent);
+}
+.desk .fr-album[data-over] .fr-sv-in {
+  outline: 1px dashed var(--c, #f2cb86);
+  outline-offset: 18px;
 }
 .desk .fr-lights {
   position: relative;

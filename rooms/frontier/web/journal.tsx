@@ -33,7 +33,20 @@ function Moment({ m, today, onOpen }: { m: Memory; today: string; onOpen: (id: s
   );
 }
 
-export function JournalPanel({ pins, memories, today, onTrip, onMoment, onFind, onHome, onPhotos }: { pins: TripPin[]; memories: Memory[]; today: string; onTrip: (id: string) => void; onMoment: (id: string) => void; onFind: (t: TripPin["trip"]) => void; onHome: () => void; onPhotos: (f: File[]) => void }) {
+/** The years he opened or closed, so coming back from a moment finds them as he left them. */
+const folds = new Map<string, boolean>();
+/** One year of it, closed until he opens it: his journal goes back a long way. */
+function Year<T extends { c: { story: Memory[] } | null }>({ y, list, open, one }: { y: string; list: T[]; open: boolean; one: (x: T) => React.ReactNode }) {
+  const [on, setOn] = useState(folds.get(y) ?? open), trips = list.filter((x) => x.c).length, moments = list.reduce((n, x) => n + (x.c ? x.c.story.length : 1), 0);
+  return (
+    <section>
+      <h3 className="fr-year"><button type="button" aria-expanded={on} onClick={() => (folds.set(y, !on), setOn(!on))}><b>{y}</b><small>{[trips && plural(trips, "trip"), moments && plural(moments, "moment")].filter(Boolean).join(", ")}</small></button></h3>
+      {on && list.map(one)}
+    </section>
+  );
+}
+
+export function JournalPanel({ pins, memories, today, onTrip, onMoment, onFind, onHome, onPhotos, onAlbum }: { pins: TripPin[]; memories: Memory[]; today: string; onTrip: (id: string) => void; onMoment: (id: string) => void; onFind: (t: TripPin["trip"]) => void; onHome: () => void; onPhotos: (f: File[]) => void; onAlbum: () => void }) {
   const told = new Set<string>();
   const chapters = pins.map((p) => {
     const story = storyOf(p.trip, p.place, memories).filter((m) => !told.has(m.id));
@@ -60,10 +73,10 @@ export function JournalPanel({ pins, memories, today, onTrip, onMoment, onFind, 
   const one = (x: (typeof soon)[number]) => (x.c ? chapter(x.c) : <Moment key={x.m!.id} m={x.m!} today={today} onOpen={onMoment} />);
   return (
     <>
-      <AddPhotos onPhotos={onPhotos} main>Add photos</AddPhotos>
+      <div className="fr-acts"><AddPhotos onPhotos={onPhotos} main>Add photos</AddPhotos><button type="button" className="fr-b" onClick={onAlbum}>Your photo library</button></div>
       <p className="fr-quiet">They sort themselves by the day and place they were taken.</p>
       {soon.length > 0 && <section><h3>Coming up</h3>{soon.map(one)}</section>}
-      {years.map((y) => <section key={y}><h3>{y}</h3>{past.filter((x) => x.d.startsWith(y)).map(one)}</section>)}
+      {years.map((y, i) => <Year key={y} y={y} list={past.filter((x) => x.d.startsWith(y))} open={i < 1} one={one} />)}
       {ideas.length > 0 && <section><h3>Ideas</h3>{ideas.map(chapter)}</section>}
       {!pins.length && !memories.length && <p>Your trips and what happened on them are told here. Open any place, or tap the map, to write the first one down.</p>}
       <button type="button" className="fr-more" onClick={onHome}>Plan a trip on Home</button>

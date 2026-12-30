@@ -13,7 +13,8 @@
  *
  *   GET /api/haven/calendar?days=7   passkey session: { connected, zone, events: [{ id, title, start, end, allDay,
  *                                    where }] } from now, for the Desk's pages; `&back=1` a day earlier too, so today
- *                                    is whole. 503 until connected.
+ *                                    is whole; `&from=2026-10-01` from that day instead, to name what his photos
+ *                                    show he did (Frontier). 503 until connected.
  *
  * Underscore folder: Vercel never serves it as a function.
  */
@@ -375,7 +376,9 @@ export async function calendarGet(request: Request, deps: CalendarDeps & { desk:
   const asked = new URL(request.url).searchParams;
   const days = Math.min(RANGE_DAYS_MAX, Math.max(1, Math.round(Number(asked.get("days")) || 7)));
   const back = asked.get("back") === "1" ? 86_400_000 : 0;
-  const got = await readEvents(deps, deps.now - back, deps.now + days * 86_400_000 - back, PAGE_EVENTS_MAX);
+  const day = asked.get("from") ?? "", start = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
+  const from = Number.isFinite(start) ? start : deps.now - back;
+  const got = await readEvents(deps, from, from + days * 86_400_000, PAGE_EVENTS_MAX);
   if (!got.ok) return withCookie(json({ connected: got.why !== "not-connected", error: got.why }, got.why === "failed" ? 502 : 503), signed);
   return withCookie(json({ connected: true, zone: got.zone, events: got.events }), signed);
 }

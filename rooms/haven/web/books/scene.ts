@@ -38,8 +38,8 @@ export interface Dress {
   /** What only this one wears, sewn over the rest: on its body, its head, both upper arms, both forearms, both legs, and a thing of its own in its hand. */
   sewn?: { body?: readonly Patch[]; head?: readonly Patch[]; arm?: readonly Patch[]; cuff?: readonly Patch[]; leg?: readonly Patch[]; prop?: { box: readonly [number, number, number, number]; pieces: readonly Patch[] } };
 }
-/** A piece of felt: its outline, rounded through `r` steps (0 leaves it sharp), and its colour. With `line` it is a drawn line, with `glow` a light that wide, with `flat` it lies without a shadow. */
-export interface Patch { p: readonly (readonly [number, number])[]; c: string; r?: number; fur?: number; shine?: number; stitch?: string; line?: number; glow?: number; flat?: boolean }
+/** A piece of felt: its outline, rounded through `r` steps (0 leaves it sharp), and its colour. With `line` it is a drawn line, with `glow` a light that wide, with `flat` it lies without a shadow, and with `say` it is lettering `line` high, in the middle of its place. */
+export interface Patch { p: readonly (readonly [number, number])[]; c: string; r?: number; fur?: number; shine?: number; stitch?: string; line?: number; glow?: number; flat?: boolean; say?: string }
 
 export type Act = "stand" | "point" | "swing" | "cast" | "cheer" | "row" | "ride" | "run" | "duck" | "read" | "shoot" | "fly" | "sit" | "talk" | "drum" | "strum" | "leap" | "sneak" | "hold" | "dance" | "beat" | "paint" | "wave";
 export interface Player {
@@ -66,6 +66,8 @@ export interface Cut {
   /** Each part turns about `at`, slides by `move`, and comes and goes with `fade`. */
   layers: readonly { pieces: readonly Patch[]; at?: readonly [number, number]; swing?: Track; move?: readonly [Track, Track]; fade?: Track }[];
   fade?: Track;
+  /** How far its foot, its sides and its head melt into the dark. */
+  melt?: readonly [number, number, number];
 }
 
 export type PlaneKind = "rock" | "bone" | "wave" | "orb" | "fir" | "trunk" | "shard" | "pillar" | "tower" | "leaf" | "shelf" | "curtain" | "gear" | "column" | "grass" | "web";
@@ -76,6 +78,8 @@ export interface Set {
   near: string;
   trim: string;
   /** What the two far layers are cut like. */
+  /** What is painted on the cloth behind everything, in metres: x from -.5 to .5, y from 0 to .36. */
+  sky?: readonly Patch[];
   back?: "hills" | "peaks" | "city" | "trees" | "none" | "ruins" | "waves";
 }
 

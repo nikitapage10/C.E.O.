@@ -27,6 +27,15 @@ export function round(pts: readonly P[], per = 10): P[] {
   }
   return out;
 }
+/** Corners kept, but every edge a little off true, as scissors leave it. */
+export function byHand(pts: readonly P[]): P[] {
+  const out: P[] = [];
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = 7, k = Math.min(0.012, l * 0.03), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+    for (let j = 0; j < n; j++) { const t = j / n, w = j ? k * (sin(j * 2.1 + a[0] * 41 + b[1] * 23) * 0.6 + sin(j * 4.7 + a[1] * 31) * 0.4) : 0; out.push([a[0] + (b[0] - a[0]) * t + nx * w, a[1] + (b[1] - a[1]) * t + ny * w]); }
+  });
+  return out;
+}
 export const oval = (x: number, y: number, rx: number, ry = rx, wob = 0.03, seed = 1): P[] => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * PI * 2, k = 1 + wob * sin(a * 3 + seed) + wob * 0.6 * sin(a * 7 + seed * 2); return [x + cos(a) * rx * k, y + sin(a) * ry * k] as const; });
 
 /** How many slices make up a piece's thickness: fewer where each costs more. */
@@ -54,11 +63,11 @@ export class Sheet {
     if (shut) this.x.closePath();
   }
   /** Lets the foot and the two outer ends melt into the dark, so nothing seems to float. */
-  melt(foot: number, side: number) {
+  melt(foot: number, side: number, top = 0) {
     const { x } = this, [l, b, r, t] = this.box;
     x.save();
     x.globalCompositeOperation = "destination-out";
-    for (const [x0, y0, x1, y1] of [[0, b, 0, b + foot], [l, 0, l + side, 0], [r, 0, r - side, 0]] as const) {
+    for (const [x0, y0, x1, y1] of [[0, b, 0, b + foot], [l, 0, l + side, 0], [r, 0, r - side, 0], [0, t, 0, t - top]] as const) {
       if (x0 === x1 && y0 === y1) continue;
       const g = x.createLinearGradient(x0, y0, x1, y1);
       g.addColorStop(0, "rgba(0,0,0,1)");
@@ -152,9 +161,20 @@ export class Sheet {
   }
   /** A piece as a scene writes it down. */
   lay(p: Patch) {
-    if (p.glow) this.glow(p.p[0]![0], p.p[0]![1], p.glow, p.c);
+    if (p.say) {
+      const { x } = this;
+      x.save();
+      x.translate(p.p[0]![0], p.p[0]![1]);
+      x.scale(0.01, -0.01);
+      x.font = `600 ${(p.line ?? 0.1) * 100}px "Jost Variable", Jost, sans-serif`;
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillStyle = p.c;
+      x.fillText(p.say, 0, 0);
+      x.restore();
+    } else if (p.glow) this.glow(p.p[0]![0], p.p[0]![1], p.glow, p.c);
     else if (p.line) this.line(p.p, p.c, p.line);
-    else this.felt(p.r === 0 ? p.p : round(p.p, p.r ?? 10), p.c, { ...(p.fur !== undefined && { fur: p.fur }), ...(p.shine !== undefined && { shine: p.shine }), ...(p.stitch !== undefined && { stitch: p.stitch }), ...(p.flat && { flat: true }) });
+    else this.felt(p.r === 0 ? byHand(p.p) : round(p.p, p.r ?? 10), p.c, { ...(p.fur !== undefined && { fur: p.fur }), ...(p.shine !== undefined && { shine: p.shine }), ...(p.stitch !== undefined && { stitch: p.stitch }), ...(p.flat && { flat: true }) });
   }
   line(pts: readonly P[], color: string, wide: number) {
     this.x.strokeStyle = color;
@@ -201,6 +221,7 @@ export class Sheet {
       m.setColorAt(i, c.setScalar(i === n - 1 ? 1 : 0.3 + 0.07 * i));
     }
     m.renderOrder = 5 + at / 100;
+    m.userData.at = at;
     m.position.z = at * 0.013;
     m.frustumCulled = false;
     return m;

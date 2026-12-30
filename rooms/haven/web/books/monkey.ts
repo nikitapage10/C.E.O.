@@ -3,6 +3,8 @@ import type { Element } from "./element.ts";
 import { WORM } from "./own.ts";
 import { REST, acted, type Pose } from "./acts.ts";
 import { DRESS, bodyOf, boatOf, capeOf, headOf, legOf, lidsOf, lowerOf, propOf, tailOf, tieOf, upperOf, wingOf } from "./dress.ts";
+import { isLite } from "@ceo/engine/web/lite.ts";
+import { isPhone } from "@ceo/engine/web/phone.ts";
 import { PI, Sheet, clamp, cos, ease, sin, type FeltLight } from "./felt.ts";
 import { track, type Cut, type Dress, type Pace, type Patch, type Scene, type Spot3, type Track, type Worn } from "./scene.ts";
 import { heightAt } from "./world.ts";
@@ -94,14 +96,20 @@ class Piece {
   readonly group = new THREE.Group();
   readonly skins: THREE.MeshBasicMaterial[] = [];
   private parts: { g: THREE.Group; x: number; y: number; layer: Cut["layers"][number]; skin: THREE.MeshBasicMaterial }[] = [];
-  constructor(readonly cut: Cut) {}
+  private px: number;
+  constructor(readonly cut: Cut) {
+    // As fine as it will be seen: a large one gets more dots.
+    const size = typeof cut.size === "number" ? cut.size : Math.max(...(cut.size.k ?? []).map((k) => k[1]), cut.size.v ?? 0.1), [l, b, r, t] = cut.box;
+    this.px = Math.min(1500 / Math.max(r - l, t - b), Math.max(260, size * (isPhone() || isLite() ? 2600 : 3400)));
+  }
   async sew(light: FeltLight, pace: Pace): Promise<this> {
     for (const [i, l] of this.cut.layers.entries()) {
-      const s = new Sheet(this.cut.box, 380), g = new THREE.Group(), [x, y] = l.at ?? [0, 0];
+      const s = new Sheet(this.cut.box, this.px), g = new THREE.Group(), [x, y] = l.at ?? [0, 0];
       for (const p of l.pieces) {
         s.lay(p);
         await pace();
       }
+      if (this.cut.melt) s.melt(...this.cut.melt);
       // A part turns about its own joint, wherever it was drawn.
       const m = s.mesh(i * 2 + 1, light, this.cut.thick ?? THICK);
       m.position.x = -x;
@@ -184,6 +192,12 @@ export class Monkey {
       put(p.group, p.cut.at, p.cut.on, track(p.cut.size, t), track(p.cut.tilt, t), track(p.cut.turn, t), 0);
       p.act(t);
     }
+    // Far ones first, each whole before the next. What stands well behind goes behind the haze too.
+    const all = [...players, ...pieces].sort((a, b) => a.group.position.z - b.group.position.z);
+    all.forEach((f, i) => {
+      const from = f.group.position.z < -0.13 ? 2.3 + (0.6 * i) / all.length : 4.6 + (3.2 * i) / all.length, room = (f.group.position.z < -0.13 ? 0.6 : 3.2) / all.length;
+      f.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.renderOrder = from + room * Math.min(0.98, (o.userData.at as number) / 60); });
+    });
   }
 
   /** `up`, 0 to 1: how far the world has come out. */

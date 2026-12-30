@@ -15,7 +15,7 @@ import { readJson, updateJson } from "./json.js";
 import type { Book, BookSet } from "./libraryShape.js";
 
 const INDEX = "haven/scenes/index.json";
-export const SCENE_MAX = 60_000;
+export const SCENE_MAX = 90_000;
 const NAMES_MAX = 2_000;
 /** Plain names to scene keys: a series, or a title. */
 export interface SceneIndex {

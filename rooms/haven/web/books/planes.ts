@@ -126,6 +126,12 @@ export class Planes {
     const c = scene?.set ?? SET[e], back = c.back ?? (e === "stars" || e === "fleet" ? "none" : e === "sand" || e === "sea" || e === "wild" ? "hills" : "peaks"), sharp = back !== "hills", space = back === "none", all: FeltMesh[] = [];
     const cut = (w: number, h: number, seed: number) => (back === "hills" || back === "peaks" ? round(ridge(w, h, seed, sharp), sharp ? 3 : 10) : round(skyline(w, h, seed, back), back === "waves" || back === "trees" ? 4 : 2));
     const lay = (s: Sheet, at: number, z: number, thick: number) => { const m = s.mesh(at, this.light, thick); m.position.z = z; all.push(m); };
+    if (c.sky) {
+      const s = new Sheet([-0.52, -0.06, 0.52, 0.4], 1000);
+      for (const p of c.sky) { s.lay(p); await pace(); }
+      s.melt(0.05, 0.2, 0.12);
+      lay(s, -298, -0.275, 0);
+    }
     if (!space) for (const [i, b] of BACK.entries()) {
       const s = new Sheet([-b.w - 0.02, -0.07, b.w + 0.02, b.h + 0.03], 1100);
       s.felt(cut(b.w, b.h, i * 7 + 3), i ? c.mid : c.far, { fur: 0.012 });

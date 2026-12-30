@@ -14,7 +14,8 @@ import { pickAuthStore } from "../../_desk/store.js";
 import { HomeVault, homeKey } from "../devices/vault.js";
 import { krogerLinkFromEnv } from "../kroger/live.js";
 import { skipTermsFrom } from "../../_email/filter.js";
-import { addText, calendarGet, readText, removeText, type CalendarDeps, type NewEvent } from "./calendar.js";
+import { addText, readText, removeText, type CalendarDeps, type NewEvent } from "./calendar.js";
+import { calendarGet, calendarPost } from "./calendarPage.js";
 import { googleCallback, googleGet, googlePost, havenLinks, type GoogleRouteDeps } from "./route.js";
 import { havenClientFrom, nestProjectFrom } from "./oauth.js";
 import { syncTasks, type TasksResult } from "./tasks.js";
@@ -71,7 +72,18 @@ export const calendarFor = (env: Env = process.env) => ({
 
 /* ── The handlers Azure registers ── */
 
-export const calendarRoute = { GET: (request: Request) => calendarGet(request, { ...calendarDeps(), desk: googleDeps().desk }) };
+const pageDeps = (env: Env = process.env) => {
+  const blob = pickBlob(env);
+  return {
+    ...calendarDeps(env),
+    desk: googleDeps(env).desk,
+    // A trip Skippy watches goes where he puts it, instead of being moved back at the next look.
+    follow: async (title: string, start: string, to: { title: string; start: string; startAt: number } | null) => {
+      if (blob) await (await import("../../_skippy/agent/trip.js")).followWatch(blob, title, start, to);
+    },
+  };
+};
+export const calendarRoute = { GET: (request: Request) => calendarGet(request, pageDeps()), POST: (request: Request) => calendarPost(request, pageDeps()) };
 
 export const googleRoute = {
   GET: (request: Request) => googleGet(request, googleDeps()),

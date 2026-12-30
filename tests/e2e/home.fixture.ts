@@ -14,6 +14,11 @@ export interface HomeStub {
   todos: Array<{ id: string; text: string; at: string; updated: string; due?: string; done?: string }>;
   /** Every item the page saved, by key. */
   saved: Record<string, unknown>;
+  /** Every change sent to his Google Calendar, in order, and what it holds. */
+  asked: Array<Record<string, unknown>>;
+  events: Array<Record<string, unknown>>;
+  /** Set, Google refuses every change. */
+  down: boolean;
   /** Things ticked on a list, in order. */
   ticked: string[];
 }
@@ -99,7 +104,7 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
         { id: "g", title: "Coffee with Sam", start: time(3, 11), end: time(3, 12), allDay: false },
       ]
     : [];
-  const s: HomeStub = { now, items: readItems(raw, at), todos, saved: {}, ticked: [] };
+  const s: HomeStub = { now, items: readItems(raw, at), todos, saved: {}, ticked: [], asked: [], events: [...events], down: false };
 
   await page.clock.setFixedTime(now);
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
@@ -125,7 +130,25 @@ export async function stubHome(page: Page, opts: { signedIn?: boolean; now?: Dat
     }
     return r.fulfill({ json: { items: s.items } });
   });
-  await page.route((u) => u.pathname === "/api/haven/calendar", (r) => (google && signedIn ? r.fulfill({ json: { events } }) : r.fulfill({ status: 503, json: { error: "not-enabled" } })));
+  await page.route((u) => u.pathname === "/api/haven/calendar", (r) => {
+    if (!google || !signedIn) return r.fulfill({ status: 503, json: { error: "not-enabled" } });
+    if (r.request().method() === "POST") {
+      const b = r.request().postDataJSON() as { action: string; id: string; scope?: string; event?: Record<string, unknown> };
+      s.asked.push(b);
+      if (s.down) return r.fulfill({ status: 502, json: { error: "failed" } });
+      const e = b.event ?? {}, had = s.events.find((x) => x.id === b.id);
+      if (b.action === "remove") {
+        s.events = s.events.filter((x) => x.id !== b.id);
+        return r.fulfill({ json: { ok: true, events: [], gone: [b.id] } });
+      }
+      const whole = typeof e.start === "string";
+      const next = { ...had, id: b.id, ...e, ...(e.start !== undefined && { allDay: whole, start: whole ? e.start : new Date(e.start as number).toISOString(), end: whole ? dayOf(new Date(Date.parse(`${String(e.end)}T12:00:00`) + 86_400_000)) : new Date(e.end as number).toISOString() }) };
+      s.events = [...s.events.filter((x) => x.id !== b.id), next];
+      return r.fulfill({ json: { ok: true, events: [next], gone: [] } });
+    }
+    const q = new URL(r.request().url()).searchParams.get("q")?.toLowerCase();
+    return r.fulfill({ json: { events: q ? s.events.filter((e) => String(e.title).toLowerCase().includes(q)) : s.events } });
+  });
   await page.route((u) => u.pathname === "/api/haven/sky", (r) => r.fulfill({ json: signedIn ? { here: { lat: 40, lon: 0, zone: "Etc/UTC", by: "home" }, sky: { words: "Partly cloudy", temp: 61, cloud: 0.4, rain: 0, snow: 0, fog: 0, storm: false, wind: 6, windFrom: 270, lying: 0, at, source: "station", ...sky } } : {} }));
   await page.route((u) => u.pathname === "/api/haven-packages", (r) => (signedIn ? r.fulfill({ json: { packages: parcel ? [{ id: "p1", kiosk: "Lobby", spot: { kind: "box", box: "14", size: "M" }, code: null, undo: false, carrier: "USPS", deliveredAt: at - 86_400_000, freeDays: 4, fee: null, cleared: null, seenAt: null }] : [], onWay: [], account: { state: "none", checkedAt: null, okAt: null }, ready: true } }) : r.fulfill({ status: 401, json: {} })));
   await page.route((u) => u.pathname === "/api/haven-meals", (r) => (signedIn ? r.fulfill({ json: { ok: true, meals: { ...fakeMeals(), week: { ...fakeMeals().week, start: day(-((now.getDay() + 6) % 7)) } }, components: [] } }) : r.fulfill({ status: 401, json: {} })));

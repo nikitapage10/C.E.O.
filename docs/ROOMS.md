@@ -251,6 +251,13 @@ and how far, `liftAt` in `current/shape.ts` how the line bends, `usePull.ts` kee
 item (`api/_home/marks.ts`), merged mark by mark. Skippy makes the same marks from what he says and reads them back
 (`tools.ts`, `api/_home/feel.ts`). It never asks, reminds, scores or reorders anything, and marks stay behind the passkey.
 
+The calendar (#1395, `/home/calendar`) reads and changes his Google Calendar: `web/google.ts` keeps what was read and lays
+his changes over it until Google answers, `web/EventCard.tsx` is the card and its form, `api/_haven/google/calendarPage.ts`
+the server's side. A plan he adds goes to Google when it is connected, so his phone and Skippy have it; a time he gives a
+to-do stays on the Desk (to-dos never go on the calendar). An entry with other people on it is never changed from here
+and nobody is ever written to. The drives Skippy blocked move with their entry at the length they had, never a new guess.
+A removal reaches Google only once its Undo is past.
+
 Step 14 removed the one-line re-exports the moves left in `apps/world/src/desk` (the engine's old paths from step 2 and
 the rooms' from steps 5 to 13): every importer, in the Desk, the Lattice, the rooms and the tests, now imports the file
 where it lives, in `rooms/<id>/` or `@ceo/engine`. `desk/pings.ts` stays, since it hands the engine the Desk's router.

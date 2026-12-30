@@ -279,7 +279,9 @@ there: it seals the Google grants.
    (`api/_haven/google/calendar.ts`, tools `calendar_read` and `calendar_add`). The Google Calendar API must be enabled
    in the Google Cloud project, and the scope added to its consent screen. Events about money or legal matters are read
    back as "Busy" with no words, and Skippy won't add one. `GET /api/haven/calendar?days=7` (passkey) gives the Desk's
-   pages the days ahead.
+   pages the days ahead, `?q=` searches a year each way, and `POST` (passkey) carries his own changes from the calendar
+   page (`api/_haven/google/calendarPage.ts`, #1395): one entry at a time, never one that other people are on, and
+   always without telling anyone.
 
 If "Hey Google, add … to my shopping list" lands in Google Keep instead of Tasks for your account, say "… to my
 Shopping list in Google Tasks", or make Tasks the default shopping list in the Google Home app if it offers it.

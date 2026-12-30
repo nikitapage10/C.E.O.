@@ -40,8 +40,8 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   it is a made-up one. Never write a measurement of it here or in the code.
 - What never moves is joined into one mesh a material (`fuse` in `kit3d.ts`): keep anything that moves or is tapped out of it.
 - Server: `api/_workshop`. `bambu.ts` signs in and reads the account, `line.ts` asks the printer for its layers, heat and
-  spools, `workshop.ts` keeps it all sealed and answers `/api/workshop`. The five-minute timer pings when a print is
-  done, paused or stopped. Both Bambu Lab interfaces are unofficial and may change.
+  spools, `workshop.ts` keeps it all sealed and answers `/api/workshop`. The five-minute timer only reads.
+  **No printer alerts on his phone** (Nikita, 2026-12-30): Bambu Lab's own app sends them. Both Bambu Lab interfaces are unofficial and may change.
 - Skippy's hands: `workshop_read` and `workshop_add` (`rooms/workshop/tools.ts`).
 - Keys, when they come, go to Key Vault only.
 

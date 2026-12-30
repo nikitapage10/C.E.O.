@@ -2440,7 +2440,12 @@
 .hm .ald>div {
   padding: 0 0 6px;
 }
-.hm .ald i {
+.hm .ald button {
+  width: calc(100% - 4px);
+  min-height: 26px;
+  margin-bottom: 3px;
+  text-align: left;
+  transition: filter .18s;
   display: block;
   font-style: normal;
   font-size: 14px;
@@ -2452,7 +2457,14 @@
   text-overflow: ellipsis;
   margin-left: 4px;
 }
+.hm .ald button:hover {
+  filter: brightness(1.25);
+}
+.hm .ald .sel {
+  filter: brightness(1.45);
+}
 .hm .ald .mid {
+  width: calc(100% + 6px);
   border-radius: 0;
   margin-left: -6px;
   color: transparent;
@@ -4839,4 +4851,123 @@ html[data-lite] .hm :is(.rn svg, .dl2 .sg.on, .pw .prg) {
 }
 .hm .hm-arr:hover {
   color: var(--g);
+}
+
+/* The calendar's own hand (#1395): a new plan drawn on a day, an event's foot to pull, and the form that changes one */
+.hm .wk .d {
+  cursor: cell;
+}
+.hm .hm-new {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  z-index: 3;
+  border-radius: 10px;
+  border: 1.5px solid var(--g);
+  background: rgba(232, 196, 128, 0.16);
+  pointer-events: none;
+}
+.hm .wk .ev .hm-foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 9px;
+  cursor: ns-resize;
+}
+.hm .wk .ev .hm-foot::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 22px;
+  height: 2px;
+  margin-left: -11px;
+  border-radius: 1px;
+  background: #ffffff90;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.hm .wk .ev:hover .hm-foot::after {
+  opacity: 1;
+}
+.hm .evf .seg {
+  display: flex;
+  margin: 8px 0 10px;
+}
+.hm .evf .seg button {
+  flex: 1;
+}
+.hm .evf .rw {
+  min-height: 46px;
+}
+.hm .evf .evp {
+  margin-top: 8px;
+  background: rgba(8, 10, 17, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 205, 0.12);
+}
+.hm .evf .evp:focus {
+  box-shadow: inset 0 0 0 1px var(--g);
+}
+.hm .evf textarea {
+  display: block;
+  padding: 9px 10px;
+  resize: vertical;
+}
+.hm .evf input[type="date"],
+.hm .evf input[type="time"] {
+  color-scheme: dark;
+}
+.hm .evl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hm .evl em {
+  font-style: normal;
+  color: var(--mu);
+}
+.hm .evl .fld {
+  width: auto;
+  text-align: right;
+}
+.hm .evf .kinds {
+  gap: 8px;
+}
+.hm .evf .kinds button {
+  width: 24px;
+  height: 24px;
+}
+.hm .evd p.evb {
+  margin: 0 0 10px;
+}
+.hm .evd .evb .go {
+  display: inline-flex;
+}
+.hm .evd .evn {
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hm .evd .evr {
+  justify-content: space-between;
+}
+.hm .bt:disabled {
+  opacity: 0.45;
+}
+.hm .mo1 s {
+  padding: 0 12px;
+  color: var(--mu);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.hm .agm {
+  margin-top: 16px;
+}
+.hm .hm-found h3 {
+  margin: 16px 0 6px;
+  color: var(--mu);
+  font-size: 16px;
+  font-weight: 300;
 }

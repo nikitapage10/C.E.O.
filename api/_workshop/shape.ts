@@ -145,10 +145,8 @@ export interface Bench {
   jobs: Job[];
   /** When the slower lists (prints and filament) were last read. */
   listsAt: number | null;
-  /** What the phone still has to be told about the printer. */
-  tell: "paused" | "finished" | "failed" | null;
 }
-export const emptyBench = (): Bench => ({ v: 1, printer: "p2s", account: { state: "none", checkedAt: null, okAt: null }, live: null, prints: [], library: [], spools: [], jobs: [], listsAt: null, tell: null });
+export const emptyBench = (): Bench => ({ v: 1, printer: "p2s", account: { state: "none", checkedAt: null, okAt: null }, live: null, prints: [], library: [], spools: [], jobs: [], listsAt: null });
 
 /** What the page gets. */
 export interface BenchView {

@@ -11,15 +11,11 @@
  * about his money or a legal matter is read back as "Busy" with no title (Skippy's memory rules, ../../_skippy/agent/
  * memory.ts chatRefusal), so those never reach the model at all.
  *
- *   GET /api/haven/calendar?days=7   passkey session: { connected, zone, events: [{ id, title, start, end, allDay,
- *                                    where }] } from now, for the Desk's pages; `&back=1` a day earlier too, so today
- *                                    is whole; `&from=2026-10-01` from that day instead, to name what his photos
- *                                    show he did (Frontier). 503 until connected.
+ * The Desk's own calendar page reads and changes the same calendar through ./calendarPage.ts.
  *
  * Underscore folder: Vercel never serves it as a function.
  */
 
-import { requireSession, withCookie, type DeskDeps } from "../../_desk/session.js";
 import { chatRefusal } from "../../_skippy/agent/memory.js";
 import { plainLine } from "../../foundry.js";
 import type { Fetch } from "../devices/http.js";
@@ -29,8 +25,6 @@ import { accessToken, GrantRefusedError, type HavenClient, type StoredGrant } fr
 export const CALENDAR_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 /** The most events one read gives back. */
 export const EVENTS_MAX = 40;
-/** The most the Desk's own pages get: two full months. */
-export const PAGE_EVENTS_MAX = 250;
 /** The longest stretch one read covers. */
 export const RANGE_DAYS_MAX = 62;
 export const TITLE_MAX = 120;
@@ -92,7 +86,7 @@ export function sayLocal(local: string): string {
 }
 const sayTime = (local: string) => sayLocal(local).split(", ")[1] ?? "";
 
-async function token(deps: CalendarDeps): Promise<{ ok: true; token: string } | { ok: false; why: CalendarFail }> {
+export async function token(deps: CalendarDeps): Promise<{ ok: true; token: string } | { ok: false; why: CalendarFail }> {
   if (!deps.client || !deps.vault) return { ok: false, why: "not-connected" };
   const grant = await deps.vault.read<StoredGrant>("google-calendar").catch(() => null);
   if (!grant) return { ok: false, why: "not-connected" };
@@ -106,7 +100,7 @@ async function token(deps: CalendarDeps): Promise<{ ok: true; token: string } | 
   }
 }
 
-async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown, method?: "DELETE" | "PATCH"): Promise<{ status: number; body: Record<string, unknown> }> {
+export async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown, method?: "DELETE" | "PATCH"): Promise<{ status: number; body: Record<string, unknown> }> {
   const res = await deps.fetch(url, {
     method: method ?? (body === undefined ? "GET" : "POST"),
     headers: { Authorization: `Bearer ${tok}`, Accept: "application/json", ...(body !== undefined && { "Content-Type": "application/json" }) },
@@ -126,12 +120,12 @@ async function call(deps: CalendarDeps, tok: string, url: string, body?: unknown
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 /** Why Google said no: the Calendar API not switched on for the project is its own answer, not a lost connection. */
-const refusal = (got: { status: number; body: Record<string, unknown> } | null): CalendarFail => {
+export const refusal = (got: { status: number; body: Record<string, unknown> } | null): CalendarFail => {
   if (!got || (got.status !== 401 && got.status !== 403)) return "failed";
   const said = JSON.stringify(got.body.error ?? "").toLowerCase();
   return got.status === 403 && /accessnotconfigured|service_disabled|has not been used|is disabled/.test(said) ? "api-off" : "refused";
 };
-const isZone = (z: string) => {
+export const isZone = (z: string) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: z });
     return true;
@@ -141,7 +135,7 @@ const isZone = (z: string) => {
 };
 
 /** One of Google's events as ours, in the calendar's own time; null for a cancelled one. */
-function eventOf(raw: unknown, zone: string, skipTerms: readonly string[]): CalEvent | null {
+export function eventOf(raw: unknown, zone: string, skipTerms: readonly string[]): CalEvent | null {
   const e = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (e.status === "cancelled" || typeof e.id !== "string") return null;
   const s = (e.start ?? {}) as Record<string, unknown>;
@@ -225,7 +219,7 @@ export async function addEvent(deps: CalendarDeps, ev: NewEvent): Promise<Added>
 }
 
 /** The drive out rings on his phone's own calendar ten minutes before it is time to leave. */
-const LEAVE_ALERT = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } };
+export const LEAVE_ALERT = { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } };
 
 /** The calendar's zone, and a local time in it as a moment; null when the calendar can't be read. */
 export async function zoneOf(deps: CalendarDeps): Promise<{ zone: string; abs: (local: string) => number; local: (at: number) => string } | null> {
@@ -317,7 +311,7 @@ export async function addText(deps: CalendarDeps, ev: NewEvent): Promise<{ ok: b
 
 export type Removed = { ok: true; removed: CalEvent[] } | { ok: false; why: CalendarFail | "none" | "which"; could?: CalEvent[] };
 
-const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
+export const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, "").replace(/\s+/g, " ").trim();
 
 /**
  * Takes one appointment off the calendar: the one between `from` and `to` (epoch ms) whose title these words name. Its
@@ -366,19 +360,4 @@ export async function removeText(deps: CalendarDeps, title: string, from?: strin
   if (got.why === "none") return { ok: false, text: "Nothing was removed: no appointment by that name in that stretch. calendar_read shows what is there." };
   if (got.why === "which") return { ok: false, text: `Nothing was removed: more than one fits. Ask him which: ${(got.could ?? []).map(line).join("; ")}. Then call again with from and to around that one.` };
   return { ok: false, text: `Nothing was removed. ${FAIL_SAY[got.why]}` };
-}
-
-/** GET /api/haven/calendar: the days ahead, for the Desk's own pages. Passkey session only. */
-export async function calendarGet(request: Request, deps: CalendarDeps & { desk: DeskDeps }): Promise<Response> {
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
-  const signed = await requireSession(request, deps.desk);
-  if (!signed.ok) return signed.response;
-  const asked = new URL(request.url).searchParams;
-  const days = Math.min(RANGE_DAYS_MAX, Math.max(1, Math.round(Number(asked.get("days")) || 7)));
-  const back = asked.get("back") === "1" ? 86_400_000 : 0;
-  const day = asked.get("from") ?? "", start = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
-  const from = Number.isFinite(start) ? start : deps.now - back;
-  const got = await readEvents(deps, from, from + days * 86_400_000, PAGE_EVENTS_MAX);
-  if (!got.ok) return withCookie(json({ connected: got.why !== "not-connected", error: got.why }, got.why === "failed" ? 502 : 503), signed);
-  return withCookie(json({ connected: true, zone: got.zone, events: got.events }), signed);
 }

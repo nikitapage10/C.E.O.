@@ -1,14 +1,10 @@
-import { useEffect } from "react";
-import { create } from "zustand";
-import { useDeskAuth } from "@ceo/engine/web/signin.ts";
 import type { Items } from "../../../api/_home/shape.ts";
 import { areaOf, isArea, type Area, type Trip } from "./model.ts";
 import { addDays, dayKey, daysTo, hourOf, weekday } from "./time.ts";
 
 /**
  * Home's calendar (#1360): his Google Calendar (read through /api/haven/calendar, passkey only), what he put on it here,
- * the to-dos he gave a time, and his trips, as one list per day. Reading and laying out are pure; the store only
- * fetches.
+ * the to-dos he gave a time, and his trips, as one list per day. Pure: what fetches and changes is ./google.ts.
  */
 
 export type Cat = Area | "busy";
@@ -20,8 +16,14 @@ export interface Ev {
   b: number;
   n: string;
   c: Cat;
-  /** His own entry's id, which he can move; Google's are looked at only. */
+  /** The id of an entry kept only on the Desk. */
   own?: string;
+  /** Google's id for it, for one of Google's. */
+  g?: string;
+  /** Others are on it, or Google keeps it: looked at only. */
+  lock?: boolean;
+  /** One time of a repeating one. */
+  series?: string;
   /** The to-do it holds a time for. */
   todo?: string;
   weekly?: boolean;
@@ -37,6 +39,7 @@ export interface Bar {
   n: string;
   c: Cat;
   trip?: string;
+  g?: string;
 }
 export interface Own {
   id: string;
@@ -51,13 +54,23 @@ export interface Own {
   /** The weeks it doesn't happen. */
   skip: string[];
 }
-interface GoogleEvent {
+/** One of Google's as the server sends it (api/_haven/google/calendarPage.ts). */
+export interface GoogleEvent {
   id: string;
   title: string;
   start: string;
   end: string;
   allDay: boolean;
   where?: string;
+  notes?: string;
+  rich?: true;
+  join?: string;
+  link?: string;
+  series?: string;
+  lock?: "others" | "google";
+  hidden?: true;
+  kind?: string;
+  alert?: number;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -103,20 +116,20 @@ export function readGoogle(v: unknown): { evs: Ev[]; bars: Bar[] } {
     if (!e || typeof e.id !== "string" || typeof e.start !== "string" || typeof e.end !== "string") continue;
     const n = (typeof e.title === "string" && e.title.trim()) || "Busy";
     // No title is "busy" and nothing more: most often work.
-    const c: Cat = n === "Busy" ? "busy" : guess(n);
+    const c: Cat = e.kind === "busy" || isArea(e.kind) ? e.kind : n === "Busy" ? "busy" : guess(n);
     if (e.allDay) {
       const from = e.start.slice(0, 10), last = addDays(e.end.slice(0, 10), -1);
-      if (DAY.test(from)) bars.push({ id: `g-${e.id}`, from, to: last < from ? from : last, n, c });
+      if (DAY.test(from)) bars.push({ id: `g-${e.id}`, from, to: last < from ? from : last, n, c, g: e.id });
       continue;
     }
     const s = momentIn(zone, e.start), f = momentIn(zone, e.end);
     if (!Number.isFinite(s) || !Number.isFinite(f) || f <= s) continue;
     const d0 = dayKey(s), span = Math.min(14, daysTo(d0, dayKey(f - 1)));
-    for (let i = 0; i <= span; i++) evs.push({ id: `g-${e.id}${i ? `-${i}` : ""}`, d: addDays(d0, i), a: i ? 0 : hourOf(s), b: i < span ? 24 : hourOf(f) || 24, n, c, ...(i && { rest: true }), ...(typeof e.where === "string" && e.where && { where: e.where.slice(0, 160) }) });
+    for (let i = 0; i <= span; i++) evs.push({ id: `g-${e.id}${i ? `-${i}` : ""}`, d: addDays(d0, i), a: i ? 0 : hourOf(s), b: i < span ? 24 : hourOf(f) || 24, n, c, g: e.id, ...(e.lock && { lock: true }), ...(e.series && { series: e.series }), ...(i && { rest: true }), ...(typeof e.where === "string" && e.where && { where: e.where.slice(0, 160) }) });
   }
   return { evs, bars };
 }
-const guess = (n: string): Cat => {
+export const guess = (n: string): Cat => {
   const a = areaOf(n);
   if (a !== "home") return a;
   return /\b(dinner|lunch|brunch|drinks|coffee|wedding|date)\b/i.test(n) ? "people" : /\b(clean|repair|delivery|vet|plumber|maintenance)\b/i.test(n) ? "home" : "busy";
@@ -179,53 +192,5 @@ export function lanesOf(evs: readonly Ev[]): Map<string, [lane: number, of: numb
   return out;
 }
 
-export type GoogleState = "idle" | "live" | "not-connected" | "refused" | "api-off" | "failed" | "off";
-export const useGoogleCalendar = create<{ state: GoogleState; evs: Ev[]; bars: Bar[]; read: () => Promise<void> }>((set) => ({
-  state: "idle",
-  evs: [],
-  bars: [],
-  read: async () => {
-    if (useDeskAuth.getState().auth.status !== "in") return set({ state: "off", evs: [], bars: [] });
-    try {
-      const res = await fetch("/api/haven/calendar?days=62&back=1", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
-      if (res.status === 401) return useDeskAuth.getState().lost();
-      const got: unknown = (res.headers.get("content-type") ?? "").includes("json") ? await res.json().catch(() => null) : null;
-      if (res.ok && got) return set({ state: "live", ...readGoogle(got) });
-      const why = (got as { error?: unknown } | null)?.error;
-      set({ state: res.status === 404 ? "off" : why === "not-connected" || why === "refused" || why === "api-off" ? why : "failed" });
-    } catch {
-      set((s) => ({ state: s.state === "live" ? "live" : "failed" }));
-    }
-  },
-}));
-
-/** Google's events, read on opening and each time the page comes back into view, at most every few minutes. */
-export function useCalendarSync() {
-  const auth = useDeskAuth((s) => s.auth.status);
-  useEffect(() => {
-    if (auth === "checking") return;
-    let at = 0, tries = 0, again = 0;
-    const read = () => {
-      if (document.visibilityState !== "visible" || Date.now() - at < 180_000) return;
-      at = Date.now();
-      // A phone just picked up often has no signal for a second: a first try that fails gets another soon.
-      void useGoogleCalendar.getState().read().then(() => {
-        if (useGoogleCalendar.getState().state !== "failed" || tries++ >= 3) return;
-        at = 0;
-        again = window.setTimeout(read, 4000 * tries);
-      });
-    };
-    read();
-    const id = window.setInterval(read, 300_000);
-    document.addEventListener("visibilitychange", read);
-    return () => {
-      window.clearInterval(id);
-      window.clearTimeout(again);
-      document.removeEventListener("visibilitychange", read);
-    };
-  }, [auth]);
-}
-
-/** Why Google's events aren't there, in a line, or null when they are. */
-export const googleNote = (s: GoogleState): string | null =>
-  s === "api-off" ? "Google Calendar is connected but switched off in Google Cloud." : s === "not-connected" ? "Google Calendar isn't connected yet." : s === "refused" ? "Google Calendar needs connecting again." : s === "failed" ? "Google Calendar didn't answer." : null;
+/** His Google Calendar itself, read and changed (./google.ts). */
+export { googleNote, useCalendarSync, useGoogleCalendar, type GoogleState } from "./google.ts";

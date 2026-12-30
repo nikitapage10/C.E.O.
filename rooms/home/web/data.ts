@@ -3,13 +3,14 @@ import type { Items } from "../../../api/_home/shape.ts";
 import type { Todo } from "../../../api/_today/todos.ts";
 import { openTodos, useTodos } from "@ceo/desk/todos/todos.ts";
 import type { PageProps } from "@ceo/desk/roomPages.ts";
-import { calendarOf, ownOf, ownValue, freeOf, useGoogleCalendar, type Calendar, type Own } from "./calendar.ts";
+import { calendarOf, guess, ownOf, ownValue, freeOf, useGoogleCalendar, type Calendar, type Cat, type Own } from "./calendar.ts";
+import { addGoogle, canChange, changeGoogle, changeSeries, googleId, googleOf, removeGoogle, spanOf, type Change, type RepeatWord, type Sent } from "./google.ts";
 import { newId, put, useHomeItems } from "./homeStore.ts";
 import { arrangedOf, isOnHome, isPin, learnedOf, partOf, snoozed, snoozeEnds, used, woken, type Arranged, type DayPart, type Learned, type SnoozeFor } from "./layout.ts";
 import { areaOf, colorOf, dayOf, goalsOf, habitsOf, isDone, nextRound, noted, papersOf, readGoal, readHabit, readTrip, taskOf, tasksOf, tripsOf, type DayFacts, type Goal, type Habit, type Paper, type Task, type TaskFacts, type Trip } from "./model.ts";
 import { readLine } from "./nl.ts";
 import { addDays, clock, dayKey, dayWord, hourOf, momentOf } from "./time.ts";
-import { focusOn, say, useFocus } from "./ui.ts";
+import { focusOn, pick, say, useFocus, type Draft } from "./ui.ts";
 import { titleOf } from "./thread.ts";
 
 /** Everything Home's pages read, worked out once, and everything they can do to it. */
@@ -137,17 +138,119 @@ export function addLine(h: HomeData, said: string, o: { events?: boolean; p?: Pa
   const l = readLine(said, h.today);
   if (!l.n) return null;
   if (o.events && l.a !== null) {
-    addEvent({ n: l.n, c: o.p?.a ?? l.c, d: l.d ?? h.today, a: l.a, b: Math.min(24, l.a + (l.len ?? 1)), skip: [] });
+    const d = l.d ?? h.today;
+    addPlan({ n: l.n, ...(o.p?.a && { c: o.p.a }), s: momentOf(d, l.a), f: momentOf(d, l.a) + (l.len ?? 1) * 3_600_000, ...(l.where && { where: l.where }), ...(l.rep && { repeat: l.rep }) });
     return null;
   }
+  const rep = l.rep === "day" || l.rep === "week" || l.rep === "month" ? l.rep : null;
   const due = l.d || l.a !== null ? momentOf(l.d ?? h.today, l.a ?? 9) : undefined;
-  const { id, back } = change(null, { kind: "add", text: l.n, ...(due && { due }) });
-  if (id) put(`task:${id}`, { a: l.c, m: l.len ? Math.max(5, Math.round(l.len * 60)) : 15, p: l.p ?? 3, ...o.p });
+  const { id, back } = change(null, { kind: "add", text: rep || !l.rep ? l.n : `${l.n} ${l.repSaid}`, ...(due && { due }) });
+  if (id) put(`task:${id}`, { ...(rep && { rep }), a: l.c, m: l.len ? Math.max(5, Math.round(l.len * 60)) : 15, p: l.p ?? 3, ...o.p });
   say("Added", back);
   return id;
 }
 
-/* ── Events ── */
+/* ── Plans: on his Google Calendar when it is connected, so his phone and Skippy have them too ── */
+
+/** A plan as he makes it: moments, or whole days by their keys. */
+export interface Plan {
+  n: string;
+  /** Left out, its words say what kind it is. */
+  c?: Cat;
+  s: number | string;
+  f: number | string;
+  where?: string;
+  notes?: string;
+  alert?: number | null;
+  repeat?: RepeatWord;
+}
+const dayOfStart = (s: number | string) => (typeof s === "string" ? s : dayKey(s));
+const named = (p: Pick<Plan, "n" | "s">) => `${titleOf(p.n)}, ${dayWord(dayOfStart(p.s), dayKey(Date.now()))}${typeof p.s === "string" ? "" : ` ${clock(hourOf(p.s))}`}`;
+/** Puts a plan on the calendar and gives the id it has there; null when only Google could hold it and it isn't connected. */
+export function addPlan(p: Plan): string | null {
+  if (canChange()) {
+    const id = googleId();
+    void addGoogle(id, { title: p.n, start: p.s, end: p.f, ...(p.c && { kind: p.c }), ...(p.where && { where: p.where }), ...(p.notes && { notes: p.notes }), ...(p.alert !== undefined && { alert: p.alert }), ...(p.repeat && { repeat: p.repeat }) }).then((got) => {
+      if (got.ok) return;
+      // Never lost: kept on the Desk, where one tap tries again, or opened again when the Desk can't hold it.
+      if (keep(p)) return say("Google didn’t answer. It’s kept on the Desk");
+      pick({ draft: draftOf(p), event: null });
+      say("Google didn’t answer. It isn’t saved yet");
+    });
+    say(named(p), () => removeGoogle(id, false, () => say("That didn’t come off. Try again")));
+    return `g-${id}`;
+  }
+  const own = keep(p);
+  if (own) say(named(p), () => put(`event:${own}`, null));
+  return own && (p.repeat ? `o-${own}@${dayOfStart(p.s)}` : `o-${own}`);
+}
+/** On the Desk alone: an hour or more of one day, once or every week. */
+function keep(p: Plan): string | null {
+  if (typeof p.s === "string" || typeof p.f === "string" || (p.repeat && p.repeat !== "week")) return null;
+  const d = dayKey(p.s), a = hourOf(p.s), b = a + (p.f - p.s) / 3_600_000;
+  if (b > 24) return null;
+  const id = newId();
+  put(`event:${id}`, ownValue({ id, n: p.n, c: p.c ?? guess(p.n), d, a, b, ...(p.repeat && { weekly: true }), skip: [] }));
+  return id;
+}
+export const draftOf = (p: Partial<Plan> & Pick<Plan, "s" | "f">): Draft => ({ n: "", ...p, key: newId() });
+
+const WHY = { locked: "Others are on that one, so it’s changed in Google", gone: "It’s no longer on Google Calendar", failed: "That didn’t save. It’s back as it was" } as const;
+const told = (got: Sent) => void (!got.ok && say(WHY[got.why]));
+/** One of Google's, changed; `said` is the line that tells him so. */
+export function changePlan(id: string, c: Change, said?: string) {
+  const was = googleOf(id);
+  if (!was) return;
+  const [s, f] = spanOf(was), span = was.allDay ? { start: dayKey(s), end: dayKey(f) } : { start: s, end: f };
+  const back: Change = {
+    ...(c.title !== undefined && { title: was.title }),
+    ...(c.where !== undefined && { where: was.where ?? "" }),
+    ...(c.notes !== undefined && { notes: was.notes ?? "" }),
+    ...(c.kind !== undefined && { kind: (was.kind as Cat | undefined) ?? guess(was.title) }),
+    ...(c.alert !== undefined && { alert: was.alert ?? null }),
+    ...((c.start !== undefined || c.repeat) && span),
+    ...(c.repeat && { repeat: "none" as const }),
+  };
+  void changeGoogle(id, c).then(told);
+  say(said ?? "Changed", () => void changeGoogle(id, back).then(told));
+}
+/** Every time of a repeating one. */
+export function changeAll(id: string, c: Change) {
+  const was = googleOf(id);
+  if (!was?.series) return;
+  const [s, f] = spanOf(was), series = was.series;
+  const back: Change = {
+    ...(c.title !== undefined && { title: was.title }),
+    ...(c.where !== undefined && { where: was.where ?? "" }),
+    ...(c.notes !== undefined && { notes: was.notes ?? "" }),
+    ...(c.kind !== undefined && { kind: (was.kind as Cat | undefined) ?? guess(was.title) }),
+    ...(c.alert !== undefined && { alert: was.alert ?? null }),
+    ...(c.shift !== undefined && { shift: -c.shift }),
+    ...(c.minutes !== undefined && { minutes: Math.round((f - s) / 60_000) }),
+  };
+  say("Changing every one");
+  void changeSeries(series, c).then((got) => (got.ok ? say("Every one is changed", () => void changeSeries(series, back).then(told)) : told(got)));
+}
+export function removePlan(id: string, later = false) {
+  const was = googleOf(id);
+  if (!was) return;
+  const back = removeGoogle(id, later, (got) => !got.ok && say(got.why === "locked" ? WHY.locked : "That didn’t come off. Try again"));
+  say(`${titleOf(was.title)} removed${later ? ", with every later one" : ""}`, back);
+}
+/** One kept on the Desk goes to Google Calendar, once Google has it. */
+export function toGoogle(id: string) {
+  const o = ownEvent(id);
+  if (!o || !canChange()) return;
+  const g = googleId();
+  say("Putting it on Google Calendar");
+  void addGoogle(g, { title: o.n, kind: o.c, start: momentOf(o.d, o.a), end: momentOf(o.d, o.b), ...(o.weekly && { repeat: "week" }) }).then((got) => {
+    if (!got.ok) return say("Google didn’t answer. It’s still on the Desk");
+    put(`event:${id}`, null);
+    say("On Google Calendar");
+  });
+}
+
+/* ── Entries kept only on the Desk ── */
 
 export function addEvent(o: Omit<Own, "id">): string {
   const id = newId();
@@ -239,12 +342,12 @@ export function removeItem(key: string, name: string) {
 export const saveLayout = (a: Arranged) => put("ui:home", { ...val("ui:home"), pins: a.pins, lay: a.lay });
 export const saveLearned = (l: Learned) => put("ui:panels", l as unknown as Record<string, unknown>);
 
-const told = new Map<string, number>();
+const seenUse = new Map<string, number>();
 /** He did something in a panel: noted once every ten minutes, so a burst of taps is one visit. */
 export function noteUse(k: string) {
   const now = Date.now();
-  if (now - (told.get(k) ?? 0) < 600_000) return;
-  told.set(k, now);
+  if (now - (seenUse.get(k) ?? 0) < 600_000) return;
+  seenUse.set(k, now);
   saveLearned(used(learnedOf(live()), k, partOf(hourOf(now)), now));
 }
 export function snooze(k: string, name: string, f: SnoozeFor) {

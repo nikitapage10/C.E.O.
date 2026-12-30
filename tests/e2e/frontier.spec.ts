@@ -106,6 +106,55 @@ test("journal: a trip found in his email holds what happened there, with his wor
   await expect.poll(saved).toMatchObject({ tr: "f-chicago", ph: ["0123456789abcdef"] });
 });
 
+test("photo library: a list from his Mac is sorted here, and only what he keeps is saved", async ({ page }) => {
+  const stub = await open(page);
+  await page.route(/\/api\/haven\/calendar\?.*from=/, (r) => r.fulfill({ json: { zone: "UTC", events: [{ id: "e1", title: "Sample Band", start: "2026-06-05T19:30:00Z", end: "2026-06-05T23:00:00Z", where: "Sample Hall" }] } }));
+  const sent: string[] = [];
+  page.on("request", (r) => void sent.push(`${r.url()} ${r.postData() ?? ""}`));
+  await page.getByRole("button", { name: "Journal" }).click();
+  await page.getByRole("button", { name: "Your photo library" }).click();
+  const row = (d: string, h: number, la: number, ln: number) => Array.from({ length: 5 }, (_, i) => `${d}T${String(h).padStart(2, "0")}:${String(i * 9).padStart(2, "0")}:00+00:00,${la},${ln}`);
+  const list = [...row("2026-06-05", 21, 39.70123, -104.90123), ...row("2026-07-01", 14, 47.61111, -122.33111), ...row("2025-05-02", 14, 39.68222, -104.95222)].join("\n");
+  await page.locator('.fr-album input[type="file"]').setInputFiles({ name: "photo-dates.csv", mimeType: "text/csv", buffer: Buffer.from(list) });
+  await expect(page.getByRole("heading", { name: "Pick a year" })).toBeVisible();
+  await page.locator(".fr-album").getByRole("button", { name: /^2026/ }).click();
+  const say = page.getByLabel("What to call it");
+  await expect(page.getByRole("heading", { name: "A trip" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip the trip" }).click();
+  await expect(say).toHaveValue("Sample Band");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { name: "A trip" })).toBeVisible();
+  await say.fill("Seattle");
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(say).toHaveValue("Sample Band");
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "2026 is done" })).toBeVisible();
+  const saved = () => Object.values(stub.saved).map((v) => (v as { n?: string } | null)?.n);
+  await expect.poll(saved).toEqual(expect.arrayContaining(["Seattle", "Sample Band"]));
+  // The list stays in the browser: nothing he hasn't kept leaves it.
+  expect(sent.join("\n")).not.toMatch(/39\.68222|104\.95222/);
+  await page.getByRole("button", { name: "Open the journal" }).click();
+  await expect(page.locator(".fr-panel")).toContainText("Sample Band");
+});
+
+test("an outing in his calendar that is over is in the journal the next time, once", async ({ page }) => {
+  const day = 86_400_000;
+  const stub = await open(page, false, { "ui:frontier": { surveyed: 1, told: "2026-01-01" } });
+  const iso = (h: number) => new Date(stub.now.getTime() - 3 * day + h * 3_600_000).toISOString();
+  await page.route(/\/api\/haven\/calendar\?.*from=/, (r) => r.fulfill({ json: { zone: "UTC", events: [{ id: "z1", title: "Sample Band", start: iso(0), end: iso(2), where: "Corner Market, 1 Sample St, Denver" }, { id: "z2", title: "Dentist", start: iso(4), end: iso(5), where: "Sample Dentist, Denver" }] } }));
+  // Today's look happened when the page opened; now it is as if he comes back a day later.
+  const told = () => (stub.saved["ui:frontier"] as { told?: string } | undefined)?.told;
+  await expect.poll(told, { timeout: 20_000 }).toBeTruthy();
+  stub.items["ui:frontier"] = { v: { surveyed: 1, told: "2026-01-01" }, at: stub.now.getTime() - 60_000 };
+  await page.reload();
+  const found = () => Object.values(stub.saved).filter((v) => (v as { s?: number } | null)?.s === 1).map((v) => (v as { n: string }).n);
+  await expect.poll(found, { timeout: 20_000 }).toContain("Sample Band");
+  expect(found()).not.toContain("Dentist");
+  await page.getByRole("button", { name: "Journal" }).click();
+  await expect(page.locator(".fr-panel")).toContainText("Sample Band");
+});
+
 test("trips are put on the map by search", async ({ page }) => {
   const stub = await open(page);
   await page.getByRole("button", { name: "Journal" }).click();

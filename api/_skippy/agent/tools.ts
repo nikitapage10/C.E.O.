@@ -844,7 +844,7 @@ const EXECUTORS: Record<string, Executor> = {
       return { ok: true, text: `${got.new ? "Wrote down" : "Updated"} "${got.title}" in the Spire: ${got.answered} of its 3 questions (cost to try, first step, what would end it) are answered.`, did: got.new ? "Wrote down a business idea" : "Updated a business idea" };
     },
   },
-  frontier_read: { run: async (_i, host) => (host.frontier ? { ok: true, text: await host.frontier.read() } : { ok: false, text: "Frontier isn't set up on this copy." }) },
+  frontier_read: { run: async (i, host) => (host.frontier ? { ok: true, text: await host.frontier.read(str(i.about)) } : { ok: false, text: "Frontier isn't set up on this copy." }) },
   frontier_add: {
     run: async (i, host) => {
       if (!host.frontier) return { ok: false, text: "Frontier isn't set up on this copy." };
@@ -852,6 +852,14 @@ const EXECUTORS: Record<string, Executor> = {
       if (got === "none") return { ok: false, text: "Nothing by that name was found on the map. Ask for the town or the street address." };
       if (!got) return { ok: false, text: "That wasn't saved. His map may be full." };
       return { ok: true, text: `${got.state === "new" ? "Saved" : "It was on his map already; updated"}: "${got.hit.name}" at ${got.hit.line}.`, did: got.state === "new" ? "Put a place on your map" : "Updated a place on your map" };
+    },
+  },
+  frontier_remember: {
+    run: async (i, host) => {
+      if (!host.frontier) return { ok: false, text: "Frontier isn't set up on this copy." };
+      const got = await host.frontier.remember(i);
+      if (typeof got === "string") return { ok: false, text: got };
+      return { ok: true, text: `${got.state === "new" ? "Written in his journal" : "It was in his journal already; his words were added"}: "${got.n}", ${got.d}${got.at ? `, at ${got.at}` : ""}.`, did: got.state === "new" ? "Wrote a memory in your journal" : "Added to a memory in your journal" };
     },
   },
   workshop_read: { run: async (_i, host) => (host.workshop ? { ok: true, text: await host.workshop.read() } : { ok: false, text: "The Workshop isn't set up on this copy." }) },

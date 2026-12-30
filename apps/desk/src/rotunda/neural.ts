@@ -1,4 +1,5 @@
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
+import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -62,7 +63,21 @@ export interface Neural {
 
 const GOLD = new Color("#c99a52");
 
-export function createNeural(o: NeuralOpts): Neural {
+/** The longest the build holds the page before it gives it back, in ms. */
+const SLICE_MS = 10;
+
+/**
+ * Lays the web, in short pieces: about 25,000 neurons and their filaments, which in one go held the page for 1.9 s on
+ * every open on Nikita's PC (timed 2026-12-30). The draws from `rnd` keep their order, so the web is the same one.
+ */
+export async function createNeural(o: NeuralOpts): Promise<Neural> {
+  let since = performance.now();
+  /** Between two pieces of the build: gives the page back once this slice is used up. */
+  const breathe = async () => {
+    if (performance.now() - since < SLICE_MS) return;
+    await yieldNow();
+    since = performance.now();
+  };
   const { scene, cam, host, reduce, phone, seats } = o;
   let seed = 23;
   const rnd = () => ((seed = (seed * 16807) % 2147483647), (seed - 1) / 2147483646);
@@ -94,6 +109,7 @@ export function createNeural(o: NeuralOpts): Neural {
   const wallR = (y: number) => 13 + ((y + 0.5) / 22) * 11;
   for (let j = 0; j < 2600 * k; j++) { const y = 0.4 + Math.pow(rnd(), 1.3) * 11; const a = rnd() * 6.283; const r = wallR(y) - 0.4; add(new Vector3(Math.cos(a) * r, y, Math.sin(a) * r), 1); }
 
+  await breathe();
   // the background: the web climbs the gallery's tiers behind the members, in segments of each member's colour (the
   // Boiler Overview's regions), dense knots behind each seat, sparse bridges between, woven through the tiers' podiums
   const BG: [number, Color][] = [];
@@ -109,6 +125,7 @@ export function createNeural(o: NeuralOpts): Neural {
     let best = 0, bd = 9; seats.forEach((s, li) => { const d = Math.abs(Math.atan2(Math.sin(a - Math.atan2(s.home.z, s.home.x)), Math.cos(a - Math.atan2(s.home.z, s.home.x)))); if (d < bd) { bd = d; best = li; } });
     bgNode(a, r, GOLD.clone().lerp(cols[best]!, Math.exp(-bd * bd / 0.03) * 0.8).multiplyScalar(0.8)); }
 
+  await breathe();
   // round 6: the Senate's dome drawn in neurons, ribs rising from the gallery's rim to the oculus, rings at its courses
   { const RIBS = phone ? 16 : 28; for (let rb = 0; rb < RIBS; rb++) { const a = (rb / RIBS) * 6.283 + 0.06; const n = 150 * k;
       for (let j = 0; j < n; j++) { const t = Math.pow(rnd(), 0.9); const ph = t * Math.PI / 2; const r = 2.6 + (21 - 2.6) * Math.cos(ph), y = 2 + 17 * Math.sin(ph);
@@ -116,15 +133,18 @@ export function createNeural(o: NeuralOpts): Neural {
     for (const ph of [0.35, 0.7, 1.05, 1.32]) { const r = 2.6 + 18.4 * Math.cos(ph), y = 2 + 17 * Math.sin(ph); const n = Math.round(r * 22 * k);
       for (let j = 0; j < n; j++) { const a = rnd() * 6.283; BG.push([NODES.length, GOLD.clone().multiplyScalar(0.17)]); add(new Vector3(Math.cos(a) * r, y + gauss() * 0.05, Math.sin(a) * r), 1); } } }
 
+  await breathe();
   // which member each neuron belongs to, and its colour: gold that warms into the room's colour near its pod
   const flat = seats.map((s) => new Vector2(s.home.x, s.home.z));
   for (const n of NODES) {
+    if (n.i % 512 === 0) await breathe();
     let best = -1, bd = 1e9; const q = new Vector2(n.p.x, n.p.z);
     flat.forEach((f, i) => { const d = q.distanceToSquared(f); if (d < bd) { bd = d; best = i; } });
     const w = n.wall ? 0 : Math.exp(-bd / 1.4);
     n.li = w > 0.25 ? best : -1;
     n.col = GOLD.clone().lerp(cols[best]!, Math.min(1, w * 1.3)).multiplyScalar(n.wall ? 0.55 : 1);
   }
+  await breathe();
   for (const [i, c] of BG) { NODES[i]!.col = c.clone().multiplyScalar(2.2); NODES[i]!.li = -1; }
   seats.forEach((s, li) => {
     const mine = NODES.filter((n) => n.li === li).sort((a, b) => a.p.distanceToSquared(s.home) - b.p.distanceToSquared(s.home));
@@ -134,6 +154,7 @@ export function createNeural(o: NeuralOpts): Neural {
   });
   for (let j = 0; j < 10; j++) { const a = (j / 10) * 6.283; let best: N | null = null, bd = 9; for (const n of NODES) { const d = (n.p.x - Math.cos(a) * 2.1) ** 2 + (n.p.z - Math.sin(a) * 2.1) ** 2; if (d < bd) { bd = d; best = n; } } if (best) best.hub = 1; }
 
+  await breathe();
   // filaments, gently bent, to the nearest few; hubs throw long bursts
   const SEG = 6; const LP: number[] = [], LS: number[] = [], LPh: number[] = [], LCol: number[] = [], LIA: number[] = [], LIB: number[] = [];
   const FIL: [Vector3, Vector3, Vector3, Color, number, number][] = []; const EDGES: number[] = [];
@@ -145,16 +166,25 @@ export function createNeural(o: NeuralOpts): Neural {
     const ph = rnd(); const c = a.col.clone().lerp(b.col, 0.5).multiplyScalar(bright);
     for (let s = 0; s < SEG; s++) for (const t of [s / SEG, (s + 1) / SEG]) { const u = 1 - t; q.set(u * u * a.p.x + 2 * u * t * ctrl.x + t * t * b.p.x, Math.max(0.01, u * u * a.p.y + 2 * u * t * ctrl.y + t * t * b.p.y), u * u * a.p.z + 2 * u * t * ctrl.z + t * t * b.p.z); LP.push(q.x, q.y, q.z); LS.push(t); LPh.push(ph); LCol.push(c.r, c.g, c.b); LIA.push(a.i); LIB.push(b.i); }
   };
-  const cell = 0.7, grid = new Map<string, number[]>(); const key = (x: number, y: number, z: number) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
-  NODES.forEach((n, i) => { const kk = key(n.p.x, n.p.y, n.p.z); const g = grid.get(kk); if (g) g.push(i); else grid.set(kk, [i]); });
-  const around = (p: Vector3, rad: number) => { const out: number[] = []; const c = Math.ceil(rad / cell); const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell), cz = Math.floor(p.z / cell); for (let x = -c; x <= c; x++) for (let y = -c; y <= c; y++) for (let z = -c; z <= c; z++) { const g = grid.get(`${cx + x},${cy + y},${cz + z}`); if (g) out.push(...g); } return out; };
+  // Neurons in boxes of 0.7, found by number: every neuron asks the boxes its reach touches.
+  await breathe();
+  const cell = 0.7, grid = new Map<number, number[]>();
+  const box = (v: number) => Math.floor(v / cell) + 512;
+  NODES.forEach((n, i) => { const kk = (box(n.p.x) * 1024 + box(n.p.y)) * 1024 + box(n.p.z); const g = grid.get(kk); if (g) g.push(i); else grid.set(kk, [i]); });
   for (const a of NODES) {
-    const rad = a.hub ? 1.3 : a.wall ? (a.p.x * a.p.x + a.p.z * a.p.z > 400 ? 1.5 : 1.0) : 0.5; const near: [number, number][] = [];
-    for (const j of around(a.p, rad)) { if (j === a.i) continue; const d = a.p.distanceToSquared(NODES[j]!.p); if (d < rad * rad) near.push([j, d]); }
+    if (a.i % 64 === 0) await breathe();
+    const { x: px, y: py, z: pz } = a.p; const far = px * px + pz * pz > 400;
+    const rad = a.hub ? 1.3 : a.wall ? (far ? 1.5 : 1.0) : 0.5; const near: [number, number][] = [];
+    const x1 = box(px + rad), y1 = box(py + rad), z1 = box(pz + rad);
+    for (let x = box(px - rad); x <= x1; x++) for (let y = box(py - rad); y <= y1; y++) for (let z = box(pz - rad); z <= z1; z++) {
+      const g = grid.get((x * 1024 + y) * 1024 + z); if (!g) continue;
+      for (const j of g) { if (j === a.i) continue; const d = a.p.distanceToSquared(NODES[j]!.p); if (d < rad * rad) near.push([j, d]); }
+    }
     near.sort((x, y) => x[1] - y[1]);
     const take = a.hub ? near.filter((_, kk) => kk % 3 === 0).slice(0, 22) : near.slice(0, 3);
-    for (const [j] of take) { if (!a.hub && j < a.i) continue; filament(a, NODES[j]!, a.hub ? 1.05 : a.wall ? (a.p.x * a.p.x + a.p.z * a.p.z > 400 ? 0.9 : 0.55) : 0.8); }
+    for (const [j] of take) { if (!a.hub && j < a.i) continue; filament(a, NODES[j]!, a.hub ? 1.05 : a.wall ? (far ? 0.9 : 0.55) : 0.8); }
   }
+  await breathe();
 
   const PN = NODES.length, PW = 256, PH = Math.ceil(PN / PW);
   const offData = new Float32Array(PW * PH * 4), velP = new Float32Array(PN * 3);
@@ -169,7 +199,12 @@ export function createNeural(o: NeuralOpts): Neural {
 
   const group = new Group(); scene.add(group);
   const lgeo = new BufferGeometry();
-  lgeo.setAttribute("position", new Float32BufferAttribute(LP, 3)); lgeo.setAttribute("s", new Float32BufferAttribute(LS, 1)); lgeo.setAttribute("ph", new Float32BufferAttribute(LPh, 1)); lgeo.setAttribute("color", new Float32BufferAttribute(LCol, 3)); lgeo.setAttribute("ia", new Float32BufferAttribute(LIA, 1)); lgeo.setAttribute("ib", new Float32BufferAttribute(LIB, 1));
+  lgeo.setAttribute("position", new Float32BufferAttribute(LP, 3)); await breathe();
+  lgeo.setAttribute("s", new Float32BufferAttribute(LS, 1)); await breathe();
+  lgeo.setAttribute("ph", new Float32BufferAttribute(LPh, 1)); await breathe();
+  lgeo.setAttribute("color", new Float32BufferAttribute(LCol, 3)); await breathe();
+  lgeo.setAttribute("ia", new Float32BufferAttribute(LIA, 1)); await breathe();
+  lgeo.setAttribute("ib", new Float32BufferAttribute(LIB, 1)); await breathe();
   const lineMat = new ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: `attribute float s, ph, ia, ib; attribute vec3 color; varying float vS, vPh, vF; varying vec3 vC; ${LIB_GL}
       void main() { vS = s; vPh = ph; vec3 p = wv(position) + mix(offAt(ia), offAt(ib), s); float ex = max(excAt(ia), excAt(ib)); p.y += ex * 0.05; vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -178,6 +213,7 @@ export function createNeural(o: NeuralOpts): Neural {
       void main() { float head = fract(time * (0.06 + vPh * 0.1) + vPh); float pulse = smoothstep(0.09, 0.0, abs(vS - head)) * step(0.55, vPh);
         float a = (0.32 + pulse * 1.0) * vF; gl_FragColor = vec4(vC * (0.75 + pulse * 1.3) * a, a); }` });
   group.add(new LineSegments(lgeo, lineMat));
+  await breathe();
 
   const NP: number[] = [], NC: number[] = [], NR: number[] = [], NS: number[] = [], NH: number[] = [], NI: number[] = [];
   for (const n of NODES) { NP.push(n.p.x, n.p.y, n.p.z); const c = n.real ? n.col.clone().lerp(new Color("#fff1d0"), 0.35) : n.col; NC.push(c.r, c.g, c.b); NR.push(rnd()); NS.push(n.hub ? 7 : n.real ? 3.6 : n.wall ? (n.p.x * n.p.x + n.p.z * n.p.z > 400 ? 2.8 + rnd() * 1.2 : 2.0) : 1.5 + rnd() * 1.6); NH.push(n.hub); NI.push(n.i); }
@@ -195,6 +231,7 @@ export function createNeural(o: NeuralOpts): Neural {
         float a = (core + halo + star) * vA; vec3 c = mix(vC, vec3(1.0, 0.96, 0.86), core * 0.55); gl_FragColor = vec4(c * a, a); }` });
   group.add(new Points(ngeo, nodeMat));
 
+  await breathe();
   // sigil nanites: ingrained in the knots (centre-weighted) and riding the filaments
   {
     const GN = Math.round(9000 * k), A: number[] = [], B: number[] = [], Cc: number[] = [], K: number[] = [], G: number[] = [], Col: number[] = [], Rr: number[] = [], IA: number[] = [], IB: number[] = [];
@@ -217,6 +254,7 @@ export function createNeural(o: NeuralOpts): Neural {
         void main() { vec2 cell = vec2(mod(vG, ${cols8}.0), floor(vG / ${cols8}.0)); vec2 uv = vec2((cell.x + gl_PointCoord.x) / ${cols8}.0, 1.0 - (cell.y + gl_PointCoord.y) / ${rows}.0); float a = texture2D(atlas, uv).a * vA; gl_FragColor = vec4(vC * a, a); }` })));
   }
 
+  await breathe();
   // packets: bright comets with short tails racing along the filaments
   {
     const PK = Math.round(90 * k), TAIL = 7, P: number[] = [], B: number[] = [], Cc: number[] = [], Ph: number[] = [], Tl: number[] = [], Col: number[] = [];
@@ -253,6 +291,7 @@ export function createNeural(o: NeuralOpts): Neural {
     for (let s = 1; s <= SEGS; s++) { const t = s / SEGS; const p = bolt.a.clone().lerp(bolt.b, t).addScaledVector(bend, Math.sin(t * Math.PI)); if (s < SEGS) p.add(new Vector3(gauss(), gauss(), gauss()).multiplyScalar(0.1 * (b ? 0.7 : 1))); boltPos.set([prev.x, prev.y, prev.z, p.x, p.y, p.z], off); off += 6; prev = p; } }
     boltGeo.attributes.position!.needsUpdate = true; };
 
+  await breathe();
   // ---- physics: each neuron a little mass on a spring; the cursor and the speakers fire them ----
   const HOMEP = new Float32Array(PN * 3); NODES.forEach((n, i) => HOMEP.set([n.p.x, n.p.y, n.p.z], i * 3));
   const NE = EDGES.length / 2, MASS = new Float32Array(PN), REFR = new Float32Array(PN), ACC = new Float32Array(PN * 3);
@@ -271,6 +310,7 @@ export function createNeural(o: NeuralOpts): Neural {
     const forks = Math.random() < 0.22 ? 2 + (Math.random() < 0.25 ? 1 : 0) : 1;
     for (let f = 0; f < forks; f++) { let nb = ADJ[DEG[i]! + Math.floor(Math.random() * n)]!; for (let c = 0; c < 2; c++) { const alt = ADJ[DEG[i]! + Math.floor(Math.random() * n)]!; if (score(alt) > score(nb)) nb = alt; } if (REFR[nb]! > 0) continue; REFR[nb] = 0.05; QUEUE.push([nb, e * (aim ? 0.955 : 0.915 + Math.random() * 0.05), 0.025 + Math.random() * 0.05, ix * 0.7 + (Math.random() - 0.5) * 0.3 * e, iy * 0.7, iz * 0.7 + (Math.random() - 0.5) * 0.3 * e, oi, aim]); }
   };
+  await breathe();
   const seatNodes = seats.map((_, li) => NODES.filter((n) => n.li === li && n.real).map((n) => n.i));
   const strike = (li: number, aim: Vector3) => { const m = seatNodes[li]!; for (let s = 0; s < 4; s++) { const i = m[Math.floor(Math.random() * m.length)]; if (i !== undefined) fire(i, 1.1, 0, 0.04, 0, i, s < 2 ? aim : null); } };
 

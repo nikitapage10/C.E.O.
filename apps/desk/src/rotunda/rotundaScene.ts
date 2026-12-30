@@ -34,6 +34,7 @@ import {
   SRGBColorSpace,
   Scene,
   ShaderMaterial,
+  Sphere,
   SphereGeometry,
   SpotLight,
   Sprite,
@@ -671,6 +672,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   const rig: SenateRig = { poses, capGeo, faceW: 512, faceH: 256, reduce, budget: 0 };
 
   const cans: { sk: SkinnedMesh; mat: MeshStandardMaterial; colour: string | null; id: string }[] = [];
+  let canSphere: Sphere | null = null;
   const makeCan = (id: string, colour: string | null, scale: number, y0: number) => {
     const model = cloneSkinned(proto);
     let mesh: SkinnedMesh | null = null;
@@ -688,6 +690,13 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       sk.material = mat;
       sk.castShadow = !PH0;
       sk.frustumCulled = false;
+      // three skins every vertex of a figure to find its middle, on the first draw, for each of the thirteen. They are
+      // the same body, so it is found once and shared out.
+      if (!canSphere) {
+        model.updateMatrixWorld(true);
+        sk.computeBoundingSphere();
+        canSphere = sk.boundingSphere;
+      } else sk.boundingSphere = canSphere.clone();
     }
     if (sk) cans.push({ sk, mat, colour, id });
     const inner = new Group();
@@ -2247,7 +2256,8 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   // Concept (2026-12-11): the Boiler's neural network laid through the chamber; the edge wires give way to it.
   // round 6 (Nikita: "very light, very loose"): the edge wires come back, faint, on the wall only.
   wires.visible = true; // round 7: an irregular triangulated skin that comes apart toward the floor's rim
-  const neural = createNeural({ scene, cam, host: canvas, reduce, phone: PH0, atlas, glyphs: Math.min(64, GLYPHS.length),
+  await yieldNow();
+  const neural = await createNeural({ scene, cam, host: canvas, reduce, phone: PH0, atlas, glyphs: Math.min(64, GLYPHS.length),
     seats: pods.map((p) => ({ id: p.s.id, colour: p.s.colour, alive: p.s.alive, working: p.s.working, home: p.home.clone() })) });
   disposables.push(neural);
   const spk = { id: "", at: new Vector3() };
@@ -2544,6 +2554,12 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
   // data-gl="on"), so the shadow pass compiles here too and the first frame on screen doesn't stall.
   await yieldNow();
   await readyFirst(renderer, scene, () => undefined).first(cam);
+  // The members' painted coats go to the graphics card one at a time, not all in the first draw.
+  for (const map of new Set(cans.map((c) => c.mat.map))) {
+    if (!map) continue;
+    await yieldNow();
+    renderer.initTexture(map);
+  }
   await yieldNow();
   renderer.render(scene, cam);
   raf = requestAnimationFrame(frame);

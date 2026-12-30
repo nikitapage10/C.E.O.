@@ -1,5 +1,8 @@
 import { COMPONENTS, DAYS, allComponents, dishOf, lunchDish, portionsOf, slotDish, type Course, type Custom, type Day, type Dish, type Ingredient, type Meal, type MealEdit, type MealsFile, type Slot, type SubEdit, type Unit } from "../../../../api/_haven/mealShape.ts";
 import { BY, standIns, type Ing, type IngRole, type Plan, type Recipe, type StandIn } from "./cooking.js";
+import { SHOP, shopName } from "./shop.ts";
+
+export { shopName };
 
 /**
  * Between the plan and the cooking. The plan (api/_haven/mealShape.ts) names food as a shop does ("Ground beef 85/15");
@@ -7,22 +10,8 @@ import { BY, standIns, type Ing, type IngRole, type Plan, type Recipe, type Stan
  * both, turns a night into what the cook view needs, and turns a change made while cooking back into plan edits.
  */
 
-const SHOP: Record<string, string> = {
-  "Ground beef": "Ground beef 85/15",
-  Sirloin: "Sirloin steak",
-  "Chicken thighs": "Chicken thighs, boneless",
-  Pita: "Pita bread",
-  Tomatoes: "Tomato",
-  Cabbage: "Green cabbage",
-  Ribeye: "Ribeye steak",
-  "Strip steak": "NY strip steak",
-  Picanha: "Picanha (sirloin cap)",
-  Shrimp: "Raw shrimp 16/20",
-  "Lobster tail": "Lobster tail, 5 oz",
-};
 const COOK: Record<string, string> = { ...Object.fromEntries(Object.entries(SHOP).map(([a, b]) => [b.toLowerCase(), a])), "shredded mexican cheese": "Shredded cheese" };
 export const cookName = (item: string): string => COOK[item.toLowerCase()] ?? item;
-export const shopName = (name: string): string => SHOP[name] ?? name;
 
 /** Whether a cook's name and a shop's item are the same food ("Lobster meat" is bought as tails). */
 export const sameFood = (name: string, item: string): boolean => cookName(item) === name || shopName(name).toLowerCase() === item.toLowerCase() || (name === "Lobster meat" && /^lobster/i.test(item));
@@ -43,7 +32,7 @@ function writtenIng(f: MealsFile, meal: Meal): Array<{ i: Ingredient; role: IngR
 /** A dish as the cook view reads it: acted out when the book knows it, else in the plan's own words. */
 export function recipeOf(f: MealsFile, meal: Meal, dish?: Dish | null, own = false): Recipe {
   const heat = Math.max(0, HEAT.indexOf(meal.spice));
-  const face = { id: meal.id, name: meal.name, from: meal.cuisine, min: meal.minutes, say: meal.blurb, p: meal.macros.protein, c: meal.macros.carbs, k: meal.macros.kcal };
+  const face = { id: meal.id, name: meal.name, from: meal.cuisine, min: meal.minutes, say: meal.blurb, p: meal.macros.protein, c: meal.macros.carbs, f: meal.macros.fat, k: meal.macros.kcal };
   const book = BY[meal.id];
   if (book && !own && !leftOut(f, meal, book)) return { ...book, ...face };
   const roleOf = new Map(writtenIng(f, meal).map((x) => [x.i.item, x.role]));

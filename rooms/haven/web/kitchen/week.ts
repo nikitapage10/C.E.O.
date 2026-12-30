@@ -85,18 +85,20 @@ export function houseOf(f: MealsFile): House {
 export const missingOf = (f: MealsFile, meal: Meal): Ingredient[] => dishOf(f, meal, meal.mine).ingredients.filter((i) => stockOf(f, i) === 0);
 
 const ROOMS: Array<[string, RegExp]> = [
-  ["Pantry", /sauce|paste|crushed|flakes|powder|cumin|beans|oil|vinegar|rice|pasta|panko|seasoning|dried|broth|chips/i],
-  ["Freezer", /shrimp|lobster|frozen|noodle/i],
+  ["Pantry", /sauce|paste|crushed|flakes|powder|cumin|beans|oil|vinegar|rice|pasta|panko|seasoning|dried|broth|chips|coconut milk|honey|mustard|capers|olives|peanut|couscous/i],
+  ["Freezer", /shrimp|lobster|scallops|frozen|noodle/i],
   ["Fridge", /beef|sirloin|kimchi|onion|egg|butter|romaine|chicken|lemon|parmesan|yogurt|pear|pea|basil|chil|cabbage|lime|cilantro|parsley|pico|cheese|steak|ribeye|picanha|lamb|cream|cucumber|tomato|tzatziki|guac|avocado|sausage|milk|mozz/i],
 ];
 export const roomFor = (item: string): string => ROOMS.find((r) => r[1].test(item))?.[0] ?? "Pantry";
 const AISLES: Array<[string, RegExp]> = [
-  ["Pantry", /sauce|paste|crushed|flakes|powder/i],
-  ["Meat and seafood", /beef|sirloin|chicken|shrimp|steak|ribeye|picanha|lamb|lobster|sausage|pork|turkey|bacon|fish|salmon|tuna/i],
-  ["Produce", /garlic|onion|shallot|pear|lemon|lime|romaine|pea|basil|chil|cabbage|cilantro|parsley|cucumber|tomato|avocado|ginger|potato|pepper(?!corn)|spinach|carrot|broccoli|asparagus|apple|banana|lettuce|mushroom|scallion|chives/i],
-  ["Dairy and eggs", /egg|butter|parmesan|pecorino|yogurt|cheese|cream|milk|mozz|tzatziki|kimchi|pico|guac/i],
+  ["Pantry", /sauce|paste|crushed|flakes|powder|broth|canned|coconut milk|vinegar|mustard|sun-dried|seasoning|old bay|mayo|ketchup|pickle|olives|capers|dried|rice|panko|chips/i],
+  ["Freezer", /frozen/i],
+  ["Bakery", /\bbuns?\b|\brolls?\b|naan|baguette|pita|tortillas/i],
+  ["Meat and seafood", /beef|sirloin|chicken|shrimp|steak|ribeye|picanha|lamb|lobster|scallops|crab|caviar|chorizo|ham\b|chuck|ribs|sausage|pork|turkey|bacon|fish|salmon|tuna/i],
+  ["Produce", /garlic|onion|shallot|pear|lemon|lime|romaine|pea|basil|chil|cabbage|cilantro|parsley|cucumber|tomato|avocado|ginger|potato|pepper(?!corn)|spinach|carrot|broccoli|asparagus|apple|banana|lettuce|mushroom|scallion|chives|orange|mint/i],
+  ["Dairy and eggs", /egg|butter|parmesan|pecorino|yogurt|cheese|cream|creme|provolone|ricotta|pesto|milk|mozz|tzatziki|kimchi|pico|guac/i],
 ];
-export const AISLE_ORDER = ["Meat and seafood", "Produce", "Dairy and eggs", "Pantry"];
+export const AISLE_ORDER = ["Meat and seafood", "Produce", "Dairy and eggs", "Bakery", "Freezer", "Pantry"];
 export const aisleOf = (item: string): string => (/^black pepper|^peanut butter/i.test(item) ? "Pantry" : (AISLES.find((a) => a[1].test(item))?.[0] ?? "Pantry"));
 
 /* ── Fill my week, repeat last week ── */
@@ -126,7 +128,7 @@ export function fillOf(f: MealsFile, from: number): Put[] {
     const cost = (m: Meal) => {
       const buy = missingOf(f, m).filter((x) => !bought.has(x.item.toLowerCase())).length;
       const again = course === "dinner" && meat(m) && (nights[i - 1] === meat(m) || nights[i + 1] === meat(m)) ? 4 : 0;
-      return buy + again + (last.has(m.id) ? 3 : 0) + Math.min(3, m.timesHad) * 0.5 - m.macros.protein / 100;
+      return buy + again + (m.minutes > 90 ? (i > 4 ? 2 : 50) : 0) + (last.has(m.id) ? 3 : 0) + Math.min(3, m.timesHad) * 0.5 - m.macros.protein / 100;
     };
     const best = fits.sort((a, b) => cost(a) - cost(b) || a.id.localeCompare(b.id))[0];
     if (!best) continue;

@@ -723,11 +723,11 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     last week only touch places still open from today on. A day that's over takes nothing. An extra portion becomes the
     next day's lunch.
   - *Cooking* (`Cook.tsx`, `cooking.js`, `method.js`, `acts3d.js`, `dish3d.js`). One view from the ingredients to "Eat."
-    Each recipe in `recipes.js` is 1 to 6 steps of short lines (`groupsOf`), and each line is acted out in 3D by one of
+    Each recipe in the book (`recipes.js`, and the fifty in `more.js`) is 1 to 6 steps of short lines (`groupsOf`), and each line is acted out in 3D by one of
     about 40 actions written in code, at most three pictures to a step (`picsOf`). Every line's number is on a picture;
     lines that share a pan share a picture and take turns. Portions, heat, a swap or something left out rewrite the
     amounts, the steps and the pictures on the spot, and are saved to the plan as ordinary edits (`book.ts`). "Tell
-    Skippy" reads plain changes on the device (`hear.ts`) and sends the rest to him. A dish that isn't in `recipes.js`
+    Skippy" reads plain changes on the device (`hear.ts`) and sends the rest to him. A dish that isn't in the book
     shows its own written steps with no pictures. Playing it costs nothing: no image or model call.
   - *After eating*, "Make it again" puts the dish on his likes and "Not for me" passes on it (`pass` with `eaten`, so the
     day it was eaten keeps it). Tonight also says when to start, what's still to buy and what to thaw (`evening.ts`).
@@ -762,8 +762,16 @@ the server, the Desk and Skippy's tools: [`api/_haven/mealShape.ts`](../api/_hav
     reached is kept on the device for half a day (`places.ts`). Every step of every recipe has to fit a 390 by 664 screen
     without scrolling. The lines grow to the largest
     size the step has room for, to be read from a step back. It adds no bar of its own, and the room's floating mic is off here on a phone.
-  - To add a recipe to the book: `recipes.js` (ingredients), `method.js` (steps), and a round plate picture in
-    `apps/world/public/kitchen/`. `kitchen.test.ts` checks the numbering and the lengths.
+  - *Finding a dish* (`find.tsx`). The rack and the phone's sheet share a search (a dish's name, where it's from, or
+    what's in it) and a row of kinds: Just added, 20 min, Beef, Chicken, Shellfish, Pasta, Asian, Mexican and so on.
+  - To add a recipe to the book: a row in `MORE` and its steps in `MORE_METHOD` (`more.js`), and a plate picture in
+    `apps/world/public/kitchen/` as `<id>.webp` (760 px) and `<id>-s.webp` (300 px). The server puts it in his private
+    catalog by itself (`api/_haven/cookbook.ts`): his own dishes stay first and untouched, and times had, "Not for me"
+    and his own version of a dish are kept while the recipe follows the book. A food the kitchen hasn't drawn yet needs a
+    line in `LOOK` (`acts3d.js`), one the shop calls something else a line in `shop.ts`. `kitchen.test.ts` and
+    `cookbook.test.ts` check the numbering, the lengths, the pictures and the looks.
+  - A dish over 90 minutes (the birria) is never planned on its own while another is left, and Fill my week keeps it to a
+    weekend.
 - **Step pictures (#1010, #1016): off since #1357.** The kitchen acts its steps out in 3D, so no step picture is made any
   more: finalizing doesn't queue them and the hourly backfill (#1026) is gone. The code in
   [`api/_haven/stepShots.ts`](../api/_haven/stepShots.ts) and the pictures already made stay, unused.

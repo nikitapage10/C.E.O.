@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Server } from "node:http";
 import { startDistServer } from "./dist-server.ts";
 import { fakeMeals } from "../../api/_haven/meals.fixture.ts";
+import { withBook } from "../../api/_haven/cookbook.ts";
 import { allComponents, applyEdit, readEdit, readMeals, shopLine, shoppingList, type MealEdit, type MealsFile } from "../../api/_haven/mealShape.ts";
 
 /**
@@ -30,12 +31,12 @@ const shoot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/kitchen-1357-${name}.png` });
 };
 
-/** The made-up week, with one dish the kitchen can act out on Wednesday (its name and steps are the site's own). */
+/** The made-up week and the cookbook's fifty, with one dish the kitchen can act out on Wednesday. */
 function week(): MealsFile {
   const raw = JSON.parse(JSON.stringify(fakeMeals()));
   const i = (item: string, qty: number, unit: string) => ({ item, qty, unit });
   raw.catalog.push({ ...raw.catalog[0], id: "gochujang-beef", name: "Gochujang beef bowls", photo: null, minutes: 25, parts: [{ role: "protein", option: "ground-beef", alts: [] }], ingredients: [i("Jasmine rice", 0.5, "cup"), i("Kimchi", 0.5, "cup"), i("Garlic", 3, "clove"), i("Eggs", 1, "each"), i("Gochujang", 1.5, "tbsp")] });
-  const got = applyEdit(readMeals(raw)!, { op: "table", put: [{ day: "wed", course: "dinner", meal: "gochujang-beef" }] }, 0);
+  const got = applyEdit(readMeals(withBook(raw))!, { op: "table", put: [{ day: "wed", course: "dinner", meal: "gochujang-beef" }] }, 0);
   if (!got.ok) throw new Error(got.error);
   return got.file;
 }
@@ -373,6 +374,26 @@ test("DoorDash shops for anything, with or without the list, and asks before a s
   await expect(ask).toHaveCount(0);
 });
 
+test("eighty dishes are easy to find: what's just added, or a word he types", async ({ page }) => {
+  await open(page);
+  const rack = page.getByRole("group", { name: /^Your dishes/ });
+  await page.getByRole("button", { name: "Just added" }).click();
+  await expect(rack.getByRole("button")).toHaveCount(50);
+  // The title is styled before the DoorDash half has ever been opened.
+  const [prep, dash] = await Promise.all(["Meal prep", "DoorDash"].map((n) => page.locator(".kt-two").getByRole("button", { name: n }).boundingBox()));
+  expect(dash!.x - (prep!.x + prep!.width)).toBeGreaterThan(12);
+  await shoot(page, "just-added");
+  const find = page.getByRole("searchbox", { name: "Find a dish" });
+  await find.fill("scal");
+  await expect(rack.getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Seared scallops and risotto" })).toBeVisible();
+  await rack.getByRole("button", { name: "Seared scallops and risotto" }).click();
+  await place(page, "Thursday").click();
+  await expect(place(page, "Thursday")).toHaveAccessibleName(/Seared scallops and risotto/);
+  await find.fill("zebra");
+  await expect(page.getByText('No dish with "zebra" in it.')).toBeVisible();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("nothing runs off the side", async ({ page }) => {
@@ -389,13 +410,52 @@ test.describe("on a phone", () => {
 
   const wide = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
+  test("new dishes read cleanly on a small phone: every step fits, and no line starts with a comma", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await open(page);
+    for (const [find, name] of [["crab cakes", "Crab cakes"], ["enchiladas", "Chicken enchiladas"]] as const) {
+      await page.getByRole("button", { name: "Change tonight" }).tap();
+      const sheet = page.getByRole("dialog", { name: "Today's dinner" });
+      await sheet.getByRole("button", { name: "Choose another dish" }).tap();
+      await sheet.getByRole("searchbox", { name: "Find a dish" }).fill(find);
+      await sheet.getByRole("button", { name: new RegExp(`^${name}`) }).tap();
+      await page.getByRole("button", { name: "Cook tonight" }).tap();
+      const cook = page.getByRole("dialog", { name: new RegExp(`^Cooking ${name}`) });
+      const next = cook.getByRole("button", { name: /^(Next|It's on the table)/ });
+      await expect(next).toBeVisible();
+      for (let step = 1; await next.count(); step++) {
+        const at = `${name}, step ${step}`;
+        expect(await cook.locator(".scr").evaluate((e) => e.scrollHeight - e.clientHeight), at).toBeLessThan(21);
+        const loose = await cook.locator(".do .ends").evaluateAll((all) =>
+          all.filter((e) => {
+            const r = document.createRange();
+            r.selectNodeContents(e.lastChild!);
+            const dot = r.getBoundingClientRect();
+            const word = e.querySelector("button")!.getBoundingClientRect();
+            return dot.left < word.left + 2 || dot.top > word.bottom - 2 || dot.right > innerWidth;
+          }).map((e) => e.textContent),
+        );
+        expect(loose, at).toEqual([]);
+        if (step === 1) await shoot(page, `phone-${find.replace(" ", "-")}`);
+        await next.tap();
+        await page.waitForTimeout(500);
+      }
+      await cook.getByRole("button", { name: "Done", exact: true }).tap();
+      await expect(cook).toHaveCount(0);
+    }
+  });
+
   test("tonight comes first: pick a dish, cook it by swiping, and come back to the same step", async ({ page }) => {
     const store = await open(page);
     // His day's options and every dish are a tap away, in a sheet.
     await page.getByRole("button", { name: "Change tonight" }).tap();
     const sheet = page.getByRole("dialog", { name: "Today's dinner" });
     await sheet.getByRole("button", { name: "Choose another dish" }).tap();
+    await sheet.getByRole("searchbox", { name: "Find a dish" }).fill("chicken naan");
+    await expect(sheet.getByRole("button", { name: /^Chicken tikka skewers/ })).toBeVisible();
+    await sheet.getByRole("button", { name: "Just added" }).tap();
     await shoot(page, "phone-picker");
+    await sheet.getByRole("button", { name: "All", exact: true }).tap();
     await sheet.getByRole("button", { name: /^Gochujang beef bowls/ }).tap();
     await expect(sheet).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Tonight" }).getByRole("heading")).toHaveText("Gochujang beef bowls");

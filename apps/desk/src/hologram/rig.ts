@@ -261,17 +261,21 @@ export function wipeFace(source: Texture, mesh: SkinnedMesh): Texture {
       }
   }
 
+  // Everything below asks only about these, in the picture's own order: the head is a small part of a big picture, and
+  // reading all of it again for every ring held the page 0.25 s on each open (Nikita's PC, 2026-12-30).
+  const head: number[] = [];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) head.push(i);
+  const edge = (i: number) => i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1;
   // The skin's own tone: the middle of what is on the head. Paint is what stands well off it, darker or whiter.
   const tones: number[] = [];
   const lum = (o: number) => (px[o]! * 0.299 + px[o + 1]! * 0.587 + px[o + 2]! * 0.114) / 255;
-  for (let i = 0; i < mask.length; i += 7) if (mask[i]) tones.push(lum(i * 4));
+  for (const i of head) if (i % 7 === 0) tones.push(lum(i * 4));
   if (tones.length < 50) return source;
   tones.sort((p, q) => p - q);
   const skin = tones[Math.floor(tones.length * 0.5)]!;
   const paint = new Uint8Array(W * H);
   let any = 0;
-  for (let i = 0; i < mask.length; i++) {
-    if (!mask[i]) continue;
+  for (const i of head) {
     const l = lum(i * 4);
     if (l < skin * 0.88 || l > Math.min(0.985, skin + 0.09)) {
       paint[i] = 1;
@@ -282,33 +286,27 @@ export function wipeFace(source: Texture, mesh: SkinnedMesh): Texture {
   // The paint's soft edge goes too: two texels out, inside the mask.
   for (let k = 0; k < 2; k++) {
     const grow: number[] = [];
-    for (let y = 1; y < H - 1; y++)
-      for (let x = 1; x < W - 1; x++) {
-        const i = y * W + x;
-        if (mask[i] && !paint[i] && (paint[i - 1] || paint[i + 1] || paint[i - W] || paint[i + W])) grow.push(i);
-      }
+    for (const i of head) if (!edge(i) && !paint[i] && (paint[i - 1] || paint[i + 1] || paint[i - W] || paint[i + W])) grow.push(i);
     for (const i of grow) paint[i] = 1;
   }
   // Fill it in from the skin beside it, ring by ring, so the head keeps its own shading.
+  let left = head.filter((i) => paint[i] && !edge(i));
   for (let pass = 0; pass < 200; pass++) {
     const fill: [number, number, number, number][] = [];
-    for (let y = 1; y < H - 1; y++)
-      for (let x = 1; x < W - 1; x++) {
-        const i = y * W + x;
-        if (!paint[i]) continue;
-        let r = 0;
-        let g = 0;
-        let b = 0;
-        let n = 0;
-        for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) {
-          if (paint[j] || !mask[j]) continue;
-          r += px[j * 4]!;
-          g += px[j * 4 + 1]!;
-          b += px[j * 4 + 2]!;
-          n++;
-        }
-        if (n) fill.push([i, r / n, g / n, b / n]);
+    for (const i of left) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) {
+        if (paint[j] || !mask[j]) continue;
+        r += px[j * 4]!;
+        g += px[j * 4 + 1]!;
+        b += px[j * 4 + 2]!;
+        n++;
       }
+      if (n) fill.push([i, r / n, g / n, b / n]);
+    }
     if (!fill.length) break;
     for (const [i, r, g, b] of fill) {
       px[i * 4] = r;
@@ -316,6 +314,7 @@ export function wipeFace(source: Texture, mesh: SkinnedMesh): Texture {
       px[i * 4 + 2] = b;
       paint[i] = 0;
     }
+    left = left.filter((i) => paint[i]);
   }
   ctx.putImageData(data, 0, 0);
   const tex = new CanvasTexture(canvas);

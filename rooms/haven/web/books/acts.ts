@@ -11,7 +11,8 @@ const ACTS: Record<Act, (t: number, s: number) => Partial<Pose>> = {
   hold: (t, s) => ({ b: 0.7, eb: 1.3 + 0.05 * sin(t * 1.4 + s), prop: -0.05, a: 0.7, ea: 1.2, head: 0.05 * sin(t + s) }),
   point: (t, s) => ({ a: 1.75 + 0.08 * sin(t * 3 + s), ea: -0.1, b: 0.8, eb: 0.8, prop: -0.1, lean: 0.12, head: -0.1 }),
   wave: (t, s) => ({ a: 2.4, ea: 0.3 + 0.5 * sin(t * 7 + s), b: 0.8, eb: 0.7, prop: -0.1, head: 0.1 }),
-  swing: (t, s) => { const k = (0.5 + 0.5 * sin(t * 2.3 + s)) ** 4; return { b: 2.3 - 1.5 * k, eb: 0.5 - 0.3 * k, prop: 0.5 - 1.9 * k, a: 0.7 + 0.8 * k, ea: 0.8, lean: 0.18 - 0.42 * k, la: 0.25 + 0.3 * k, lb: 0.3, head: -0.1, up: 0.05 * sin(PI * k), cape: 0.3 * k }; },
+  // The blow stops level: any lower and what it holds goes through the ground.
+  swing: (t, s) => { const k = (0.5 + 0.5 * sin(t * 2.3 + s)) ** 4; return { b: 2.3 - 1.3 * k, eb: 0.5 - 0.2 * k, prop: 0.5 - 1.55 * k, a: 0.7 + 0.8 * k, ea: 0.8, lean: 0.18 - 0.42 * k, la: 0.25 + 0.3 * k, lb: 0.3, head: -0.1, up: 0.05 * sin(PI * k), cape: 0.3 * k }; },
   cast: (t, s) => ({ b: 1.9 + 0.2 * sin(t * 1.7 + s), eb: 0.4, prop: -0.35, a: 1.8 + 0.3 * sin(t * 2.1 + s), ea: 0.4 + 0.3 * sin(t * 2.6 + s), lean: 0.08 * sin(t * 0.9), head: 0.1, up: 0.03 + 0.02 * sin(t * 2), cape: 0.3 }),
   cheer: (t, s) => { const h = Math.abs(sin(t * 4.4 + s)); return { a: 2.4 + 0.4 * sin(t * 7 + s), ea: 0.3, b: 2.1, eb: 0.4, prop: -0.2 * sin(t * 4.4 + s), up: 0.13 * h, la: 0.3 * h, lb: 0.3 * h, head: 0.14, lean: 0.08 * sin(t * 2.2 + s) }; },
   row: (t, s) => ({ lean: 0.16 * sin(t * 2.2 + s), b: 0.9 + 0.35 * sin(t * 5 + s), eb: 0.8 + 0.4 * cos(t * 5 + s), prop: 2.6 + 0.3 * sin(t * 5 + s), a: 0.6 + 0.4 * sin(t * 5 + s), ea: -0.9, head: 0.12 * sin(t * 1.4) }),

@@ -228,7 +228,8 @@ export function propOf(d: Dress): Sheet | null {
   if (!e) return null;
   const s = new Sheet([-0.3, -0.62, 0.3, 0.88]), pole = (long: number, r = 0.015) => s.felt(round([[-r, -long * 0.42], [r, -long * 0.42], [r * 1.25, 0], [r * 0.9, long * 0.58], [-r * 0.9, long * 0.58], [-r * 0.8, 0.05]]), WOOD);
   if (e === "sword") {
-    s.glow(0, 0.4, 0.28, hue ? `${hue}59` : "rgba(110,255,225,.35)");
+    // Light all along the blade, not one round spot in the middle of it.
+    for (let y = 0.12; y < 0.72; y += 0.1) s.glow(0, y, 0.15, hue ? `${hue}18` : "rgba(110,255,225,.1)");
     s.felt(round([[-0.03, 0.08], [0.03, 0.08], [0.036, 0.4], [0.022, 0.62], [0, 0.72], [-0.022, 0.62], [-0.036, 0.4]]), hue ?? "#cfeee6", { shine: 0.9 });
     s.line([[0, 0.12], [0.002, 0.4], [0, 0.63]], "rgba(40,150,130,.55)", 0.006);
     s.felt(round([[-0.1, 0.085], [0, 0.065], [0.1, 0.085], [0.105, 0.05], [0, 0.03], [-0.105, 0.05]]), GOLD, { shine: 0.7 });

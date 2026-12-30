@@ -41,10 +41,36 @@ export const oval = (x: number, y: number, rx: number, ry = rx, wob = 0.03, seed
 /** How many slices make up a piece's thickness: fewer where each costs more. */
 const slices = () => (isPhone() || isLite() ? 3 : 5);
 
+/** Red, green, blue and strength of a color written as #rgb, #rrggbb, #rrggbbaa or rgba(). */
+export function parts(color: string): [number, number, number, number] {
+  if (!color.startsWith("#")) {
+    const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number);
+    return [r, g, b, a];
+  }
+  const full = color.length < 6 ? [...color.slice(1)].map((c) => c + c).join("") : color.slice(1), at = (k: number) => parseInt(full.slice(k, k + 2) || "ff", 16);
+  return [at(0), at(2), at(4), at(6) / 255];
+}
+
+/** A box wide enough for the light in it to fade out before the sheet ends, or the light gets a hard edge. */
+export function roomy(box: readonly [number, number, number, number], pieces: readonly { p: readonly P[]; glow?: number }[]): [number, number, number, number] {
+  const [l, b, r, t] = box, most = Math.max(r - l, t - b) * 0.4, o: [number, number, number, number] = [l, b, r, t];
+  for (const { p, glow } of pieces) {
+    if (!glow || !p[0]) continue;
+    const [x, y] = p[0];
+    o[0] = Math.max(l - most, Math.min(o[0], x - glow));
+    o[1] = Math.max(b - most, Math.min(o[1], y - glow));
+    o[2] = Math.min(r + most, Math.max(o[2], x + glow));
+    o[3] = Math.min(t + most, Math.max(o[3], y + glow));
+  }
+  return o;
+}
+
 /** One sheet of felt to paint on, its pivot at (0, 0). */
 export class Sheet {
   readonly x: Pen;
   private n = 1;
+  /** How far what is drawn reaches: left, bottom, right, top. */
+  private ink: [number, number, number, number] = [9, 9, -9, -9];
   constructor(readonly box: readonly [number, number, number, number], private px = PX) {
     const c = document.createElement("canvas"), [l, b, r, t] = box;
     c.width = Math.ceil((r - l) * px);
@@ -56,6 +82,10 @@ export class Sheet {
   private r() {
     this.n = (this.n * 16807) % 2147483647;
     return this.n / 2147483647;
+  }
+  private inked(l: number, b: number, r: number, t: number, more = 0) {
+    const o = this.ink;
+    this.ink = [Math.min(o[0], l - more), Math.min(o[1], b - more), Math.max(o[2], r + more), Math.max(o[3], t + more)];
   }
   trace(pts: readonly P[], shut = true) {
     this.x.beginPath();
@@ -83,6 +113,8 @@ export class Sheet {
     let l = 9, b = 9, r = -9, t = -9;
     for (const [p, q] of pts) { l = Math.min(l, p); r = Math.max(r, p); b = Math.min(b, q); t = Math.max(t, q); }
     const w = r - l, h = t - b;
+    // With its fur and its shadow, which is as wide on the canvas however fine the sheet.
+    this.inked(l, b, r, t, Math.max(0.03, (o.fur ?? 0) * 1.6, 24 / this.px));
     x.save();
     if (!o.flat) { x.shadowColor = "rgba(8,4,2,.62)"; x.shadowBlur = 13; x.shadowOffsetX = 3; x.shadowOffsetY = 7; }
     this.trace(pts);
@@ -169,7 +201,14 @@ export class Sheet {
       x.font = `600 ${(p.line ?? 0.1) * 100}px "Jost Variable", Jost, sans-serif`;
       x.textAlign = "center";
       x.textBaseline = "middle";
-      x.fillStyle = p.c;
+      // Dark words on pale cloth wash out in the scene's light, so they are drawn darker than asked, and all words a little bolder.
+      const [r, g, b, a] = parts(p.c), k = r * 0.3 + g * 0.59 + b * 0.11 < 125 ? 0.4 : 1;
+      x.fillStyle = x.strokeStyle = `rgba(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)},${a})`;
+      x.lineWidth = (p.line ?? 0.1) * 5;
+      x.lineJoin = "round";
+      const wide = x.measureText(p.say).width * 0.005, [px, py] = p.p[0]!, tall = p.line ?? 0.1;
+      this.inked(px - wide, py - tall, px + wide, py + tall, 0.02);
+      x.strokeText(p.say, 0, 0);
       x.fillText(p.say, 0, 0);
       x.restore();
     } else if (p.glow) this.glow(p.p[0]![0], p.p[0]![1], p.glow, p.c);
@@ -177,6 +216,7 @@ export class Sheet {
     else this.felt(p.r === 0 ? byHand(p.p) : round(p.p, p.r ?? 10), p.c, { ...(p.fur !== undefined && { fur: p.fur }), ...(p.shine !== undefined && { shine: p.shine }), ...(p.stitch !== undefined && { stitch: p.stitch }), ...(p.flat && { flat: true }) });
   }
   line(pts: readonly P[], color: string, wide: number) {
+    for (const [a, b] of pts) this.inked(a, b, a, b, wide);
     this.x.strokeStyle = color;
     this.x.lineWidth = wide;
     this.trace(pts, false);
@@ -191,16 +231,27 @@ export class Sheet {
     this.x.fill();
   }
   glow(px: number, py: number, r: number, color: string) {
+    this.inked(px, py, px, py, r);
     const g = this.x.createRadialGradient(px, py, 0, px, py, r);
-    g.addColorStop(0, "#fff");
-    g.addColorStop(0.28, color);
-    g.addColorStop(1, "rgba(0,0,0,0)");
+    const [cr, cg, cb, a] = parts(color), at = (k: number) => `rgba(${cr},${cg},${cb},${(a * k).toFixed(3)})`;
+    // As white in the middle as it is strong, then falling off fast, and out to the same color: to black, a dark ring shows round it.
+    g.addColorStop(0, `rgba(255,255,255,${Math.min(1, a * 1.3).toFixed(2)})`);
+    g.addColorStop(0.2, at(1));
+    g.addColorStop(0.45, at(0.42));
+    g.addColorStop(0.7, at(0.12));
+    g.addColorStop(1, at(0));
     this.x.fillStyle = g;
     this.x.fillRect(px - r, py - r, r * 2, r * 2);
   }
-  /** The piece itself: padded, so light rolls over its edge, and `thick` through, its sides darker than its face. */
-  mesh(at: number, light: FeltLight, thick = 0.03): FeltMesh {
-    const [l, b, r, t] = this.box, map = new THREE.CanvasTexture(this.x.canvas), geo = new THREE.PlaneGeometry(r - l, t - b).translate((l + r) / 2, (b + t) / 2, 0), n = !thick ? 1 : thick < 0.01 ? 2 : slices();
+  /** The part of the box with anything on it. Empty cloth costs as much to draw as full, several slices deep. */
+  used(): [number, number, number, number] {
+    const [l, b, r, t] = this.box, i = this.ink;
+    return i[0] >= i[2] ? [l, b, r, t] : [Math.max(l, i[0]), Math.max(b, i[1]), Math.min(r, i[2]), Math.min(t, i[3])];
+  }
+  /** The piece itself: padded, so light rolls over its edge, and `thick` through, its sides darker than its face. `snug` leaves out the empty cloth around it. */
+  mesh(at: number, light: FeltLight, thick = 0.03, snug = false): FeltMesh {
+    const [bl, bb, br, bt] = this.box, [l, b, r, t] = snug ? this.used() : this.box, map = new THREE.CanvasTexture(this.x.canvas), geo = new THREE.PlaneGeometry(r - l, t - b).translate((l + r) / 2, (b + t) / 2, 0), uv = geo.getAttribute("uv"), n = !thick ? 1 : thick < 0.01 ? 2 : slices();
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (l + uv.getX(i) * (r - l) - bl) / (br - bl), (b + uv.getY(i) * (t - b) - bb) / (bt - bb));
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     const off = (9 * this.px) / PX, lod = Math.max(0, 3.6 + Math.log2(this.px / PX)).toFixed(2);

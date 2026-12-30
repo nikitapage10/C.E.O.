@@ -5,7 +5,7 @@ import { REST, acted, type Pose } from "./acts.ts";
 import { DRESS, bodyOf, boatOf, capeOf, headOf, legOf, lidsOf, lowerOf, propOf, tailOf, tieOf, upperOf, wingOf } from "./dress.ts";
 import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
-import { PI, Sheet, clamp, cos, ease, sin, type FeltLight } from "./felt.ts";
+import { PI, Sheet, clamp, cos, ease, roomy, sin, type FeltLight } from "./felt.ts";
 import { track, type Cut, type Dress, type Pace, type Patch, type Scene, type Spot3, type Track, type Worn } from "./scene.ts";
 import { heightAt } from "./world.ts";
 
@@ -47,7 +47,7 @@ class Figure {
       await put(sewn(upperOf(d, metal), w?.arm), at, up);
       if (!i) {
         this.hand = pivot(low, 0, -0.235);
-        const prop = w?.prop ? sewn(new Sheet(w.prop.box), w.prop.pieces) : propOf(d);
+        const prop = w?.prop ? sewn(new Sheet(roomy(w.prop.box, w.prop.pieces)), w.prop.pieces) : propOf(d);
         if (prop) await put(prop, at + 1, this.hand);
       }
       await put(sewn(lowerOf(d, wide), w?.cuff), at + 2, low);
@@ -104,14 +104,14 @@ class Piece {
   }
   async sew(light: FeltLight, pace: Pace): Promise<this> {
     for (const [i, l] of this.cut.layers.entries()) {
-      const s = new Sheet(this.cut.box, this.px), g = new THREE.Group(), [x, y] = l.at ?? [0, 0];
+      const s = new Sheet(this.cut.melt ? this.cut.box : roomy(this.cut.box, l.pieces), this.px), g = new THREE.Group(), [x, y] = l.at ?? [0, 0];
       for (const p of l.pieces) {
         s.lay(p);
         await pace();
       }
       if (this.cut.melt) s.melt(...this.cut.melt);
       // A part turns about its own joint, wherever it was drawn.
-      const m = s.mesh(i * 2 + 1, light, this.cut.thick ?? THICK);
+      const m = s.mesh(i * 2 + 1, light, this.cut.thick ?? THICK, true);
       m.position.x = -x;
       m.position.y = -y;
       g.position.set(x, y, 0);

@@ -413,12 +413,12 @@ export class World {
       ...over, uniforms: { uF0: pic(), uD0: pic(), uA0: pic(), uV0: view(), uF1: pic(), uD1: pic(), uA1: pic(), uV1: view(), uMix: { value: 1 } },
       vertexShader: "varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       // Whatever stands clear of what is behind it gets the dark cut edge the puppets have. Both pictures are laid where the world has since moved to, as if they stood upright in the middle of the box. The air is spread from its
-      // few dots without running over the edge of anything nearer or farther.
+      // few dots without running over the edge of anything nearer or farther. Dots outside the box were never drawn: counted, they made black dashes along its edges.
       fragmentShader: `precision highp float; uniform sampler2D uF0, uD0, uA0, uF1, uD1, uA1; uniform mat4 uV0, uV1; uniform float uMix; varying vec3 vAt, vEye;
         vec4 lay(sampler2D F, sampler2D D, sampler2D A, mat4 V, vec3 mid) {
           vec4 c = V * vec4(mid, 1.); vec2 q = c.xy / c.w * .5 + .5; vec4 s = texture2D(F, q); float d = texture2D(D, q).r; vec2 px = 1.1 / vec2(textureSize(D, 0)); float off = max(max(texture2D(D, q + vec2(px.x, 0.)).r, texture2D(D, q - vec2(px.x, 0.)).r), max(texture2D(D, q + vec2(0., px.y)).r, texture2D(D, q - vec2(0., px.y)).r)) - d; s.rgb *= 1. - .62 * smoothstep(.010, .022, off); vec2 n = vec2(textureSize(A, 0)), g = q * n - .5, f = fract(g), o = floor(g) + .5; vec4 a = vec4(0.); float w = 0.;
-          for (int i = 0; i < 4; i++) { vec2 e = vec2(i & 1, i >> 1), at = (o + e) / n; float k = (e.x > .5 ? f.x : 1. - f.x) * (e.y > .5 ? f.y : 1. - f.y) + .002; k /= .004 + min(abs(texture2D(D, at).r - d), 1.); a += texture2D(A, at) * k; w += k; }
-          a /= w; return vec4(a.rgb + a.a * s.rgb, 1. - a.a * (1. - s.a));
+          for (int i = 0; i < 4; i++) { vec2 e = vec2(i & 1, i >> 1), at = (o + e) / n; float k = (e.x > .5 ? f.x : 1. - f.x) * (e.y > .5 ? f.y : 1. - f.y) + .002; k /= .004 + min(abs(texture2D(D, at).r - d), 1.); vec4 z = texelFetch(A, clamp(ivec2(o + e), ivec2(0), ivec2(n) - 1), 0); if (z.a > 0.) { a += z * k; w += k; } }
+          a = w > 0. ? a / w : vec4(0., 0., 0., 1.); return vec4(a.rgb + a.a * s.rgb, 1. - a.a * (1. - s.a));
         }
         void main() { vec3 rd = vAt - vEye, k = normalize(vec3(vEye.x, 0., vEye.z)); vec3 mid = vEye + rd * dot(vec3(0., .1, .03) - vEye, k) / dot(rd, k);
           vec4 c = lay(uF1, uD1, uA1, uV1, mid); if (uMix < .999) c = mix(lay(uF0, uD0, uA0, uV0, mid), c, uMix); if (c.a < .002 && c.r + c.g + c.b < .002) discard; gl_FragColor = vec4(c.rgb, clamp(c.a, 0., 1.));

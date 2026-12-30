@@ -13,11 +13,11 @@ export const STACK_FACTS: StackFacts = {
       "TypeScript",
       "JavaScript",
       "Shell",
-      "Bicep"
+      "Bicep",
+      "Python"
     ],
     "absent": [
       "PHP",
-      "Python",
       "Java",
       "Ruby",
       "Go",

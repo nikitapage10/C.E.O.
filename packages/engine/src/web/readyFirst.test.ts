@@ -61,4 +61,33 @@ describe("readyFirst", () => {
     b.gl.render(scene, cam);
     expect(b.drawn).toEqual([["cup"]]);
   });
+
+  it("runs a frame through without drawing, and builds each sheet a pass draws with its own material", async () => {
+    const { gl, programs, drawn } = card(), scene = new THREE.Scene().add(thing("cup", 1)), cam = new THREE.PerspectiveCamera();
+    const looks = readyFirst(gl, scene, () => undefined), sheet = thing("sheet", 1), a = new THREE.MeshBasicMaterial(), b = new THREE.MeshBasicMaterial();
+    const ready = looks.first(cam, 60_000, () => {
+      gl.render(scene, cam);
+      for (const m of [a, b]) {
+        sheet.material = m;
+        gl.render(sheet, cam);
+      }
+    });
+    expect(drawn).toEqual([]);
+    await vi.waitFor(() => expect(programs.length).toBe(3));
+    expect(sheet.material).toBe(b);
+    programs.forEach((p) => (p.ok = true));
+    await ready;
+    gl.render(scene, cam);
+    expect(drawn).toEqual([["cup"]]);
+  });
+
+  it("says when a glow is ready", async () => {
+    const { gl, programs, drawn } = card(), cam = new THREE.PerspectiveCamera(), looks = readyFirst(gl, new THREE.Scene(), () => undefined), sheet = thing("sheet", 1);
+    const glow = () => looks.glow(() => gl.render(sheet, cam));
+    expect(glow()).toBe(false);
+    await vi.waitFor(() => expect(programs.length).toBe(1));
+    programs[0]!.ok = true;
+    await vi.waitFor(() => expect(glow()).toBe(true));
+    expect(drawn).toEqual([]);
+  });
 });

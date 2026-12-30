@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { flashAt, type SkyLook } from "@ceo/engine/web/home/outside.ts";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
@@ -149,6 +150,8 @@ interface Rider {
 }
 
 export interface HallScene {
+  /** Once the first picture can be drawn. */
+  readonly ready: Promise<void>;
   set(jobs: readonly SceneJob[], snap?: boolean): void;
   view(v: View): void;
   insets(i: Insets): void;
@@ -181,7 +184,10 @@ export function createHall(canvas: HTMLCanvasElement, hooks: Hooks): HallScene {
   const S = new THREE.Scene();
   S.background = DEEP;
   S.fog = new THREE.FogExp2(DEEP, 0.0165);
-  S.environment = studio(R);
+  const looks = readyFirst(R, S, () => {
+    R.shadowMap.needsUpdate = true;
+    wake(1000);
+  });
   S.environmentIntensity = 0.42;
   const cam = new THREE.PerspectiveCamera(40, 1, 0.3, 120);
   cam.layers.enable(AIRY);
@@ -461,6 +467,8 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
   };
 
   /* ── how heavy it draws: 0 everything, then the mirror, the shadows and the glow go one by one ── */
+  /** Whether the glow's own programs are ready: the hall itself comes first. */
+  let glows = false;
   let level = lite ? 2 : cw && cw < 700 ? 1 : 0;
   const mirror = H.floor.onBeforeRender;
   const setLevel = (l: number) => {
@@ -469,7 +477,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
     m.uniforms.on!.value = l > 1 ? 0 : 1;
     H.floor.onBeforeRender = l > 1 ? () => {} : mirror;
     if (l === 1) H.floor.getRenderTarget().setSize(720, 405);
-    bloom.enabled = l < 3;
+    bloom.enabled = l < 3 && glows;
     grade.enabled = l < 2;
     target.samples = fx.renderTarget2.samples = l === 0 ? 4 : l < 3 ? 2 : 0;
     fx.renderTarget1.dispose();
@@ -692,6 +700,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
     bloom.strength = 0.16 + 0.18 * clamp((far * own.zoom - 5) / 13, 0, 1);
     // On a lighter setting the shadows are drawn every other frame.
     R.shadowMap.needsUpdate = level === 0 || snap || drawn++ % 2 === 0;
+    if (!glows && level < 3) bloom.enabled = glows = glowing();
     fx.render(dt);
     hooks.onFrame();
   };
@@ -759,6 +768,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
   const loop = (ms: number) => {
     if (!running) return;
     raf = requestAnimationFrame(loop);
+    if (!begun) return void (last = ms);
     const raw = ms - last;
     if (still && !lite && ms > until && !pan.busy) return void (last = ms);
     if (raw < (going ? Math.min(pace, liteStep()) : liteStep())) return;
@@ -797,8 +807,20 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
     }
   }
   setLevel(level);
+  const glowing = () => looks.glow(() => bloom.render(R, fx.writeBuffer, fx.readBuffer, 0, false));
+  // Nothing is drawn before the lamps' reflection is there and the programs that show are built (readyFirst.ts).
+  let begun = false, gone = false;
+  const ready = studio(looks).then(async (air) => {
+    if (gone) return air.dispose();
+    S.environment = air;
+    if (level < 3) glowing();
+    await looks.first(cam, 4000, () => fx.render(0));
+    begun = true;
+    wake(3000);
+  });
 
   return {
+    ready,
     set,
     view(v) {
       if (v.station === look.station && v.open === look.open) return;
@@ -835,6 +857,7 @@ c=tint[i]*keep*(.35+.65*r.w)*smoothstep(0.,.06,f)*smoothstep(1.,.97,f)*(.55+1.1*
       draw(ms / 1000, ms === 0);
     },
     dispose() {
+      gone = true;
       run(false);
       off.abort();
       pan.dispose();

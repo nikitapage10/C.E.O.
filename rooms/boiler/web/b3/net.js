@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { isLite } from "@ceo/engine/web/lite.ts";
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -29,6 +30,8 @@ function onPlane(spreadY) { const x = (rnd() - 0.5) * 18, z = -5.5 + rnd() * 8; 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(canvasDpr());
 const scene = new THREE.Scene();
+// What isn't built yet joins the picture when it is, so the page never stands still for it.
+readyFirst(renderer, scene, () => { drawnLow = false; touched = performance.now(); });
 const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
 const HOME = { pos: new THREE.Vector3(0.5, 5.4, 6.2), tgt: new THREE.Vector3(0.5, -0.5, -0.8) };
 camera.position.copy(HOME.pos);

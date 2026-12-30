@@ -17,7 +17,6 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
-  PMREMGenerator,
   PerspectiveCamera,
   PointLight,
   Points,
@@ -39,6 +38,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { comeUndone, glyphMaterial, sigilAtlas, SIGIL_GLYPHS } from "@ceo/engine/sigils/undone.ts";
 import { edgeFactor, SOFT, wasdPan } from "@ceo/engine/web/wasdPan.ts";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { flashAt } from "@ceo/engine/web/home/outside.ts";
 import { liteStep } from "@ceo/engine/web/lite.ts";
@@ -186,6 +186,7 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   const sky = skyMesh(now);
   keep(sky.geometry);
   keep(sky.material);
+  const looks = readyFirst(renderer, scene, () => (renderer.shadowMap.needsUpdate = true));
   {
     // What metal, glass and wet stone see: this sky, and the warm ring of light overhead.
     const env = new Scene();
@@ -196,11 +197,9 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
     const side = new Mesh(ring.geometry, keep(new MeshBasicMaterial({ color: new Color(0xffb870).multiplyScalar(6) })));
     side.position.set(7, 2, 8);
     env.add(dark, ring, side);
-    const pm = new PMREMGenerator(renderer);
-    const rt = keep(pm.fromScene(env, 0.02, 0.1, 400));
+    const rt = keep(await looks.bake(env, 0.02, 0.1, 400));
     scene.environment = rt.texture;
     scene.environmentIntensity = 0.34 + 0.2 * (1 - now.stars);
-    pm.dispose();
   }
   scene.add(sky);
   scene.fog = new FogExp2(now.low.clone().lerp(now.hill, 0.62), 0.0085);
@@ -438,16 +437,20 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
 
   // ---- sizing and the last touches on the picture
   let composer: EffectComposer | null = null;
+  let glow: UnrealBloomPass | null = null;
   if (rich) {
     const rt = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, cam));
     const bloom = new UnrealBloomPass(new Vector2(4, 4), 0.3, 0.5, 1.0);
     composer.addPass(bloom);
+    glow = bloom;
     composer.addPass(new OutputPass());
     const c = composer;
     keep({ dispose: () => (bloom.dispose(), rt.dispose(), c.dispose()) });
   }
+  /** Whether the glow's own programs are ready; the picture comes first. */
+  const glows = () => !composer || !glow || looks.glow(() => glow!.render(renderer, composer!.writeBuffer, composer!.readBuffer, 0, false));
   const size = () => {
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
@@ -738,7 +741,10 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
       renderer.shadowMap.needsUpdate = true;
       shadows = false;
     }
-    if (composer) composer.render(dt);
+    if (composer) {
+      if (glow && !glow.enabled) glow.enabled = glows();
+      composer.render(dt);
+    }
     else renderer.render(scene, cam);
 
     for (const rig of rigs.values()) {
@@ -756,7 +762,9 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
   let late = 0;
   let plain = !rich;
   const shed = (ms: number) => {
-    if (plain) return;
+    // Frames are late while the programs are still being built, on any computer; the plain picture needs new ones for all of it.
+    if (looks.busy) late = 0;
+    if (plain || looks.busy) return;
     late = ms > 55 ? late + Math.min(ms, 1000) : 0;
     if (late < 2500) return;
     plain = true;
@@ -792,7 +800,11 @@ export async function createGlasshouse(host: HTMLElement, canvas: HTMLCanvasElem
     draw(dt);
   };
   await yieldNow();
-  await renderer.compileAsync(scene, cam);
+  if (composer && glow) {
+    (glow as UnrealBloomPass).enabled = false;
+    glows();
+  }
+  await looks.first(cam, 4000, composer ? () => composer?.render(0) : undefined);
   draw(0);
   raf = requestAnimationFrame(frame);
 

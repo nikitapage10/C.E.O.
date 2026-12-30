@@ -47,6 +47,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { comeUndone, sigilAtlas, SIGIL_GLYPHS } from "@ceo/engine/sigils/undone.ts";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { groundOf, heightAt, MAP_D, MAP_W, PLACES, surfaceAt, type ModelKind, type Place, type PlaceId } from "../data/warTable.ts";
@@ -1760,7 +1761,7 @@ export async function createWarTable(host: HTMLElement, canvas: HTMLCanvasElemen
     renderer.render(scene, cam);
   };
   await yieldNow();
-  await renderer.compileAsync(scene, cam).catch(() => undefined);
+  await readyFirst(renderer, scene, () => undefined).first(cam);
   await yieldNow();
   cam.position.set(Math.sin(yaw) * Math.sin(pitch) * dist, Math.cos(pitch) * dist, look.z + Math.cos(yaw) * Math.sin(pitch) * dist);
   cam.lookAt(look);

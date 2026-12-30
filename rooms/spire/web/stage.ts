@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { readyFirst, type ReadyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { Ease } from "@ceo/engine/web/kit3d.ts";
 import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
@@ -143,6 +144,8 @@ class Place {
   flow: Flow | null = null;
   tex: THREE.Texture | null = null;
   private mesh: THREE.Mesh | null = null;
+  /** Whether its programs are built: drawn sooner, the page would stand still for them. */
+  private built = false;
   private view: View | null = null;
   readonly u = {
     uPic: { value: null as THREE.Texture | null },
@@ -159,11 +162,15 @@ class Place {
   };
   readonly mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG, defines: {} });
   private loading = "";
+  /** Called before its programs are built, to give it the weather it will open in. */
+  look: () => void = () => undefined;
   key = "";
   /** The hour of the picture it has. */
   lit: Mood = "dusk";
 
-  constructor(readonly id: Floor) {
+  private readonly looks: ReadyFirst;
+  constructor(readonly id: Floor, gl: THREE.WebGLRenderer) {
+    this.looks = readyFirst(gl, this.scene, () => undefined);
     this.cam.matrixAutoUpdate = false;
     if (id === "tower") {
       this.u.uDrift.value = 1;
@@ -180,7 +187,7 @@ class Place {
     this.mat.needsUpdate = true;
   }
   get ready() {
-    return !!this.mesh && !!this.tex;
+    return this.built && !!this.mesh && !!this.tex;
   }
 
   async load(shape: Shape, mood: Mood, gl: THREE.WebGLRenderer, gone: () => boolean): Promise<void> {
@@ -202,6 +209,11 @@ class Place {
       this.tex = this.u.uPic.value = tex;
       this.key = key;
       this.lit = mood;
+      if (!this.built) {
+        this.look();
+        await this.looks.first(this.cam);
+        this.built = true;
+      }
     } finally {
       if (this.loading === key) this.loading = "";
     }
@@ -363,7 +375,11 @@ export class SpireStage {
     this.gl.autoClear = false;
     this.gl.setPixelRatio(canvasDpr());
     this.gl.setClearColor(0x07080f, 1);
-    for (const id of ["tower", ...ORDER] as Floor[]) this.places.set(id, new Place(id));
+    for (const id of ["tower", ...ORDER] as Floor[]) {
+      const p = new Place(id, this.gl);
+      p.look = () => this.blow(0);
+      this.places.set(id, p);
+    }
     const wide = { value: 40 }, slab = new THREE.Mesh(new THREE.PlaneGeometry(2, 1), new THREE.ShaderMaterial({ uniforms: { uWide: wide }, vertexShader: "varying vec2 vP; void main() { vP = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: SLAB_FRAG, depthTest: false }));
     const scene = new THREE.Scene();
     scene.add(slab);

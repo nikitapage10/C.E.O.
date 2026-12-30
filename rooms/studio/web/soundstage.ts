@@ -23,9 +23,9 @@ import {
   LineSegments,
   Matrix4,
   Mesh,
+  PCFShadowMap,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
@@ -47,11 +47,11 @@ import {
   Vector3,
   VideoTexture,
   WebGLRenderer,
-  PMREMGenerator,
   type Material,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CSS3DObject, CSS3DRenderer } from "three/examples/jsm/renderers/CSS3DRenderer.js";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { edgeFactor, wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import type { Step } from "./line.ts";
@@ -172,7 +172,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = !PH;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
   // The working screens' pages ride a CSS3D layer over the canvas (#1229); only the pages themselves take the pointer.
   const css3d = new CSS3DRenderer();
   css3d.domElement.className = "st-css3d";
@@ -194,15 +194,14 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   };
 
   // ---- light ------------------------------------------------------------------------------------------------------
+  const looks = readyFirst(renderer, scene, () => undefined);
   // A soft room to reflect: without it the truss, the lamps and the brass are black shapes (#1376).
   {
-    const pm = new PMREMGenerator(renderer);
     const room = new RoomEnvironment();
-    const env = pm.fromScene(room, 0.04);
+    const env = await looks.bake(room, 0.04);
     scene.environment = env.texture;
     scene.environmentIntensity = 0.32;
     room.dispose();
-    pm.dispose();
     disposables.push(env);
   }
   scene.add(new HemisphereLight(0xa3aecf, 0x2a1c10, 0.8));
@@ -1832,7 +1831,7 @@ export async function createSoundstage(host: HTMLElement, canvas: HTMLCanvasElem
   };
   // Compile before the first frame (#759), then one draw, still unseen, so the first frame on screen doesn't stall.
   await yieldNow();
-  await renderer.compileAsync(scene, cam).catch(() => undefined);
+  await looks.first(cam);
   await yieldNow();
   draw(0.016);
   raf = requestAnimationFrame(frame);

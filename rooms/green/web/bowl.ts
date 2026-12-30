@@ -1,6 +1,7 @@
 import { liteStep } from "@ceo/engine/web/lite.ts";
 import { ACESFilmicToneMapping, AdditiveBlending, BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer } from "three";
 import { Plate, plateEye, plateShape, type PlateShape } from "@ceo/engine/web/plate.ts";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { clamp } from "@ceo/engine/sigils/wvCanvas.ts";
@@ -97,6 +98,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   const scene = new Scene();
+  const looks = readyFirst(renderer, scene, () => undefined);
   const disposables: { dispose: () => void }[] = [];
   const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
   try {
@@ -174,7 +176,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
   let ballX = fieldX(view.ball);
 
   // ---- the starters ----------------------------------------------------------------------------------------------------
-  const env = keep(nightEnv(renderer));
+  const env = keep(await nightEnv(looks));
   const shellGeo = keep(helmetGeometry());
   const maskGeo = keep(facemask());
   const ringGeo = keep(new PlaneGeometry(2, 2));
@@ -314,7 +316,7 @@ export async function createBowl(host: HTMLElement, cv: HTMLCanvasElement, opts:
     draw(dt);
   };
   await yieldNow();
-  await renderer.compileAsync(scene, plate.cam).catch(() => undefined);
+  await looks.first(plate.cam);
   await yieldNow();
   draw(0.016);
   raf = requestAnimationFrame(frame);

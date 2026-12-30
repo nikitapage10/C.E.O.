@@ -176,12 +176,14 @@ export function FoundryPage({ now }: { now: number }) {
     // A dropped connection gets a second try before the page settles for its lists.
     void import("./hall/scene.ts")
       .catch(() => new Promise((go) => setTimeout(go, 2_500)).then(() => import("./hall/scene.ts")))
-      .then(({ createHall }) => {
+      .then(async ({ createHall }) => {
         if (gone || !canvas.current) return;
-        scene.current = createHall(canvas.current, { onPick: (id) => pick.current(id), onHover: setHover, onFrame: lay });
+        const s = (scene.current = createHall(canvas.current, { onPick: (id) => pick.current(id), onHover: setHover, onFrame: lay }));
         ro = new ResizeObserver(fit);
         for (const el of [canvas.current, strip.current]) if (el) ro.observe(el);
         void document.fonts?.ready.then(() => scene.current?.redraw());
+        await s.ready;
+        if (gone) return;
         setGl("on");
       })
       .catch(() => !gone && setGl("none"));

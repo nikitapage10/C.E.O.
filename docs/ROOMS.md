@@ -370,11 +370,21 @@ and by choice in Boiler Room > Controls > Settings, or `?lite=on|off|auto` in an
 
 ### The first open after an update
 
-Chrome on Windows builds shader programs one after another, about 0.7 s each, and a scene drawn with one that isn't
-built holds the whole page (a house of 38 stood still for about 19 s). `compileAsync` alone doesn't help once a time limit
-draws anyway. A Haven scene goes through `rooms/haven/web/readyFirst.ts`: it builds them off to the side and leaves out
-what isn't ready. Wait for `first(cam)` before the first frame, and draw again when `more` is called. Software
-graphics has no `KHR_parallel_shader_compile`, so the tests here never show the wait: imitate it to see it.
+A shader program is built before its first use, and a scene drawn with one that isn't built holds the whole page. Measured
+on Nikita's PC (RTX 3090, Chrome, 2026-12-30): a plain one takes about 6 ms, one of 150 lines with loops and noise 3 to 4
+seconds in Windows' own compiler, several at once about three times faster than in turn, and 5 ms after a reload.
+
+- Every 3D scene goes through `@ceo/engine/web/readyFirst.ts`: it builds them off to the side and leaves out what isn't
+  ready. Wait for `first(cam)` before the first frame, and draw again when `more` is called. `compileAsync` alone doesn't
+  help once a time limit draws anyway.
+- A scene drawn through a composer needs other programs than one drawn straight to the screen: pass the frame,
+  `first(cam, 4000, () => composer.render(0))`, and hold the bloom back with `glow`. An environment map comes from `bake`.
+- Keep every light in the scene and dim it to 0. A light that comes or goes gives every lit material a new program.
+- Few loops and little noise in a shader; bake noise into a texture.
+- "This machine is too slow" must not count the frames while `busy`: the Annex gave up its glow for that and then built
+  everything again.
+- Software graphics has no `KHR_parallel_shader_compile`, so the tests never show the wait. `scripts/slow-driver.mjs`
+  imitates it: it lists each program the page stood still for, and why.
 
 ### Safari speckles canvas textures
 

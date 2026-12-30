@@ -49,7 +49,8 @@ const PAGES: Partial<Record<DeskPage, ComponentType<PageProps>>> = Object.fromEn
 const SkippyChat = lazy(() => loaders.skippy().then((m) => ({ default: m.SkippyChat })));
 
 // The rooms' 3D scenes (#759): Today's Rotunda, the Haven's house, the Foundry's factory hall (#1372), the Archive's war table
-// (#826), the Exchange's trade floor (#823) and the Spire's tower (#1374), with the shared three.js chunk they pull in.
+// (#826), the Exchange's trade floor (#823), the Spire's tower (#1374), the Annex's glasshouse, the Studio's stage, the
+// Workshop's bench and the Green's bowl, with the shared three.js chunk they pull in.
 const scenes = [
   () => import("./rotunda/rotundaScene.ts"),
   () => import("../../../rooms/haven/web/house.ts"),
@@ -57,6 +58,10 @@ const scenes = [
   () => import("../../../rooms/archive/web/warTableScene.ts"),
   () => import("../../../rooms/exchange/web/hallScene.ts"),
   () => import("../../../rooms/spire/web/stage.ts"),
+  () => import("../../../rooms/annex/web/glasshouse.ts"),
+  () => import("../../../rooms/studio/web/soundstage.ts"),
+  () => import("../../../rooms/workshop/web/benchScene.ts"),
+  () => import("../../../rooms/green/web/bowl.ts"),
 ];
 
 const idle = (run: () => void, timeout: number) => {
@@ -70,20 +75,16 @@ const idle = (run: () => void, timeout: number) => {
  * load is unchanged). Failures are ignored: opening the page retries.
  */
 function prefetchTabs() {
-  // A phone fetches only what its bar opens, one after another; any other room starts at the touch on its button (`warmPage`).
-  if (window.matchMedia(PHONE_QUERY).matches) {
-    const next = [...PINNED.map((id) => PAGE_LOADERS[id]), loaders.skippy].filter((load) => !!load);
-    const step = () => {
-      const load = next.shift();
-      if (load) idle(() => void load().catch(() => {}).then(step), 5000);
-    };
-    return step();
-  }
-  idle(() => {
-    Object.values(loaders).forEach((load) => void load().catch(() => {}));
-    // The light version draws few of them and is short of time: each loads when its page opens.
-    if (!isLite()) idle(() => scenes.forEach((load) => void load().catch(() => {})), 8000);
-  }, 5000);
+  // A phone fetches only what its bar opens; any other room starts at the touch on its button (`warmPage`). The light
+  // version draws few of the scenes and is short of time: each loads when its page opens.
+  const phone = window.matchMedia(PHONE_QUERY).matches;
+  const next = [...(phone ? [...PINNED.map((id) => PAGE_LOADERS[id]), loaders.skippy] : [...Object.values(loaders), ...(isLite() ? [] : scenes)])].filter((load) => !!load);
+  // One after another, each in a quiet moment: thirty at once held up the page he had just opened.
+  const step = () => {
+    const load = next.shift();
+    if (load) idle(() => void load().catch(() => {}).then(step), 5000);
+  };
+  step();
 }
 
 /** Each page's colour, as its manifest names it (rooms/<id>/room.ts `accent`): the room loader's motes wear it. */

@@ -23,6 +23,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { Plate, plateEye, plateShape, type PlateShape } from "@ceo/engine/web/plate.ts";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import { dprGuard, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { floorScreens } from "./floorScreens.ts";
@@ -563,7 +564,7 @@ export async function createHall(host: HTMLElement, canvas: HTMLCanvasElement, o
   };
   // Compile before the first frame (#759), then one draw, still unseen, so the first frame on screen doesn't stall.
   await yieldNow();
-  await renderer.compileAsync(scene, plate.cam).catch(() => undefined);
+  await readyFirst(renderer, scene, () => undefined).first(plate.cam);
   await yieldNow();
   draw(0.016);
   raf = requestAnimationFrame(frame);

@@ -139,7 +139,13 @@
     bottom: 11px;
     font-size: 14.5px;
   }
+  .hm .hm-th .hm-cs > canvas {
+    height: calc(100% + 150px);
+    -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 calc(100% - 200px), rgba(0, 0, 0, 0.45) calc(100% - 120px), transparent);
+    mask-image: linear-gradient(transparent, #000 10%, #000 calc(100% - 200px), rgba(0, 0, 0, 0.45) calc(100% - 120px), transparent);
+  }
   .hm .hm-th ol {
+    position: relative;
     margin: 0 8px;
     padding: 0;
     list-style: none;
@@ -169,7 +175,6 @@
     grid-template-columns: 40px minmax(0, 1fr);
     align-items: center;
     min-height: 0;
-    background: #06080c;
     transition: opacity 0.3s, transform 0.3s var(--e);
   }
   /* Done: it slides off and the list closes up behind it */

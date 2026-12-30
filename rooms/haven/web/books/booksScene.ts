@@ -374,7 +374,7 @@ export class BooksScene {
     const c = this.set!, { w, h } = this.size, { left, right, low } = this.side, k = 2 * TAN, W = (w - left - right) / h, H = (h - low) / h;
     const f = soft(this.far), row = clamp(Math.floor(this.u / c.width), 0, c.rows - 1), x = this.u - row * c.width - c.width / 2, y = FOOT + (c.rows - 1 - row) * PITCH + PITCH * 0.5;
     const edge = Math.max(0, c.width / 2 - 0.2), top = FOOT + c.rows * PITCH, near = Math.max(0.6 / (k * W), 0.86 / (k * H)), whole = Math.max((c.width + 0.34) / (k * W), (top + 0.62) / (k * H));
-    return { x: mix(clamp(x, -edge, edge), 0, f), y: mix(Math.max(y, 0.42), top / 2 + 0.16, f), d: mix(near, whole, f) };
+    return { x: mix(clamp(x, -edge, edge), 0, f), y: mix(Math.max(y, 0.42), top / 2 + (w < h ? 0.27 : 0.16), f), d: mix(near, whole, f) };
   }
 
   private loop = (now: number) => {

@@ -1,3 +1,4 @@
+import { marksOf, type Marks } from "../../../api/_home/marks.ts";
 import type { Items } from "../../../api/_home/shape.ts";
 import { isOpen, type Todo } from "../../../api/_today/todos.ts";
 import { isIcon, type IconName } from "./icons.tsx";
@@ -74,15 +75,13 @@ export const habitsOf = (items: Items): Habit[] => all(items, "habit", readHabit
 export interface DayFacts {
   /** How much of each habit. */
   h: Record<string, number>;
-  /** 0 to 4, rough to great. */
-  mood?: number;
-  /** 0 to 100. */
-  energy?: number;
+  /** What gave him energy that day and what took it, as he pulled the line (#1394). */
+  marks: Marks;
 }
 export function dayOf(items: Items, key: string): DayFacts {
   const v = items[`day:${key}`]?.v;
   const h = v && typeof v.h === "object" && v.h ? (v.h as Loose) : {};
-  return { h: Object.fromEntries(Object.entries(h).filter((e): e is [string, number] => typeof e[1] === "number")), ...(typeof v?.mood === "number" && { mood: v.mood }), ...(typeof v?.energy === "number" && { energy: v.energy }) };
+  return { h: Object.fromEntries(Object.entries(h).filter((e): e is [string, number] => typeof e[1] === "number")), marks: marksOf(v) };
 }
 const amount = (items: Items, id: string, key: string): number => {
   const h = items[`day:${key}`]?.v?.h as Loose | undefined;
@@ -218,14 +217,13 @@ export function taskOf(items: Items, todo: Todo, now: number): Task {
 export const tasksOf = (items: Items, todos: readonly Todo[], now: number): Task[] => todos.filter((t) => isOpen(t, now)).map((t) => taskOf(items, t, now));
 
 export type SortBy = "smart" | "prio" | "short" | "area";
-/** Smart: what is late or due soonest, then priority, then by the energy he has: little of it puts short things first. */
-export function sortTasks(ts: readonly Task[], by: SortBy = "smart", energy = 60): Task[] {
-  const len = energy >= 75 ? -1 : energy < 45 ? 1 : 0;
+/** Smart: what is late or due soonest, then priority. */
+export function sortTasks(ts: readonly Task[], by: SortBy = "smart"): Task[] {
   return [...ts].sort((a, b) => {
     if (by === "short") return a.m - b.m;
     if (by === "prio") return a.p - b.p || a.m - b.m;
     if (by === "area") return a.a.localeCompare(b.a) || a.p - b.p;
-    return a.p - b.p || (a.due ?? Infinity) - (b.due ?? Infinity) || len * (a.m - b.m) || a.at - b.at;
+    return a.p - b.p || (a.due ?? Infinity) - (b.due ?? Infinity) || a.at - b.at;
   });
 }
 /** When a repeating to-do comes round again: 9 in the morning, a day, a week or a month on. */

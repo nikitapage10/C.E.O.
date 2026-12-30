@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Items } from "../../../api/_home/shape.ts";
 import type { Todo } from "../../../api/_today/todos.ts";
 import { calendarOf, freeOf, lanesOf, momentIn, readGoogle, type Ev } from "./calendar.ts";
-import { bestOf, folderOf, goalPct, habitsOf, nameOfUrl, nextRound, noted, paceOf, papersOf, rateOf, readGoal, safeUrl, sortTasks, streakOf, taskOf, tripsOf } from "./model.ts";
+import { bestOf, folderOf, goalPct, habitsOf, nameOfUrl, nextRound, noted, paceOf, papersOf, rateOf, readGoal, safeUrl, streakOf, taskOf, tripsOf } from "./model.ts";
 import { readLine } from "./nl.ts";
 import { addDays, clockAp, dayKey, dayWord, lengthLong, mondayOf, weekday } from "./time.ts";
 
@@ -59,11 +59,6 @@ describe("a to-do's place", () => {
     expect([w({}), w({ due: due(WED, 19) }), w({ due: due("2026-12-26", 9) }), w({ due: due("2027-01-20", 9) }), w({ due: due("2026-12-20", 9) })]).toEqual(["now", "eve", "week", "some", "now"]);
     const later = { "task:todo-1": at({ w: "week" }) };
     expect([w({}, later), w({ due: due("2026-12-20", 9) }, later)]).toEqual(["week", "now"]);
-  });
-  it("puts short things first when there is little energy", () => {
-    const t = (id: string, m: number) => ({ ...taskOf({}, todo(), now), id, m });
-    expect(sortTasks([t("long", 60), t("short", 5)], "smart", 20).map((x) => x.id)).toEqual(["short", "long"]);
-    expect(sortTasks([t("short", 5), t("long", 60)], "smart", 90).map((x) => x.id)).toEqual(["long", "short"]);
   });
   it("comes round again on the last day of a short month", () => {
     expect(dayKey(nextRound("month", new Date("2027-01-31T15:00:00").getTime()))).toBe("2027-02-28");

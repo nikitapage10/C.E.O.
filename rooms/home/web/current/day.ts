@@ -73,8 +73,8 @@ export function wearOf(s: SkyNow): string {
 }
 
 /** The to-dos in view: now, then tonight, then this week. The rest are counted. */
-export function shelfOf(tasks: readonly Task[], energy: number | undefined, room: number): { on: Task[]; open: number; more: number } {
-  const by = (w: Task["w"]) => sortTasks(tasks.filter((t) => t.w === w), "smart", energy);
+export function shelfOf(tasks: readonly Task[], room: number): { on: Task[]; open: number; more: number } {
+  const by = (w: Task["w"]) => sortTasks(tasks.filter((t) => t.w === w));
   const all = [...by("now"), ...by("eve"), ...by("week")];
   return { on: all.slice(0, room), open: all.length, more: Math.max(0, all.length - room) };
 }

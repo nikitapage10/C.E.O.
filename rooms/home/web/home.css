@@ -246,35 +246,6 @@
   display: grid;
   place-items: center;
 }
-.hm .en .tr {
-  position: relative;
-  height: 50px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  touch-action: none;
-  cursor: ew-resize;
-}
-.hm .en .tr i {
-  width: 3px;
-  height: 16px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .22);
-  transition: height .2s var(--e), background .2s;
-}
-.hm .en .tr i.on {
-  height: 26px;
-}
-.hm .en .tr i:nth-child(5n+1) {
-  height: 26px;
-}
-.hm .en .tr i.on:nth-child(5n+1) {
-  height: 36px;
-}
-.hm .en .tr b {
-  position: absolute;
-  border-radius: 50%;
-}
 .hm .wt .st {
   transform: scaleY(0);
   transform-origin: 50% 0;
@@ -455,19 +426,6 @@
 }
 .hm .fl:hover b {
   color: var(--g);
-}
-.hm .md {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-}
-.hm .md button {
-  flex: 1;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  color: var(--mu);
-  transition: .2s;
 }
 .hm .hm-pt {
   grid-column: span 12;
@@ -1067,44 +1025,6 @@
   font-weight: 300;
   color: var(--ink);
   white-space: nowrap;
-}
-.hm .en .tr b {
-  width: 28px;
-  height: 28px;
-  top: 11px;
-  margin-left: -14px;
-  background: radial-gradient(circle, var(--g) 0 4px, #0b0d14 4.6px);
-  box-shadow: inset 0 0 0 3px var(--g), 0 0 18px -2px var(--g);
-}
-.hm .en .tr i.on {
-  background: var(--g);
-}
-.hm .md {
-  margin: 4px 0 8px;
-}
-.hm .md button {
-  border-radius: 12px;
-  padding: 10px 0;
-  font-size: 14.5px;
-}
-.hm .md svg {
-  width: 38px;
-  height: 38px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1;
-  stroke-linecap: round;
-}
-.hm .md .on {
-  color: var(--ink);
-}
-.hm .md .on svg {
-  color: var(--g);
-  filter: drop-shadow(0 0 8px rgba(232, 196, 128, .55));
-  stroke-width: 1.3;
-}
-.hm .md button:hover {
-  color: var(--ink);
 }
 .hm .nd .num {
   font-weight: 200;
@@ -1787,51 +1707,12 @@
   color: var(--mu);
   font-size: 15px;
 }
-.hm .ar1 {
-  position: relative;
-  margin-top: auto;
-}
-.hm .ar1 svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c) 45%, transparent));
-}
-.hm .ar1 b {
-  position: absolute;
-  width: 13px;
-  height: 13px;
-  margin: -6.5px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 3.5px var(--c), 0 0 22px 3px var(--c);
-}
-.hm .ar1 b::after {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 14px;
-  height: 60px;
-  width: 1px;
-  background: linear-gradient(var(--c), transparent);
-}
 .hm .axx {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
   color: var(--mu);
   margin: 7px 0 6px;
-}
-.hm .hm-mo .ar1 {
-  margin-right: 10px;
-}
-.hm .en .tr {
-  margin: 4px 0;
-}
-.hm .md .on {
-  background: rgba(255, 255, 255, .05);
 }
 .hm .un1 {
   flex: 1;
@@ -4529,22 +4410,6 @@
   font-size: 24px;
   color: #fff;
 }
-.hm .enn {
-  font-size: 26px;
-}
-.hm .en .tr input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: ew-resize;
-}
-.hm .en .tr:focus-within b {
-  outline: 2px solid var(--g);
-  outline-offset: 3px;
-}
 .hm .gsym {
   height: 118px;
   object-fit: contain;
@@ -4704,7 +4569,7 @@
 html[data-lite] .hm .hm-gl {
   box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.09);
 }
-html[data-lite] .hm :is(.md .on svg, .rn svg, .ar1 svg, .dl2 .sg.on, .pw .prg) {
+html[data-lite] .hm :is(.rn svg, .dl2 .sg.on, .pw .prg) {
   filter: none;
 }
 @media (prefers-reduced-motion: reduce) {

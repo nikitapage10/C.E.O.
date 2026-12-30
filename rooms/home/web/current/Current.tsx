@@ -123,7 +123,7 @@ function Parcel() {
 
 function Todos() {
   const h = useHome(), reading = useTodos((s) => s.status) === "idle";
-  const { on: shown, more } = shelfOf(h.tasks, h.facts.energy, rows() + 1), [lead, ...rest] = shown;
+  const { on: shown, more } = shelfOf(h.tasks, rows() + 1), [lead, ...rest] = shown;
   const [going, setGoing] = useState<string | null>(null);
   const did = (t: Task) => {
     if (going) return;

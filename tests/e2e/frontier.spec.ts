@@ -153,6 +153,12 @@ test("an outing in his calendar that is over is in the journal the next time, on
   expect(found()).not.toContain("Dentist");
   await page.getByRole("button", { name: "Journal" }).click();
   await expect(page.locator(".fr-panel")).toContainText("Sample Band");
+  // The times he went to one place stand together on each of them.
+  stub.items["memory:before"] = { v: { n: "An earlier night", d: "2025-03-01", la: 39.7551, ln: -104.9915, s: 1 }, at: 1 };
+  await page.reload();
+  await page.getByRole("button", { name: "Journal" }).click();
+  await page.locator(".fr-moment", { hasText: "Sample Band" }).click();
+  await expect(page.locator(".fr-also")).toContainText("Mar 1, 2025");
 });
 
 test("trips are put on the map by search", async ({ page }) => {

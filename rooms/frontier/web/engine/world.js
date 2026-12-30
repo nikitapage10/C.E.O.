@@ -409,7 +409,7 @@ export async function createWorld(el, opts) {
     };
     return { e, m: new ml.Marker({ element: e, anchor: "bottom", offset: [0, 6], opacityWhenCovered: "0" }).setLngLat([p.lng, p.lat]).addTo(map) };
   }
-  const rank = (o) => (o.p.id === open ? 0 : o.p === ctx.home ? 1 : o.p.tag ? 2 : 3 - Math.min(0.9, (o.p.n || 0) / 20));
+  const rank = (o) => (o.p.id === open ? 0 : o.p === ctx.home ? 1 : o.p.tag ? 2 : o.p.kind === "trip" ? 2.05 : 3 - Math.min(0.9, (o.p.n || 0) / 20));
   let order = [];
   function tidy() {
     const z = map.getZoom(),
@@ -481,6 +481,10 @@ export async function createWorld(el, opts) {
       // a name that gave up its place has no size until it is shown again
       o.e.classList.remove("fr-lo");
       o.lo = false;
+    }
+    // measured once all are written: hundreds of moments cost one layout, not one each
+    for (const o of pins.values()) {
+      const s = o.e.firstChild;
       o.w = s.offsetWidth || o.w || 120;
       o.h = s.offsetHeight || o.h || 30;
     }
@@ -504,6 +508,8 @@ export async function createWorld(el, opts) {
     was = n;
     const f = [];
     arcs.forEach((a, i) => {
+      // years ago: the line stays, and nothing runs along it
+      if (a.w < 0.3) return;
       for (let k = 0; k < 2; k++) {
         const u = (n / 5200 + i * 0.37 + k / 2) % 1,
           x = u * (a.path.length - 1),

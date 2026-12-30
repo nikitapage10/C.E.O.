@@ -255,6 +255,8 @@ type Slot = "a" | "b" | "c" | "d";
 
 const baseOf = (s: RotundaSeat) => (s.working ? 0.85 : s.alive ? 0.5 : 0.14);
 
+/** Triangles to a path: small enough that a path is quick, large enough that there are few. */
+const CUT_BATCH = 200;
 /**
  * The can's outline, drawn once into a small texture that every shadow senator in the gallery is cut from (#856), with
  * the texture's width over its height. Since #878 it is the can as it stands in the chamber, not at its bind pose (whose
@@ -266,7 +268,7 @@ const baseOf = (s: RotundaSeat) => (s.working ? 0.85 : s.alive ? 0.5 : 0.14);
  * green is a wide glow round it, the backlight that lifts a dark figure off the dark wall; blue is a thin rim just
  * inside the outline, the line of light that draws the can, its hat and its arms.
  */
-function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): { tex: CanvasTexture; aspect: number } | null {
+async function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): Promise<{ tex: CanvasTexture; aspect: number } | null> {
   const pos = body.geometry.getAttribute("position");
   const idx = body.geometry.index;
   if (!pos || !pos.count) return null;
@@ -312,7 +314,18 @@ function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): { tex: CanvasTe
   hx.lineJoin = "round";
   hx.beginPath();
   const tris = idx ? idx.count : pos.count;
+  let since = performance.now();
   for (let t = 0; t + 2 < tris; t += 3) {
+    // Painted a few at a time, giving the page back between: one path of every triangle took 2.8 s on Nikita's PC.
+    if (t && t % (3 * CUT_BATCH) === 0) {
+      hx.fill("nonzero");
+      hx.stroke();
+      hx.beginPath();
+      if (performance.now() - since > 10) {
+        await yieldNow();
+        since = performance.now();
+      }
+    }
     const a = idx ? idx.getX(t) : t;
     const b = idx ? idx.getX(t + 1) : t + 1;
     const c = idx ? idx.getX(t + 2) : t + 2;
@@ -384,8 +397,8 @@ function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): { tex: CanvasTe
  * main thread (a second or more on a slow device), and it only changes with the model, whose content hash is in its
  * URL and so in the key. Bump SHADE_V when silhouette() changes. Without storage it is cut every time, as before.
  */
-const SHADE_V = 1;
-async function savedShade(cut: () => { tex: CanvasTexture; aspect: number } | null): Promise<{ tex: CanvasTexture; aspect: number } | null> {
+const SHADE_V = 2;
+async function savedShade(cut: () => Promise<{ tex: CanvasTexture; aspect: number } | null>): Promise<{ tex: CanvasTexture; aspect: number } | null> {
   const key = `ceo:rotunda-shade:${SHADE_V}:${modelUrl(SKIPPY_MODEL)}`;
   try {
     const raw = localStorage.getItem(key);
@@ -403,7 +416,7 @@ async function savedShade(cut: () => { tex: CanvasTexture; aspect: number } | nu
   } catch {
     /* not kept, or unreadable: cut it below */
   }
-  const made = cut();
+  const made = await cut();
   if (made)
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -640,13 +653,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     const P = poses.get("rest");
     if (P) for (const n of ARMS) bones.get(n)?.quaternion.copy(P.get(n)!);
     proto.updateMatrixWorld(true);
-    shade = await savedShade(() => {
-      try {
-        return silhouette(body as SkinnedMesh);
-      } catch {
-        return null;
-      }
-    });
+    shade = await savedShade(() => silhouette(body as SkinnedMesh).catch(() => null));
     // The bench's figures stand the same way (#973): skinned once here, in this pose, for the whole bench to share.
     const hb = bones.get("Head");
     try {

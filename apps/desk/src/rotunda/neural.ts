@@ -425,6 +425,8 @@ export function naniteBody(sk: SkinnedMesh, mat: import("three").MeshStandardMat
   // a fine wireframe of the mesh itself, in gold
   const wireMat = new MeshBasicMaterial({ color: new Color("#e7c58a"), wireframe: true, transparent: true, opacity: 0.06, blending: AdditiveBlending, depthWrite: false });
   const wire = new SkinnedMesh(sk.geometry, wireMat);
+  // Its middle is the body's, already found (three would skin every vertex again to find it).
+  wire.boundingSphere = sk.boundingSphere?.clone() ?? null;
   wire.bind(sk.skeleton, sk.bindMatrix);
   wire.position.copy(sk.position); wire.quaternion.copy(sk.quaternion); wire.scale.copy(sk.scale);
   wire.frustumCulled = false;

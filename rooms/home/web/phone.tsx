@@ -12,14 +12,14 @@ import { onApple, wayTo } from "./plans.ts";
 import { swipe } from "./swipe.ts";
 import { threadOf, titleOf, type Stop } from "./thread.ts";
 import { clock, dayWord } from "./time.ts";
-import { open, pathOf } from "./ui.ts";
-import { PhoneWall } from "./wall/PhoneWall.tsx";
+import { open, pathOf, pick } from "./ui.ts";
+import { Head } from "./current/Current.tsx";
+import { pulse, Stage } from "./current/Stage.tsx";
 
 /**
- * Home as a phone opens it (#1360, Nikita, 2026-12-23: "the home page on the phone still looks really bad"): one line of
- * light from now down to what comes next. The to-dos hang on it where they fit, today's plans and the next days stand on
- * it, and it runs down the long alcove of the wall (wall/PhoneWall.tsx). Nothing empty is drawn, no title takes more than two
- * lines, and a tap on a to-do opens all it says.
+ * Home as a phone opens it (#1360, "Current", picked by Nikita 2026-12-30): what to know now, the day as one stream of
+ * light from here on (current/Stage.tsx), then his to-dos, the first one large. No title takes more than two lines, a tap
+ * on a to-do opens all it says, and the next days follow what he reaches for most.
  */
 
 /** The last few finished today stay in sight, crossed out: one ticked off by a slip of the thumb is a tap from coming back. */
@@ -36,19 +36,27 @@ export function PhoneHome({ children }: { children: ReactNode }) {
   const [today, ...later] = line;
   const note = googleNote(google);
   const booked = line.some((s) => s.stops.some((x) => x.k === "ev" || x.k === "all"));
-  const quiet = reading ? "One moment" : today!.stops.length ? null : h.done.length ? "All done for today" : "Nothing waiting on you";
+  // What is booked stands on the current.
+  const todo = today!.stops.filter((s) => s.k === "todo" || s.k === "more"), lead = todo.find((s) => s.k === "todo");
+  const quiet = reading ? "One moment" : todo.length ? null : h.done.length ? "All done for today" : "Nothing waiting on you";
 
-  const row = (s: Stop, i: number) => <Row key={s.k === "ev" ? s.e.id : s.k === "todo" ? s.t.id : s.k === "all" ? s.b.id : `more-${i}`} s={s} />;
+  const row = (s: Stop, i: number) => <Row key={s.k === "ev" ? s.e.id : s.k === "todo" ? s.t.id : s.k === "all" ? s.b.id : `more-${i}`} s={s} lead={s === lead} />;
   return (
     <section className="hm-th s12" aria-label="Your day">
-      <PhoneWall foot={children}>
+      <Stage near>
+        <Head />
+        <div className="hm-pbt">
+          <button type="button" aria-label="Quick add" onClick={() => pick({ quick: true })}>
+            <Icon n="plus" />
+          </button>
+          <button type="button" aria-label="Edit Home" onClick={() => pick({ edit: true })}>
+            <Icon n="tune" />
+          </button>
+        </div>
+      </Stage>
       <ol>
-        <li className="nw1">
-          <time>{clock(h.hour)}</time>
-          <i />
-          <b>{quiet ?? "Now"}</b>
-        </li>
-        {today!.stops.map(row)}
+        {quiet && <li className="qt1">{quiet}</li>}
+        {todo.map(row)}
         {h.done.slice(0, DONE).map((d) => (
           <li key={`done-${d.id}`} className="hm-dn" style={css({ "--c": d.c })}>
             <button type="button" aria-label={`Not done yet: ${titleOf(d.t)}`} onClick={() => putBack(d.id)}>
@@ -64,7 +72,7 @@ export function PhoneHome({ children }: { children: ReactNode }) {
         ))}
       </ol>
       <Needs />
-      </PhoneWall>
+      {children}
       <ol className="ltr">
         {later.map((s) => [
           <li key={s.day} className="dy1">
@@ -89,9 +97,9 @@ export function PhoneHome({ children }: { children: ReactNode }) {
   );
 }
 
-function Row({ s }: { s: Stop }) {
+function Row({ s, lead }: { s: Stop; lead: boolean }) {
   const h = useHome();
-  if (s.k === "todo") return <TodoStop t={s.t} n={s.n} s={s.s} />;
+  if (s.k === "todo") return <TodoStop t={s.t} n={lead ? titleOf(s.t.t, 64) : s.n} s={s.s} lead={lead} />;
   if (s.k === "more")
     return (
       <li className="mr1">
@@ -133,8 +141,8 @@ function Row({ s }: { s: Stop }) {
 }
 
 let lastDone = -800;
-/** A to-do on the line: a tap on the ring finishes it, a tap on its words opens everything it says. */
-function TodoStop({ t, n, s }: { t: Task; n: string; s: string }) {
+/** A to-do: a tap on the ring finishes it, a tap on its words opens everything it says. */
+function TodoStop({ t, n, s, lead }: { t: Task; n: string; s: string; lead: boolean }) {
   const h = useHome();
   const [full, show] = useState(false), [going, go] = useState(false);
   const tomorrow = () => putOff(t, h.today);
@@ -144,10 +152,11 @@ function TodoStop({ t, n, s }: { t: Task; n: string; s: string }) {
     lastDone = performance.now();
     go(true);
     noteUse("todo");
+    pulse();
     window.setTimeout(() => finish(t), 460);
   };
   return (
-    <li className={`td1 ${going ? "done" : ""}`} style={css({ "--c": colorOf(t.a) })}>
+    <li className={`td1 ${lead ? "ld1" : ""} ${going ? "done" : ""}`} style={css({ "--c": colorOf(t.a) })}>
       <div onPointerDown={(e) => swipe(e, { right: did, left: tomorrow })}>
         <button type="button" className="ck1" aria-label={`Done: ${n}`} onClick={did}>
           <i>

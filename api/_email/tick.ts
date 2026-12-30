@@ -40,6 +40,7 @@ import { isParcelMail, PARCEL_QUERY, readParcelMail } from "../_haven/packageMai
 import type { ParcelMail, ShipMail } from "../_haven/packageShape.js";
 import { readShipMail, readShipSubject, SHIP_QUERIES } from "../_haven/shipMail.js";
 import type { MailShelf } from "../_haven/packages.js";
+import { GRAPHIC_BACKFILL_MAX, GRAPHIC_QUERY, isGraphicOrder, readOrder, type GraphicShelf, type Volume } from "../_haven/graphic.js";
 import { ITEM_KEEP_MS, MAX_ITEMS, MAX_PER_TICK, MAX_SEEN, type EmailItem, type EmailKind, type EmailState } from "./types.js";
 
 /** A tick holds the state at most this long. */
@@ -72,6 +73,8 @@ export interface TickDeps {
   photoKey?: Buffer | null;
   /** The Haven's package shelf (#1353); left out, parcel notices are sorted like any other mail. */
   packages?: MailShelf | null;
+  /** The Haven's bookcase (#1393): GraphicAudio's order emails say which books he has. */
+  graphic?: GraphicShelf | null;
 }
 
 /** Parcel notices read back when the shelf starts, and how old one can be and still ping. */
@@ -95,6 +98,14 @@ export function shipOf(terms: readonly string[], raw: unknown): ShipMail | null 
   if (!mail || !readShipSubject(from, mail.subject)) return null;
   const body = fullBody(raw);
   return onSkipList(terms, mail, body) ? null : readShipMail({ at: mail.at, from, subject: mail.subject }, body, bodyWithLinks(raw));
+}
+
+/** The books in a GraphicAudio order (#1393), or null for any other mail and anything on the skip list. */
+export function orderOf(terms: readonly string[], raw: unknown): Volume[] | null {
+  const mail = readMessage(raw);
+  if (!mail || !isGraphicOrder(headerOf(raw, "from"), mail.subject)) return null;
+  const body = fullBody(raw);
+  return onSkipList(terms, mail, body) ? null : readOrder(mail.at, body);
 }
 
 /** The closing check looks at an open item's thread at most this often (#642)… */
@@ -381,6 +392,9 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
         // A shipping mail tells the shelf what is coming, and is still sorted like any other.
         const ship = deps.packages ? shipOf(deps.skipTerms ?? [], raw) : null;
         if (ship) await deps.packages!.ship([ship], deps.now).catch(() => undefined);
+        // So does a book bought, for the bookcase (#1393).
+        const order = deps.graphic ? orderOf(deps.skipTerms ?? [], raw) : null;
+        if (order?.length) await deps.graphic!.add(order).catch(() => undefined);
         const got = await sortOne(deps, state, raw, await contextFor(raw));
         state = { ...got.state, seen: [...got.state.seen, id].slice(-MAX_SEEN) };
         if (got.claudeFailed) claudeFailed = true;
@@ -413,6 +427,14 @@ export async function tick(deps: TickDeps): Promise<TickResult> {
             for (const q of SHIP_QUERIES) ships.push(...(await readAll(q, SHIP_BACKFILL_MAX, shipOf)));
             await deps.packages.ship(ships, deps.now, true);
           }
+        } catch (e) {
+          if (e instanceof TokenRefusedError) throw e;
+        }
+      }
+      // The bookcase's first look (#1393): every GraphicAudio order there has been, once.
+      if (deps.graphic) {
+        try {
+          if (await deps.graphic.needsBackfill()) await deps.graphic.add((await readAll(GRAPHIC_QUERY, GRAPHIC_BACKFILL_MAX, orderOf)).flat(), true);
         } catch (e) {
           if (e instanceof TokenRefusedError) throw e;
         }

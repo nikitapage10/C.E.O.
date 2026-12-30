@@ -4,8 +4,9 @@ import { BlobPreconditionError, type BlobBackend } from "../_blob.js";
 import { MemoryAuthStore } from "../_desk/store.js";
 import { signedInCookie } from "../_desk/testing.js";
 import { beginSignIn, codeFrom, readLibrary, signedHeaders, type AudibleDevice } from "./audible.js";
+import { graphicShelf, isGraphicOrder, keyOf, readOrder } from "./graphic.js";
 import { HomeVault, homeKey, vaultPath } from "./devices/vault.js";
-import { EVERY_MS, libraryGet, libraryPost, PENDING_MS, REFRESH_MS, RETRY_MS, runLibrary, type LibraryDeps } from "./library.js";
+import { EVERY_MS, libraryGet, libraryPost, libraryPut, PENDING_MS, REFRESH_MS, RETRY_MS, runLibrary, type LibraryDeps } from "./library.js";
 import { readBook, type LibraryView } from "./libraryShape.js";
 
 /** The bookcase (#1393). Every title, code and key here is made up. */
@@ -35,6 +36,7 @@ const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 20
 const device: AudibleDevice = { adpToken: "{enc:made-up}", privateKey, refreshToken: "made-up-refresh" };
 const T0 = Date.parse("2026-12-30T18:00:00Z");
 const LANDED = "https://www.amazon.com/ap/maplanding?openid.mode=id_res&openid.oa2.authorization_code=MADEUPcode123";
+const FEED = randomBytes(32).toString("base64url");
 const DESK_KEY = randomBytes(32).toString("base64url");
 
 const title = (n: number, more: object = {}) => ({
@@ -69,7 +71,7 @@ function world(answers: { register?: () => Response; library?: (page: number) =>
     if (url.endsWith("/auth/deregister")) return Response.json({});
     return answers.library?.(Number(new URL(url).searchParams.get("page"))) ?? Response.json({ items: [title(1), title(2, { is_finished: true })] });
   };
-  const deps = (now = T0): LibraryDeps => ({ desk: { deskKey: DESK_KEY, store, now }, blob, vault, fetch: f, log: (l) => logs.push(l) });
+  const deps = (now = T0): LibraryDeps => ({ desk: { deskKey: DESK_KEY, store, now }, blob, vault, fetch: f, log: (l) => logs.push(l), env: { SUBMIND_FEED_TOKEN: FEED } });
   const post = async (body: unknown, now = T0) => {
     const cookie = await signedInCookie(DESK_KEY, now, store);
     const res = await libraryPost(new Request("https://desk.test/api/haven-library", { method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify(body) }), deps(now));
@@ -80,8 +82,8 @@ function world(answers: { register?: () => Response; library?: (page: number) =>
 
 describe("reading a title", () => {
   it("takes what the bookcase shows", () => {
-    expect(readBook(title(7))).toEqual({ id: "B000000007", title: "Book 7", subtitle: null, authors: ["A. Writer"], narrators: ["A. Reader"], series: { name: "A Series", at: "2" }, cover: "https://m.media-amazon.com/images/I/x.jpg", minutes: 600, percent: 40.5, finished: false, finishedAt: null, addedAt: Date.parse("2026-01-02T03:04:05Z") });
-    expect(readBook(title(8, { is_finished: true, percent_complete: 97 }))).toMatchObject({ finished: true, percent: 100 });
+    expect(readBook(title(7))).toEqual({ id: "B000000007", source: "audible", title: "Book 7", subtitle: null, part: null, authors: ["A. Writer"], narrators: ["A. Reader"], series: { name: "A Series", at: "2" }, cover: "https://m.media-amazon.com/images/I/x.jpg", minutes: 600, percent: 40.5, left: 357, finished: false, finishedAt: null, addedAt: Date.parse("2026-01-02T03:04:05Z") });
+    expect(readBook(title(8, { is_finished: true, percent_complete: 97 }))).toMatchObject({ finished: true, percent: 100, left: 0 });
   });
   it("leaves out podcasts, nameless titles and pictures from anywhere else", () => {
     expect(readBook(title(1, { content_type: "Podcast" }))).toBeNull();
@@ -182,5 +184,47 @@ describe("the daily read", () => {
     expect(w.calls).toHaveLength(before);
     await w.post({ action: "refresh" }, T0 + REFRESH_MS);
     expect(w.calls).toHaveLength(before + 1);
+  });
+});
+
+const ORDER = (items: string) => `Thank you for your order!\n# Your Order #1 Placed on May 1, 2026\nBilling Info A. Person 1 Any Street\nCredit Card Number | xxxx-0000\n| Items | Qty | Price |\n${items}\n| Subtotal | $31.00 |`;
+
+describe("GraphicAudio", () => {
+  it("knows its order mail by the exact sender and subject", () => {
+    expect(isGraphicOrder("GraphicAudio Sales <sales@graphicaudio.net>", "GraphicAudio: New Order # 1000000001")).toBe(true);
+    expect(isGraphicOrder('"sales@graphicaudio.net" <a@evil.example>', "GraphicAudio: New Order # 1000000001")).toBe(false);
+    expect(isGraphicOrder("sales@graphicaudio.net", "GraphicAudio: 50% off")).toBe(false);
+  });
+  it("takes the volumes and nothing else", () => {
+    const got = readOrder(T0, ORDER("| A Saga 5: The Long Night 3 of 3 SKU: SAGA0503 *Digital Formats* Listen with the app | 1 | $15.50 |\n| Side Tale 2.5: Small Hours SKU: SAGA0205 | 1 | $9.99 |\n| Alone (1 of 2) SKU: ALONE01 | 1 | $9.99 |"));
+    expect(got).toEqual([
+      { sku: "SAGA0503", title: "The Long Night", series: { name: "A Saga", at: "5" }, part: { n: 3, of: 3 }, at: T0 },
+      { sku: "SAGA0205", title: "Small Hours", series: { name: "Side Tale", at: "2.5" }, part: null, at: T0 },
+      { sku: "ALONE01", title: "Alone", series: null, part: { n: 1, of: 2 }, at: T0 },
+    ]);
+    expect(JSON.stringify(got)).not.toMatch(/Street|xxxx|\$/);
+    expect(readOrder(T0, "Nothing here")).toEqual([]);
+  });
+  it("shows a volume bought twice once, and keeps what a seed says of it", async () => {
+    const w = world();
+    const shelf = graphicShelf(w.blob);
+    const [a] = readOrder(T0, ORDER("| A Saga 5: The Long Night 3 of 3 SKU: SAGA0503 | 1 | $15.50 |"));
+    await shelf.add([a!], true);
+    await shelf.add([{ ...a!, sku: "OTHER", at: T0 + 5 }]);
+    expect(await shelf.needsBackfill()).toBe(false);
+    expect(await shelf.books()).toMatchObject([{ id: "SAGA0503", source: "graphic", percent: null, left: null, cover: null, finished: false }]);
+    const put = (key: string, volumes: unknown) => libraryPut(new Request("https://desk.test/api/haven-library", { method: "PUT", headers: { "Content-Type": "application/json", "x-ceo-room-key": key }, body: JSON.stringify({ volumes }) }), w.deps());
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
+    expect((await put("wrong", [])).status).toBe(401);
+    expect(await (await put(FEED, [{ title: "The Long Night", part: 3, left: 6, cover: jpg }, { title: "Script", cover: Buffer.from("<svg>").toString("base64") }])).json()).toEqual({ ok: true, volumes: 1, covers: 1, audible: { state: "none", readAt: null, triedAt: null, books: 0, finished: 0, covers: 0 }, graphic: { books: 1, finished: 1, covers: 1 } });
+    const key = keyOf("The Long Night", 3);
+    expect(await shelf.books()).toMatchObject([{ percent: 100, left: 6, finished: true, cover: `/api/haven-library?cover=${key}` }]);
+    const cookie = await signedInCookie(DESK_KEY, T0, w.store);
+    const get = (q: string, headers: Record<string, string> = { cookie }) => libraryGet(new Request(`https://desk.test/api/haven-library${q}`, { headers }), w.deps());
+    expect((await get(`?cover=${key}`)).headers.get("content-type")).toBe("image/jpeg");
+    expect((await get("?cover=..%2Flibrary")).status).toBe(404);
+    expect((await get(`?cover=${key}`, {})).status).toBe(401);
+    expect(((await (await get("")).json()) as LibraryView).books).toHaveLength(1);
+    expect(w.logs.join()).not.toContain("Long Night");
   });
 });

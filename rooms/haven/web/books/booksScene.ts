@@ -7,6 +7,7 @@ import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
 import { dprGuard, isPhone, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
 import type { HouseCat } from "../myshkaHouse.ts";
+import { readyFirst, type ReadyFirst } from "../readyFirst.ts";
 import { catRounds } from "../plantRooms.ts";
 import { buildRoom, glowMap, litByShelves, shelfLight, type BooksRoom } from "./booksRoom.ts";
 import { DEEP, FOOT, PITCH, nearest, standIn, thickOf, type Case, type Spot } from "./case.ts";
@@ -32,6 +33,8 @@ export interface BooksOpts {
   onTake?: (out: boolean) => void;
   /** The chosen book was opened, or closed. */
   onRead?: (open: boolean) => void;
+  /** He asked for a book to be opened, with his own hand: the moment a browser lets sound start. */
+  onAsk?: () => void;
   onLost?: () => void;
 }
 
@@ -59,6 +62,8 @@ export class BooksScene {
   private heroOf = -1;
   private out = new Float32Array(0);
   private peek = new Float32Array(0);
+  /** How far each is tipped out by a mouse passing over it, as a finger on its top edge would. */
+  private tip = new Float32Array(0);
   /** Where each was when the order last changed, and how far into its new place it is. */
   private from: Float32Array | null = null;
   private now = new Float32Array(0);
@@ -75,9 +80,15 @@ export class BooksScene {
   private taken = true;
   private pull = 0;
   private wish = false;
+  /** The book a mouse is over, which eases a little way out of the row, and where the mouse is. */
+  private over = -1;
+  private mouse: { x: number; y: number; new: boolean } | null = null;
+  private overAt = 0;
+  private rested = -1;
+  private usedAt = 0;
   /** The place that was asked for by name, which comes all the way out by itself. */
   private sure = -1;
-  private held: { x: number; y: number; moved: number; vx: number; dy: number; at: number; along: boolean | null } | null = null;
+  private held: { x: number; y: number; moved: number; vx: number; dy: number; at: number; along: boolean | null; on: number } | null = null;
   private wheelAt = 0;
   private lean = { x: 0, y: 0, tx: 0, ty: 0 };
   private side = { left: 0, right: 0, low: 0 };
@@ -99,6 +110,7 @@ export class BooksScene {
   private watch: ResizeObserver;
   private guard: ReturnType<typeof dprGuard>;
   private unshot: () => void;
+  private looks: ReadyFirst;
   private offs: (() => void)[] = [];
   private ray = new THREE.Raycaster();
   private m = new THREE.Matrix4();
@@ -136,7 +148,7 @@ export class BooksScene {
     sun.target.position.set(-0.4, 0.8, BACK);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.lamps = { key, fill, hemi, sun, face, glow };
-    scene.add(this.tale.group, this.tale.veil, this.tale.shafts);
+    scene.add(this.tale.group, this.tale.veil, this.tale.shafts, this.tale.light);
     this.tale.stage = { gl, camera: this.camera };
     if (isLite()) this.tale.tune(0.7, 0.34, 6);
     else if (isPhone()) this.tale.tune(0.8, 0.36, 5);
@@ -156,6 +168,8 @@ export class BooksScene {
       gl.setPixelRatio(d);
       this.resize();
     }, 1.75, 2, true);
+    this.plate = this.frame(gl.getDrawingBufferSize(SIZE));
+    this.looks = readyFirst(gl, scene, () => this.wake(), [this.tale.group, this.tale.shafts]);
     this.unshot = registerShotRender(canvas, () => this.draw(performance.now()));
     this.listen();
     this.resize();
@@ -196,12 +210,15 @@ export class BooksScene {
     return m;
   }
 
+  /** Resolves when the case can be shown. */
+  ready: Promise<void> = Promise.resolve();
   setBooks(books: readonly Book[], order: readonly number[], grouped: boolean, at: number, colored: (hues: number[]) => void) {
     this.books = books;
     const phone = isPhone(), n = books.length, w = (this.wear = new Jackets(this.renderer, books, (b) => thickOf(b) / 0.236, isLite() ? 252 : phone ? 324 : 378));
     this.mesh = this.block(n);
     this.out = new Float32Array(n);
     this.peek = new Float32Array(n);
+    this.tip = new Float32Array(n);
     this.now = new Float32Array(n * 3);
     this.scene.add(this.mesh);
     this.put(order, grouped);
@@ -218,6 +235,13 @@ export class BooksScene {
       this.wake();
     }).then(() => !this.gone && colored([...w.hues]));
     this.resize();
+    // Nothing is shown before the room can be drawn. Then all an opened book needs is built, so opening one waits for nothing.
+    this.ready = this.looks.first(this.camera).then(() => {
+      if (this.gone) return;
+      this.dirty = true;
+      this.wake();
+      void this.looks.all(this.camera).then(() => !this.gone && this.tale.warm());
+    });
     // The whole case first, then up to the book he is in.
     if (this.opts.still) this.setFar(false);
     else setTimeout(() => !this.gone && !this.held && this.setFar(false), 1500);
@@ -297,17 +321,19 @@ export class BooksScene {
     const b = this.books[id]!, scene = b.scene ? await sceneFor(b.scene) : null, e = elementOf(b, this.wear!.tones[id]!);
     return scene ? { key: b.scene!, e, scene } : plain(e);
   }
-  /** The chosen book's scene is made while it stands there closed, and no other book's is. */
-  private ahead(id: number) {
-    if (this.readyFor === id) return;
+  /** The chosen book's scene is made while it stands there closed, and no other book's is but the one a mouse rests on (`move`). */
+  private ahead(id: number, wait: number) {
+    if (this.readyFor === id && (wait || !this.waits)) return;
     this.readyFor = id;
+    this.waits = wait > 0;
     clearTimeout(this.soon);
-    this.soon = setTimeout(() => void this.wornBy(id).then((w) => (!this.gone && this.readyFor === id ? this.tale.make(w) : undefined)).catch(() => undefined), 900);
+    this.soon = setTimeout(() => void this.wornBy(id).then((w) => (!this.gone && this.readyFor === id ? this.tale.make(w) : undefined)).catch(() => undefined), wait);
   }
   private readyFor = -1;
+  private waits = false;
   private soon: ReturnType<typeof setTimeout> | undefined;
   /** The dark shelves behind an open book, kept as one picture while nothing there moves. */
-  private plate: { map: THREE.WebGLRenderTarget; quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; seen: THREE.Matrix4 } | null = null;
+  private plate: { map: THREE.FramebufferTexture; quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; seen: THREE.Matrix4 } | null = null;
   private slow = { avg: 0, since: 0 };
   private least = false;
   /** Asks less of the world when the frames come too slowly. It never goes back up while the page is open, so it never wavers. */
@@ -394,7 +420,7 @@ export class BooksScene {
     };
     on("pointerdown", (e) => {
       c.setPointerCapture?.(e.pointerId);
-      this.held = { x: e.clientX, y: e.clientY, moved: 0, vx: 0, dy: 0, at: e.timeStamp, along: null };
+      this.held = { x: e.clientX, y: e.clientY, moved: 0, vx: 0, dy: 0, at: e.timeStamp, along: null, on: this.set && !this.tale.on ? this.hit(e.clientX, e.clientY) : -1 };
       this.wake();
     });
     on("pointermove", (e) => {
@@ -402,6 +428,7 @@ export class BooksScene {
       if (e.pointerType === "mouse") {
         this.lean.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
         this.lean.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+        this.mouse = { x: e.clientX, y: e.clientY, new: true };
         this.wake();
       }
       const h = this.held;
@@ -417,7 +444,15 @@ export class BooksScene {
         this.turnTo = clamp(this.turnTo + dx * 0.006, -0.9, 0.9);
         return this.wake();
       }
-      h.along ??= Math.abs(dx) >= Math.abs(dy);
+      if (h.along === null) {
+        h.along = Math.abs(dx) >= Math.abs(dy);
+        // Pulled down, the book under the hand is the one that comes, whichever was chosen.
+        const slot = this.slotOf[h.on] ?? -1;
+        if (!h.along && dy > 0 && slot >= 0 && (e.pointerType === "mouse" || !this.farTo) && (slot !== this.pick || this.farTo)) {
+          this.glance(slot);
+          this.sure = slot;
+        }
+      }
       if (h.along) {
         h.vx = h.vx * 0.6 + (dx / dt) * 0.4;
         this.slide(-dx / this.px);
@@ -443,13 +478,17 @@ export class BooksScene {
         if (h.moved < 6) this.press(e);
         else if (h.along === false && !this.tale.on && this.farTo < 1) {
           const far = this.size.h * 0.05;
-          if (h.dy > far) this.take(true);
+          if (h.dy > far) this.ask();
           else if (h.dy < -far) { if (this.taken) this.take(false); else this.setFar(true); }
         } else if (h.along && !this.tale.on && e.timeStamp - h.at < 90) this.slide((-clamp(h.vx, -4, 4) * 240) / this.px);
       }
       this.pull = 0;
       this.wake();
     };
+    on("pointerleave", () => {
+      this.mouse = null;
+      this.hover(-1);
+    });
     on("pointerup", up);
     on("pointercancel", up);
     on("wheel", (e) => {
@@ -471,14 +510,36 @@ export class BooksScene {
   private press(e: PointerEvent) {
     if (!this.mesh) return;
     if (this.tale.on) return this.setRead(false);
+    const id = this.hit(e.clientX, e.clientY);
+    if (id < 0) return this.setFar(!this.farTo);
+    const slot = this.slotOf[id]!;
+    if (slot !== this.pick || this.farTo) this.go(slot);
+    this.ask();
+  }
+  /** Opens the one he chose with his own hand; from the shelf it comes out first. */
+  private ask() {
+    this.opts.onAsk?.();
+    this.wish = true;
+    if (!this.taken) {
+      this.take(true);
+      this.wish = true;
+    }
+    this.wake();
+  }
+  /** The book under a point of the page, or -1. */
+  private hit(x: number, y: number): number {
+    if (!this.mesh) return -1;
     const r = this.canvas.getBoundingClientRect();
-    this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
+    this.ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), this.camera);
     this.mesh.boundingSphere = null;
-    const hit = this.ray.intersectObject(this.mesh)[0];
-    if (hit?.instanceId === undefined) return this.setFar(!this.farTo);
-    const slot = this.slotOf[hit.instanceId]!;
-    if (slot === this.pick && !this.farTo && this.taken) this.setRead(true);
-    else this.go(slot);
+    return this.ray.intersectObject(this.mesh)[0]?.instanceId ?? -1;
+  }
+  private hover(id: number) {
+    if (id === this.over) return;
+    this.over = id;
+    this.overAt = performance.now();
+    this.canvas.style.cursor = id < 0 ? "" : "pointer";
+    this.wake();
   }
 
   /* ── drawing ── */
@@ -512,7 +573,8 @@ export class BooksScene {
     this.tune(now - this.last);
     const busy = this.move(Math.min(0.05, (now - this.last) / 1000), now), idle = !this.opts.still;
     this.last = now;
-    const pace = busy ? 0 : Math.max(liteStep(), 30);
+    // At rest the light and the nanites still run: as smoothly as the screen can on a computer in use, half as often otherwise.
+    const pace = busy || (!isPhone() && !isLite() && now - this.usedAt < 20000) ? 0 : Math.max(liteStep(), 30);
     if ((this.dirty || busy || idle) && now - this.drawn >= pace) {
       this.dirty = false;
       this.draw(now);
@@ -543,19 +605,33 @@ export class BooksScene {
     this.open = this.taken && free && !this.farTo && this.far < 0.42 && Math.abs(this.to - this.u) < 0.05;
     if (this.open) {
       this.wantHero(this.order[slot]!);
-      this.ahead(this.order[slot]!);
+      this.ahead(this.order[slot]!, this.wish ? 0 : 250);
       if (this.wish && this.out[this.order[slot]!]! > 0.92) this.setRead(true);
     } else if (near && free) this.wantHero(this.order[slot]!);
+    // Asked for: it is made while the book is still on its way out.
+    if (this.wish && this.taken) this.ahead(this.order[slot]!, 0);
+    // The mouse only passing over: that one leans out, and its neighbours stir. Rested on, its scene is made ready.
+    if (this.mouse?.new && !this.held) {
+      this.mouse.new = false;
+      this.usedAt = now;
+      this.hover(this.tale.on ? -1 : this.hit(this.mouse.x, this.mouse.y));
+    }
+    if (this.over >= 0 && !this.held && !isLite() && now - this.overAt > 260 && this.rested !== this.over && !this.tale.on) {
+      const id = (this.rested = this.over);
+      void this.wornBy(id).then((w) => (!this.gone && this.over === id ? this.tale.make(w) : undefined)).catch(() => undefined);
+    }
+    const over = this.over < 0 || this.held || this.tale.on ? -9 : this.slotOf[this.over]!;
     let going = Math.abs(this.u - was) > 0 || far !== this.far || this.fly < 1 || !!this.held;
     const quick = clamp(Math.abs(this.to - this.u) / 0.05 + (this.held?.along ? 1 : 0), 0, 1) * (1 - soft(this.far));
     for (let id = 0; id < n; id++) {
       const s = c.spots[this.slotOf[id]!]!, mine = this.slotOf[id] === slot, want = this.open && mine ? 1 : 0, o = this.out[id]!, held = mine && !this.taken ? this.pull * 0.72 : 0;
       // Out at an even pace and softly at both ends, whatever the frame rate.
-      this.out[id] = held > 0 ? o + (held - o) * to(20) : clamp(o + ((want ? 1 : -1) * dt) / (still ? 0.01 : want ? 0.95 : 0.6), 0, 1);
+      this.out[id] = held > 0 ? o + (held - o) * to(20) : clamp(o + ((want ? 1 : -1) * dt) / (still ? 0.01 : want ? 0.75 : 0.6), 0, 1);
       // The spines rise to the finger as it runs past, and the one it is on stands well out of the row.
-      const p = Math.max(near && mine ? 1 : 0, 0.3 * quick * Math.exp(-(((s.u - this.u) / 0.055) ** 2)));
+      const by = Math.abs(this.slotOf[id]! - over), tip = this.tip[id]!, q = mine && this.taken ? 0 : by ? (by === 1 ? 0.16 : 0) : 1, p = Math.max(near && mine ? 1 : 0, 0.3 * quick * Math.exp(-(((s.u - this.u) / 0.055) ** 2)));
       this.peek[id]! += (p - this.peek[id]!) * to(p > this.peek[id]! ? 15 : 9);
-      if (this.out[id] !== o || Math.abs(p - this.peek[id]!) > 0.003) going = true;
+      this.tip[id] = Math.abs(q - tip) < 0.002 ? q : tip + (q - tip) * to(q > tip ? 13 : 7);
+      if (this.tip[id] !== q || this.out[id] !== o || Math.abs(p - this.peek[id]!) > 0.003) going = true;
     }
     if (this.tale.step(this.open || this.tale.t > 0 ? dt : 0, still) && (!still || this.tale.on !== this.tale.t > 9)) going = true;
     this.turned += (this.turnTo - this.turned) * to(7);
@@ -639,6 +715,14 @@ export class BooksScene {
       this.q.setFromEuler(this.e);
       const back = (s.faced ? -0.1 * (1 - slide) : 0) - (l.y * 0.12 + 0.03) * go * -1;
       if (back) this.q.premultiply(QX.setFromAxisAngle(AX, back));
+      const tip = this.tip[id]! * (1 - slide);
+      if (tip > 0) {
+        // Over its front foot, and a third of the way out.
+        const a = 0.15 * tip, deep = s.faced ? s.thick : s.wide, sa = Math.sin(a), ca = Math.cos(a);
+        this.q.premultiply(QX.setFromAxisAngle(AX, a));
+        y += (s.tall / 2) * (ca - 1) + (deep / 2) * sa;
+        z += (s.tall / 2) * sa + (deep / 2) * (1 - ca) + (s.faced ? 0.03 : s.wide * 0.3) * tip * (1 - this.peek[id]! * 0.7);
+      }
       this.m.compose(this.v.set(x, y, z), this.q, this.s.set(s.thick, s.tall, s.wide).multiplyScalar(mix(1, HELD / s.tall, go)));
       if (this.slotOf[id] === this.pick && this.tale.group.visible) {
         this.stage(x, y, z, yaw + Math.PI / 2);
@@ -689,34 +773,37 @@ export class BooksScene {
     this.plate!.quad.visible = false;
     for (const o of hid) o.visible = true;
   }
+  private frame(size: THREE.Vector2): NonNullable<BooksScene["plate"]> {
+    const map = new THREE.FramebufferTexture(size.x, size.y);
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { uMap: { value: map } }, vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+      fragmentShader: "uniform sampler2D uMap; varying vec2 vAt; void main() { gl_FragColor = vec4(texture2D(uMap, vAt).rgb, 1.); }",
+    }));
+    quad.frustumCulled = quad.visible = false;
+    quad.renderOrder = -9;
+    this.scene.add(quad);
+    return { map, quad, seen: new THREE.Matrix4().makeScale(0, 0, 0) };
+  }
   /** Whether the plate can stand in for the room now, taken again whenever the view has moved. */
   private behind(size: THREE.Vector2, cam: THREE.PerspectiveCamera): boolean {
     if (!this.tale.settledOpen) return false;
     cam.updateMatrixWorld();
     const at = VIEW.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    if (!this.plate) {
-      const map = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
-      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-        depthTest: false, depthWrite: false, uniforms: { uMap: { value: map.texture } }, vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-        fragmentShader: "uniform sampler2D uMap; varying vec2 vAt; void main() { gl_FragColor = vec4(texture2D(uMap, vAt).rgb, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
-      }));
-      quad.frustumCulled = quad.visible = false;
-      quad.renderOrder = -9;
-      this.scene.add(quad);
-      this.plate = { map, quad, seen: new THREE.Matrix4().makeScale(0, 0, 0) };
-    }
-    const p = this.plate, same = p.map.width === size.x && p.map.height === size.y && p.seen.elements.every((v, i) => Math.abs(v - at.elements[i]!) < 4e-4);
+    const p = (this.plate ??= this.frame(size)), fits = p.map.image.width === size.x && p.map.image.height === size.y, same = fits && p.seen.elements.every((v, i) => Math.abs(v - at.elements[i]!) < 4e-4);
     if (same) return true;
     // Still moving: the room itself, until it has come to rest.
     const rest = this.wasAt.elements.every((v, i) => Math.abs(v - at.elements[i]!) < 4e-4);
     this.wasAt.copy(at);
     if (!rest) return false;
-    if (p.map.width !== size.x || p.map.height !== size.y) p.map.setSize(size.x, size.y);
+    if (!fits) {
+      p.map.dispose();
+      p.quad.material.uniforms.uMap!.value = p.map = new THREE.FramebufferTexture(size.x, size.y);
+    }
     p.seen.copy(at);
     this.tale.group.visible = this.tale.shafts.visible = false;
-    this.renderer.setRenderTarget(p.map);
+    // Drawn on the page and copied from there. Drawn onto a picture of its own, every material would need a second program.
     this.renderer.render(this.scene, cam);
-    this.renderer.setRenderTarget(null);
+    this.renderer.copyFramebufferToTexture(p.map);
     this.tale.group.visible = this.tale.shafts.visible = true;
     return true;
   }

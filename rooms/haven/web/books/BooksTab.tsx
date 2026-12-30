@@ -101,10 +101,10 @@ export function BooksTab() {
             // Still inside his tap, which is when a phone lets sound start.
             if (on && !kept().quiet) unlock();
             setReading(on);
-          }, onLost: () => setGl("none") });
+          }, onAsk: () => void (!kept().quiet && unlock()), onLost: () => setGl("none") });
         s.setBooks(books, first.current, firstSort.current === "series", startAt(books, first.current), setHues);
         scene.current = s;
-        setGl("on");
+        return s.ready.then(() => !gone && setGl("on"));
       })
       .catch(() => !gone && setGl("none"));
     return () => {
@@ -203,9 +203,9 @@ export function BooksTab() {
           </>
         )}
       </header>
-      {(!books.length || gl === "none") && <p className="bks-note">{load.state === "ready" ? (books.length ? "This browser can't draw the bookcase in 3D. Your books are in the list." : "No books yet. Connect Audible in the Boiler Room, under Controls.") : NOTE[load.state]}</p>}
+      {(!books.length || gl !== "on") && <p className="bks-note">{load.state === "ready" ? (books.length ? gl === "idle" ? NOTE.idle : "This browser can't draw the bookcase in 3D. Your books are in the list." : "No books yet. Connect Audible in the Boiler Room, under Controls.") : NOTE[load.state]}</p>}
       <div className="bks-side" ref={words}>
-        {gl === "on" && !far && !taken && !reading && <p className="bks-hint">{phone ? "Pull down to take it out" : "Drag down or click to take it out"}</p>}
+        {gl === "on" && !far && !taken && !reading && <p className="bks-hint">{phone ? "Pull it down to open it" : "Click a book, or drag it down, to open it"}</p>}
         {book && (
           <section className="bks-book" aria-live="polite">
             <div key={book.id} className="bks-in">

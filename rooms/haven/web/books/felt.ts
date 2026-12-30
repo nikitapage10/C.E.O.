@@ -1,6 +1,4 @@
 import * as THREE from "three";
-import { isLite } from "@ceo/engine/web/lite.ts";
-import { isPhone } from "@ceo/engine/web/phone.ts";
 import type { Patch } from "./scene.ts";
 
 /**
@@ -10,7 +8,9 @@ import type { Patch } from "./scene.ts";
 
 export type P = readonly [number, number];
 type Pen = CanvasRenderingContext2D;
-const PX = 440;
+/** A painted sheet, ready to be made into a piece: its dots from the top row down, its box, the part with anything on it, and how fine it is. */
+export interface Cloth { dots: Uint8ClampedArray<ArrayBuffer>; w: number; h: number; box: readonly [number, number, number, number]; used: readonly [number, number, number, number]; px: number }
+export const PX = 440;
 export const { sin, cos, PI } = Math;
 export const clamp = (v: number) => Math.min(1, Math.max(0, v));
 export const ease = (v: number) => { const k = clamp(v); return k * k * (3 - 2 * k); };
@@ -37,9 +37,6 @@ export function byHand(pts: readonly P[]): P[] {
   return out;
 }
 export const oval = (x: number, y: number, rx: number, ry = rx, wob = 0.03, seed = 1): P[] => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * PI * 2, k = 1 + wob * sin(a * 3 + seed) + wob * 0.6 * sin(a * 7 + seed * 2); return [x + cos(a) * rx * k, y + sin(a) * ry * k] as const; });
-
-/** How many slices make up a piece's thickness: fewer where each costs more. */
-const slices = () => (isPhone() || isLite() ? 3 : 5);
 
 /** Red, green, blue and strength of a color written as #rgb, #rrggbb, #rrggbbaa or rgba(). */
 export function parts(color: string): [number, number, number, number] {
@@ -72,10 +69,9 @@ export class Sheet {
   /** How far what is drawn reaches: left, bottom, right, top. */
   private ink: [number, number, number, number] = [9, 9, -9, -9];
   constructor(readonly box: readonly [number, number, number, number], private px = PX) {
-    const c = document.createElement("canvas"), [l, b, r, t] = box;
-    c.width = Math.ceil((r - l) * px);
-    c.height = Math.ceil((t - b) * px);
-    this.x = c.getContext("2d")!;
+    const [l, b, r, t] = box, w = Math.ceil((r - l) * px), h = Math.ceil((t - b) * px), c = typeof document === "undefined" ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h });
+    // Kept off the graphics card, which has the page itself to draw meanwhile.
+    this.x = c.getContext("2d", { willReadFrequently: true }) as Pen;
     this.x.setTransform(px, 0, 0, -px, -l * px, t * px);
     this.x.lineCap = this.x.lineJoin = "round";
   }
@@ -248,36 +244,9 @@ export class Sheet {
     const [l, b, r, t] = this.box, i = this.ink;
     return i[0] >= i[2] ? [l, b, r, t] : [Math.max(l, i[0]), Math.max(b, i[1]), Math.min(r, i[2]), Math.min(t, i[3])];
   }
-  /** The piece itself: padded, so light rolls over its edge, and `thick` through, its sides darker than its face. `snug` leaves out the empty cloth around it. */
-  mesh(at: number, light: FeltLight, thick = 0.03, snug = false): FeltMesh {
-    const [bl, bb, br, bt] = this.box, [l, b, r, t] = snug ? this.used() : this.box, map = new THREE.CanvasTexture(this.x.canvas), geo = new THREE.PlaneGeometry(r - l, t - b).translate((l + r) / 2, (b + t) / 2, 0), uv = geo.getAttribute("uv"), n = !thick ? 1 : thick < 0.01 ? 2 : slices();
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (l + uv.getX(i) * (r - l) - bl) / (br - bl), (b + uv.getY(i) * (t - b) - bb) / (bt - bb));
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 8;
-    const off = (9 * this.px) / PX, lod = Math.max(0, 3.6 + Math.log2(this.px / PX)).toFixed(2);
-    const mat = new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false });
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, light);
-      s.fragmentShader = `uniform vec3 uFrom, uGlow;\n${s.fragmentShader}`.replace("#include <color_fragment>", `
-        // How far in from the cut edge this is, from a small blurred copy of the piece: that is how high the padding stands.
-        vec2 e = ${off.toFixed(2)} / vec2(textureSize(map, 0)); float hx = textureLod(map, vMapUv + vec2(e.x, 0.), ${lod}).a - textureLod(map, vMapUv - vec2(e.x, 0.), ${lod}).a, hy = textureLod(map, vMapUv + vec2(0., e.y), ${lod}).a - textureLod(map, vMapUv - vec2(0., e.y), ${lod}).a;
-        vec3 nn = normalize(vec3(-hx * 1.5, -hy * 1.5, .62)); float key = dot(nn, normalize(uFrom)), rim = pow(1. - nn.z, 1.6);
-        diffuseColor.rgb *= .50 + .66 * smoothstep(-.1, .95, key); diffuseColor.rgb += uGlow * rim * max(0., dot(nn.xy, vec2(.35, .8)) + .35) * .55;
-        #include <color_fragment>`);
-    };
-    mat.customProgramCacheKey = () => `felt${this.px}`;
-    const m = new THREE.InstancedMesh(geo, mat, n), at4 = new THREE.Matrix4(), c = new THREE.Color();
-    for (let i = 0; i < n; i++) {
-      m.setMatrixAt(i, at4.makeTranslation(0, 0, (i - n + 1) * (thick / Math.max(1, n - 1))));
-      m.setColorAt(i, c.setScalar(i === n - 1 ? 1 : 0.3 + 0.07 * i));
-    }
-    m.renderOrder = 5 + at / 100;
-    m.userData.at = at;
-    m.position.z = at * 0.013;
-    m.frustumCulled = false;
-    return m;
+  /** Taken off the easel. */
+  done(): Cloth {
+    const { width: w, height: h } = this.x.canvas;
+    return { dots: this.x.getImageData(0, 0, w, h).data as Uint8ClampedArray<ArrayBuffer>, w, h, box: this.box, used: this.used(), px: this.px };
   }
 }
-/** Where the light on the felt comes from, and the colour the scene throws on its edges. */
-export interface FeltLight { uFrom: { value: THREE.Vector3 }; uGlow: { value: THREE.Color } }
-export type FeltMesh = THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;

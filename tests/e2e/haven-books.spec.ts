@@ -44,7 +44,7 @@ for (const phone of [true, false])
   test.describe(phone ? "on a phone" : "on a computer", () => {
     test.use(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
     test("the bookcase opens on the book he is in, moves along the shelves, changes order, and finds a book", async ({ page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(240_000);
       await page.emulateMedia({ reducedMotion: "reduce" });
       const errors = await open(page), title = page.locator(".bks-book h3");
       await expect(title).toHaveText("Story 42");
@@ -89,6 +89,22 @@ for (const phone of [true, false])
       await page.getByRole("searchbox", { name: "Find a book" }).fill("story 200");
       await page.keyboard.press("Enter");
       await expect(title).toHaveText("Story 200");
+      // Pulled down, a book comes out and opens by itself. Once is enough: drawing it in software takes long.
+      if (phone) {
+        await page.locator(".bks-gl").focus();
+        await page.keyboard.press("ArrowRight");
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + 140, { steps: 8 });
+        await page.mouse.up();
+        await expect(page.getByRole("button", { name: "Close the book" })).toBeVisible({ timeout: 20_000 });
+        await page.locator(".bks-gl").focus();
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: "Find", exact: true }).click();
+        await page.getByRole("searchbox", { name: "Find a book" }).fill("story 200");
+        await page.keyboard.press("Enter");
+        await expect(title).toHaveText("Story 200");
+      }
       await expect(page.locator(".bks-does").getByRole("link")).toHaveCount(0);
       expect(errors).toEqual([]);
     });

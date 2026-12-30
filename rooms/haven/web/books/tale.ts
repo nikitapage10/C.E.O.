@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { piece, printed } from "./cutout.ts";
+import { hire } from "./paint.ts";
 import { Planes } from "./planes.ts";
 import { LOOKS } from "./element.ts";
 import { Monkey } from "./monkey.ts";
@@ -12,15 +14,17 @@ import { World, heightAt, noise } from "./world.ts";
  * No pictures and nothing from the story itself. The group's own up is away from the page; x runs across it.
  */
 
-const clamp = THREE.MathUtils.clamp, soft = (t: number) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
+const LAMP = new THREE.Vector3(), clamp = THREE.MathUtils.clamp, soft = (t: number) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
 const NOISE = `
   float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
     return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.), f.x), f.y), f.z); }
   float fbm(vec3 p) { float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * n3(p); p = p * 2.03 + 7.1; a *= .5; } return s; }`;
 /** The seconds from the first touch: the book is open, the pages have run, and it is all out. */
-const OPEN = 1.1, RUN = 0.75, BREAK = 1.7, SHEETS = 9;
+const OPEN = 0.95, RUN = 0.5, BREAK = 1.3, SHEETS = 9;
 const T = 0.017;
+const PLAIN = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+PLAIN.needsUpdate = true;
 
 const page = (u: number) => T * (1 - Math.exp(-u * 11)) * (1 - 0.28 * u * u);
 
@@ -28,6 +32,7 @@ export class Tale {
   readonly group = new THREE.Group();
   /** What comes out, standing straighter than the book does. */
   readonly out = new THREE.Group();
+  /** Stands in the scene itself, never in `group`: a light that comes and goes makes the card build every lit thing in the room again, which held the page for seconds. */
   readonly light = new THREE.PointLight(0xffffff, 0, 1.6, 1.6);
   /** Seconds since it was opened; it runs back faster when it is closed. */
   t = 0;
@@ -64,7 +69,7 @@ export class Tale {
 
   constructor(grains: number, steps: number) {
     const W = 0.16, H = 0.24, g = this.group, paper = new THREE.MeshStandardMaterial({ color: 0xf1e7d2, roughness: 0.9, side: THREE.DoubleSide, map: print() });
-    this.outer = new THREE.MeshStandardMaterial({ roughness: 0.5, side: THREE.DoubleSide });
+    this.outer = new THREE.MeshStandardMaterial({ roughness: 0.5, side: THREE.DoubleSide, map: PLAIN });
     this.boards = new THREE.MeshStandardMaterial({ roughness: 0.55 });
     const edge = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 1, side: THREE.DoubleSide });
     const half = (s: 1 | -1) => {
@@ -112,7 +117,7 @@ export class Tale {
 
     /* ── what comes out ── */
     g.add(this.out);
-    const mat = (o: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, ...o });
+    const mat = (o: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, forceSinglePass: true, ...o });
     const seeds = new THREE.BufferGeometry();
     seeds.setAttribute("position", new THREE.BufferAttribute(new Float32Array(grains * 3), 3));
     seeds.setAttribute("aSeed", new THREE.BufferAttribute(new Float32Array(grains * 4).map(() => Math.random()), 4));
@@ -166,7 +171,7 @@ export class Tale {
     });
     pine.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
     pine.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3));
-    this.trees = new THREE.InstancedMesh(pine, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true }), 260);
+    this.trees = new THREE.InstancedMesh(pine, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, forceSinglePass: true }), 260);
     this.trees.frustumCulled = false;
     this.trees.renderOrder = 4;
     // The light in the fold.
@@ -178,14 +183,17 @@ export class Tale {
     this.glow.rotation.x = -Math.PI / 2;
     this.glow.position.y = 0.019;
     this.glow.renderOrder = 3;
-    this.light.position.set(0, 0.2, 0.05);
     // Everything goes dark behind him while it is open.
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: 0, depthWrite: false }));
     this.veil.renderOrder = 1;
-    this.out.add(this.scape.mesh, this.monkey.group, this.air.group, dust, this.bolts, this.light);
+    this.out.add(this.scape.mesh, this.monkey.group, this.air.group, dust, this.bolts);
     g.add(this.trees);
     g.add(this.planes.group);
     g.add(this.glow);
+    // A speck of felt that is never seen: the one program all felt shares is built with the room, long before a book is opened.
+    const dot = { dots: new Uint8ClampedArray(4), w: 1, h: 1, box: [0, 0, 1, 1], used: [0, 0, 1, 1], px: 1 } as const, speck = piece(dot, printed(dot), 0, { uFrom: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Color() } }, 0);
+    speck.visible = false;
+    g.add(speck);
     g.visible = false;
   }
 
@@ -196,19 +204,39 @@ export class Tale {
   }
   /** Opened, with its scene still on the way. */
   wait(cover: THREE.Texture | null, tone: THREE.Color) {
-    this.outer.map = cover;
+    // A book with no picture gets a plain one, so its board never needs a program of its own.
+    this.outer.map = cover ?? PLAIN;
     this.outer.color.copy(cover ? this.blank : tone);
-    this.outer.needsUpdate = true;
     this.boards.color.copy(tone);
     this.ready = false;
     this.asked = "";
   }
   /** Paints, cuts and compiles all of it ahead of time, in slices too short to be seen. */
   async make(w: Worn): Promise<void> {
+    let on = this.making.get(w.key);
+    if (!on) this.making.set(w.key, (on = this.build(w).finally(() => this.making.delete(w.key))));
+    return on;
+  }
+  private making = new Map<string, Promise<void>>();
+  private async build(w: Worn): Promise<void> {
     const pace = pacer(), { gl, camera } = this.stage;
-    await this.scape.make(w, pace, gl, camera);
-    await this.planes.make(w, pace);
-    await this.monkey.make(w, pace);
+    if (gl) this.air.warm(gl);
+    await Promise.all([this.scape.make(w, pace, gl, camera), this.planes.make(w, pace), this.monkey.make(w, pace)]);
+    // Every picture goes to the graphics card now, one at a time, or the first frame of the world would wait for all of them.
+    if (gl) for (const o of [...this.planes.of(w.key), ...this.monkey.of(w.key)]) {
+      const maps = new Set<THREE.Texture>();
+      o.traverse((m) => { const t = ((m as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined)?.map; if (t) maps.add(t); });
+      for (const t of maps) {
+        gl.initTexture(t);
+        await pace();
+      }
+    }
+  }
+  /** Everything any book needs, made while nobody waits for it. */
+  warm() {
+    hire();
+    if (this.stage.gl) this.air.warm(this.stage.gl);
+    void noise(pacer());
   }
   /** What it is drawn with: set by whoever holds it. */
   stage: { gl: THREE.WebGLRenderer | null; camera: THREE.PerspectiveCamera } = { gl: null, camera: new THREE.PerspectiveCamera() };
@@ -265,7 +293,11 @@ export class Tale {
   step(dt: number, still: boolean): boolean {
     this.t = this.on ? (this.ready ? this.t + (still ? 9 : dt) : Math.min(this.t + dt, BREAK - 0.05)) : Math.max(0, Math.min(this.t, BREAK + 1.6) - dt * (still ? 99 : 2.3));
     this.group.visible = this.t > 0 || this.on;
-    if (!this.group.visible) return false;
+    if (!this.group.visible) {
+      this.light.intensity = 0;
+      return false;
+    }
+    this.light.position.copy(this.out.localToWorld(LAMP.set(0, 0.2, 0.05)));
     const scene = this.worn.scene, l = scene?.look ?? LOOKS[this.worn.e], u = this.u, t = this.t;
     // Standing still, it is a picture of the best of it.
     u.uT.value = still ? scene?.best ?? 14 : u.uT.value + dt;
@@ -281,13 +313,13 @@ export class Tale {
     u.uFlash.value = this.flash;
     this.bolts.visible = this.flash > 0.02;
     const burst = Math.exp(-(((t - BREAK - 0.35) / 0.4) ** 2));
-    (this.glow.material.uniforms.uK as { value: number }).value = clamp((t - 0.7) / 0.9, 0, 1) * (0.5 + 0.12 * Math.sin(u.uT.value * 5)) * (1 - 0.6 * u.uUp.value) + burst;
-    this.light.intensity = (0.05 + 0.17 * u.uUp.value * (0.86 + 0.14 * Math.sin(u.uT.value * 6.1) * Math.sin(u.uT.value * 3.7))) * clamp((t - 0.7) / 0.9, 0, 1) + burst * 0.8 + this.flash * 1.5;
-    this.veil.material.opacity = 0.86 * soft((t - 0.3) / 1.6);
+    (this.glow.material.uniforms.uK as { value: number }).value = clamp((t - 0.45) / 0.8, 0, 1) * (0.5 + 0.12 * Math.sin(u.uT.value * 5)) * (1 - 0.6 * u.uUp.value) + burst;
+    this.light.intensity = (0.05 + 0.17 * u.uUp.value * (0.86 + 0.14 * Math.sin(u.uT.value * 6.1) * Math.sin(u.uT.value * 3.7))) * clamp((t - 0.45) / 0.8, 0, 1) + burst * 0.8 + this.flash * 1.5;
+    this.veil.material.opacity = 0.86 * soft((t - 0.2) / 1.3);
     this.left.rotation.z = -Math.PI * (1 - soft(t / OPEN));
     // The pages run over after the cover, each with its edge trailing.
     this.sheets.forEach((m, i) => {
-      const wait = this.on && !this.ready && t > 1.1 ? (this.spin += dt * 0.12) : 0, k = wait ? ((wait + i / SHEETS) % 1) * 1.25 : clamp((t - 0.45 - (i / SHEETS) * RUN) / 0.62, 0, 1);
+      const wait = this.on && !this.ready && t > OPEN ? (this.spin += dt * 0.12) : 0, k = wait ? ((wait + i / SHEETS) % 1) * 1.25 : clamp((t - 0.32 - (i / SHEETS) * RUN) / 0.54, 0, 1);
       m.visible = k > 0 && k < 1;
       if (!m.visible) return;
       const p = m.geometry.attributes.position as THREE.BufferAttribute, n = 17;

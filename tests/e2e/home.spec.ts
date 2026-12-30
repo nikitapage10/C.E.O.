@@ -343,6 +343,7 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
     const stub = await stubHome(page);
     const marks = () => Object.values((stub.saved[today] as Marked | undefined)?.m ?? {}).filter((x) => x !== null);
     await page.goto(`${BASE}/`);
+    await expect(page.getByRole("region", { name: "Schedule" })).toContainText("Dinner with Alex");
     const now = page.getByRole("slider", { name: "Right now" });
     await expect(now).toHaveAttribute("aria-valuetext", "Level");
     const pull = async (grip: typeof now, dy: number) => {
@@ -357,7 +358,7 @@ for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a ph
     // Barely moved is level still, and nothing is kept.
     await pull(now, -7);
     await expect(now).toHaveAttribute("aria-valuetext", "Level");
-    await pull(now, -60);
+    await pull(now, -80);
     const how = page.getByRole("dialog", { name: "How it was" });
     await expect(how.getByRole("button", { name: "Gave" })).toHaveAttribute("aria-pressed", "true");
     await expect(how.getByRole("button", { name: "Tense" })).toHaveCount(0);
@@ -395,6 +396,7 @@ test("on a phone a mark can be given to something from earlier today", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   const stub = await stubHome(page);
   await page.goto(`${BASE}/`);
+  await expect(page.getByRole("region", { name: "Schedule" })).toContainText("Dinner with Alex");
   await page.getByRole("slider", { name: "Right now" }).click();
   const how = page.getByRole("dialog", { name: "How it was" });
   await how.getByRole("button", { name: "Busy", exact: true }).click();

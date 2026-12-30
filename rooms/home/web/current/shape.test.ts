@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heightAt, hourAt, hoursOf, shapeOf, xOf, type Frame, type Knot } from "./shape.ts";
+import { heightAt, hourAt, hoursOf, liftAt, shapeOf, xOf, type Frame, type Knot } from "./shape.ts";
 
 const knot = (id: string, a: number, b: number, more: Partial<Knot> = {}): Knot => ({ id, a, b, w: 130, h: 40, ...more });
 const frame = (l: Knot[], hour: number | null, more: Partial<Frame> = {}): Frame => ({ W: 1400, H: 520, ...hoursOf(l, hour, false), mid: 300, swing: 70, loose: 80, tight: 20, keep: [], pad: 50, ...more });
@@ -31,5 +31,13 @@ describe("the shape of the day on the current", () => {
     const none = shapeOf([], frame([], 9));
     expect(none.labels).toEqual([]);
     expect(Number.isFinite(heightAt(none, 700))).toBe(true);
+  });
+
+  it("is pulled as far as it is held, comes back to its own way beside it, and two close pulls never add up", () => {
+    const l = [{ x: 500, dy: -60 }];
+    expect(liftAt(l, 500, 1400)).toBeCloseTo(-60);
+    expect(Math.abs(liftAt(l, 900, 1400))).toBeLessThan(0.5);
+    expect(liftAt([...l, { x: 505, dy: -60 }], 502, 1400)).toBeGreaterThanOrEqual(-60);
+    expect(liftAt([], 500, 1400)).toBe(0);
   });
 });

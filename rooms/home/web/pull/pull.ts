@@ -2,7 +2,7 @@ import { markFor, type Mark, type Marks } from "../../../../api/_home/marks.ts";
 import type { Ev } from "../calendar.ts";
 
 /**
- * Pulling the line (#1394): what on it can be pulled, how far, and how the line bends to it. Pure. Only what has begun
+ * Pulling the line (#1394): what on it can be pulled, and how far. How it bends to that is current/shape.ts `liftAt`. Pure. Only what has begun
  * can be pulled, so the line ahead stays level and a rise or a dip always means something he marked.
  */
 
@@ -44,22 +44,3 @@ export function gripsOf(evs: readonly Ev[], marks: Marks, hour: number, from = 0
 export const pulled = (from: number, dy: number, reach: number): number => Math.max(-1, Math.min(1, from - dy / reach));
 /** What is kept when he lets go: level again near the middle. */
 export const settled = (u: number): number => (Math.abs(u) < LEVEL ? 0 : Math.round(u * 100) / 100);
-
-/**
- * The line's height at an hour, -1 to 1: smooth from mark to mark, level before the first and by an hour and a half
- * after the last. Between two close marks it goes straight from one to the other.
- */
-export function bendAt(marks: readonly Pick<Mark, "t" | "u">[], t: number, ease = 1.5): number {
-  if (!marks.length) return 0;
-  const s = [...marks].sort((a, b) => a.t - b.t), smooth = (x: number) => x * x * (3 - 2 * x);
-  const after = s.findIndex((m) => m.t >= t), b = after < 0 ? null : s[after]!, a = after < 0 ? s.at(-1)! : (s[after - 1] ?? null);
-  const fall = (m: Pick<Mark, "t" | "u">) => m.u * smooth(Math.max(0, 1 - Math.abs(t - m.t) / ease));
-  if (!a) return fall(b!);
-  if (!b) return fall(a);
-  const gap = b.t - a.t;
-  if (gap >= ease * 2) return t - a.t < b.t - t ? fall(a) : fall(b);
-  const x = gap ? smooth((t - a.t) / gap) : 1, near = a.u + (b.u - a.u) * x;
-  // The further apart, the more it settles in between.
-  const sag = 1 - Math.max(0, gap / ease - 1) * 4 * x * (1 - x);
-  return near * sag;
-}

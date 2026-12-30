@@ -15,9 +15,9 @@ import "./pull.css";
 
 /** Less than this is a tap. */
 const SLIP = 5;
-const HAND = 48;
+const HAND = 48, CLOSE = 30;
 
-export function PullLine({ pull, at, reach, W, H }: { pull: Pull; at: (hour: number) => { x: number; y: number }; reach: number; W: number; H: number }) {
+export function PullLine({ pull, at, reach, W }: { pull: Pull; at: (hour: number) => { x: number; y: number }; reach: number; W: number }) {
   const [open, setOpen] = useState<string | null>(null), [held, setHeld] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null), hand = useRef<{ g: Grip; y: number; from: number; u: number; moved: boolean } | null>(null), tapped = useRef(false);
   // Now moves on by the minute, and the choice stays with it.
@@ -75,9 +75,14 @@ export function PullLine({ pull, at, reach, W, H }: { pull: Pull; at: (hour: num
     const u = g.mark?.u ?? 0, next = !u ? d * TAP : Math.sign(u) === d ? Math.max(-1, Math.min(1, u + d * 0.15)) : 0;
     pull.keep(g, next, Math.sign(next) === Math.sign(u) ? g.mark?.w : undefined);
     setOpen(next ? g.k : null);
+    // A moment just marked gets a handle of its own: the keys stay on it.
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-k="${CSS.escape(g.k)}"]`)?.focus());
   };
 
-  const spots = pull.grips.map((g) => ({ g, ...at(g.t) }));
+  const all = pull.grips.map((g) => ({ g, ...at(g.t) }));
+  // Too close to the next to be taken hold of by itself: it is offered in the choice instead.
+  const tucked = all.filter((s, i) => !s.g.mark && !s.g.now && s.g.n && all[i + 1] && all[i + 1]!.x - s.x < CLOSE).map((s) => s.g);
+  const spots = all.filter((s) => !tucked.includes(s.g)), others = [...pull.earlier, ...tucked];
   const where = (g: Grip) => spots.find((s) => s.g.k === g.k) ?? spots.at(-1)!;
   return (
     <div className="hm-pull" ref={root} role="group" aria-label="Pull the line up for what gave, down for what took">
@@ -86,7 +91,9 @@ export function PullLine({ pull, at, reach, W, H }: { pull: Pull; at: (hour: num
         const l = i ? Math.min(HAND, x - spots[i - 1]!.x) : HAND, r = i < spots.length - 1 ? Math.min(HAND, spots[i + 1]!.x - x) : HAND;
         return (
           <button
-            key={g.k}
+            // Now stays the same handle as the minutes pass, also while he holds it.
+            key={g.now ? "now" : g.k}
+            data-k={g.k}
             type="button"
             role="slider"
             aria-orientation="vertical"
@@ -111,7 +118,7 @@ export function PullLine({ pull, at, reach, W, H }: { pull: Pull; at: (hour: num
           </button>
         );
       })}
-      {chosen && <Choice key={chosen.k} g={chosen} pull={pull} spot={where(chosen)} W={W} H={H} on={setOpen} />}
+      {chosen && <Choice key={chosen.k} g={chosen} pull={pull} others={others} spot={where(chosen)} W={W} on={setOpen} />}
     </div>
   );
 }
@@ -119,14 +126,10 @@ export function PullLine({ pull, at, reach, W, H }: { pull: Pull; at: (hour: num
 export const stands = (g: Pick<Grip, "mark">): string => (g.mark ? `${g.mark.u > 0 ? "Gave" : "Took"}${g.mark.w ? `, ${g.mark.w.toLowerCase()}` : ""}` : "");
 
 const WIDE = 312;
-/** What it was and a word for it, beside the place he pulled. */
-function Choice({ g, pull, spot, W, H, on }: { g: Grip; pull: Pull; spot: { x: number; y: number }; W: number; H: number; on: (k: string | null) => void }) {
-  const box = useRef<HTMLDivElement>(null), [tall, setTall] = useState(150);
-  useEffect(() => setTall(box.current?.offsetHeight ?? 150), [g.mark?.u, pull.earlier.length]);
+/** What it was and a word for it, under the place he pulled, so it never covers the line or the top of the page. */
+function Choice({ g, pull, others: all, spot, W, on }: { g: Grip; pull: Pull; others: Grip[]; spot: { x: number; y: number }; W: number; on: (k: string | null) => void }) {
   const u = g.mark?.u ?? 0, w = Math.min(WIDE, W - 24);
-  // Away from where the line went, so it never covers what he just did.
-  const below = u >= 0 ? spot.y + 34 + tall <= H + 40 || spot.y - 34 - tall < 0 : spot.y - 34 - tall < 0;
-  const others = g.n && !pull.earlier.includes(g) ? [] : pull.earlier;
+  const others = g.n && !all.includes(g) ? [] : all;
   const now = pull.grips.find((x) => x.now) ?? (g.n ? null : g);
   const pickAs = (to: Grip) => {
     if (to.k === g.k) return;
@@ -134,7 +137,7 @@ function Choice({ g, pull, spot, W, H, on }: { g: Grip; pull: Pull; spot: { x: n
     on(to.k);
   };
   return (
-    <div ref={box} className="hm-pick" role="dialog" aria-label="How it was" style={{ width: w, left: Math.max(12, Math.min(W - w - 12, spot.x - w / 2)), top: below ? spot.y + 34 : spot.y - 34 - tall }}>
+    <div className="hm-pick" role="dialog" aria-label="How it was" style={{ width: w, left: Math.max(12, Math.min(W - w - 12, spot.x - w / 2)), top: spot.y + 34 }}>
       {others.length ? (
         <div className="hm-what">
           {[...others, ...(now ? [now] : [])].map((x) => (

@@ -237,14 +237,16 @@ fine gold threads, loose where he is free and drawn tight where something is boo
 that shape and finds each name a place where it covers nothing (what must stay clear marks itself `data-keep`);
 `day.ts` says what the headline is; both are pure and tested alone. `stream.ts` draws the light: it lays the threads down once into a floating-point picture
 and from then on only bends and lights that picture, so a slow Mac can keep it moving; a machine that draws in software
-gets fewer threads that stand still, and a browser without WebGL2 gets a plain line. `Stage.tsx` puts words, now and the
+gets fewer threads that stand still. A tenth or so of the threads run far out as a faint veil, and nanites wind along it
+in a few strands (never scattered). A mark pulls the line up or down at its hour, live, with `liftAt` as the one
+curve for the light and the words. A browser without WebGL2 gets a plain line. `Stage.tsx` puts words, now and the
 carried to-do on it, for a computer and (as `near`) for a phone, where `phone.tsx` follows with the to-dos and the quick
 views. What the top already shows (`ON_TOP`) is left out of the panels below it. Its look: no boxes, no pictures of
 things, one gold, Geist, near-black. There is no left rail: Home's pages are in the Desk's top bar.
 
 The check-in (#1394, `web/pull/`) is that line: level until he pulls it, up at something that gave him energy, down at
 something that took it, with a word if he likes. `pull.ts` (pure) says what can be pulled (what has begun today, and now)
-and how the line bends, `usePull.ts` keeps it, `Pull.tsx` is the hand on it. A mark is one entry in field `m` of that day's
+and how far, `liftAt` in `current/shape.ts` how the line bends, `usePull.ts` keeps it, `Pull.tsx` is the hand on it. A mark is one entry in field `m` of that day's
 item (`api/_home/marks.ts`), merged mark by mark. Skippy makes the same marks from what he says and reads them back
 (`tools.ts`, `api/_home/feel.ts`). It never asks, reminds, scores or reorders anything, and marks stay behind the passkey.
 

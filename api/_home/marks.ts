@@ -23,6 +23,8 @@ export type Marks = Record<string, Mark>;
 /** The words offered for each way, the first the most common. */
 export const GAVE = ["Fun", "Calm", "Proud", "Excited"] as const;
 export const TOOK = ["Tired", "Tense", "Bored", "Sad"] as const;
+/** The longest a mark says of itself, for keeping room. */
+export const WORDIEST = "gave, excited";
 export const wordsFor = (u: number): readonly string[] => (u > 0 ? GAVE : TOOK);
 /** The word as it is kept: only one that fits the way it was pulled. */
 export const wordOf = (v: unknown, u: number): string | undefined => (typeof v === "string" ? wordsFor(u).find((w) => w.toLowerCase() === v.trim().toLowerCase()) : undefined);

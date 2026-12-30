@@ -3,7 +3,7 @@ import type { Ev } from "./calendar.ts";
 /**
  * A day's entries read as plans (#1360): a pickup with a drive there and a drive back is three calendar entries and one
  * thing to do, so its drives are folded into it as "leave by". Someone else's flight stands on the day but is not what he
- * does next. Pure; the Tide, the phone's line and today's calendar all read the day through this.
+ * does next. Pure; the current and today's calendar all read the day through this.
  */
 export interface Plan {
   e: Ev;

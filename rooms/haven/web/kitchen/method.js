@@ -39,6 +39,35 @@ export const CARB = {
   flat: t(`
     # Bread
     warm!|Warm {C} in a dry pan, 30 seconds a side.`),
+  fries: t(`
+    # Fries
+    bake!:C|Spread {C} on a tray at 425°F.|Fries 22|Gold, crisp at the tips.`),
+  potato: t(`
+    # Potatoes
+    cube:C|Cut {C} into big chunks.
+    bake!:C|Roast with oil and salt at 425°F.|Potatoes 35|Brown edges, soft in the middle.`),
+  bun: t(`
+    # Bread
+    warm!:C|Toast {C} in a dry pan, cut side down.|Bread 1.5`),
+  couscous: t(`
+    # Couscous
+    boil!|Boil [C*1.25] of water with a pinch of salt.
+    potadd:C|Stir in {C}, lid on, heat off.|Couscous 5|Fluff it with a fork.`),
+  udon: t(`
+    # Noodles
+    boil!|Bring a pot of water to a boil.
+    potadd:C|Loosen {C} in it.|Udon 2
+    drain|Drain it.`),
+  eggnoodle: t(`
+    # Noodles
+    boil!|Bring a pot of salted water to a boil.
+    potadd:C|Drop in {C}.|Noodles 7
+    drain|Drain it, but keep a splash of the water.`),
+  ricenoodle: t(`
+    # Noodles
+    boil!|Boil a pot of water, then turn off the heat.
+    potadd:C|Soak {C} in it.|Noodles 8|Bendy, still firm in the middle.
+    drain|Drain and rinse under cold water.`),
   leaf: t(`
     # Greens
     slice|Slice {C} into ribbons.||Dry leaves, or the bowl goes watery.`),

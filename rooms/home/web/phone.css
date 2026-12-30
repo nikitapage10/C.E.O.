@@ -38,183 +38,143 @@
     gap: 12px;
   }
 
-  /* The line of light: now, what comes next, and the to-dos between */
+  /* The day on its current, then what he has to do: plain lines, no boxes */
   .hm .hm-th {
-    position: relative;
-    padding: 0 0 6px;
+    --hi: #f3f4f6;
+    --hm: #b2b8c2;
+    --hd: #959ca8;
+    --au: #f3cf96;
+    color: var(--hi);
   }
-  .hm .hm-th ol {
-    position: relative;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .hm .hm-th .hm-cs {
+    display: flow-root;
+    height: auto;
+    margin: -8px -12px 0;
+    padding-bottom: clamp(236px, 34svh, 292px);
   }
-  .hm .hm-th ol::before {
+  .hm .hm-th .hm-head {
+    position: relative;
+    left: auto;
+    top: auto;
+    max-width: none;
+    margin: 14px 20px 0;
+  }
+  .hm .hm-th .hm-date {
+    padding-right: 92px;
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+  .hm .hm-th .hm-date span {
+    display: block;
+  }
+  .hm .hm-th .hm-date span::before {
+    content: none;
+  }
+  .hm .hm-th .hm-head h1 {
+    margin: 8px 0 6px;
+    font-size: 37px;
+    font-weight: 350;
+    line-height: 1.04;
+  }
+  .hm .hm-th .hm-then {
+    font-size: 16px;
+  }
+  .hm .hm-th .hm-then a {
+    display: table;
+    margin: -8px 0;
+    padding: 10px 0;
+  }
+  .hm .hm-th .hm-pbt {
+    position: absolute;
+    right: 10px;
+    top: 8px;
+    z-index: 2;
+    display: flex;
+  }
+  .hm .hm-th .hm-pbt button {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    color: var(--hm);
+  }
+  .hm .hm-th .hm-pbt svg {
+    width: 22px;
+  }
+  .hm .hm-th .hm-ev b {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .hm .hm-th .hm-ev > span {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .hm .hm-th .hm-ev.nx b {
+    font-weight: 400;
+    font-size: 19px;
+    line-height: 24px;
+    letter-spacing: -0.02em;
+  }
+  /* A thumb is wider than two lines of words. */
+  .hm .hm-th .hm-ev::before {
     content: "";
     position: absolute;
-    top: 17px;
-    bottom: 24px;
-    left: 63px;
-    width: 2px;
-    border-radius: 1px;
-    background: linear-gradient(#fff1d0, var(--g) 90px, rgba(232, 196, 128, 0.36) 70%, rgba(232, 196, 128, 0.06));
-    box-shadow: 0 0 12px rgba(232, 196, 128, 0.5);
-    transform-origin: 0 0;
-    animation: hm-fall 0.9s var(--e) both;
+    inset: -8px;
   }
-  .hm .hm-th .ltr::before {
-    background: linear-gradient(rgba(232, 196, 128, 0.5), rgba(232, 196, 128, 0.06));
-    box-shadow: none;
+  .hm .hm-th .hm-days {
+    left: 20px;
+    bottom: 0;
+    gap: 6px;
+    font-size: 14.5px;
   }
-  .hm .hm-th .ltr:has(> .end1:only-child)::before {
-    display: none;
+  .hm .hm-th .hm-days button {
+    min-height: 44px;
+    padding-right: 10px;
+  }
+  .hm .hm-th .hm-all {
+    margin: 0;
+  }
+  .hm .hm-th .hm-no {
+    right: 20px;
+    bottom: 11px;
+    font-size: 14.5px;
+  }
+  .hm .hm-th ol {
+    margin: 0 8px;
+    padding: 0;
+    list-style: none;
   }
   .hm .hm-th li {
     position: relative;
     display: grid;
-    grid-template-columns: 52px 24px minmax(0, 1fr);
-    align-items: start;
-    column-gap: 6px;
-    padding: 5px 0;
-    animation: hm-in 0.45s var(--e) both;
-  }
-  .hm .hm-th li:nth-child(2) {
-    animation-delay: 0.05s;
-  }
-  .hm .hm-th li:nth-child(3) {
-    animation-delay: 0.1s;
-  }
-  .hm .hm-th li:nth-child(n + 4) {
-    animation-delay: 0.15s;
-  }
-  .hm .hm-th time {
-    padding-top: 9px;
-    color: var(--mu);
-    font-size: 16px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 500;
-    line-height: 24px;
-    text-align: right;
-    white-space: nowrap;
-  }
-  .hm .hm-th li > i {
-    position: relative;
-    justify-self: center;
-    width: 14px;
-    height: 14px;
-    margin-top: 14px;
-    border: 3px solid var(--c);
-    border-radius: 50%;
-    background: #07080d;
-    transform: translateX(-6px);
-  }
-  .hm .hm-th li > button {
-    display: grid;
-    min-height: 44px;
-    padding: 8px 0 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
   }
   .hm .hm-th li b {
-    display: -webkit-box;
-    overflow: hidden;
-    font-size: 19px;
-    font-weight: 500;
-    line-height: 1.3;
+    font-weight: 450;
     overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
-  .hm .hm-th li small {
-    overflow: hidden;
-    color: var(--mu);
-    font-size: 15.5px;
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hm .hm-th .nw1 time,
-  .hm .hm-th .nw1 b {
-    padding-top: 9px;
-    color: var(--g);
-    font-size: 17px;
-    line-height: 24px;
-  }
-  .hm .hm-th .nw1 > i {
-    border-color: #fff3d6;
-    background: #fff3d6;
-    box-shadow: 0 0 18px 5px rgba(232, 196, 128, 0.85);
-  }
-  .hm .hm-th .nw1 > i::after {
-    content: "";
-    position: absolute;
-    inset: -11px;
-    border-radius: 50%;
-    background: radial-gradient(rgba(255, 233, 190, 0.6), transparent 68%);
-    animation: hm-breathe 3.6s ease-in-out infinite alternate;
-  }
-  /* What comes next is the largest thing on the page */
-  .hm .hm-th .nx1 {
-    padding: 7px 0 5px;
-  }
-  .hm .hm-th .nx1 time {
-    color: var(--ink);
-    font-size: 18px;
-    line-height: 30px;
-  }
-  .hm .hm-th .nx1 > i {
-    margin-top: 17px;
-    box-shadow: 0 0 14px 1px var(--c);
-  }
-  .hm .hm-th .nx1 b {
-    font-size: 24.5px;
-    font-weight: 400;
-    letter-spacing: -0.015em;
-    line-height: 1.16;
-  }
-  .hm .hm-th .nx1 small {
-    margin-top: 3px;
-    color: var(--g);
-    font-size: 17px;
-  }
-  .hm .hm-th .on > i {
-    background: var(--c);
-    box-shadow: 0 0 16px 2px var(--c);
-  }
-  .hm .hm-th .on small {
-    color: var(--g);
-  }
-  .hm .hm-th .al1 time {
-    font-size: 14px;
-  }
-  .hm .hm-th .dy1 {
-    padding: 14px 0 0 88px;
-    grid-template-columns: 1fr;
-  }
-  .hm .hm-th .dy1 b {
-    color: var(--g);
-    font-size: 17px;
+  .hm .hm-th .qt1 {
+    padding: 13px 0;
+    font-size: 21px;
+    font-weight: 350;
+    letter-spacing: -0.02em;
   }
 
-  /* A to-do between two hours */
-  .hm .hm-th .td1 > div {
-    display: grid;
-    grid-column: 3;
-    grid-template-columns: 52px minmax(0, 1fr);
-    align-items: center;
-    margin-left: -4px;
-    border-radius: 18px;
-    background: linear-gradient(115deg, color-mix(in srgb, var(--c) 24%, #141824), #12151f 70%);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent);
-    min-height: 0;
-    transition: opacity 0.3s, transform 0.3s var(--e);
-  }
-  /* Done: it slides off and the line closes up behind it */
   .hm .hm-th .td1 {
     grid-template-rows: 1fr;
-    transition: grid-template-rows 0.26s 0.2s var(--e), padding 0.26s 0.2s var(--e);
+    transition: grid-template-rows 0.26s 0.2s var(--e);
   }
+  .hm .hm-th .td1 > div {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    min-height: 0;
+    background: #06080c;
+    transition: opacity 0.3s, transform 0.3s var(--e);
+  }
+  /* Done: it slides off and the list closes up behind it */
   .hm .hm-th .td1.done {
     grid-template-rows: 0fr;
-    padding-block: 0;
   }
   .hm .hm-th .done > div {
     overflow: hidden;
@@ -224,96 +184,103 @@
   .hm .hm-th .ck1 {
     display: grid;
     align-self: stretch;
-    place-items: center;
-    min-height: 48px;
+    place-items: center start;
+    min-height: 50px;
   }
   .hm .hm-th .ck1 i {
     display: grid;
     place-items: center;
-    width: 27px;
-    height: 27px;
-    border: 2px solid var(--c);
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid rgba(255, 255, 255, 0.5);
     border-radius: 50%;
     transition: background 0.15s;
   }
   .hm .hm-th .ck1 svg {
-    width: 16px;
-    color: #10121e;
+    width: 14px;
+    color: #14100a;
     opacity: 0;
     stroke-width: 3;
   }
   .hm .hm-th .done .ck1 i {
-    background: var(--c);
+    border-color: var(--au);
+    background: var(--au);
   }
   .hm .hm-th .done .ck1 svg {
     opacity: 1;
   }
-  /* The words, with the hour at the far end: one line, so every to-do and the quick row fit above the bar */
   .hm .hm-th .wd1 {
     display: flex;
     gap: 12px;
     align-items: center;
-    min-height: 48px;
-    padding: 7px 14px 7px 0;
+    min-height: 50px;
+    padding: 8px 0;
   }
   .hm .hm-th .wd1 b {
+    display: -webkit-box;
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+    font-size: 17px;
+    line-height: 1.28;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .hm .hm-th .wd1 small {
     flex: none;
-    font-size: 15px;
+    color: var(--au);
+    font-size: 14px;
+    white-space: nowrap;
   }
-  .hm .hm-th .td1:not(.done) {
-    padding-block: 3px;
+  /* The first is the one to do */
+  .hm .hm-th .ld1 {
+    border-top: 0;
   }
-  /* Directions, a thumb's reach from the hour he leaves */
-  .hm .hm-th .hm-way {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    color: var(--g);
+  .hm .hm-th .ld1 .wd1 {
+    display: block;
+    padding: 6px 0 12px;
   }
-  .hm .hm-th .hm-way svg {
-    width: 23px;
+  .hm .hm-th .ld1 .wd1 b {
+    font-size: 23px;
+    font-weight: 380;
+    letter-spacing: -0.022em;
+    line-height: 1.18;
   }
-  .hm .hm-th .hm-lv:has(.hm-way) small {
-    padding-right: 46px;
+  .hm .hm-th .ld1 .wd1 small {
+    display: block;
+    margin-top: 4px;
   }
-  .hm .hm-th .hm-lv small {
-    font-size: 19px;
-    font-weight: 500;
+  .hm .hm-th .ld1 .ck1 {
+    place-items: start;
+    padding-top: 7px;
   }
-  .hm .hm-th .wd1 b {
-    font-size: 17.5px;
-    line-height: 1.25;
+  .hm .hm-th .ld1 .ck1 i {
+    width: 27px;
+    height: 27px;
+    border-color: var(--au);
   }
   .hm .hm-th .fu1 {
     display: flex;
     grid-column: 1 / -1;
     flex-wrap: wrap;
     gap: 8px;
-    padding: 0 12px 12px;
+    padding: 0 0 14px 40px;
     animation: hm-in 0.25s var(--e);
   }
   .hm .hm-th .fu1 p {
     flex: 0 0 100%;
     max-height: 240px;
     overflow-y: auto;
-    padding: 10px 2px 6px;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    font-size: 16.5px;
+    padding: 0 2px 8px;
+    color: var(--hm);
+    font-size: 16px;
     line-height: 1.45;
     overflow-wrap: anywhere;
   }
   .hm .hm-th .fu1 button {
     flex: 1;
     min-height: 44px;
-    border-radius: 13px;
+    border-radius: 22px;
     background: rgba(255, 255, 255, 0.09);
     text-align: center;
   }
@@ -321,18 +288,13 @@
     min-height: 44px;
   }
   /* Finished today: still there, crossed out, a tap puts it back */
-  .hm .hm-th .hm-dn {
-    padding-left: 88px;
-    grid-template-columns: minmax(0, 1fr);
-  }
   .hm .hm-th .hm-dn button {
     display: grid;
-    grid-template-columns: 27px minmax(0, 1fr) auto;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: 0 4px 0 8px;
-    color: var(--mu);
+    gap: 16px;
+    min-height: 46px;
+    color: var(--hd);
   }
   .hm .hm-th .hm-dn i {
     display: grid;
@@ -340,11 +302,11 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--c) 55%, #141824);
+    background: rgba(243, 207, 150, 0.5);
   }
   .hm .hm-th .hm-dn svg {
     width: 14px;
-    color: #10121e;
+    color: #14100a;
     stroke-width: 3;
   }
   .hm .hm-th .hm-dn s {
@@ -355,45 +317,82 @@
     white-space: nowrap;
   }
   .hm .hm-th .hm-dn small {
-    color: var(--g);
-    font-size: 15px;
-  }
-  .hm .hm-th .mr1 {
-    padding-left: 88px;
-    grid-template-columns: 1fr;
+    color: var(--hm);
+    font-size: 14.5px;
   }
   .hm .hm-th .mr1 button,
   .hm .hm-th .end1 .go {
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 44px;
+    min-height: 46px;
     padding: 0;
-    color: var(--g);
-    font-size: 16.5px;
+    color: var(--hm);
+    font-size: 16px;
   }
-  .hm .hm-th .end1 {
-    padding-left: 88px;
+
+  /* The next days */
+  .hm .hm-th .ltr {
+    margin-top: 18px;
+  }
+  .hm .hm-th .ltr li {
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: baseline;
+    min-height: 48px;
+    border: 0;
+  }
+  .hm .hm-th .ltr li > i {
+    display: none;
+  }
+  .hm .hm-th .ltr time {
+    color: var(--hd);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hm .hm-th .ltr li > button {
+    min-height: 44px;
+    padding: 9px 0;
+  }
+  .hm .hm-th .ltr b {
+    font-size: 16.5px;
+    line-height: 1.3;
+  }
+  .hm .hm-th .ltr small {
+    display: block;
+    color: var(--hm);
+    font-size: 14.5px;
+  }
+  .hm .hm-th .ltr .dy1 {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    padding: 16px 0 4px;
+  }
+  .hm .hm-th .ltr .dy1 b {
+    font-size: 21px;
+    font-weight: 350;
+    letter-spacing: -0.02em;
+  }
+  .hm .hm-th .ltr .end1 {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: 6px;
   }
   .hm .hm-th .qk-row {
-    margin: 10px -4px 4px;
+    margin: 14px 4px 4px;
   }
   .hm .lmo {
     min-height: 44px;
     color: var(--g);
   }
   .hm .hm-th .end1 span {
-    color: var(--mu);
-    font-size: 15.5px;
+    color: var(--hd);
+    font-size: 15px;
   }
   .hm .hm-th .end1 span :is(button, a) {
     display: inline;
     min-height: 0;
     padding: 12px 6px;
-    color: var(--g);
+    color: var(--au);
   }
 
   /* Mail and decisions */
@@ -443,7 +442,7 @@
     height: auto;
     padding-block: 8px;
   }
-  .hm .c:not(.hm-hero) {
+  .hm .c {
     padding: 14px 16px 15px;
     border-radius: 20px;
   }
@@ -782,26 +781,14 @@
   }
 }
 
-@keyframes hm-fall {
-  from {
-    transform: scaleY(0);
-  }
-}
 @keyframes hm-up {
   from {
     opacity: 0;
     transform: translateY(24px);
   }
 }
-@keyframes hm-breathe {
-  from {
-    opacity: 0.35;
-    transform: scale(0.8);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .hm .hm-th *,
-  .hm .hm-th ol::before,
   .hm .evs {
     animation: none !important;
   }

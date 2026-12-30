@@ -13,15 +13,13 @@ import { BalancePanel, DayPanel, EnergyPanel, GoalsPanel, HabitStrip, MonthPanel
 import { Chp, PanelExtra } from "./parts.tsx";
 import { useHomeItems } from "./homeStore.ts";
 import { PhoneHome } from "./phone.tsx";
-import { Tide } from "./Tide.tsx";
-import { useWide, ON_WALL } from "./wall/wide.ts";
-import { Wall } from "./wall/Wall.tsx";
+import { Current, ON_TOP } from "./current/Current.tsx";
 import { clockAp, dayKey, dayWord, hourOf } from "./time.ts";
 import { pick, say, useUi } from "./ui.ts";
 
 /**
- * The Desk's first page (#1360): on a computer the wall (wall/Wall.tsx), which holds his day, and under it the panels for
- * the rest; in a narrow window the day as a sea of light over all of them; on a phone, phone.tsx.
+ * The Desk's first page (#1360): his day as one current of light with his to-dos under it (current/), then the panels for
+ * the rest; on a phone, phone.tsx.
  * Any panel can be snoozed for a while, moved, widened, taken off or pinned; and the page learns which ones he uses
  * and which he puts off (layout.ts).
  */
@@ -122,7 +120,7 @@ export function HomePage() {
   useAroundSync();
   const signedIn = useDeskAuth((s) => s.auth.status) === "in";
   const { gym, plants, lights } = useAround();
-  const phone = useIsPhone(), wall = useWide() && !phone;
+  const phone = useIsPhone();
   const lists = useLists((s) => (phone ? !!s.lists?.some((l) => l.id !== "groceries" && openOf(l).length) : !!s.lists?.length));
   const needs = useNeeds().length;
   const edit = useUi((s) => s.edit), adding = useUi((s) => s.adding);
@@ -135,7 +133,7 @@ export function HomePage() {
   const has = (k: string): boolean => {
     // A phone has these on its line of light, or in its quick row; only while he arranges the page are they panels.
     if (phone && !edit && (k === "todo" || k === "day" || k === "need")) return false;
-    if (wall && ON_WALL.has(k)) return false;
+    if (!phone && ON_TOP.has(k)) return false;
     switch (k) {
       case "need": return needs > 0;
       case "list": return lists;
@@ -161,7 +159,7 @@ export function HomePage() {
   const there = [...Object.keys(PANELS), ...h.arranged.pins, ...(h.arranged.lay ?? []).map((p) => p.k)].filter(has).join();
   // What it learned while he is here waits for the next hour or visit: nothing moves under his hand.
   const asleep = Object.entries(h.learned).filter(([, x]) => (x.z ?? 0) > h.now).map((x) => x[0]).join();
-  const key = [h.part, there, asleep, JSON.stringify(h.arranged), phone, wall, phone && edit].join("|");
+  const key = [h.part, there, asleep, JSON.stringify(h.arranged), phone, phone && edit].join("|");
   const page = useMemo(() => pageOf(h.arranged, h.learned, h.part, h.now, has, phone ? 4 : undefined), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useGlide(grid, page.shown.map((p) => p.k + p.w).join() + more);
 
@@ -178,22 +176,12 @@ export function HomePage() {
   };
   return (
     <>
-    {wall && <Wall />}
+    {!phone && <Current />}
     <div className="pg" ref={grid} data-edit={edit || undefined}>
-      {wall ? null : !phone ? (
-        <Tide>
-          {!edit && (
-            <button type="button" className="edh" aria-label="Edit Home" title="Edit Home" onClick={() => pick({ edit: true })}>
-              <Icon n="tune" />
-            </button>
-          )}
-        </Tide>
-      ) : (
-        !edit && (
-          <PhoneHome>
-            <QuickRow />
-          </PhoneHome>
-        )
+      {phone && !edit && (
+        <PhoneHome>
+          <QuickRow />
+        </PhoneHome>
       )}
       {edit && (
         <div className="edb s12 hm-gl">
@@ -260,13 +248,13 @@ export function HomePage() {
         </div>
       )}
       {more && fillRows(page.more.map((k) => ({ k, w: 4 }))).map(panel)}
-      {wall && !edit && (
+      {!phone && !edit && (
         <button type="button" className="hm-arr s12" onClick={() => pick({ edit: true })}>
           <Icon n="tune" />
           Arrange these panels
         </button>
       )}
-      {adding && <Library shown={page.shown} wall={wall} />}
+      {adding && <Library shown={page.shown} top={!phone} />}
     </div>
     </>
   );
@@ -330,10 +318,10 @@ function EditCover({ p, name, shown }: { p: Placed; name: string; shown: Placed[
 }
 
 /** Everything that can stand on Home. */
-function Library({ shown, wall }: { shown: Placed[]; wall: boolean }) {
+function Library({ shown, top }: { shown: Placed[]; top: boolean }) {
   const h = useHome();
   const groups: Array<[string, string[]]> = [
-    ["Everyday", Object.keys(PANELS).filter((k) => !wall || !ON_WALL.has(k))],
+    ["Everyday", Object.keys(PANELS).filter((k) => !top || !ON_TOP.has(k))],
     ["Goals", h.goals.map((g) => `g:${g.id}`)],
     ["Habits", h.habits.map((x) => `h:${x.id}`)],
     ["To-dos", h.tasks.slice(0, 20).map((t) => `t:${t.id}`)],

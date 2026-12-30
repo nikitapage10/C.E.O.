@@ -7,7 +7,7 @@ import { BY } from "./cooking.js";
 export function Plate({ meal, big, cls = "pl" }: { meal: Pick<Meal, "id" | "name" | "photo">; big?: boolean; cls?: string }) {
   const src = BY[meal.id] ? `/kitchen/${meal.id}${big ? "" : "-s"}.webp` : meal.photo ? photoUrl(meal.photo) : null;
   const [bad, setBad] = useState<string | null>(null);
-  return <span className={cls}>{src && src !== bad ? <img src={src} alt="" draggable={false} decoding="async" onError={() => setBad(src)} /> : <span className="pl-word">{meal.name}</span>}</span>;
+  return <span className={cls}>{src && src !== bad ? <img src={src} alt="" draggable={false} loading={big ? "eager" : "lazy"} decoding="async" onError={() => setBad(src)} /> : <span className="pl-word">{meal.name}</span>}</span>;
 }
 
 let stone: string | null = null;

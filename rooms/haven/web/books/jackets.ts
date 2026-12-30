@@ -3,12 +3,12 @@ import type { Book } from "@ceo/desk/library.ts";
 import { elementOf } from "./element.ts";
 import { faceOf, facesReady } from "./faces.ts";
 import { hueOf, setOf, sized } from "./shelf.ts";
-import { FACES, fit, seedOf, short, spine } from "./spines.ts";
+import { FACES, FOIL, fit, numberOf, rgb, seedOf, shade, short, spine, stamp, tintOf } from "./spines.ts";
 
 /**
  * What the books wear (#1393): a tall cover and a spine for each, in two textures, so the whole case is a single draw.
- * A book has its printed cover where one was found (api/_haven/jackets.ts); its square audiobook picture is grown to a
- * tall one otherwise; and a book with neither is bound in cloth. The spine is bound in the cover's own art (spines.ts).
+ * A book has its printed cover where one was found (api/_haven/jackets.ts); otherwise its square audiobook picture is
+ * bound into a tall one, with its set's colour, mark and name over it and its number and author under it; and a book with neither is bound in cloth. The spine is bound in the cover's own art (spines.ts).
  */
 
 const AT_ONCE = 8, FLUSH_MS = 220;
@@ -34,8 +34,10 @@ const pad = (w: number, h: number): Pen => {
 };
 const soft = pad(6, 9);
 
-/** The picture as a tall cover: a tall one cut to fit, a square one with its own colours carried on above and under it. */
-export function dress(x: Pen, img: HTMLImageElement, w: number, h: number) {
+const HEAD = 0.165;
+
+/** The picture as a tall cover: a tall one cut to fit, a square one set whole into a binding of its own (Nikita, 2026-12-30: a proper cover for each). */
+export function dress(x: Pen, img: HTMLImageElement, w: number, h: number, b: Book) {
   const iw = img.naturalWidth, ih = img.naturalHeight, r = iw / ih;
   x.imageSmoothingQuality = "high";
   if (r < 0.82) {
@@ -43,20 +45,89 @@ export function dress(x: Pen, img: HTMLImageElement, w: number, h: number) {
     x.drawImage(img, (w - iw * s) / 2, (h - ih * s) / 2, iw * s, ih * s);
     return;
   }
+  // A set is bound in its colour, a book on its own in the colours at the edges of its picture.
+  const name = setOf(b), no = numberOf(b), art = Math.min(h * 0.7, (w * ih) / iw), top = h * HEAD, foot = top + art;
   soft.drawImage(img, 0, 0, 6, 9);
-  x.drawImage(soft.canvas, 0, 0, w, h);
-  x.fillStyle = "rgba(0,0,0,.18)";
-  x.fillRect(0, 0, w, h);
-  const s = Math.max(w / iw, (w * 0.96) / ih), dh = Math.min(h, ih * s), top = (h - dh) * 0.46, over = 10;
-  // The first and last lines of the picture run on for a little way, then give over to its colours.
-  for (let k = 0; k < over; k++) {
-    x.globalAlpha = 1 - k / over;
-    const st = (h * 0.09) / over;
-    x.drawImage(img, 0, 0, iw, 2, 0, top - (k + 1) * st, w, st + 1);
-    x.drawImage(img, 0, ih - 2, iw, 2, 0, top + dh + k * st - 1, w, st + 1);
+  const at = (row: number) => {
+    const d = soft.getImageData(0, row, 6, 1).data, c = [0, 1, 2].map((k) => [0, 1, 2, 3, 4, 5].reduce((s, i) => s + d[i * 4 + k]!, 0) / 6), most = Math.max(...c, 1);
+    return c.map((v) => (v / most) * 118);
+  };
+  const tint = name ? rgb(b.set?.tint ?? tintOf(b)) : null;
+  for (const [y, tall, c, down] of [[0, top, tint ?? at(0), false], [foot, h - foot, tint ?? at(8), true]] as const) {
+    const g = x.createLinearGradient(0, y, 0, y + tall);
+    g.addColorStop(down ? 1 : 0, shade(c, 0.42));
+    g.addColorStop(down ? 0 : 1, shade(c, 0.86));
+    x.fillStyle = g;
+    x.fillRect(0, y, w, tall + 1);
+    weave(x, y, w, tall, h);
   }
+  x.drawImage(img, 0, top, w, art);
+  // The picture lies a little deeper than its binding.
+  for (const [y, to] of [[top, top + h * 0.02], [foot, foot - h * 0.02]] as const) {
+    const g = x.createLinearGradient(0, y, 0, to);
+    g.addColorStop(0, "rgba(0,0,0,.55)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g;
+    x.fillRect(0, Math.min(y, to), w, h * 0.02);
+  }
+  x.fillStyle = FOIL;
+  for (const y of [top, foot]) {
+    x.fillRect(0, y - h * 0.002, w, h * 0.004);
+    x.fillRect(w * 0.06, y + (y === top ? -1 : 1) * h * 0.0115 - h * 0.0008, w * 0.88, h * 0.0016);
+  }
+  const face = `400 PX "${faceOf(b, elementOf(b))}", Georgia, serif`, who = (b.authors[0] ?? "").toUpperCase(), told = b.narrators[0] ? `Told by ${b.narrators[0]}` : "";
+  x.textBaseline = "middle";
+  x.textAlign = "center";
+  x.shadowColor = "rgba(0,0,0,.6)";
+  x.shadowBlur = w * 0.012;
+  x.fillStyle = "#ffeec4";
+  const line = (words: string, f: string, size: number, y: number, most: number, rows = 1) => {
+    const t = fit(x, words, f, size, most, rows);
+    t.out.forEach((l, i) => x.fillText(l, w / 2, y + (i - (t.out.length - 1) / 2) * t.px * 1.02));
+  };
+  // Over it, whose it is: the set's mark and name, or who wrote a book that stands alone.
+  stamp(x, b, w / 2, h * 0.04, h * 0.045);
+  const long = !!name && name.length > 20;
+  line(name ?? who, name ? face : FACES[0]!, h * (long ? 0.038 : name ? 0.062 : 0.036), h * (long ? 0.107 : 0.105), w * 0.84, long ? 2 : 1);
+  // Under it, its number on a seal that laps over the picture, then who wrote and who tells it.
+  const R = h * 0.045, room = h - foot, sealed = !!(name && no);
+  if (sealed) {
+    x.beginPath();
+    x.arc(w / 2, foot, R, 0, 7);
+    x.fillStyle = shade(tint!, 0.7);
+    x.fill();
+    x.shadowBlur = 0;
+    x.lineWidth = h * 0.0045;
+    x.strokeStyle = FOIL;
+    x.stroke();
+    x.lineWidth = h * 0.0015;
+    x.beginPath();
+    x.arc(w / 2, foot, R * 0.82, 0, 7);
+    x.stroke();
+    x.fillStyle = "#fff6e2";
+    line(no, FACES[0]!, R * 1.25, foot + R * 0.06, R * 1.35);
+    x.fillStyle = "#ffeec4";
+  }
+  const by = foot + room * (sealed ? 0.56 : 0.42);
+  if (name) line(who, FACES[0]!, h * 0.03, by, w * 0.84);
+  else line(short(b.title), face, h * (short(b.title).length > 18 ? 0.038 : 0.05), by, w * 0.84, 2);
+  x.globalAlpha = 0.8;
+  line(told, FACES[2]!, h * 0.026, foot + room * 0.83, w * 0.84);
   x.globalAlpha = 1;
-  x.drawImage(img, (w - iw * s) / 2, top, iw * s, dh);
+  x.shadowBlur = 0;
+}
+
+/** Book cloth: fine uneven threads both ways, so a binding never reads as a flat fill. */
+function weave(x: Pen, y: number, w: number, tall: number, h: number) {
+  const step = Math.max(1.5, h * 0.0028), n = (k: number) => Math.abs(Math.sin(k * 127.1) * 43758.5453) % 1;
+  for (let k = 0, q = 0; q < tall; k++, q += step) {
+    x.fillStyle = k % 2 ? `rgba(255,240,210,${0.02 + 0.05 * n(k + 1)})` : `rgba(0,0,0,${0.03 + 0.08 * n(k + 1)})`;
+    x.fillRect(0, y + q, w, Math.min(step * 0.6, tall - q));
+  }
+  for (let k = 0, q = 0; q < w; k++, q += step) {
+    x.fillStyle = k % 2 ? `rgba(255,240,210,${0.01 + 0.03 * n(k + 51)})` : `rgba(0,0,0,${0.01 + 0.05 * n(k + 51)})`;
+    x.fillRect(q, y, step * 0.6, tall);
+  }
 }
 
 /** Bound in cloth: a gold rule and its title. */
@@ -172,7 +243,7 @@ export class Jackets {
       for (let i = left.shift(); i !== undefined && !this.gone; i = left.shift()) {
         const b = this.books[i]!, url = coverUrl(b, 400), img = url ? await loadImage(url).catch(() => (b.jacket && b.cover ? loadImage(sized(b.cover, 400)).catch(() => null) : null)) : null;
         if (this.gone) return;
-        if (img && img.naturalWidth > 20) dress(this.covers.pen, img, this.covers.w, this.covers.h);
+        if (img && img.naturalWidth > 20) dress(this.covers.pen, img, this.covers.w, this.covers.h, b);
         else cloth(this.covers.pen, b, this.covers.w, this.covers.h);
         this.put(i);
         const t = this.tones[i]!;

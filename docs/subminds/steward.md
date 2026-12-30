@@ -70,14 +70,17 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   under each shelf, sized to hold exactly the books he owns (`case.ts`, in real metres, so it could be built one day). Spines out,
   one turned to the front in each bay; the one he stops on slides out, turns and comes forward. Its look belongs with the closet
   and Plants, because seven rounds of invented places and art styles were rejected (2026-12-30: "None of those fit the theme",
-  "too small", "boring", "I don't like how these are square"). Tall printed covers (`jackets.ts`); a square picture is grown to a
-  tall one with its own colours. Real covers stay exactly as published; everything else is drawn by us. Each spine (`spines.ts`) is land and sky of our own in the
-  cover's colours with something of the book's world in it, lettered in its series' own face (`faces.ts`). A gold foot on the spine means finished. Titles in parts are one book. His
+  "too small", "boring", "I don't like how these are square"). Tall printed covers (`jackets.ts`); a square picture is bound
+  into a tall one, with its set's colour, mark and name over it and a number seal, author and narrator under it. Real covers stay exactly as published; everything else is drawn by us. Each spine (`spines.ts`) is bound in its own cover's art,
+  lettered in its series' own face (`faces.ts`); a series shares one binding, color and mark. Series stand in blocks with a name plate and light in their color, single books face
+  out, his favorites come first and larger, and bands of gold light with nanites run along the shelves (`case.ts`, `bands.ts`; Nikita, 2026-12-30). Which books form a set is private
+  (PUT `sets`). A gold foot on the spine means finished. Titles in parts are one book. His
   titles never go in the repo. "Listened", never "read". The chosen book opens on a click (`tale.ts`): pages run and a small world stands on
   them (`world.ts`, one ray-walked box, chosen by `element.ts`; he finds the shared ones "boring", 2026-12-30, so new ones are made for one book or series in `own.ts`, and Dune's is only for Dune), with a costumed monkey in it (`monkey.ts`, a padded felt puppet with hinged limbs, painted by `felt.ts`; the world is 3D, the characters are not) and painted layers behind and in front that slide past each other as the camera drifts (`planes.ts`, the multiplane effect he asked for). Every series or single book gets a scene of its own (Nikita, 2026-12-30, on Dune's: "That's the exact design that we want to go for"): data in the format of `scene.ts`,
   put together from the parts in `kit.ts`, `acts.ts` and `dress.ts`, with haze, light shafts and drifting air from `air.ts`. **Scenes are kept in the private store (`api/_haven/scenes.ts`), never in the repo**, because together they
   would list his books; the feed key's PUT adds or changes one, live at once, no deploy. Only the chosen book's scene is fetched, made in small slices of time while the pages turn, and the world is walked at a smaller size than the screen (it drops further when frames are slow), because Dune was "a little bit laggy on the phone".
-  Skippy's words must fit the exact book, not just its series. A book's own scene is one real moment of its story with a notable creature of our own design (Nikita, 2026-12-30: "It'd be funny if the
+  Skippy's words must fit the exact book, not just its series. Every book has its own scene since 2026-12-30, not one per series: one real moment of that book, its
+  characters in their known clothes, large felt set pieces, and never one more giant monster to fight ("It doesn't really take into consideration some of the context of the book"). A newly bought book has none until one is drawn. (Nikita, 2026-12-30: "It'd be funny if the
   humans in the animation were monkeys too") and Skippy introducing the book (`api/_haven/preview.ts`: his own silly words from the public description, one
   Haiku and one ElevenLabs call a book, ever). No straight edges and no plain fills there; a book with a film leans to the film's light. Portrayals only: never a
   book's own characters, creatures, scenes or words.

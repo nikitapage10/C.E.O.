@@ -589,7 +589,7 @@ export class BooksScene {
       const c = document.createElement("canvas");
       c.width = 640;
       c.height = 960;
-      dress(c.getContext("2d")!, img, 640, 960);
+      dress(c.getContext("2d")!, img, 640, 960, b);
       const map = new THREE.CanvasTexture(c);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 8;

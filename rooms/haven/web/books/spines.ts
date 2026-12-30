@@ -33,14 +33,28 @@ export function fit(x: Pen, words: string, face: string, size: number, most: num
   }
 }
 
-const FOIL = "#f2d594", MIN_TITLE = 0.46;
+export const FOIL = "#f2d594", MIN_TITLE = 0.46;
 /** A set's colour when none was chosen for it. */
 export const tintOf = (b: Book): string => {
   const s = seedOf(setOf(b) ?? b.title), l = 0.42, a = 0.27, h = (s * 0.618034) % 1, f = (n: number) => { const k = (n + h * 12) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
   return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 };
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const shade = (c: readonly number[], k: number, a = 1) => `rgba(${c.map((v) => Math.round(Math.min(255, v * k))).join()},${a})`;
+export const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+export const shade = (c: readonly number[], k: number, a = 1) => `rgba(${c.map((v) => Math.round(Math.min(255, v * k))).join()},${a})`;
+
+/** What volume of its set a book is, as it is written, or nothing. */
+export const numberOf = (b: Book): string => b.series?.at?.replace(/[^\d.].*$/, "") || (b.part ? String(b.part.n) : "");
+
+/** The mark of a book's set, `size` across, with its middle there; a book on its own has a plain one. */
+export function stamp(x: Pen, b: Book, cx: number, cy: number, size: number) {
+  const k = size / 24, name = setOf(b);
+  x.save();
+  x.translate(cx - 12 * k, cy - 12 * k);
+  x.scale(k, k);
+  x.fillStyle = "#fff0cc";
+  x.fill(new Path2D(b.set?.mark ?? (name ? MARKS[seedOf(name) % MARKS.length]! : "M12 3L17 12L12 21L7 12Z")), "evenodd");
+  x.restore();
+}
 
 /** Where across a cover, from 0 to 1, a strip `wide` of it holds the most colour and contrast. */
 function richest(cover: Pen, wide: number): number {
@@ -65,7 +79,7 @@ function richest(cover: Pen, wide: number): number {
 
 /** Draws one, `w` by `h`, for a book `thick` as wide as it is tall, from its `cover` and the colour that reads as. */
 export function spine(x: Pen, b: Book, cover: Pen, tone: readonly number[], w: number, h: number, thick: number) {
-  const W = thick * h, name = setOf(b), seed = seedOf(name ?? b.id), tint = rgb(b.set?.tint ?? tintOf(b)), style = name ? seed % 3 : 3, no = b.series?.at?.replace(/[^\d.].*$/, "") || (b.part ? String(b.part.n) : "");
+  const W = thick * h, name = setOf(b), seed = seedOf(name ?? b.id), tint = rgb(b.set?.tint ?? tintOf(b)), style = name ? seed % 3 : 3, no = numberOf(b);
   const top = Math.max(...tone, 1), deep = tone.map((v, i) => (v / top) * 62 * (name ? 0.72 : 1) + (name ? tint[i]! * 0.12 : 0));
   x.save();
   x.scale(w / W, 1);
@@ -96,18 +110,7 @@ export function spine(x: Pen, b: Book, cover: Pen, tone: readonly number[], w: n
     x.fillStyle = "#fff6e2";
     x.fillText(no, W / 2, h * (y + tallness / 2) + h * 0.003);
   };
-  const emblem = (y: number, tallness: number) => {
-    const k = Math.min(W * 0.72, h * tallness * 0.74) / 24;
-    x.save();
-    x.translate(W / 2 - 12 * k, h * (y + tallness / 2) - 12 * k);
-    x.scale(k, k);
-    x.fillStyle = x.strokeStyle = "#fff0cc";
-    x.lineWidth = 1.6;
-    if (b.set?.mark) x.fill(new Path2D(b.set.mark), "evenodd");
-    else if (name) x.fill(new Path2D(MARKS[seed % MARKS.length]!), "evenodd");
-    else x.fill(new Path2D("M12 3L17 12L12 21L7 12Z"));
-    x.restore();
-  };
+  const emblem = (y: number, tallness: number) => stamp(x, b, W / 2, h * (y + tallness / 2), Math.min(W * 0.72, h * tallness * 0.74));
   let from = 0.035, to = 0.9;
   if (style === 0) {
     block(0.012, 0.085);

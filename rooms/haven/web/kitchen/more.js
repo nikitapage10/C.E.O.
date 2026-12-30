@@ -740,11 +740,11 @@ export const MORE_METHOD = {
     *add:Mayonnaise,Dijon mustard|Add a spoon of the {Mayonnaise~}, {Dijon mustard} and {Old Bay}.
     *add|Add {Panko}.
     *stir:P|Fold in {P}, gently.||Keep the lumps whole.
-    *shape|Shape it into thick cakes.|Chill 10|Cold cakes hold together.
+    *shape/cake|Shape it into thick cakes.|Chill 10|Cold cakes hold together.
     # Cook
     *heat!|Melt {Butter} with a little oil over medium.
-    *sear/breaded|Lay the cakes in.|First side 4
-    *flip/breaded|Turn them over, once.|Second side 4|160°F, deep gold.
+    *sear/cake|Lay the cakes in.|First side 4
+    *flip/cake|Turn them over, once.|Second side 4|160°F, deep gold.
     @P
     # Serve
     add!:Mayonnaise,Lemon|Squeeze half of {Lemon} into {Mayonnaise}, less that spoon.

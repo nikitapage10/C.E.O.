@@ -236,7 +236,8 @@ The current (picked by Nikita on 2026-12-30, after he turned down the Tide and t
 fine gold threads, loose where he is free and drawn tight where something is booked, dimmed behind now. `shape.ts` turns the plans into
 that shape and finds each name a place where it covers nothing (what must stay clear marks itself `data-keep`);
 `day.ts` says what the headline is; both are pure and tested alone. `stream.ts` draws the light: it lays the threads down once into a floating-point picture
-and from then on only bends and lights that picture, so a slow Mac can keep it moving; a machine that draws in software
+and from then on only bends and lights that picture (slow swells travel along it, small where something is booked or marked, so
+a pull still reads as his), so a slow Mac can keep it moving; a machine that draws in software
 gets fewer threads that stand still. A tenth or so of the threads run far out as a faint veil, and nanites wind along it
 in a few strands (never scattered). A mark pulls the line up or down at its hour, live, with `liftAt` as the one
 curve for the light and the words. A browser without WebGL2 gets a plain line. `Stage.tsx` puts words, now and the

@@ -7,6 +7,7 @@ import { googleNote, useGoogleCalendar } from "../calendar.ts";
 import { plansOf, startOf } from "../plans.ts";
 import { titleOf } from "../thread.ts";
 import { addDays, clock, clockAp } from "../time.ts";
+import { css } from "../parts.tsx";
 import { open } from "../ui.ts";
 import { markFor, WORDIEST } from "../../../../api/_home/marks.ts";
 import { PullLine, stands } from "../pull/Pull.tsx";
@@ -91,7 +92,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
   const view = useMemo(() => {
     if (!size) return null;
     const { W, H, keep } = size, top = near ? Math.max(0, ...keep.filter((k) => k.y < H * 0.4).map((k) => k.y + k.h)) : 0;
-    const f: Frame = { W, H, keep, ...hoursOf(said, near && hour !== null ? Math.floor(hour * 4) / 4 : hour, near), mid: near ? top + (H - top) * 0.52 : H * 0.57, swing: 5, loose: near ? 42 : Math.min(104, W * 0.07), tight: near ? 10 : 24, pad: near ? 16 : Math.min(56, W * 0.04) };
+    const f: Frame = { W, H, keep, ...hoursOf(said, near && hour !== null ? Math.floor(hour * 4) / 4 : hour, near), mid: near ? top + (H - top) * 0.52 : H * 0.57, swing: 5, loose: near ? 42 : Math.min(96, W * 0.064), tight: near ? 9 : 17, pad: near ? 16 : Math.min(56, W * 0.04) };
     return { f, s: shapeOf(said, f) };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -160,7 +161,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
             </radialGradient>
             {plain && <path className="hm-pl" d={line(view.s.run, view.s.x0, view.s.x1)} />}
             {view.s.labels.map((l) => (
-              <line key={l.id} x1={l.px} x2={l.px} y1={l.above ? l.y + along(l) + 2 : l.py + up(l.px) + 5} y2={l.above ? l.py + up(l.px) - 5 : l.y + along(l) + l.h - 2} className={of(l.id).past || of(l.id).theirs ? "dim" : ""} />
+              <line key={l.id} style={css({ "--at": l.px / view.f.W })} x1={l.px} x2={l.px} y1={l.above ? l.y + along(l) + 2 : l.py + up(l.px) + 5} y2={l.above ? l.py + up(l.px) - 5 : l.y + along(l) + l.h - 2} className={of(l.id).past || of(l.id).theirs ? "dim" : ""} />
             ))}
             {hour !== null && (
               <g transform={`translate(${nowX} ${heightAt(view.s, nowX) + up(nowX)})`}>
@@ -173,7 +174,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
         {view?.s.labels.map((l) => {
           const x = of(l.id);
           return (
-            <button key={l.id} type="button" className={`hm-ev ${x.next ? "nx" : ""} ${x.past ? "past" : ""} ${x.theirs ? "th" : ""} ${l.left ? "lf" : ""}`} style={{ left: l.x, top: l.y + along(l), width: l.w, height: l.h }} title={x.full} onClick={() => go(l.id)}>
+            <button key={l.id} type="button" className={`hm-ev ${x.next ? "nx" : ""} ${x.past ? "past" : ""} ${x.theirs ? "th" : ""} ${l.left ? "lf" : ""}`} style={css({ left: l.x, top: l.y + along(l), width: l.w, height: l.h, "--at": l.px / view.f.W })} title={x.full} onClick={() => go(l.id)}>
               <b>
                 <Private>{x.n}</Private>
               </b>
@@ -198,7 +199,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
         {!bars.length && !note && (
           <div className="hm-hh" aria-hidden="true">
             {hours.map((t) => (
-              <span key={t} style={{ left: xOf(view!.f, t) }}>
+              <span key={t} style={css({ left: xOf(view!.f, t), "--at": xOf(view!.f, t) / view!.f.W })}>
                 {hourWord(t)}
               </span>
             ))}

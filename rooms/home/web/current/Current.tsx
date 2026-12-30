@@ -14,6 +14,7 @@ import { dueWord, useNeeds } from "../panels.tsx";
 import { onApple, wayTo } from "../plans.ts";
 import { titleOf } from "../thread.ts";
 import { clock, dayKey, daysTo, dayWord, fullDate, hourOf } from "../time.ts";
+import { css } from "../parts.tsx";
 import { open } from "../ui.ts";
 import { headOf, shelfOf, span, wearOf } from "./day.ts";
 import { pulse, Stage } from "./Stage.tsx";
@@ -166,8 +167,8 @@ function Todos() {
       </div>
       <div className="hm-rows">
         <ul>
-          {rest.map((t) => (
-            <li key={t.id} className={going === t.id ? "x" : ""} onPointerDown={carry(t)}>
+          {rest.map((t, i) => (
+            <li key={t.id} style={css({ "--i": i })} className={going === t.id ? "x" : ""} onPointerDown={carry(t)}>
               <button type="button" className="hm-tick" aria-label={`Done: ${titleOf(t.t)}`} onClick={() => did(t)}>
                 <i />
               </button>

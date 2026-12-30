@@ -169,6 +169,31 @@ describe("studio-social", () => {
     expect(parseSocialJob({ mode: "reply", postId: "p1aaaa", accountId: "acc_tt_0001", commentId: "c1", message: "x".repeat(301) })).toBeNull();
   });
 
+  it("likes a comment as the show, and says so when the connection can't", async () => {
+    const like = { mode: "like", postId: "p1aaaa", accountId: "acc_tt_0001", commentId: "c1" };
+    const { fetcher, calls } = fakeZernio({ "GET /accounts": ACCOUNTS, "POST /inbox/comments/p1aaaa/c1/like": { liked: true } });
+    const ok = await post(like, fetcher);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ liked: true });
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ accountId: "acc_tt_0001" });
+    expect((await post({ ...like, accountId: "acc_xx_0001" }, fetcher)).status).toBe(403);
+    const no = await post(like, fakeZernio({ "GET /accounts": ACCOUNTS, "POST /inbox/comments/p1aaaa/c1/like": 400 }).fetcher);
+    expect(no.status).toBe(409);
+    expect(parseSocialJob({ ...like, commentId: "../x" })).toBeNull();
+  });
+
+  it("pages back to older posts", async () => {
+    const { fetcher, calls } = fakeZernio({
+      "GET /inbox/comments": { data: [], pagination: { hasMore: true, nextCursor: "abc=" } },
+      "GET /analytics": { posts: [{ platform: "tiktok", content: "Ep 1", publishedAt: "2026-11-20T01:00:00Z", platformPostUrl: "https://www.tiktok.com/@show/video/7710000000000000001", analytics: { comments: 3 } }] },
+    });
+    expect(await (await post({ mode: "comments", cursor: "x&y" }, fetcher)).json()).toEqual({ next: "abc=", posts: [] });
+    expect(calls[0]?.url).toContain("&cursor=x%26y");
+    expect((await (await post({ mode: "posts", page: 2 }, fetcher)).json()).posts[0]).toMatchObject({ id: "7710000000000000001", comments: 3 });
+    expect(calls[1]?.url).toContain("&page=2&");
+    expect(parseSocialJob({ mode: "posts", page: 0 })).toBeNull();
+  });
+
   it("says which account is missing", async () => {
     const { fetcher } = fakeZernio({ "GET /accounts": { accounts: [] } });
     const res = await post({ mode: "draft", caption: "x", video: VIDEO, platforms: ["tiktok"] }, fetcher);

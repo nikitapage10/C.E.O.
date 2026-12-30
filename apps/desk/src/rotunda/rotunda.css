@@ -352,3 +352,13 @@
   .desk .rt-docket .td-ni-talk{width:44px;height:44px;margin:2px 2px 0 0;opacity:.8}
   .desk .rt-docket .td-ni-talk .td-ic{width:18px;height:18px}
 }
+
+/* ---------- 2026-12-30: two things nobody could click on a computer ---------- */
+@media (min-width:761px){
+  /* The strip of cards ends before the Sound button, which it lay over. */
+  .desk .rt-dock{right:360px}
+  /* An open answer hangs from the dock, not from its card: glass, a transform or a position of its own on the card would
+     hold the panel inside the strip, which cuts it off whole. */
+  .desk .rt-docket>.td-ni:has(.rt-floor:not([hidden]),.rt-talk:not([hidden])){position:static;transform:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(9,11,17,.88)}
+  .desk .rt-docket>.td-ni:has(.rt-floor:not([hidden]),.rt-talk:not([hidden]))::after{display:none}
+}

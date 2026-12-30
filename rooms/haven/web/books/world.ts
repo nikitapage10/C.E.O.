@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { Element } from "./element.ts";
+import { KIT } from "./kit.ts";
+import type { Pace, Scene, Worn } from "./scene.ts";
 import { OWN_WORLDS, SOLIDS, WORM, type Own } from "./own.ts";
 
 /**
@@ -27,7 +29,32 @@ const fbm = (x: number, y: number, n: number) => { let s = 0, a = 0.5, t = 0; fo
 const ridge = (n: number) => 1 - Math.abs(2 * n - 1);
 
 /** How high the ground stands at a place on the spread, in metres. */
-export const heightAt = (e: Element, x: number, z: number): number => rawAt(e, x, z) * rim(x, z);
+export const heightAt = (e: Element, x: number, z: number, own: Scene["ground"] | null = null): number => (own ? shaped(own, x, z) : rawAt(e, x, z)) * rim(x, z);
+function shaped(o: Scene["ground"], x: number, z: number): number {
+  const s = (o.seed ?? 0) * 3.7, k = o.high ?? 1, r = Math.hypot(x, z * 1.15);
+  switch (o.kind) {
+    case "dunes": {
+      const wx = x * 13 + s + 1.3 * value(x * 9 + s, z * 9) + 0.4 * value(x * 26, z * 26), a = ridge(value(wx + 3, z * 6 + x * 5)), b = ridge(value(wx * 2.1 + 9, z * 15 + 4));
+      return k * (0.004 + 0.046 * a ** 1.5 + 0.009 * b * a);
+    }
+    case "peaks": {
+      let q = 0, a = 0.5, w = 1, u = x * 15 + 2.2 + s, v = z * 15 + 3.1;
+      for (let i = 0; i < 6; i++) { const c = ridge(value(u, v)) ** 2 * w; q += a * c; w = Math.min(1, c * 1.7); a *= 0.52; [u, v] = [u * 1.64 - v * 1.2 + 3.7, u * 1.2 + v * 1.64 + 9.2]; }
+      // Low where the players stand, high behind them.
+      return 0.004 + k * q * (0.02 + 0.13 * smooth(0.05, -0.08, z));
+    }
+    case "cone": {
+      const cone = Math.exp(-r * 21), n = fbm(x * 34 + s, z * 34, 5), gully = ridge(value(Math.atan2(z, x) * 3.2 + n * 1.6, r * 20));
+      return 0.006 + k * (0.125 * Math.min(cone, 0.62) - 0.05 * smooth(0.024, 0.004, r) + 0.016 * (gully - 0.5) * smooth(0.02, 0.05, r) * cone * 1.6) + 0.022 * n * (1 - cone);
+    }
+    case "flat": return 0.005 + k * 0.004 * fbm(x * 30 + s, z * 30, 3);
+    case "globe": return 0.004 + k * 0.062 * Math.max(0, 1 - (x / 0.2) ** 2 - (z / 0.16) ** 2);
+    case "stones": return 0.004 + k * (0.012 * fbm(x * 22 + s, z * 22, 4) + 0.02 * smooth(0.075, 0.03, Math.hypot(x, (z + 0.07) * 1.2)));
+    // Broad worn steps going up to the back.
+    case "steps": { const q = Math.max(0, (0.07 - z) / 0.036), i = Math.floor(q); return 0.005 + k * 0.012 * Math.min(5, i + smooth(0.8, 1, q - i)) + 0.002 * fbm(x * 60, z * 60, 3); }
+    default: return 0.006 + k * 0.05 * fbm(x * 13 + 4 + s, z * 13, 3) + 0.004 * fbm(x * 70, z * 70, 3);
+  }
+}
 function rawAt(e: Element, x: number, z: number): number {
   const r = Math.hypot(x, z * 1.15);
   if (e === "sand") {
@@ -57,11 +84,16 @@ const rim = (x: number, z: number) => 1 - smooth(0.55, 0.92, (Math.abs(x / BOX.x
 const SUN: Record<Element, [number, number, number]> = { sand: [-0.72, 0.4, -0.5], storm: [-0.5, 0.6, 0.5], sea: [-0.4, 0.5, -0.7], stars: [0, 1, 0], fire: [0.5, 0.5, 0.5], frost: [-0.75, 0.42, -0.1], wild: [-0.7, 0.4, -0.5], arcane: [-0.5, 0.6, 0.4], beast: [-0.62, 0.6, 0.42], fleet: [-0.7, 0.5, 0.45] };
 
 /** The ground as a picture: height, the sun's shadow, and how open to the sky each place is. */
-function ground(e: Element): THREE.DataTexture {
+async function ground({ e, scene }: Worn, pace: Pace): Promise<THREE.DataTexture> {
   const h = new Float32Array(GX * GZ), out = new Uint16Array(GX * GZ * 4), dx = (2 * BOX.x) / GX, dz = (2 * BOX.z) / GZ, half = THREE.DataUtils.toHalfFloat, at = (i: number, j: number) => h[Math.min(GZ - 1, Math.max(0, j)) * GX + Math.min(GX - 1, Math.max(0, i))]!;
-  for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) { const x = (i + 0.5) * dx - BOX.x, z = (j + 0.5) * dz - BOX.z; h[j * GX + i] = heightAt(e, x, z); }
-  const s = SUN[e], flat = Math.hypot(s[0], s[2]) || 1, climb = s[1] / flat;
-  for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
+  for (let j = 0; j < GZ; j++) {
+    for (let i = 0; i < GX; i++) h[j * GX + i] = heightAt(e, (i + 0.5) * dx - BOX.x, (j + 0.5) * dz - BOX.z, scene?.ground);
+    await pace();
+  }
+  const s = scene?.sun ?? SUN[e], flat = Math.hypot(s[0], s[2]) || 1, climb = s[1] / flat;
+  for (let j = 0; j < GZ; j++) {
+   await pace();
+   for (let i = 0; i < GX; i++) {
     const y = at(i, j);
     let lit = 1, open = 0;
     for (let k = 1; k < 40; k++) {
@@ -74,6 +106,7 @@ function ground(e: Element): THREE.DataTexture {
     out[o + 1] = half(Math.max(0, lit));
     out[o + 2] = half(open);
     out[o + 3] = half(1);
+   }
   }
   const t = new THREE.DataTexture(out, GX, GZ, THREE.RGBAFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
@@ -83,9 +116,9 @@ function ground(e: Element): THREE.DataTexture {
 }
 
 /** Noise that repeats, in a block: soft drifts in one channel, and the round heads of clouds in the other. */
-let block: THREE.Data3DTexture | null = null;
-function noise(): THREE.Data3DTexture {
-  if (block) return block;
+let block: Promise<THREE.Data3DTexture> | null = null;
+export const noise = (pace: Pace): Promise<THREE.Data3DTexture> => (block ??= cloth(pace));
+async function cloth(pace: Pace): Promise<THREE.Data3DTexture> {
   const N = 48, out = new Uint8Array(N * N * N * 2);
   const soft = (x: number, y: number, z: number, n: number) => {
     const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = ease(x - i), v = ease(y - j), w = ease(z - k), g = (a: number, b: number, c: number) => hash((i + a) % n, (j + b) % n, (k + c) % n + n * 31);
@@ -105,17 +138,18 @@ function noise(): THREE.Data3DTexture {
   };
   const big = heads(4), small = heads(9);
   for (let z = 0, o = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (!x) await pace();
     const a = x / N, b = y / N, c = z / N;
     out[o++] = 255 * (0.55 * soft(a * 4, b * 4, c * 4, 4) + 0.29 * soft(a * 8, b * 8, c * 8, 8) + 0.16 * soft(a * 16, b * 16, c * 16, 16));
     out[o++] = 255 * (0.68 * big(a * 4, b * 4, c * 4) + 0.32 * small(a * 9, b * 9, c * 9));
   }
-  block = new THREE.Data3DTexture(out, N, N, N);
-  block.format = THREE.RGFormat;
-  block.minFilter = block.magFilter = THREE.LinearFilter;
-  block.wrapS = block.wrapT = block.wrapR = THREE.RepeatWrapping;
-  block.unpackAlignment = 1;
-  block.needsUpdate = true;
-  return block;
+  const made = new THREE.Data3DTexture(out, N, N, N);
+  made.format = THREE.RGFormat;
+  made.minFilter = made.magFilter = THREE.LinearFilter;
+  made.wrapS = made.wrapT = made.wrapR = THREE.RepeatWrapping;
+  made.unpackAlignment = 1;
+  made.needsUpdate = true;
+  return made;
 }
 
 /* ── the walk ── */
@@ -236,9 +270,19 @@ const WORLDS: Record<Element, string> = {
     vec3 land(vec3 p, vec3 n, float h, float g) { float r = length(p.xz), ring = exp(-pow((r - .046) * 420., 2.)) + .6 * exp(-pow((r - .056) * 700., 2.)); gOwn = vec3(1.9, .75, 2.9) * ring * (.7 + .3 * sin(atan(p.z, p.x) * 12. + uT)); return vec3(.12, .085, .18) * (.6 + g * .8); }`,
 };
 
-const FRAG = (e: Element, steps: number) => {
-  const s = new THREE.Vector3(...SUN[e]).normalize();
-  const own = e in SOLIDS ? SOLIDS[e as Own] : null;
+const V3 = (v: readonly number[]) => `vec3(${v.map((n) => n.toFixed(4)).join()})`;
+/** The places a scene moves things to, as the shader knows them. */
+export const PLACES = 12;
+const own3 = ({ tone, tracks, air, land, more }: Scene) => `const vec3 SKY = ${V3(tone.sky)}, SUNC = ${V3(tone.cloud)}, LIT = ${V3(tone.lit)}, DARK = ${V3(tone.dark)}; uniform vec3 uK[${PLACES}];
+  ${Object.keys(tracks ?? {}).slice(0, PLACES).map((k, i) => `#define ${k} uK[${i}]`).join("\n  ")}
+  ${KIT}
+  ${more ?? ""}
+  float air(vec3 p, inout vec3 glow) { ${air} }
+  vec3 land(vec3 p, vec3 n, float h, float g) { ${land} }`;
+
+const FRAG = ({ e, scene }: Worn, steps: number) => {
+  const s = new THREE.Vector3(...(scene?.sun ?? SUN[e])).normalize(), wet = scene ? scene.ground.water : e === "sea";
+  const own = scene ? (scene.solid ? { solid: `float solid(vec3 p) { ${scene.solid} } void ready() {}`, skin: `vec3 skin(vec3 p, vec3 n) { ${scene.skin ?? "return vec3(.3);"} }` } : null) : e in SOLIDS ? SOLIDS[e as Own] : null;
   return `precision highp float; precision highp sampler3D;
   uniform sampler3D uN; uniform sampler2D uG; uniform float uT, uUp, uFlash; uniform vec3 uBolt; varying vec3 vAt; varying vec3 vEye;
   const vec3 LO = vec3(${-BOX.x}, ${BOX.foot}, ${-BOX.z}), HI = vec3(${BOX.x}, ${BOX.top}, ${BOX.z}), L = vec3(${s.toArray().map((v) => v.toFixed(4)).join()}); vec3 gOwn = vec3(0.);
@@ -248,7 +292,11 @@ const FRAG = (e: Element, steps: number) => {
   // Nothing here ends in a straight line: the land runs out raggedly over the edge of the paper, and the air frays.
   float edge(vec2 q) { vec2 k = abs(q) / HI.xz; return pow(k.x * k.x * k.x + k.y * k.y * k.y, .3333) + (N(vec3(q * 6., .13)).x - .5) * .50 + (N(vec3(q * 23., .61)).x - .5) * .20; }
   float land0(vec2 q) {
-    ${e === "sea"
+    ${scene
+      ? scene.ground.water
+        ? "float w = G(q + vec2(uT * .012, uT * .006)).x + G(q * 1.7 - vec2(uT * .017, -uT * .008)).x * .6 + .06 * sin(q.x * 60. + uT * 1.3 + 9. * N(vec3(q * 5., .2)).x); return (.004 + w * .05) * smoothstep(1., .75, edge(q)) * uUp;"
+        : "return G(q).x * .1 * uUp;"
+      : e === "sea"
       ? `float r = length(q * vec2(1., 1.25)), a = atan(q.y * 1.25, q.x), edge = G(q).z * smoothstep(.165, .12, abs(q.x)) * smoothstep(.122, .09, abs(q.y));
          float w = G(q * 1.0 + vec2(uT * .012, uT * .006)).x + G(q * 1.7 - vec2(uT * .017, -uT * .008)).x * .6; float arm = sin(a * 3. - log(r + .012) * 7.5 - uT * 1.5);
          return (.010 + w * .10 * smoothstep(.0, .08, r) + .0055 * arm * smoothstep(.01, .05, r) - .078 * exp(-r * r * 620.)) * edge * uUp;`
@@ -261,13 +309,14 @@ const FRAG = (e: Element, steps: number) => {
   }
   // Paint: strokes that follow the slope, a dry brush over a wet one.
   float brush(vec3 p, vec3 n) { vec2 d = normalize(vec2(-n.z, n.x) + (N(vec3(p.xz * 3., .2)) - .5) * 1.1 + vec2(.2, .05)), s = vec2(-d.y, d.x); float a = N(vec3(dot(p.xz, d) * 3.2, dot(p.xz, s) * 34., p.y * 9.)).x, b = N(vec3(dot(p.xz, d) * 8., dot(p.xz, s) * 74., p.y * 20. + .4)).x; return smoothstep(.30, .70, a * .6 + b * .4); }
-  ${own ? own.solid : ""}
-  ${WORLDS[e]}
+  ${own && !scene ? own.solid : ""}
+  ${scene ? own3(scene) : WORLDS[e]}
+  ${own && scene ? own.solid : ""}
   ${own ? own.skin : ""}
   void main() {
     vec3 ro = vEye, rd = normalize(vAt - vEye), a = (LO - ro) / rd, b = (HI - ro) / rd; float t0 = max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z)), t1 = min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z));
     if (t1 <= t0) discard;
-    const int STEPS = ${steps}; float dt = .52 / float(STEPS), t = t0 + dt * hash(gl_FragCoord.xy + fract(uT) * 61.); vec3 col = vec3(0.); float T = 1., was = 1., wasT = t0;
+    const int STEPS = ${steps}; float dt = .52 / float(STEPS), t = t0 + dt * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(floor(uT * 60.), 16.), vec2(.06711056, .00583715)))); vec3 col = vec3(0.); float T = 1., was = 1., wasT = t0;
     float tS = 1e3;
     ${own ? `ready(); if (uUp > .05) { float u = t0; for (int i = 0; i < 56; i++) { float d = solid(ro + rd * u); if (d < .0006) { tS = u; break; } u += d; if (u > t1) break; } }` : ""}
     for (int i = 0; i < STEPS; i++) {
@@ -277,11 +326,11 @@ const FRAG = (e: Element, steps: number) => {
         // The ground: found between the last two steps, then lit.
         float lo = wasT, hi = t; for (int k = 0; k < 6; k++) { float mid = (lo + hi) * .5; vec3 q = ro + rd * mid; if (q.y - land0(q.xz) < 0.) hi = mid; else lo = mid; }
         p = ro + rd * hi; float du = .0011, c = land0(p.xz); vec3 n = normalize(vec3(c - land0(p.xz + vec2(du, 0.)), du, c - land0(p.xz + vec2(0., du)))); vec4 g = G(p.xz);
-        float grain = hash(floor(p.xz * 2600.)) * .35 + N(vec3(p.xz * 11., .5)).x * .65, sun = clamp(dot(n, L), 0., 1.) * ${e === "sea" || e === "stars" ? "1." : "clamp(g.y, 0., 1.)"}; vec3 base = land(p, n, c, grain);
+        float grain = hash(floor(p.xz * 2600.)) * .35 + N(vec3(p.xz * 11., .5)).x * .65, sun = clamp(dot(n, L), 0., 1.) * ${wet || (!scene && e === "stars") ? "1." : "clamp(g.y, 0., 1.)"}; vec3 base = land(p, n, c, grain);
         // Cloud above keeps the sun off here and there.
         vec3 none = vec3(0.); float over = air(p + L * .05, none), wet = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 26.);
         float dab = brush(p, n); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .4), 0., 1.); base *= .74 + .48 * dab;
-        vec3 lit = base * (LIT * sun * (1. - .8 * over) + DARK * (.5 + g.z) * (.6 + .6 * n.y)) + gOwn + base * vec3(.55, .7, 1.) * uFlash * clamp(dot(n, normalize(uBolt - p)), 0., 1.) * (.25 + 1.1 * exp(-dot(p - uBolt, p - uBolt) * 26.)) * dab ${e === "sea" ? "+ LIT * wet * .7" : ""};
+        vec3 lit = base * (LIT * sun * (1. - .8 * over) + DARK * (.5 + g.z) * (.6 + .6 * n.y)) + gOwn + base * vec3(.55, .7, 1.) * uFlash * clamp(dot(n, normalize(uBolt - p)), 0., 1.) * (.25 + 1.1 * exp(-dot(p - uBolt, p - uBolt) * 26.)) * dab ${wet ? "+ LIT * wet * .7" : ""};
         float bare = smoothstep(.93, .80, edge(p.xz)) * smoothstep(0., .25, uUp);
         col += T * lit * bare; T *= 1. - bare; break;
       }
@@ -302,40 +351,108 @@ const FRAG = (e: Element, steps: number) => {
       vec3 p = ro + rd * tS, n = normalize(vec3(solid(p + vec3(.0009, 0., 0.)) - solid(p - vec3(.0009, 0., 0.)), solid(p + vec3(0., .0009, 0.)) - solid(p - vec3(0., .0009, 0.)), solid(p + vec3(0., 0., .0009)) - solid(p - vec3(0., 0., .0009)))); float dab = brush(p, n), sun = clamp(dot(n, L), 0., 1.); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .35), 0., 1.);
       gOwn = vec3(0.); vec3 base = skin(p, n) * (.72 + .5 * dab); col += T * (base * (LIT * sun + DARK * (.8 + .8 * n.y)) + LIT * (base * .7 + .012) * pow(1. - clamp(-dot(n, rd), 0., 1.), 3.) + base * vec3(.6, .8, 1.2) * uFlash * .6 + gOwn); T = 0.;
     }` : ""}
-    float A = 1. - T; gl_FragColor = vec4(col, A);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    gl_FragColor = vec4(min(col, vec3(40.)), 1. - T);
   }`;
 };
 
+/** The shared settings every part of a tale reads. */
+export type Shared = { uT: THREE.IUniform; uUp: THREE.IUniform; uFlash: THREE.IUniform; uBolt: THREE.IUniform };
+/** How many books' worlds are kept ready at once. */
+const KEPT = 2;
+
+/**
+ * The walk is far too much work for every pixel of a phone, so it is drawn on a smaller canvas of its own first (`draw`), and laid on the
+ * box in the scene from there. `scale` is how much smaller, and goes down by itself where a machine can't keep up.
+ */
 export class World {
   readonly mesh: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
-  private made = new Map<Element, THREE.ShaderMaterial>();
-  constructor(private steps: number, private shared: { uT: THREE.IUniform; uUp: THREE.IUniform; uFlash: THREE.IUniform; uBolt: THREE.IUniform }) {
+  readonly canvas = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  scale = 1;
+  private made = new Map<string, THREE.ShaderMaterial>();
+  private inside = new THREE.Scene();
+  private walk: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
+  constructor(private steps: number, private shared: Shared) {
     const g = new THREE.BoxGeometry(BOX.x * 2, BOX.top - BOX.foot, BOX.z * 2).translate(0, (BOX.top + BOX.foot) / 2, 0);
-    this.mesh = new THREE.Mesh(g);
+    const over = { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      ...over, uniforms: { uMap: { value: this.canvas.texture } },
+      vertexShader: "varying vec4 vAt; void main() { vAt = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = vAt; }",
+      // A little sharper than it was drawn.
+      fragmentShader: `uniform sampler2D uMap; varying vec4 vAt; void main() { vec2 q = vAt.xy / vAt.w * .5 + .5, d = 1. / vec2(textureSize(uMap, 0)); vec4 c = texture2D(uMap, q), s = (texture2D(uMap, q + vec2(d.x, 0.)) + texture2D(uMap, q - vec2(d.x, 0.)) + texture2D(uMap, q + vec2(0., d.y)) + texture2D(uMap, q - vec2(0., d.y))) * .25;
+        if (c.a + s.a < .002 && c.r + c.g + c.b < .002) discard; vec4 k = max(c + (c - s) * .25, 0.); gl_FragColor = vec4(k.rgb, clamp(k.a, 0., 1.));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    }));
     this.mesh.position.y = 0.0175;
     this.mesh.renderOrder = 3;
     this.mesh.frustumCulled = false;
+    this.walk = new THREE.Mesh(g);
+    this.walk.frustumCulled = false;
+    this.walk.matrixAutoUpdate = false;
+    this.inside.add(this.walk);
+    this.inside.matrixWorldAutoUpdate = false;
   }
-  wear(e: Element) {
-    let m = this.made.get(e);
-    if (!m) {
-      m = new THREE.ShaderMaterial({
-        uniforms: { ...this.shared, uN: { value: noise() }, uG: { value: ground(e) } }, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-        vertexShader: "varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-        fragmentShader: FRAG(e, this.steps),
-      });
-      this.made.set(e, m);
+  /** Makes what a book needs, a slice at a time; done when the graphics card is ready to draw it without a pause. */
+  async make(w: Worn, pace: Pace, gl: THREE.WebGLRenderer | null, camera: THREE.Camera): Promise<void> {
+    if (this.made.has(w.key)) return;
+    const [uN, uG] = [await noise(pace), await ground(w, pace)];
+    if (this.made.has(w.key)) return uG.dispose();
+    const m = new THREE.ShaderMaterial({
+      uniforms: { ...this.shared, uN: { value: uN }, uG: { value: uG }, uK: { value: Array.from({ length: PLACES }, () => new THREE.Vector3()) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NoBlending,
+      vertexShader: "varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: FRAG(w, this.steps),
+    });
+    if (gl) {
+      const probe = new THREE.Scene(), was = gl.getRenderTarget();
+      probe.add(new THREE.Mesh(this.walk.geometry, m));
+      gl.setRenderTarget(this.canvas);
+      const ready = gl.compileAsync(probe, camera);
+      gl.setRenderTarget(was);
+      await ready.catch(() => undefined);
     }
-    this.mesh.material = m;
+    this.made.set(w.key, m);
+    for (const [key, old] of this.made) {
+      if (this.made.size <= KEPT) break;
+      if (old === this.walk.material || old === m) continue;
+      (old.uniforms.uG!.value as THREE.Texture).dispose();
+      old.dispose();
+      this.made.delete(key);
+    }
+  }
+  wear(key: string) {
+    const m = this.made.get(key);
+    if (m) this.walk.material = m;
+  }
+  /** Where the scene's own moving places are now. */
+  get places(): THREE.Vector3[] | null {
+    return this.made.size ? ((this.walk.material.uniforms?.uK?.value as THREE.Vector3[] | undefined) ?? null) : null;
+  }
+  draw(gl: THREE.WebGLRenderer, camera: THREE.Camera, w: number, h: number) {
+    if (!this.made.size) return;
+    const W = Math.max(8, Math.round(w * this.scale)), H = Math.max(8, Math.round(h * this.scale));
+    if (this.canvas.width !== W || this.canvas.height !== H) this.canvas.setSize(W, H);
+    this.mesh.updateWorldMatrix(true, false);
+    this.walk.matrixWorld.copy(this.mesh.matrixWorld);
+    camera.updateMatrixWorld();
+    const was = gl.getRenderTarget(), shade = gl.shadowMap.needsUpdate;
+    gl.shadowMap.needsUpdate = false;
+    gl.setRenderTarget(this.canvas);
+    gl.setClearColor(0, 0);
+    gl.clear();
+    gl.render(this.inside, camera);
+    gl.setRenderTarget(was);
+    gl.shadowMap.needsUpdate = shade;
   }
   dispose() {
     for (const m of this.made.values()) {
       (m.uniforms.uG!.value as THREE.Texture).dispose();
       m.dispose();
     }
-    block?.dispose();
+    this.made.clear();
+    this.canvas.dispose();
+    this.mesh.material.dispose();
+    void block?.then((b) => b.dispose());
     block = null;
   }
 }

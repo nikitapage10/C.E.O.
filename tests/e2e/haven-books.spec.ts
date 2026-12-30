@@ -60,9 +60,6 @@ for (const phone of [true, false])
       // However much he says, his words and the title never lie over each other.
       const [says, name] = [await page.locator(".bks-says").boundingBox(), await title.boundingBox()];
       expect(says!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
-      const next = page.getByRole("button", { name: /, next world$/ }), was = await next.textContent();
-      await next.click();
-      await expect(next).not.toHaveText(was!);
       await page.getByRole("button", { name: "Hush" }).click();
       await expect(page.getByRole("button", { name: "Let him talk" })).toBeVisible();
       await page.locator(".bks-gl").focus();

@@ -38,6 +38,12 @@ describe("Skippy's introduction to a book", () => {
     expect(did.asked[0]).toContain("The Glass Engine");
     expect(did.paid).toBeGreaterThan(0);
   });
+  it("tells him which book of a series it is", async () => {
+    const { d, did } = deps();
+    await previewOf(d, { ...book, series: { name: "The Glass Wars", at: "3" } });
+    expect(did.asked[0]).toContain("Series: The Glass Wars, book 3");
+    expect(PREVIEW_SYSTEM).toContain("name what is new in this one");
+  });
   it("keeps the words when the voice can't be had, and tries the voice again", async () => {
     const { d, did } = deps({ speak: async () => null });
     expect(await previewOf(d, book)).toMatchObject({ audio: null });

@@ -4,7 +4,7 @@ import { hush, play as say, unlock } from "@ceo/desk/listen/player.ts";
 import { useHomeSky } from "@ceo/engine/web/home/outside.ts";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
-import { WORLD, elementOf, type Element } from "./element.ts";
+import { elementOf } from "./element.ts";
 import { faceOf, facesReady } from "./faces.ts";
 import type { BooksScene } from "./booksScene.ts";
 import { findIn, hoursText, listenAt, orderOf, seriesText, SORTS, startAt, stateText, type Sort } from "./shelf.ts";
@@ -47,7 +47,6 @@ export function BooksTab() {
   const [slot, setSlot] = useState(0);
   const [far, setFar] = useState(true);
   const [reading, setReading] = useState(false);
-  const [world, setWorld] = useState<Element>("sand");
   const [finding, setFinding] = useState(false);
   const [said, setSaid] = useState("");
   const shown = useRoomShown(), phone = useIsPhone();
@@ -77,8 +76,7 @@ export function BooksTab() {
     void import("./booksScene.ts")
       .then((m) => {
         if (gone || !canvas.current) return;
-        const s = new m.BooksScene(canvas.current, { still: reduce(), onPick: setSlot, onFar: setFar, onRead: (on, w) => {
-            setWorld(w);
+        const s = new m.BooksScene(canvas.current, { still: reduce(), onPick: setSlot, onFar: setFar, onRead: (on) => {
             // Still inside his tap, which is when a phone lets sound start.
             if (on && !kept().quiet) unlock();
             setReading(on);
@@ -221,11 +219,6 @@ export function BooksTab() {
             {gl === "on" && (
               <button type="button" className="is-main" aria-pressed={reading} disabled={far} onClick={() => scene.current?.setRead(!reading)}>
                 {reading ? "Close the book" : "Open the book"}
-              </button>
-            )}
-            {reading && (
-              <button type="button" onClick={() => scene.current && setWorld(scene.current.nextWorld())}>
-                {WORLD[world]}, next world
               </button>
             )}
             {play && (

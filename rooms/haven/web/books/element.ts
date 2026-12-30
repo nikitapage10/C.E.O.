@@ -49,7 +49,3 @@ export const LOOKS: Record<Element, Look> = {
   beast: { grain: "#8fffe6", light: "#6fd9d0", way: 3, bolts: 0.3 },
   fleet: { grain: "#cfe0ff", light: "#8fb4ff", way: 5, bolts: 0 },
 };
-
-/** What each is called on the page. */
-export const WORLD: Record<Element, string> = { sand: "Dune", storm: "Storm", sea: "Whirlpool", stars: "Galaxy", fire: "Volcano", frost: "Northern lights", wild: "Forest", arcane: "Magic", beast: "He Who Fights with Monsters", fleet: "Expeditionary Force" };
-export const nextOf = (e: Element): Element => ELEMENTS[(ELEMENTS.indexOf(e) + 1) % ELEMENTS.length]!;

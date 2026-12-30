@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { Planes } from "./planes.ts";
-import { LOOKS, type Element } from "./element.ts";
+import { LOOKS } from "./element.ts";
 import { Monkey } from "./monkey.ts";
-import { World, heightAt } from "./world.ts";
+import { Air } from "./air.ts";
+import { pacer, plain, track, type Worn } from "./scene.ts";
+import { World, heightAt, noise } from "./world.ts";
 
 /**
  * A book opened in his hands (#1393): the cover swings over, the pages run, light breaks out of the fold, and a storm, a
@@ -50,7 +52,12 @@ export class Tale {
   private glow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private nextBolt = 0;
   private boltAt = -9;
-  private element: Element = "sand";
+  private worn: Worn = plain("sand");
+  private air: Air;
+  /** What it opens into is ready to be drawn. Until then the pages keep running. */
+  private ready = false;
+  private asked = "";
+  private spin = 0;
   private blank = new THREE.Color(1, 1, 1);
 
   constructor(grains: number, steps: number) {
@@ -137,7 +144,7 @@ export class Tale {
     dust.frustumCulled = false;
     dust.renderOrder = 6;
     this.scape = new World(steps, this.u);
-    this.scape.wear("sand");
+    this.air = new Air(this.u);
     this.bolts = new THREE.Mesh(new THREE.BufferGeometry(), mat({
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: "attribute float aEdge; varying float vEdge; void main() { vEdge = aEdge; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
@@ -173,7 +180,7 @@ export class Tale {
     // Everything goes dark behind him while it is open.
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: 0, depthWrite: false }));
     this.veil.renderOrder = 1;
-    this.out.add(this.scape.mesh, this.monkey.group, dust, this.bolts, this.light);
+    this.out.add(this.scape.mesh, this.monkey.group, this.air.group, dust, this.bolts, this.light);
     g.add(this.trees);
     g.add(this.planes.group);
     g.add(this.glow);
@@ -181,24 +188,35 @@ export class Tale {
   }
 
   /** Which book it is: its cover, the colour of its boards, and what is in it. */
-  dress(cover: THREE.Texture | null, tone: THREE.Color, e: Element) {
+  dress(cover: THREE.Texture | null, tone: THREE.Color, w: Worn) {
+    this.wait(cover, tone);
+    void this.become(w);
+  }
+  /** Opened, with its scene still on the way. */
+  wait(cover: THREE.Texture | null, tone: THREE.Color) {
     this.outer.map = cover;
     this.outer.color.copy(cover ? this.blank : tone);
     this.outer.needsUpdate = true;
     this.boards.color.copy(tone);
-    this.become(e);
+    this.ready = false;
+    this.asked = "";
   }
-  get world(): Element {
-    return this.element;
+  /** Paints, cuts and compiles all of it ahead of time, in slices too short to be seen. */
+  async make(w: Worn): Promise<void> {
+    const pace = pacer(), { gl, camera } = this.stage;
+    await this.scape.make(w, pace, gl, camera);
+    await this.planes.make(w, pace);
+    await this.monkey.make(w, pace);
   }
-  /** The pages run again and another world comes out. */
-  turnTo(e: Element) {
-    this.become(e);
-    this.t = 0.45;
-  }
-  private become(e: Element) {
-    const l = LOOKS[e], u = this.u;
-    this.element = e;
+  /** What it is drawn with: set by whoever holds it. */
+  stage: { gl: THREE.WebGLRenderer | null; camera: THREE.Camera } = { gl: null, camera: new THREE.PerspectiveCamera() };
+  private async become(w: Worn): Promise<void> {
+    const l = w.scene?.look ?? LOOKS[w.e], u = this.u;
+    this.asked = w.key;
+    this.worn = w;
+    this.ready = false;
+    await this.make(w);
+    if (this.asked !== w.key) return;
     // Each world's story starts from its first moment.
     u.uT.value = 0;
     this.boltAt = -9;
@@ -207,20 +225,47 @@ export class Tale {
     u.uLight.value.set(l.light);
     this.light.color.set(l.light);
     u.uWay.value = l.way;
-    this.scape.wear(e);
-    this.monkey.wear(e, u.uLight.value);
-    this.planes.wear(e, u.uLight.value);
-    this.trees.visible = e === "wild";
+    this.scape.wear(w.key);
+    this.monkey.wear(w.key, u.uLight.value);
+    this.planes.wear(w.key, u.uLight.value);
+    this.air.wear(w.scene, u.uLight.value, await noise(pacer()));
+    this.trees.visible = !w.scene && w.e === "wild";
+    this.ready = true;
+  }
+  /** For tests and pictures: settled once what it wears is ready. */
+  async settled(): Promise<void> {
+    while (!this.ready) await new Promise((r) => setTimeout(r, 10));
+  }
+  /** The world on its smaller canvas, and the light smeared from it. Before the scene itself, each time. */
+  draw(w: number, h: number) {
+    const { gl, camera } = this.stage;
+    if (!gl || !this.ready || !this.group.visible || this.u.uUp.value < 0.005) return;
+    this.scape.draw(gl, camera, w, h);
+    this.air.draw(gl, camera, this.out, this.scape.canvas.texture, w, h);
+  }
+  get shafts(): THREE.Mesh {
+    return this.air.shafts;
+  }
+  /** How much smaller than the picture the world is drawn. */
+  get scale(): number {
+    return this.scape.scale;
+  }
+  set scale(v: number) {
+    this.scape.scale = v;
+  }
+  /** Out, and nothing left to do but be watched. */
+  get settledOpen(): boolean {
+    return this.on && this.ready && this.t > BREAK + 1.8;
   }
 
   /** `at` seconds of its own; true while there is more to come. */
   step(dt: number, still: boolean): boolean {
-    this.t = this.on ? this.t + (still ? 9 : dt) : Math.max(0, Math.min(this.t, BREAK + 1.6) - dt * (still ? 99 : 2.3));
+    this.t = this.on ? (this.ready ? this.t + (still ? 9 : dt) : Math.min(this.t + dt, BREAK - 0.05)) : Math.max(0, Math.min(this.t, BREAK + 1.6) - dt * (still ? 99 : 2.3));
     this.group.visible = this.t > 0 || this.on;
     if (!this.group.visible) return false;
-    const l = LOOKS[this.element], u = this.u, t = this.t;
+    const scene = this.worn.scene, l = scene?.look ?? LOOKS[this.worn.e], u = this.u, t = this.t;
     // Standing still, it is a picture of the best of it.
-    u.uT.value = still ? 14 : u.uT.value + dt;
+    u.uT.value = still ? scene?.best ?? 14 : u.uT.value + dt;
     u.uUp.value = soft((t - BREAK) / 1.7);
     // Lightning: a stroke, and a second one close behind it.
     if (l.bolts > 0 && u.uUp.value > 0.75 && u.uT.value > this.nextBolt && !still) {
@@ -239,7 +284,7 @@ export class Tale {
     this.left.rotation.z = -Math.PI * (1 - soft(t / OPEN));
     // The pages run over after the cover, each with its edge trailing.
     this.sheets.forEach((m, i) => {
-      const k = clamp((t - 0.45 - (i / SHEETS) * RUN) / 0.62, 0, 1);
+      const wait = this.on && !this.ready && t > 1.1 ? (this.spin += dt * 0.12) : 0, k = wait ? ((wait + i / SHEETS) % 1) * 1.25 : clamp((t - 0.45 - (i / SHEETS) * RUN) / 0.62, 0, 1);
       m.visible = k > 0 && k < 1;
       if (!m.visible) return;
       const p = m.geometry.attributes.position as THREE.BufferAttribute, n = 17;
@@ -257,6 +302,9 @@ export class Tale {
     });
     this.monkey.step(u.uT.value, u.uUp.value);
     this.planes.step(u.uT.value, u.uUp.value);
+    this.air.step(u.uT.value, u.uUp.value);
+    const at = scene?.tracks && this.scape.places;
+    if (at) Object.values(scene.tracks!).forEach((s, i) => at[i]?.set(track(s[0], u.uT.value), track(s[1], u.uT.value), track(s[2], u.uT.value)));
     if (this.trees.visible) this.plant(u.uUp.value);
     return true;
   }
@@ -305,6 +353,7 @@ export class Tale {
     this.scape.dispose();
     this.monkey.dispose();
     this.planes.dispose();
+    this.air.dispose();
   }
   set px(v: number) {
     this.u.uPx.value = v;

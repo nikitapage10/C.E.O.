@@ -10,7 +10,8 @@ import type { HouseCat } from "../myshkaHouse.ts";
 import { catRounds } from "../plantRooms.ts";
 import { buildRoom, glowMap, litByShelves, shelfLight, type BooksRoom } from "./booksRoom.ts";
 import { DEEP, FOOT, PITCH, nearest, standIn, thickOf, type Case, type Spot } from "./case.ts";
-import { elementOf, nextOf, type Element } from "./element.ts";
+import { plain, sceneFor, type Worn } from "./scene.ts";
+import { elementOf } from "./element.ts";
 import { Jackets, coverUrl, dress, loadImage } from "./jackets.ts";
 import { Tale } from "./tale.ts";
 
@@ -27,10 +28,11 @@ export interface BooksOpts {
   /** Close on a book, or back to the whole case. */
   onFar?: (far: boolean) => void;
   /** The chosen book was opened, or closed. */
-  onRead?: (open: boolean, world: Element) => void;
+  onRead?: (open: boolean) => void;
   onLost?: () => void;
 }
 
+const SIZE = new THREE.Vector2(), VIEW = new THREE.Matrix4();
 const FOV = 27, TAN = Math.tan((FOV * Math.PI) / 360), CASE_Z = BACK + DEEP / 2 + 0.004;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const soft = (t: number) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
@@ -123,7 +125,9 @@ export class BooksScene {
     sun.target.position.set(-0.4, 0.8, BACK);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.lamps = { key, fill, hemi, sun, face, glow };
-    scene.add(this.tale.group, this.tale.veil);
+    scene.add(this.tale.group, this.tale.veil, this.tale.shafts);
+    this.tale.stage = { gl, camera: this.camera };
+    this.tale.scale = isLite() || isPhone() ? 0.5 : 0.72;
     scene.add(key, key.target, fill, hemi, sun, sun.target, face, face.target, glow);
     this.rounds = catRounds(this.room.bed);
     void import("../myshkaHouse.ts").then((h) => h.loadHouseCat()).then((c) => {
@@ -241,18 +245,46 @@ export class BooksScene {
     if (on === t.on || (on && (!this.set || this.farTo))) return;
     if (on) {
       const id = this.order[this.pick]!, tone = this.wear!.tones[id]!;
-      t.dress(this.hero.uBig.value === id ? this.hero.uHero.value : null, new THREE.Color().setRGB((tone[0]! / 255) * 0.7, (tone[1]! / 255) * 0.7, (tone[2]! / 255) * 0.7, THREE.SRGBColorSpace), elementOf(this.books[id]!, tone));
+      const board = new THREE.Color().setRGB((tone[0]! / 255) * 0.7, (tone[1]! / 255) * 0.7, (tone[2]! / 255) * 0.7, THREE.SRGBColorSpace), cover = this.hero.uBig.value === id ? this.hero.uHero.value : null;
+      // The cover is already swinging while its scene comes; usually it came when the book did (`ahead`).
+      t.wait(cover, board);
+      void this.wornBy(id).then((w) => {
+        if (this.gone || !t.on || this.order[this.pick] !== id) return;
+        t.dress(cover, board, w);
+      });
       this.turned = this.turnTo = 0;
     }
     t.on = on;
-    this.opts.onRead?.(on, t.world);
+    if (this.plate) this.plate.seen.makeScale(0, 0, 0);
+    this.opts.onRead?.(on);
     this.wake();
   }
-  /** Another world out of the same book: the next of the eight. */
-  nextWorld(): Element {
-    this.tale.turnTo(nextOf(this.tale.world));
-    this.wake();
-    return this.tale.world;
+  /** What a book opens into: its own scene, or a shared world while it has none. */
+  private async wornBy(id: number): Promise<Worn> {
+    const b = this.books[id]!, scene = b.scene ? await sceneFor(b.scene) : null, e = elementOf(b, this.wear!.tones[id]!);
+    return scene ? { key: b.scene!, e, scene } : plain(e);
+  }
+  /** The chosen book's scene is made while it stands there closed, and no other book's is. */
+  private ahead(id: number) {
+    if (this.readyFor === id) return;
+    this.readyFor = id;
+    clearTimeout(this.soon);
+    this.soon = setTimeout(() => void this.wornBy(id).then((w) => (!this.gone && this.readyFor === id ? this.tale.make(w) : undefined)).catch(() => undefined), 900);
+  }
+  private readyFor = -1;
+  private soon: ReturnType<typeof setTimeout> | undefined;
+  /** The dark shelves behind an open book, kept as one picture while nothing there moves. */
+  private plate: { map: THREE.WebGLRenderTarget; quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; seen: THREE.Matrix4 } | null = null;
+  private slow = { avg: 0, since: 0 };
+  /** Draws the world smaller when the pictures come too slowly. It never goes back up while the page is open, so it never wavers. */
+  private tune(ms: number) {
+    if (!this.tale.settledOpen || ms > 250 || this.opts.still) return;
+    const s = this.slow;
+    s.avg = s.avg ? s.avg * 0.9 + ms * 0.1 : ms;
+    s.since += ms;
+    if (s.since < 700 || s.avg < 19.5 || this.tale.scale <= 0.24) return;
+    this.tale.scale = Math.max(0.24, this.tale.scale * (s.avg > 32 ? 0.7 : 0.85));
+    s.avg = s.since = 0;
   }
   get reading(): boolean {
     return this.tale.on;
@@ -419,7 +451,9 @@ export class BooksScene {
   private loop = (now: number) => {
     this.raf = 0;
     if (this.gone || !this.shown) return;
-    this.guard.frame(now);
+    // An open book steps down by itself first (`tune`); the page's own sharpness only after that.
+    if (!this.tale.on || this.tale.scale <= 0.24) this.guard.frame(now);
+    this.tune(now - this.last);
     const busy = this.move(Math.min(0.05, (now - this.last) / 1000), now), idle = !this.opts.still;
     this.last = now;
     const pace = busy ? 0 : Math.max(liteStep(), 30);
@@ -447,7 +481,10 @@ export class BooksScene {
     const slot = nearest(c.spots, this.to);
     if (slot !== this.pick) this.opts.onPick((this.pick = slot));
     this.open = free && !this.farTo && this.far < 0.42 && Math.abs(this.to - this.u) < 0.05;
-    if (this.open) this.wantHero(this.order[slot]!);
+    if (this.open) {
+      this.wantHero(this.order[slot]!);
+      this.ahead(this.order[slot]!);
+    }
     let going = Math.abs(this.u - was) > 0 || far !== this.far || this.fly < 1 || !!this.held;
     const quick = clamp(Math.abs(this.to - this.u) / 0.05 + (this.held?.along ? 1 : 0), 0, 1) * (1 - soft(this.far));
     for (let id = 0; id < n; id++) {
@@ -568,12 +605,53 @@ export class BooksScene {
     this.tale.veil.visible = this.tale.group.visible;
     this.tale.px = this.renderer.getPixelRatio() * (h / 900);
     this.room.step(cam.position.x, this.opts.still ? 0 : this.t);
-    if (this.opts.still || now - this.shadeAt > (isLite() ? 60 : 24)) {
+    if (!this.tale.settledOpen && (this.opts.still || now - this.shadeAt > (isLite() ? 60 : 24))) {
       this.shadeAt = now;
       this.renderer.shadowMap.needsUpdate = true;
     }
-    this.renderer.render(this.scene, cam);
+    const gl = this.renderer, size = gl.getDrawingBufferSize(SIZE);
+    this.tale.draw(size.x, size.y);
+    if (!this.behind(size, cam)) return gl.render(this.scene, cam);
+    // Everything but the book and its light is on the plate.
+    const hid = this.scene.children.filter((o) => o.visible && o !== this.tale.group && o !== this.tale.shafts && o !== this.plate!.quad && !(o as THREE.Light).isLight);
+    for (const o of hid) o.visible = false;
+    this.plate!.quad.visible = true;
+    gl.render(this.scene, cam);
+    this.plate!.quad.visible = false;
+    for (const o of hid) o.visible = true;
   }
+  /** Whether the plate can stand in for the room now, taken again whenever the view has moved. */
+  private behind(size: THREE.Vector2, cam: THREE.PerspectiveCamera): boolean {
+    if (!this.tale.settledOpen) return false;
+    cam.updateMatrixWorld();
+    const at = VIEW.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    if (!this.plate) {
+      const map = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        depthTest: false, depthWrite: false, uniforms: { uMap: { value: map.texture } }, vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+        fragmentShader: "uniform sampler2D uMap; varying vec2 vAt; void main() { gl_FragColor = vec4(texture2D(uMap, vAt).rgb, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
+      }));
+      quad.frustumCulled = quad.visible = false;
+      quad.renderOrder = -9;
+      this.scene.add(quad);
+      this.plate = { map, quad, seen: new THREE.Matrix4().makeScale(0, 0, 0) };
+    }
+    const p = this.plate, same = p.map.width === size.x && p.map.height === size.y && p.seen.elements.every((v, i) => Math.abs(v - at.elements[i]!) < 4e-4);
+    if (same) return true;
+    // Still moving: the room itself, until it has come to rest.
+    const rest = this.wasAt.elements.every((v, i) => Math.abs(v - at.elements[i]!) < 4e-4);
+    this.wasAt.copy(at);
+    if (!rest) return false;
+    if (p.map.width !== size.x || p.map.height !== size.y) p.map.setSize(size.x, size.y);
+    p.seen.copy(at);
+    this.tale.group.visible = this.tale.shafts.visible = false;
+    this.renderer.setRenderTarget(p.map);
+    this.renderer.render(this.scene, cam);
+    this.renderer.setRenderTarget(null);
+    this.tale.group.visible = this.tale.shafts.visible = true;
+    return true;
+  }
+  private wasAt = new THREE.Matrix4();
 
   /** Holds the open book where the closed one was: it lies back, its fold comes to the middle, and it grows a little. */
   private stage(s: Spot, x: number, y: number, z: number, yaw: number) {
@@ -597,6 +675,8 @@ export class BooksScene {
     this.unshot();
     for (const off of this.offs) off();
     this.tale.dispose();
+    clearTimeout(this.soon);
+    this.plate?.map.dispose();
     this.wear?.dispose();
     this.hero.uHero.value?.dispose();
     this.cat?.dispose();

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { isLite } from "@ceo/engine/web/lite.ts";
+import { isPhone } from "@ceo/engine/web/phone.ts";
 
 /**
  * Felt, cut and painted in code (#1393): what the puppets and the paper layers of the books' little worlds are made of. A piece is
@@ -25,6 +27,9 @@ export function round(pts: readonly P[], per = 10): P[] {
   return out;
 }
 export const oval = (x: number, y: number, rx: number, ry = rx, wob = 0.03, seed = 1): P[] => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * PI * 2, k = 1 + wob * sin(a * 3 + seed) + wob * 0.6 * sin(a * 7 + seed * 2); return [x + cos(a) * rx * k, y + sin(a) * ry * k] as const; });
+
+/** How many slices make up a piece's thickness: fewer where each costs more. */
+const slices = () => (isPhone() || isLite() ? 3 : 5);
 
 /** One sheet of felt to paint on, its pivot at (0, 0). */
 export class Sheet {
@@ -168,7 +173,7 @@ export class Sheet {
   }
   /** The piece itself: padded, so light rolls over its edge, and `thick` through, its sides darker than its face. */
   mesh(at: number, light: FeltLight, thick = 0.03): FeltMesh {
-    const [l, b, r, t] = this.box, map = new THREE.CanvasTexture(this.x.canvas), geo = new THREE.PlaneGeometry(r - l, t - b).translate((l + r) / 2, (b + t) / 2, 0), n = thick ? 5 : 1;
+    const [l, b, r, t] = this.box, map = new THREE.CanvasTexture(this.x.canvas), geo = new THREE.PlaneGeometry(r - l, t - b).translate((l + r) / 2, (b + t) / 2, 0), n = !thick ? 1 : thick < 0.01 ? 2 : slices();
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     const off = (9 * this.px) / PX, lod = Math.max(0, 3.6 + Math.log2(this.px / PX)).toFixed(2);

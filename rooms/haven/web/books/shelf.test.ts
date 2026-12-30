@@ -34,6 +34,7 @@ describe("what is said about a book", () => {
     expect(stateText(books[0]!)).toBe("Not started, 10 h");
     expect(stateText(book("x", { minutes: null, left: null, percent: null }))).toBe("Not started");
     expect(seriesText(book("x", { series: { name: "Saga", at: null }, part: { n: 2, of: 5 } }))).toBe("Saga, part 2 of 5");
+    expect(seriesText(book("x", { series: { name: "Saga", at: null }, parts: { have: 5, of: 5 } }))).toBe("Saga, all 5 parts");
     expect(hoursText(61)).toBe("1 h 1 min");
   });
   it("asks for a cover the size it needs, and plays only what has an address", () => {

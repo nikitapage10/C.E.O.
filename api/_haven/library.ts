@@ -28,7 +28,7 @@ import { roomKeyOf } from "../_site/roomkeys.js";
 import { homeKey, HomeVault } from "./devices/vault.js";
 import { isJacketKey, jacketFile, jacketsTried, runJackets, withJackets } from "./jackets.js";
 import { readJson, updateJson } from "./json.js";
-import type { Book, LibraryState, LibraryView } from "./libraryShape.js";
+import { joinParts, type Book, type LibraryState, type LibraryView } from "./libraryShape.js";
 
 export const LIBRARY_PATH = "haven/library.json";
 const MINUTE = 60_000;
@@ -114,7 +114,7 @@ const pendingOf = async (vault: HomeVault, now: number): Promise<PendingSignIn |
   const p = await vault.read<PendingSignIn>("audible-pending");
   return p && now - p.at < PENDING_MS ? p : null;
 };
-const shelfOf = async (blob: BlobBackend, lib: Library): Promise<Book[]> => [...lib.books, ...(await graphicShelf(blob).books())];
+const shelfOf = async (blob: BlobBackend, lib: Library): Promise<Book[]> => joinParts([...lib.books, ...(await graphicShelf(blob).books())]);
 const viewOf = async (blob: BlobBackend, lib: Library, pending: boolean): Promise<LibraryView> => ({ state: lib.state, pending, books: await withJackets(blob, await shelfOf(blob, lib)), readAt: lib.readAt });
 
 export async function libraryGet(request: Request, deps: LibraryDeps): Promise<Response> {

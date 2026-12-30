@@ -1061,6 +1061,8 @@ theirs). Audible doesn't sanction it and it can stop without notice.
   "GraphicAudio: New Order # …"), read by rule in the Gmail minute: every past order once, then each new one. Only the title, the product
   code and the date are kept, in `haven/graphic.json`. The emails have no covers and no progress; a thread may add those with
   `PUT /api/haven-library` (feed key). A volume with 20 minutes or less left counts as finished: that is the credits.
+  A title sold in several volumes stands on the shelf once (`joinParts` in `api/_haven/libraryShape.ts`, his rule), finished when
+  every volume he has is.
 - **Tall covers (`api/_haven/jackets.ts`).** Audiobook art is square, so each book's printed cover is looked up once in Open Library by its title
   and first author, and nothing else is sent (Nikita's OK, 2026-12-30). A few books a turn on the same timer, one request at a time. Only
   an English edition with that title, shaped like a book, counts. The pictures are kept in `haven/jackets/` and served from the Desk, passkey only. A

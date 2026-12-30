@@ -58,7 +58,7 @@ export function stateText(b: Book): string {
 }
 
 export const seriesText = (b: Book): string | null => {
-  const part = b.part ? `part ${b.part.n} of ${b.part.of}` : null, series = b.series ? `${b.series.name}${b.series.at ? `, book ${b.series.at}` : ""}` : null;
+  const part = b.parts ? (b.parts.have < b.parts.of ? `${b.parts.have} of ${b.parts.of} parts` : `all ${b.parts.of} parts`) : b.part ? `part ${b.part.n} of ${b.part.of}` : null, series = b.series ? `${b.series.name}${b.series.at ? `, book ${b.series.at}` : ""}` : null;
   return [series, part].filter(Boolean).join(", ") || b.subtitle;
 };
 

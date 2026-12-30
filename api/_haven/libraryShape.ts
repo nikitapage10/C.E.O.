@@ -11,6 +11,8 @@ export interface Book {
   subtitle: string | null;
   /** Which volume this is, for a book sold in several. */
   part: { n: number; of: number } | null;
+  /** A book joined from its volumes (`joinParts`): how many he has, and how many there are. */
+  parts?: { have: number; of: number };
   authors: string[];
   narrators: string[];
   series: { name: string; at: string | null } | null;
@@ -103,4 +105,48 @@ export function readBook(raw: unknown): Book | null {
     finishedAt: when(listening.finished_at_timestamp),
     addedAt: when((r.library_status as { date_added?: unknown } | null)?.date_added) ?? when(r.purchase_date),
   };
+}
+
+/** "Saga (2 of 5) [Dramatized]" → the name without its volume, and the volume. */
+export function volumeOf(b: Pick<Book, "title" | "part">): { title: string; part: { n: number; of: number } | null } {
+  if (b.part) return { title: b.title, part: b.part };
+  const m = /^(.+?)[\s,:-]*\(?(?:\bpart\s+|\bvolume\s+)?\b(\d{1,2}) of (\d{1,2})\)?(\s*[[(][^\])]*[\])])?$/i.exec(b.title);
+  const n = Number(m?.[2]), of = Number(m?.[3]);
+  return m && n >= 1 && n <= of && of > 1 ? { title: `${m[1]}${m[4] ?? ""}`, part: { n, of } } : { title: b.title, part: null };
+}
+
+/** Every title once: the volumes of one book, from one shop, become one book standing where the first of them stood. */
+export function joinParts(books: readonly Book[]): Book[] {
+  const sets = new Map<string, { title: string; of: number; all: { b: Book; n: number }[] }>();
+  for (const b of books) {
+    const { title, part } = volumeOf(b), key = part ? `${b.source} ${title.toLowerCase()} ${b.authors[0] ?? ""}` : `${b.source} ${b.id}`;
+    const set = sets.get(key) ?? { title, of: 0, all: [] };
+    set.of = Math.max(set.of, part?.of ?? 0);
+    set.all.push({ b, n: part?.n ?? 0 });
+    sets.set(key, set);
+  }
+  return [...sets.values()].map(({ title, of, all }) => {
+    if (!of) return all[0]!.b;
+    const own = all.sort((x, y) => x.n - y.n).map((v) => v.b), first = own[0]!;
+    const sum = (f: (b: Book) => number | null) => own.reduce<number | null>((t, b) => (t === null || f(b) === null ? null : t + f(b)!), 0);
+    const finished = own.every((b) => b.finished), minutes = sum((b) => b.minutes);
+    const weight = (b: Book) => (minutes ? b.minutes! : 1), far = own.reduce((t, b) => t + weight(b) * (b.percent ?? 0), 0) / own.reduce((t, b) => t + weight(b), 0);
+    const latest = (f: (b: Book) => number | null) => own.reduce<number | null>((t, b) => (f(b) === null ? t : Math.max(t ?? 0, f(b)!)), null);
+    return {
+      ...first,
+      // The volume to go on with, so "listen" opens the right one.
+      id: (own.find((b) => !b.finished) ?? own.at(-1)!).id,
+      title,
+      part: null,
+      parts: { have: new Set(all.map((v) => v.n)).size, of },
+      narrators: [...new Set(own.flatMap((b) => b.narrators))].slice(0, 12),
+      cover: own.find((b) => b.cover)?.cover ?? null,
+      minutes,
+      percent: finished ? 100 : own.every((b) => b.percent === null) ? null : Math.min(99, Math.round(far * 10) / 10),
+      left: finished ? 0 : sum((b) => (b.finished ? 0 : b.left)),
+      finished,
+      finishedAt: finished ? latest((b) => b.finishedAt) : null,
+      addedAt: latest((b) => b.addedAt),
+    };
+  });
 }

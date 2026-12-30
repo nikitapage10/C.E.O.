@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Book } from "@ceo/desk/library.ts";
 import { elementOf } from "./element.ts";
 import { faceOf, facesReady } from "./faces.ts";
+import { pacer } from "./scene.ts";
 import { hueOf, setOf, sized } from "./shelf.ts";
 import { FACES, FOIL, fit, numberOf, rgb, seedOf, shade, short, spine, stamp, tintOf } from "./spines.ts";
 
@@ -153,7 +154,7 @@ class Sheet {
   readonly pen: Pen;
   readonly w: number;
   readonly h: number;
-  private from: THREE.CanvasTexture;
+  private from: THREE.DataTexture;
   stale = false;
   constructor(private renderer: THREE.WebGLRenderer, n: number, w: number, h: number) {
     const max = renderer.capabilities.maxTextureSize;
@@ -163,9 +164,7 @@ class Sheet {
     this.w = Math.floor(w * k);
     this.h = Math.floor(h * k);
     this.pen = pad(this.w, this.h);
-    this.from = new THREE.CanvasTexture(this.pen.canvas);
-    this.from.colorSpace = THREE.SRGBColorSpace;
-    this.from.generateMipmaps = false;
+    this.from = new THREE.DataTexture(new Uint8Array(this.w * this.h * 4), this.w, this.h);
     const t = (this.texture = new THREE.DataTexture(null, this.cols * this.w, this.rows * this.h, THREE.RGBAFormat));
     t.colorSpace = THREE.SRGBColorSpace;
     t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -178,7 +177,9 @@ class Sheet {
     t.needsUpdate = true;
     renderer.initTexture(t);
   }
+  /** Its dots are sent, not its canvas: a browser takes about 6 ms to hand over even a small canvas, and there are two for every book. */
   lay(i: number) {
+    this.from.image.data = new Uint8Array(this.pen.getImageData(0, 0, this.w, this.h).data.buffer);
     this.texture.generateMipmaps = false;
     this.renderer.copyTextureToTexture(this.from, this.texture, null, new THREE.Vector2((i % this.cols) * this.w, Math.floor(i / this.cols) * this.h));
     this.stale = true;
@@ -211,11 +212,6 @@ export class Jackets {
     this.spines = new Sheet(renderer, books.length, Math.round(tall * 0.36), Math.round(tall * 2.2));
     this.hues = books.map(() => 9);
     this.tones = books.map(() => [60, 50, 45]);
-    books.forEach((b, i) => {
-      cloth(this.covers.pen, b, this.covers.w, this.covers.h);
-      this.put(i);
-    });
-    this.flush(Infinity);
   }
   private put(i: number) {
     const c = this.covers, s = this.spines, b = this.books[i]!;
@@ -239,7 +235,8 @@ export class Jackets {
     // A spine drawn before its letters have come would keep the wrong ones.
     await Promise.all([facesReady(), ...FACES.map((f) => document.fonts.load(f.replace("PX", "40px")).catch(() => null))]);
     const left = [...order];
-    const one = async () => {
+    // A slice at a time, so the page keeps moving while they come.
+    const pace = pacer(4), one = async () => {
       for (let i = left.shift(); i !== undefined && !this.gone; i = left.shift()) {
         const b = this.books[i]!, url = coverUrl(b, 400), img = url ? await loadImage(url).catch(() => (b.jacket && b.cover ? loadImage(sized(b.cover, 400)).catch(() => null) : null)) : null;
         if (this.gone) return;
@@ -249,6 +246,7 @@ export class Jackets {
         const t = this.tones[i]!;
         this.hues[i] = hueOf(t[0]!, t[1]!, t[2]!);
         came(i);
+        await pace();
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, one));

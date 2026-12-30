@@ -23,17 +23,20 @@ export function printed(c: Cloth): THREE.DataTexture {
   map.flipY = map.generateMipmaps = true;
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.anisotropy = 8;
+  map.anisotropy = 4;
   map.needsUpdate = true;
   return map;
 }
 const lit = (light: FeltLight, s: THREE.WebGLProgramParametersWithUniforms, at: THREE.IUniform<THREE.Vector2>) => {
   Object.assign(s.uniforms, light, { uFine: at });
   s.fragmentShader = `uniform vec3 uFrom, uGlow; uniform vec2 uFine;\n${s.fragmentShader}`.replace("#include <color_fragment>", `
+    // Most of a cloth is empty, and all but the front slice only show as a dark side: neither is worth lighting.
+    if (diffuseColor.a < .004) discard;
+    if (vColor.r < .9) diffuseColor.rgb *= .9; else {
     // How far in from the cut edge this is, from a small blurred copy of the piece: that is how high the padding stands.
     vec2 e = uFine.x / vec2(textureSize(map, 0)); float hx = textureLod(map, vMapUv + vec2(e.x, 0.), uFine.y).a - textureLod(map, vMapUv - vec2(e.x, 0.), uFine.y).a, hy = textureLod(map, vMapUv + vec2(0., e.y), uFine.y).a - textureLod(map, vMapUv - vec2(0., e.y), uFine.y).a;
     vec3 nn = normalize(vec3(-hx * 1.5, -hy * 1.5, .62)); float key = dot(nn, normalize(uFrom)), rim = pow(1. - nn.z, 1.6);
-    diffuseColor.rgb *= .50 + .66 * smoothstep(-.1, .95, key); diffuseColor.rgb += uGlow * rim * max(0., dot(nn.xy, vec2(.35, .8)) + .35) * .55;
+    diffuseColor.rgb *= .50 + .66 * smoothstep(-.1, .95, key); diffuseColor.rgb += uGlow * rim * max(0., dot(nn.xy, vec2(.35, .8)) + .35) * .55; }
     #include <color_fragment>`);
 };
 /** The piece itself: padded, so light rolls over its edge, and `thick` through, its sides darker than its face. `snug` leaves out the empty cloth around it. */

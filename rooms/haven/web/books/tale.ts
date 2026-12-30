@@ -23,6 +23,8 @@ const NOISE = `
 /** The seconds from the first touch: the book is open, the pages have run, and it is all out. */
 const OPEN = 0.95, RUN = 0.5, BREAK = 1.3, SHEETS = 9;
 const T = 0.017;
+/** How far the front board lies over the back one while it is closed: both halves of the pages are between them. */
+const SHUT = 0.034;
 const PLAIN = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 PLAIN.needsUpdate = true;
 
@@ -42,6 +44,7 @@ export class Tale {
   /** How bright a flash is now, 0 to 1. */
   flash = 0;
   private left = new THREE.Group();
+  private spine: THREE.Mesh;
   private u = {
     uT: { value: 0 }, uUp: { value: 0 }, uFlash: { value: 0 }, uPx: { value: 1 }, uBolt: { value: new THREE.Vector3(0, 0.2, 0) }, uGrain: { value: new THREE.Color() }, uLight: { value: new THREE.Color() },
     uWay: { value: 0 },
@@ -71,6 +74,7 @@ export class Tale {
     const W = 0.16, H = 0.24, g = this.group, paper = new THREE.MeshStandardMaterial({ color: 0xf1e7d2, roughness: 0.9, side: THREE.DoubleSide, map: print() });
     this.outer = new THREE.MeshStandardMaterial({ roughness: 0.5, side: THREE.DoubleSide, map: PLAIN });
     this.boards = new THREE.MeshStandardMaterial({ roughness: 0.55 });
+    this.spine = new THREE.Mesh(new THREE.BoxGeometry(0.003, 1, H), this.boards);
     const edge = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 1, side: THREE.DoubleSide });
     const half = (s: 1 | -1) => {
       const q = new THREE.Group(), top = new THREE.PlaneGeometry(W, H * 0.97, 28, 1).rotateX(-Math.PI / 2), p = top.attributes.position as THREE.BufferAttribute, uv = top.attributes.uv as THREE.BufferAttribute;
@@ -108,7 +112,7 @@ export class Tale {
     const cover = new THREE.Mesh(front, this.outer);
     cover.position.set(-W / 2, -0.0035, 0);
     this.left.add(cover);
-    g.add(this.left);
+    g.add(this.left, this.spine);
     for (let i = 0; i < SHEETS; i++) {
       const s = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.96, H * 0.965, 16, 1).rotateX(-Math.PI / 2), paper);
       this.sheets.push(s);
@@ -284,6 +288,10 @@ export class Tale {
   slower(much: boolean): boolean {
     return this.scape.slower(much);
   }
+  /** The world is already spread over as many frames as it may be. */
+  get sliced(): boolean {
+    return this.scape.slices >= 6;
+  }
   /** Out, and nothing left to do but be watched. */
   get settledOpen(): boolean {
     return this.on && this.ready && this.t > BREAK + 1.8;
@@ -316,7 +324,13 @@ export class Tale {
     (this.glow.material.uniforms.uK as { value: number }).value = clamp((t - 0.45) / 0.8, 0, 1) * (0.5 + 0.12 * Math.sin(u.uT.value * 5)) * (1 - 0.6 * u.uUp.value) + burst;
     this.light.intensity = (0.05 + 0.17 * u.uUp.value * (0.86 + 0.14 * Math.sin(u.uT.value * 6.1) * Math.sin(u.uT.value * 3.7))) * clamp((t - 0.45) / 0.8, 0, 1) + burst * 0.8 + this.flash * 1.5;
     this.veil.material.opacity = 0.86 * soft((t - 0.2) / 1.3);
-    this.left.rotation.z = -Math.PI * (1 - soft(t / OPEN));
+    const shut = 1 - soft(t / OPEN);
+    this.left.rotation.z = -Math.PI * shut;
+    // Laid flat on the back board, the pages came straight through the cover.
+    this.left.position.y = SHUT * shut;
+    this.spine.scale.y = Math.max(1e-3, SHUT * shut);
+    this.spine.position.y = (SHUT * shut) / 2;
+    this.spine.visible = shut > 0.02;
     // The pages run over after the cover, each with its edge trailing.
     this.sheets.forEach((m, i) => {
       const wait = this.on && !this.ready && t > OPEN ? (this.spin += dt * 0.12) : 0, k = wait ? ((wait + i / SHEETS) % 1) * 1.25 : clamp((t - 0.32 - (i / SHEETS) * RUN) / 0.54, 0, 1);
@@ -336,6 +350,8 @@ export class Tale {
       m.geometry.computeVertexNormals();
     });
     // The puppets keep to the moment the picture of their world shows, so what one of them rides stays under it.
+    // Gone before the covers fold: its last picture, left standing, showed as a slanted streak of haze across the closed book.
+    this.scape.mesh.visible = this.ready && u.uUp.value >= 0.005;
     this.scape.whole = still || this.whole;
     this.monkey.step(this.scape.clock, u.uUp.value);
     this.planes.step(u.uT.value, u.uUp.value);

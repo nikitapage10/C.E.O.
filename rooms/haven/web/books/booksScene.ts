@@ -207,6 +207,8 @@ export class BooksScene {
     const m = new THREE.InstancedMesh(g, mat, n);
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false;
+    // First of all: they hide most of the case and the wall, which then cost nothing.
+    m.renderOrder = -5;
     return m;
   }
 
@@ -227,7 +229,11 @@ export class BooksScene {
     const s = this.spot(at), tone = this.mesh.geometry.attributes.aTone as THREE.InstancedBufferAttribute, col = new THREE.Color();
     // The nearest ones first.
     const near = order.map((id, slot) => [Math.hypot(this.spot(slot).x - s.x, this.spot(slot).y - s.y), id] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    let came = 0, shown = () => {};
+    const enough = new Promise<void>((done) => (shown = done));
+    setTimeout(shown, 2500);
     void w.load(near, (i) => {
+      if (++came >= Math.min(40, n)) shown();
       const [r, g, b] = w.tones[i]!;
       col.setRGB((r! / 255) * 0.7, (g! / 255) * 0.7, (b! / 255) * 0.7, THREE.SRGBColorSpace);
       tone.setXYZ(i, col.r, col.g, col.b);
@@ -236,7 +242,7 @@ export class BooksScene {
     }).then(() => !this.gone && colored([...w.hues]));
     this.resize();
     // Nothing is shown before the room can be drawn. Then all an opened book needs is built, so opening one waits for nothing.
-    this.ready = this.looks.first(this.camera).then(() => {
+    this.ready = Promise.all([this.looks.first(this.camera), enough]).then(() => {
       if (this.gone) return;
       this.dirty = true;
       this.wake();
@@ -342,7 +348,7 @@ export class BooksScene {
     const s = this.slow;
     s.avg = s.avg ? s.avg * 0.9 + ms * 0.1 : ms;
     s.since += ms;
-    if (s.since < 700 || s.avg < 19.5 || this.least) return;
+    if (s.since < 700 || s.avg < (this.tale.sliced ? 19.5 : 12) || this.least) return;
     this.least = !this.tale.slower(s.avg > 32);
     s.avg = s.since = 0;
   }
@@ -573,8 +579,9 @@ export class BooksScene {
     this.tune(now - this.last);
     const busy = this.move(Math.min(0.05, (now - this.last) / 1000), now), idle = !this.opts.still;
     this.last = now;
-    // At rest the light and the nanites still run: as smoothly as the screen can on a computer in use, half as often otherwise.
-    const pace = busy || (!isPhone() && !isLite() && now - this.usedAt < 20000) ? 0 : Math.max(liteStep(), 30);
+    // Every frame of the screen while something moves in his hand. A scene playing, or the light and the nanites of a shelf at rest, look
+    // the same at half of a fast screen's frames, and leave the graphics card to his other windows; after a while alone, fewer still.
+    const open = this.tale.settledOpen, fast = !isPhone() && !isLite(), pace = busy && !(open && fast) ? 0 : fast && (open || now - this.usedAt < 20000) ? 12 : Math.max(liteStep(), 30);
     if ((this.dirty || busy || idle) && now - this.drawn >= pace) {
       this.dirty = false;
       this.draw(now);
@@ -725,7 +732,7 @@ export class BooksScene {
       }
       this.m.compose(this.v.set(x, y, z), this.q, this.s.set(s.thick, s.tall, s.wide).multiplyScalar(mix(1, HELD / s.tall, go)));
       if (this.slotOf[id] === this.pick && this.tale.group.visible) {
-        this.stage(x, y, z, yaw + Math.PI / 2);
+        this.stage(x, y, z, yaw + Math.PI / 2, back);
         this.m.makeScale(0, 0, 0);
       }
       mesh.setMatrixAt(id, this.m);
@@ -810,16 +817,17 @@ export class BooksScene {
   private wasAt = new THREE.Matrix4();
 
   /** Holds the open book where the closed one was: it lies back, its fold comes to the middle, and it grows a little. */
-  private stage(x: number, y: number, z: number, yaw: number) {
+  private stage(x: number, y: number, z: number, yaw: number, back: number) {
     const t = this.tale, k = t.wide, g = t.group, size = (HELD / 0.24) * mix(1, this.size.w < this.size.h ? 0.98 : 1.22, k), shake = this.opts.still ? 0 : t.flash * 0.0035;
     // The camera of a multiplane never rests: a slow drift from side to side, and in and out.
     const drift = this.opts.still ? 0 : 0.24 * Math.sin(this.t * 0.31), push = this.opts.still ? 1 : 1 + 0.045 * Math.sin(this.t * 0.23);
     g.scale.setScalar(size * mix(1, push, k));
     this.e.set(mix(Math.PI / 2, 0.46, k), yaw * (1 - k) + (this.turned + drift) * k, 0, "YXZ");
-    g.quaternion.setFromEuler(this.e);
+    // It takes over leaning just as the closed one did, or it would jump.
+    g.quaternion.setFromEuler(this.e).premultiply(QX.setFromAxisAngle(AX, back * (1 - k)));
     // Closed, the book's middle is half a page to the right of its fold.
-    this.v.set(-0.08 * size * (1 - k), 0, 0).applyQuaternion(g.quaternion);
-    g.position.set(x + this.v.x + shake * Math.sin(this.t * 90), y + this.v.y - (this.size.w < this.size.h ? 0.11 : 0.15) * k + shake * Math.cos(this.t * 77), z + this.v.z + 0.02);
+    this.v.set(-0.08 * size * (1 - k), -0.017 * size * (1 - k), 0).applyQuaternion(g.quaternion);
+    g.position.set(x + this.v.x + shake * Math.sin(this.t * 90), y + this.v.y - (this.size.w < this.size.h ? 0.11 : 0.15) * k + shake * Math.cos(this.t * 77), z + this.v.z + 0.02 * k);
     t.veil.position.set(this.cam.x, this.cam.y, CASE_Z + DEEP / 2 + 0.13);
     t.veil.quaternion.copy(this.camera.quaternion);
   }

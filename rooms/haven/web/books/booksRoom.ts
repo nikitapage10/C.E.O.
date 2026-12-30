@@ -165,6 +165,8 @@ export function buildRoom(light: ShelfLight, now = new Date()): BooksRoom {
     g.add(pot);
     add(pot, new THREE.CylinderGeometry(0.105, 0.085, 0.15, 40), std({ color: 0x17181b, roughness: 0.55 }), 0, 0.075, 0);
     snakeLeaves(pot, leaf);
+    // What stands in front is drawn first, so nobody pays for the wall behind it.
+    g.traverse((o) => void (o.renderOrder = -4));
     group.add(g);
   };
   return { group, day: sh.day, weather, bed, build, get bands() { return bands; }, step(x, t) { sh.step(x); wind.value = t; } };

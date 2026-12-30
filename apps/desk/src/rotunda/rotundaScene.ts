@@ -300,7 +300,6 @@ async function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): Promise<{
   const hard = document.createElement("canvas");
   hard.width = W + PAD * 2;
   hard.height = H + PAD * 2;
-  // On the processor: the graphics card saves the drawing up until it is read back, then does it all in one go (2.1 s).
   const hx = hard.getContext("2d", { willReadFrequently: true });
   if (!hx) return null;
   const px = new Float32Array(pos.count * 2);
@@ -394,41 +393,25 @@ async function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): Promise<{
 }
 
 /**
- * The gallery's silhouette, cut once and kept in this browser (#1110): cutting it is the chamber's slowest step on the
- * main thread (a second or more on a slow device), and it only changes with the model, whose content hash is in its
- * URL and so in the key. Bump SHADE_V when silhouette() changes. Without storage it is cut every time, as before.
+ * The gallery's silhouette comes ready made with the site (public/desk/skippy-shade-<the model's hash>.png): cutting it
+ * held the page 2.4 s on a browser's first open (Nikita's PC, 2026-12-30). It is `silhouette()`'s own picture. When the
+ * model changes there is none for it (shade.test.ts says so, and how to make it), and it is cut here as before.
  */
-const SHADE_V = 2;
-async function savedShade(cut: () => Promise<{ tex: CanvasTexture; aspect: number } | null>): Promise<{ tex: CanvasTexture; aspect: number } | null> {
-  const key = `ceo:rotunda-shade:${SHADE_V}:${modelUrl(SKIPPY_MODEL)}`;
+async function shippedShade(cut: () => Promise<{ tex: CanvasTexture; aspect: number } | null>): Promise<{ tex: CanvasTexture; aspect: number } | null> {
+  const hash = /[.=]([0-9a-f]{10})(?:\.glb)?$/.exec(modelUrl(SKIPPY_MODEL))?.[1];
   try {
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      const { url, aspect } = JSON.parse(raw) as { url: string; aspect: number };
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      const c = document.createElement("canvas");
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      c.getContext("2d")!.drawImage(img, 0, 0);
-      return { tex: new CanvasTexture(c), aspect };
-    }
+    if (!hash) return await cut();
+    const img = new Image();
+    img.src = `${import.meta.env.BASE_URL}desk/skippy-shade-${hash}.png`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext("2d")!.drawImage(img, 0, 0);
+    return { tex: new CanvasTexture(c), aspect: c.width / c.height };
   } catch {
-    /* not kept, or unreadable: cut it below */
+    return cut();
   }
-  const made = await cut();
-  if (made)
-    try {
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k?.startsWith("ceo:rotunda-shade:") && k !== key) localStorage.removeItem(k);
-      }
-      localStorage.setItem(key, JSON.stringify({ url: (made.tex.image as HTMLCanvasElement).toDataURL("image/png"), aspect: made.aspect }));
-    } catch {
-      /* full or blocked: it is cut again next time */
-    }
-  return made;
 }
 
 export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement, opts: RotundaOpts): Promise<Rotunda> {
@@ -654,7 +637,7 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
     const P = poses.get("rest");
     if (P) for (const n of ARMS) bones.get(n)?.quaternion.copy(P.get(n)!);
     proto.updateMatrixWorld(true);
-    shade = await savedShade(() => silhouette(body as SkinnedMesh).catch(() => null));
+    shade = await shippedShade(() => silhouette(body as SkinnedMesh).catch(() => null));
     // The bench's figures stand the same way (#973): skinned once here, in this pose, for the whole bench to share.
     const hb = bones.get("Head");
     try {

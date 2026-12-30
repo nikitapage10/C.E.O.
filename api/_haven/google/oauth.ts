@@ -11,6 +11,8 @@
  *           calendars' settings, sharing or anything else in the account.
  *   youtube `youtube.upload`, through the same consent page, where Nikita picks the show's channel (a Brand Account
  *           under his login): the Studio Desk's Publish to YouTube uploads an episode as a Short (#1261)
+ *   ytcomments `youtube.force-ssl`, the same way: reads and answers the comments on the show's videos (#1391). Google
+ *           has no narrower scope for comments, so it stays apart from uploads (api/_studio/ytcomments.ts)
  *
  * Separate grants, so Tasks works without the Device Access project and either can be disconnected alone. Each
  * grant must hold exactly its own scope: a wider one is refused (and its access simply expires). The same pattern as
@@ -31,6 +33,8 @@ export const SDM_SCOPE = "https://www.googleapis.com/auth/sdm.service";
 export const TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
 /** Upload only: it can't read, edit or delete anything already on the channel (#1261). */
 export const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload";
+/** Comments on the show's videos (#1391). It could edit or delete videos too; api/_studio/ytcomments.ts never does. */
+export const YTCOMMENTS_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
 
 /** Events only: read them and add, change or remove them. Not the calendars' settings or sharing. */
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
@@ -38,10 +42,10 @@ export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 /** Read only: find and read his files. Nothing in Drive can be changed, shared or deleted with it (./drive.ts). */
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 
-export type Grant = "nest" | "tasks" | "youtube" | "calendar" | "drive";
-export const GRANTS: readonly Grant[] = ["nest", "tasks", "youtube", "calendar", "drive"];
+export type Grant = "nest" | "tasks" | "youtube" | "ytcomments" | "calendar" | "drive";
+export const GRANTS: readonly Grant[] = ["nest", "tasks", "youtube", "ytcomments", "calendar", "drive"];
 export const isGrant = (v: unknown): v is Grant => (GRANTS as readonly unknown[]).includes(v);
-export const SCOPE: Record<Grant, string> = { nest: SDM_SCOPE, tasks: TASKS_SCOPE, youtube: YOUTUBE_SCOPE, calendar: CALENDAR_SCOPE, drive: DRIVE_SCOPE };
+export const SCOPE: Record<Grant, string> = { nest: SDM_SCOPE, tasks: TASKS_SCOPE, youtube: YOUTUBE_SCOPE, ytcomments: YTCOMMENTS_SCOPE, calendar: CALENDAR_SCOPE, drive: DRIVE_SCOPE };
 
 export const CALLBACK_PATH = "/api/haven/google-callback";
 export const DEFAULT_REDIRECT = `https://${AZURE_HOST}${CALLBACK_PATH}`;

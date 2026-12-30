@@ -49,14 +49,14 @@ export function readItems(v: unknown, now: number): Items {
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 /**
- * Two copies of one item. The newer wins, except a habit's day: there each habit (`h`) and each other fact stands
- * alone, so logging water on the phone never undoes the gym logged on the PC.
+ * Two copies of one item. The newer wins, except a day: there each habit (`h`), each mark on the line (`m`, ./marks.ts)
+ * and each other fact stands alone, so logging water on the phone never undoes the gym logged on the PC.
  */
 export function mergeItem(key: string, had: Item | undefined, next: Item): Item {
   if (!had) return next;
   if (key.startsWith("day:") && had.v && next.v) {
     const [old, late] = had.at > next.at ? [next.v, had.v] : [had.v, next.v];
-    return { v: { ...old, ...late, h: { ...obj(old.h), ...obj(late.h) } }, at: Math.max(had.at, next.at) };
+    return { v: { ...old, ...late, h: { ...obj(old.h), ...obj(late.h) }, ...((old.m || late.m) && { m: { ...obj(old.m), ...obj(late.m) } }) }, at: Math.max(had.at, next.at) };
   }
   return next.at >= had.at ? next : had;
 }

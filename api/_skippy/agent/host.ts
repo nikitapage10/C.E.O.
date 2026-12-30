@@ -194,6 +194,14 @@ export function liveHost(env: Env = process.env, now = Date.now()): ToolHost {
           remember: async (i) => (await import("../../_frontier/places.js")).frontierFor(env)?.remember(i) ?? "Frontier isn't set up on this copy.",
         }
       : null,
+    // The check-in on Home (#1394).
+    feel: blob
+      ? {
+          read: async (days) => (await import("../../_home/feel.js")).feelFor(env)?.read(days) ?? "The check-in isn't set up on this copy.",
+          mark: async (i) => (await import("../../_home/feel.js")).feelFor(env)?.mark(i) ?? { ok: false, text: "The check-in isn't set up on this copy." },
+          undo: async () => (await import("../../_home/feel.js")).feelFor(env)?.undo() ?? { ok: false, text: "The check-in isn't set up on this copy." },
+        }
+      : null,
     // The Workshop (#1366): the bench is sealed under the home key.
     workshop:
       blob && env.HOME_TOKEN_KEY

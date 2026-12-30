@@ -3,6 +3,7 @@
  *
  *   GET  /api/haven-library   passkey session: { state, pending, books, readAt }, GraphicAudio's books among them (./graphic.ts)
  *   GET  /api/haven-library?cover=<key>   passkey session: the kept cover of one GraphicAudio volume
+ *   GET  /api/haven-library?scene=<key>   passkey session: what comes out of one book when it is opened (./scenes.ts)
  *   GET  /api/haven-library?jacket=<key>  passkey session: the kept printed cover of one book (./jackets.ts)
  *   POST /api/haven-library   passkey session:
  *          { action: "start" }              → { url }: Amazon's own sign-in page, for his browser
@@ -13,6 +14,8 @@
  *   PUT  /api/haven-library   the feed key alone, no query: { volumes: [{ title, part?, left?, cover?, author? }] }, what is known of
  *          GraphicAudio volumes that their order emails don't say. `cover` is a JPEG in base64. Counts back, of the whole
  *          shelf too (and whether the Audible sign-in works), never a title.
+ *          { scenes: [{ key, names, scene }] } keeps scenes (./scenes.ts), and { shelf: true } answers which books there are, for whoever
+ *          makes those scenes: titles and the shop's own lines, nothing of how he listens.
  *
  * Read once a day on the Haven's five-minute timer (azure/src/index.ts); a failed read waits an hour, and a refused one waits for him.
  * The device's keys are sealed in the private store (./devices/vault.ts, `audible`), and the books in haven/library.json.
@@ -25,11 +28,11 @@ import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { AudibleRefused, beginSignIn, codeFrom, deregister, readLibrary, register, type AudibleDevice, type Fetch, type PendingSignIn } from "./audible.js";
 import { coverKey, COVER_MAX, graphicShelf, keyOf } from "./graphic.js";
-import { withGuest } from "./guest.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
 import { homeKey, HomeVault } from "./devices/vault.js";
 import { isJacketKey, jacketFile, jacketsTried, runJackets, withJackets } from "./jackets.js";
 import { readJson, updateJson } from "./json.js";
+import { keepScenes, sceneFile, withScenes } from "./scenes.js";
 import { livePreviewAsk, previewOf, type PreviewDeps } from "./preview.js";
 import { skippyMonth } from "./kroger/live.js";
 import { speakRoom } from "../_skippy/roomvoice.js";
@@ -126,15 +129,20 @@ const pendingOf = async (vault: HomeVault, now: number): Promise<PendingSignIn |
   const p = await vault.read<PendingSignIn>("audible-pending");
   return p && now - p.at < PENDING_MS ? p : null;
 };
-const shelfOf = async (blob: BlobBackend, lib: Library): Promise<Book[]> => withGuest(joinParts([...lib.books, ...(await graphicShelf(blob).books())]));
-const viewOf = async (blob: BlobBackend, lib: Library, pending: boolean): Promise<LibraryView> => ({ state: lib.state, pending, books: await withJackets(blob, await shelfOf(blob, lib)), readAt: lib.readAt });
+const shelfOf = async (blob: BlobBackend, lib: Library): Promise<Book[]> => joinParts([...lib.books, ...(await graphicShelf(blob).books())]);
+const viewOf = async (blob: BlobBackend, lib: Library, pending: boolean): Promise<LibraryView> => ({ state: lib.state, pending, books: await withScenes(blob, await withJackets(blob, await shelfOf(blob, lib))), readAt: lib.readAt });
 
 export async function libraryGet(request: Request, deps: LibraryDeps): Promise<Response> {
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
   const { blob, vault } = deps;
   if (!blob || !vault) return withCookie(json({ error: "not-set-up" }, 503), signed);
-  const params = new URL(request.url).searchParams, asked = params.get("cover"), jacket = params.get("jacket");
+  const params = new URL(request.url).searchParams, asked = params.get("cover"), jacket = params.get("jacket"), scene = params.get("scene");
+  if (scene !== null) {
+    const got = await sceneFile(blob, scene);
+    if (!got) return withCookie(json({ error: "not-found" }, 404), signed);
+    return withCookie(new Response(got, { headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=604800" } }), signed);
+  }
   if (asked !== null || jacket !== null) {
     const key = coverKey(asked);
     const cover = isJacketKey(jacket) ? await jacketFile(blob, jacket) : key && (await graphicShelf(blob).cover(key));
@@ -226,7 +234,11 @@ export async function libraryPut(request: Request, deps: LibraryDeps): Promise<R
   if (raw.length > PUT_MAX) return json({ error: "too-big" }, 413);
   let list: unknown;
   try {
-    list = (JSON.parse(raw) as { volumes?: unknown } | null)?.volumes;
+    const sent = JSON.parse(raw) as { volumes?: unknown; scenes?: unknown; shelf?: unknown } | null;
+    if (Array.isArray(sent?.scenes) && sent.scenes.length <= VOLUMES_A_PUT) return json({ ok: true, scenes: await keepScenes(deps.blob, sent.scenes, deps.desk.now) });
+    // What a thread needs to make their scenes: which books there are, and nothing of how he listens.
+    if (sent?.shelf === true) return json({ ok: true, books: (await withScenes(deps.blob, await shelfOf(deps.blob, await readStore(deps.blob)))).map(({ id, title, series, authors, about, scene }) => ({ id, title, series, authors, about, scene })) });
+    list = sent?.volumes;
   } catch {
     list = null;
   }

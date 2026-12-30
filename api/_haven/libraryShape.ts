@@ -7,8 +7,6 @@ export interface Book {
   /** Audible's own id for the title, or GraphicAudio's product code. */
   id: string;
   source: "audible" | "graphic";
-  /** It stands here to be tried, and isn't in his library (./guest.ts). */
-  guest?: boolean;
   title: string;
   subtitle: string | null;
   /** Which volume this is, for a book sold in several. */
@@ -22,6 +20,8 @@ export interface Book {
   cover: string | null;
   /** The printed book's own tall cover, once one was found (./jackets.ts). Only the page's answer has it. */
   jacket?: string | null;
+  /** The scene it opens into (./scenes.ts). Only the page's answer has it. */
+  scene?: string | null;
   /** The shop's own few lines about it, when it sends any. */
   about?: string | null;
   minutes: number | null;

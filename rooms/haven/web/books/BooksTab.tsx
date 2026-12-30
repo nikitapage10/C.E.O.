@@ -157,7 +157,7 @@ export function BooksTab() {
   const done = books.filter((b) => b.finished).length, play = book && listenAt(book), series = book && seriesText(book);
   // The rest of its series, in order, each a way to that book.
   const saga = book?.series ? order.flatMap((id, at) => (books[id]!.series?.name === book.series!.name ? [{ at, b: books[id]! }] : [])).sort((p, q) => Number.parseFloat(p.b.series!.at ?? "0") - Number.parseFloat(q.b.series!.at ?? "0")) : [];
-  const rows: [string, string][] = book ? [["Narrated by", book.narrators.slice(0, 2).join(" and ") + (book.narrators.length > 2 ? " and others" : "")], ["Length", book.minutes ? hoursText(book.minutes) : ""], ["From", book.guest ? "Not in your library, here to try" : book.source === "graphic" ? "GraphicAudio" : "Audible"]] : [];
+  const rows: [string, string][] = book ? [["Narrated by", book.narrators.slice(0, 2).join(" and ") + (book.narrators.length > 2 ? " and others" : "")], ["Length", book.minutes ? hoursText(book.minutes) : ""], ["From", book.source === "graphic" ? "GraphicAudio" : "Audible"]] : [];
 
   return (
     <div className="bks" data-gl={gl} data-reading={reading || undefined}>

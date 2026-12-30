@@ -130,9 +130,9 @@ export async function runJackets(d: JacketDeps, books: readonly Book[]): Promise
     if (b.authors[0] && isJacketKey(key) && (!was || (was.id === null && start - was.at > AGAIN_MS))) due.set(key, b);
   }
   // Each turn starts at another place, so one the catalogue chokes on never holds up the rest.
-  const guests = [...due].filter(([, b]) => b.guest), all = [...due].filter(([, b]) => !b.guest), from = all.length ? Math.floor(start / 300_000) % all.length : 0;
+  const all = [...due], from = all.length ? Math.floor(start / 300_000) % all.length : 0;
   let done = 0;
-  for (const [key, b] of [...guests, ...all.slice(from), ...all.slice(0, from)].slice(0, A_TURN)) {
+  for (const [key, b] of [...all.slice(from), ...all.slice(0, from)].slice(0, A_TURN)) {
     if (d.now() - start > TURN_MS) break;
     let got: Awaited<ReturnType<typeof find>>;
     try {

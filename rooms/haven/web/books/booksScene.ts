@@ -1,92 +1,81 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Book } from "@ceo/desk/library.ts";
+import { BACK } from "@ceo/engine/web/home/office.ts";
+import type { SkyLook } from "@ceo/engine/web/home/outside.ts";
 import { isLite, liteStep } from "@ceo/engine/web/lite.ts";
 import { dprGuard, isPhone, sceneDpr } from "@ceo/engine/web/phone.ts";
 import { registerShotRender } from "@ceo/engine/web/screenshot.ts";
-import { Atlas, loadImage } from "./atlas.ts";
-import { Drum } from "./drum.ts";
-import { CHOSEN, formOf, indexOf, middleOf, placeOf, STEP, PITCH_UP, viewOf, type Form, type Look, type Place, type View } from "./looks.ts";
-import { coverMaterial, dustMaterial, lightMaterial, placeMaterial } from "./materials.ts";
-import { Rail } from "./rail.ts";
-import { sized } from "./shelf.ts";
+import type { HouseCat } from "../myshkaHouse.ts";
+import { catRounds } from "../plantRooms.ts";
+import { buildRoom, glowMap, litByShelves, shelfLight, type BooksRoom } from "./booksRoom.ts";
+import { DEEP, FOOT, PITCH, nearest, standIn, thickOf, type Case, type Spot } from "./case.ts";
+import { Jackets, coverUrl, dress, loadImage } from "./jackets.ts";
 
 /**
- * The bookcase (#1393): every cover he owns facing out, in a tower, on a wheel or in orbit. A drag or a scroll turns it,
- * and the cover it stops on comes forward. Changing the look or the order flies every book to its new place.
- *
- * It draws only while something moves; the light version and reduced motion have no idle motion at all.
+ * The bookcase (#1393): his own books in a black steel case, in the room the plants' cabinet stands in. A drag or a scroll
+ * runs a finger along the spines; where it stops, that book slides out, turns its cover to the front and comes forward.
+ * case.ts says where each one stands, jackets.ts what it wears, booksRoom.ts what is round it.
  */
 
 export interface BooksOpts {
   still: boolean;
-  look: Look;
-  /** The place in the order that the chosen cover stands in. */
+  /** The place in the order that the chosen book stands in. */
   onPick: (slot: number) => void;
+  /** Close on a book, or back to the whole case. */
+  onFar?: (far: boolean) => void;
   onLost?: () => void;
-  /** The chosen cover itself was pressed. */
-  onOpen?: () => void;
 }
 
-const FOV = 30, FLY = 1.5, STAGGER = 0.55, DEPTH = 0.12;
-const AIR: Record<Look, number> = { tower: 0x0a0806, wheel: 0x090605, orrery: 0x04060d };
-/** The picture each look stands in, and how much of it the view moves over. */
-const PLACE_AT = (l: Look) => `/haven/books/${l}.jpg`;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const FOV = 27, TAN = Math.tan((FOV * Math.PI) / 360), CASE_Z = BACK + DEEP / 2 + 0.004;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-
-interface Cam { y: number; z: number; d: number }
+const soft = (t: number) => { const k = clamp(t, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export class BooksScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
-  private atlas: Atlas | null = null;
-  private covers: THREE.InstancedMesh | null = null;
-  private hero: THREE.InstancedMesh;
-  private heroMap: THREE.Texture | null = null;
-  private heroOf = -1;
-  private brass: THREE.MeshStandardMaterial;
-  private rail: Rail;
-  private drum: Drum;
-  private core = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMaterial(false));
-  private sun = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lightMaterial(true));
-  private dust: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private place = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), placeMaterial());
-  private pictures = new Map<Look, THREE.Texture>();
+  private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 30);
+  private light = shelfLight();
+  private room: BooksRoom;
   private books: readonly Book[] = [];
-  /** Which book stands in each place, and the other way round. */
   private order: number[] = [];
   private slotOf: number[] = [];
-  private look: Look;
-  private was: Look;
-  private form!: Form;
-  private view: View = { row: 0, col: 0, open: 0, t: 0 };
-  private to = { row: 0, col: 0 };
-  private speed = 0;
-  private held: { x: number; y: number; moved: number; vx: number; vy: number; at: number; row: number; col: number } | null = null;
-  private fingers = new Map<number, { x: number; y: number }>();
-  private pinch = 0;
-  private idleAt = 0;
-  private far = 1;
-  private farTo = 0;
-  /** Books in flight: where each was (position, turn, size), and how long it has been. */
+  private set: Case | null = null;
+  private wear: Jackets | null = null;
+  private mesh: THREE.InstancedMesh | null = null;
+  private hero = { uHero: { value: null as THREE.Texture | null }, uBig: { value: -1 } };
+  private heroOf = -1;
+  private out = new Float32Array(0);
+  private peek = new Float32Array(0);
+  /** Where each was when the order last changed, and how far into its new place it is. */
   private from: Float32Array | null = null;
+  private now = new Float32Array(0);
   private fly = 1;
+  /** How far along the shelves the finger is, in metres (case.ts, `u`), and where it is going. */
+  private u = 0;
+  private to = 0;
+  private cam = { x: 0, y: 1.1, d: 5, seen: false };
+  private far = 1;
+  private farTo = 1;
+  private pick = -1;
+  private open = false;
+  private held: { x: number; y: number; moved: number; vx: number; dy: number; at: number; along: boolean | null } | null = null;
+  private wheelAt = 0;
   private lean = { x: 0, y: 0, tx: 0, ty: 0 };
-  private cam: Cam = { y: 0, z: 0, d: 10 };
-  private camFrom: Cam | null = null;
-  private side = 0;
-  private low = 0;
+  private side = { left: 0, right: 0, low: 0 };
+  private size = { w: 1, h: 1 };
+  private lamps: { key: THREE.SpotLight; fill: THREE.PointLight; hemi: THREE.HemisphereLight; sun: THREE.SpotLight; face: THREE.SpotLight; glow: THREE.Sprite };
+  private cat: HouseCat | null = null;
+  private rounds: ReturnType<typeof catRounds>;
+  private t = 0;
   private raf = 0;
   private last = 0;
   private drawn = 0;
+  private shadeAt = 0;
   private dirty = true;
   private shown = true;
   private gone = false;
-  private pick = -1;
-  private tall = true;
-  private size = { w: 1, h: 1 };
   private watch: ResizeObserver;
   private guard: ReturnType<typeof dprGuard>;
   private unshot: () => void;
@@ -94,191 +83,174 @@ export class BooksScene {
   private ray = new THREE.Raycaster();
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
-  private q2 = new THREE.Quaternion();
-  private e = new THREE.Euler();
+  private e = new THREE.Euler(0, 0, 0, "YXZ");
   private v = new THREE.Vector3();
   private s = new THREE.Vector3();
-  private p: Place = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, size: 1 };
-  private world: Float32Array = new Float32Array(0);
 
   constructor(private canvas: HTMLCanvasElement, private opts: BooksOpts) {
-    this.look = this.was = opts.look;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    const pm = new THREE.PMREMGenerator(this.renderer), room = new RoomEnvironment();
-    this.scene.environment = pm.fromScene(room, 0.03).texture;
-    room.dispose();
+    const gl = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" })), scene = this.scene;
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = 1.08;
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = THREE.PCFShadowMap;
+    gl.shadowMap.autoUpdate = false;
+    scene.background = new THREE.Color(0x07080b);
+    const pm = new THREE.PMREMGenerator(gl), env = new RoomEnvironment();
+    scene.environment = pm.fromScene(env, 0.04).texture;
+    scene.environmentIntensity = 0.13;
+    env.dispose();
     pm.dispose();
-    this.brass = new THREE.MeshStandardMaterial({ color: 0xb98238, metalness: 1, roughness: 0.34, envMapIntensity: 0.5 });
-    this.rail = new Rail(this.brass);
-    this.drum = new Drum(this.brass);
-    const lamp = new THREE.DirectionalLight(0xffdcae, 1.4);
-    lamp.position.set(-2, 5, 7);
-    this.place.renderOrder = -10;
-    this.place.frustumCulled = false;
-    const dust = new THREE.BufferGeometry(), n = isPhone() ? 420 : 760, seeds = new Float32Array(n * 4).map(() => Math.random());
-    dust.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    dust.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
-    this.dust = new THREE.Points(dust, dustMaterial());
-    this.dust.frustumCulled = false;
-    this.dust.visible = !opts.still;
-    const box = new THREE.BoxGeometry(1, 1, DEPTH);
-    this.hero = new THREE.InstancedMesh(this.says(box, 1), coverMaterial(new THREE.Texture(), 1), 1);
-    this.hero.frustumCulled = false;
-    this.hero.visible = false;
-    this.scene.add(this.place, lamp, this.rail.mesh, this.drum.group, this.core, this.sun, this.dust, this.hero);
+    this.room = buildRoom(this.light);
+    scene.add(this.room.group);
+    const day = this.room.day, map = isLite() ? 1024 : 2048;
+    const key = new THREE.SpotLight(0xfff0dc, 9, 7, 0.6, 1, 1.6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(map, map);
+    key.shadow.bias = -0.0005;
+    key.shadow.normalBias = 0.008;
+    key.shadow.radius = 5;
+    key.shadow.camera.near = 0.6;
+    const fill = new THREE.PointLight(0xffd9b0, 0.7, 6, 1.6), hemi = new THREE.HemisphereLight(0xe8eefc, 0x5a4a40, 0.14 + day * 1.1), sun = new THREE.SpotLight(0xffe9cc, day * 16, 8, 0.6, 1, 1.4), face = new THREE.SpotLight(0xfff4e6, 0, 3, 0.2, 0.9, 1.4);
+    fill.position.set(-1.3, 1.7, 2.1);
+    sun.position.set(3.2, 2.6, 2.2);
+    sun.target.position.set(-0.4, 0.8, BACK);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.lamps = { key, fill, hemi, sun, face, glow };
+    scene.add(key, key.target, fill, hemi, sun, sun.target, face, face.target, glow);
+    this.rounds = catRounds(this.room.bed);
+    void import("../myshkaHouse.ts").then((h) => h.loadHouseCat()).then((c) => {
+      if (this.gone) return c.dispose();
+      this.cat = c;
+      c.group.traverse((o) => void (o.castShadow = o.receiveShadow = true));
+      this.room.group.add(c.group);
+      this.wake();
+    }).catch(() => undefined);
     this.watch = new ResizeObserver(() => this.resize());
     this.watch.observe(canvas);
     this.guard = dprGuard((d) => {
-      this.renderer.setPixelRatio(d);
+      gl.setPixelRatio(d);
       this.resize();
-    }, 1.5, 2, true);
+    }, 1.75, 2, true);
     this.unshot = registerShotRender(canvas, () => this.draw(performance.now()));
     this.listen();
     this.resize();
   }
 
-  /** A block with room beside it for what each book says of itself. */
-  private says(box: THREE.BoxGeometry, n: number) {
-    const g = box.clone();
-    g.setAttribute("aTile", new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2));
-    g.setAttribute("aSay", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
-    return g;
-  }
-  private say(g: THREE.BufferGeometry, k: number, b: Book, tile: [number, number]) {
-    (g.attributes.aTile as THREE.InstancedBufferAttribute).setXY(k, ...tile).needsUpdate = true;
-    (g.attributes.aSay as THREE.InstancedBufferAttribute).setXYZ(k, b.finished ? 0 : (b.percent ?? 0) / 100, b.finished ? 1 : 0, 0).needsUpdate = true;
+  /* ── the books ── */
+
+  /** One book: a box whose near side is its spine and whose right side is its cover. */
+  private block(n: number): THREE.InstancedMesh {
+    const w = this.wear!, g = new THREE.BoxGeometry(1, 1, 1), face = new Float32Array(24);
+    // The box's sides come in the order right, left, top, bottom, front, back.
+    [1, 2, 3, 3, 0, 3].forEach((f, i) => face.fill(f, i * 4, i * 4 + 4));
+    g.setAttribute("aFace", new THREE.BufferAttribute(face, 1));
+    g.setAttribute("aBook", new THREE.InstancedBufferAttribute(new Float32Array(n).map((_, i) => i), 1));
+    g.setAttribute("aTone", new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(0.05), 3));
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.52, envMapIntensity: 1.3 });
+    litByShelves(mat, this.light, (s) => {
+      Object.assign(s.uniforms, this.hero, { uCovers: { value: w.covers.texture }, uSpines: { value: w.spines.texture }, uC: { value: new THREE.Vector2(w.covers.cols, w.covers.rows) }, uS: { value: new THREE.Vector2(w.spines.cols, w.spines.rows) } });
+      s.vertexShader = `attribute float aFace, aBook; attribute vec3 aTone; varying float vFace; flat varying float vBook; varying vec3 vTone; varying vec2 vAt;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vFace = aFace; vBook = aBook; vTone = aTone; vAt = uv;");
+      s.fragmentShader = `uniform sampler2D uCovers, uSpines, uHero; uniform vec2 uC, uS; uniform float uBig; varying float vFace; flat varying float vBook; varying vec3 vTone; varying vec2 vAt;
+        vec4 tile(sampler2D t, vec2 n, vec2 at) {
+          vec2 c = vec2(mod(vBook + .5, n.x) - .5, floor((vBook + .5) / n.x)); c.x = floor(c.x + .5);
+          // The texture is laid from the top row down.
+          vec2 uv = (c + clamp(at, .004, .996)) / n;
+          return textureGrad(t, uv, dFdx(at) / n, dFdy(at) / n);
+        }\n${s.fragmentShader}`.replace("#include <map_fragment>", `
+        if (vFace < .5) diffuseColor = tile(uSpines, uS, vAt);
+        else if (vFace < 1.5) {
+          diffuseColor = abs(vBook - uBig) < .5 ? texture2D(uHero, vAt) : tile(uCovers, uC, vAt);
+          // The joint where the board bends, a finger in from the spine.
+          diffuseColor.rgb *= 1. - .34 * exp(-pow((vAt.x - .045) * 90., 2.)) + .12 * exp(-pow((vAt.x - .062) * 90., 2.));
+        } else if (vFace < 2.5) diffuseColor.rgb = vTone;
+        else diffuseColor.rgb = vec3(.72, .66, .55) * (.8 + .2 * sin(vAt.x * 260.) * sin(vAt.y * 190.));`);
+    });
+    const m = new THREE.InstancedMesh(g, mat, n);
+    m.castShadow = m.receiveShadow = true;
+    m.frustumCulled = false;
+    return m;
   }
 
-  /** The books, and the order they stand in. `colored` is told once every cover is in and its colour known. */
   setBooks(books: readonly Book[], order: readonly number[], at: number, colored: (hues: number[]) => void) {
     this.books = books;
-    this.atlas?.dispose();
-    if (this.covers) {
-      this.scene.remove(this.covers);
-      this.covers.geometry.dispose();
-      (this.covers.material as THREE.Material).dispose();
-      this.covers.dispose();
-    }
-    const phone = isPhone(), a = (this.atlas = new Atlas(this.renderer, books, isLite() ? 2560 : phone ? 3072 : 4096));
-    const box = new THREE.BoxGeometry(1, 1, DEPTH), mesh = new THREE.InstancedMesh(this.says(box, books.length), coverMaterial(a.texture, 1 / a.grid), books.length);
-    box.dispose();
-    books.forEach((b, i) => this.say(mesh.geometry, i, b, [i % a.grid, Math.floor(i / a.grid)]));
-    mesh.frustumCulled = false;
-    this.covers = mesh;
-    this.world = new Float32Array(books.length * 8);
-    this.scene.add(mesh);
-    this.order = [...order];
-    this.slots();
-    this.reform();
-    this.stand(at);
+    const phone = isPhone(), n = books.length, w = (this.wear = new Jackets(this.renderer, books, (b) => thickOf(b) / 0.236, isLite() ? 252 : phone ? 324 : 378));
+    this.mesh = this.block(n);
+    this.out = new Float32Array(n);
+    this.peek = new Float32Array(n);
+    this.now = new Float32Array(n * 3);
+    this.scene.add(this.mesh);
+    this.put(order);
+    this.room.build(this.set!);
+    this.u = this.to = this.spot(at).u;
     this.opts.onPick((this.pick = at));
-    // They come in from the dark, round the whole of it, and then it moves close.
-    this.far = this.opts.still ? 0 : 1;
-    this.farTo = 0;
-    if (!this.opts.still) {
-      this.from = new Float32Array(books.length * 8);
-      for (let i = 0; i < books.length; i++) {
-        const g = i * 2.4, r = 9 + (i % 7) * 1.5;
-        this.from.set([Math.sin(g) * r, Math.cos(g * 1.7) * r, -30 - (i % 11) * 3, 0, 0, 0, 1, 0.2], i * 8);
-      }
-      this.fly = 0;
-    }
-    const near = order.map((id, slot) => [Math.abs(slot - at), id] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-    void a.load(near, () => this.wake()).then(() => !this.gone && a === this.atlas && colored([...a.hues]));
-    this.wake();
+    const s = this.spot(at), tone = this.mesh.geometry.attributes.aTone as THREE.InstancedBufferAttribute, col = new THREE.Color();
+    // The nearest ones first.
+    const near = order.map((id, slot) => [Math.hypot(this.spot(slot).x - s.x, this.spot(slot).y - s.y), id] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    void w.load(near, (i) => {
+      const [r, g, b] = w.tones[i]!;
+      col.setRGB((r! / 255) * 0.7, (g! / 255) * 0.7, (b! / 255) * 0.7, THREE.SRGBColorSpace);
+      tone.setXYZ(i, col.r, col.g, col.b);
+      tone.needsUpdate = true;
+      this.wake();
+    }).then(() => !this.gone && colored([...w.hues]));
+    this.resize();
+    // The whole case first, then up to the book he is in.
+    if (this.opts.still) this.setFar(false);
+    else setTimeout(() => !this.gone && !this.held && this.setFar(false), 1500);
   }
-
-  private slots() {
+  private put(order: readonly number[]) {
+    this.order = [...order];
     this.slotOf = [];
     this.order.forEach((id, slot) => (this.slotOf[id] = slot));
+    this.set = standIn(this.books, this.order);
   }
-  private reform() {
-    this.form = formOf(this.look, this.order.length, this.tall);
-  }
-  private stand(slot: number) {
-    Object.assign(this.view, viewOf(this.form, slot));
-    this.to = { row: this.view.row, col: this.view.col };
-  }
-
-  /** Every book flies from where it is to where it goes. */
-  private lift() {
-    if (this.opts.still || !this.covers) return;
-    this.from = this.world.slice();
-    this.fly = 0;
-    this.camFrom = { ...this.cam };
+  private spot(slot: number): Spot {
+    return this.set!.spots[clamp(slot, 0, this.order.length - 1)]!;
   }
 
   setOrder(order: readonly number[]) {
-    if (!this.covers) return;
-    const now = this.order[Math.max(0, this.pick)]!;
-    this.lift();
-    this.order = [...order];
-    this.slots();
-    this.stand(this.slotOf[now] ?? 0);
-    this.opts.onPick((this.pick = this.slotOf[now] ?? 0));
-    this.wake();
-  }
-
-  setLook(look: Look) {
-    if (look === this.look) return;
-    const slot = Math.max(0, this.pick);
-    this.was = this.look;
-    this.look = look;
-    if (this.covers) {
-      this.lift();
-      this.reform();
-      this.stand(slot);
-      if (!this.opts.still) this.far = Math.max(this.far, 0.55);
+    if (!this.set) return;
+    const id = this.order[Math.max(0, this.pick)]!;
+    if (!this.opts.still) {
+      this.from = this.now.slice();
+      this.fly = 0;
     }
+    this.put(order);
+    const slot = this.slotOf[id] ?? 0;
+    this.to = this.u = this.spot(slot).u;
+    this.opts.onPick((this.pick = slot));
     this.wake();
   }
-
-  /** Stands back until the whole of it is in the picture, or comes close again. */
   setFar(far: boolean) {
     this.farTo = far ? 1 : 0;
+    this.opts.onFar?.(far);
     this.wake();
   }
-
-  /** Room taken from the picture: words down the left side, or along the bottom, in pixels. */
-  setInset(side: number, low: number) {
-    if (this.side === side && this.low === low) return;
-    this.side = side;
-    this.low = low;
+  /** Room taken from the picture by words: down its sides, or along its foot, in pixels. */
+  setInset(left: number, right: number, low: number) {
+    this.side = { left, right, low };
     this.resize();
   }
-
-  /** Brings a place in the order forward, the short way round. */
+  setWeather(look: SkyLook) {
+    this.room.weather.set(look);
+    this.wake();
+  }
   go(slot: number) {
-    const n = this.order.length;
-    if (!n) return;
-    const f = this.form, v = viewOf(f, clamp(slot, 0, n - 1));
-    if (f.look === "tower") {
-      // The nearest turn of the same place: down the outside when it is far, round it when it is near.
-      const at = v.row * f.per + v.col, off = at - (this.to.row * f.per + this.to.col), spin = off - Math.round(off / f.per) * f.per;
-      if (Math.abs(off) <= f.per) this.to.col += off;
-      else {
-        this.to.col += spin;
-        this.to.row += Math.round(off / f.per);
-      }
-    } else if (f.look === "wheel") {
-      this.to.row += v.row - Math.round(this.to.row) - Math.round((v.row - Math.round(this.to.row)) / f.rows) * f.rows;
-      this.to.col = v.col;
-    } else {
-      this.to.row = v.row;
-      this.to.col += v.col - this.to.col - Math.round((v.col - this.to.col) / f.per) * f.per;
-    }
-    this.speed = 0;
+    if (!this.set) return;
+    this.to = this.spot(slot).u;
+    if (this.farTo) this.setFar(false);
     this.wake();
   }
   step(by: number) {
     this.go(clamp(this.pick + by, 0, this.order.length - 1));
   }
-  /** One row up or down. */
+  /** The same place one shelf up or down. */
   hop(by: number) {
-    this.go(clamp(this.pick + by * this.form.per, 0, this.order.length - 1));
+    const c = this.set;
+    if (!c) return;
+    const s = this.spot(this.pick), row = clamp(s.row + by, 0, c.rows - 1);
+    this.go(nearest(c.spots, row * c.width + s.x + c.width / 2));
   }
-
   setShown(on: boolean) {
     this.shown = on;
     if (on) this.wake();
@@ -287,7 +259,6 @@ export class BooksScene {
       this.raf = 0;
     }
   }
-
   private wake() {
     this.dirty = true;
     if (this.raf || this.gone || !this.shown) return;
@@ -297,53 +268,14 @@ export class BooksScene {
 
   /* ── hands ── */
 
-  /** Pixels one cover takes up on the page, close up. */
-  private get cover(): number {
-    const h = 2 * Math.tan((FOV * Math.PI) / 360) * this.cam.d;
-    return this.size.h / h;
+  private get px(): number {
+    // Pixels in a metre, at the shelves.
+    return this.size.h / (2 * TAN * this.cam.d);
   }
-  private push(dx: number, dy: number) {
-    const f = this.form, k = 1 / (this.cover * STEP);
-    this.to.col -= dx * k;
-    this.to.row -= (dy * k * STEP) / (f.look === "tower" ? PITCH_UP : f.look === "orrery" ? (Math.PI / f.rows) * f.radius : STEP);
+  private slide(by: number) {
+    const c = this.set!;
+    this.to = clamp(this.to + by, c.spots[0]!.u - 0.03, c.spots.at(-1)!.u + 0.03);
   }
-  /** Keeps the target on a real book. The tower ends at both ends, a wheel at its sides, and a ring hands over to the next. */
-  private hold(settle: boolean) {
-    const f = this.form, t = this.to;
-    if (f.look === "wheel") {
-      t.col = clamp(t.col, settle ? 0 : -0.35, f.per - (settle ? 1 : 0.65));
-      if (settle) {
-        t.row = Math.round(t.row);
-        t.col = Math.round(t.col);
-        const r = t.row - Math.floor(t.row / f.rows) * f.rows, over = r * f.per + t.col - (f.n - 1);
-        // An empty place at the end of the last row: the last book, or the row before.
-        if (over > 0) {
-          t.row -= Math.max(0, r - Math.floor((f.n - 1) / f.per));
-          t.col = Math.min(t.col, (f.n - 1) % f.per);
-        }
-      }
-    } else if (f.look === "tower") {
-      const at = t.row * f.per + t.col, to = clamp(at, 0, f.n - 1);
-      if (at !== to) {
-        t.col += to - at - Math.round((to - at) / f.per) * f.per;
-        t.row += Math.round((to - at) / f.per);
-      }
-      if (settle) {
-        t.row = Math.round(t.row);
-        t.col = clamp(Math.round(t.row * f.per + t.col), 0, f.n - 1) - t.row * f.per;
-      }
-    } else {
-      const last = Math.ceil(f.n / f.per) - 1;
-      t.row = clamp(t.row, settle ? 0 : -0.3, last + (settle ? 0 : 0.3));
-      if (settle) {
-        t.row = Math.round(t.row);
-        t.col = Math.round(t.col);
-        const c = t.col - Math.floor(t.col / f.per) * f.per, most = f.n - 1 - t.row * f.per;
-        if (c > most) t.col -= c - most;
-      }
-    }
-  }
-
   private listen() {
     const c = this.canvas, on = <K extends keyof HTMLElementEventMap>(k: K, fn: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => {
       c.addEventListener(k, fn, o);
@@ -351,93 +283,74 @@ export class BooksScene {
     };
     on("pointerdown", (e) => {
       c.setPointerCapture?.(e.pointerId);
-      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.fingers.size === 2) {
-        this.pinch = this.spread();
-        this.held = null;
-        return;
-      }
-      this.held = { x: e.clientX, y: e.clientY, moved: 0, vx: 0, vy: 0, at: e.timeStamp, ...this.to };
+      this.held = { x: e.clientX, y: e.clientY, moved: 0, vx: 0, dy: 0, at: e.timeStamp, along: null };
       this.wake();
     });
     on("pointermove", (e) => {
-      const r = c.getBoundingClientRect(), f = this.fingers.get(e.pointerId);
+      const r = c.getBoundingClientRect();
       if (e.pointerType === "mouse") {
         this.lean.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
         this.lean.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
         this.wake();
       }
-      if (!f) return;
-      const dx = e.clientX - f.x, dy = e.clientY - f.y;
-      f.x = e.clientX;
-      f.y = e.clientY;
-      if (this.fingers.size === 2) {
-        const now = this.spread();
-        if (Math.abs(now - this.pinch) > 26) {
-          this.setFar(now < this.pinch);
-          this.pinch = now;
-        }
-        return;
-      }
       const h = this.held;
-      if (!h) return;
+      if (!h || !this.set) return;
+      const dx = e.clientX - h.x, dy = e.clientY - h.y, dt = Math.max(8, e.timeStamp - h.at);
+      h.x = e.clientX;
+      h.y = e.clientY;
+      h.at = e.timeStamp;
       h.moved += Math.hypot(dx, dy);
       if (h.moved < 6) return;
-      const dt = Math.max(8, e.timeStamp - h.at);
-      h.at = e.timeStamp;
-      h.vx = h.vx * 0.6 + (dx / dt) * 0.4;
-      h.vy = h.vy * 0.6 + (dy / dt) * 0.4;
-      this.push(dx, dy);
-      this.hold(false);
-      this.idleAt = performance.now();
+      h.along ??= Math.abs(dx) >= Math.abs(dy);
+      if (h.along) {
+        h.vx = h.vx * 0.6 + (dx / dt) * 0.4;
+        this.slide(-dx / this.px);
+      } else {
+        // Up and down goes from shelf to shelf.
+        h.dy += dy;
+        const row = PITCH * this.px * 0.55;
+        if (Math.abs(h.dy) > row) {
+          this.hop(h.dy > 0 ? -1 : 1);
+          h.dy = 0;
+        }
+      }
       this.wake();
     });
     const up = (e: PointerEvent) => {
-      this.fingers.delete(e.pointerId);
       const h = this.held;
       this.held = null;
-      if (!h || e.type === "pointercancel") return this.wake();
-      if (h.moved < 6) this.press(e);
-      else if (e.timeStamp - h.at < 90) {
-        // It keeps going the way it was let go of, and stops on a book.
-        this.push(clamp(h.vx, -4, 4) * 260, clamp(h.vy, -4, 4) * 260);
-        this.hold(false);
+      if (h && this.set && e.type !== "pointercancel") {
+        if (h.moved < 6) this.press(e);
+        else if (h.along && e.timeStamp - h.at < 90) this.slide((-clamp(h.vx, -4, 4) * 240) / this.px);
       }
-      this.idleAt = 0;
       this.wake();
     };
     on("pointerup", up);
     on("pointercancel", up);
     on("wheel", (e) => {
       e.preventDefault();
+      if (!this.set) return;
       if (e.ctrlKey) return this.setFar(e.deltaY > 0);
-      const k = e.deltaMode === 1 ? 24 : 1, d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * k;
-      // The tower and the rings spin under a scroll; the wheel rolls.
-      if (this.look === "wheel" && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) this.to.row += clamp(d, -240, 240) / 110;
-      else this.to.col += clamp(d, -240, 240) / 70;
-      this.hold(false);
-      this.idleAt = performance.now();
+      const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 24 : 1);
+      this.slide(clamp(d, -240, 240) * 0.0011);
+      this.wheelAt = performance.now();
+      if (this.farTo) this.setFar(false);
       this.wake();
     }, { passive: false });
-    on("webglcontextlost" as "pointerdown", (e) => {
+    c.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       this.opts.onLost?.();
     });
   }
-  private spread() {
-    const [a, b] = [...this.fingers.values()];
-    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-  }
   private press(e: PointerEvent) {
-    if (!this.covers) return;
+    if (!this.mesh) return;
     const r = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
-    this.covers.boundingSphere = null;
-    const hit = this.ray.intersectObject(this.covers)[0];
-    if (hit?.instanceId === undefined) return;
+    this.mesh.boundingSphere = null;
+    const hit = this.ray.intersectObject(this.mesh)[0];
+    if (hit?.instanceId === undefined) return this.setFar(!this.farTo);
     const slot = this.slotOf[hit.instanceId]!;
-    if (this.farTo) this.setFar(false);
-    if (slot === this.pick) this.opts.onOpen?.();
+    if (slot === this.pick && !this.farTo) this.setFar(true);
     else this.go(slot);
   }
 
@@ -447,29 +360,21 @@ export class BooksScene {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.size = { w, h };
-    this.renderer.setPixelRatio(sceneDpr(1.5, 2));
+    this.renderer.setPixelRatio(sceneDpr(1.75, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // The words' part of the page is given up: the books stand in the middle of what is left.
-    this.camera.setViewOffset(w, h, -this.side / 2, this.low / 2, w, h);
-    const tall = w / h < 0.9;
-    if (tall !== this.tall) {
-      this.tall = tall;
-      if (this.covers) {
-        const slot = Math.max(0, this.pick);
-        this.reform();
-        this.stand(slot);
-      }
-    }
+    this.camera.updateProjectionMatrix();
+    this.cam.seen = false;
     this.wake();
-    if (this.covers) this.draw(performance.now());
+    if (this.set) this.draw(performance.now());
   }
 
-  /** Where the camera stands: close on the chosen book, or back until everything is in. */
-  private camera_(): Cam {
-    const f = this.form, k = 2 * Math.tan((FOV * Math.PI) / 360), w = (this.size.w - this.side) / this.size.h, h = (this.size.h - this.low) / this.size.h;
-    const near = Math.max(f.near.w / (k * w), (this.tall ? 5 : f.near.h) / (k * h)), whole = Math.max(f.whole.w / (k * w), f.whole.h / (k * h)) + f.whole.back * 0.4, a = ease(clamp(this.far, 0, 1));
-    return { y: -middleOf(f, this.view) * -a, z: -f.whole.back * a, d: near + (whole - near) * a };
+  /** Where the camera wants to be for the book at hand, and for the whole case. */
+  private aim(): { x: number; y: number; d: number } {
+    const c = this.set!, { w, h } = this.size, { left, right, low } = this.side, k = 2 * TAN, W = (w - left - right) / h, H = (h - low) / h;
+    const f = soft(this.far), row = clamp(Math.floor(this.u / c.width), 0, c.rows - 1), x = this.u - row * c.width - c.width / 2, y = FOOT + (c.rows - 1 - row) * PITCH + PITCH * 0.5;
+    const edge = Math.max(0, c.width / 2 - 0.2), top = FOOT + c.rows * PITCH, near = Math.max(0.6 / (k * W), 0.86 / (k * H)), whole = Math.max((c.width + 0.34) / (k * W), (top + 0.62) / (k * H));
+    return { x: mix(clamp(x, -edge, edge), 0, f), y: mix(Math.max(y, 0.42), top / 2 + 0.16, f), d: mix(near, whole, f) };
   }
 
   private loop = (now: number) => {
@@ -478,188 +383,147 @@ export class BooksScene {
     this.guard.frame(now);
     const busy = this.move(Math.min(0.05, (now - this.last) / 1000), now), idle = !this.opts.still;
     this.last = now;
-    const lite = busy ? 0 : liteStep();
-    if ((this.dirty || busy || idle) && now - this.drawn >= lite) {
+    const pace = busy ? 0 : Math.max(liteStep(), 30);
+    if ((this.dirty || busy || idle) && now - this.drawn >= pace) {
       this.dirty = false;
       this.draw(now);
     }
-    if (busy || idle || this.dirty || this.atlas?.waiting) this.raf = requestAnimationFrame(this.loop);
+    if (busy || idle || this.dirty || this.wear?.waiting) this.raf = requestAnimationFrame(this.loop);
   };
 
   private move(dt: number, now: number): boolean {
-    const v = this.view, t = this.to;
-    if (!this.opts.still) v.t += dt;
-    if (!this.covers) return false;
-    // Let go of and at rest: it settles on a book.
-    const free = !this.held && (!this.idleAt || now - this.idleAt > 130);
-    if (free) this.hold(true);
-    const k = 1 - Math.exp(-dt * (this.held ? 22 : 7)), dr = (t.row - v.row) * k, dc = (t.col - v.col) * k;
-    v.row += dr;
-    v.col += dc;
-    const gone = Math.hypot(t.row - v.row, t.col - v.col);
-    if (gone < 0.0006) Object.assign(v, t);
-    this.speed = Math.hypot(dr * Math.min(3, this.form.per), dc) / Math.max(dt, 0.001);
-    const a = this.far;
-    this.far += (this.farTo - this.far) * (1 - Math.exp(-dt * (this.opts.still ? 14 : this.fly < 1 ? 1.7 : 3.4)));
-    if (Math.abs(this.farTo - this.far) < 0.0008) this.far = this.farTo;
-    // The chosen cover comes out as it slows, and stays in while the whole is looked at.
-    const open = this.held && this.held.moved > 6 ? 0.25 : clamp(1.15 - this.speed / 3.2, 0, 1) * (1 - 0.75 * ease(clamp(this.far, 0, 1)));
-    const o = v.open;
-    v.open += (open - v.open) * (1 - Math.exp(-dt * (this.opts.still ? 30 : 6.5)));
-    if (Math.abs(open - v.open) < 0.001) v.open = open;
-    if (this.fly < 1) this.fly = Math.min(1, this.fly + dt / (FLY + STAGGER));
-    const l = this.lean;
-    l.x += (l.tx - l.x) * (1 - Math.exp(-dt * 5));
-    l.y += (l.ty - l.y) * (1 - Math.exp(-dt * 5));
-    const slot = indexOf(this.form, t.row, t.col);
-    if (slot !== this.pick) {
-      this.pick = slot;
-      this.opts.onPick(slot);
+    const c = this.set, still = this.opts.still, to = (rate: number) => 1 - Math.exp(-dt * (still ? 40 : rate));
+    if (!still) this.t += dt;
+    this.room.weather.step(dt, this.t, still);
+    if (!c) return false;
+    const free = !this.held?.along && now - this.wheelAt > 140, n = this.order.length;
+    if (free) this.to = this.spot(nearest(c.spots, this.to)).u;
+    const was = this.u;
+    this.u += (this.to - this.u) * to(this.held ? 24 : 7.5);
+    if (Math.abs(this.to - this.u) < 0.0002) this.u = this.to;
+    const far = this.far;
+    this.far += (this.farTo - this.far) * to(2.7);
+    if (Math.abs(this.farTo - this.far) < 0.0005) this.far = this.farTo;
+    if (this.fly < 1) this.fly = Math.min(1, this.fly + dt / 1.7);
+    const slot = nearest(c.spots, this.to);
+    if (slot !== this.pick) this.opts.onPick((this.pick = slot));
+    this.open = free && !this.farTo && this.far < 0.42 && Math.abs(this.to - this.u) < 0.05;
+    if (this.open) this.wantHero(this.order[slot]!);
+    let going = Math.abs(this.u - was) > 0 || far !== this.far || this.fly < 1 || !!this.held;
+    const quick = clamp(Math.abs(this.to - this.u) / 0.05 + (this.held?.along ? 1 : 0), 0, 1) * (1 - soft(this.far));
+    for (let id = 0; id < n; id++) {
+      const s = c.spots[this.slotOf[id]!]!, want = this.open && this.slotOf[id] === slot ? 1 : 0, o = this.out[id]!;
+      // Out at an even pace and softly at both ends, whatever the frame rate.
+      this.out[id] = clamp(o + ((want ? 1 : -1) * dt) / (still ? 0.01 : want ? 0.95 : 0.6), 0, 1);
+      // The spines rise to the finger as it runs past.
+      const p = quick * Math.exp(-(((s.u - this.u) / 0.055) ** 2));
+      this.peek[id]! += (p - this.peek[id]!) * to(16);
+      if (this.out[id] !== o || Math.abs(p - this.peek[id]!) > 0.003) going = true;
     }
-    this.wantHero(gone < 0.4 && free ? this.order[slot]! : -1);
-    return gone > 0 || Math.abs(a - this.far) > 0 || Math.abs(o - v.open) > 0 || this.fly < 1 || !!this.held || Math.abs(l.tx - l.x) + Math.abs(l.ty - l.y) > 0.002;
+    const l = this.lean;
+    l.x += (l.tx - l.x) * to(4);
+    l.y += (l.ty - l.y) * to(4);
+    if (Math.abs(l.tx - l.x) + Math.abs(l.ty - l.y) > 0.003) going = true;
+    const a = this.aim(), k = this.cam, ease = to(this.held ? 14 : 5.2);
+    if (!k.seen) Object.assign(k, a, { seen: true });
+    if (Math.hypot(a.x - k.x, a.y - k.y, a.d - k.d) > 0.0006) going = true;
+    k.x += (a.x - k.x) * ease;
+    k.y += (a.y - k.y) * ease;
+    k.d += (a.d - k.d) * ease;
+    if (this.cat) {
+      const p = this.rounds(still ? 30 : this.t + 12);
+      this.cat.look(p.up, p.paw);
+      this.cat.update({ x: p.x, y: p.z, heading: p.heading, mode: p.mode, speed: p.speed }, this.t, still ? 9 : dt, (x, y) => [x, y], 1);
+      if (p.mode === "nap") this.cat.group.position.y = 0.045;
+    }
+    return going;
   }
 
-  /** The chosen cover at its full size, over its small copy. */
+  /** The chosen cover at its full size. */
   private wantHero(id: number) {
-    if (id < 0 || id === this.heroOf) return;
+    if (id === this.heroOf) return;
     this.heroOf = id;
-    const b = this.books[id]!;
-    this.hero.visible = false;
-    if (!b.cover) return;
-    void loadImage(sized(b.cover, 800)).then((img) => {
+    const b = this.books[id]!, url = coverUrl(b, 900);
+    if (!url) return;
+    void loadImage(url).then((img) => {
       if (this.gone || this.heroOf !== id || img.naturalWidth < 40) return;
-      const c = document.createElement("canvas"), px = Math.min(1024, Math.min(img.naturalWidth, img.naturalHeight)), s = Math.min(img.naturalWidth, img.naturalHeight);
-      c.width = c.height = px;
-      c.getContext("2d")!.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, px, px);
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 960;
+      dress(c.getContext("2d")!, img, 640, 960);
       const map = new THREE.CanvasTexture(c);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 8;
-      this.heroMap?.dispose();
-      this.heroMap = map;
-      const mat = this.hero.material as THREE.ShaderMaterial;
-      mat.uniforms.uMap!.value = map;
-      this.say(this.hero.geometry, 0, b, [0, 0]);
-      this.hero.visible = true;
+      this.hero.uHero.value?.dispose();
+      this.hero.uHero.value = map;
+      this.hero.uBig.value = id;
       this.wake();
-    }, () => {});
-  }
-
-  private picture(l: Look): THREE.Texture | null {
-    const has = this.pictures.get(l);
-    if (has) return has.image ? has : null;
-    const t = new THREE.Texture();
-    this.pictures.set(l, t);
-    loadImage(PLACE_AT(l)).then((img) => {
-      if (this.gone) return;
-      t.image = img;
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.minFilter = THREE.LinearFilter;
-      t.generateMipmaps = false;
-      t.needsUpdate = true;
-      this.wake();
-    }, () => {});
-    return null;
+    }, () => undefined);
   }
 
   private draw(now: number) {
-    if (this.gone || !this.covers) return;
+    const c = this.set, mesh = this.mesh;
+    if (this.gone || !c || !mesh) return;
     this.drawn = now;
-    this.atlas?.flush(now);
-    const f = this.form, v = this.view, fly = this.fly * (FLY + STAGGER), n = this.books.length, W = this.world, lean = this.lean;
-    const says = this.covers.geometry.attributes.aSay as THREE.InstancedBufferAttribute, on = this.from ? ease(clamp((fly - 0.5) / FLY, 0, 1)) : 1;
-    for (let id = 0; id < n; id++) {
-      const slot = this.slotOf[id]!, p = placeOf(f, slot, v, this.p), big = (p.size - 1) / (CHOSEN.size - 1);
-      this.q.setFromEuler(this.e.set(p.pitch - lean.y * 0.16 * big, p.yaw + lean.x * 0.24 * big, 0));
-      let x = p.x, y = p.y, z = p.z, size = p.size;
-      if (this.from) {
-        const o = id * 8, F = this.from, wait = ((slot * 0.618) % 1) * STAGGER, k = ease(clamp((fly - wait) / FLY, 0, 1)), arc = Math.sin(k * Math.PI);
-        if (k < 1) {
-          this.q2.set(F[o + 3]!, F[o + 4]!, F[o + 5]!, F[o + 6]!);
-          this.q.copy(this.q2.slerp(this.q, k));
-          // Out and round on the way over, so they pass each other instead of through.
-          const g = id * 2.4;
-          x = F[o]! + (x - F[o]!) * k + Math.sin(g) * arc * 1.6;
-          y = F[o + 1]! + (y - F[o + 1]!) * k + Math.cos(g) * arc * 1.6;
-          z = F[o + 2]! + (z - F[o + 2]!) * k + arc * (0.4 + (id % 5) * 0.3) * (z > -2 ? 0.3 : 1);
-          size = F[o + 7]! + (size - F[o + 7]!) * k;
-        }
+    this.wear!.flush(now);
+    const k = this.cam, { w, h } = this.size, { left, right, low } = this.side, f = soft(this.far), l = this.lean, cam = this.camera;
+    if (!k.seen) Object.assign(k, this.aim(), { seen: true });
+    // The words' part of the page is given up: the books stand in the middle of what is left.
+    cam.setViewOffset(w, h, (right - left) / 2, low / 2, w, h);
+    const swing = l.x * mix(0.05, 0.12, f) - 0.05 - 0.13 * f, rise = mix(0.07, 0.02, f) - l.y * 0.025;
+    cam.position.set(k.x + Math.sin(swing) * k.d, Math.max(0.12, k.y + Math.sin(rise) * k.d), CASE_Z + DEEP / 2 + Math.cos(swing) * k.d);
+    cam.lookAt(k.x, k.y, CASE_Z + DEEP / 2);
+    const face = Math.atan2(cam.position.x - k.x, cam.position.z - CASE_Z);
+    // Where the chosen one is held: in front of the shelves, square to him.
+    const hold = { x: k.x + Math.sin(swing) * k.d * 0.4, y: k.y + Math.sin(rise) * k.d * 0.4, z: CASE_Z + DEEP / 2 + Math.cos(swing) * k.d * 0.4 };
+    let most = 0;
+    for (let id = 0; id < this.books.length; id++) {
+      const s = c.spots[this.slotOf[id]!]!, o = this.out[id]!, slide = soft(o / 0.42), go = soft((o - 0.24) / 0.76), turn = soft((o - 0.2) / 0.62);
+      let x = s.x, y = s.y, z = CASE_Z + s.z + (s.faced ? 0.05 : s.wide * 0.96) * slide + this.peek[id]! * (s.faced ? 0.02 : 0.045);
+      if (this.from && this.fly < 1) {
+        const wait = ((this.slotOf[id]! * 0.618) % 1) * 0.45, q = soft((this.fly - wait) / 0.55), arc = Math.sin(q * Math.PI), F = this.from;
+        x = mix(F[id * 3]!, x, q);
+        y = mix(F[id * 3 + 1]!, y, q);
+        z = mix(F[id * 3 + 2]!, z, q) + arc * (0.26 + (id % 5) * 0.05);
       }
-      W.set([x, y, z, this.q.x, this.q.y, this.q.z, this.q.w, size], id * 8);
-      const hide = this.hero.visible && id === this.heroOf;
-      this.m.compose(this.v.set(x, y, z), this.q, this.s.setScalar(size));
-      if (hide) {
-        this.hero.setMatrixAt(0, this.m);
-        this.hero.instanceMatrix.needsUpdate = true;
-        (this.hero.geometry.attributes.aSay as THREE.InstancedBufferAttribute).setZ(0, big).needsUpdate = true;
-        this.m.makeScale(0, 0, 0);
+      this.now.set([x, y, z], id * 3);
+      if (go > 0) {
+        x = mix(x, hold.x, go);
+        y = mix(y, hold.y, go) + Math.sin(go * Math.PI) * 0.02;
+        z = mix(z, hold.z, go);
+        most = Math.max(most, go);
       }
-      this.covers.setMatrixAt(id, this.m);
-      says.setZ(id, big);
+      const base = s.faced ? -Math.PI / 2 : 0, idle = this.opts.still ? 0 : Math.sin(this.t * 0.8) * 0.05 * go, yaw = mix(base, -Math.PI / 2 + face * 0.6 + 0.16 + l.x * 0.3 + idle, turn);
+      // The faced ones lie back a little; the last on a shelf leans on its neighbour.
+      this.e.set(0, yaw, s.tilt * (1 - slide), "YXZ");
+      this.q.setFromEuler(this.e);
+      const back = (s.faced ? -0.1 * (1 - slide) : 0) - (l.y * 0.12 + 0.03) * go * -1;
+      if (back) this.q.premultiply(QX.setFromAxisAngle(AX, back));
+      this.m.compose(this.v.set(x, y, z), this.q, this.s.set(s.thick, s.tall, s.wide));
+      mesh.setMatrixAt(id, this.m);
     }
     if (this.fly >= 1) this.from = null;
-    this.covers.instanceMatrix.needsUpdate = says.needsUpdate = true;
-
-    const cam = this.camera_();
-    if (this.camFrom && this.fly < 1) {
-      const k = ease(clamp(fly / (FLY + STAGGER), 0, 1));
-      for (const a of ["y", "z", "d"] as const) cam[a] = this.camFrom[a] + (cam[a] - this.camFrom[a]) * k;
-    } else this.camFrom = null;
-    this.cam = cam;
-    const c = this.camera, a = clamp(this.far, 0, 1), up = (this.look === "orrery" ? 0.1 : 0.02) + a * (this.look === "orrery" ? 0.3 : 0.06), round = this.look === "wheel" ? -0.16 - a * (this.tall ? 0.24 : 0.42) : 0;
-    const ax = round + lean.x * 0.05, ay = up - lean.y * 0.03;
-    c.position.set(Math.sin(ax) * Math.cos(ay) * cam.d, cam.y + Math.sin(ay) * cam.d, cam.z + Math.cos(ax) * Math.cos(ay) * cam.d);
-    c.lookAt(0, cam.y, cam.z);
-
-    this.rail.update(f, v, on);
-    this.drum.update(f, v, on);
-    const R = f.radius, sun = this.look === "orrery" ? on : this.was === "orrery" ? 1 - on : 0, core = this.look === "tower" ? on : this.was === "tower" ? 1 - on : 0;
-    for (const [mesh, k, w, h] of [[this.core, core, R * 2.3, 26], [this.sun, sun, R * 3.2, R * 3.2]] as const) {
-      mesh.visible = k > 0.01;
-      mesh.position.set(0, mesh === this.core ? 0 : 0, -R);
-      mesh.scale.set(w, h, 1);
-      if (mesh === this.sun) mesh.quaternion.copy(c.quaternion);
-      else mesh.rotation.y = Math.atan2(c.position.x, c.position.z + R);
-      const u = (mesh.material as THREE.ShaderMaterial).uniforms;
-      u.uT!.value = v.t;
-      u.uOn!.value = k * (mesh === this.core ? 0.15 : 0.62);
-      u.uUp!.value = -(v.row + v.col / f.per) * PITCH_UP;
+    mesh.instanceMatrix.needsUpdate = true;
+    // The room goes down a little round the one he holds.
+    const day = this.room.day, sun = 0.35 + 0.65 * this.room.weather.sun, dim = 1 - 0.34 * most, L = this.lamps;
+    this.light.uLit.value = mix(1, 0.62, day) * dim;
+    L.key.position.set(k.x * 0.7 - 0.5, 2.9, 2.7);
+    L.key.target.position.set(k.x * 0.8, mix(k.y - 0.12, 0.8, f), CASE_Z);
+    L.key.intensity = mix(5.6, 6.2, f) * dim;
+    L.hemi.intensity = (0.16 + day * 1.2 * sun) * dim;
+    L.sun.intensity = day * 18 * sun * dim;
+    L.face.position.set(hold.x - 0.35, hold.y + 0.75, hold.z + 1.1);
+    L.face.target.position.set(hold.x, hold.y, hold.z);
+    L.face.intensity = 4.2 * most;
+    L.glow.position.set(hold.x, hold.y, CASE_Z + DEEP / 2 + 0.12);
+    L.glow.scale.setScalar(0.8);
+    (L.glow.material as THREE.SpriteMaterial).opacity = 0.1 * most;
+    this.room.step(cam.position.x, this.opts.still ? 0 : this.t);
+    if (this.opts.still || now - this.shadeAt > (isLite() ? 60 : 24)) {
+      this.shadeAt = now;
+      this.renderer.shadowMap.needsUpdate = true;
     }
-    for (const mesh of [this.covers, this.hero]) {
-      const u = (mesh.material as THREE.ShaderMaterial).uniforms;
-      (u.uFog!.value as THREE.Vector2).set(cam.d * 0.98 + a * R, cam.d + R * (2.3 + a) + 3);
-      (u.uAir!.value as THREE.Color).set(AIR[this.look]);
-      (u.uSun!.value as THREE.Vector3).set(0, 0, -R);
-      u.uWarm!.value = Math.max(sun, core * 0.55);
-    }
-    const d = this.dust.material.uniforms;
-    d.uT!.value = v.t;
-    d.uTurn!.value = this.look === "wheel" ? (v.row / f.rows) * Math.PI * 2 : this.look === "tower" ? (v.col / f.per) * Math.PI * 2 : 0;
-    d.uPx!.value = this.renderer.getPixelRatio() * (this.size.h / 900);
-    const mix = d.uMix!.value as THREE.Vector3, kind = (l: Look) => (this.look === l ? on : this.was === l && this.look !== this.was ? 1 - on : 0);
-    mix.set(kind("tower"), kind("wheel"), kind("orrery"));
-    if (this.look === this.was) mix.set(+(this.look === "tower"), +(this.look === "wheel"), +(this.look === "orrery"));
-    (d.uSize!.value as THREE.Vector3).setComponent(["tower", "wheel", "orrery"].indexOf(this.look), R);
-    this.setPlace(on);
-    this.renderer.render(this.scene, c);
-  }
-
-  /** The picture behind, filling the page whatever its shape, and drifting a little against the books. */
-  private setPlace(on: number) {
-    const u = this.place.material.uniforms, A = this.picture(this.was), B = this.picture(this.look), v = this.view, f = this.form, asp = this.size.w / this.size.h, z = 1 - 0.12 * ease(clamp(this.far, 0, 1)) ;
-    const fit = (t: THREE.Texture | null, at: THREE.Vector4) => {
-      if (!t) return;
-      const img = t.image as HTMLImageElement, r = img.naturalWidth / img.naturalHeight, w = (asp > r ? 1 : asp / r) * 0.88 * (2 - z), h = (asp > r ? r / asp : 1) * 0.88 * (2 - z), k = 1 - Math.min(1, h), kx = 1 - Math.min(1, w);
-      const low = f.look === "tower" ? (v.row * f.per + v.col) / Math.max(1, f.n - 1) - 0.5 : 0;
-      at.set(Math.min(1, w), Math.min(1, h), clamp(this.lean.x * 0.02, -kx / 2, kx / 2) + (this.side / this.size.w) * -0.0, clamp(-low * k * 0.9 - this.lean.y * 0.01, -k / 2, k / 2));
-    };
-    fit(A, u.uFitA!.value as THREE.Vector4);
-    fit(B, u.uFitB!.value as THREE.Vector4);
-    u.uA!.value = A;
-    u.uB!.value = B;
-    (u.uHas!.value as THREE.Vector2).set(A ? 1 : 0, B ? 1 : 0);
-    u.uDim!.value = 0.62;
-    u.uCross!.value = this.look === this.was ? 1 : on;
+    this.renderer.render(this.scene, cam);
   }
 
   dispose() {
@@ -668,17 +532,19 @@ export class BooksScene {
     this.watch.disconnect();
     this.unshot();
     for (const off of this.offs) off();
-    this.atlas?.dispose();
-    this.heroMap?.dispose();
-    this.rail.dispose();
-    this.drum.dispose();
-    for (const t of this.pictures.values()) t.dispose();
+    this.wear?.dispose();
+    this.hero.uHero.value?.dispose();
+    this.cat?.dispose();
     this.scene.environment?.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
-      for (const x of m.material ? [m.material].flat() : []) x.dispose();
+      for (const x of m.material ? [m.material].flat() : []) {
+        (x as THREE.MeshStandardMaterial).map?.dispose();
+        x.dispose();
+      }
     });
     this.renderer.dispose();
   }
 }
+const QX = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0);

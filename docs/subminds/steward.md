@@ -65,12 +65,14 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   a photo journal, a light check or a sitter link, so don't build chores like those). Dates adjust themselves and say why (`plantPace.ts`), near days become one trip,
   and Skippy logs what he says he did. A camera is the one idea he liked, "something simple": one still a day, a nudge only for a change that lasts two days
   (`plantCam.ts`), and it never claims to see whether a plant is dry.
-- **The bookcase** (`/haven/books`, #1393, `rooms/haven/web/books/`): his audiobooks from Audible and GraphicAudio. Every cover
-  faces him, large, exactly the books he owns, and spinning or scrolling brings one forward (his words, 2026-12-30: the first
-  three looks had books "too small" and a "boring" style). Three looks to pick from, each a pure layout in `looks.ts`: Tower,
-  Wheel, Orrery. All covers are one texture and one draw (`atlas.ts`). A gold edge means finished, a gold bar how far in he is.
-  The places behind are finished Blender pictures (`rooms/haven/art/books/place.py`, about 5 minutes each). It should be possible to build
-  for real one day. His titles never go in the repo. "Listened", never "read".
+- **The bookcase** (`/haven/books`, #1393, `rooms/haven/web/books/`): his audiobooks from Audible and GraphicAudio, in the
+  plants' own room (`booksRoom.ts`, the same plaster, boards and windows from `office.ts`): a black steel case with a warm light
+  under each shelf, sized to hold exactly the books he owns (`case.ts`, in real metres, so it could be built one day). Spines out,
+  one turned to the front in each bay; the one he stops on slides out, turns and comes forward. Its look belongs with the closet
+  and Plants, because seven rounds of invented places and art styles were rejected (2026-12-30: "None of those fit the theme",
+  "too small", "boring", "I don't like how these are square"). Tall printed covers (`jackets.ts`); a square picture is grown to a
+  tall one, and the spine is made from the cover. A gold foot on the spine means finished. Titles in parts are one book. His
+  titles never go in the repo. "Listened", never "read".
 - **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
   with black locks, standing in the building's lobby (`packageLobby.ts`: charcoal panels, patterned paper, oak parquet, pressed tin,
   wire globes, plants; plain white walls were "lame and boring"). Kiosk A is the big bank, Kiosk B a shorter one round the corner, the package room a little

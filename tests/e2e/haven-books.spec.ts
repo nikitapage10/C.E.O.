@@ -42,32 +42,35 @@ async function open(page: Page) {
 for (const phone of [true, false])
   test.describe(phone ? "on a phone" : "on a computer", () => {
     test.use(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
-    test("the bookcase opens on the book he is in, turns, changes look and order, and finds a book", async ({ page }) => {
+    test("the bookcase opens on the book he is in, moves along the shelves, changes order, and finds a book", async ({ page }) => {
       test.setTimeout(120_000);
       await page.emulateMedia({ reducedMotion: "reduce" });
       const errors = await open(page), title = page.locator(".bks-book h3");
       await expect(title).toHaveText("Story 42");
       await expect(page.getByRole("link", { name: "Keep listening" })).toHaveAttribute("href", /audible\.com\/webplayer\?asin=B000000041/);
       await page.locator(".bks-gl").focus();
-      for (const look of ["Wheel", "Orrery", "Tower"]) {
-        await page.getByRole("button", { name: look, exact: true }).click();
-        await expect(title).toHaveText("Story 42");
-        await page.locator(".bks-gl").focus();
-        await page.keyboard.press("ArrowRight");
-        await expect(title).toHaveText("Story 62");
-        await page.keyboard.press("ArrowLeft");
-        await expect(title).toHaveText("Story 42");
-      }
-      // A drag turns it, and it stops on another book.
+      await page.keyboard.press("ArrowRight");
+      await expect(title).toHaveText("Story 62");
+      await page.keyboard.press("ArrowLeft");
+      await expect(title).toHaveText("Story 42");
+      // One shelf down and up again.
+      await page.keyboard.press("ArrowDown");
+      await expect(title).not.toHaveText("Story 42");
+      await page.keyboard.press("ArrowUp");
+      // Back to the whole case, and close again.
+      await page.getByRole("button", { name: "Whole case" }).click();
+      await page.getByRole("button", { name: "Come close" }).click();
+      const before = await title.textContent();
+      // A drag runs along the shelf, and it stops on another book.
       const box = (await page.locator(".bks-gl").boundingBox())!, x = box.x + box.width * 0.6, y = box.y + box.height * 0.3;
       await page.mouse.move(x, y);
       await page.mouse.down();
       await page.mouse.move(x - 150, y, { steps: 6 });
       await page.mouse.up();
-      await expect(title).not.toHaveText("Story 42");
+      await expect(title).not.toHaveText(before!);
       // The order changes round the book he is on.
       const on = await title.textContent();
-      await page.getByLabel("Sort").selectOption("recent");
+      await page.getByRole("button", { name: "Newest" }).click();
       await expect(title).toHaveText(on!);
       await page.getByRole("button", { name: "Find", exact: true }).click();
       await page.getByRole("searchbox", { name: "Find a book" }).fill("story 200");

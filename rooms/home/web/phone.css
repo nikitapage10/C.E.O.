@@ -712,6 +712,24 @@
     align-items: flex-start;
     gap: 8px;
   }
+  .hm:has(.evs) .qaf {
+    display: none;
+  }
+  .hm .evs:has(.evf) {
+    max-height: calc(100dvh - var(--phonenav, 72px) - 100px);
+  }
+  .hm .evf .kinds button {
+    width: 30px;
+    height: 30px;
+    min-height: 0;
+  }
+  .hm .wk .d,
+  .hm .wk .ev {
+    touch-action: pan-y;
+  }
+  .hm .ald button {
+    min-height: 32px;
+  }
   .hm .agr {
     padding-block: 7px;
   }

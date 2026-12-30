@@ -74,6 +74,32 @@ describe("one typed line", () => {
     expect(readLine("Buy 12 eggs", WED)).toMatchObject({ n: "Buy 12 eggs", d: null, a: null, len: null });
     expect(readLine("Read Sunset Boulevard", WED).d).toBeNull();
   });
+  it("reads dates, the next time they come", () => {
+    const d = (x: string) => readLine(x, WED).d;
+    expect([d("Dentist Jan 14 9am"), d("Dentist on December 23rd"), d("Dentist dec 20"), d("Dentist 14 January"), d("Dentist 1/14"), d("Dentist 1/14/28"), d("Rent on the 1st"), d("Vet in 2 weeks"), d("Party feb 29")]).toEqual(["2027-01-14", WED, "2027-12-20", "2027-01-14", "2027-01-14", "2028-01-14", "2027-01-01", "2027-01-06", "2028-02-29"]);
+    expect(readLine("Lake week Jan 30 to Feb 2", WED)).toMatchObject({ n: "Lake week", d: "2027-01-30", to: "2027-02-02", all: true });
+    expect(readLine("Lake week jan 14-18", WED)).toMatchObject({ d: "2027-01-14", to: "2027-01-18" });
+    expect(readLine("Mum's birthday jan 14 all day", WED)).toMatchObject({ n: "Mum's birthday", d: "2027-01-14", to: null, all: true });
+    // Not dates.
+    for (const x of ["Order 3/4 inch screws", "March with the band", "Feb 30 party"]) expect([x, readLine(x, WED).n]).toEqual([x, x]);
+  });
+  it("reads from one time to another", () => {
+    const t = (x: string) => { const l = readLine(x, WED); return [l.n, l.a, l.len]; };
+    expect(t("Planning friday 2 to 3:30pm")).toEqual(["Planning", 14, 1.5]);
+    expect(t("Lunch 11-1pm")).toEqual(["Lunch", 11, 2]);
+    expect(t("Shift from 9 to 5")).toEqual(["Shift", 9, 8]);
+    expect(t("Class 10:30-11:15")).toEqual(["Class", 10.5, 0.75]);
+    expect(t("Party 9pm to 1am")).toEqual(["Party", 21, 4]);
+    expect(t("Jan 14 2pm to 4pm review")).toEqual(["Review", 14, 2]);
+    expect(t("Read 2 to 4 pages")).toEqual(["Read 2 to 4 pages", null, null]);
+  });
+  it("reads how often, and where", () => {
+    expect(readLine("Yoga every tuesday 6pm", WED)).toMatchObject({ n: "Yoga", d: "2026-12-29", a: 18, rep: "week" });
+    expect(readLine("Standup every weekday 9am", WED)).toMatchObject({ n: "Standup", rep: "workdays", repSaid: "every weekday" });
+    expect(readLine("Trash every other week", WED)).toMatchObject({ n: "Trash", rep: "two" });
+    expect(readLine("Dinner at Corner Table friday 7pm", WED)).toMatchObject({ n: "Dinner at Corner Table", where: "Corner Table", a: 19 });
+    expect(readLine("Look at the photos", WED).where).toBe("");
+  });
 });
 
 describe("the calendar", () => {

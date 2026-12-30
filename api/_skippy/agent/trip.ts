@@ -332,6 +332,16 @@ export async function startWatch(
   return { ok: true, text: said.filter(Boolean).join(" ") };
 }
 
+/** He moved, renamed or took off a watched trip himself (the Desk's calendar): the watch follows, or ends with it. */
+export async function followWatch(blob: BlobBackend, title: string, start: string, to: { title: string; start: string; startAt: number } | null): Promise<void> {
+  const mine = (w: Watch) => w.start === start && w.title.toLowerCase() === title.toLowerCase();
+  if (!(await readWatches(blob)).some(mine)) return;
+  await updateJson<unknown, void>(blob, WATCH_PATH, [], (cur) => ({
+    next: (Array.isArray(cur) ? cur.filter(isWatch) : []).flatMap((w) => (!mine(w) ? w : to ? { ...w, ...to, ...(w.gapMin !== undefined && { gapMin: w.gapMin + Math.round((to.startAt - w.startAt) / 60_000) }) } : [])),
+    result: undefined,
+  }));
+}
+
 /** One pass of the timer: every watch that is due is timed again. Counts only. */
 export async function tickWatches(deps: TripDeps): Promise<{ looked: number; moved: number; open: number }> {
   const all = await readWatches(deps.blob);

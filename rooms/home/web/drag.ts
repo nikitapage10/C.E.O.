@@ -68,3 +68,104 @@ export function hourAt(col: HTMLElement, top: number, len: number): number {
   const r = col.getBoundingClientRect(), a = Number(col.dataset.a), b = Number(col.dataset.b);
   return Math.max(a, Math.min(b - len, Math.round((a + ((top - r.top) / r.height) * (b - a)) * 4) / 4));
 }
+
+/** The click a browser adds at the end of a drag opens nothing. */
+function eatClick() {
+  const eat = (c: Event) => {
+    c.stopPropagation();
+    c.preventDefault();
+  };
+  window.addEventListener("click", eat, { capture: true, once: true });
+  window.setTimeout(() => window.removeEventListener("click", eat, true), 60);
+}
+/** Follows one pointer until it is let go; `move` says whether it counts as a drag yet. */
+function follow(e: ReactPointerEvent<HTMLElement>, move: (m: PointerEvent) => boolean, end: (dragged: boolean) => void) {
+  let going = false;
+  const id = e.pointerId;
+  const on = (m: PointerEvent) => {
+    if (m.pointerId === id) going = move(m) || going;
+  };
+  const off = (u: PointerEvent) => {
+    if (u.pointerId !== id) return;
+    window.removeEventListener("pointermove", on);
+    window.removeEventListener("pointerup", off);
+    window.removeEventListener("pointercancel", off);
+    if (going) eatClick();
+    end(going && u.type === "pointerup");
+  };
+  window.addEventListener("pointermove", on);
+  window.addEventListener("pointerup", off);
+  window.addEventListener("pointercancel", off);
+}
+const quarter = (col: HTMLElement, y: number) => {
+  const r = col.getBoundingClientRect(), a = Number(col.dataset.a), b = Number(col.dataset.b);
+  return Math.max(a, Math.min(b, Math.round((a + ((y - r.top) / r.height) * (b - a)) * 4) / 4));
+};
+
+/** The foot of an event pulled down or up: it ends there, a quarter of an hour at least after it starts. */
+export function stretch(e: ReactPointerEvent<HTMLElement>, col: HTMLElement, from: number, done: (end: number) => void) {
+  if (e.button || e.pointerType === "touch") return;
+  e.stopPropagation();
+  const box = e.currentTarget.parentElement!, was = box.style.height, y0 = e.clientY, top = box.getBoundingClientRect().top;
+  let end = from;
+  follow(
+    e,
+    (m) => {
+      if (Math.abs(m.clientY - y0) < 4) return false;
+      end = Math.max(from + 0.25, quarter(col, m.clientY));
+      box.style.height = `${Math.max(12, m.clientY - top)}px`;
+      return true;
+    },
+    (ok) => {
+      box.style.height = was;
+      if (ok && end > from) done(end);
+    },
+  );
+}
+
+/** Drawn down an empty stretch of a day with a mouse: from where it was pressed to where it was let go. */
+export function draw(e: ReactPointerEvent<HTMLElement>, done: (a: number, b: number) => void) {
+  const col = e.currentTarget;
+  if (e.button || e.pointerType === "touch" || e.target !== col) return;
+  const from = quarter(col, e.clientY), y0 = e.clientY, r = col.getBoundingClientRect();
+  let mark: HTMLElement | null = null, a = from, b = from;
+  follow(
+    e,
+    (m) => {
+      if (!mark && Math.abs(m.clientY - y0) < 6) return false;
+      if (!mark) {
+        mark = document.createElement("div");
+        mark.className = "hm-new";
+        col.append(mark);
+      }
+      const to = quarter(col, m.clientY), px = r.height / (Number(col.dataset.b) - Number(col.dataset.a));
+      [a, b] = to < from ? [to, from] : [from, to];
+      mark.style.top = `${(a - Number(col.dataset.a)) * px}px`;
+      mark.style.height = `${Math.max(4, (b - a) * px)}px`;
+      return true;
+    },
+    (ok) => {
+      mark?.remove();
+      if (ok && b - a >= 0.25) done(a, b);
+    },
+  );
+}
+/** The half hour a tap in a day's column fell in. */
+export const halfAt = (col: HTMLElement, y: number): number => Math.min(23, Math.floor(quarter(col, y) * 2) / 2);
+
+/** A finger drawn sideways across the days: on to the next, or back. Up and down stays a scroll. */
+export function across(e: ReactPointerEvent<HTMLElement>, go: (n: 1 | -1) => void) {
+  if (e.pointerType !== "touch" || !e.isPrimary) return;
+  const x0 = e.clientX, y0 = e.clientY;
+  let dx = 0, off = false;
+  follow(
+    e,
+    (m) => {
+      dx = m.clientX - x0;
+      const dy = Math.abs(m.clientY - y0);
+      if (Math.abs(dx) < 14 && dy > 10) off = true;
+      return !off && Math.abs(dx) > 14 && Math.abs(dx) > dy * 1.5;
+    },
+    (ok) => ok && !off && Math.abs(dx) > 56 && go(dx < 0 ? 1 : -1),
+  );
+}

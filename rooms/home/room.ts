@@ -22,7 +22,7 @@ export default defineRoom({
   budgetKb: 60,
   purpose: {
     goal: "Shows Nikita everything he needs to do in one quick look: the day, to-dos, habits, goals, trips and papers, with what matters at this hour first.",
-    agents: [{ name: "Google", use: "his calendar, read only, once he turns the Google Calendar API on" }],
+    agents: [{ name: "Google", use: "his calendar, read and changed by his own hand, never an entry others are on" }],
     measure: "to-dos finished, habits kept and goals moved",
   },
   lore: { submind: "skippy", agents: [], house: [], section: "The Lattice's hours", lines: "skippy" },

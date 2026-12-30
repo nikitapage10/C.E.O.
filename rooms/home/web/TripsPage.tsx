@@ -20,10 +20,14 @@ const KITS: Array<[string, string[]]> = [
 ];
 const BOOKED: Array<[string, string, IconName]> = [["fly", "Flight", "trip"], ["stay", "Stay", "bed"], ["car", "Car", "car"], ["do", "Activity", "map"], ["doc", "Other", "doc"]];
 
+const LATEST = 6;
+
 export function TripsPage() {
   const h = useHome();
   const { trip, tripFilter, tripTab } = useUi();
-  const list = h.trips.filter((t) => !tripFilter || t.st === tripFilter);
+  // The ones behind him go back years (Frontier's journal keeps them): the page starts with the latest few, and Past has them all.
+  const behind = h.trips.filter((t) => t.st === "Past"), older = new Set(behind.slice(LATEST));
+  const list = h.trips.filter((t) => (tripFilter ? t.st === tripFilter : !older.has(t) || t.id === trip));
   const t = list.find((x) => x.id === trip) ?? list[0];
   return (
     <div className="pg">

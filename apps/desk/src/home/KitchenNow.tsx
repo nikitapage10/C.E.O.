@@ -5,8 +5,8 @@ import { useMeals } from "../../../../rooms/haven/web/kitchen/useMeals.ts";
 import { useHome } from "../../../../rooms/home/web/data.ts";
 
 const none = () => {};
-/** The kitchen in one line, for the wall on Home (#1360): only what he needs right now. What's short for tonight, what to take out, or what's for dinner. */
-export default function WallKitchen() {
+/** The kitchen in one line, for the top of Home (#1360): only what he needs right now. What's short for tonight, what to take out, or what's for dinner. */
+export default function KitchenNow() {
   const h = useHome();
   const meals = useMeals(none), f = meals.view, at = f?.week ? todayIn(f.week.start, new Date(h.now)) : -1, slot = f?.week?.slots[at];
   if (meals.load === "idle") return null;

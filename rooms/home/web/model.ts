@@ -295,7 +295,8 @@ export const tripDates = (t: Trip): string => {
   if (!t.from) return "No dates yet";
   const f = new Date(`${t.from}T12:00:00`), l = t.to ? new Date(`${t.to}T12:00:00`) : null;
   const m = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
-  return !l || t.to === t.from ? m(f) : f.getMonth() === l.getMonth() ? `${m(f)} to ${l.getDate()}` : `${m(f)} to ${m(l)}`;
+  const y = f.getFullYear() < new Date().getFullYear() ? `, ${(l ?? f).getFullYear()}` : "";
+  return (!l || t.to === t.from ? m(f) : f.getMonth() === l.getMonth() ? `${m(f)} to ${l.getDate()}` : `${m(f)} to ${m(l)}`) + y;
 };
 export const packedOf = (t: Trip): [number, number] => {
   const l = t.pk.flatMap((p) => p.l);

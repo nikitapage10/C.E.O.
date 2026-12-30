@@ -226,22 +226,22 @@ comes in as dates and places only (`scripts/photo-dates.py`, then `web/album.ts`
 view, nothing invented, and his home only in the private store. Once a day it writes what was in his calendar and is over into the journal (`web/past.ts`: only outings with a hall of their own); Skippy writes a memory he tells (`frontier_remember`).
 
 Home (#1360) came later and is the Desk's first page, at `/` and `/home`; the Senate moved to `/senate`. `web/HomePage.tsx`
-is the day: the Tide (`tide.ts`, one WebGL sheet of points, where now is a line of light and each thing ahead a swell),
-then the panels (narrow windows only, see below). `web/layout.ts` decides which panels stand there: by the hour, by what he uses at that hour and what he
+is the day as one current of light with his to-dos under it (`web/current/`, below), then the panels. `web/layout.ts` decides which panels stand there: by the hour, by what he uses at that hour and what he
 puts off (counts only, halved every three weeks), by what he pinned, or exactly as he arranged them. A snoozed panel comes
 back by itself. Its items live in one private file through `/api/home`, merged item by item so two devices agree; to-dos
 stay in the Desk's own list and lists stay the Haven's (`web/lists.ts`), never copied. What it shows of other rooms (food,
 gym, plants, lights, mail) the Desk gathers for it in `apps/desk/src/home/`, since a room never imports another.
 
-On a computer 1080 pixels wide or more the day is the wall instead of the Tide (`web/wall/`): a rendered picture for day,
-dusk and night (`art/README.md`) with live panels laid on it, where `place.json` says. The window shows the real sky from
-`outside.ts`. `wallDay.ts` works out the schedule, what comes first and what to wear, with no drawing in it, so it is
-tested alone. What the wall already shows (`ON_WALL` in `wide.ts`) is left out of the panels below it. There is no left
-rail: Home's pages are in the Desk's top bar.
-
-On a phone the same stone comes in three pieces (`web/wall/PhoneWall.tsx`): the window, with the lamps on its sill asking
-how he is; the long alcove, whose middle stretches with his day (`web/phone.tsx`); and a foot of four small alcoves for the
-quick views. Today and its to-dos come before the quick views.
+The current (picked by Nikita on 2026-12-30, after he turned down the Tide and the wall) is his day from left to right:
+fine gold threads, loose where he is free and drawn tight where something is booked, dimmed behind now. `shape.ts` turns the plans into
+that shape and finds each name a place where it covers nothing (what must stay clear marks itself `data-keep`);
+`day.ts` says what the headline is; both are pure and tested alone. The height at each plan is a plain number per knot, so
+something else may set it later. `stream.ts` draws the light: it lays the threads down once into a floating-point picture
+and from then on only bends and lights that picture, so a slow Mac can keep it moving; a machine that draws in software
+gets fewer threads that stand still, and a browser without WebGL2 gets a plain line. `Stage.tsx` puts words, now and the
+carried to-do on it, for a computer and (as `near`) for a phone, where `phone.tsx` follows with the to-dos and the quick
+views. What the top already shows (`ON_TOP`) is left out of the panels below it. Its look: no boxes, no pictures of
+things, one gold, Geist, near-black. There is no left rail: Home's pages are in the Desk's top bar.
 
 Step 14 removed the one-line re-exports the moves left in `apps/world/src/desk` (the engine's old paths from step 2 and
 the rooms' from steps 5 to 13): every importer, in the Desk, the Lattice, the rooms and the tests, now imports the file

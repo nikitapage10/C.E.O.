@@ -1,7 +1,7 @@
 import { carrierOf, markFit, TILE } from "../../../../rooms/haven/web/carriers.ts";
 
-/** Who brought the parcel, as their own logo on its label (Home's wall, #1360). Nothing for one with no mark. */
-export default function WallCarrier({ name }: { name: string }) {
+/** Who brought the parcel, as their own logo (Home, #1360). Nothing for one with no mark. */
+export default function CarrierMark({ name }: { name: string }) {
   const c = carrierOf(name);
   if (!c) return null;
   const w = 100 * TILE, at = markFit(c.box, w, 100);

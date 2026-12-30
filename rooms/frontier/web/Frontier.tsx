@@ -21,7 +21,7 @@ import { GoThere, KeyPanel, LENSES, NextUp, PlaceCard, PlacesPanel, QuestCard, Q
 import { dropPhoto, pilesOf, readTaken, sendPhoto } from "./photos.ts";
 import { STARS, starsAt } from "./stars.ts";
 import { Survey, type Near } from "./survey.tsx";
-import { aheadOf, awayAt, CATS, colorOf, facing, HOME_COLOR, HOME_ID, isAhead, kmBetween, MEMORY_COLOR, memoriesOf, memoryValue, momentIn, movedOf, pinOf, placesOf, placeValue, questsOf, roundOf, settleOf, storyOf, type Stop, TRIP_COLOR, tripPins, type Cat, type Memory, type Place, type Point, type Quest } from "./places.ts";
+import { aheadOf, awayAt, CATS, colorOf, facing, HOME_COLOR, HOME_ID, isAhead, kmBetween, MEMORY_COLOR, memoriesOf, memoryValue, momentIn, movedOf, pinOf, placesOf, placeValue, questsOf, roundOf, settleOf, storyOf, type Stop, TRIP_COLOR, tripPins, type Cat, type Memory, type Place, type Point, type Quest, type TripPin } from "./places.ts";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./frontier.css";
 
@@ -59,6 +59,11 @@ const ME_KEY = "frontier:me";
 /** Close enough to a place to offer a check-in, in kilometres. */
 const HERE_KM = 0.12;
 const TRIP_LIGHT = { Booked: 1, Past: 0.55, Idea: 0.35 } as const;
+/** One line to each city, however often he went, as bright as the latest trip there. A year on, it is a trace. */
+function linesOf(pins: readonly TripPin[], home: { lat: number; lng: number }, today: string): Array<{ a: Point; b: Point; color: string; w: number }> {
+  const yearAgo = `${+today.slice(0, 4) - 1}${today.slice(4)}`, lit = pins.flatMap((p) => (p.place && kmBetween(p.place, home) > 60 ? [{ at: p.place, idea: p.trip.st === "Idea", w: p.trip.st === "Past" && (p.trip.to ?? p.trip.from ?? "") < yearAgo ? 0.2 : TRIP_LIGHT[p.trip.st] }] : [])).sort((a, b) => b.w - a.w);
+  return lit.filter((x, i) => !lit.slice(0, i).some((y) => kmBetween(x.at, y.at) < 60)).map((x) => ({ a: point(home), b: point(x.at), color: x.idea ? TRIP_COLOR : HOME_COLOR, w: x.w }));
+}
 /** Still only for someone who asked their computer for less motion. The light version draws less, but its lights keep moving (Nikita, 2026-12-24). */
 const calmNow = asksStill;
 const point = (p: { lat: number; lng: number }): Point => [p.lng, p.lat];
@@ -233,8 +238,8 @@ export function Frontier() {
   useEffect(() => w?.setOpen(openId), [w, openId, spots]);
   useEffect(() => w?.setFog(fog), [w, fog]);
   useEffect(() => {
-    if (w) w.setArcs(home && !hide ? [...pins.flatMap((p) => (p.place ? [{ a: point(home), b: point(p.place), color: p.trip.st === "Idea" ? TRIP_COLOR : HOME_COLOR, w: TRIP_LIGHT[p.trip.st] }] : [])), ...(step ? places.filter((p) => p.k).map((p) => ({ a: point(home), b: point(p), color: colorOf(p), w: 0.8 })) : [])] : []);
-  }, [w, pins, places, step, home, hide]);
+    if (w) w.setArcs(home && !hide ? [...linesOf(pins, home, today), ...(step ? places.filter((p) => p.k).map((p) => ({ a: point(home), b: point(p), color: colorOf(p), w: 0.8 })) : [])] : []);
+  }, [w, pins, places, step, home, hide, today]);
 
   /* ── the survey: he is asked where he goes, once, on the map itself ── */
   const left = useMemo(() => askedOf(new Set(places.flatMap((p) => (p.k ? [p.k] : []))), passed), [places, passed]);
@@ -726,7 +731,7 @@ export function Frontier() {
     />
   ) : memory ? (
     <MemoryCard
-      key={memory.id} memory={memory} today={today} busy={busy} {...(inTrip && { trip: inTrip })} {...(places.find((p) => p.id === memory.p) && { place: places.find((p) => p.id === memory.p)! })}
+      key={memory.id} memory={memory} more={memories.filter((m) => m.id !== memory.id && kmBetween(m, memory) < 0.15)} onOpenMemory={(id) => show({ type: "memory", id })} today={today} busy={busy} {...(inTrip && { trip: inTrip })} {...(places.find((p) => p.id === memory.p) && { place: places.find((p) => p.id === memory.p)! })}
       act={isAhead(memory, today) && <GoThere to={memory} name={memory.n} go={`memory.${memory.id}`} />}
       onBack={() => show(null)} onSave={(m) => saveMemory(m, "Saved")} onPhotos={(f) => void pin(f, { moment: memory, at: memory })} onOpenTrip={(id) => show({ type: "trip", id })} onOpenPlace={openPlace}
       onDrop={(id) => {

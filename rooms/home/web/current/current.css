@@ -1,0 +1,395 @@
+/* The top of Home (#1360, "Current"): the day as one stream of gold light, and what he has to do under it. No boxes. */
+.hm:has(.hm-cs) {
+  --hi: #f3f4f6;
+  --hm: #a9b0bb;
+  --hd: #868e9b;
+  --au: #f3cf96;
+  font-family: "Geist Variable", system-ui, sans-serif;
+  letter-spacing: -0.008em;
+}
+.hm .hm-cur {
+  max-width: 2160px;
+  margin: -16px auto 26px;
+  color: var(--hi);
+}
+.hm .hm-cs {
+  position: relative;
+  margin: 0 -18px;
+  height: clamp(430px, calc(100svh - 420px), 660px);
+}
+.hm .hm-cs > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 12%, #000 78%, transparent);
+}
+.hm .hm-head {
+  position: absolute;
+  left: clamp(26px, 4vw, 74px);
+  top: 26px;
+  max-width: min(46%, 640px);
+}
+.hm .hm-date {
+  font-size: 15px;
+  color: var(--hm);
+}
+.hm .hm-date span::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 10px 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.hm .hm-head h1 {
+  margin: 9px 0 10px;
+  font-weight: 320;
+  font-size: clamp(38px, 4vw, 64px);
+  line-height: 1.02;
+  letter-spacing: -0.036em;
+  text-wrap: balance;
+}
+.hm .hm-then {
+  font-size: 17px;
+  color: #ced3db;
+}
+.hm .hm-then a {
+  margin-left: 14px;
+  color: var(--au);
+  text-decoration: none;
+}
+.hm .hm-then a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hm .hm-arnd {
+  position: absolute;
+  right: clamp(26px, 4vw, 74px);
+  top: 30px;
+  display: flex;
+  gap: 38px;
+  max-width: 48%;
+}
+.hm .hm-bit {
+  position: relative;
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+}
+.hm .hm-bit b {
+  display: block;
+  font-weight: 500;
+}
+.hm .hm-bit > span {
+  display: block;
+  max-width: 230px;
+  font-size: 14px;
+  color: var(--hm);
+}
+.hm .hm-bit:hover b {
+  color: var(--au);
+}
+.hm .hm-bit i {
+  position: absolute;
+  right: calc(100% + 14px);
+  top: 2px;
+}
+.hm .hm-bit i svg {
+  display: block;
+  height: 36px;
+  border-radius: 7px;
+}
+.hm .hm-bit:has(i) {
+  margin-left: 66px;
+}
+
+/* The words on the stream */
+.hm .hm-hrs > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.hm .hm-hrs line {
+  stroke: #fff;
+  stroke-opacity: 0.6;
+}
+.hm .hm-hrs line.dim {
+  stroke-opacity: 0.24;
+}
+.hm .hm-pl {
+  fill: none;
+  stroke: #e9bd78;
+  stroke-width: 3;
+}
+.hm .hm-ev {
+  position: absolute;
+  white-space: nowrap;
+  text-align: left;
+  text-shadow: 0 0 14px #06080c, 0 0 5px #06080c;
+}
+.hm .hm-ev b {
+  display: block;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 20px;
+}
+.hm .hm-ev > span {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  color: #b9bfc9;
+}
+.hm .hm-ev.lf {
+  text-align: right;
+}
+.hm .hm-ev.past,
+.hm .hm-ev.th {
+  opacity: 0.6;
+}
+.hm .hm-ev.nx b {
+  font-weight: 350;
+  font-size: 27px;
+  line-height: 33px;
+  letter-spacing: -0.028em;
+}
+.hm .hm-ev:hover {
+  opacity: 1;
+}
+.hm .hm-ev:hover b {
+  color: var(--au);
+}
+.hm .hm-ev.bare {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.hm .hm-ev.bare::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+}
+.hm .hm-no {
+  position: absolute;
+  right: clamp(26px, 4vw, 74px);
+  bottom: 12px;
+  color: var(--hd);
+  font-size: 15px;
+}
+.hm .hm-no :is(button, a) {
+  margin-left: 12px;
+  color: var(--au);
+  text-decoration: none;
+}
+.hm .hm-days {
+  position: absolute;
+  left: clamp(26px, 4vw, 74px);
+  bottom: 6px;
+  display: flex;
+  gap: 18px;
+  font-size: 15px;
+  color: var(--hd);
+}
+.hm .hm-days button {
+  min-height: 32px;
+}
+.hm .hm-days [aria-pressed="true"],
+.hm .hm-days button:hover {
+  color: var(--hi);
+}
+.hm .hm-all {
+  margin-left: 10px;
+  color: var(--hm);
+}
+.hm .hm-cs::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: linear-gradient(transparent, rgba(243, 207, 150, 0.1), transparent);
+}
+.hm .hm-cs.ov::after {
+  opacity: 1;
+}
+
+/* What he has to do */
+.hm .hm-do {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 60px;
+  padding: 26px clamp(8px, calc(4vw - 18px), 56px) 0;
+}
+.hm .hm-lead,
+.hm .hm-rows li {
+  transition: opacity 0.4s, transform 0.4s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.hm .hm-do .x {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.hm .hm-lw {
+  display: block;
+  font-weight: 340;
+  font-size: clamp(27px, 2.6vw, 40px);
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.hm .hm-lead p:not(.hm-lw) {
+  margin-top: 12px;
+  font-size: 15px;
+  color: var(--hm);
+}
+.hm .hm-do .soon {
+  color: var(--au) !important;
+}
+.hm .hm-acts {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 22px;
+  font-size: 16px;
+}
+.hm .hm-done {
+  height: 46px;
+  padding: 0 26px;
+  border-radius: 23px;
+  background: var(--au);
+  color: #17110a;
+  font-weight: 500;
+  transition: background 0.2s, transform 0.15s;
+}
+.hm .hm-done:hover {
+  background: #ffe0b0;
+}
+.hm .hm-done:active {
+  transform: scale(0.96);
+}
+.hm .hm-put {
+  min-height: 44px;
+  color: var(--hm);
+}
+.hm .hm-put:hover,
+.hm .hm-more:hover {
+  color: var(--hi);
+}
+.hm .hm-rows ul {
+  margin: -13px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hm .hm-rows li {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+.hm .hm-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  margin-left: -11px;
+}
+.hm .hm-tick i {
+  width: 21px;
+  height: 21px;
+  border: 1.4px solid rgba(255, 255, 255, 0.48);
+  border-radius: 50%;
+  transition: background 0.2s, border-color 0.2s;
+}
+.hm .hm-tick:hover i,
+.hm .x .hm-tick i {
+  border-color: var(--au);
+  background: var(--au);
+}
+.hm .hm-tw {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 16px 11px 6px;
+  font-size: 16.5px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.hm .hm-rows small {
+  flex: none;
+  font-size: 14px;
+  color: var(--hd);
+}
+.hm .hm-say {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  margin: 8px 150px 0 0;
+  padding: 0 8px 0 20px;
+  border-radius: 25px;
+  background: rgba(255, 255, 255, 0.065);
+}
+.hm .hm-say:focus-within {
+  background: rgba(255, 255, 255, 0.1);
+}
+.hm .hm-say input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 16px;
+}
+.hm .hm-say input::placeholder {
+  color: var(--hd);
+  opacity: 1;
+}
+.hm .hm-say button {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 18px;
+  background: var(--au);
+  color: #17110a;
+  font-weight: 500;
+}
+.hm .hm-more {
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--hd);
+}
+.hm .hm-rows .hm-more {
+  padding-left: 39px;
+}
+@media (max-width: 1000px) {
+  .hm .hm-do {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+  }
+  .hm .hm-arnd {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* The panels under it stand back: one flat, quiet tone, no edge and no shine */
+.hm:has(.hm-cs) .pg .hm-gl {
+  border: 0;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.hm:has(.hm-cs) .pg .hm-gl::after,
+.hm:has(.hm-cs) .pg .hm-gl::before {
+  content: none;
+}

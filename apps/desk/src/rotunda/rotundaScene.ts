@@ -300,7 +300,8 @@ async function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): Promise<{
   const hard = document.createElement("canvas");
   hard.width = W + PAD * 2;
   hard.height = H + PAD * 2;
-  const hx = hard.getContext("2d");
+  // On the processor: the graphics card saves the drawing up until it is read back, then does it all in one go (2.1 s).
+  const hx = hard.getContext("2d", { willReadFrequently: true });
   if (!hx) return null;
   const px = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
@@ -350,7 +351,7 @@ async function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): Promise<{
     const c = document.createElement("canvas");
     c.width = W2;
     c.height = H2;
-    const x = c.getContext("2d");
+    const x = c.getContext("2d", { willReadFrequently: true });
     if (!x) return null;
     x.filter = `blur(${px}px)`;
     x.drawImage(src, 0, 0);
@@ -361,7 +362,7 @@ async function silhouette(body: SkinnedMesh, yaw = 0.3, pitch = 0.04): Promise<{
   const rimC = document.createElement("canvas");
   rimC.width = W2;
   rimC.height = H2;
-  const rx = rimC.getContext("2d");
+  const rx = rimC.getContext("2d", { willReadFrequently: true });
   if (!rx) return null;
   const rimD = rx.createImageData(W2, H2);
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W2 && y < H2 && sharp[(y * W2 + x) * 4 + 3]! > 127;

@@ -56,7 +56,7 @@ export function mergeItem(key: string, had: Item | undefined, next: Item): Item 
   if (!had) return next;
   if (key.startsWith("day:") && had.v && next.v) {
     const [old, late] = had.at > next.at ? [next.v, had.v] : [had.v, next.v];
-    return { v: { ...old, ...late, h: { ...obj(old.h), ...obj(late.h) }, ...((old.m || late.m) && { m: { ...obj(old.m), ...obj(late.m) } }) }, at: Math.max(had.at, next.at) };
+    return { v: { ...old, ...late, h: { ...obj(old.h), ...obj(late.h) }, ...(Boolean(old.m || late.m) && { m: { ...obj(old.m), ...obj(late.m) } }) }, at: Math.max(had.at, next.at) };
   }
   return next.at >= had.at ? next : had;
 }

@@ -28,7 +28,7 @@ export const COVER_MAX = 200 * 1024;
 export interface Volume {
   sku: string;
   title: string;
-  series: { name: string; at: string } | null;
+  series: { name: string; at: string | null } | null;
   part: { n: number; of: number } | null;
   /** When it was bought (ms). */
   at: number;
@@ -41,12 +41,14 @@ export interface Seen {
 }
 interface Shelf {
   v: 1;
-  /** The past orders have been read. */
-  read: boolean;
+  /** The reading rule (RULE) the past orders were last read by; a newer rule reads them all again. */
+  rule: number;
   volumes: Volume[];
   seen: Record<string, Seen>;
 }
-const EMPTY: Shelf = { v: 1, read: false, volumes: [], seen: {} };
+/** Goes up when `readOrder` learns something: 2 opens a set into its volumes, 3 knows a story between two numbers. */
+const RULE = 3;
+const EMPTY: Shelf = { v: 1, rule: 0, volumes: [], seen: {} };
 
 export const isGraphicOrder = (from: string, subject: string): boolean => fromAddressOf(from) === GRAPHIC_SENDER && /^GraphicAudio: New Order # ?\d+$/i.test(subject.trim());
 
@@ -55,27 +57,41 @@ export const keyOf = (title: string, part: number): string => `${title.toLowerCa
 
 /** An order's words → the volumes in it. `body` is the mail as plain text. */
 export function readOrder(at: number, body: string): Volume[] {
-  const t = body.replace(/[\s|*]+/g, " ").slice(0, 200_000);
+  const t = body
+    .slice(0, 200_000)
+    .replace(/[|*]+/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n");
   const out = new Map<string, Volume>();
   let from = 0;
-  for (const m of t.matchAll(/ SKU: ?([A-Z0-9][A-Z0-9-]{3,39})\b/g)) {
-    // The name sits between the last price (or the table's head) and its code.
-    const name = t.slice(from, m.index).split(/\$\d[\d,]*\.\d\d|\bQty Price\b|\bDownload Formats?\b/i).at(-1)!.replace(/^[ -]+/, "").trim();
+  for (const m of t.matchAll(/\sSKU: ?([A-Z0-9][A-Z0-9-]{3,39})\b/g)) {
+    // The name is on its code's own line, or on the line above.
+    const name = t.slice(from, m.index).split("\n").at(-1)!.trim();
     from = m.index + m[0].length;
     const sku = m[1]!;
     if (!name || name.length > 240) continue;
-    const parts = /^(.*?) \(?(\d{1,2}) of (\d{1,2})\)?$/i.exec(name);
-    const whole = parts?.[1] ?? name;
-    const inSeries = /^(.{1,120}?) (\d{1,3}(?:\.\d)?): (.{1,160})$/.exec(whole);
-    out.set(sku, {
-      sku,
-      title: inSeries?.[3] ?? whole,
-      series: inSeries ? { name: inSeries[1]!, at: inSeries[2]! } : null,
-      part: parts ? { n: Number(parts[2]), of: Number(parts[3]) } : null,
-      at,
-    });
+    // A set names itself, then what is in it, each as "1 x Name $0.00".
+    const rest = t.slice(from);
+    const next = rest.search(/\sSKU: ?[A-Z0-9]/);
+    const inside = [...(next < 0 ? rest : rest.slice(0, next)).matchAll(/\b\d x (.{1,240}?)\s\$0\.00/g)].map((x) => x[1]!);
+    if (inside.length) inside.forEach((n, i) => out.set(`${sku}.${i + 1}`, volume(`${sku}.${i + 1}`, n, at)));
+    else out.set(sku, volume(sku, name, at));
   }
   return [...out.values()];
+}
+
+function volume(sku: string, name: string, at: number): Volume {
+  const parts = /^(.*?) \(?(\d{1,2}) of (\d{1,2})\)?$/i.exec(name);
+  const whole = parts?.[1] ?? name;
+  // "A Saga 5: The Long Night", or a story beside the numbered ones: "A Saga: Small Hours".
+  const inSeries = /^(.{1,120}?)(?: (\d{1,3}(?:\.\d)?))?: (.{1,160})$/.exec(whole);
+  return {
+    sku,
+    title: inSeries?.[3] ?? whole,
+    series: inSeries ? { name: inSeries[1]!, at: inSeries[2] ?? null } : null,
+    part: parts ? { n: Number(parts[2]), of: Number(parts[3]) } : null,
+    at,
+  };
 }
 
 const same = (a: Volume, b: Volume) => a.sku === b.sku || keyOf(a.title, a.part?.n ?? 1) === keyOf(b.title, b.part?.n ?? 1);
@@ -132,10 +148,10 @@ export function graphicShelf(blob: BlobBackend): GraphicShelf {
     return got.v === 1 && Array.isArray(got.volumes) ? got : EMPTY;
   };
   return {
-    needsBackfill: async () => !(await read()).read,
+    needsBackfill: async () => (await read()).rule !== RULE,
     add: (volumes, all = false) =>
       updateJson<Shelf, void>(blob, GRAPHIC_PATH, EMPTY, (cur) => ({
-        next: volumes.length || (all && !cur.read) ? { ...cur, read: cur.read || all, volumes: withVolumes(cur.volumes, volumes) } : null,
+        next: volumes.length || all ? { ...cur, rule: all ? RULE : (cur.rule ?? 0), volumes: withVolumes(all ? [] : cur.volumes, volumes) } : null,
         result: undefined,
       })),
     books: async () => {

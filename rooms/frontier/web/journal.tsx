@@ -13,7 +13,7 @@ import { CATS, colorOf, HOME_COLOR, HOME_ID, isAhead, kmBetween, MEMORY_COLOR, m
 
 export const momentMark = (m: Memory): Mark => m.c ?? "moment";
 const hourOf = (m: Memory) => (m.a !== undefined ? clockAp(m.a) : "");
-const lineOf = (m: Memory, today: string) => [m.d >= today ? dayWord(m.d, today) : shortDate(m.d), hourOf(m), m.at !== m.n && m.at].filter(Boolean).join(", ");
+const lineOf = (m: Memory, today: string, year = false) => [m.d >= today ? dayWord(m.d, today) : year ? yearly(m.d, today) : shortDate(m.d), hourOf(m), m.at !== m.n && m.at].filter(Boolean).join(", ");
 
 export const tripWhen = (p: TripPin, today: string): string => {
   const { from, to } = p.trip;
@@ -23,11 +23,11 @@ export const tripWhen = (p: TripPin, today: string): string => {
 };
 const photosIn = (list: readonly Memory[]) => list.flatMap((m) => m.ph);
 
-function Moment({ m, today, onOpen }: { m: Memory; today: string; onOpen: (id: string) => void }) {
+function Moment({ m, today, year, onOpen }: { m: Memory; today: string; year?: boolean; onOpen: (id: string) => void }) {
   return (
     <button type="button" className="fr-moment" style={tint(m.c ? CATS[m.c].c : MEMORY_COLOR)} data-coming={m.d > today || undefined} onClick={() => onOpen(m.id)}>
       <MarkIcon m={momentMark(m)} />
-      <span><b>{m.n}</b><small>{lineOf(m, today)}</small>{m.t && <q>{m.t.split("\n")[0]!.slice(0, 110)}</q>}</span>
+      <span><b>{m.n}</b><small>{lineOf(m, today, year)}</small>{m.t && <q>{m.t.split("\n")[0]!.slice(0, 110)}</q>}</span>
       {m.ph[0] && <img src={photoUrl(m.ph[0], true)} alt="" loading="lazy" />}
     </button>
   );
@@ -154,8 +154,8 @@ export function MemoryForm({ today, start, near, onSave, onCancel }: { today: st
   );
 }
 
-export function MemoryCard({ memory: m, today, trip, place, busy, act, onBack, onSave, onRemove, onPhotos, onDrop, onOpenTrip, onOpenPlace, onPlace }: {
-  memory: Memory; today: string; trip?: TripPin; place?: Place; busy: boolean; act?: React.ReactNode; onBack: () => void; onSave: (m: Memory) => void; onRemove: () => void; onPhotos: (f: File[]) => void; onDrop: (id: string) => void;
+export function MemoryCard({ memory: m, more, onOpenMemory, today, trip, place, busy, act, onBack, onSave, onRemove, onPhotos, onDrop, onOpenTrip, onOpenPlace, onPlace }: {
+  memory: Memory; /** The other times at the same spot. */ more: Memory[]; onOpenMemory: (id: string) => void; today: string; trip?: TripPin; place?: Place; busy: boolean; act?: React.ReactNode; onBack: () => void; onSave: (m: Memory) => void; onRemove: () => void; onPhotos: (f: File[]) => void; onDrop: (id: string) => void;
   onOpenTrip: (id: string) => void; onOpenPlace: (id: string) => void; onPlace: () => void;
 }) {
   const [edit, setEdit] = useState(false), coming = isAhead(m, today);
@@ -188,6 +188,7 @@ export function MemoryCard({ memory: m, today, trip, place, busy, act, onBack, o
             {!place && <button type="button" className="fr-more" onClick={onPlace}>I go here a lot: make it one of my places</button>}
             <button type="button" className="fr-more" onClick={onRemove}>Take it off the map</button>
           </details>
+          {more.length > 0 && <section className="fr-also"><h3>Also here</h3>{more.map((x) => <Moment key={x.id} m={x} today={today} year onOpen={onOpenMemory} />)}</section>}
         </>
       )}
     </div>

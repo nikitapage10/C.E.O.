@@ -50,7 +50,7 @@ export function usePull(plans: readonly Plan[], from: number, on: boolean): Pull
       const was = kept[g.k] ?? null, now = made(g, u, w);
       if (!was && !now) return;
       write({ [g.k]: now });
-      if (!quiet) say(now ? (u > 0 ? "It gave" : "It took") : "Taken off", () => write({ [g.k]: was }));
+      if (!quiet) say(now ? (u > 0 ? "Gave you something" : "Took something out of you") : "Taken off", () => write({ [g.k]: was }));
     },
     move: (a, b) => {
       const m = kept[a.k];

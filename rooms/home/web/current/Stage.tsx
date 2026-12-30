@@ -8,6 +8,10 @@ import { plansOf, startOf } from "../plans.ts";
 import { titleOf } from "../thread.ts";
 import { addDays, clock, clockAp } from "../time.ts";
 import { open } from "../ui.ts";
+import { bendAt } from "../pull/pull.ts";
+import { PullLine, stands } from "../pull/Pull.tsx";
+import { usePull } from "../pull/usePull.ts";
+import { markFor } from "../../../../api/_home/marks.ts";
 import { heightAt, hourAt, hoursOf, shapeOf, xOf, type Box, type Frame, type Knot } from "./shape.ts";
 import { startStream, type Stream } from "./stream.ts";
 import "./current.css";
@@ -44,6 +48,9 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
   const left = today.some((p) => (p.home ?? p.e.b) > h.hour), [picked, pick] = useState<0 | 1 | null>(null);
   const which = picked ?? (!left && tomorrow.length ? 1 : 0), day = which ? next : h.today, hour = which ? null : h.hour;
   const plans = (which ? tomorrow : today).filter((p) => !near || which || (p.home ?? p.e.b) > h.hour), bars = h.cal.bars(day);
+  // The check-in (#1394): the line is level but for what he pulled up or down.
+  const begun = useMemo(() => today.map((p) => ({ ...p, e: { ...p.e, a: startOf(p) } })), [today]);
+  const pull = usePull(begun, near ? h.hour - 0.85 : 0, hour !== null), reach = near ? 44 : 68;
 
   const google = useGoogleCalendar((g) => g.state), note = near ? null : googleNote(google);
 
@@ -72,7 +79,8 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
   const mine = plans.filter((p) => !p.theirs), first = mine.find((p) => hour === null || startOf(p) > hour) ?? null;
   const said: Said[] = plans.map((p) => {
     const lead = p === first && !which, n = titleOf(p.e.n, near ? 24 : lead ? 34 : 28);
-    const s = p.leave !== null && (hour === null || p.leave > hour) ? `${clockAp(p.e.a)}, leave by ${clock(p.leave)}` : hour !== null && p.e.a <= hour && p.e.b > hour ? `Until ${clock(p.e.b)}` : clockAp(p.e.a);
+    const mark = which ? null : markFor(h.facts.marks, p.e)?.[1];
+    const s = mark ? `${clockAp(p.e.a)}, ${stands({ mark }).toLowerCase()}` : p.leave !== null && (hour === null || p.leave > hour) ? `${clockAp(p.e.a)}, leave by ${clock(p.leave)}` : hour !== null && p.e.a <= hour && p.e.b > hour ? `Until ${clock(p.e.b)}` : clockAp(p.e.a);
     const w = Math.ceil(Math.max(wide(n, lead ? (near ? "400 19px" : "350 27px") : near ? "500 14px" : "500 15px"), wide(s, near ? "400 13px" : "400 14px"))) + 2;
     return { id: p.e.id, a: startOf(p), b: Math.max(p.home ?? p.e.b, startOf(p) + 0.2), w, h: lead ? (near ? 43 : 56) : near ? 36 : 40, next: lead, theirs: p.theirs, n, s, full: p.e.n, past: hour !== null && (p.home ?? p.e.b) <= hour };
   });
@@ -80,7 +88,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
   const view = useMemo(() => {
     if (!size) return null;
     const { W, H, keep } = size, top = near ? Math.max(0, ...keep.filter((k) => k.y < H * 0.4).map((k) => k.y + k.h)) : 0;
-    const f: Frame = { W, H, keep, ...hoursOf(said, near && hour !== null ? Math.floor(hour * 4) / 4 : hour, near), mid: near ? top + (H - top) * 0.52 : H * 0.57, swing: near ? (H - top) * 0.15 : Math.min(76, H * 0.14), loose: near ? 42 : Math.min(104, W * 0.07), tight: near ? 10 : 24, pad: near ? 16 : Math.min(56, W * 0.04) };
+    const f: Frame = { W, H, keep, ...hoursOf(said, near && hour !== null ? Math.floor(hour * 4) / 4 : hour, near), mid: near ? top + (H - top) * 0.52 : H * 0.57, swing: 5, loose: near ? 42 : Math.min(104, W * 0.07), tight: near ? 10 : 24, pad: near ? 16 : Math.min(56, W * 0.04) };
     return { f, s: shapeOf(said, f) };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -104,6 +112,9 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
     [],
   );
 
+  const lifts = view ? Object.values(pull.marks) : [];
+  /** How far the line is pulled at `x`, in pixels. */
+  const bend = (x: number) => (view && lifts.length ? -bendAt(lifts, hourAt(view.f, x)) * reach : 0);
   const at = useRef({ view, day, hour });
   at.current = { view, day, hour };
   useEffect(() => {
@@ -135,10 +146,10 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
             </radialGradient>
             {plain && <path className="hm-pl" d={line(view.s.run, view.s.x0, view.s.x1)} />}
             {view.s.labels.map((l) => (
-              <line key={l.id} x1={l.px} x2={l.px} y1={l.above ? l.y + 2 : l.py + 5} y2={l.above ? l.py - 5 : l.y + l.h - 2} className={of(l.id).past || of(l.id).theirs ? "dim" : ""} />
+              <line key={l.id} x1={l.px} x2={l.px} y1={l.above ? l.y + 2 : l.py + 5} y2={l.above ? l.py - 5 : l.y + l.h - 2} transform={`translate(0 ${bend(l.px)})`} className={of(l.id).past || of(l.id).theirs ? "dim" : ""} />
             ))}
             {hour !== null && (
-              <g transform={`translate(${nowX} ${heightAt(view.s, nowX)})`}>
+              <g transform={`translate(${nowX} ${heightAt(view.s, nowX) + bend(nowX)})`}>
                 <circle r="22" fill="url(#hm-gw)" />
                 <circle r="4.5" fill="#fff" />
               </g>
@@ -148,7 +159,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
         {view?.s.labels.map((l) => {
           const x = of(l.id);
           return (
-            <button key={l.id} type="button" className={`hm-ev ${x.next ? "nx" : ""} ${x.past ? "past" : ""} ${x.theirs ? "th" : ""} ${l.left ? "lf" : ""}`} style={{ left: l.x, top: l.y, width: l.w, height: l.h }} title={x.full} onClick={() => go(l.id)}>
+            <button key={l.id} type="button" className={`hm-ev ${x.next ? "nx" : ""} ${x.past ? "past" : ""} ${x.theirs ? "th" : ""} ${l.left ? "lf" : ""}`} style={{ left: l.x, top: l.y + bend(l.px), width: l.w, height: l.h }} title={x.full} onClick={() => go(l.id)}>
               <b>
                 <Private>{x.n}</Private>
               </b>
@@ -157,7 +168,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
           );
         })}
         {view?.s.bare.map((l) => (
-          <button key={l.id} type="button" className="hm-ev bare" style={{ left: l.px - 12, top: l.py - 12 }} title={of(l.id).full} aria-label={`${of(l.id).n}, ${of(l.id).s}`} onClick={() => go(l.id)} />
+          <button key={l.id} type="button" className="hm-ev bare" style={{ left: l.px - 12, top: l.py + bend(l.px) - 12 }} title={of(l.id).full} aria-label={`${of(l.id).n}, ${of(l.id).s}`} onClick={() => go(l.id)} />
         ))}
         {note ? (
           <p className="hm-no">
@@ -170,7 +181,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
             {(google === "not-connected" || google === "refused") && <a href="/connect">Connect</a>}
           </p>
         ) : (
-          which === 1 && !said.length && <p className="hm-no">Nothing planned tomorrow</p>
+          which === 1 && !said.length ? <p className="hm-no">Nothing planned tomorrow</p> : which === 0 && pull.fresh && <p className="hm-no hm-hint" data-keep="">{near ? "Pull it up if it gave you energy, down if it took it" : "Pull the line up when something gives you energy, down when it takes it"}</p>
         )}
         <div className="hm-days" data-keep="">
           {([["Today", 0], ["Tomorrow", 1]] as const).map(([t, k]) => (
@@ -185,6 +196,18 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
           )}
         </div>
       </section>
+      {view && hour !== null && (
+        <PullLine
+          pull={pull}
+          reach={reach}
+          W={view.f.W}
+          H={view.f.H}
+          at={(t) => {
+            const x = xOf(view.f, t);
+            return { x, y: heightAt(view.s, x) + bend(x) };
+          }}
+        />
+      )}
     </div>
   );
 }

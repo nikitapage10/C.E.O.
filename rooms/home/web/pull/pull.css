@@ -75,7 +75,7 @@
   pointer-events: auto;
   padding: 14px 14px 12px;
   border-radius: 20px;
-  background: rgba(13, 16, 22, 0.94);
+  background: rgba(13, 16, 22, 0.97);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
   font-size: 15px;
   text-align: left;
@@ -97,6 +97,7 @@
   padding: 0 14px;
   border-radius: 22px;
   color: #ced3db;
+  text-align: center;
 }
 .hm .hm-pick button:hover {
   color: #fff;
@@ -112,7 +113,7 @@
 .hm .hm-way2 .off {
   color: var(--hd);
 }
-.hm .hm-pick [aria-pressed="true"] {
+.hm .hm-pick :is(.hm-word, .hm-way2) button[aria-pressed="true"]:not(.off) {
   background: var(--au);
   color: #17110a;
 }
@@ -123,9 +124,12 @@
 .hm .hm-what button {
   padding: 0 6px;
 }
-.hm .hm-hint {
-  position: absolute;
-  color: var(--hd);
-  font-size: 15px;
-  pointer-events: none;
+@media (max-width: 760px) {
+  .hm .hm-cs .hm-hint {
+    left: 20px;
+    right: 20px;
+    bottom: 40px;
+    font-size: 14px;
+    text-align: left;
+  }
 }

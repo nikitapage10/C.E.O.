@@ -28,7 +28,7 @@ export const TOOLS: readonly RoomTool[] = [
     room: "home",
     title: "Read his marks",
     description:
-      "What Nikita marked as giving him something or taking it, by day. Call it when he asks how his day or week went, what wears him out or what lifts him. Say how many marks an answer rests on, and that it is too early to tell when there are fewer than eight of a kind. Never call it a diagnosis.",
+      "What Nikita marked as giving him something or taking it, by day. Call it when he asks how his day or week went, what wears him out or what lifts him, and before you help him plan a day or a week: then you may say once what things like it did before, and you move nothing because of it. Say how many marks an answer rests on, and that it is too early to tell when there are fewer than eight of a kind. Never call it a diagnosis.",
     input: { type: "object", properties: { days: { type: "integer", description: "How many days back, 14 when left out, 60 at most" } }, required: [], additionalProperties: false },
     effect: "read",
   },

@@ -430,6 +430,18 @@ export const CONNECTIONS: Connection[] = [
     when: "Only on your taps (Sign in, a search, a menu, the cart, Review, Place, Orders), and an order's status while you watch it after Place. Never otherwise polled.",
   },
   {
+    id: "audible",
+    name: "Audible",
+    room: "haven",
+    at: [{ system: "home" }],
+    serves: "The Haven's bookcase: your audiobooks, their covers and how far in you are (#1393)",
+    kinds: ["REST API"],
+    status: "live",
+    how: "Audible has no public API, so an Azure function reads your library over HTTPS the way the Audible phone app does. It isn't sanctioned by Audible and can stop working without notice. Read only: nothing is bought, played, downloaded or changed.",
+    auth: "Connect Audible in Boiler Room → Controls → Connections: you sign in on Amazon's own page and paste back the address it ends on. Your password never reaches the Desk. The device keys that buys are sealed in the private store with HOME_TOKEN_KEY; Disconnect takes the device off your Amazon account and forgets them.",
+    when: "Once a day, and when you ask (at most every ten minutes).",
+  },
+  {
     id: "bluebubbles",
     name: "BlueBubbles",
     room: "relay",

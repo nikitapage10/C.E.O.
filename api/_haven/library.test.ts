@@ -1,0 +1,186 @@
+import { createVerify, generateKeyPairSync, randomBytes } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { BlobPreconditionError, type BlobBackend } from "../_blob.js";
+import { MemoryAuthStore } from "../_desk/store.js";
+import { signedInCookie } from "../_desk/testing.js";
+import { beginSignIn, codeFrom, readLibrary, signedHeaders, type AudibleDevice } from "./audible.js";
+import { HomeVault, homeKey, vaultPath } from "./devices/vault.js";
+import { EVERY_MS, libraryGet, libraryPost, PENDING_MS, REFRESH_MS, RETRY_MS, runLibrary, type LibraryDeps } from "./library.js";
+import { readBook, type LibraryView } from "./libraryShape.js";
+
+/** The bookcase (#1393). Every title, code and key here is made up. */
+
+function fakeBlob() {
+  const files = new Map<string, { body: string; etag: string }>();
+  let v = 0;
+  const blob: BlobBackend = {
+    kind: "azureblob",
+    get: async (path) => {
+      const f = files.get(path);
+      return f ? { stream: new Response(f.body).body!, etag: f.etag, contentType: "application/json" } : null;
+    },
+    etag: async (path) => files.get(path)?.etag ?? null,
+    put: async (path, body, opts) => {
+      const cur = files.get(path);
+      if (opts.ifMatch ? cur?.etag !== opts.ifMatch : !opts.allowOverwrite && cur) throw new BlobPreconditionError("changed");
+      files.set(path, { body: String(body), etag: `e${++v}` });
+      return { pathname: path };
+    },
+    del: async (path) => void files.delete(path),
+  };
+  return { blob, files };
+}
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs1", format: "pem" } });
+const device: AudibleDevice = { adpToken: "{enc:made-up}", privateKey, refreshToken: "made-up-refresh" };
+const T0 = Date.parse("2026-12-30T18:00:00Z");
+const LANDED = "https://www.amazon.com/ap/maplanding?openid.mode=id_res&openid.oa2.authorization_code=MADEUPcode123";
+const DESK_KEY = randomBytes(32).toString("base64url");
+
+const title = (n: number, more: object = {}) => ({
+  asin: `B${String(n).padStart(9, "0")}`,
+  title: `Book ${n}`,
+  authors: [{ name: "A. Writer" }],
+  narrators: [{ name: "A. Reader" }],
+  series: [{ title: "A Series", sequence: "2" }],
+  product_images: { "500": "https://m.media-amazon.com/images/I/x.jpg" },
+  runtime_length_min: 600,
+  percent_complete: 40.5,
+  is_finished: false,
+  purchase_date: "2026-01-02T03:04:05Z",
+  content_type: "Product",
+  ...more,
+});
+
+interface Call {
+  url: string;
+  body: string;
+}
+function world(answers: { register?: () => Response; library?: (page: number) => Response } = {}) {
+  const { blob, files } = fakeBlob();
+  const vault = new HomeVault(blob, homeKey(randomBytes(32).toString("base64url"), "seal")!);
+  const store = new MemoryAuthStore();
+  const calls: Call[] = [];
+  const logs: string[] = [];
+  const f: LibraryDeps["fetch"] = async (url, init) => {
+    calls.push({ url, body: String(init?.body ?? "") });
+    if (url.endsWith("/auth/register")) return answers.register?.() ?? Response.json({ response: { success: { tokens: { mac_dms: { adp_token: device.adpToken, device_private_key: privateKey }, bearer: { access_token: "a", refresh_token: device.refreshToken }, website_cookies: [{ Name: "session", Value: "COOKIE" }] }, extensions: { customer_info: { name: "PRIVATE NAME" } } } } });
+    if (url.endsWith("/auth/token")) return Response.json({ access_token: "made-up-access" });
+    if (url.endsWith("/auth/deregister")) return Response.json({});
+    return answers.library?.(Number(new URL(url).searchParams.get("page"))) ?? Response.json({ items: [title(1), title(2, { is_finished: true })] });
+  };
+  const deps = (now = T0): LibraryDeps => ({ desk: { deskKey: DESK_KEY, store, now }, blob, vault, fetch: f, log: (l) => logs.push(l) });
+  const post = async (body: unknown, now = T0) => {
+    const cookie = await signedInCookie(DESK_KEY, now, store);
+    const res = await libraryPost(new Request("https://desk.test/api/haven-library", { method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify(body) }), deps(now));
+    return { status: res.status, body: (await res.json()) as LibraryView & { url?: string; error?: string; removed?: boolean } };
+  };
+  return { blob, files, vault, store, calls, logs, f, deps, post };
+}
+
+describe("reading a title", () => {
+  it("takes what the bookcase shows", () => {
+    expect(readBook(title(7))).toEqual({ id: "B000000007", title: "Book 7", subtitle: null, authors: ["A. Writer"], narrators: ["A. Reader"], series: { name: "A Series", at: "2" }, cover: "https://m.media-amazon.com/images/I/x.jpg", minutes: 600, percent: 40.5, finished: false, finishedAt: null, addedAt: Date.parse("2026-01-02T03:04:05Z") });
+    expect(readBook(title(8, { is_finished: true, percent_complete: 97 }))).toMatchObject({ finished: true, percent: 100 });
+  });
+  it("leaves out podcasts, nameless titles and pictures from anywhere else", () => {
+    expect(readBook(title(1, { content_type: "Podcast" }))).toBeNull();
+    expect(readBook(title(1, { title: " " }))).toBeNull();
+    expect(readBook(title(1, { product_images: { "500": "https://m.media-amazon.com.evil.example/x.jpg" } }))?.cover).toBeNull();
+    expect(readBook(null)).toBeNull();
+  });
+});
+
+describe("the sign-in", () => {
+  it("opens Amazon's own page and never repeats a secret", () => {
+    const a = beginSignIn(T0);
+    expect(a.url).toMatch(/^https:\/\/www\.amazon\.com\/ap\/signin\?/);
+    expect(a.url).not.toContain(a.pending.verifier);
+    expect(beginSignIn(T0).pending.verifier).not.toBe(a.pending.verifier);
+  });
+  it("takes the code only from Amazon's landing page", () => {
+    expect(codeFrom(` ${LANDED} `)).toBe("MADEUPcode123");
+    for (const bad of ["", "MADEUPcode123", LANDED.replace("https", "http"), LANDED.replace("www.amazon.com", "www.amazon.com.evil.example"), LANDED.replace("maplanding", "signin"), "https://www.amazon.com/ap/maplanding"]) expect(codeFrom(bad), bad).toBeNull();
+  });
+  it("signs a request so that Audible can check it", () => {
+    const h = signedHeaders(device, "GET", "/1.0/library?page=1", T0);
+    const [sig, ...date] = h["x-adp-signature"]!.split(":");
+    expect(date.join(":")).toBe("2026-12-30T18:00:00.000Z");
+    expect(createVerify("RSA-SHA256").update(`GET\n/1.0/library?page=1\n2026-12-30T18:00:00.000Z\n\n${device.adpToken}`).verify(publicKey, sig!, "base64")).toBe(true);
+  });
+  it("connects, reads the books, and keeps no cookie, name or plain key", async () => {
+    const w = world();
+    expect((await w.post({ action: "start" })).body.url).toContain("amazon.com/ap/signin");
+    const r = await w.post({ action: "finish", address: LANDED });
+    expect(r.body).toMatchObject({ state: "ok", pending: false, readAt: T0 });
+    expect(r.body.books.map((b) => b.finished)).toEqual([false, true]);
+    const kept = [...w.files.values()].map((x) => x.body).join("");
+    for (const secret of ["COOKIE", "PRIVATE NAME", "PRIVATE KEY", device.refreshToken, "MADEUPcode123"]) {
+      expect(kept).not.toContain(secret);
+      expect(w.logs.join()).not.toContain(secret);
+    }
+    expect(w.files.has(vaultPath("audible-pending"))).toBe(false);
+  });
+  it("needs a sign-in started here, in time, and says when Amazon refuses", async () => {
+    const w = world({ register: () => Response.json({}, { status: 400 }) });
+    expect(await w.post({ action: "finish", address: LANDED })).toMatchObject({ status: 409, body: { error: "expired" } });
+    await w.post({ action: "start" });
+    expect(await w.post({ action: "finish", address: "https://www.amazon.com/" })).toMatchObject({ status: 400, body: { error: "wrong-address" } });
+    expect(await w.post({ action: "finish", address: LANDED }, T0 + PENDING_MS)).toMatchObject({ status: 409 });
+    expect(await w.post({ action: "finish", address: LANDED })).toMatchObject({ status: 422, body: { error: "refused" } });
+    expect(await w.vault.read("audible")).toBeNull();
+  });
+  it("answers nobody without a passkey session", async () => {
+    const w = world();
+    expect((await libraryGet(new Request("https://desk.test/api/haven-library"), w.deps())).status).toBe(401);
+    expect((await libraryPost(new Request("https://desk.test/api/haven-library", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"action":"start"}' }), w.deps())).status).toBe(401);
+    expect(w.calls).toEqual([]);
+  });
+  it("takes only its own device off the account", async () => {
+    const w = world();
+    await w.post({ action: "start" });
+    await w.post({ action: "finish", address: LANDED });
+    expect((await w.post({ action: "disconnect" })).body).toMatchObject({ state: "none", books: [], removed: true });
+    expect(w.calls.at(-1)).toMatchObject({ url: "https://api.amazon.com/auth/deregister", body: '{"deregister_all_existing_accounts":false}' });
+    expect(await w.vault.read("audible")).toBeNull();
+  });
+});
+
+describe("the daily read", () => {
+  it("reads every page once", async () => {
+    const w = world({ library: (p) => Response.json({ items: p === 1 ? Array.from({ length: 200 }, (_, i) => title(i)) : [title(500)] }) });
+    expect(await readLibrary(w.f, device)).toHaveLength(201);
+    expect(w.calls).toHaveLength(2);
+  });
+  it("waits a day, an hour after a failure, and for him after a refusal, keeping the books", async () => {
+    let status = 200;
+    const w = world({ library: () => (status === 200 ? Response.json({ items: [title(1)] }) : new Response("", { status })) });
+    const beat = (now: number) => runLibrary({ blob: w.blob, vault: w.vault, fetch: w.f, now });
+    expect(await beat(T0)).toBe("idle");
+    await w.post({ action: "start" });
+    await w.post({ action: "finish", address: LANDED });
+    expect(await beat(T0 + EVERY_MS - 1)).toBe("idle");
+    status = 500;
+    let at = T0 + EVERY_MS;
+    expect(await beat(at)).toBe("failing");
+    expect(await beat(at + RETRY_MS - 1)).toBe("idle");
+    status = 401;
+    at += RETRY_MS;
+    expect(await beat(at)).toBe("refused");
+    expect(await beat(at + 10 * EVERY_MS)).toBe("idle");
+    const cookie = await signedInCookie(DESK_KEY, at, w.store);
+    const view = (await (await libraryGet(new Request("https://desk.test/api/haven-library", { headers: { cookie } }), w.deps(at))).json()) as LibraryView;
+    expect(view).toMatchObject({ state: "refused", readAt: T0 });
+    expect(view.books).toHaveLength(1);
+  });
+  it("doesn't read again within ten minutes of the last", async () => {
+    const w = world();
+    await w.post({ action: "start" });
+    await w.post({ action: "finish", address: LANDED });
+    const before = w.calls.length;
+    await w.post({ action: "refresh" }, T0 + REFRESH_MS - 1);
+    expect(w.calls).toHaveLength(before);
+    await w.post({ action: "refresh" }, T0 + REFRESH_MS);
+    expect(w.calls).toHaveLength(before + 1);
+  });
+});

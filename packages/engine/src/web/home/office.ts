@@ -103,15 +103,35 @@ function garage(x: CanvasRenderingContext2D, w: number, h: number, mix: (n: numb
   }
 }
 
-/** What is outside: a sky by the hour over a made-up low town, its windows lit after dark. */
-function outside(day: number, dusk: number): THREE.MeshBasicMaterial {
-  const mix = (n: number[], d: number[], g: number[]) => `rgb(${n.map((v, i) => Math.round(lerp(lerp(v, d[i]!, day), g[i]!, dusk * 0.6))).join(",")})`;
+/** A colour by the hour: of the night, of the day, and of the low sun. */
+type Mix = (n: number[], d: number[], g: number[]) => string;
+const mixer = (day: number, dusk: number): Mix => (n, d, g) => `rgb(${n.map((v, i) => Math.round(lerp(lerp(v, d[i]!, day), g[i]!, dusk * 0.6))).join(",")})`;
+/** The hour's sky over the whole picture. */
+function heavens(x: CanvasRenderingContext2D, w: number, h: number, mix: Mix) {
+  const s = x.createLinearGradient(0, 0, 0, h * 0.8);
+  s.addColorStop(0, mix([9, 13, 30], [92, 148, 208], [52, 58, 108]));
+  s.addColorStop(0.7, mix([24, 30, 56], [176, 206, 230], [232, 142, 96]));
+  s.addColorStop(1, mix([44, 44, 68], [214, 226, 234], [250, 186, 120]));
+  x.fillStyle = s; x.fillRect(0, 0, w, h);
+}
+
+/** A picture past a window. The weather (officeSky.ts) needs to know where in it the sky is. */
+export interface Outlook {
+  sky: THREE.MeshBasicMaterial;
+  /** Its width over its height. */
+  aspect: number;
+  /** GLSL: 1 where the picture is open sky, 0 where something stands, from `vMapUv`. */
+  open: string;
+  /** How much of what stands there lying snow can settle on, 0 (walls) to 1 (roofs and trees). */
+  flat: number;
+}
+const outlook = (map: THREE.Texture, day: number, of: Omit<Outlook, "sky">): Outlook => ({ sky: new THREE.MeshBasicMaterial({ map, fog: false, color: new THREE.Color().setScalar(lerp(0.9, 0.62, day)) }), ...of });
+
+/** The street side: a sky by the hour over a made-up low town, its windows lit after dark, and the garage straight across. */
+function street(day: number, dusk: number): Outlook {
+  const mix = mixer(day, dusk);
   const map = picture(2048, 1024, (x, w, h) => {
-    const s = x.createLinearGradient(0, 0, 0, h * 0.8);
-    s.addColorStop(0, mix([9, 13, 30], [92, 148, 208], [52, 58, 108]));
-    s.addColorStop(0.7, mix([24, 30, 56], [176, 206, 230], [232, 142, 96]));
-    s.addColorStop(1, mix([44, 44, 68], [214, 226, 234], [250, 186, 120]));
-    x.fillStyle = s; x.fillRect(0, 0, w, h);
+    heavens(x, w, h, mix);
     if (day < 0.3) for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(230,236,255,${rnd(0.1, 0.7) * (1 - day * 3)})`; x.fillRect(rnd(0, w), rnd(0, h * 0.5), 1.6, 1.6); }
     // Seen from a few floors up, over a low town: hills far off, trees, flat roofs below the eye, and only a couple of blocks that come up level with it.
     const eye = h * 0.7;
@@ -143,7 +163,97 @@ function outside(day: number, dusk: number): THREE.MeshBasicMaterial {
     // Street lamps, once it is dark.
     if (day < 0.4) for (let i = 0; i < 44; i++) { const px = rnd(0, w), y = eye + rnd(40, 200), g = x.createRadialGradient(px, y, 0, px, y, 15); g.addColorStop(0, "rgba(255,206,130,.75)"); g.addColorStop(1, "rgba(255,190,110,0)"); x.fillStyle = g; x.fillRect(px - 15, y - 15, 30, 30); }
   });
-  return new THREE.MeshBasicMaterial({ map, fog: false, color: new THREE.Color().setScalar(lerp(0.9, 0.62, day)) });
+  return outlook(map, day, { aspect: 2, flat: 1, open: `smoothstep(.3, .37, vMapUv.y) * (1. - step(${GARAGE.left - 0.003}, vMapUv.x) * step(vMapUv.x, ${GARAGE.right + 0.003}) * step(vMapUv.y, ${GARAGE.top}))` });
+}
+
+/**
+ * The courtyard's picture in metres on its plane: how big it hangs, where the eye is, the corners where the far wing meets
+ * the two at the sides, and the top of the parapet. x from the picture's middle, y from its foot.
+ */
+export const YARD = { w: 18, h: 6, eye: 2.38, from: 0.6, left: -0.7, right: 4.4, roof: 2.92 };
+/**
+ * The office side: the building's own inner courtyard, seen from an upper floor. The wing across, the two at the sides
+ * coming back toward the room, their windows and balconies, a few treetops from the garden and lights strung over it.
+ * Made up, like the street: no real building is drawn. Its own dice.
+ */
+function courtyard(day: number, dusk: number): Outlook {
+  const mix = mixer(day, dusk), night = clamp(1 - day - dusk * 0.4, 0, 1), { eye, from, roof } = YARD, STOREY = 0.78;
+  const map = picture(3072, 1024, (x, w, h) => {
+    let seed = 11;
+    const dice = (a = 0, b = 1) => a + (b - a) * ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const M = w / YARD.w;
+    heavens(x, w, h, mix);
+    if (day < 0.3) for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(230,236,255,${dice(0.1, 0.7) * (1 - day * 3)})`; x.fillRect(dice(0, w), dice(0, h * 0.5), 1.8, 1.8); }
+    type At = (u: number, v: number) => [number, number];
+    // The wing across is square to the room; a side wing runs from its corner toward it, everything on it growing.
+    const across: At = (u, v) => [(u + YARD.w / 2) * M, h - v * M];
+    const side = (corner: number): At => (u, v) => { const k = 1 / Math.max(0.2, 1 - u / 7.4); return across(from + (corner - from) * k, eye + (v - eye) * k); };
+    const fill = (at: At, u0: number, v0: number, u1: number, v1: number, c: string | CanvasGradient) => {
+      x.fillStyle = c; x.beginPath(); x.moveTo(...at(u0, v0)); x.lineTo(...at(u1, v0)); x.lineTo(...at(u1, v1)); x.lineTo(...at(u0, v1)); x.closePath(); x.fill();
+    };
+    const wing = (at: At, u0: number, u1: number, shade: number) => {
+      const tone = (n: number[], d: number[], k = 1) => mix(n.map((c) => c * k), d.map((c) => c * shade * k), [d[0]! * 0.62 * shade * k, d[1]! * 0.52 * shade * k, d[2]! * 0.54 * shade * k]);
+      const pale = (k = 1) => tone([31, 32, 40], [190, 186, 177], k), dark = (k = 1) => tone([19, 21, 28], [84, 88, 96], k), black = tone([8, 9, 12], [30, 32, 36]);
+      fill(at, u0, -1, u1, roof, pale());
+      const BAY = 0.86, n = Math.round((u1 - u0) / BAY);
+      for (let b = 0; b < n; b++) {
+        const a = u0 + b * BAY, kind = b % 4;
+        // Dark panels run the height of the wall between the pale ones.
+        if (kind === 1 || kind === 2) fill(at, a, -1, a + BAY, roof - 0.1, dark(kind === 1 ? 1 : 0.96));
+        for (let f = 0; f < 5; f++) {
+          const v = roof - 0.2 - STOREY * (f + 1), lit = dice() < lerp(0.42, 0.05, day), warm = dice(0.6, 1), deep = kind === 1, sill = deep ? 0.03 : 0.2, l = a + (deep ? 0.08 : 0.15), r = a + BAY - (deep ? 0.08 : 0.15), t = v + 0.66;
+          fill(at, l - 0.025, v + sill - 0.025, r + 0.025, t + 0.025, black);
+          const [, y0] = at(l, t), [, y1] = at(l, v + sill), g = x.createLinearGradient(0, y0, 0, y1);
+          if (lit) { g.addColorStop(0, `rgb(${255 * warm},${214 * warm},${152 * warm})`); g.addColorStop(1, `rgb(${196 * warm},${142 * warm},${86 * warm})`); }
+          else { g.addColorStop(0, mix([15, 18, 30], [142, 164, 184], [150, 112, 104])); g.addColorStop(0.55, mix([11, 13, 21], [82, 98, 114], [82, 66, 74])); g.addColorStop(1, mix([9, 10, 16], [56, 66, 78], [54, 46, 56])); }
+          fill(at, l, v + sill, r, t, g);
+          // Somebody's blind or curtain, then the bar down the middle.
+          const cloth = lit ? "rgba(255,238,208,.5)" : mix([20, 22, 30], [176, 176, 172], [130, 108, 104]), how = dice();
+          if (how < 0.3) fill(at, l, t - dice(0.1, 0.34), r, t, cloth);
+          else if (how < 0.55) { fill(at, l, v + sill, l + 0.1, t, cloth); fill(at, r - 0.1, v + sill, r, t, cloth); }
+          const m = (l + r) / 2;
+          fill(at, m - 0.011, v + sill, m + 0.011, t, black);
+          fill(at, a, v - 0.035, a + BAY, v - 0.015, pale(0.8));
+          if (!deep) continue;
+          // A black balcony: its slab, a rail of thin bars, now and then a plant on it.
+          if (dice() < 0.45) { x.fillStyle = mix([16, 24, 18], [66, 92, 58], [52, 54, 40]); for (let i = 0; i < 5; i++) { const [px, py] = at(l + 0.1 + dice(0, 0.12), v + 0.12 + dice(0, 0.16)); x.beginPath(); x.arc(px, py, dice(6, 12), 0, 7); x.fill(); } }
+          fill(at, a - 0.02, v - 0.045, a + BAY + 0.02, v, black);
+          fill(at, a - 0.02, v + 0.27, a + BAY + 0.02, v + 0.292, black);
+          for (let i = 0; i <= 22; i++) { const c = a - 0.02 + (i * (BAY + 0.034)) / 22; fill(at, c, v, c + 0.006, v + 0.28, black); }
+        }
+      }
+      // The parapet with its metal cap.
+      fill(at, u0, roof - 0.1, u1, roof, pale(1.05)); fill(at, u0, roof - 0.03, u1, roof, tone([46, 48, 58], [214, 212, 206])); fill(at, u0, roof - 0.115, u1, roof - 0.1, pale(0.72));
+    };
+    // What little shows of the plant on the far roof, then the walls. One side stands in shade.
+    for (const [u, bw, bh] of [[-0.6, 0.5, 0.13], [1.5, 0.3, 0.18], [2.9, 0.7, 0.1]] as const) fill(across, u, roof - 0.05, u + bw, roof + bh, mix([22, 23, 30], [150, 150, 148], [96, 78, 80]));
+    wing(across, YARD.left, YARD.right, 1);
+    wing(side(YARD.left), 0, 6.02, 0.8); wing(side(YARD.right), 0, 6.02, 1.08);
+    // The corners, a little darker where the walls meet.
+    for (const c of [YARD.left, YARD.right]) { const [px] = across(c, 0), [, y0] = across(c, roof), g = x.createLinearGradient(px - 70, 0, px + 70, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.5, "rgba(0,0,0,.34)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(px - 70, y0, 140, h - y0); }
+    // The garden far below, lit from under after dark; the tallest of its trees come up into sight.
+    const glow = x.createLinearGradient(0, h - 1.7 * M, 0, h);
+    glow.addColorStop(0, "rgba(255,184,104,0)"); glow.addColorStop(1, `rgba(255,184,104,${0.3 * night})`);
+    x.fillStyle = glow; x.fillRect(0, h - 1.7 * M, w, 1.7 * M);
+    for (const [u, top, wide] of [[-3.6, 1.6, 0.8], [-1.3, 1.74, 0.6], [0.35, 1.98, 0.62], [1.7, 1.66, 0.7], [3.3, 1.9, 0.7], [6.2, 1.6, 1.1]] as const) for (let i = 0; i < 170; i++) {
+      const v = dice() ** 0.8, spread = wide * Math.sqrt(v) * 0.9, [px, py] = across(u + dice(-1, 1) * spread, top - v * 1.7), k = dice(0.72, 1.12) * (1.1 - 0.3 * v);
+      x.fillStyle = mix([20 * k, 27 * k, 24 * k], [84 * k, 104 * k, 72 * k], [70 * k, 62 * k, 50 * k]); x.beginPath(); x.ellipse(px, py, dice(8, 21), dice(6, 14), dice(-0.6, 0.6), 0, 7); x.fill();
+    }
+    // Lights strung over it from wall to wall.
+    for (const [a, va, b, vb, sag] of [[-3.4, 2.34, 5.2, 2.16, 0.24], [-2.5, 2.02, 6.6, 2.4, 0.3]] as const) {
+      const on = (t: number) => across(lerp(a, b, t), lerp(va, vb, t) - sag * 4 * t * (1 - t));
+      x.strokeStyle = mix([10, 11, 14], [44, 46, 50], [32, 28, 32]); x.lineWidth = 1.6; x.beginPath();
+      for (let i = 0; i <= 60; i++) x.lineTo(...on(i / 60));
+      x.stroke();
+      for (let i = 1; i < 34; i++) {
+        const [px, py] = on(i / 34), r = lerp(4, 13, night), g = x.createRadialGradient(px, py + 5, 0, px, py + 5, r);
+        g.addColorStop(0, `rgba(255,226,164,${lerp(0.75, 0.95, night)})`); g.addColorStop(0.2, `rgba(255,206,130,${lerp(0.3, 0.6, night)})`); g.addColorStop(1, "rgba(255,190,110,0)");
+        x.fillStyle = g; x.fillRect(px - r, py + 5 - r, r * 2, r * 2);
+      }
+    }
+  });
+  const n = (v: number) => v.toFixed(4), px = `(vMapUv.x * ${n(YARD.w)} - ${n(YARD.w / 2)} - ${n(from)})`;
+  return outlook(map, day, { aspect: YARD.w / YARD.h, flat: 0.16, open: `step(${n(eye)} + ${n(roof - eye)} * max(1., max(${px} / ${n(YARD.left - from)}, ${px} / ${n(YARD.right - from)})), vMapUv.y * ${n(YARD.h)})` });
 }
 
 /** A black-framed window or glazed door in the plane x/y, its foot at y0. */
@@ -157,7 +267,8 @@ export function glazing({ add, black }: RoomKit, g: THREE.Object3D, w: number, y
 
 export interface Shell {
   day: number;
-  sky: THREE.MeshBasicMaterial;
+  /** What the windows look out on: the street, or the building's inner courtyard. Painted once, when first asked for. */
+  view(side: "street" | "courtyard"): Outlook;
   white: THREE.Material;
   wall(g: THREE.Object3D, x0: number, x1: number, holes: [number, number, number, number][], mat?: THREE.Material): void;
   floor(g: THREE.Object3D, x0: number, x1: number): void;
@@ -169,7 +280,8 @@ export interface Shell {
 export const WALL_WHITE = 0xf4f2ee;
 /** What every room of the set is put up with: walls with holes in them, floors, and the hour outside (`over` a place, else where he is). */
 export function shell({ add }: RoomKit, { plaster, boards, now = new Date(), over }: { plaster: THREE.Texture; boards: THREE.Texture; now?: Date; over?: { lat: number; lon: number } }): Shell {
-  const alt = sunAt(now, over?.lat, over?.lon).alt, day = dayLevel(alt), sky = outside(day, glowLevel(alt));
+  const alt = sunAt(now, over?.lat, over?.lon).alt, day = dayLevel(alt), views: Partial<Record<"street" | "courtyard", Outlook>> = {};
+  const view: Shell["view"] = (side) => (views[side] ??= (side === "street" ? street : courtyard)(day, glowLevel(alt)));
   const paint = std({ color: WALL_WHITE, roughness: 0.9, bumpMap: plaster, bumpScale: 0.7 }), white = std({ color: 0xfbfaf7, roughness: 0.6 });
   const floorMat = std({ map: boards, roughness: 0.5 });
   const sides: { g: THREE.Object3D; x: number; out: 1 | -1 }[] = [];
@@ -204,7 +316,7 @@ export function shell({ add }: RoomKit, { plaster, boards, now = new Date(), ove
     return { s, at: (d: number) => out * d };
   };
   return {
-    day, sky, white, wall, floor, flank,
+    day, view, white, wall, floor, flank,
     step(x) {
       for (const w of sides) w.g.visible = w.out > 0 ? x < w.x - 0.03 : x > w.x + 0.03;
     },
@@ -216,7 +328,7 @@ export function shell({ add }: RoomKit, { plaster, boards, now = new Date(), ove
  * windows are, when his own plan says (officePlan.ts); then there is a wall at that end too. `spools: false`
  * leaves the rails empty, for a page that knows what is really on them. Returns the two screens, left then right.
  */
-export function buildOffice(kit: RoomKit, { wall, floor, flank, sky, white }: Shell, office: THREE.Object3D, { left = -4.2, open: own, spools = true }: { left?: number; open?: readonly (readonly [number, number])[]; spools?: boolean } = {}): THREE.Mesh[] {
+export function buildOffice(kit: RoomKit, { wall, floor, flank, view, white }: Shell, office: THREE.Object3D, { left = -4.2, open: own, spools = true }: { left?: number; open?: readonly (readonly [number, number])[]; spools?: boolean } = {}): THREE.Mesh[] {
   const { add, black } = kit, WALL = SIDE_WALL;
   floor(office, left, WALL);
   {
@@ -232,7 +344,8 @@ export function buildOffice(kit: RoomKit, { wall, floor, flank, sky, white }: Sh
       glazing(kit, w, b - a, 0.92, 2.4, b - a > 1.5 ? [0] : []);
       add(w, new THREE.BoxGeometry(b - a + 0.06, 0.03, 0.12), white, 0, 0.91, 0.06, false);
     }
-    add(back, new THREE.PlaneGeometry(18, 7.4), sky, -1.6, 2.35, -4.2, false);
+    // The office looks into the building's inner courtyard, not onto the street.
+    add(back, new THREE.PlaneGeometry(YARD.w, YARD.h), view("courtyard").sky, -1.6, YARD.h / 2 - 0.9, -4.2, false);
   }
   {
     // The closet's side: a plain wall with its flush door further out.

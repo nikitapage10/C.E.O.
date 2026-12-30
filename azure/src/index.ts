@@ -38,6 +38,7 @@ import * as havenphotos from "../../api/_haven/photos.js";
 import * as havencloset from "../../api/_haven/closet.js";
 import * as haventrain from "../../api/_haven/train.js";
 import * as plantcam from "../../api/_haven/plantCam.js";
+import * as havenlibrary from "../../api/_haven/library.js";
 import * as havenpackages from "../../api/_haven/packages.js";
 import * as spireideas from "../../api/_spire/ideas.js";
 import * as workshop from "../../api/_workshop/workshop.js";
@@ -144,6 +145,9 @@ export const ENDPOINTS: Array<[name: string, module: Module, opts?: AdaptOptions
   // The package shelf (#1353, api/_haven/packages.ts): what waits in the building's lockers, with the pickup codes. A
   // passkey session only; signing in to the parcel account waits for the account's answer and its first read.
   ["haven-packages", havenpackages.packagesRoute],
+  // The bookcase (#1393, api/_haven/library.ts): his Audible library, read once a day. A passkey session only; the last
+  // step of the sign-in waits for Amazon's answer and the first read.
+  ["haven-library", havenlibrary.libraryRoute],
   // Monkey Bars, the workout app at /train (#1379, api/_haven/train.ts): his state, his guests and the workout two phones
   // share, a passkey session only (the feed key may PUT a figure file). train-guest is a guest's side: their signed
   // link's token, and only the shared workout's moves, sets and timer.
@@ -388,6 +392,9 @@ timer("haven_tasks", {
     // The package shelf (#1353): the parcel account while anything waits, then the one question due.
     const shelf = await havenpackages.runShelfTick(livePing()).catch(() => "failed" as const);
     if (shelf === "failed" || shelf === "failing" || shelf === "refused") context.warn(`haven packages: ${shelf}`);
+    // The bookcase (#1393): the Audible library once a day.
+    const books = await havenlibrary.runLibraryTick().catch(() => "failed" as const);
+    if (books === "failed" || books === "failing" || books === "refused") context.warn(`haven library: ${books}`);
     // The Workshop's printer (#1366): every turn while something prints, every half hour otherwise.
     const bench = await workshop.runBenchTick(livePing()).catch(() => "failed" as const);
     if (bench === "failed" || bench === "failing" || bench === "expired") context.warn(`workshop: ${bench}`);

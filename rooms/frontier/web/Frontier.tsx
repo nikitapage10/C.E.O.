@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { dayKey, finishTodo, itemNow, navigateTo, newId, put, shortDate, undoTodo, useFrontierFeed } from "@ceo/desk/frontier/feed.ts";
+import { dayKey, finishTodo, itemNow, itemsNow, navigateTo, newId, pastEvents, put, shortDate, undoTodo, useFrontierFeed } from "@ceo/desk/frontier/feed.ts";
 import { useHide } from "@ceo/engine/web/hide.ts";
 import { sunAt } from "@ceo/engine/web/home/daylight.ts";
 import { flashAt, hereIs, outsideNow, useOutside } from "@ceo/engine/web/home/outside.ts";
@@ -11,6 +11,9 @@ import { DeskSignIn } from "@ceo/engine/web/SignIn.tsx";
 import type { Spot, World } from "./engine/world.d.ts";
 import { ICONS } from "./icons.tsx";
 import { drive, endDrives, joined, find, ownSky, weatherAt, type Drive, type Found, type Weather } from "./outside.ts";
+import { Album } from "./album.tsx";
+import type { Stay } from "./album.ts";
+import { doneOf, momentOf, ownPlace, thatHall } from "./past.ts";
 import { askedOf, ROLE_IDS, ROLES, type Role } from "./intake.ts";
 import { JournalPanel, MemoryCard, TripCard, type Told } from "./journal.tsx";
 import { markOf } from "./marks.tsx";
@@ -97,6 +100,8 @@ export function Frontier() {
   const [leaving, setLeaving] = useState(false);
   const [step, setStep] = useState<Role | "start" | "end" | null>(null);
   const [busy, setBusy] = useState(false);
+  /** His photo library, one moment at a time, and the one the map is standing at. */
+  const [album, setAlbum] = useState(false), [stay, setStay] = useState<Stay | null>(null), [named, setNamed] = useState<string[]>([]);
   useSceneReady(gl !== "wait");
 
   /* ── what he has ── */
@@ -155,9 +160,10 @@ export function Frontier() {
       const coming = isAhead(m, today);
       list.push({ id: pinOf(m), name: m.n, lng: m.lng, lat: m.lat, up: 22, color: coming && m.c ? CATS[m.c].c : MEMORY_COLOR, on: !coming, n: 1, kind: coming ? "coming" : "moment", mark: markOf(m.c ?? "moment"), ...(!m.at && { flat: true }) });
     }
+    if (stay) list.push({ id: "tap", name: "", lng: stay.lng, lat: stay.lat, up: stay.kind === "trip" ? 0 : 24, color: stay.kind === "trip" ? TRIP_COLOR : MEMORY_COLOR, on: true, n: 3, flat: true });
     if (open?.type === "spot") list.push({ id: "tap", name: open.name, lng: open.lng, lat: open.lat, up: 20, color: "#ffffff", on: false, n: 0, flat: true, maybe: true });
     return { home: home ? spot(home) : null, list };
-  }, [places, quests, memories, home, hide, open, stops, step, today]);
+  }, [places, quests, memories, home, hide, open, stay, stops, step, today]);
 
   /* ── the map ── */
   const hall = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null), top = useRef<HTMLDivElement>(null), tools = useRef<HTMLDivElement>(null);
@@ -170,8 +176,8 @@ export function Frontier() {
   // The store answers within a moment of the page: the map waits for it, so it opens on his own street, or where he is headed when he's away.
   const settled = feed.ready && zone !== undefined;
   if (settled && !begin.current) begin.current = away && !hide ? { lng: away.place.lng, lat: away.place.lat, zoom: away.city ? 11.5 : 13.5 } : home && !hide ? { lng: home.lng, lat: home.lat, zoom: 14.9, ...(home.own && { bearing: facing(home.own) }) } : { lng: -98, lat: 36, zoom: 2.2 };
-  const stepNow = useRef(step);
-  stepNow.current = step;
+  const stepNow = useRef(false);
+  stepNow.current = !!step || album;
   const pad = useCallback(() => {
     const none = { left: 0, right: 0, top: 0, bottom: 0 }, h = hall.current?.getBoundingClientRect(), p = panel.current?.getBoundingClientRect();
     if (h && stepNow.current) return h.width > 760 ? { ...none, left: Math.min(560, h.width * 0.42) } : { ...none, bottom: h.height * 0.5 };
@@ -259,7 +265,7 @@ export function Frontier() {
     setLens(null);
     if (next === null || next === "end") setting("surveyed", Date.now());
     setStep(next);
-    stepNow.current = next;
+    stepNow.current = next !== null;
     if (next === "end" && home) void world.current?.goTo({ lat: home.lat, lng: home.lng, zoom: 11.4, pitch: 48 });
   };
   /** The next question he hasn't answered, after this one in the row of lights and round again. */
@@ -267,6 +273,51 @@ export function Frontier() {
     const open = left.filter((r) => r !== role && r !== skip), after = role ? open.find((r) => ROLE_IDS.indexOf(r) > ROLE_IDS.indexOf(role)) : open[0];
     stepTo(after ?? "end");
   };
+  // The map goes to each stay his photos made, and says what stands there.
+  useEffect(() => {
+    if (!w || !stay) return;
+    setNamed([]);
+    const far = stay.kind === "trip";
+    void w.goTo({ lat: stay.lat, lng: stay.lng, zoom: far ? 10.6 : 15.6 });
+    const ts = [900, 2200, 4200, 7000].map((ms) => window.setTimeout(() => {
+      const got = w.named(stay);
+      setNamed(far ? (got.town ? [got.town] : []) : got.spots);
+    }, ms));
+    return () => ts.forEach((t) => window.clearTimeout(t));
+  }, [w, stay]);
+  // What was in his calendar and is over goes in the journal by itself. Once a day, from the last day it did so.
+  const caught = useRef(false);
+  useEffect(() => {
+    if (caught.current || !shown || !feed.ready || feed.signedOut || hide || zone === undefined || step || album) return;
+    caught.current = true;
+    const upTo = ui?.told;
+    if (upTo === today) return;
+    void (async () => {
+      const to = Date.now(), from = typeof upTo === "string" ? Math.max(to - 60 * 86_400_000, Date.parse(upTo) - 86_400_000) : to - 86_400_000;
+      const got = await pastEvents(from, to);
+      // His calendar didn't answer: tomorrow looks at the same days again.
+      if (!got) return;
+      for (const d of doneOf(got, to).slice(0, 20)) {
+        if (itemNow(`memory:${d.id}`)) continue;
+        const day = dayKey(d.s), about = [home, ...pins.filter((p) => p.trip.from && p.trip.from <= day && (p.trip.to ?? p.trip.from) >= day).map((p) => p.place)].flatMap((p) => p ?? []);
+        const at = ownPlace(d.hall, places) ?? thatHall(d, (await find(d.ask)) ?? [], about), m = at && momentOf(d, at, zone?.(at.lat, at.lng) ?? null, memoriesOf(itemsNow()));
+        if (m) put(`memory:${m.id}`, memoryValue(m));
+      }
+      setting("told", today);
+    })();
+  }, [shown, feed.ready, feed.signedOut, hide, zone, step, album]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openAlbum = () => {
+    show(null, false);
+    setKeyOpen(false);
+    setLens(null);
+    setAlbum(true);
+  };
+  useEffect(() => {
+    if (!shown || !feed.ready || feed.signedOut || hide || !/[?&]photos\b/.test(window.location.search)) return;
+    window.history.replaceState(window.history.state, "", "/frontier");
+    greeted.current = true;
+    openAlbum();
+  });
   const chart = (x: Near) => {
     if (!role) return;
     const same = places.find((p) => !p.trip && p.id !== HOME_ID && kmBetween(p, x) < 0.08 && p.n.toLowerCase() === x.name.toLowerCase());
@@ -407,7 +458,7 @@ export function Frontier() {
     [places, memories, pins, clearWay, goTo],
   );
   picked.current = (id) => {
-    if (id === "tap" || step) return;
+    if (id === "tap" || step || album) return;
     if (id.startsWith("m:")) return show({ type: "memory", id: id.slice(2) });
     const p = places.find((x) => x.id === id);
     show(p?.trip ? { type: "trip", id: p.trip } : { type: "place", id });
@@ -415,6 +466,7 @@ export function Frontier() {
   tapped.current = (p) => {
     // While he is being asked, a tap on a lit place is his answer.
     if (step) return void (p.name && role && chart({ name: p.name, lat: p.lat, lng: p.lng }));
+    if (album) return;
     // A second tap on bare ground closes what is open.
     if (!p.name && open) return show(null);
     show({ type: "spot", lat: p.lat, lng: p.lng, name: p.name ?? "This spot", ...(p.kind && { line: p.kind }) }, false);
@@ -612,6 +664,7 @@ export function Frontier() {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (step) return stepTo(null);
+      if (album) return setAlbum(false);
       if (keyOpen) return setKeyOpen(false);
       if (ride !== null) return world.current?.stop();
       if (way) return clearWay();
@@ -620,7 +673,7 @@ export function Frontier() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [shown, ride, way, searched, open, show, clearWay, step, keyOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, ride, way, searched, open, show, clearWay, step, album, keyOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const here = open?.type === "place" ? places.find((p) => p.id === open.id) : undefined;
   const memory = open?.type === "memory" ? memories.find((m) => m.id === open.id) : undefined;
@@ -708,16 +761,16 @@ export function Frontier() {
   ) : view === "quests" ? (
     <QuestsPanel round={round} onRound={() => void goRound()} {...wayProps} quests={quests} today={today} home={feed.todos.length - quests.filter((q) => q.todo).length} onOpen={openQuest} onPlace={openPlace} onKeep={keepGuess} onDrop={dropGuess} onTick={tick} onFind={(q) => void look(q.where ?? q.n, { quest: q })} onRole={(r) => stepTo(r)} onIn={stayIn} />
   ) : view === "journal" ? (
-    <JournalPanel pins={pins} memories={memories} today={today} onTrip={(id) => show({ type: "trip", id })} onMoment={(id) => show({ type: "memory", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} onPhotos={(f) => void pin(f, { at: { ...(me ?? home ?? { lat: there?.lat ?? 0, lng: there?.lng ?? 0 }), d: today } })} />
+    <JournalPanel pins={pins} memories={memories} today={today} onTrip={(id) => show({ type: "trip", id })} onMoment={(id) => show({ type: "memory", id })} onFind={(t) => void look(t.way?.[1] ?? t.n, { trip: t })} onHome={() => navigateTo("/home/trips")} onAlbum={openAlbum} onPhotos={(f) => void pin(f, { at: { ...(me ?? home ?? { lat: there?.lat ?? 0, lng: there?.lng ?? 0 }), d: today } })} />
   ) : (
     <PlacesPanel left={left.length} onSurvey={() => stepTo(ui?.surveyed ? (left[0] ?? "end") : "start")} places={places} ready={feed.ready} today={today} me={me ?? home} onOpen={openPlace} />
   );
   // On a phone the map is the page: nothing covers it until something is open.
-  const bare = (phone && view === "map" && !open && !searched && !feed.signedOut) || !!step;
+  const bare = (phone && view === "map" && !open && !searched && !feed.signedOut) || !!step || album;
 
   return (
     <div className="wv-page rm rm-frontier fr-page" data-room="frontier">
-      <div className="fr-hall" ref={hall} data-gl={gl} data-folded={folded || undefined} data-leaving={leaving || undefined} data-riding={ride !== null || undefined} data-survey={step ? (role ?? "words") : undefined}>
+      <div className="fr-hall" ref={hall} data-gl={gl} data-folded={folded || undefined} data-leaving={leaving || undefined} data-riding={ride !== null || undefined} data-survey={step ? (role ?? "words") : album ? "album" : undefined}>
         <h1 className="fr-title">Frontier</h1>
         <div className="fr-stars" ref={sky} style={{ backgroundImage: STARS }} />
         <div className="fr-map" ref={stage} />
@@ -762,7 +815,7 @@ export function Frontier() {
             <div className="fr-in" key={searched ? "find" : open ? `${open.type}${"id" in open ? open.id : open.lat}` : view}>{words}</div>
           </aside>
         )}
-        <SkyChip weather={weather} hour={hour ?? localHour} real={hour === null} close={(there?.zoom ?? 0) >= 11 && !step} day={lit} onHour={setHour} />
+        <SkyChip weather={weather} hour={hour ?? localHour} real={hour === null} close={(there?.zoom ?? 0) >= 11 && !step && !album} day={lit} onHour={setHour} />
         <div className="fr-tools" ref={tools} role="group" aria-label="The map">
           <button type="button" title="The whole world" aria-label="The whole world" onClick={() => (clearWay(), void world.current?.world())}>{ICONS.world}</button>
           <button type="button" title="Home" aria-label="Home" disabled={!home || hide} onClick={() => home && goTo(home, true)}>{ICONS.home}</button>
@@ -772,13 +825,14 @@ export function Frontier() {
           <button type="button" className="fr-zoom" title="Closer" aria-label="Closer" onClick={() => world.current?.zoom(1)}>+</button>
           <button type="button" className="fr-zoom" title="Further" aria-label="Further" onClick={() => world.current?.zoom(-1)}>−</button>
         </div>
-        {keyOpen && !step && <KeyPanel lens={lens} traffic={traffic} fog={fog} onLens={(id) => {
+        {keyOpen && !step && !album && <KeyPanel lens={lens} traffic={traffic} fog={fog} onLens={(id) => {
           setLens(id);
           const v = world.current?.view();
           if (id && v && v.zoom < 14) void world.current?.goTo({ ...(v.zoom < 9 && home ? home : v), zoom: 14.4 });
         }} onFog={() => (setting("fog", fog ? 0 : 1), setToast({ text: fog ? "The fog is lifted from everywhere" : "The fog is back. It clears around places you've been" }))} />}
         {step && home && <Survey role={step} near={lamps && lamps.role === role ? lamps.list : []} looking={!lamps?.done && gl === "on"} places={places} passed={passed} home={home} onRole={stepTo} onPick={chart} onDrop={unchart} onNext={() => onward()} onSkip={() => role && (setting("passed", [...passed.filter((x) => x !== role), role]), onward(role))} onLater={() => stepTo(null)} onDone={() => (stepTo(null), home && goTo(home))} />}
-        {bare && !step && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onQuest={(q) => (setView("quests"), openQuest(q))} onTrip={(id) => (setView("journal"), show({ type: "trip", id }))} />}
+        {album && !step && zone !== undefined && <Album known={{ places, memories, trips, zone }} today={today} near={named} onAt={setStay} onClose={() => (setAlbum(false), goView("journal"))} />}
+        {bare && !step && !album && !hide && !toast && !by && ride === null && <NextUp quests={quests} pins={pins} today={today} onQuests={() => goView("quests")} onQuest={(q) => (setView("quests"), openQuest(q))} onTrip={(id) => (setView("journal"), show({ type: "trip", id }))} />}
         {ride !== null && (
           <div className="fr-ride" role="status">
             <span>To {way?.to.name ?? flying}</span>

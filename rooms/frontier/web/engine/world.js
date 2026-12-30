@@ -140,6 +140,9 @@ const kinds = (...c) => ["any", ["in", ["get", "class"], ["literal", c]], ["in",
 const exact = (...c) => ["in", ["get", "subclass"], ["literal", c]];
 // what a kind mostly means, before the rest of it
 const FIRST = /^(supermarket|nightclub|music_venue|department_store|mall)$/;
+/** Where an evening or a day goes, before the shops beside it. */
+const OUTING = /nightclub|music_venue|arts_centre|events_venue|theatre|cinema|stadium|museum|gallery|attraction|zoo|aquarium|theme_park|restaurant|bar|pub|biergarten|brewery|park|viewpoint|beach|sports_centre|ice_rink/;
+const DULL = /parking|bus_stop|toilets|atm|bicycle|motorcycle|waste|recycling|post_box|telephone|drinking_water|bench|fuel|charging|entrance|gate|bollard|subway_entrance|tram_stop|lift|office|bank|dentist|doctors|clinic|hospital/;
 const KINDS = {
   food: kinds("restaurant", "fast_food", "cafe", "bakery", "ice_cream", "food_court"),
   night: kinds("bar", "beer", "pub", "nightclub", "music_venue", "theatre", "cinema", "arts_centre"),
@@ -612,6 +615,17 @@ export async function createWorld(el, opts) {
       }
       const far = (x) => x.d / (FIRST.test(x.kind.replace(/ /g, "_")) ? 5 : 1);
       return [...seen.values()].sort((a, b) => far(a) - far(b)).slice(0, n);
+    },
+    named(at) {
+      const has = (sourceLayer) => map.querySourceFeatures("omt", { sourceLayer, filter: ["has", "name"] }).flatMap((f) => {
+        const c = f.geometry.type === "Point" ? f.geometry.coordinates : null, p = f.properties;
+        return c ? [{ name: p.name_en || p["name:latin"] || p.name, kind: String(p.subclass || p.class || ""), type: p.class, d: km({ lng: c[0], lat: c[1] }, at) }] : [];
+      });
+      const out = (x) => x.d / (OUTING.test(x.kind) ? 3 : 1);
+      const spots = has("poi").filter((x) => x.d < 0.22 && !DULL.test(x.kind)).sort((a, b) => out(a) - out(b));
+      const size = { city: 1, town: 2.5, village: 5 };
+      const town = has("place").filter((x) => size[x.type] && x.d < 45 / size[x.type]).sort((a, b) => a.d * size[a.type] - b.d * size[b.type])[0];
+      return { spots: [...new Set(spots.map((x) => x.name))].slice(0, 6), town: town?.name ?? null };
     },
     setFog(on) {
       ctx.fog = on;

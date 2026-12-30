@@ -217,15 +217,17 @@ document. Nothing about any of it is in a public view.
 Frontier (#1381) is Home's items again: his places, visits, notes, home building and pinned memories are `place:` and
 `memory:` items in the same private file, behind the same passkey session. What goes outside is asked by the browser with
 no cookie: OpenFreeMap gets the numbers of the map squares on screen, OpenStreetMap's Nominatim the words he searched for
-(only on Enter or a Find button, never a saved place by itself), and Open-Meteo the middle of the map to a tenth of a
+(only on Enter or a Find button, never a saved place by itself). The one exception is an outing in his calendar that is over (`past.ts`): the hall's name and town, never the street, a home or an appointment, are looked up once so it can go in his journal, and Open-Meteo the middle of the map to a tenth of a
 degree. Live traffic comes through `/api/frontier-traffic` (passkey session only): TomTom gets the number of one map
 square from our server, the key never leaves it, nothing is kept, and a counter in the private store stops it at 60,000
 squares a month, well under their free 200,000. Drives are worked out on the device. All four answers are untrusted: read into closed shapes, drawn as text or
 geometry, never as markup. His position is asked for only while he turns "Where am I" on, stays in the page, and is
 never sent or kept. With Hide on, none of his places are drawn. Skippy's `frontier_add` looks a place up from the server
-with the words he said alone. Photos he adds are shrunk in the browser, which drops their location data, and kept in the
+with the words he said alone, and `frontier_remember` the place he named for a memory (his home and saved places never; his story stays in the store). Photos he adds are shrunk in the browser, which drops their location data, and kept in the
 private container behind `/api/frontier-photos` (passkey session only, names are random). A photo's own place and date are read
-on the device to suggest where it goes. "Send to my phone" (`/api/frontier-phone`, passkey session only) takes the id and name of
+on the device to suggest where it goes. Your photo library
+opens a list of dates and places (`scripts/photo-dates.py` on his Mac, no pictures): it is read and sorted in the browser, never
+sent; what is left to look at stays in that browser's storage, and only what he keeps goes to his store. "Send to my phone" (`/api/frontier-phone`, passkey session only) takes the id and name of
 a place or moment and pings his own phones (encrypted to them); it opens the Desk at that id, and the address is never in it.
 
 The plants' water routine (#1352: fill dates, the days between, when each was potted, and the stories of the plants, here or gone, which can name people) is one JSON file in the private store
@@ -238,6 +240,11 @@ The package shelf (#1353) holds pickup codes, which open a locker for whoever ha
 (TB1); pings, logs and Skippy's tools carry counts and places, never a code. The mail is untrusted: only the exact sender and
 subjects count, every field is matched by a narrow pattern, and no model reads it. The parcel account's login is sealed in the
 home vault, sent only to the vendor's own host, used for reads only, and forgotten at the first refusal.
+
+The bookcase (#1393) holds a registered Audible device's signing key, which can act as Nikita's Audible app. It is sealed in the home
+vault, never in an answer or a log line, and used for one read (`GET /1.0/library`) plus its own removal. The pasted address must be
+Amazon's own landing page, the sign-in it finishes must have been started here (PKCE, 20 minutes), and requests go to two fixed hosts with redirects
+refused. What comes back is untrusted: every field is cut to a length, and covers only from Amazon's picture hosts.
 
 The Spire's ideas (#1374) are `spire/ideas.json`, sealed whole with AES-256-GCM and served only by `/api/spire-ideas` to a
 passkey session; a write also needs the Desk's own origin, and every field is cut to plain words and a length

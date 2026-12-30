@@ -130,3 +130,33 @@ test("signed in, King Soopers is set up on Controls: ZIP, store picker, Connect 
   await expect(page).toHaveURL("https://api.kroger.com/v1/connect/oauth2/authorize?scope=cart.basic%3Awrite&state=x");
   expect(posts).toEqual([{ action: "set-zip", zip: "12345" }, { action: "find-stores" }, { action: "pick-store", id: "62000001" }, { action: "connect" }]);
 });
+
+test("signed in, Audible connects through Amazon's own page and a pasted address (#1393)", async ({ page, context }) => {
+  await stub(page, true);
+  const posts: Record<string, unknown>[] = [];
+  let view = { state: "none", pending: false, books: [] as unknown[], readAt: null as number | null };
+  await page.route(`${BASE}/api/haven-library`, (r) => {
+    if (r.request().method() !== "POST") return r.fulfill({ json: view });
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    posts.push(body);
+    if (body.action === "start") return r.fulfill({ json: { url: "https://www.amazon.com/ap/signin?made=up" } });
+    if (!String(body.address).startsWith("https://www.amazon.com/ap/maplanding")) return r.fulfill({ status: 400, json: { error: "wrong-address" } });
+    view = { state: "ok", pending: false, books: [{ id: "B000000001" }, { id: "B000000002" }], readAt: Date.now() };
+    return r.fulfill({ json: view });
+  });
+  await context.route("https://www.amazon.com/**", (r) => r.fulfill({ contentType: "text/html", body: "amazon sign-in (stubbed)" }));
+  await page.goto(`${BASE}/boiler/controls`);
+  await door(page, "accounts").click();
+  const house = page.getByRole("dialog", { name: "Connected accounts" });
+  const [amazon] = await Promise.all([context.waitForEvent("page"), house.getByRole("button", { name: "Connect Audible" }).click()]);
+  await expect(amazon).toHaveURL("https://www.amazon.com/ap/signin?made=up");
+  const box = house.getByRole("textbox", { name: "The address Amazon ended on" });
+  await box.fill("https://www.amazon.com/");
+  if (process.env.AUDIBLE_SHOT) await box.evaluate((e) => e.scrollIntoView({ block: "center" })).then(() => page.screenshot({ path: process.env.AUDIBLE_SHOT }));
+  await house.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(house.getByText("That isn't the address Amazon ends on.", { exact: false })).toBeVisible();
+  await box.fill("https://www.amazon.com/ap/maplanding?openid.oa2.authorization_code=x");
+  await house.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(house.getByText("Connected, 2 books, read just now.", { exact: false })).toBeVisible();
+  expect(posts.map((p) => p.action)).toEqual(["start", "finish", "finish"]);
+});

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { googleAction, loadGoogle, problemSay, useHome, VENDOR_NAME, type HavenGoogle } from "@ceo/desk/homeDevices.ts";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { CONNECT_NOTE, groceryAction, GROCERY_NOTE, isKrogerSignIn, loadGroceries, type GAction, type Groceries } from "../../haven/web/groceries.ts";
+import { LIBRARY_NOTE, loadLibrary, sendLibrary, type LibraryAction, type LibraryView } from "@ceo/desk/library.ts";
 
 /**
  * The house's connections (#637, #632), set up from Boiler Room > Controls (#647; Nikita, 05:53Z: connection setup
@@ -9,7 +10,7 @@ import { CONNECT_NOTE, groceryAction, GROCERY_NOTE, isKrogerSignIn, loadGrocerie
  * now, and Connect Roborock. Moved from Today's Home chip, which keeps the readings and the device buttons. Since #664
  * also King Soopers: the ZIP, the home store and Connect King Soopers; the picks and the send are on the Haven Kitchen.
  * Petlibro and Whisker sign in from Key Vault secrets (no connect button), so they show their real state and why one
- * is down (#672).
+ * is down (#672). Audible (#1393) fills the Haven's bookcase.
  */
 
 /** What Google sent back after a connect (`/?haven=nest-connected`, api/_haven/google/route.ts), in words. */
@@ -290,6 +291,94 @@ export function KrogerSetup() {
         )}
         <a href="/haven/kitchen">Picks and send on the Haven Kitchen →</a>
       </p>
+      {note ? <small role="status">{note}</small> : null}
+    </div>
+  );
+}
+
+/**
+ * Audible (#1393, api/_haven/library.ts): Amazon's sign-in opens in a new tab, and the address it ends on is pasted back
+ * here, as with DoorDash. The tab is opened on the tap itself, before the answer, or a browser blocks it.
+ */
+export function AudibleSetup() {
+  const [v, setV] = useState<LibraryView | null>(null);
+  const [read, setRead] = useState<"idle" | "off" | "failed" | "ready">("idle");
+  const [url, setUrl] = useState<string | null>(null);
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    void loadLibrary().then((l) => {
+      if (l.state === "ready") setV(l.view);
+      setRead(l.state === "out" ? "failed" : l.state);
+    });
+  }, []);
+  if (read === "off") return <p className="hd-note">Audible connects on the Azure copy of the Desk.</p>;
+  if (!v) return <p className="hd-note">{read === "failed" ? "Audible didn't answer here." : "Reading Audible…"}</p>;
+  const run = async (body: LibraryAction) => {
+    setBusy(true);
+    setNote(null);
+    const r = await sendLibrary(body);
+    setBusy(false);
+    if (r.view) setV(r.view);
+    if (r.error) setNote(LIBRARY_NOTE[r.error] ?? LIBRARY_NOTE.failed!);
+    return r;
+  };
+  const start = async () => {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    const r = await run({ action: "start" });
+    if (!r.url) return void tab?.close();
+    setUrl(r.url);
+    if (tab) tab.location.replace(r.url);
+  };
+  const finish = async () => {
+    const r = await run({ action: "finish", address });
+    if (!r.view) return;
+    setAddress("");
+    setUrl(null);
+    setNote(r.view.state === "ok" ? "Audible is connected." : "Audible is connected, but the library couldn't be read yet. It tries again within the hour.");
+  };
+  const n = v.books.length;
+  if ((v.state === "ok" || v.state === "failing") && !url) {
+    return (
+      <div className="hd-connect">
+        <p>
+          <b>Audible</b> {v.state === "ok" ? `Connected, ${n} ${n === 1 ? "book" : "books"}, read ${ago(v.readAt ? new Date(v.readAt).toISOString() : null)}.` : "Connected, but the last read failed. It tries again within the hour."}{" "}
+          <button type="button" disabled={busy} onClick={() => void run({ action: "refresh" })}>Read again</button>{" "}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run({ action: "disconnect" }).then((r) => r.view && setNote(r.removed ? "Audible disconnected." : "The keys are gone from here, but Amazon didn't confirm. Remove the extra Audible for iPhone under Devices in your Amazon account."))}
+          >
+            Disconnect
+          </button>
+        </p>
+        {note ? <small role="status">{note}</small> : null}
+      </div>
+    );
+  }
+  return (
+    <div className="hd-connect">
+      <p>
+        <b>Audible</b>{" "}
+        <button type="button" disabled={busy} onClick={() => void start()}>{url || v.pending ? "Open Amazon again" : v.state === "refused" ? "Reconnect Audible" : "Connect Audible"}</button>{" "}
+        <small>{v.state === "refused" ? "Amazon ended the connection. " : ""}Best on a computer. Your password stays between you and Amazon.</small>
+      </p>
+      {url || v.pending ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void finish();
+          }}
+        >
+          <small>
+            Sign in {url ? <a href={url} target="_blank" rel="noreferrer">on Amazon's page</a> : "on Amazon's page"}. It ends on a page that looks broken, and that is right. Copy that page's whole address and paste it here.
+          </small>
+          <input aria-label="The address Amazon ended on" placeholder="https://www.amazon.com/ap/maplanding…" autoComplete="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} required />
+          <button type="submit" disabled={busy || !address.trim()}>{busy ? "Connecting…" : "Connect"}</button>
+        </form>
+      ) : null}
       {note ? <small role="status">{note}</small> : null}
     </div>
   );

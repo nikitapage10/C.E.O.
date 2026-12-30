@@ -28,7 +28,7 @@ export const COVER_MAX = 200 * 1024;
 export interface Volume {
   sku: string;
   title: string;
-  series: { name: string; at: string } | null;
+  series: { name: string; at: string | null } | null;
   part: { n: number; of: number } | null;
   /** When it was bought (ms). */
   at: number;
@@ -46,8 +46,8 @@ interface Shelf {
   volumes: Volume[];
   seen: Record<string, Seen>;
 }
-/** Goes up when `readOrder` learns something: 2 opens a set into its volumes. */
-const RULE = 2;
+/** Goes up when `readOrder` learns something: 2 opens a set into its volumes, 3 knows a story between two numbers. */
+const RULE = 3;
 const EMPTY: Shelf = { v: 1, rule: 0, volumes: [], seen: {} };
 
 export const isGraphicOrder = (from: string, subject: string): boolean => fromAddressOf(from) === GRAPHIC_SENDER && /^GraphicAudio: New Order # ?\d+$/i.test(subject.trim());
@@ -83,11 +83,12 @@ export function readOrder(at: number, body: string): Volume[] {
 function volume(sku: string, name: string, at: number): Volume {
   const parts = /^(.*?) \(?(\d{1,2}) of (\d{1,2})\)?$/i.exec(name);
   const whole = parts?.[1] ?? name;
-  const inSeries = /^(.{1,120}?) (\d{1,3}(?:\.\d)?): (.{1,160})$/.exec(whole);
+  // "A Saga 5: The Long Night", or a story beside the numbered ones: "A Saga: Small Hours".
+  const inSeries = /^(.{1,120}?)(?: (\d{1,3}(?:\.\d)?))?: (.{1,160})$/.exec(whole);
   return {
     sku,
     title: inSeries?.[3] ?? whole,
-    series: inSeries ? { name: inSeries[1]!, at: inSeries[2]! } : null,
+    series: inSeries ? { name: inSeries[1]!, at: inSeries[2] ?? null } : null,
     part: parts ? { n: Number(parts[2]), of: Number(parts[3]) } : null,
     at,
   };

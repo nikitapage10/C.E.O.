@@ -395,8 +395,8 @@ timer("haven_tasks", {
     // The bookcase (#1393): the Audible library once a day.
     const books = await havenlibrary.runLibraryTick().catch(() => "failed" as const);
     if (books === "failed" || books === "failing" || books === "refused") context.warn(`haven library: ${books}`);
-    // The Workshop's printer (#1366): every turn while something prints, every half hour otherwise.
-    const bench = await workshop.runBenchTick(livePing()).catch(() => "failed" as const);
+    // The Workshop's printer (#1366): every turn while something prints, every half hour otherwise. No pings: his printer's app sends them.
+    const bench = await workshop.runBenchTick().catch(() => "failed" as const);
     if (bench === "failed" || bench === "failing" || bench === "expired") context.warn(`workshop: ${bench}`);
   },
 });

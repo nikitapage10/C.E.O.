@@ -17,7 +17,7 @@
  *
  * The account (./bambu.ts, ./line.ts) is only read. Pace: while the page is open and something prints, once a minute;
  * otherwise every ten; the printer's own full report and the lists, five minutes apart at least. With no page open, the
- * five-minute timer reads while something prints (to say when it is done) and every half hour when nothing does.
+ * five-minute timer reads while something prints (so the page and Skippy know how it went) and every half hour when nothing does.
  *
  * The bench is sealed in the private store (workshop/bench.json) under HOME_TOKEN_KEY, pictures beside it. The printer's
  * serial and access code never leave the server; the access code isn't kept at all. Logs say states only.
@@ -27,7 +27,6 @@
 
 import { randomBytes } from "node:crypto";
 import { pickBlob, type BlobBackend } from "../_blob.js";
-import type { PingText } from "../_desk/pings.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { seal, unseal } from "../_email/seal.js";
@@ -36,7 +35,7 @@ import { readJson, updateJson } from "../_haven/json.js";
 import { waitUntil } from "../_waitUntil.js";
 import { BambuRefused, BambuTwoStep, getLibrary, getPrinters, getPrints, getStatus, sendCode, signInWithCode, type BambuLogin, type Fetch } from "./bambu.js";
 import { askPrinter, type LineAsk } from "./line.js";
-import { coverOk, emptyBench, isBusy, JOBS_MAX, lengthText, liveFrom, liveWith, printerNamed, readDevices, readJob, readLibrary, readPrints, readSpool, ROW_ID, spoolLow, SPOOLS_MAX, viewOf, withRunning, type Bench, type Job, type Live, type Spool } from "./shape.js";
+import { coverOk, emptyBench, isBusy, JOBS_MAX, lengthText, liveFrom, liveWith, printerNamed, readDevices, readJob, readLibrary, readPrints, readSpool, ROW_ID, spoolLow, SPOOLS_MAX, viewOf, withRunning, type Bench, type Job, type Spool } from "./shape.js";
 
 export const BENCH_PATH = "workshop/bench.json";
 const coverPath = (id: string) => `workshop/cover/${id}`;
@@ -132,7 +131,7 @@ export async function readAccount(deps: BenchDeps, least = BUSY_MS - 5_000): Pro
       // Newer prints over older ones: the account lists only its latest hundred.
       const fresh = prints?.map(({ coverUrl: _, ...p }) => p) ?? [];
       const all = [...fresh, ...b.prints.map((p) => (p.result === "running" ? { ...p, result: "unknown" as const } : p)).filter((p) => !fresh.some((f) => f.id === p.id))].sort((x, y) => y.startedAt - x.startedAt);
-      return { ...b, live, tell: tellOf(b, live), prints: withRunning(all.slice(0, PRINTS_KEEP), live), library: shelf ? readLibrary(shelf) : b.library, listsAt: prints ? now : b.listsAt, account: { state: "ok", checkedAt: now, okAt: now } };
+      return { ...b, live, prints: withRunning(all.slice(0, PRINTS_KEEP), live), library: shelf ? readLibrary(shelf) : b.library, listsAt: prints ? now : b.listsAt, account: { state: "ok", checkedAt: now, okAt: now } };
     });
   } catch (e) {
     const out = e instanceof BambuRefused;
@@ -141,34 +140,18 @@ export async function readAccount(deps: BenchDeps, least = BUSY_MS - 5_000): Pro
   }
 }
 
-/* ── the pings: no title, safe on a lock screen ── */
-
-const TELLS = { paused: "The printer paused. It may need you", finished: "Your print is done", failed: "Your print stopped early" } as const;
-/** What a change of the printer's state is worth saying: a pause, or how a print it was seen making ended. */
-export function tellOf(b: Pick<Bench, "live" | "tell">, after: Live | null): Bench["tell"] {
-  const was = b.live?.state;
-  if (!after || !was || was === after.state) return b.tell;
-  if (after.state === "paused") return "paused";
-  if (isBusy(was) && (after.state === "finished" || after.state === "failed")) return after.state;
-  // Going again: a pause nobody heard about is over.
-  return b.tell === "paused" ? null : b.tell;
-}
+/* ── the timer ── */
 
 export type TickResult = "off" | "idle" | "read" | "failing" | "expired";
-/** The five-minute timer's turn: reads when it is due, then says what is worth saying, once. */
-export async function runBench(deps: BenchDeps, ping: (t: PingText) => Promise<number>): Promise<TickResult> {
+/**
+ * The five-minute timer's turn: reads when it is due. It never pings the phone: Bambu Lab's own app already says when a
+ * print pauses, stops or ends (Nikita, 2026-12-30).
+ */
+export async function runBench(deps: BenchDeps): Promise<TickResult> {
   let bench = await deps.store.read();
   if (bench.account.state !== "ok" && bench.account.state !== "failing") return "off";
   const read = Boolean(bench.live && isBusy(bench.live.state)) || deps.now - (bench.account.checkedAt ?? 0) >= AWAY_MS;
   if (read) bench = await readAccount(deps);
-  if (bench.tell) {
-    let tell: Bench["tell"] = null;
-    await deps.store.update((b) => {
-      tell = b.tell;
-      return tell ? { ...b, tell: null } : null;
-    });
-    if (tell) await ping({ title: "The Workshop", body: TELLS[tell], url: "/workshop" }).catch(() => 0);
-  }
   return bench.account.state === "expired" ? "expired" : bench.account.state === "failing" ? "failing" : read ? "read" : "idle";
 }
 
@@ -319,14 +302,14 @@ export async function workshopPost(request: Request, deps: RouteDeps): Promise<R
         return reply({ error: why }, why === "unreachable" ? 502 : 422);
       }
       await vault.forget("bambu-pending");
-      await store.update((b) => ({ ...b, account: { state: "ok", checkedAt: null, okAt: null }, live: null, listsAt: null, tell: null }));
+      await store.update((b) => ({ ...b, account: { state: "ok", checkedAt: null, okAt: null }, live: null, listsAt: null }));
       const after = await readAccount(bench);
       deps.log(`workshop: account connected, first read ${after.account.state}`);
       return reply(viewOf(after));
     }
     case "signout":
       await vault.forget("bambu-account");
-      return done((b) => ({ ...b, account: { state: "none", checkedAt: null, okAt: null }, live: null, library: [], listsAt: null, tell: null }));
+      return done((b) => ({ ...b, account: { state: "none", checkedAt: null, okAt: null }, live: null, library: [], listsAt: null }));
     case "refresh":
       return reply(viewOf(await readAccount(bench, 20_000)));
     case "printer": {
@@ -383,9 +366,9 @@ const vaultFromEnv = (env: Env): HomeVault | null => {
 };
 const net: Fetch = (u, i) => fetch(u, i);
 
-export async function runBenchTick(ping: (t: PingText) => Promise<number>, env: Env = process.env): Promise<TickResult> {
+export async function runBenchTick(env: Env = process.env): Promise<TickResult> {
   const store = benchFromEnv(env), vault = vaultFromEnv(env);
-  return store && vault ? runBench({ store, vault, fetch: net, line: askPrinter, now: Date.now() }, ping) : "off";
+  return store && vault ? runBench({ store, vault, fetch: net, line: askPrinter, now: Date.now() }) : "off";
 }
 
 const liveDeps = (env: Env = process.env): RouteDeps => ({

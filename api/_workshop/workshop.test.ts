@@ -2,13 +2,12 @@ import { randomBytes } from "node:crypto";
 import { Duplex } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { BlobPreconditionError, type BlobBackend } from "../_blob.js";
-import type { PingText } from "../_desk/pings.js";
 import { MemoryAuthStore } from "../_desk/store.js";
 import { signedInCookie } from "../_desk/testing.js";
 import { HomeVault, homeKey, vaultPath } from "../_haven/devices/vault.js";
 import { askPrinter, unpack } from "./line.js";
 import { coverOk, lengthText, liveFrom, liveWith, printerFrom, readDevices, readJob, readLibrary, readPrints, readSpool, spoolLow, type BenchView } from "./shape.js";
-import { BENCH_PATH, BenchStore, benchText, readAccount, runBench, tellOf, workshopGet, workshopPost } from "./workshop.js";
+import { BENCH_PATH, BenchStore, benchText, readAccount, runBench, workshopGet, workshopPost } from "./workshop.js";
 
 /** The Workshop's bench (#1366). Every name, serial and token here is made up. */
 
@@ -61,7 +60,7 @@ const REPORT = { print: { command: "push_status", gcode_state: "RUNNING", subtas
 async function world() {
   const f = fakeBlob(), key = homeKey(randomBytes(32).toString("base64url"), "seal")!;
   const store = new BenchStore(f.blob, key), vault = new HomeVault(f.blob, key), a = account(), auth = new MemoryAuthStore();
-  const logs: string[] = [], later: Promise<unknown>[] = [], pings: PingText[] = [];
+  const logs: string[] = [], later: Promise<unknown>[] = [];
   const at = { now: T0 }, line = async () => a.s.report;
   const bench = () => ({ store, vault, fetch: a.fetch, line, now: at.now });
   const cookieAt = () => signedInCookie("a test desk key, not a real one", at.now, auth);
@@ -70,8 +69,8 @@ async function world() {
   const post = async (body: unknown, signed = true) => workshopPost(await req("", { method: "POST", body: JSON.stringify(body) }, signed), deps());
   const get = async (q = "", signed = true) => workshopGet(await req(q, {}, signed), deps());
   const signIn = async () => { await post({ action: "code", email: "someone@example.com" }); return (await (await post({ action: "signin", code: "123 456" })).json()) as BenchView; };
-  const tick = () => runBench(bench(), async (t) => pings.push(t));
-  return { ...f, store, vault, a: a.s, at, bench, post, get, signIn, tick, logs, later, pings };
+  const tick = () => runBench(bench());
+  return { ...f, store, vault, a: a.s, at, bench, post, get, signIn, tick, logs, later };
 }
 
 describe("reading what the account sends", () => {
@@ -193,20 +192,18 @@ describe("the bench", () => {
     expect(w.a.calls.map((c) => c.split("/").pop())).toEqual(["bind", "print"]);
   });
 
-  it("tells the phone once when a print ends or pauses, with no title", async () => {
+  it("follows a pause and the end from the timer, and has no way to ping about them", async () => {
     const w = await world();
     await w.signIn();
-    w.a.state = "PAUSE";
-    w.at.now += 5 * MIN;
-    await w.tick();
-    w.a.state = "FINISH";
-    w.at.now += 5 * MIN;
-    await w.tick();
+    for (const [said, state] of [["PAUSE", "paused"], ["FINISH", "finished"]] as const) {
+      w.a.state = said;
+      w.at.now += 5 * MIN;
+      expect(await w.tick()).toBe("read");
+      expect((await w.store.read()).live?.state).toBe(state);
+    }
     w.at.now += 5 * MIN;
     expect(await w.tick()).toBe("idle");
-    expect(w.pings.map((p) => p.body)).toEqual(["The printer paused. It may need you", "Your print is done"]);
-    expect(JSON.stringify(w.pings)).not.toContain("hook");
-    expect(tellOf({ live: { ...emptyLive(), state: "idle" }, tell: null }, { ...emptyLive(), state: "finished" })).toBeNull();
+    expect(runBench).toHaveLength(1);
   });
 
   it("keeps what it knew when the account fails, and signs out when it is refused", async () => {
@@ -252,4 +249,3 @@ describe("the bench", () => {
   });
 });
 
-const emptyLive = () => ({ ...liveFrom({ serial: "x", name: "", product: "", online: true, status: "IDLE" }, null, null, 0) });

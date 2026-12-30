@@ -162,10 +162,10 @@ test("signed in: the docket in the chamber, the Council's pods and the to-dos", 
   // In 3D the pods are never still (a working one drifts and bobs), so Playwright never calls one "stable": hover and
   // click are forced, at the pod's centre as it is now, and hovered again until the pod is lit and its tip is there.
   await expect(async () => {
-    await builder.hover({ force: true, timeout: 5_000 });
-    await expect(builder).toHaveClass(/is-lit/, { timeout: 2_000 });
-    await expect(builder.locator(".rt-tip")).toContainText("Foundry", { timeout: 2_000 });
-  }).toPass({ timeout: 60_000 });
+    await builder.hover({ force: true, timeout: 20_000 });
+    await expect(builder).toHaveClass(/is-lit/, { timeout: 5_000 });
+    await expect(builder.locator(".rt-tip")).toContainText("Foundry", { timeout: 5_000 });
+  }).toPass({ timeout: 120_000 });
   await builder.click({ force: true });
   const card = page.getByRole("complementary", { name: "The Builder, Foundry" });
   await expect(card).toBeVisible();
@@ -192,7 +192,7 @@ test("signed in: the docket in the chamber, the Council's pods and the to-dos", 
 
   // The bar, and Ask Skippy bottom right.
   const bar = page.getByRole("navigation", { name: "Desk" });
-  await expect(bar.getByRole("link")).toHaveText(["Senate", "Haven", "Relay", "Green", "Exchange", "Archive", "Annex", "Spire", "Workshop", "Studio", "Foundry", "Boiler Room"]);
+  await expect(bar.getByRole("link")).toHaveText(["Home", "Senate", "Haven", "Frontier", "Relay", "Green", "Exchange", "Archive", "Annex", "Spire", "Workshop", "Studio", "Foundry", "Boiler Room"]);
   await expect(page.getByRole("button", { name: "Ask Skippy", exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,375 @@
+/*
+ * The bookcase (#1393): the covers fill the page. What is said about the chosen one stands beside it on a computer and
+ * under it on a phone, in warm brass and paper white. The room bar runs below.
+ */
+[data-room="haven"] .hv-sheet.is-books {
+  bottom: calc(var(--ph-bot, 0px) + var(--hv-bar, 0px));
+  overflow: hidden;
+  background: #070505;
+  border-top: 0;
+}
+[data-room="haven"] .hv-sheet.is-books::before,
+[data-room="haven"] .hv-sheet.is-books .hv-sheet-sig,
+[data-room="haven"] .hv-sheet.is-books .hv-eyb,
+[data-room="haven"] .hv-sheet.is-books .hv-sheetHead {
+  display: none;
+}
+[data-room="haven"] .hv-sheet.is-books .hv-sheetIn {
+  position: relative;
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+.bks {
+  --brass: #e2b46a;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  color: #f6efe2;
+  font: 400 16px/1.4 "Geist Variable", "Geist", system-ui, sans-serif;
+}
+.bks-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.bks-gl:active {
+  cursor: grabbing;
+}
+.bks-gl:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+.bks[data-gl="on"] .bks-gl {
+  opacity: 1;
+}
+.bks-head {
+  position: absolute;
+  top: 26px;
+  left: 40px;
+  pointer-events: none;
+}
+.bks-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.bks-head p {
+  margin: 2px 0 0;
+  color: rgb(246 239 226 / 0.72);
+  font-variant-numeric: tabular-nums;
+}
+.bks::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 480px;
+  background: linear-gradient(90deg, rgb(7 5 5 / 0.74), rgb(7 5 5 / 0.5) 45%, transparent);
+  pointer-events: none;
+}
+.bks-head,
+.bks-side,
+.bks-find {
+  z-index: 1;
+}
+.bks-note {
+  position: absolute;
+  inset: 40% 24px auto;
+  margin: 0 auto;
+  max-width: 34ch;
+  text-align: center;
+  font-size: 18px;
+}
+.bks-side {
+  position: absolute;
+  left: 40px;
+  bottom: 36px;
+  width: 340px;
+  pointer-events: none;
+}
+.bks-side a,
+.bks-side button,
+.bks-side label {
+  pointer-events: auto;
+}
+.bks-in {
+  animation: bks-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes bks-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.bks-book p {
+  margin: 0;
+}
+.bks-series {
+  color: var(--brass);
+  font-size: 15px;
+}
+.bks-book h3 {
+  margin: 4px 0 8px;
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.bks-by {
+  font-size: 17px;
+}
+.bks-voice {
+  color: rgb(246 239 226 / 0.7);
+}
+.bks-book .bks-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.bks-state[data-done] {
+  color: var(--brass);
+}
+.bks-state span {
+  color: rgb(246 239 226 / 0.6);
+}
+.bks-state i {
+  flex-basis: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(246 239 226 / 0.18);
+}
+.bks-state b {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--brass);
+}
+.bks-does {
+  margin-top: 22px;
+}
+.bks-looks,
+.bks-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bks-looks {
+  gap: 0;
+  width: max-content;
+  border-radius: 12px;
+  background: rgb(18 13 9 / 0.78);
+  box-shadow: inset 0 0 0 1px rgb(226 180 106 / 0.32);
+}
+.bks-more {
+  margin-top: 10px;
+}
+.bks-does button,
+.bks-does a,
+.bks-does label,
+.bks-ask button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(18 13 9 / 0.78);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bks-looks button {
+  background: none;
+  padding: 0 18px;
+}
+.bks-does a {
+  background: var(--brass);
+  color: #1c1206;
+  font-weight: 600;
+}
+.bks-does button:hover,
+.bks-does label:hover {
+  background: rgb(58 42 24 / 0.9);
+}
+.bks-does button[aria-pressed="true"] {
+  background: rgb(226 180 106 / 0.24);
+  color: #ffe2ae;
+}
+.bks-does :is(button, a, label):focus-visible,
+.bks-does label:focus-within,
+.bks-ask :focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+.bks-does label {
+  gap: 8px;
+}
+.bks-does label span {
+  color: rgb(246 239 226 / 0.66);
+}
+.bks-does select {
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.bks-does option {
+  background: #1a130c;
+}
+.bks-find {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: rgb(12 9 7 / 0.97);
+  animation: bks-in 0.25s ease;
+}
+.bks-ask {
+  display: flex;
+  gap: 8px;
+  padding: 20px;
+}
+.bks-ask input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(246 239 226 / 0.1);
+  color: inherit;
+  font: inherit;
+}
+.bks-find ul {
+  flex: 1;
+  margin: 0;
+  padding: 0 12px 20px;
+  overflow-y: auto;
+  list-style: none;
+}
+.bks-find li button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bks-find li button:is(:hover, :focus-visible) {
+  background: rgb(226 180 106 / 0.16);
+  outline: 0;
+}
+.bks-find img,
+.bks-none {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: #2b1d10;
+}
+.bks-find strong,
+.bks-find em {
+  display: block;
+  font-style: normal;
+}
+.bks-find strong {
+  font-weight: 600;
+}
+.bks-find em {
+  color: rgb(246 239 226 / 0.66);
+  font-size: 15px;
+}
+.bks-nothing {
+  padding: 12px;
+}
+@media (max-width: 760px) {
+  /* The bar over it already says Books. */
+  .bks-head,
+  .bks::after {
+    display: none;
+  }
+  .bks-side {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    padding: 30px 18px 12px;
+    background: linear-gradient(transparent, rgb(7 5 5 / 0.86) 34px, rgb(7 5 5 / 0.94));
+  }
+  .bks-book {
+    /* The same height for every book, so the picture above never jumps. */
+    height: 112px;
+    overflow: hidden;
+  }
+  .bks-book h3 {
+    margin: 1px 0 3px;
+    font-size: 23px;
+    -webkit-line-clamp: 2;
+  }
+  .bks-series,
+  .bks-voice {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .bks-by,
+  .bks-voice {
+    font-size: 15px;
+  }
+  .bks-voice {
+    display: none;
+  }
+  .bks-book .bks-state {
+    margin-top: 7px;
+    font-size: 15px;
+  }
+  .bks-does {
+    margin-top: 10px;
+  }
+  .bks-looks {
+    width: auto;
+  }
+  .bks-looks button {
+    flex: 1;
+    justify-content: center;
+  }
+  .bks-more {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -18px;
+    padding-inline: 18px;
+    scrollbar-width: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bks-in,
+  .bks-find {
+    animation: none;
+  }
+}

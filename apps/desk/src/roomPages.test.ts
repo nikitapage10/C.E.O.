@@ -35,6 +35,7 @@ describe("the Desk's pages from the manifests", () => {
       ["Plants", "/haven/plants"],
       ["Packages", "/haven/packages"],
       ["Island", "/haven/island"],
+      ["Books", "/haven/books"],
     ]);
     expect(NAV_ORDER.filter((id) => pageSections(id).length)).toEqual(["home", "haven", "boiler"]);
     expect(["/boiler", "/boiler/", "/boiler/controls", "/systems/security", "/boiler/compliance/", "/boiler/tokenomics", "/boiler/nope", "/boiler/map", "/boiler/governance"].map((p) => systemsPageOf(p, ""))).toEqual(["overview", "overview", "controls", "security", "compliance", "tokenomics", "overview", "map", "governance"]);

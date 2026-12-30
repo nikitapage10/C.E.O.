@@ -56,6 +56,13 @@
   background: #f3dcae;
   color: #1a140c;
 }
+/* Ten rooms on a laptop: closer together, so the last keeps clear of the microphone. */
+@media (max-width: 1600px) {
+  [data-room="haven"] .hv-roomb {
+    gap: 6px;
+    padding: 0 9px 0 7px;
+  }
+}
 [data-room="haven"] .hv-roomb:focus-visible {
   outline: 2px solid rgb(var(--hv-gold));
   outline-offset: 2px;

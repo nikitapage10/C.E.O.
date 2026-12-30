@@ -40,6 +40,7 @@ const ICON: Record<string, ReactNode> = {
   plants: <path d="M7.5 14.5h9l-1 5h-7zM12 14.5V9M12 10.5C12 7 9.5 5 5.8 5c0 3.5 2.5 5.5 6.2 5.5zM12 8.8c0-2.9 2.1-4.6 5.4-4.6 0 3.1-2.1 4.7-5.4 4.7" />,
   packages: <path d="M4.5 8 12 4.2 19.5 8v8L12 19.8 4.5 16zM4.5 8 12 11.8 19.5 8M12 11.8v8M8.2 6.1l7.5 3.8" />,
   island: <path d="M4.5 13.5 8 9.5h12l-3.5 4zM4.5 13.5v5h12v-5M16.5 18.5l3.5-4v-5M12 7.2V4.5M8.6 7.2 7.4 5M15.4 7.2 16.6 5" />,
+  books: <path d="M4.5 5h3.6v14H4.5zM8.1 7h3.4v12H8.1zM13 7.6l3.3-.9 3.2 11.6-3.3.9zM4.5 8.5h3.6M8.1 16h3.4" />,
 };
 
 const Icon = ({ children }: { children: ReactNode }) => (

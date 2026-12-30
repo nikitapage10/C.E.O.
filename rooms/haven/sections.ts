@@ -17,4 +17,5 @@ export const SECTIONS: RoomSection[] = [
   { id: "plants", label: "Plants", path: "/haven/plants", hint: "The plant cabinet and the office plants, and when they want water" },
   { id: "packages", label: "Packages", path: "/haven/packages", hint: "What waits in the building's package lockers, and its pickup codes" },
   { id: "island", label: "Island", path: "/haven/island", hint: "The interactive kitchen island: the Tide on the countertop, to touch" },
+  { id: "books", label: "Books", path: "/haven/books", hint: "Your audiobooks, every cover facing you: turn the bookcase to pick one" },
 ];

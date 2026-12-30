@@ -16,7 +16,7 @@ const KitchenPage = lazy(() => import("./kitchen/KitchenPage.tsx"));
  * type, and invents nothing. The Kitchen is the meal planner (#678, #1357, kitchen/) with the list and King Soopers beside it.
  */
 
-export const TAB_NAME: Record<SheetTab, string> = { kitchen: "Kitchen", hall: "Hall", pets: "Pets", gym: "Gym", closet: "Closet", plants: "Plants", packages: "Packages", island: "Island" };
+export const TAB_NAME: Record<SheetTab, string> = { kitchen: "Kitchen", hall: "Hall", pets: "Pets", gym: "Gym", closet: "Closet", plants: "Plants", packages: "Packages", island: "Island", books: "Books" };
 
 function Card({ title, tag, children, wide }: { title: string; tag?: ReactNode; children: ReactNode; wide?: boolean }) {
   return (

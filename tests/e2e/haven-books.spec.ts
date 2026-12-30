@@ -1,0 +1,79 @@
+import { expect, test, type Page } from "@playwright/test";
+import { execSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Server } from "node:http";
+import { startDistServer } from "./dist-server.ts";
+
+/** The Haven's bookcase (#1393) on the built site, with a made-up library: 248 books, some with no cover. */
+
+const PORT = Number(process.env.E2E_HAVEN_BOOKS_PORT ?? 5241);
+const BASE = `http://localhost:${PORT}`;
+let server: Server;
+
+test.beforeAll(async () => {
+  const dist = fileURLToPath(new URL("../../apps/world/dist/index.html", import.meta.url));
+  if (!existsSync(dist)) execSync("npm run build", { cwd: fileURLToPath(new URL("../..", import.meta.url)), stdio: "ignore" });
+  server = await startDistServer(PORT);
+});
+test.afterAll(() => new Promise<void>((done) => server.close(() => done())));
+
+const COVER = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const books = Array.from({ length: 248 }, (_, i) => ({
+  id: `B${String(i).padStart(9, "0")}`, source: i < 198 ? "audible" : "graphic", title: `Story ${i + 1}`, subtitle: null, part: null, authors: [`Writer ${i % 9}`], narrators: ["Sam Holt"],
+  series: { name: `Saga ${String.fromCharCode(65 + (i % 20))}`, at: String(1 + Math.floor(i / 20)) }, cover: i % 5 ? "/api/haven-library?cover=a" : null, minutes: 600, percent: i === 41 ? 60 : i % 3 ? 0 : 100, left: 240, finished: i % 3 === 0, finishedAt: null, addedAt: i,
+}));
+
+async function open(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
+  await page.route(`${BASE}/api/**`, (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname === "/api/haven-library") return u.searchParams.has("cover") ? r.fulfill({ body: COVER, contentType: "image/png" }) : r.fulfill({ json: { state: "ok", pending: false, books, readAt: Date.now() } });
+    if (u.pathname === "/api/desk-auth") return r.fulfill({ json: { ready: true, signedIn: true, until: Date.now() + 30 * 60_000, hardUntil: Date.now() + 8 * 3_600_000, device: "Test device", devices: [] } });
+    return r.fulfill({ status: 404, json: {} });
+  });
+  await page.goto(`${BASE}/haven/books`);
+  await expect(page.locator(".bks")).toHaveAttribute("data-gl", "on", { timeout: 40_000 });
+  return errors;
+}
+
+for (const phone of [true, false])
+  test.describe(phone ? "on a phone" : "on a computer", () => {
+    test.use(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+    test("the bookcase opens on the book he is in, turns, changes look and order, and finds a book", async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const errors = await open(page), title = page.locator(".bks-book h3");
+      await expect(title).toHaveText("Story 42");
+      await expect(page.getByRole("link", { name: "Keep listening" })).toHaveAttribute("href", /audible\.com\/webplayer\?asin=B000000041/);
+      await page.locator(".bks-gl").focus();
+      for (const look of ["Wheel", "Orrery", "Tower"]) {
+        await page.getByRole("button", { name: look, exact: true }).click();
+        await expect(title).toHaveText("Story 42");
+        await page.locator(".bks-gl").focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(title).toHaveText("Story 62");
+        await page.keyboard.press("ArrowLeft");
+        await expect(title).toHaveText("Story 42");
+      }
+      // A drag turns it, and it stops on another book.
+      const box = (await page.locator(".bks-gl").boundingBox())!, x = box.x + box.width * 0.6, y = box.y + box.height * 0.3;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 150, y, { steps: 6 });
+      await page.mouse.up();
+      await expect(title).not.toHaveText("Story 42");
+      // The order changes round the book he is on.
+      const on = await title.textContent();
+      await page.getByLabel("Sort").selectOption("recent");
+      await expect(title).toHaveText(on!);
+      await page.getByRole("button", { name: "Find", exact: true }).click();
+      await page.getByRole("searchbox", { name: "Find a book" }).fill("story 200");
+      await page.keyboard.press("Enter");
+      await expect(title).toHaveText("Story 200");
+      await expect(page.locator(".bks-does").getByRole("link")).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  });

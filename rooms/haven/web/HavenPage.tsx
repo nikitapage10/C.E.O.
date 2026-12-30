@@ -68,6 +68,7 @@ const HallPage = lazy(() => import("./HallPage.tsx").then((m) => ({ default: m.H
 const PackagesTab = lazy(() => import("./PackagesTab.tsx").then((m) => ({ default: m.PackagesTab })));
 
 /** The Island (#1367), the same. */
+const BooksTab = lazy(() => import("./books/BooksTab.tsx").then((m) => ({ default: m.BooksTab })));
 const IslandTab = lazy(() => import("./IslandTab.tsx").then((m) => ({ default: m.IslandTab })));
 
 const ACCENT = "240,201,135";
@@ -655,7 +656,7 @@ export function Haven() {
   // A sheet over the house covers the Lights panel (#1077): the lamps go back to the 2-minute pace.
   sheetOpen.current = Boolean(open && signedIn);
   // These draw their own full scene, over the whole of the house.
-  const covers = openTab === "gym" || openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "pets" || openTab === "hall" || openTab === "island" || openTab === "kitchen";
+  const covers = openTab === "gym" || openTab === "closet" || openTab === "plants" || openTab === "packages" || openTab === "pets" || openTab === "hall" || openTab === "island" || openTab === "books" || openTab === "kitchen";
   const sheetTitle = openTab ? TAB_NAME[openTab] : (openRoom?.name ?? "");
 
   return (
@@ -780,6 +781,10 @@ export function Haven() {
             ) : openTab === "island" ? (
               <Suspense fallback={<PageWait>Lighting the island…</PageWait>}>
                 <IslandTab />
+              </Suspense>
+            ) : openTab === "books" ? (
+              <Suspense fallback={<PageWait>Bringing out your books…</PageWait>}>
+                <BooksTab />
               </Suspense>
             ) : openRoom && thePlan ? (
               <RoomTab room={openRoom} lit={lit[openRoom.id]} plan={thePlan} devices={devices} />

@@ -2,13 +2,13 @@ import * as THREE from "three";
 import type { Book } from "@ceo/desk/library.ts";
 import { elementOf } from "./element.ts";
 import { faceOf, facesReady } from "./faces.ts";
-import { hueOf, sized } from "./shelf.ts";
+import { hueOf, setOf, sized } from "./shelf.ts";
 import { FACES, fit, seedOf, short, spine } from "./spines.ts";
 
 /**
  * What the books wear (#1393): a tall cover and a spine for each, in two textures, so the whole case is a single draw.
  * A book has its printed cover where one was found (api/_haven/jackets.ts); its square audiobook picture is grown to a
- * tall one otherwise; and a book with neither is bound in cloth. The spine is drawn in the cover's colours (spines.ts).
+ * tall one otherwise; and a book with neither is bound in cloth. The spine is bound in the cover's own art (spines.ts).
  */
 
 const AT_ONCE = 8, FLUSH_MS = 220;
@@ -61,7 +61,7 @@ export function dress(x: Pen, img: HTMLImageElement, w: number, h: number) {
 
 /** Bound in cloth: a gold rule and its title. */
 function cloth(x: Pen, b: Book, w: number, h: number) {
-  x.fillStyle = CLOTH[seedOf(b.series?.name ?? b.title) % CLOTH.length]!;
+  x.fillStyle = CLOTH[seedOf(setOf(b) ?? b.title) % CLOTH.length]!;
   x.fillRect(0, 0, w, h);
   x.strokeStyle = x.fillStyle = "#d8b878";
   x.lineWidth = w * 0.006;
@@ -132,8 +132,6 @@ export class Jackets {
   /** Each cover's place in the rainbow, and the colour of its boards. */
   readonly hues: number[];
   readonly tones: number[][];
-  /** Where each book begins in its series standing together, as a share of a book's height. */
-  private along: number[] = [];
   private flushed = 0;
   private gone = false;
 
@@ -142,13 +140,6 @@ export class Jackets {
     this.spines = new Sheet(renderer, books.length, Math.round(tall * 0.36), Math.round(tall * 2.2));
     this.hues = books.map(() => 9);
     this.tones = books.map(() => [60, 50, 45]);
-    const run = new Map<string, number>();
-    const inSet = (i: number) => Number.parseFloat(books[i]!.series?.at ?? "0") || 0;
-    for (const i of books.map((_, i) => i).sort((p, q) => inSet(p) - inSet(q))) {
-      const set = books[i]!.series?.name ?? books[i]!.id, at = run.get(set) ?? 0;
-      this.along[i] = at;
-      run.set(set, at + thick(books[i]!));
-    }
     books.forEach((b, i) => {
       cloth(this.covers.pen, b, this.covers.w, this.covers.h);
       this.put(i);
@@ -158,7 +149,7 @@ export class Jackets {
   private put(i: number) {
     const c = this.covers, s = this.spines, b = this.books[i]!;
     this.tones[i] = this.tone();
-    spine(s.pen, b, this.tones[i]!, s.w, s.h, this.thick(b), this.along[i]!);
+    spine(s.pen, b, c.pen, this.tones[i]!, s.w, s.h, this.thick(b));
     c.lay(i);
     s.lay(i);
   }

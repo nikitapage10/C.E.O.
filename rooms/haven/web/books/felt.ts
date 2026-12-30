@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
+import type { Patch } from "./scene.ts";
 
 /**
  * Felt, cut and painted in code (#1393): what the puppets and the paper layers of the books' little worlds are made of. A piece is
@@ -148,6 +149,12 @@ export class Sheet {
     this.trace(pts, shut);
     x.stroke();
     x.restore();
+  }
+  /** A piece as a scene writes it down. */
+  lay(p: Patch) {
+    if (p.glow) this.glow(p.p[0]![0], p.p[0]![1], p.glow, p.c);
+    else if (p.line) this.line(p.p, p.c, p.line);
+    else this.felt(p.r === 0 ? p.p : round(p.p, p.r ?? 10), p.c, { ...(p.fur !== undefined && { fur: p.fur }), ...(p.shine !== undefined && { shine: p.shine }), ...(p.stitch !== undefined && { stitch: p.stitch }), ...(p.flat && { flat: true }) });
   }
   line(pts: readonly P[], color: string, wide: number) {
     this.x.strokeStyle = color;

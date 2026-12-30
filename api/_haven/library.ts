@@ -32,7 +32,7 @@ import { roomKeyOf } from "../_site/roomkeys.js";
 import { homeKey, HomeVault } from "./devices/vault.js";
 import { isJacketKey, jacketFile, jacketsTried, runJackets, withJackets } from "./jackets.js";
 import { readJson, updateJson } from "./json.js";
-import { keepScenes, sceneFile, withScenes } from "./scenes.js";
+import { keepScenes, keepSets, sceneFile, withScenes } from "./scenes.js";
 import { livePreviewAsk, previewOf, type PreviewDeps } from "./preview.js";
 import { skippyMonth } from "./kroger/live.js";
 import { speakRoom } from "../_skippy/roomvoice.js";
@@ -234,10 +234,11 @@ export async function libraryPut(request: Request, deps: LibraryDeps): Promise<R
   if (raw.length > PUT_MAX) return json({ error: "too-big" }, 413);
   let list: unknown;
   try {
-    const sent = JSON.parse(raw) as { volumes?: unknown; scenes?: unknown; shelf?: unknown } | null;
+    const sent = JSON.parse(raw) as { volumes?: unknown; scenes?: unknown; sets?: unknown; shelf?: unknown } | null;
     if (Array.isArray(sent?.scenes) && sent.scenes.length <= VOLUMES_A_PUT) return json({ ok: true, scenes: await keepScenes(deps.blob, sent.scenes, deps.desk.now) });
+    if (Array.isArray(sent?.sets)) return json({ ok: true, sets: await keepSets(deps.blob, sent.sets) });
     // What a thread needs to make their scenes: which books there are, and nothing of how he listens.
-    if (sent?.shelf === true) return json({ ok: true, books: (await withScenes(deps.blob, await shelfOf(deps.blob, await readStore(deps.blob)))).map(({ id, title, series, authors, about, scene }) => ({ id, title, series, authors, about, scene })) });
+    if (sent?.shelf === true) return json({ ok: true, books: (await withScenes(deps.blob, await withJackets(deps.blob, await shelfOf(deps.blob, await readStore(deps.blob))))).map(({ id, title, series, authors, about, scene, jacket }) => ({ id, title, series, authors, about, scene, tall: !!jacket })) });
     list = sent?.volumes;
   } catch {
     list = null;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Book } from "@ceo/desk/library.ts";
-import { BAYS, floorOf, nearest, standIn } from "./case.ts";
+import { floorOf, nearest, standIn } from "./case.ts";
+import { orderOf } from "./shelf.ts";
 
 const book = (i: number): Book => ({ id: `B${i}`, source: "audible", title: `Story ${i}`, subtitle: null, part: null, authors: ["Ann Oak"], narrators: [], series: null, cover: null, minutes: 200 + ((i * 137) % 1700), percent: 0, left: null, finished: false, finishedAt: null, addedAt: null });
 
@@ -20,11 +21,18 @@ describe("the case holds exactly his books", () => {
         }
         expect(nearest(c.spots, s.u + 0.001)).toBe(i);
       });
-      expect(c.spots.filter((s) => s.faced).length).toBeLessThanOrEqual(c.rows * BAYS);
     });
-  it("stands about as tall as it is wide with a library of his size", () => {
-    const books = Array.from({ length: 220 }, (_, i) => book(i)), c = standIn(books, books.map((_, i) => i));
-    expect(c.rows).toBe(6);
+  it("keeps a series in one block, turns a lone book to the front, and gives his favorites the top shelf", () => {
+    const books = Array.from({ length: 200 }, (_, i): Book => ({ ...book(i), ...(i % 10 && { series: { name: `Saga ${i % 23}`, at: String(i) } }), ...(i % 23 === 5 && i % 10 && { set: { name: "Saga 5", tint: "#aa2211", loved: 1 } }) }));
+    const order = orderOf(books, "series"), c = standIn(books, order), of = (n: string) => c.blocks.filter((b) => b.name === n);
+    expect(c.blocks[0]).toMatchObject({ row: 0, name: "Saga 5", tint: "#aa2211", loved: true });
+    expect(c.spots[0]!.tall).toBeGreaterThan(Math.max(...c.spots.slice(c.blocks[0]!.count).map((s) => s.tall)));
+    expect(of("Saga 7")[0]!.count).toBe(books.filter((b) => b.series?.name === "Saga 7").length);
+    expect(of("Story 20")).toHaveLength(1);
+    order.forEach((id, slot) => { if (!books[id]!.series) expect(c.spots[slot]!.faced).toBe(true); });
+    expect(c.rows).toBeLessThanOrEqual(7);
     expect(c.width).toBeLessThan(2.4);
+    // In any other order there are no blocks to name.
+    expect(standIn(books, order, false).blocks.every((b) => b.name === null)).toBe(true);
   });
 });

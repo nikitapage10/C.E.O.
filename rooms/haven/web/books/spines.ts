@@ -1,10 +1,12 @@
 import type { Book } from "@ceo/desk/library.ts";
-import { elementOf, type Element } from "./element.ts";
+import { elementOf } from "./element.ts";
 import { faceOf } from "./faces.ts";
+import { setOf } from "./shelf.ts";
 
 /**
- * A spine drawn for each book (#1393): land and sky of our own in the colours of its cover, foil lines, its title and its
- * number in the series. The land runs on from one book of a series to the next, so a set standing together makes one picture.
+ * A spine for each book (#1393), bound in the art of its own cover: the strip of the picture with the most in it, with the title
+ * over its dark part. A series shares one binding: its colour, its mark, and its number, large, always in the same place, so a
+ * set reads as one from across the room and no two sets look alike (Nikita, 2026-12-30).
  */
 
 type Pen = CanvasRenderingContext2D;
@@ -31,177 +33,176 @@ export function fit(x: Pen, words: string, face: string, size: number, most: num
   }
 }
 
-/** What each land lends to a cover's own colour. */
-const TINT: Record<Element, readonly number[]> = { sand: [214, 132, 58], storm: [72, 116, 168], sea: [24, 142, 150], stars: [92, 84, 190], fire: [206, 70, 28], frost: [132, 172, 208], wild: [78, 138, 62], arcane: [146, 84, 190], beast: [38, 128, 122], fleet: [70, 104, 176] };
-const FOIL = "#efd08e";
-const wave = (x: number, s: number) => Math.sin(x * 0.021 + s) * 0.5 + Math.sin(x * 0.053 + s * 2.1) * 0.3 + Math.sin(x * 0.117 + s * 3.7) * 0.2;
-const jag = (x: number, s: number) => {
-  // Peaks at uneven steps, the same wherever along the set it is asked.
-  const at = x / 34 + s, i = Math.floor(at), f = at - i, r = (n: number) => Math.abs(Math.sin(n * 127.1 + s * 311.7) * 43758.5) % 1;
-  return (r(i) * (1 - f) + r(i + 1) * f) * 2 - 1 + wave(x * 3, s) * 0.18;
+const FOIL = "#f2d594", MIN_TITLE = 0.46;
+/** A set's colour when none was chosen for it. */
+export const tintOf = (b: Book): string => {
+  const s = seedOf(setOf(b) ?? b.title), l = 0.42, a = 0.27, h = (s * 0.618034) % 1, f = (n: number) => { const k = (n + h * 12) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 };
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const shade = (c: readonly number[], k: number, a = 1) => `rgba(${c.map((v) => Math.round(Math.min(255, v * k))).join()},${a})`;
 
-/** The land at the foot, in five bands from far to near, `from` pixels along its series. */
-function land(x: Pen, e: Element, col: (k: number, a?: number) => string, W: number, h: number, from: number, s: number) {
-  const sharp = e === "storm" || e === "frost" || e === "fire" || e === "arcane", bands = 5;
-  for (let b = 0; b < bands; b++) {
-    const k = b / (bands - 1), base = h * (0.6 + 0.085 * b), tall = h * (0.075 - 0.008 * b), at = (px: number) => base - (sharp ? jag : wave)((px + from) * (1 + k * 0.4), s + b * 1.7) * tall;
-    x.beginPath();
-    x.moveTo(0, h);
-    for (let px = 0; px <= W + 1; px += 1.5) x.lineTo(px, at(px));
-    x.lineTo(W, h);
-    const g = x.createLinearGradient(0, base - tall, 0, base + h * 0.14);
-    g.addColorStop(0, col(1.25 - k * 0.95));
-    g.addColorStop(1, col(0.62 - k * 0.5));
-    x.fillStyle = g;
-    x.fill();
-    x.lineWidth = 0.8;
-    x.strokeStyle = b % 2 ? col(1.9, 0.5) : "rgba(239,208,142,.75)";
-    x.beginPath();
-    for (let px = 0; px <= W + 1; px += 1.5) x.lineTo(px, at(px));
-    x.stroke();
-    if (e === "sand" || e === "sea") {
-      // Ripples under each crest.
-      x.strokeStyle = col(1.8, 0.28);
-      for (let r = 1; r < 5; r++) {
-        x.beginPath();
-        for (let px = 0; px <= W + 1; px += 3) x.lineTo(px, at(px) + r * h * 0.011 + Math.sin((px + from) * 0.2 + r) * 1.2);
-        x.stroke();
-      }
-    }
-    if (e === "wild" && b > 1) {
-      x.fillStyle = col(0.5 - k * 0.35);
-      for (let i = Math.floor(from / 9) - 1; i * 9 < from + W + 9; i++) {
-        const r = Math.abs(Math.sin(i * 91.7 + b * 13)) , px = i * 9 - from + r * 5, th = h * (0.035 + 0.04 * r) * (0.7 + k * 0.5), y = at(px) + 3;
-        x.beginPath();
-        x.moveTo(px, y - th);
-        x.lineTo(px + th * 0.24, y);
-        x.lineTo(px - th * 0.24, y);
-        x.fill();
-      }
-    }
+/** Where across a cover, from 0 to 1, a strip `wide` of it holds the most colour and contrast. */
+function richest(cover: Pen, wide: number): number {
+  const { width: w, height: h } = cover.canvas, y0 = Math.floor(h * 0.34), tall = Math.floor(h * 0.36), d = cover.getImageData(0, y0, w, tall).data, bins = 24, sum = new Float32Array(bins);
+  let last = 0;
+  for (let i = 0; i < d.length; i += 4 * 7) {
+    const r = d[i]!, g = d[i + 1]!, b = d[i + 2]!, v = (r + g + b) / 3, at = Math.floor((((i / 4) % w) / w) * bins);
+    sum[at]! += (Math.max(r, g, b) - Math.min(r, g, b)) * 1.1 + Math.abs(v - last) * 0.8 + v * 0.25;
+    last = v;
   }
+  const n = Math.max(1, Math.round(wide * bins));
+  let best = 0.5 - wide / 2, most = -1;
+  for (let i = 0; i + n <= bins; i++) {
+    let t = 0;
+    for (let k = 0; k < n; k++) t += sum[i + k]!;
+    // The middle wins when it is close.
+    t *= 1 - 0.25 * Math.abs((i + n / 2) / bins - 0.5);
+    if (t > most) [most, best] = [t, i / bins];
+  }
+  return best;
 }
 
-/** What is over the land: a sun or a moon, rain, stars, sparks. */
-function sky(x: Pen, e: Element, col: (k: number, a?: number) => string, W: number, h: number, seed: number) {
-  const r = (n: number) => Math.abs(Math.sin(seed * 0.013 + n * 78.233) * 43758.5) % 1, low = seed % 3, cy = h * [0.565, 0.5, 0.16][low]!, R = W * [0.36, 0.62, 0.3][low]!;
-  const g = x.createRadialGradient(W / 2, cy, 0, W / 2, cy, W * 1.7);
-  g.addColorStop(0, col(2.5, 0.95));
-  g.addColorStop(0.35, col(1.7, 0.45));
-  g.addColorStop(1, col(1, 0));
-  x.fillStyle = g;
-  x.fillRect(0, cy - W * 1.7, W, W * 3.4);
-  if (e !== "storm" && e !== "wild") {
-    x.fillStyle = e === "fire" || e === "sand" ? "#ffe2a6" : "#f4f1ff";
-    x.beginPath();
-    x.arc(W / 2, cy, R, 0, 7);
-    x.fill();
-    if (e === "stars" || e === "arcane" || e === "fleet") {
-      x.strokeStyle = FOIL;
-      x.lineWidth = 0.9;
-      for (const k of [1.35, 1.75, 2.3]) {
-        x.beginPath();
-        x.ellipse(W / 2, cy, R * k, R * k * 0.42, -0.5, 0, 7);
-        x.stroke();
-      }
-    }
-  }
-  x.lineWidth = 0.8;
-  for (let i = 0; i < 90; i++) {
-    const px = r(i) * W, py = h * (0.02 + 0.56 * r(i + 200)), d = 0.4 + r(i + 400) * 1.2;
-    x.strokeStyle = x.fillStyle = i % 3 ? col(2.6, 0.5) : "rgba(239,208,142,.85)";
-    x.beginPath();
-    if (e === "storm" || e === "frost") {
-      const l = e === "storm" ? h * 0.03 * d : 0;
-      x.moveTo(px, py);
-      x.lineTo(px - l * 0.3, py + l);
-      x.stroke();
-      if (!l) x.fillRect(px, py, d * 1.4, d * 1.4);
-    } else if (e === "sand" || e === "sea") {
-      if (i % 3) continue;
-      x.moveTo(0, py);
-      x.bezierCurveTo(W * 0.3, py - 5 * d, W * 0.6, py + 5 * d, W, py - 2);
-      x.globalAlpha = 0.35;
-      x.stroke();
-      x.globalAlpha = 1;
-    } else x.fillRect(px, py, d, d * (e === "fire" ? 2.4 : 1));
-  }
-  if (e === "storm") {
-    x.strokeStyle = "#f4f9ff";
-    x.lineWidth = 1.5;
-    x.shadowColor = col(3);
-    x.shadowBlur = 8;
-    x.beginPath();
-    let px = W * (0.3 + 0.4 * r(7)), py = h * 0.36;
-    x.moveTo(px, py);
-    for (let i = 0; py < h * 0.63; i++) x.lineTo((px = Math.min(W * 0.92, Math.max(W * 0.08, px + (r(i + 30) - 0.5) * W * 0.5))), (py += h * 0.024));
-    x.stroke();
-    x.shadowBlur = 0;
-  }
-}
-
-/** Draws one, `w` by `h`, for a book `thick` as wide as it is tall. `from` is where in its series it begins, in the same measure. */
-export function spine(x: Pen, b: Book, tone: readonly number[], w: number, h: number, thick: number, from: number) {
-  const W = thick * h, seed = seedOf(b.id), set = seedOf(b.series?.name ?? b.id), e = elementOf(b, tone);
-  // A pale or a gray cover still gets a colour deep enough to print foil on.
-  const top = Math.max(...tone, 1), gray = (tone[0]! + tone[1]! + tone[2]!) / 3, own = TINT[e], mixed = tone.map((v, i) => Math.max(0, gray + (v - gray) * 1.9) * (150 / top) * 0.72 + own[i]! * 0.28);
-  const col = (k: number, a = 1) => `rgba(${mixed.map((v) => Math.round(Math.min(255, Math.max(0, v * k + (k > 1.4 ? (k - 1.4) * 46 : 0))))).join()},${a})`;
+/** Draws one, `w` by `h`, for a book `thick` as wide as it is tall, from its `cover` and the colour that reads as. */
+export function spine(x: Pen, b: Book, cover: Pen, tone: readonly number[], w: number, h: number, thick: number) {
+  const W = thick * h, name = setOf(b), seed = seedOf(name ?? b.id), tint = rgb(b.set?.tint ?? tintOf(b)), style = name ? seed % 3 : 3, no = b.series?.at?.replace(/[^\d.].*$/, "") || (b.part ? String(b.part.n) : "");
+  const top = Math.max(...tone, 1), deep = tone.map((v, i) => (v / top) * 62 * (name ? 0.72 : 1) + (name ? tint[i]! * 0.12 : 0));
   x.save();
   x.scale(w / W, 1);
+  x.imageSmoothingQuality = "high";
+  // The art, from the middle of the cover, where the words are fewest.
+  const c = cover.canvas, tall = 0.62, wide = Math.min(1, (W / h) * tall * (c.height / c.width)), at = richest(cover, wide);
+  x.drawImage(c, at * c.width, c.height * 0.2, wide * c.width, c.height * tall, 0, 0, W, h);
   const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, col(0.24));
-  g.addColorStop(0.34, col(0.52));
-  g.addColorStop(0.6, col(1.15));
-  g.addColorStop(1, col(0.3));
+  for (const [k, a] of [[0, 0.96], [0.42, 0.9], [0.6, name ? 0.62 : 0.5], [0.72, 0.06], [0.86, 0], [1, 0.45]] as const) g.addColorStop(k, shade(deep, 1, a));
   x.fillStyle = g;
   x.fillRect(0, 0, W, h);
-  sky(x, e, col, W, h, set);
-  land(x, e, col, W, h, from * h, (set % 97) * 0.37);
-  // The foil: two rules at the head, two at the foot, and the number of the book between the last ones.
-  x.fillStyle = FOIL;
-  for (const y of [0.016, 0.024, 0.9, 0.984]) x.fillRect(0, h * y, W, y === 0.024 ? 0.8 : 1.8);
-  x.fillStyle = col(0.2);
-  x.fillRect(0, h * 0.904, W, h * 0.08);
-  x.fillStyle = FOIL;
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  const no = b.series?.at?.replace(/[^\d.].*$/, "");
-  if (no) {
-    fit(x, no, FACES[1]!, Math.min(W * 0.62, h * 0.05), W * 0.8, 1);
-    x.fillText(no, W / 2, h * 0.945);
-  } else {
+  // The binding of its set.
+  const block = (y: number, tallness: number) => {
+    const f = x.createLinearGradient(0, h * y, 0, h * (y + tallness));
+    f.addColorStop(0, shade(tint, 1.12));
+    f.addColorStop(1, shade(tint, 0.72));
+    x.fillStyle = f;
+    x.fillRect(0, h * y, W, h * tallness);
+    x.fillStyle = FOIL;
+    x.fillRect(0, h * y - 1, W, 2);
+    x.fillRect(0, h * (y + tallness) - 1, W, 2);
+  };
+  const number = (y: number, tallness: number) => {
+    if (!no) return emblem(y, tallness);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    fit(x, no, FACES[0]!, Math.min(W * 0.94, h * tallness * 0.86), W * 0.84, 1);
+    x.fillStyle = "#fff6e2";
+    x.fillText(no, W / 2, h * (y + tallness / 2) + h * 0.003);
+  };
+  const emblem = (y: number, tallness: number) => {
+    const k = Math.min(W * 0.72, h * tallness * 0.74) / 24;
+    x.save();
+    x.translate(W / 2 - 12 * k, h * (y + tallness / 2) - 12 * k);
+    x.scale(k, k);
+    x.fillStyle = x.strokeStyle = "#fff0cc";
+    x.lineWidth = 1.6;
+    if (b.set?.mark) x.fill(new Path2D(b.set.mark), "evenodd");
+    else if (name) x.fill(new Path2D(MARKS[seed % MARKS.length]!), "evenodd");
+    else x.fill(new Path2D("M12 3L17 12L12 21L7 12Z"));
+    x.restore();
+  };
+  let from = 0.035, to = 0.9;
+  if (style === 0) {
+    block(0.012, 0.085);
+    emblem(0.012, 0.085);
+    block(0.885, 0.1);
+    number(0.885, 0.1);
+    from = 0.12;
+  } else if (style === 1) {
+    // A number at the head, ribs across the back, the mark at the foot.
+    block(0.012, 0.11);
+    number(0.012, 0.11);
+    block(0.905, 0.082);
+    emblem(0.905, 0.082);
+    from = 0.165;
+    for (const y of [0.135, 0.7]) {
+      const f = x.createLinearGradient(0, h * y, 0, h * (y + 0.012));
+      f.addColorStop(0, shade(tint, 1.6));
+      f.addColorStop(1, shade(tint, 0.35));
+      x.fillStyle = f;
+      x.fillRect(0, h * y, W, h * 0.012);
+    }
+  } else if (style === 2) {
+    // Its colour down both edges, and the number in a disc over the art.
+    x.fillStyle = shade(tint, 1);
+    x.fillRect(0, 0, W * 0.07, h);
+    x.fillRect(W * 0.93, 0, W * 0.07, h);
+    x.fillStyle = FOIL;
+    x.fillRect(W * 0.07, 0, W * 0.018, h);
+    x.fillRect(W * 0.912, 0, W * 0.018, h);
+    emblem(0.015, 0.07);
+    const R = Math.min(W * 0.42, h * 0.055), y = h * 0.925;
     x.beginPath();
-    x.moveTo(W / 2, h * 0.93);
-    x.lineTo(W / 2 + W * 0.13, h * 0.944);
-    x.lineTo(W / 2, h * 0.958);
-    x.lineTo(W / 2 - W * 0.13, h * 0.944);
+    x.arc(W / 2, y, R, 0, 7);
+    x.fillStyle = shade(tint, 0.9);
     x.fill();
+    x.lineWidth = 2.2;
+    x.strokeStyle = FOIL;
+    x.stroke();
+    number(0.925 - 0.04, 0.08);
+    from = 0.1;
+    to = 0.86;
+  } else {
+    x.fillStyle = FOIL;
+    for (const y of [0.014, 0.984]) x.fillRect(0, h * y, W, 2);
+    emblem(0.93, 0.045);
   }
-  // The title runs down the sky, large.
-  x.translate(W / 2, h * 0.045);
+  // The title runs down the dark, as large as it will go.
+  x.save();
+  x.translate(W / 2, h * from);
   x.rotate(Math.PI / 2);
-  const face = `400 PX "${faceOf(b, e)}", Georgia, serif`, name = short(b.title), long = h * 0.66;
-  let t = fit(x, name, face, W * 0.7, long, 1);
-  if (t.px < W * 0.46) t = fit(x, name, face, W * 0.44, long, 2);
+  const face = `400 PX "${faceOf(b, elementOf(b, tone))}", Georgia, serif`, title = short(b.title), long = h * ((name ? 0.7 : 0.72) - from);
+  let t = fit(x, title, face, W * (style === 2 ? 0.6 : 0.7), long, 1);
+  if (t.px < W * MIN_TITLE) t = fit(x, title, face, W * 0.42, long, 2);
   x.textAlign = "left";
-  x.shadowColor = "rgba(0,0,0,.85)";
-  x.shadowBlur = 7;
-  const ink = x.createLinearGradient(0, -W / 2, 0, W / 2);
-  ink.addColorStop(0, "#fffaf0");
-  ink.addColorStop(0.5, seed % 2 ? "#fff3da" : "#f6d997");
-  ink.addColorStop(1, "#fffaf0");
-  x.fillStyle = ink;
+  x.textBaseline = "middle";
+  x.shadowColor = "rgba(0,0,0,.9)";
+  x.shadowBlur = 8;
+  x.fillStyle = name && seed % 2 ? "#ffe9b8" : "#fffaf0";
   for (let twice = 0; twice < 2; twice++) t.out.forEach((l, i) => x.fillText(l, 0, (i - (t.out.length - 1) / 2) * t.px * 1.02 + 0.5));
-  // Who wrote it, lower down over the land.
-  x.fillStyle = FOIL;
-  x.textAlign = "right";
-  const who = (b.authors[0] ?? "").split(" ").at(-1)!.toUpperCase();
-  fit(x, who, FACES[0]!, Math.min(W * 0.36, h * 0.034), h * 0.2, 1);
-  x.fillText(who, h * 0.84, 0.5);
+  x.restore();
+  if (!name) {
+    x.save();
+    x.translate(W / 2, h * to);
+    x.rotate(Math.PI / 2);
+    x.textAlign = "right";
+    x.textBaseline = "middle";
+    x.shadowColor = "rgba(0,0,0,.9)";
+    x.shadowBlur = 6;
+    x.fillStyle = FOIL;
+    const who = (b.authors[0] ?? "").split(" ").at(-1)!.toUpperCase();
+    fit(x, who, FACES[0]!, Math.min(W * 0.34, h * 0.034), h * 0.17, 1);
+    x.fillText(who, 0, 0.5);
+    x.restore();
+  }
+  // Rounded: dark toward the hinges, a soft light down one side.
+  const r = x.createLinearGradient(0, 0, W, 0);
+  for (const [k, a] of [[0, "rgba(0,0,0,.62)"], [0.1, "rgba(0,0,0,.12)"], [0.3, "rgba(255,255,255,.13)"], [0.5, "rgba(255,255,255,0)"], [0.88, "rgba(0,0,0,.16)"], [1, "rgba(0,0,0,.66)"]] as const) r.addColorStop(k, a);
+  x.fillStyle = r;
+  x.fillRect(0, 0, W, h);
   x.restore();
   if (b.finished) {
     x.fillStyle = "#ffdf95";
-    x.fillRect(0, h * 0.985, w, h * 0.015);
+    x.fillRect(0, h * 0.987, w, h * 0.013);
   }
 }
+
+/** Marks for the sets that were given none, each 24 units square. */
+const MARKS = [
+  "M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4Z",
+  "M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2ZM12 6A6 6 0 1 1 12 18A6 6 0 1 1 12 6Z",
+  "M3 5L12 2L21 5V13C21 18 16 21 12 22C8 21 3 18 3 13Z",
+  "M12 2L22 20H2ZM12 8L7 17H17Z",
+  "M15 2A10 10 0 1 0 15 22A12 12 0 0 1 15 2Z",
+  "M2 12C6 5 18 5 22 12C18 19 6 19 2 12ZM12 8.5A3.5 3.5 0 1 0 12 15.5A3.5 3.5 0 1 0 12 8.5Z",
+  "M13 2L5 13H11L9 22L19 9H13Z",
+  "M12 2L20.7 7V17L12 22L3.3 17V7ZM12 6L6.8 9V15L12 18L17.2 15V9Z",
+  "M12 22C5 17 4 9 12 2C20 9 19 17 12 22Z",
+];

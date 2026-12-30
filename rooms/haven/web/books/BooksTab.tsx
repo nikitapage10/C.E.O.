@@ -76,6 +76,8 @@ export function BooksTab() {
   const book: Book | undefined = books[order[slot] ?? -1];
   const first = useRef(order);
   first.current = order;
+  const firstSort = useRef(sort);
+  firstSort.current = sort;
 
   useEffect(() => {
     void facesReady();
@@ -100,7 +102,7 @@ export function BooksTab() {
             if (on && !kept().quiet) unlock();
             setReading(on);
           }, onLost: () => setGl("none") });
-        s.setBooks(books, first.current, startAt(books, first.current), setHues);
+        s.setBooks(books, first.current, firstSort.current === "series", startAt(books, first.current), setHues);
         scene.current = s;
         setGl("on");
       })
@@ -137,7 +139,7 @@ export function BooksTab() {
   useEffect(() => {
     if (laid.current === order) return;
     laid.current = order;
-    scene.current?.setOrder(order);
+    scene.current?.setOrder(order, firstSort.current === "series");
   }, [order]);
   // The words keep their own part of the page: beside the books on a computer, under them on a phone.
   useEffect(() => {

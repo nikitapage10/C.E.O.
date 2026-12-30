@@ -59,8 +59,15 @@ const seed = (s: string) => {
   for (const c of s) h = (h * 33 + c.charCodeAt(0)) >>> 0;
   return h;
 };
-/** The face for a book: its series' own, or its writer's when it stands alone. */
-export const faceOf = (b: Pick<Book, "series" | "authors" | "title">, e: Element): string => FOR[e][seed(b.series?.name ?? b.authors[0] ?? b.title) % 3]!;
+/** The face for a book: its set's own, the same on every one of its spines, or its writer's when it stands alone. */
+export const faceOf = (b: Pick<Book, "series" | "set" | "authors" | "title">, e: Element): string => {
+  const set = b.set?.name ?? b.series?.name, face = () => FOR[e][seed(set ?? b.authors[0] ?? b.title) % 3]!;
+  if (!set) return face();
+  const own = given.get(set) ?? face();
+  given.set(set, own);
+  return own;
+};
+const given = new Map<string, string>();
 
 let coming: Promise<unknown> | null = null;
 /** Resolves when every face is here, or was refused. */

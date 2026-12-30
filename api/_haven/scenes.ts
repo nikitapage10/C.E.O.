@@ -5,13 +5,14 @@
  *
  *   haven/scenes/index.json    which scene a series or a title opens into
  *   haven/scenes/<key>.json    one scene, as rooms/haven/web/books/scene.ts reads it
+ *   haven/scenes/sets.json     which books stand together on the shelf, each set's colour and mark, and which are his favorites
  *
  * Underscore folder: Vercel never serves it as a function.
  */
 
 import type { BlobBackend } from "../_blob.js";
 import { readJson, updateJson } from "./json.js";
-import type { Book } from "./libraryShape.js";
+import type { Book, BookSet } from "./libraryShape.js";
 
 const INDEX = "haven/scenes/index.json";
 export const SCENE_MAX = 60_000;
@@ -40,8 +41,26 @@ export function sceneOf(ix: SceneIndex, b: Pick<Book, "title" | "series">): stri
   return key ? `${key}.${ix.at[key] ?? 0}` : null;
 }
 export async function withScenes(blob: BlobBackend, books: Book[]): Promise<Book[]> {
-  const ix = await readIndex(blob);
-  return books.map((b) => { const scene = sceneOf(ix, b); return scene ? { ...b, scene } : b; });
+  const [ix, sets] = await Promise.all([readIndex(blob), readJson<SetFile>(blob, SETS, { v: 1, sets: [] })]), by = new Map<string, BookSet>();
+  for (const { of, ...set } of sets.sets ?? []) for (const n of of) by.set(n, set);
+  return books.map((b) => {
+    const scene = sceneOf(ix, b), set = (b.series && by.get(plainName(b.series.name))) ?? by.get(plainName(b.title));
+    return scene || set ? { ...b, ...(scene && { scene }), ...(set && { set }) } : b;
+  });
+}
+const SETS = "haven/scenes/sets.json", SETS_MAX = 200;
+type SetFile = { v: 1; sets: (BookSet & { of: string[] })[] };
+/** What stands together, all of it at once. Answers how many sets were kept. */
+export async function keepSets(blob: BlobBackend, list: readonly unknown[]): Promise<number> {
+  const sets: SetFile["sets"] = [];
+  for (const raw of list.slice(0, SETS_MAX)) {
+    const r = raw as Record<string, unknown> | null;
+    if (typeof r?.name !== "string" || !r.name.trim() || typeof r.tint !== "string" || !/^#[0-9a-f]{6}$/i.test(r.tint) || !Array.isArray(r.of)) continue;
+    const of = r.of.filter((n): n is string => typeof n === "string").map(plainName).filter(Boolean);
+    if (of.length) sets.push({ name: r.name.trim().slice(0, 80), tint: r.tint, of, ...(typeof r.mark === "string" && /^[\dMmLlHhVvCcSsQqTtAaZz\s,.+-]{1,1200}$/.test(r.mark) && { mark: r.mark }), ...(Number.isInteger(r.loved) && (r.loved as number) > 0 && { loved: r.loved as number }) });
+  }
+  await updateJson<SetFile, void>(blob, SETS, { v: 1, sets: [] }, () => ({ next: { v: 1, sets }, result: undefined }));
+  return sets.length;
 }
 export async function sceneFile(blob: BlobBackend, asked: string): Promise<string | null> {
   const key = asked.split(".")[0];

@@ -13,8 +13,11 @@ export type Sort = (typeof SORTS)[number]["id"];
 
 const by = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 const bare = (s: string) => s.replace(/^(the|a|an) /i, "");
-const shelfOf = (b: Book) => bare(b.series?.name ?? b.title);
-const inShelf = (a: Book, b: Book) => by.compare(shelfOf(a), shelfOf(b)) || by.compare(a.series?.at ?? "0", b.series?.at ?? "0") || by.compare(bare(a.title), bare(b.title)) || (a.part?.n ?? 0) - (b.part?.n ?? 0);
+const shelfOf = (b: Book) => bare(b.set?.name ?? b.series?.name ?? b.title);
+/** His favorites first, then by the alphabet. */
+const inShelf = (a: Book, b: Book) => (a.set?.loved ?? 1e3) - (b.set?.loved ?? 1e3) || by.compare(shelfOf(a), shelfOf(b)) || by.compare(a.series?.name ?? "~", b.series?.name ?? "~") || by.compare(a.series?.at ?? "0", b.series?.at ?? "0") || by.compare(bare(a.title), bare(b.title)) || (a.part?.n ?? 0) - (b.part?.n ?? 0);
+/** What a book stands together with: its set, its series, or nothing. */
+export const setOf = (b: Book): string | null => b.set?.name ?? b.series?.name ?? null;
 const going = (b: Book) => !b.finished && (b.percent ?? 0) > 0;
 
 /** The books' numbers in the order asked for. `hues` is each cover's place in the rainbow, once it is known. */

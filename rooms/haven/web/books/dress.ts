@@ -34,6 +34,12 @@ export function bodyOf(d: Dress): Sheet {
     s.button(0, 0.56, 0.022, trim === "#5b3a20" ? GOLD : trim);
     return s;
   }
+  if (e === "bare") {
+    // Its own fur, and a paler belly.
+    s.felt(own, d.fur ?? FUR0, { fur: 0.03 });
+    s.felt(round([[-0.075, 0.6], [0.075, 0.6], [0.11, 0.42], [0.08, 0.27], [-0.08, 0.27], [-0.11, 0.42]]), SKIN, { flat: true, fur: 0.02 });
+    return s;
+  }
   s.felt(own, d.cloth, { stitch: trunk ? undefined : "rgba(255,240,210,.55)" });
   if (e === "wrap") {
     // Wrapped cloth: folds, a belt, a pouch.
@@ -194,7 +200,16 @@ export function lowerOf(d: Dress, wide: boolean): Sheet {
   s.felt(round([[-0.04, 0.03], [0.04, 0.03], [0.05, -0.06], [wide ? 0.085 : 0.046, -0.17], [0, wide ? -0.205 : -0.19], [wide ? -0.085 : -0.046, -0.17], [-0.05, -0.06]]), d.sleeve, { stitch: "rgba(255,240,215,.4)" });
   return s;
 }
-export const legOf = (color: string) => { const s = new Sheet([-0.12, -0.31, 0.14, 0.08]); s.felt(round([[-0.055, 0.04], [0.055, 0.04], [0.055, -0.1], [0.045, -0.23], [-0.045, -0.23], [-0.055, -0.1]]), color); s.felt(round([[-0.055, -0.2], [0.05, -0.2], [0.1, -0.245], [0.1, -0.285], [-0.055, -0.285]]), "#3a2417", { stitch: "#b98c57" }); return s; };
+export function legOf(d: Dress): Sheet {
+  const s = new Sheet([-0.12, -0.31, 0.14, 0.08]), bare = d.barefoot;
+  s.felt(round([[-0.055, 0.04], [0.055, 0.04], [0.055, -0.1], [0.045, -0.23], [-0.045, -0.23], [-0.055, -0.1]]), d.legs!, bare ? { fur: 0.024 } : {});
+  if (bare) {
+    s.felt(round([[-0.045, -0.215], [0.04, -0.215], [0.11, -0.245], [0.115, -0.275], [0.05, -0.29], [-0.05, -0.285]]), SKIN);
+    for (const k of [0.06, 0.08, 0.098]) s.line([[k, -0.262], [k + 0.004, -0.282]], "rgba(110,60,30,.6)", 0.005);
+  } else s.felt(round([[-0.055, -0.2], [0.05, -0.2], [0.1, -0.245], [0.1, -0.285], [-0.055, -0.285]]), "#3a2417", { stitch: "#b98c57" });
+  for (const p of d.sewn?.leg ?? []) s.lay(p);
+  return s;
+}
 export function tailOf(FUR = FUR0): Sheet {
   const s = new Sheet([-0.1, -0.08, 0.46, 0.5]), mid: P[] = Array.from({ length: 34 }, (_, i) => { const k = i / 33, a = -0.6 + k * 5.4, r = 0.2 * (1 - k * 0.62); return [0.21 - cos(a) * r * 1.05, 0.2 + sin(a) * r * 1.2] as const; }), at = (i: number, off: number): P => { const p = mid[i]!, q = mid[Math.min(33, i + 1)]!, o = mid[Math.max(0, i - 1)]!, dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1; return [p[0] - (dy / l) * off, p[1] + (dx / l) * off]; };
   s.felt([...mid.map((_, i) => at(i, 0.022)), ...mid.map((_, i) => at(33 - i, -0.022))], FUR, { fur: 0.028 });

@@ -35,6 +35,8 @@ export interface BooksOpts {
   onLost?: () => void;
 }
 
+/** How tall a book is once it is in his hand, whatever it is on the shelf. */
+const HELD = 0.245;
 const SIZE = new THREE.Vector2(), VIEW = new THREE.Matrix4();
 const FOV = 27, TAN = Math.tan((FOV * Math.PI) / 360), CASE_Z = BACK + DEEP / 2 + 0.004;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -194,7 +196,7 @@ export class BooksScene {
     return m;
   }
 
-  setBooks(books: readonly Book[], order: readonly number[], at: number, colored: (hues: number[]) => void) {
+  setBooks(books: readonly Book[], order: readonly number[], grouped: boolean, at: number, colored: (hues: number[]) => void) {
     this.books = books;
     const phone = isPhone(), n = books.length, w = (this.wear = new Jackets(this.renderer, books, (b) => thickOf(b) / 0.236, isLite() ? 252 : phone ? 324 : 378));
     this.mesh = this.block(n);
@@ -202,8 +204,7 @@ export class BooksScene {
     this.peek = new Float32Array(n);
     this.now = new Float32Array(n * 3);
     this.scene.add(this.mesh);
-    this.put(order);
-    this.room.build(this.set!);
+    this.put(order, grouped);
     this.u = this.to = this.spot(at).u;
     this.opts.onPick((this.pick = at));
     const s = this.spot(at), tone = this.mesh.geometry.attributes.aTone as THREE.InstancedBufferAttribute, col = new THREE.Color();
@@ -221,24 +222,25 @@ export class BooksScene {
     if (this.opts.still) this.setFar(false);
     else setTimeout(() => !this.gone && !this.held && this.setFar(false), 1500);
   }
-  private put(order: readonly number[]) {
+  private put(order: readonly number[], grouped: boolean) {
     this.order = [...order];
     this.slotOf = [];
     this.order.forEach((id, slot) => (this.slotOf[id] = slot));
-    this.set = standIn(this.books, this.order);
+    this.set = standIn(this.books, this.order, grouped);
+    this.room.build(this.set, this.books);
   }
   private spot(slot: number): Spot {
     return this.set!.spots[clamp(slot, 0, this.order.length - 1)]!;
   }
 
-  setOrder(order: readonly number[]) {
+  setOrder(order: readonly number[], grouped: boolean) {
     if (!this.set) return;
     const id = this.order[Math.max(0, this.pick)]!;
     if (!this.opts.still) {
       this.from = this.now.slice();
       this.fly = 0;
     }
-    this.put(order);
+    this.put(order, grouped);
     const slot = this.slotOf[id] ?? 0;
     this.to = this.u = this.spot(slot).u;
     this.opts.onPick((this.pick = slot));
@@ -499,7 +501,7 @@ export class BooksScene {
     const c = this.set!, { w, h } = this.size, { left, right, low } = this.side, k = 2 * TAN, W = (w - left - right) / h, H = (h - low) / h;
     const f = soft(this.far), row = clamp(Math.floor(this.u / c.width), 0, c.rows - 1), x = this.u - row * c.width - c.width / 2, y = FOOT + (c.rows - 1 - row) * PITCH + PITCH * 0.5;
     const edge = Math.max(0, c.width / 2 - 0.2), top = FOOT + c.rows * PITCH, near = Math.max(0.6 / (k * W), 0.86 / (k * H)), whole = Math.max((c.width + 0.34) / (k * W), (top + 0.62) / (k * H));
-    return { x: mix(clamp(x, -edge, edge), 0, f), y: mix(Math.max(y, 0.42), top / 2 + (w < h ? 0.27 : 0.16), f), d: mix(near, whole, f) };
+    return { x: mix(clamp(x, -edge, edge), 0, f), y: mix(Math.max(y, 0.42) + (w < h ? 0.07 : 0), top / 2 + (w < h ? 0.56 : 0.16), f), d: mix(near, whole, f) };
   }
 
   private loop = (now: number) => {
@@ -637,9 +639,9 @@ export class BooksScene {
       this.q.setFromEuler(this.e);
       const back = (s.faced ? -0.1 * (1 - slide) : 0) - (l.y * 0.12 + 0.03) * go * -1;
       if (back) this.q.premultiply(QX.setFromAxisAngle(AX, back));
-      this.m.compose(this.v.set(x, y, z), this.q, this.s.set(s.thick, s.tall, s.wide));
+      this.m.compose(this.v.set(x, y, z), this.q, this.s.set(s.thick, s.tall, s.wide).multiplyScalar(mix(1, HELD / s.tall, go)));
       if (this.slotOf[id] === this.pick && this.tale.group.visible) {
-        this.stage(s, x, y, z, yaw + Math.PI / 2);
+        this.stage(x, y, z, yaw + Math.PI / 2);
         this.m.makeScale(0, 0, 0);
       }
       mesh.setMatrixAt(id, this.m);
@@ -651,19 +653,26 @@ export class BooksScene {
     this.light.uLit.value = mix(1, 0.62, day) * dim;
     L.key.position.set(k.x * 0.7 - 0.5, 2.9, 2.7);
     L.key.target.position.set(k.x * 0.8, mix(k.y - 0.12, 0.8, f), CASE_Z);
-    L.key.intensity = mix(2.6, 3.4, f) * dim;
+    L.key.intensity = mix(2.9, 4.2, f) * dim;
     L.fill.intensity = 0.9 * dim;
     L.hemi.intensity = (0.10 + day * 0.8 * sun) * dim;
     L.sun.intensity = day * 11 * sun * dim;
     L.face.position.set(hold.x - 0.35, hold.y + 0.75, hold.z + 1.1);
     L.face.target.position.set(hold.x, hold.y, hold.z);
-    L.face.intensity = 2.9 * most * (1 - 0.8 * lit);
+    L.face.intensity = 4.2 * most * (1 - 0.8 * lit);
     L.glow.position.set(hold.x, hold.y, CASE_Z + DEEP / 2 + 0.12);
     L.glow.scale.setScalar(0.8);
     (L.glow.material as THREE.SpriteMaterial).opacity = 0.1 * most * (1 - lit);
     this.scene.environmentIntensity = 0.13 * (1 - 0.6 * lit);
     this.tale.veil.visible = this.tale.group.visible;
+    const dots = this.renderer.getPixelRatio() * h / (2 * TAN);
     this.tale.px = this.renderer.getPixelRatio() * (h / 900);
+    {
+      const s = this.spot(this.pick), id = this.order[this.pick]!, i = id * 3, o = soft(this.out[id]!), g = HELD / s.tall;
+      this.v.set(this.now[i]!, this.now[i + 1]!, DEEP / 2 + 0.02 + 0.07 * this.peek[id]!);
+      if (o > 0) this.v.lerp(this.s.set(hold.x, hold.y, hold.z - CASE_Z - 0.03), o);
+      this.room.bands?.step(this.opts.still ? 6 : this.t, dim, this.v, { w: mix((s.faced ? s.wide : s.thick) / 2, s.wide * g * 0.5, o), h: mix(s.tall / 2, HELD / 2, o) }, (1 - f) * (1 - lit), dots);
+    }
     this.room.step(cam.position.x, this.opts.still ? 0 : this.t);
     if (!this.tale.settledOpen && (this.opts.still || now - this.shadeAt > (isLite() ? 60 : 24))) {
       this.shadeAt = now;
@@ -714,8 +723,8 @@ export class BooksScene {
   private wasAt = new THREE.Matrix4();
 
   /** Holds the open book where the closed one was: it lies back, its fold comes to the middle, and it grows a little. */
-  private stage(s: Spot, x: number, y: number, z: number, yaw: number) {
-    const t = this.tale, k = t.wide, g = t.group, size = (s.tall / 0.24) * mix(1, this.size.w < this.size.h ? 0.98 : 1.22, k), shake = this.opts.still ? 0 : t.flash * 0.0035;
+  private stage(x: number, y: number, z: number, yaw: number) {
+    const t = this.tale, k = t.wide, g = t.group, size = (HELD / 0.24) * mix(1, this.size.w < this.size.h ? 0.98 : 1.22, k), shake = this.opts.still ? 0 : t.flash * 0.0035;
     // The camera of a multiplane never rests: a slow drift from side to side, and in and out.
     const drift = this.opts.still ? 0 : 0.24 * Math.sin(this.t * 0.31), push = this.opts.still ? 1 : 1 + 0.045 * Math.sin(this.t * 0.23);
     g.scale.setScalar(size * mix(1, push, k));

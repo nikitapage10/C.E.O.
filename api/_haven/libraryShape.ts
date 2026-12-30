@@ -22,6 +22,8 @@ export interface Book {
   jacket?: string | null;
   /** The scene it opens into (./scenes.ts). Only the page's answer has it. */
   scene?: string | null;
+  /** The block it stands in on the shelf (./scenes.ts, `BookSet`). Only the page's answer has it. */
+  set?: BookSet | null;
   /** The shop's own few lines about it, when it sends any. */
   about?: string | null;
   minutes: number | null;
@@ -34,6 +36,17 @@ export interface Book {
   finishedAt: number | null;
   /** When it came into the library (ms). */
   addedAt: number | null;
+}
+
+/** Books that stand together: a series, or several names for one. */
+export interface BookSet {
+  name: string;
+  /** The colour of its binding and its light, #rrggbb. */
+  tint: string;
+  /** A small mark for its spines: the path of a drawing 24 units square. */
+  mark?: string;
+  /** One of his favorites, 1 the dearest: they stand first, and larger. */
+  loved?: number;
 }
 
 export type LibraryState = "none" | "ok" | "failing" | "refused";

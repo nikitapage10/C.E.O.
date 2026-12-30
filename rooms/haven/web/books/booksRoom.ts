@@ -4,6 +4,8 @@ import { leafMaker, picture } from "@ceo/engine/web/home/leaves.ts";
 import { BACK, OFFICE_SKIN, finishes, glazing, shell, snakeLeaves, type RoomKit } from "@ceo/engine/web/home/office.ts";
 import { weatherOn, type OfficeSky } from "@ceo/engine/web/home/officeSky.ts";
 import { fuse } from "@ceo/engine/web/kit3d.ts";
+import type { Book } from "@ceo/desk/library.ts";
+import { buildBands, type Bands } from "./bands.ts";
 import { BOARD, DEEP, FOOT, PITCH, POST, type Case } from "./case.ts";
 
 /**
@@ -13,8 +15,8 @@ import { BOARD, DEEP, FOOT, PITCH, POST, type Case } from "./case.ts";
  */
 
 /** The case's own light, shared by all it falls on: how many shelves, how wide, how bright. */
-export type ShelfLight = { uCase: { value: THREE.Vector4 }; uLit: { value: number } };
-export const shelfLight = (): ShelfLight => ({ uCase: { value: new THREE.Vector4(1, 1, 0, 0) }, uLit: { value: 1 } });
+export type ShelfLight = { uCase: { value: THREE.Vector4 }; uLit: { value: number }; uTints: { value: THREE.Texture | null } };
+export const shelfLight = (): ShelfLight => ({ uCase: { value: new THREE.Vector4(1, 1, 0, 0) }, uLit: { value: 1 }, uTints: { value: null } });
 
 /** Under each shelf runs a strip of light. It falls down the backs of the books and the wall, and dies on the way. */
 export function litByShelves(mat: THREE.MeshStandardMaterial, u: ShelfLight, more?: (s: THREE.WebGLProgramParametersWithUniforms) => void) {
@@ -27,15 +29,18 @@ export function litByShelves(mat: THREE.MeshStandardMaterial, u: ShelfLight, mor
         caseAt = instanceMatrix * caseAt;
       #endif
       vCase = (modelMatrix * caseAt).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace("void main() {", `varying vec3 vCase; uniform vec4 uCase; uniform float uLit;
+    s.fragmentShader = s.fragmentShader.replace("void main() {", `varying vec3 vCase; uniform vec4 uCase; uniform float uLit; uniform sampler2D uTints;
       vec3 shelfGlow() {
         float up = (vCase.y - ${FOOT.toFixed(4)}) / ${PITCH.toFixed(4)}, down = (1. - fract(up)) * ${PITCH.toFixed(4)}, over = vCase.y - (${FOOT.toFixed(4)} + uCase.x * ${PITCH.toFixed(4)});
         float side = smoothstep(uCase.y * .5 + .03, uCase.y * .5 - .02, abs(vCase.x)), deep = smoothstep(${(BACK + DEEP + 0.16).toFixed(4)}, ${(BACK + DEEP + 0.0).toFixed(4)}, vCase.z);
         float shelf = step(0., up) * step(up, uCase.x) * side * deep * (.10 + .55 * exp(-max(0., down - .02) / .10));
         // The strip on top washes up the wall.
-float gone = length(vec2(max(0., abs(vCase.x) - uCase.y * .5 + .06), max(0., over)));
-        float wash = smoothstep(-.05, .02, over) * exp(-gone / .45) * .30 * deep;
-        return vec3(1., .74, .46) * (shelf + wash) * uLit;
+        float gone = length(vec2(max(0., abs(vCase.x) - uCase.y * .5 + .06), max(0., over)));
+        float wash = smoothstep(-.05, .02, over) * exp(-gone / .50) * .95 * deep;
+        // Each stretch is lit in the colour of the series that stands there.
+        vec4 own = texture2D(uTints, vec2(vCase.x / uCase.y + .5, (floor(up) + .5) / uCase.x));
+        vec3 tint = mix(vec3(1., .74, .46), own.rgb / max(.3, max(own.r, max(own.g, own.b))) * .8 + vec3(.34, .26, .17), own.a * .62);
+        return (tint * shelf + vec3(1., .70, .40) * wash) * uLit;
       }
       void main() {`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shelfGlow();");
   };
@@ -47,7 +52,9 @@ export interface BooksRoom {
   weather: OfficeSky;
   bed: THREE.Vector3;
   /** Builds the case to hold these books. */
-  build(c: Case): void;
+  build(c: Case, books: readonly Book[]): void;
+  /** The case's flowing light and its nanites. */
+  readonly bands: Bands | null;
   step(x: number, t: number): void;
 }
 
@@ -68,7 +75,8 @@ export function buildRoom(light: ShelfLight, now = new Date()): BooksRoom {
     return m;
   };
   const black = std({ color: 0x15161a, roughness: 0.42, metalness: 0.6 }), kit = { add, rod, black }, tex = finishes(), sh = shell(kit, { ...tex, now, over: DENVER });
-  const plaster = std({ color: 0xf4f2ee, roughness: 0.9, bumpMap: tex.plaster, bumpScale: 0.7 });
+  // The wall behind the case is a deep warm limewash, so the case is what glows.
+  const plaster = std({ color: 0x5a4d43, roughness: 0.9, bumpMap: tex.plaster, bumpScale: 0.7 });
   litByShelves(plaster, light);
   const walls = new THREE.Group(), LEFT = -3.1, RIGHT = 1.72;
   group.add(walls);
@@ -121,44 +129,75 @@ export function buildRoom(light: ShelfLight, now = new Date()): BooksRoom {
   fuse(walls);
 
   /* ── the case ── */
-  const wind = { value: 0 }, steel = std({ color: 0x121316, roughness: 0.46, metalness: 0.55 }), board = std({ color: 0x1a1b1f, roughness: 0.5, metalness: 0.35 }), strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.1, 2.45, 1.7) }), leaf = leafMaker(wind)(OFFICE_SKIN.snake(), { roughness: 0.5 });
-  const rear = std({ color: 0x3a2a1f, roughness: 0.8 });
+  const wind = { value: 0 }, steel = std({ color: 0x121316, roughness: 0.46, metalness: 0.55 }), board = std({ color: 0x1a1b1f, roughness: 0.5, metalness: 0.35 }), strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 1.3, 0.62) }), leaf = leafMaker(wind)(OFFICE_SKIN.snake(), { roughness: 0.5 });
+  const rear = std({ color: 0x33251c, roughness: 0.8, emissive: 0xffa23c, emissiveIntensity: 0.55, emissiveMap: netMap() });
   litByShelves(rear, light);
   litByShelves(board, light);
-  let stand: THREE.Group | null = null;
-  const build = (c: Case) => {
+  let stand: THREE.Group | null = null, bands: Bands | null = null;
+  const build = (c: Case, books: readonly Book[]) => {
     if (stand) {
       stand.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       group.remove(stand);
     }
     const g = (stand = new THREE.Group()), w = c.width, top = FOOT + c.rows * PITCH, zf = DEEP / 2;
     g.position.z = BACK + DEEP / 2 + 0.004;
+    bands?.dispose();
+    bands = buildBands(c, books);
+    g.add(bands.group);
     light.uCase.value.set(c.rows, w, 0, 0);
-    const between = (c.bays[0]! + c.bays.at(-1)!) / 2, posts = c.bays.length > 1 ? [-w / 2 - POST / 2, between, w / 2 + POST / 2] : [-w / 2 - POST / 2, w / 2 + POST / 2];
-    for (const x of posts) for (const z of [-zf + POST / 2, zf - POST / 2]) {
-      if (x === between && z > 0) add(g, new THREE.BoxGeometry(0.014, top - FOOT, 0.014), steel, x, (top + FOOT) / 2, zf - 0.007, false);
-      else add(g, new THREE.BoxGeometry(POST, top + BOARD, POST), steel, x, (top + BOARD) / 2, z, false);
-    }
-    // A dark back, so the light has something to fade into.
+    light.uTints.value = bands.tints;
+    // Broad posts the light can climb, a foot set back, and a deep head.
+    for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(POST, top, DEEP), steel, s * (w / 2 + POST / 2), top / 2, 0, false);
+    add(g, new THREE.BoxGeometry(w, FOOT - 0.01, DEEP - 0.04), steel, 0, FOOT / 2, -0.002, false);
+    add(g, new THREE.BoxGeometry(w + POST * 2 + 0.024, 0.08, DEEP + 0.022), steel, 0, top + 0.036, 0, false);
     add(g, new THREE.BoxGeometry(w, top - FOOT, 0.006), rear, 0, (top + FOOT) / 2, -zf + 0.002, false);
-    for (let r = 0; r <= c.rows; r++) {
+    for (let r = 0; r < c.rows; r++) {
       const y = FOOT + r * PITCH;
-      add(g, new THREE.BoxGeometry(w, BOARD, DEEP - 0.012), board, 0, y + BOARD / 2, 0, false);
-      add(g, new THREE.BoxGeometry(w, BOARD + 0.008, 0.006), steel, 0, y + BOARD / 2 - 0.002, zf - 0.003, false);
+      add(g, new THREE.BoxGeometry(w, BOARD, DEEP - 0.004), board, 0, y + BOARD / 2, 0, false);
       if (r > 0) add(g, new THREE.BoxGeometry(w - 0.02, 0.004, 0.008), strip, 0, y - 0.002, zf - 0.016, false);
     }
-    add(g, new THREE.BoxGeometry(w - 0.1, 0.006, 0.01), strip, 0, top + BOARD + 0.003, -zf + 0.03, false);
+    add(g, new THREE.BoxGeometry(w - 0.02, 0.004, 0.008), strip, 0, top - 0.007, zf - 0.016, false);
+    add(g, new THREE.BoxGeometry(w - 0.1, 0.006, 0.01), strip, 0, top + 0.08, -zf + 0.03, false);
     // On top: a snake plant in a black pot, and nothing else.
     const pot = new THREE.Group();
-    pot.position.set(w * 0.33, top + BOARD, 0.01);
+    pot.position.set(w * 0.36, top + 0.076, 0.01);
     pot.scale.setScalar(0.78);
     g.add(pot);
     add(pot, new THREE.CylinderGeometry(0.105, 0.085, 0.15, 40), std({ color: 0x17181b, roughness: 0.55 }), 0, 0.075, 0);
     snakeLeaves(pot, leaf);
     group.add(g);
   };
-  return { group, day: sh.day, weather, bed, build, step(x, t) { sh.step(x); wind.value = t; } };
+  return { group, day: sh.day, weather, bed, build, get bands() { return bands; }, step(x, t) { sh.step(x); wind.value = t; } };
 }
+
+/** Fine gold lines between points of light, set into the back of the case. */
+const netMap = () => {
+  const t = picture(2048, 2048, (x, w, h) => {
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, w, h);
+    const r = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5453) % 1, at = Array.from({ length: 420 }, (_, i) => [r(i) * w, r(i + 500) * h, r(i + 900)] as const);
+    x.lineWidth = 1.6;
+    at.forEach((a, i) => at.slice(i + 1).forEach((b) => {
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d > 150) return;
+      x.strokeStyle = `rgba(255,255,255,${0.5 * (1 - d / 150)})`;
+      x.beginPath();
+      x.moveTo(a[0], a[1]);
+      x.lineTo(b[0], b[1]);
+      x.stroke();
+    }));
+    for (const [px, py, s] of at) {
+      const g = x.createRadialGradient(px, py, 0, px, py, 5 + s * 9);
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(0.3, "rgba(255,255,255,.35)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = g;
+      x.fillRect(px - 16, py - 16, 32, 32);
+    }
+  });
+  t.anisotropy = 4;
+  return t;
+};
 
 /** A dark wool rug: a deep field, a narrow gold border, and the weave. */
 const rugMap = () =>

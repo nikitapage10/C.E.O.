@@ -12,7 +12,7 @@ export type Track = number | { v?: number; s?: readonly (readonly [number, numbe
 export type Spot3 = readonly [Track, Track, Track];
 type RGB = readonly [number, number, number];
 
-export type Body = "wrap" | "armor" | "sailor" | "space" | "marine" | "shirt" | "robe" | "coat" | "tee" | "gown" | "tux" | "leather";
+export type Body = "wrap" | "armor" | "sailor" | "space" | "marine" | "shirt" | "robe" | "coat" | "tee" | "gown" | "tux" | "leather" | "bare";
 export type Hat = "helm" | "marine" | "sailor" | "wizard" | "band" | "bubble" | "crown" | "cap" | "beanie" | "tophat" | "horns" | "phones" | "halo" | "bowler" | "bandana" | "mane" | "bun";
 export type Prop = "crook" | "spear" | "banana" | "paddle" | "flag" | "lantern" | "staff" | "sword" | "blaster" | "book" | "wand" | "mic" | "brush" | "hammer" | "bow" | "torch" | "lute" | "shield" | "key" | "coin" | "flower" | "towel" | "quill" | "axe" | "dagger" | "orb" | "stick" | "bomb" | "controller" | "cup";
 export interface Dress {
@@ -33,7 +33,13 @@ export interface Dress {
   propColor?: string;
   tie?: string;
   boat?: string;
+  /** Its own two feet, without shoes. */
+  barefoot?: boolean;
+  /** What only this one wears, sewn over the rest: on its body, its head, both upper arms, both forearms, both legs, and a thing of its own in its hand. */
+  sewn?: { body?: readonly Patch[]; head?: readonly Patch[]; arm?: readonly Patch[]; cuff?: readonly Patch[]; leg?: readonly Patch[]; prop?: { box: readonly [number, number, number, number]; pieces: readonly Patch[] } };
 }
+/** A piece of felt: its outline, rounded through `r` steps (0 leaves it sharp), and its colour. With `line` it is a drawn line, with `glow` a light that wide, with `flat` it lies without a shadow. */
+export interface Patch { p: readonly (readonly [number, number])[]; c: string; r?: number; fur?: number; shine?: number; stitch?: string; line?: number; glow?: number; flat?: boolean }
 
 export type Act = "stand" | "point" | "swing" | "cast" | "cheer" | "row" | "ride" | "run" | "duck" | "read" | "shoot" | "fly" | "sit" | "talk" | "drum" | "strum" | "leap" | "sneak" | "hold" | "dance" | "beat" | "paint" | "wave";
 export interface Player {
@@ -57,7 +63,9 @@ export interface Cut {
   tilt?: Track;
   turn?: Track;
   thick?: number;
-  layers: readonly { pieces: readonly { p: readonly (readonly [number, number])[]; c: string; r?: number; fur?: number; shine?: number; stitch?: string; line?: number }[]; at?: readonly [number, number]; swing?: Track }[];
+  /** Each part turns about `at`, slides by `move`, and comes and goes with `fade`. */
+  layers: readonly { pieces: readonly Patch[]; at?: readonly [number, number]; swing?: Track; move?: readonly [Track, Track]; fade?: Track }[];
+  fade?: Track;
 }
 
 export type PlaneKind = "rock" | "bone" | "wave" | "orb" | "fir" | "trunk" | "shard" | "pillar" | "tower" | "leaf" | "shelf" | "curtain" | "gear" | "column" | "grass" | "web";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BlobBackend } from "../_blob.js";
-import { keepScenes, plainName, sceneFile, withScenes } from "./scenes.js";
+import { keepScenes, keepSets, plainName, sceneFile, withScenes } from "./scenes.js";
 import type { Book } from "./libraryShape.js";
 
 function store() {
@@ -30,5 +30,11 @@ describe("the scenes in his books", () => {
     await keepScenes(blob, [{ key: "road", names: ["One", "Two"], scene: {} }], 1);
     await keepScenes(blob, [{ key: "road", names: ["One"], scene: {} }], 2);
     expect((await withScenes(blob, [book("One", null), book("Two", null)])).map((b) => b.scene)).toEqual(["road.2", undefined]);
+  });
+  it("says what a book stands together with, and which he loves", async () => {
+    const { blob } = store();
+    expect(await keepSets(blob, [{ name: "Roads", tint: "#aa2211", of: ["The Long Road", "The Lone Road"], loved: 1, mark: "M2 2L4 4Z" }, { name: "Bad", tint: "red", of: ["x"] }, null])).toBe(1);
+    const set = { name: "Roads", tint: "#aa2211", loved: 1, mark: "M2 2L4 4Z" };
+    expect((await withScenes(blob, [book("One", "The Long Road"), book("The Lone Road", null), book("Other", null)])).map((b) => b.set)).toEqual([set, set, undefined]);
   });
 });

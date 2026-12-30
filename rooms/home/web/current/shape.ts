@@ -59,6 +59,23 @@ export interface Shape {
 }
 export const POINTS = 256;
 
+/** The current pulled up (`dy` less than 0) or down at a place along it, in pixels. */
+export interface Lift {
+  x: number;
+  dy: number;
+}
+/** How far it is off its own way at `x` when it is pulled at `l`, on a page `W` wide: a smooth hill round each place. */
+export function liftAt(l: readonly Lift[], x: number, W: number): number {
+  const wide = Math.max(38, W * 0.062);
+  let sum = 0, all = 0;
+  for (const p of l) {
+    const k = Math.exp(-(((x - p.x) / wide) ** 2));
+    sum += k * p.dy;
+    all += k;
+  }
+  return sum / Math.max(1, all);
+}
+
 export const xOf = (f: Pick<Frame, "W" | "from" | "to">, hour: number): number => ((hour - f.from) / (f.to - f.from)) * f.W;
 export const hourAt = (f: Pick<Frame, "W" | "from" | "to">, x: number): number => f.from + (x / f.W) * (f.to - f.from);
 

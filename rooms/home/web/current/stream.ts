@@ -1,6 +1,6 @@
 import { canvasDpr } from "@ceo/engine/web/phone.ts";
 import { asksStill, isLite } from "@ceo/engine/web/lite.ts";
-import { POINTS, type Shape } from "./shape.ts";
+import { liftAt, POINTS, type Lift, type Shape } from "./shape.ts";
 
 /**
  * The light of the current (#1360). Thousands of fine threads are laid down over a short while, a few hundred a frame, into one
@@ -20,24 +20,26 @@ float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 /** One thread: it winds round the current in one of seven folds, and is soft where it is far from the eye. */
 const THREAD_V = `#version 300 es
 precision highp float;precision highp sampler2D;
-uniform sampler2D P;uniform vec4 X;uniform vec2 R;uniform float F,S,N,L;
+uniform sampler2D P;uniform vec4 X;uniform vec2 R;uniform float F,S,N,L,V;
 out float e;out vec3 c;
 float r(float k){vec2 p=fract(vec2(F+float(gl_InstanceID),k)*vec2(.1031,.1130)+vec2(.137,.291));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.31+p.y);}
 ${NOISE}
 vec3 run(float x){float t=clamp((x-X.x)/(X.y-X.x),0.,1.)*${(POINTS - 1).toFixed(1)};float i=min(floor(t),${(POINTS - 2).toFixed(1)});return mix(texelFetch(P,ivec2(int(i),0),0).xyz,texelFetch(P,ivec2(int(i)+1,0),0).xyz,t-i);}
-float ph,rr,lum,stray,sheet,a0,a1;
+float ph,rr,lum,stray,sheet,a0,a1,far;
 vec4 at(float q){float x=mix(X.x,X.y,q);vec3 o=run(x);float al=q*N,w=o.y;
  float tw=ph+al*1.7+1.1*ns(vec3(al*.8,rr*1.5,sheet*.7));float d=rr*stray*w*(1.+.35*ns(vec3(al*1.3,ph*.6,9.)));
  float a=cos(tw)*d,z=sin(tw)*d,k=w*.5;
  a+=k*ns(vec3(al*1.7,ph*.8,rr*3.+20.))+k*.32*ns(vec3(al*5.,ph*2.5,rr*7.+40.))*stray;z+=k*ns(vec3(al*1.7,ph*.8,rr*3.+60.));
+ if(far>0.){float side=ph<3.1416?1.:-1.;w=mix(w,V,.6);a=side*far*w*(.62+.5*ns(vec3(al*.55,far*.35,side*4.)))+w*.5*ns(vec3(al*1.1,far*.8,side*7.+2.));z=w*.2;}
  return vec4(x,o.x+a,z,d);}
 void main(){
  sheet=floor(r(7.)*7.);ph=r(1.)*6.2832;rr=pow(r(2.),.62);if(r(3.)<.72){ph=sheet*.8976+(r(1.)-.5)*.42;rr=.12+.88*r(2.);}
- lum=.25+1.6*pow(r(4.),5.);stray=r(5.)<.03?1.+1.1*r(6.):1.;if(stray>1.)lum*=.55;a0=r(8.);a1=a0+.35+.9*r(9.);a0-=.35;
+ lum=.25+1.6*pow(r(4.),5.);stray=r(5.)<.03?1.+1.1*r(6.):1.;if(stray>1.)lum*=.55;
+ far=step(.86,r(12.))*(1.2+4.4*r(6.));if(far>0.)lum=(.2+1.1*pow(r(4.),5.))/(1.+far*.16);a0=r(8.);a1=a0+.35+.9*r(9.);a0-=.35;
  float q=float(gl_VertexID>>1)/${(SEG - 1).toFixed(1)},s=float(gl_VertexID&1)*2.-1.;
  vec4 p=at(q),n=at(q+.002);vec2 d=normalize(n.xy-p.xy);vec3 o=run(p.x);
  float env=clamp((q-a0)/.12,0.,1.)*clamp((a1-q)/.12,0.,1.);
- float sg=max(.46/S,.20+abs(p.z-o.y*.15)*.019),core=exp(-p.w*p.w/(o.y*o.y)*2.5),warm=.5+.5*ns(vec3(al_(q),ph,3.));
+ float sg=max(.46/S,.20+abs(p.z-o.y*.15)*.019),core=far>0.?.1:exp(-p.w*p.w/(o.y*o.y)*2.5),warm=.5+.5*ns(vec3(al_(q),ph,3.));
  float E=L*lum*env*o.z/(sg*sqrt(o.y));
  c=r(11.)<.12?vec3(.55,.68,.95)*E:vec3(1.,.43+.24*core+.08*warm,.10+.34*core*core+.05*warm)*E;
  e=s*2.4;vec2 v=p.xy+vec2(-d.y,d.x)*s*sg*2.4;gl_Position=vec4(v.x/R.x*2.-1.,1.-v.y/R.y*2.,0.,1.);
@@ -53,10 +55,11 @@ void main(){vec3 s=texture(A,u).rgb*.1964;s+=(texture(A,u+D*1.411).rgb+texture(A
 /** What is seen: bent a little, lit by what runs along it, darker behind now, and developed like film. */
 const SHOW_F = `#version 300 es
 precision highp float;precision highp sampler2D;
-uniform sampler2D A,B,C,a2,b2,P;uniform vec4 X,M;uniform vec2 R;uniform float T,K,N,J,Q,G;in vec2 u;out vec4 o;
+uniform sampler2D A,B,C,a2,b2,P,Y;uniform vec4 X,M;uniform vec2 R;uniform float T,K,N,J,Q,G;in vec2 u;out vec4 o;
 ${NOISE}
 vec3 run(float x){float t=clamp((x-X.x)/(X.y-X.x),0.,1.)*${(POINTS - 1).toFixed(1)};float i=min(floor(t),${(POINTS - 2).toFixed(1)});return mix(texelFetch(P,ivec2(int(i),0),0).xyz,texelFetch(P,ivec2(int(i)+1,0),0).xyz,t-i);}
-void main(){vec2 p=vec2(u.x,1.-u.y)*R;vec3 w=run(p.x);float s=(p.y-w.x)/w.y,z=G;
+float up(float x){float t=clamp((x-X.x)/(X.y-X.x),0.,1.)*${(POINTS - 1).toFixed(1)};float i=min(floor(t),${(POINTS - 2).toFixed(1)});return mix(texelFetch(Y,ivec2(int(i),0),0).x,texelFetch(Y,ivec2(int(i)+1,0),0).x,t-i);}
+void main(){vec2 p=vec2(u.x,1.-u.y)*R;p.y-=up(p.x);vec3 w=run(p.x);float s=(p.y-w.x)/w.y,z=G;
  float n1=ns(vec3(p.x*.0062*z-T*.16,s*.55,T*.07)),n2=ns(vec3(p.x*.013*z-T*.30,s*1.1+7.,T*.11)),n3=ns(vec3(p.x*.004*z-T*.42,s*2.6+3.,T*.05));
  vec2 v=vec2(n2*3.,n1*w.y*.17+n2*w.y*.07);
  vec2 m=p-M.xy;float g=M.z*exp(-dot(m,m)/(5200./z));v+=m*g*.22;
@@ -70,11 +73,44 @@ void main(){vec2 p=vec2(u.x,1.-u.y)*R;vec3 w=run(p.x);float s=(p.y-w.x)/w.y,z=G;
  c=pow(c,vec3(1./2.2));c=c*c*(3.-2.*c)*.55+c*.45;c+=(h1(vec3(gl_FragCoord.xy,T))*.5)/255.;
  o=vec4(max(c,0.),clamp(max(c.r,max(c.g,c.b)),0.,1.));}`;
 
+/**
+ * The nanites: they ride along the current and wind round it in a few strands, close as a line in one place and loose as
+ * dust in the next, so they are never just scattered. Most are fine points; a few are out of focus, near the eye.
+ */
+const DUST_V = `#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D P,Y;uniform vec4 X,M;uniform vec2 R;uniform float T,N,J,Q,S,G;out vec3 c;out float soft;
+float r(float k){vec2 p=fract(vec2(float(gl_VertexID)*1.37+3.,k)*vec2(.1031,.1130)+vec2(.137,.291));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.31+p.y);}
+${NOISE}
+vec3 run(float x){float t=clamp((x-X.x)/(X.y-X.x),0.,1.)*${(POINTS - 1).toFixed(1)};float i=min(floor(t),${(POINTS - 2).toFixed(1)});return mix(texelFetch(P,ivec2(int(i),0),0).xyz,texelFetch(P,ivec2(int(i)+1,0),0).xyz,t-i);}
+float up(float x){float t=clamp((x-X.x)/(X.y-X.x),0.,1.)*${(POINTS - 1).toFixed(1)};float i=min(floor(t),${(POINTS - 2).toFixed(1)});return mix(texelFetch(Y,ivec2(int(i),0),0).x,texelFetch(Y,ivec2(int(i)+1,0),0).x,t-i);}
+void main(){
+ float near=step(.965,r(9.)),k=floor(r(1.)*6.),life=r(2.)+T*(.0035+.0065*r(3.)),q=fract(life),x=mix(X.x,X.y,q);
+ vec3 o=run(x);float al=q*N,loose=.5+.5*ns(vec3(al*.75,k*3.1,T*.02));loose=loose*loose*1.5+.08;
+ float out1=pow(r(4.),1.7),wd=mix(o.y,G*74.,.55),reach=mix(o.y,wd,out1)*(.85+out1*(1.+loose*4.2));
+ float an=k*1.0472+al*(.75+.12*k)+T*.05+(r(5.)-.5)*6.2832*loose*.8;
+ vec2 w=vec2(ns(vec3(al*1.6,k*2.+out1*1.5,T*.05+5.)),ns(vec3(al*1.3,k*2.+out1*1.7,T*.05+30.)));
+ float z=sin(an);vec2 p=vec2(x+w.x*reach*.35,o.x+cos(an)*reach+w.y*reach*.45)+vec2(0.,up(x));
+ vec2 m=p-M.xy;p+=normalize(m+.001)*M.z*exp(-dot(m,m)/9000.)*26.;
+ float ends=smoothstep(0.,.04,q)*smoothstep(1.,.96,q),blink=.65+.35*sin(T*(.5+r(6.))+r(7.)*6.28);
+ float size=near>0.?mix(14.,44.,r(8.))*G:mix(1.1,2.7,pow(r(8.),3.))*(1.+.35*z);
+ float lum=near>0.?.07+.09*r(10.):(.22+.78*pow(r(10.),2.5))*(.62+.38*z)*blink/(1.+out1*.9);
+ lum*=ends*mix(1.,.34,smoothstep(10.,-60.,p.x-J));
+ float d=(p.x-J)/R.x;lum*=1.+Q*2.2*exp(-pow((d-(1.-Q)*1.25)/.1,2.))*step(0.,d+.2);
+ c=(r(11.)<.13?vec3(.60,.72,1.):mix(vec3(1.,.70,.36),vec3(1.,.90,.72),r(12.)))*lum;soft=near;
+ gl_PointSize=(near>0.?size:size*2.6)*S;gl_Position=vec4(p.x/R.x*2.-1.,1.-p.y/R.y*2.,0.,1.);}`;
+const DUST_F = `#version 300 es
+precision highp float;in vec3 c;in float soft;out vec4 o;
+void main(){float d=length(gl_PointCoord-.5)*2.;float a=soft>0.?exp(-d*d*4.)-.018:exp(-d*d*9.)+.16*max(0.,1.-d);
+ vec3 l=c*a;o=vec4(l,max(l.r,max(l.g,l.b)));}`;
+
 export interface Stream {
   /** A new shape for the day. */
   day: (s: Shape) => void;
   /** Where now is, in pixels from the left; far off the left for a day still to come. */
   now: (x: number) => void;
+  /** Pulls it up (less than 0) or down at places along it; it eases there. None lets it go. */
+  lift: (l: readonly Lift[]) => void;
   /** Light runs down it: something was done or added. */
   pulse: () => void;
   stop: () => void;
@@ -107,10 +143,11 @@ export function startStream(canvas: HTMLCanvasElement, first: Shape, nowX: numbe
     const at = new Map<string, WebGLUniformLocation | null>();
     return { p, u: (n: string) => (at.has(n) ? at.get(n)! : (at.set(n, gl.getUniformLocation(p, n)), at.get(n)!)) };
   };
-  const thread = program(THREAD_V, THREAD_F), blur = program(FULL_V, BLUR_F), show = program(FULL_V, SHOW_F);
-  if (!thread || !blur || !show) return null;
+  const thread = program(THREAD_V, THREAD_F), blur = program(FULL_V, BLUR_F), show = program(FULL_V, SHOW_F), dust = program(DUST_V, DUST_F);
+  if (!thread || !blur || !show || !dust) return null;
   gl.bindVertexArray(gl.createVertexArray());
 
+  const threads0 = threads;
   let w = 0, h = 0, W = 1, H = 1, S = 1;
   const pic = (a: number, b: number): Pic => {
     const t = gl.createTexture(), f = gl.createFramebuffer();
@@ -165,6 +202,7 @@ export function startStream(canvas: HTMLCanvasElement, first: Shape, nowX: numbe
     gl.uniform1f(thread.u("S"), S);
     // As bright however many there are.
     gl.uniform1f(thread.u("L"), (9000 / threads) * (W > 800 ? 1.3 : 1));
+    gl.uniform1f(thread.u("V"), W > 800 ? 78 : 30);
     gl.uniform1f(thread.u("N"), Math.max(4.2, (l.s.x1 - l.s.x0) / 190));
     for (let i = 0; i < count && l.n < threads; i += BATCH, l.n += BATCH) {
       gl.uniform1f(thread.u("F"), l.n);
@@ -191,11 +229,33 @@ export function startStream(canvas: HTMLCanvasElement, first: Shape, nowX: numbe
     }
   };
 
+  // How far it is pulled, eased on its way to where it should be.
+  const pull = new Float32Array(POINTS), to = new Float32Array(POINTS), pulled = gl.createTexture();
+  let lifts: readonly Lift[] = [], easing = true;
+  const aim = (s: Shape) => {
+    for (let i = 0; i < POINTS; i++) to[i] = liftAt(lifts, s.x0 + ((s.x1 - s.x0) * i) / (POINTS - 1), W);
+    easing = true;
+  };
+  const ease = (k: number) => {
+    if (!easing) return;
+    easing = false;
+    for (let i = 0; i < POINTS; i++) {
+      const d = to[i]! - pull[i]!;
+      pull[i] = Math.abs(d) < 0.2 ? to[i]! : pull[i]! + d * k;
+      if (pull[i] !== to[i]) easing = true;
+    }
+    gl.activeTexture(gl.TEXTURE0 + 6);
+    gl.bindTexture(gl.TEXTURE_2D, pulled);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, POINTS, 1, 0, gl.RED, gl.FLOAT, pull);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+  };
+
   let on: Laid | null = null, old: Laid | null = null, shape = first, turned = -1e9, beat = -1e9, J = nowX, goal = nowX;
   let mx = 0, my = 0, mz = 0, want = 0;
   const still = () => soft || asksStill();
   const draw = (t: number) => {
     if (!on) return;
+    ease(still() ? 1 : 0.24);
     gl.useProgram(show.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
@@ -214,7 +274,24 @@ export function startStream(canvas: HTMLCanvasElement, first: Shape, nowX: numbe
     gl.uniform1f(show.u("J"), J);
     gl.uniform1f(show.u("Q"), Math.max(0, 1 - (t - beat) / 1500));
     gl.uniform1f(show.u("G"), W < 700 ? 2.1 : 1);
+    put(6, pulled, "Y", show);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(dust.p);
+    put(5, on.path, "P", dust);
+    put(6, pulled, "Y", dust);
+    gl.uniform4f(dust.u("X"), on.s.x0, on.s.x1, 0, 0);
+    gl.uniform4f(dust.u("M"), mx, my, mz, 0);
+    gl.uniform2f(dust.u("R"), W, H);
+    gl.uniform1f(dust.u("T"), still() ? 12 : (t / 1000) % 3600);
+    gl.uniform1f(dust.u("N"), Math.max(4.2, (on.s.x1 - on.s.x0) / 190));
+    gl.uniform1f(dust.u("J"), J);
+    gl.uniform1f(dust.u("Q"), Math.max(0, 1 - (t - beat) / 1500));
+    gl.uniform1f(dust.u("S"), S);
+    gl.uniform1f(dust.u("G"), W < 700 ? 0.5 : 1);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.drawArrays(gl.POINTS, 0, Math.round(threads0 * (W > 800 ? 0.42 : 0.3)));
+    gl.disable(gl.BLEND);
     if (old && k >= 1) {
       free(old);
       old = null;
@@ -250,7 +327,7 @@ export function startStream(canvas: HTMLCanvasElement, first: Shape, nowX: numbe
     mz += (want - mz) * 0.09;
     J += Math.abs(goal - J) > 200 ? goal - J : (goal - J) * 0.08;
     draw(t);
-    if (on.n < threads || !still() || old || t - beat < 1600) wake();
+    if (on.n < threads || !still() || old || easing || t - beat < 1600) wake();
   };
   if (soft) threads = Math.min(threads, 1600);
 
@@ -266,6 +343,7 @@ export function startStream(canvas: HTMLCanvasElement, first: Shape, nowX: numbe
     canvas.height = h = b;
     [W, H, S] = [canvas.clientWidth, canvas.clientHeight, s];
     on = make(shape);
+    aim(shape);
     wake();
   };
   const ro = new ResizeObserver(fit), io = new IntersectionObserver(([e]) => ((seen = !!e?.isIntersecting), wake()));
@@ -293,12 +371,18 @@ export function startStream(canvas: HTMLCanvasElement, first: Shape, nowX: numbe
       free(old);
       old = on;
       on = make(s);
+      aim(s);
       turned = performance.now();
       wake();
     },
     now: (x) => {
       goal = x;
       if (still()) J = x;
+      wake();
+    },
+    lift: (l) => {
+      lifts = l;
+      if (on) aim(on.s);
       wake();
     },
     pulse: () => {

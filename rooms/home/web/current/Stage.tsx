@@ -8,7 +8,7 @@ import { plansOf, startOf } from "../plans.ts";
 import { titleOf } from "../thread.ts";
 import { addDays, clock, clockAp } from "../time.ts";
 import { open } from "../ui.ts";
-import { heightAt, hourAt, hoursOf, shapeOf, xOf, type Box, type Frame, type Knot } from "./shape.ts";
+import { heightAt, hourAt, hoursOf, liftAt, shapeOf, xOf, type Box, type Frame, type Knot } from "./shape.ts";
 import { startStream, type Stream } from "./stream.ts";
 import "./current.css";
 
@@ -29,6 +29,15 @@ const wide = (t: string, font: string): number => {
 const streams = new Set<Stream>();
 export const pulse = () => streams.forEach((s) => s.pulse());
 
+/** The current pulled up or down at an hour of the day on show, in pixels. */
+export interface Pulled {
+  hour: number;
+  dy: number;
+}
+const NONE: readonly Pulled[] = [];
+/** The hours written under it: a few, so that the day can be read at a glance. */
+const hourWord = (t: number) => (t % 24 === 0 ? "Midnight" : t % 24 === 12 ? "Noon" : `${t % 12} ${t % 24 < 12 ? "AM" : "PM"}`);
+
 interface Said extends Knot {
   n: string;
   s: string;
@@ -36,7 +45,7 @@ interface Said extends Knot {
   past: boolean;
 }
 
-export function Stage({ near = false, children }: { near?: boolean; children?: ReactNode }) {
+export function Stage({ near = false, lift = NONE, children }: { near?: boolean; lift?: readonly Pulled[]; children?: ReactNode }) {
   const h = useHome(), next = addDays(h.today, 1);
   const today = useMemo(() => plansOf(h.cal.day(h.today)), [h.cal, h.today]);
   const tomorrow = useMemo(() => plansOf(h.cal.day(next), h.cal.day(h.today)), [h.cal, h.today, next]);
@@ -84,6 +93,12 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
     return { f, s: shapeOf(said, f) };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const lifts = useMemo(() => (view ? lift.map((l) => ({ x: xOf(view.f, l.hour), dy: l.dy })) : []), [view, lift]);
+  const up = (x: number) => (view ? liftAt(lifts, x, view.f.W) : 0);
+  useEffect(() => stream.current?.lift(lifts), [lifts]);
+  const span = view ? view.f.to - view.f.from : 0, every = span > (near ? 13 : 15) ? 3 : span > 5 ? 2 : 1;
+  const hours = view ? Array.from({ length: Math.floor(view.f.to / every) + 1 }, (_, i) => i * every).filter((t) => t > view.f.from + span * 0.02 && t < view.f.to - span * 0.02 && xOf(view.f, t) > (near ? 172 : 250) && xOf(view.f, t) < view.f.W - (near ? 24 : 60)) : [];
+
   const nowX = view ? (hour === null ? -view.f.W : xOf(view.f, hour)) : 0;
   useEffect(() => {
     if (!view) return;
@@ -92,6 +107,7 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
     if (!s) return setPlain(true);
     stream.current = s;
     streams.add(s);
+    s.lift(lifts);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => stream.current?.now(nowX), [nowX]);
   useEffect(
@@ -135,10 +151,10 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
             </radialGradient>
             {plain && <path className="hm-pl" d={line(view.s.run, view.s.x0, view.s.x1)} />}
             {view.s.labels.map((l) => (
-              <line key={l.id} x1={l.px} x2={l.px} y1={l.above ? l.y + 2 : l.py + 5} y2={l.above ? l.py - 5 : l.y + l.h - 2} className={of(l.id).past || of(l.id).theirs ? "dim" : ""} />
+              <line key={l.id} x1={l.px} x2={l.px} y1={l.above ? l.y + 2 : l.py + up(l.px) + 5} y2={l.above ? l.py + up(l.px) - 5 : l.y + l.h - 2} className={of(l.id).past || of(l.id).theirs ? "dim" : ""} />
             ))}
             {hour !== null && (
-              <g transform={`translate(${nowX} ${heightAt(view.s, nowX)})`}>
+              <g transform={`translate(${nowX} ${heightAt(view.s, nowX) + up(nowX)})`}>
                 <circle r="22" fill="url(#hm-gw)" />
                 <circle r="4.5" fill="#fff" />
               </g>
@@ -157,9 +173,9 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
           );
         })}
         {view?.s.bare.map((l) => (
-          <button key={l.id} type="button" className="hm-ev bare" style={{ left: l.px - 12, top: l.py - 12 }} title={of(l.id).full} aria-label={`${of(l.id).n}, ${of(l.id).s}`} onClick={() => go(l.id)} />
+          <button key={l.id} type="button" className="hm-ev bare" style={{ left: l.px - 12, top: l.py + up(l.px) - 12 }} title={of(l.id).full} aria-label={`${of(l.id).n}, ${of(l.id).s}`} onClick={() => go(l.id)} />
         ))}
-        {note ? (
+        {note && (
           <p className="hm-no">
             {note}
             {google === "failed" && (
@@ -169,8 +185,15 @@ export function Stage({ near = false, children }: { near?: boolean; children?: R
             )}
             {(google === "not-connected" || google === "refused") && <a href="/connect">Connect</a>}
           </p>
-        ) : (
-          which === 1 && !said.length && <p className="hm-no">Nothing planned tomorrow</p>
+        )}
+        {!bars.length && !note && (
+          <div className="hm-hh" aria-hidden="true">
+            {hours.map((t) => (
+              <span key={t} style={{ left: xOf(view!.f, t) }}>
+                {hourWord(t)}
+              </span>
+            ))}
+          </div>
         )}
         <div className="hm-days" data-keep="">
           {([["Today", 0], ["Tomorrow", 1]] as const).map(([t, k]) => (

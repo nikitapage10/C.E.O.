@@ -238,7 +238,9 @@ that shape and finds each name a place where it covers nothing (what must stay c
 `day.ts` says what the headline is; both are pure and tested alone. The height at each plan is a plain number per knot, so
 something else may set it later. `stream.ts` draws the light: it lays the threads down once into a floating-point picture
 and from then on only bends and lights that picture, so a slow Mac can keep it moving; a machine that draws in software
-gets fewer threads that stand still, and a browser without WebGL2 gets a plain line. `Stage.tsx` puts words, now and the
+gets fewer threads that stand still. A tenth or so of the threads run far out as a faint veil, and nanites wind along it
+in a few strands (never scattered). `lift` on `Stage` pulls the line up or down at an hour, live, with `liftAt` as the one
+curve for the light and the words. A browser without WebGL2 gets a plain line. `Stage.tsx` puts words, now and the
 carried to-do on it, for a computer and (as `near`) for a phone, where `phone.tsx` follows with the to-dos and the quick
 views. What the top already shows (`ON_TOP`) is left out of the panels below it. Its look: no boxes, no pictures of
 things, one gold, Geist, near-black. There is no left rail: Home's pages are in the Desk's top bar.

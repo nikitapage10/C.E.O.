@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Element } from "./element.ts";
+import { OWN_WORLDS, SOLIDS, type Own } from "./own.ts";
 
 /**
  * The little world that stands on an open book (#1393): real ground with the sun's shadows laid on it, and real cloud above,
@@ -40,6 +41,9 @@ function rawAt(e: Element, x: number, z: number): number {
   }
   if (e === "stars") return 0.002;
   if (e === "sea") return 0.02 * fbm(x * 30, z * 30, 4);
+  // The curve of a planet, and worn paving.
+  if (e === "fleet") return 0.004 + 0.062 * Math.max(0, 1 - (x / 0.2) ** 2 - (z / 0.16) ** 2);
+  if (e === "beast") return 0.004 + 0.012 * fbm(x * 22, z * 22, 4) + 0.02 * smooth(0.075, 0.03, Math.hypot(x, (z + 0.07) * 1.2));
   if (e === "wild") return 0.006 + 0.04 * fbm(x * 15 + 4, z * 15, 3) + 0.006 * fbm(x * 70, z * 70, 3);
   // Peaks: ridges within ridges, tallest at the back.
   let s = 0, a = 0.5, w = 1, u = x * 15 + (e === "storm" ? 2.2 : e === "frost" ? 7.4 : 12.9), v = z * 15 + 3.1;
@@ -50,7 +54,7 @@ function rawAt(e: Element, x: number, z: number): number {
 /** Where the ground gives way to bare paper. */
 const rim = (x: number, z: number) => 1 - smooth(0.55, 0.92, (Math.abs(x / BOX.x) ** 3 + Math.abs(z / BOX.z) ** 3) ** (1 / 3) + 0.34 * (fbm(x * 26 + 40, z * 26, 3) - 0.5));
 
-const SUN: Record<Element, [number, number, number]> = { sand: [-0.72, 0.4, -0.5], storm: [-0.5, 0.6, 0.5], sea: [-0.4, 0.5, -0.7], stars: [0, 1, 0], fire: [0.5, 0.5, 0.5], frost: [-0.75, 0.42, -0.1], wild: [-0.7, 0.4, -0.5], arcane: [-0.5, 0.6, 0.4] };
+const SUN: Record<Element, [number, number, number]> = { sand: [-0.72, 0.4, -0.5], storm: [-0.5, 0.6, 0.5], sea: [-0.4, 0.5, -0.7], stars: [0, 1, 0], fire: [0.5, 0.5, 0.5], frost: [-0.75, 0.42, -0.1], wild: [-0.7, 0.4, -0.5], arcane: [-0.5, 0.6, 0.4], beast: [-0.62, 0.6, 0.42], fleet: [-0.7, 0.5, 0.45] };
 
 /** The ground as a picture: height, the sun's shadow, and how open to the sky each place is. */
 function ground(e: Element): THREE.DataTexture {
@@ -121,6 +125,7 @@ function noise(): THREE.Data3DTexture {
  * the ground from its height, its slope and a second noise. SKY is the shade side of the cloud, SUNC the lit side.
  */
 const WORLDS: Record<Element, string> = {
+  ...OWN_WORLDS,
   sand: `
     const vec3 SKY = vec3(.085, .052, .030), SUNC = vec3(.72, .49, .29), LIT = vec3(2.3, 1.62, 1.0), DARK = vec3(.13, .078, .056);
     float air(vec3 p, inout vec3 glow) {
@@ -229,30 +234,39 @@ const WORLDS: Record<Element, string> = {
 
 const FRAG = (e: Element, steps: number) => {
   const s = new THREE.Vector3(...SUN[e]).normalize();
+  const own = e in SOLIDS ? SOLIDS[e as Own] : null;
   return `precision highp float; precision highp sampler3D;
   uniform sampler3D uN; uniform sampler2D uG; uniform float uT, uUp, uFlash; uniform vec3 uBolt; varying vec3 vAt; varying vec3 vEye;
   const vec3 LO = vec3(${-BOX.x}, ${BOX.foot}, ${-BOX.z}), HI = vec3(${BOX.x}, ${BOX.top}, ${BOX.z}), L = vec3(${s.toArray().map((v) => v.toFixed(4)).join()}); vec3 gOwn = vec3(0.);
   vec2 N(vec3 p) { return texture(uN, p).rg; }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   vec4 G(vec2 q) { return texture2D(uG, (q - LO.xz) / (HI.xz - LO.xz)); }
+  // Nothing here ends in a straight line: the land runs out raggedly over the edge of the paper, and the air frays.
+  float edge(vec2 q) { vec2 k = abs(q) / HI.xz; return pow(k.x * k.x * k.x + k.y * k.y * k.y, .3333) + (N(vec3(q * 6., .13)).x - .5) * .50 + (N(vec3(q * 23., .61)).x - .5) * .20; }
   float land0(vec2 q) {
     ${e === "sea"
       ? `float r = length(q * vec2(1., 1.25)), a = atan(q.y * 1.25, q.x), edge = G(q).z * smoothstep(.165, .12, abs(q.x)) * smoothstep(.122, .09, abs(q.y));
          float w = G(q * 1.0 + vec2(uT * .012, uT * .006)).x + G(q * 1.7 - vec2(uT * .017, -uT * .008)).x * .6; float arm = sin(a * 3. - log(r + .012) * 7.5 - uT * 1.5);
          return (.010 + w * .10 * smoothstep(.0, .08, r) + .0055 * arm * smoothstep(.01, .05, r) - .078 * exp(-r * r * 620.)) * edge * uUp;`
-      : "return G(q).x * .1 * uUp;"}
+      : e === "sand"
+        ? `// Something very large goes by under the sand, and the dunes lift over its back.
+         float w = uT * .21, along = .15 * sin(w); vec2 c = vec2(along, -.030 + .030 * cos(w * 2.)), v = normalize(vec2(cos(w) * .15, -.060 * sin(w * 2.)) + 1e-4), k = q - c; float f = dot(k, v), s = dot(k, vec2(-v.y, v.x)), back = f > 0. ? f * f * 1900. : f * f * 110.;
+         float swell = exp(-back - s * s * 2300.) * (1. + .22 * sin(f * 190. + uT * 2.) * smoothstep(.01, -.03, f)); return (G(q).x * .1 + .062 * swell * smoothstep(1., .75, edge(q))) * uUp;`
+        : "return G(q).x * .1 * uUp;"}
   }
-  // Nothing here ends in a straight line: the land runs out raggedly over the edge of the paper, and the air frays.
-  float edge(vec2 q) { vec2 k = abs(q) / HI.xz; return pow(k.x * k.x * k.x + k.y * k.y * k.y, .3333) + (N(vec3(q * 6., .13)).x - .5) * .50 + (N(vec3(q * 23., .61)).x - .5) * .20; }
   // Paint: strokes that follow the slope, a dry brush over a wet one.
   float brush(vec3 p, vec3 n) { vec2 d = normalize(vec2(-n.z, n.x) + (N(vec3(p.xz * 3., .2)) - .5) * 1.1 + vec2(.2, .05)), s = vec2(-d.y, d.x); float a = N(vec3(dot(p.xz, d) * 3.2, dot(p.xz, s) * 34., p.y * 9.)).x, b = N(vec3(dot(p.xz, d) * 8., dot(p.xz, s) * 74., p.y * 20. + .4)).x; return smoothstep(.30, .70, a * .6 + b * .4); }
+  ${own ? own.solid : ""}
   ${WORLDS[e]}
+  ${own ? own.skin : ""}
   void main() {
     vec3 ro = vEye, rd = normalize(vAt - vEye), a = (LO - ro) / rd, b = (HI - ro) / rd; float t0 = max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z)), t1 = min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z));
     if (t1 <= t0) discard;
     const int STEPS = ${steps}; float dt = .52 / float(STEPS), t = t0 + dt * hash(gl_FragCoord.xy + fract(uT) * 61.); vec3 col = vec3(0.); float T = 1., was = 1., wasT = t0;
+    float tS = 1e3;
+    ${own ? `if (uUp > .05) { float u = t0; for (int i = 0; i < 56; i++) { float d = solid(ro + rd * u); if (d < .0006) { tS = u; break; } u += d; if (u > t1) break; } }` : ""}
     for (int i = 0; i < STEPS; i++) {
-      if (t > t1 || T < .02) break;
+      if (t > min(t1, tS) || T < .02) break;
       vec3 p = ro + rd * t; float h = p.y < .11 ? p.y - land0(p.xz) : 1.;
       if (h < 0. && uUp > .01) {
         // The ground: found between the last two steps, then lit.
@@ -278,6 +292,11 @@ const FRAG = (e: Element, steps: number) => {
       }
       t += dt;
     }
+    ${own ? `if (tS < 1e2 && T > .02) {
+      // What stands in the air: painted like the ground, with a rim of light on it.
+      vec3 p = ro + rd * tS, n = normalize(vec3(solid(p + vec3(.0009, 0., 0.)) - solid(p - vec3(.0009, 0., 0.)), solid(p + vec3(0., .0009, 0.)) - solid(p - vec3(0., .0009, 0.)), solid(p + vec3(0., 0., .0009)) - solid(p - vec3(0., 0., .0009)))); float dab = brush(p, n), sun = clamp(dot(n, L), 0., 1.); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .35), 0., 1.);
+      gOwn = vec3(0.); vec3 base = skin(p, n) * (.72 + .5 * dab); col += T * (base * (LIT * sun + DARK * (.8 + .8 * n.y)) + LIT * .16 * pow(1. - clamp(-dot(n, rd), 0., 1.), 3.) + base * vec3(.6, .8, 1.2) * uFlash * .6 + gOwn); T = 0.;
+    }` : ""}
     float A = 1. - T; gl_FragColor = vec4(col, A);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

@@ -32,7 +32,7 @@ export function fit(x: Pen, words: string, face: string, size: number, most: num
 }
 
 /** What each land lends to a cover's own colour. */
-const TINT: Record<Element, readonly number[]> = { sand: [214, 132, 58], storm: [72, 116, 168], sea: [24, 142, 150], stars: [92, 84, 190], fire: [206, 70, 28], frost: [132, 172, 208], wild: [78, 138, 62], arcane: [146, 84, 190] };
+const TINT: Record<Element, readonly number[]> = { sand: [214, 132, 58], storm: [72, 116, 168], sea: [24, 142, 150], stars: [92, 84, 190], fire: [206, 70, 28], frost: [132, 172, 208], wild: [78, 138, 62], arcane: [146, 84, 190], beast: [38, 128, 122], fleet: [70, 104, 176] };
 const FOIL = "#efd08e";
 const wave = (x: number, s: number) => Math.sin(x * 0.021 + s) * 0.5 + Math.sin(x * 0.053 + s * 2.1) * 0.3 + Math.sin(x * 0.117 + s * 3.7) * 0.2;
 const jag = (x: number, s: number) => {
@@ -97,7 +97,7 @@ function sky(x: Pen, e: Element, col: (k: number, a?: number) => string, W: numb
     x.beginPath();
     x.arc(W / 2, cy, R, 0, 7);
     x.fill();
-    if (e === "stars" || e === "arcane") {
+    if (e === "stars" || e === "arcane" || e === "fleet") {
       x.strokeStyle = FOIL;
       x.lineWidth = 0.9;
       for (const k of [1.35, 1.75, 2.3]) {

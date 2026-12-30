@@ -51,6 +51,8 @@ const FOR: Record<Element, readonly string[]> = {
   frost: ["Almendra SC", "Forum", "Caudex"],
   wild: ["Amarante", "Almendra SC", "Macondo Swash Caps"],
   arcane: ["Uncial Antiqua", "Cinzel Decorative", "Metamorphous"],
+  beast: ["Metamorphous", "Metamorphous", "Metamorphous"],
+  fleet: ["Michroma", "Michroma", "Michroma"],
 };
 const seed = (s: string) => {
   let h = 11;

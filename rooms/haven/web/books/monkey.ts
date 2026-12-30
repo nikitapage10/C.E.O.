@@ -213,6 +213,27 @@ export class Monkey {
       ball(this.mat("orb", 0xd9a0ff, { glow: 3 }), staff, 0, 0.76, 0, 0.065);
       wear("arcane", robe(plum, 0.1, 0.28), hat, staff);
     }
+    // Beast: the office shirt and tie it was wearing when all this began, and a sword it was handed since.
+    {
+      const shirt = this.mat("office", 0xe4e2dc), red = this.mat("tie", 0xb3261e, { flap: 0.03 }), sword = put(new THREE.Group(), this.arms[1]!.hand), tie = put(new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.34, 6, 16).translate(0, -0.17, 0), red), body, 0, 0.6, 0.165);
+      const p = tie.geometry.attributes.position as THREE.BufferAttribute, uv = tie.geometry.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) { const k = -p.getY(i) / 0.34; p.setX(i, p.getX(i) * (0.45 + 0.7 * k) * (k > 0.93 ? 0.3 : 1)); uv.setY(i, k); }
+      this.mat("slacks", 0x2b3242);
+      put(new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.034, 10, 32), shirt), head, 0, -0.035, 0.01).rotation.x = Math.PI / 2;
+      const collar = head.children.at(-1)!, blade = ball(this.mat("blade", 0xbfeee6, { rough: 0.2, metal: 0.3, glow: 0.7 }), sword, 0, 0.42, 0, 0.034, 0.36, 0.011), guard = ball(gold, sword, 0, 0.07, 0, 0.11, 0.022, 0.026);
+      sword.add(rod(wood, 0.16, 0.017));
+      sword.rotation.x = 1.5;
+      wear("beast", ball(shirt, body, 0, 0.43, 0, 0.196, 0.235, 0.17), tie, collar, sword, blade, guard);
+    }
+    // Fleet: soldier's armour over the suit, a visor, and something loud to fire.
+    {
+      const drab = this.mat("drab", 0x56613f, { rough: 0.6 }), visor = this.mat("visor", 0xffb347, { rough: 0.1, glow: 0.9 }), gun = put(new THREE.Group(), this.arms[1]!.hand), helm = put(new THREE.Mesh(new THREE.SphereGeometry(0.232, 36, 22, 0, 6.3, 0, 1.4), drab), head, 0, 0.165, -0.015), band = ball(visor, head, 0, 0.18, 0.12, 0.135, 0.05, 0.09);
+      ball(steel, gun, 0, 0.16, 0, 0.042, 0.24, 0.05);
+      ball(drab, gun, 0, 0.0, -0.05, 0.03, 0.09, 0.05);
+      ball(visor, gun, 0, 0.4, 0, 0.026, 0.02, 0.026);
+      gun.rotation.x = 1.7;
+      wear("fleet", ball(drab, body, 0, 0.46, 0.01, 0.2, 0.18, 0.175), ball(drab, body, 0, 0.45, -0.18, 0.13, 0.17, 0.08), ...[-1, 1].map((s) => ball(drab, body, s * 0.185, 0.575, 0, 0.08, 0.06, 0.085)), helm, band, gun);
+    }
     this.group.traverse((o) => void ((o.renderOrder = Math.max(o.renderOrder, 5)), (o.frustumCulled = false)));
   }
 
@@ -221,8 +242,9 @@ export class Monkey {
     this.u.uKey.value.copy(light);
     for (const l of this.kit.values()) for (const o of l) o.visible = false;
     for (const o of this.kit.get(e) ?? []) o.visible = true;
-    const own = this.mats.get(e === "stars" ? "suit" : "fur")!;
-    for (const m of this.suited) m.material = own;
+    const own = this.mats.get(e === "stars" || e === "fleet" ? "suit" : e === "beast" ? "office" : "fur")!;
+    // The legs come fourth and seventh.
+    this.suited.forEach((m, i) => void (m.material = e === "beast" && i % 3 === 0 && i ? this.mats.get("slacks")! : own));
   }
 
   private pose(p: Partial<Pose>) {
@@ -280,6 +302,17 @@ export class Monkey {
       g.position.set(x, at(x, z) + 0.001 * Math.abs(sin(step)), z);
       g.rotation.set(0, cos(w) > 0 ? 1.0 : -1.0, 0.05 * sin(step));
       this.pose({ armR: 1.1 + 0.1 * sin(step), bendR: 0.5, outR: 0.2, armL: -0.5 * sin(step), legL: 0.55 * sin(step), legR: -0.55 * sin(step), nod: 0.08 * sin(t * 0.9) });
+    } else if (this.e === "beast") {
+      // Standing its ground, more or less: it hops back as the thing comes down, and swings.
+      const k = (0.5 + 0.5 * sin(t * 0.95)) ** 5, x = -0.055 - 0.02 * k, z = 0.075 + 0.018 * k;
+      g.position.set(x, at(x, z) + 0.016 * sin(Math.PI * k), z);
+      g.rotation.set(-0.18 * k, 1.75 - 0.25 * k, 0.05 * sin(t * 1.3));
+      this.pose({ armR: 1.7 + 1.0 * k + 0.12 * sin(t * 3), outR: 0.45, bendR: 0.35, armL: 0.5 + 1.2 * k, outL: 0.7, legL: 0.3 + 0.3 * k, legR: -0.35, nod: -0.25 });
+    } else if (this.e === "fleet") {
+      // On the back of our ship; own.ts moves it the same way.
+      g.position.set(-0.045 + 0.04 * sin(t * 0.3) + 0.004, 0.118 + 0.006 * sin(t * 0.8) + 0.0135 + 0.0175, 0.05);
+      g.rotation.set(0, 1.15 + 0.35 * sin(t * 0.7), 0.05 * sin(t * 2.1));
+      this.pose({ armR: 1.75 + 0.08 * sin(t * 26) * Math.max(0, sin(t * 2.2)), outR: 0.15, bendR: 0.1, armL: 1.3, outL: -0.1, bendL: 0.7, legL: 0.3, legR: -0.3, nod: -0.22 });
     } else {
       g.position.set(-0.092 + 0.006 * sin(t * 0.6), 0.09 + 0.01 * sin(t * 1.3), 0.075);
       g.rotation.set(0, 0.75 + 0.1 * sin(t * 0.5), 0.06 * sin(t * 0.9));

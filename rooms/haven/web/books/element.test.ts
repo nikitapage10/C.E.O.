@@ -13,6 +13,11 @@ describe("what comes out of a book", () => {
     expect(elementOf(said("The Long Desert"))).not.toBe("sand");
     expect(elementOf(said("Volume One"), [200, 160, 90])).not.toBe("sand");
   });
+  it("keeps the others made for one series to that series, whatever else the title says", () => {
+    expect(elementOf(said("Book Nine: A Storm of Dragons", "He Who Fights with Monsters"))).toBe("beast");
+    expect(elementOf(said("Winter War", "Expeditionary Force"))).toBe("fleet");
+    expect(elementOf(said("Volume One", "Monsters of the Deep"))).toBe("sea");
+  });
   it("goes by the cover's colour when the words say nothing", () => {
     expect(elementOf(said("Volume One"), [190, 60, 40])).toBe("fire");
     expect(elementOf(said("Volume One"), [40, 120, 60])).toBe("wild");

@@ -386,6 +386,11 @@ seconds in Windows' own compiler, several at once about three times faster than 
 - Software graphics has no `KHR_parallel_shader_compile`, so the tests never show the wait. `scripts/slow-driver.mjs`
   imitates it: it lists each program the page stood still for, and why.
 
+Shaders are only half of it: a page's own building holds the page just as long. The Senate froze for 1.9 s on every open
+on Nikita's PC, cached shaders and all, laying its web of 25,000 neurons in one go (2026-12-30). A build over about 50 ms
+is laid in slices that give the page back (`yieldNow`, `breathe` in `rotunda/neural.ts`), neighbours are found in a grid
+keyed by number, never by a text key, and big textures go up one at a time (`renderer.initTexture`).
+
 ### Safari speckles canvas textures
 
 Safari protects against fingerprinting by adding coloured noise to what a page reads back from a canvas, and a WebGL

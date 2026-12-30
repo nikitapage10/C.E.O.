@@ -3,27 +3,17 @@ import { DAY_NAME, dayProtein, statusOf, type Course, type Day, type Meal, type 
 import { navigateTo } from "../../../../apps/world/src/route.ts";
 import { orderInHref } from "../orderIn.ts";
 import { low } from "./cooking.js";
+import { Find, FILTERS, pick } from "./find.tsx";
 import { isStill, Plate } from "./Plate.tsx";
 import { useDrag, type PlaceAt } from "./useDrag.ts";
 import type { Meals } from "./useMeals.ts";
-import { AWAY, ROUND, dateOf, eaters, fillOf, missingOf, plateOf, repeatOf, type Plate as OnPlate, type Put } from "./week.ts";
+import { AWAY, ROUND, dateOf, eaters, fillOf, plateOf, repeatOf, type Plate as OnPlate, type Put } from "./week.ts";
 import { mealKey, portionsOf } from "../meals.ts";
 
 /** A dish to open: a place on the table or a dish from the book. `cook` goes straight to the step he's on, or the first. */
 export type Look = { i: number; course: Course; cook?: true } | { meal: string };
 
 export const DAY3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const meat = (m: Meal) => m.parts.find((p) => p.role === "protein")?.option ?? "";
-export const FILTERS: Array<[string, (m: Meal, f: MealsFile) => boolean]> = [
-  ["All", () => true],
-  ["20 min", (m) => m.minutes <= 20],
-  ["Beef", (m) => /beef|sirloin|steak|picanha|ribeye/i.test(meat(m) + m.name)],
-  ["Chicken", (m) => /chicken/i.test(meat(m) + m.name)],
-  ["Shellfish", (m) => /shrimp|lobster|surf/i.test(meat(m) + m.name)],
-  ["Most protein", (m) => m.macros.protein >= 84],
-  ["New to you", (m) => m.timesHad === 0],
-  ["Have it all", (m, f) => missingOf(f, m).length === 0],
-];
 
 const SHORT_AWAY: Partial<Record<keyof typeof AWAY, [string, string]>> = { order: ["Door", "Dash"], hellofresh: ["Hello", "Fresh"], out: ["Out", ""], leftovers: ["Left", "overs"] };
 
@@ -48,6 +38,7 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
   const days = useRef<HTMLDivElement>(null);
   const rack = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState("All");
+  const [find, setFind] = useState("");
   const [held, setHeld] = useState<string | null>(hold?.meal ?? null);
   const [mid, setMid] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ i: number; x: number; y: number } | null>(null);
@@ -60,7 +51,7 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
   }
 
   const dishes = useMemo(() => dishesOf(f), [f]);
-  const shown = useMemo(() => dishes.filter((m) => FILTERS.find((x) => x[0] === filter)![1](m, f)), [dishes, filter, f]);
+  const shown = useMemo(() => pick(f, dishes, filter, find), [dishes, filter, find, f]);
 
   const place = useCallback(
     (meal: string, to: PlaceAt | null, from?: PlaceAt) => {
@@ -172,14 +163,22 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
       </div>
       <div className="rackwrap">
         <div className="rackbar">
+          <Find
+            value={find}
+            onChange={(v) => {
+              setFind(v);
+              setHeld(null);
+            }}
+          />
           <div className="filters" role="group" aria-label="Filter dishes">
             {FILTERS.map(([n]) => (
               <button
                 key={n}
                 type="button"
-                aria-pressed={n === filter}
+                aria-pressed={n === filter && !find}
                 onClick={() => {
                   setFilter(n);
+                  setFind("");
                   setHeld(null);
                 }}
               >
@@ -207,7 +206,7 @@ export function Table({ f, meals, today, onOpen, hold, foot }: { f: MealsFile; m
         </div>
         <div className="held" aria-live="polite">
           {!shown.length ? (
-            <p className="is-none">Nothing fits that right now. Shopping shows what's missing.</p>
+            <p className="is-none">{find ? `No dish with "${find.trim()}" in it.` : "Nothing fits that right now. Shopping shows what's missing."}</p>
           ) : head ? (
             <>
               <div>

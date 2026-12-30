@@ -1,7 +1,10 @@
 /* How a recipe bends: what can stand in for what, amounts for any number of bowls, and the steps written from what's really going in. */
-import { RECIPES } from "./recipes.js";
-import { METHOD, CARB as CARB_STEPS, COOK } from "./method.js";
-export { RECIPES };
+import { RECIPES as FIRST } from "./recipes.js";
+import { METHOD as FIRST_METHOD, CARB as CARB_STEPS, COOK } from "./method.js";
+import { MORE, MORE_METHOD } from "./more.js";
+export { MORE };
+export const RECIPES = [...FIRST, ...MORE];
+const METHOD = { ...FIRST_METHOD, ...MORE_METHOD };
 export const BY = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
 /* [stand-in, how much of the original amount, unit if it changes, note, grams of protein against the original for one] */
@@ -9,6 +12,9 @@ const MEAT = [["Ground beef", 1, "lb", "Browns in 8 min"], ["Sirloin", 1, "lb", 
 const CARB = [["Jasmine rice", 0.5, "cup", "15 min, hands off"], ["Brown rice", 0.5, "cup", "Takes 40 min"], ["Noodles", 4, "oz", "Boil 4 min"], ["Romaine hearts", 1, "each", "No carbs"]];
 const SIDE = [["Kimchi", 0.5, "cup", "Straight from the jar"], ["Cucumber", 0.5, "each", "Raw, sliced"], ["Snow peas", 3, "oz", "Raw, crunchy"], ["Cabbage", 1, "cup", "Raw, shredded"]];
 const PASTA = [["Rigatoni", 4, "oz", ""], ["Spaghetti", 4, "oz", ""], ["Linguine", 4, "oz", ""], ["Protein pasta", 4, "oz", "10 g more protein"]];
+const BREAD = [["Burger buns", 2, "each", "Toast them cut side down"], ["Hoagie roll", 1, "each", ""], ["Naan", 1, "each", ""], ["Pita", 1, "each", ""], ["Flour tortillas", 2, "each", "Rolled, not stacked"], ["Romaine hearts", 0.5, "each", "No carbs"]];
+const SPUD = [["Potatoes", 0.6, "lb", "35 min in the oven"], ["Fries", 0.4, "bag", "22 min in the oven"], ["Jasmine rice", 0.5, "cup", "15 min, hands off"], ["Romaine hearts", 0.5, "each", "No carbs"]];
+const BUN = /bun|roll|naan|baguette/i;
 const SAUCE = {
   Gochujang: [["Sriracha and honey", 1, null, "Sharper, a little sweeter"], ["Tomato paste and chili flakes", 1, null, "Milder, less sweet"]],
   "Soy sauce": [["Tamari", 1, null, "Same taste, no wheat"], ["Worcestershire", 0.5, null, "Half as much, plus a pinch of salt"]],
@@ -27,16 +33,20 @@ const SAUCE = {
   "Shredded cheese": [["Parmesan", 0.7, null, "Sharper"]], Cumin: [["Chili powder", 1, null, "Warmer, a little hot"]],
   "Black beans": [["Kidney beans", 1, null, "Bigger, same job"]], Panko: [["Crushed tortilla chips", 1, null, "Crunchier, already salted"]],
   Eggs: [], Butter: [["Olive oil", 0.75, null, "Won't foam, watch the heat"]], Vodka: [["Pasta water", 1, null, "Loses the bite, keeps the gloss"]],
+  "Coconut milk": [["Heavy cream", 0.5, "cup", "Richer, no coconut"]], Honey: [["Brown sugar", 1, null, "Same sweetness"]], "Brown sugar": [["Honey", 0.75, null, "A little sweeter"]], "Peanut butter": [["Tahini", 1, null, "More bitter, less sweet"]],
+  "Chicken broth": [["Water", 1, null, "Add a good pinch of salt"]], "Beef broth": [["Chicken broth", 1, null, "Lighter, same job"]], "White wine": [["Chicken broth", 1, null, "Add a squeeze of lemon"]], "Creme fraiche": [["Sour cream", 1, null, "A little sharper"]],
+  Mozzarella: [["Provolone", 1, null, "Sharper, melts the same"]], Provolone: [["American cheese", 1, null, "Creamier"], ["Mozzarella", 1, null, "Milder"]], Cilantro: [["Parsley", 1, null, "Fresh in a different way"]], Sriracha: [["Gochujang", 1, null, "Thicker and sweeter"]],
+  Mayonnaise: [["Greek yogurt", 1, null, "Lighter and sharper"]], Shallot: [["Onion", 0.33, "each", "Stronger, cook it longer"]], Capers: [["Green olives", 1, null, "Chop them small"]], Peanuts: [["Sesame seeds", 1, "tbsp", "Less crunch"]],
 };
-export const HOTTEN = new Set(["Gochujang", "Thai chilies", "Chili flakes", "Chipotles in adobo", "Cajun seasoning"]);
+export const HOTTEN = new Set(["Gochujang", "Thai chilies", "Chili flakes", "Chipotles in adobo", "Cajun seasoning", "Sriracha", "Cayenne", "Harissa", "Green curry paste", "Chili oil", "Jerk seasoning", "Dried red chilies", "Buffalo sauce"]);
 
 export function standIns(name, role) {
-  const list = role === "protein" ? MEAT : role === "carb" ? (PASTA.some((p) => p[0] === name) ? PASTA : /tortilla|pita/i.test(name) ? [["Pita", 1, "each", ""], ["Flour tortillas", 1, "each", ""], ["Corn tortillas", 2, "each", ""], ["Romaine hearts", 0.5, "each", "No carbs"]] : CARB) : role === "side" && SIDE.some((s) => s[0] === name) ? SIDE : null;
+  const list = role === "protein" ? MEAT : role === "carb" ? (PASTA.some((p) => p[0] === name) || name === "Ziti" ? PASTA : BUN.test(name) ? BREAD : /fries|potato/i.test(name) ? SPUD : /tortilla|pita/i.test(name) ? [["Pita", 1, "each", ""], ["Flour tortillas", 1, "each", ""], ["Corn tortillas", 2, "each", ""], ["Romaine hearts", 0.5, "each", "No carbs"]] : CARB) : role === "side" && SIDE.some((s) => s[0] === name) ? SIDE : null;
   if (list) return list.filter((s) => s[0] !== name).map(([to, qty, unit, note]) => ({ to, qty: role === "protein" ? null : qty, k: role === "protein" ? qty : null, unit, note }));
   return (SAUCE[name] || []).map(([to, q, unit, note]) => ({ to, qty: unit ? q : null, k: unit ? null : q, unit, note }));
 }
-const GRAMS = { "Ground beef": 68, Sirloin: 72, "Skirt steak": 72, "Chicken thighs": 68, "Chicken breast": 84, Shrimp: 62, "Italian sausage": 40, Ribeye: 72, "Strip steak": 74, Picanha: 72, "Ground lamb": 54, "Lobster meat": 28, "Jasmine rice": 6, "Brown rice": 7, Noodles: 14, "Romaine hearts": 2, Rigatoni: 14, Spaghetti: 14, Linguine: 14, "Protein pasta": 24, Kimchi: 1, "Snow peas": 2, Cabbage: 1, Eggs: 6, "Black beans": 7 };
-const CARBS = { "Jasmine rice": 78, "Brown rice": 72, Noodles: 82, "Romaine hearts": 4, Rigatoni: 84, Spaghetti: 84, Linguine: 84, "Protein pasta": 70, "Black beans": 20 };
+const GRAMS = { "Ground beef": 68, Sirloin: 72, "Skirt steak": 72, "Chicken thighs": 68, "Chicken breast": 84, Shrimp: 62, "Italian sausage": 40, Ribeye: 72, "Strip steak": 74, Picanha: 72, "Ground lamb": 54, "Lobster meat": 28, "Jasmine rice": 6, "Brown rice": 7, Noodles: 14, "Romaine hearts": 2, Rigatoni: 14, Spaghetti: 14, Linguine: 14, "Protein pasta": 24, Kimchi: 1, "Snow peas": 2, Cabbage: 1, Eggs: 6, "Black beans": 7, "Beef short ribs": 65, "Chuck roast": 88, "Lobster tail": 81, "Sea scallops": 58, "Lump crab meat": 62, "Egg noodles": 16, "Udon noodles": 6, "Rice noodles": 7, Ziti: 14, Couscous: 11, "Burger buns": 9, "Hot dog buns": 8, "Hoagie roll": 10, Naan: 9, Pita: 6, Baguette: 12, "Flour tortillas": 8, "Corn tortillas": 6, Fries: 4, Potatoes: 5 };
+const CARBS = { "Jasmine rice": 78, "Brown rice": 72, Noodles: 82, "Romaine hearts": 4, Rigatoni: 84, Spaghetti: 84, Linguine: 84, "Protein pasta": 70, "Black beans": 20, "Egg noodles": 80, "Udon noodles": 56, "Rice noodles": 92, Ziti: 84, Couscous: 67, "Burger buns": 52, "Hot dog buns": 46, "Hoagie roll": 58, Naan: 48, Pita: 33, Baguette: 70, "Flour tortillas": 50, "Corn tortillas": 44, Fries: 48, Potatoes: 47 };
 
 const FR = [[0, ""], [0.25, "¼"], [0.33, "⅓"], [0.5, "½"], [0.67, "⅔"], [0.75, "¾"], [1, ""]];
 export function amount(q, unit) {
@@ -47,14 +57,14 @@ export function amount(q, unit) {
   let w = Math.floor(q + 0.04), r = q - w, f = FR.reduce((a, b) => (Math.abs(b[0] - r) < Math.abs(a[0] - r) ? b : a)); if (f[0] === 1) w++;
   if (!w && !f[1]) f = FR[1];
   const n = `${w || ""}${f[1]}`, many = q > 1.04;
-  return unit === "each" ? n : `${n} ${unit}${many && /cup|clove|bunch|can|jar|tub/.test(unit) ? (unit === "bunch" ? "es" : "s") : ""}`;
+  return unit === "each" ? n : `${n} ${unit}${many && /clove|cup|bunch|can|jar|tub|slice|bag/.test(unit) ? (unit === "bunch" ? "es" : "s") : ""}`;
 }
 /* "6 cloves of garlic", "2 limes", "1 egg" */
-export const low = (s) => (/^(Asian|Thai|Greek|Cajun|Italian|Worcestershire|Parmesan|Pecorino|Panko$)/.test(s) && s !== "Panko" ? s : s[0].toLowerCase() + s.slice(1));
+export const low = (s) => (/^(Asian|Thai|Greek|Cajun|Italian|Worcestershire|Parmesan|Pecorino|American|Dijon|Spanish|Old Bay|BBQ|Arborio|Sriracha|Panko$)/.test(s) && s !== "Panko" ? s : s[0].toLowerCase() + s.slice(1));
 export function say(l) {
   let n = low(l.now); const one = l.qty <= 1.04;
-  if (l.unit === "each") { if (one) n = n.replace(/tomatoes$/, "tomato").replace(/chilies$/, "chili").replace(/(egg|heart|tortilla)s$/, "$1"); else if (!/s$/.test(n)) n += "s"; return `${l.text} ${n}`; }
-  return `${l.text}${/clove|cup|bunch|can|jar|tub/.test(l.unit) ? " of" : ""} ${n}`;
+  if (l.unit === "each") { if (one) n = n.replace(/tomatoes$/, "tomato").replace(/chilies$/, "chili").replace(/(egg|heart|tortilla|bun|chile)s$/, "$1").replace(/potatoes$/, "potato").replace(/leaves$/, "leaf"); else if (!/s$/.test(n)) n += "s"; return `${l.text} ${n}`; }
+  return `${l.text}${/clove|cup|bunch|can|jar|tub|slice|bag/.test(l.unit) ? " of" : ""} ${n}`;
 }
 /* What goes in the pan tonight. plan: { n, size, heat, sub: { [name]: {to,…} | "out" } } */
 export function lines(r, plan) {
@@ -90,7 +100,7 @@ export function bowlOf(r, plan, show, steam) {
 
 /* ── steps: METHOD's lines with tonight's amounts and stand-ins, plus what the picture needs to act each one out ── */
 const PLACE = { rinse: "bowl2", water: "pot", boil: "pot", lid: "pot", lower: "pot", potadd: "pot", potstir: "pot", drain: "pot", add: "bowl", stir: "bowl", heat: "pan", sear: "pan", flip: "pan", crumble: "pan", panadd: "pan", panstir: "pan", simmer: "pan", baste: "pan", fry: "pan", fryegg: "pan" };
-const KIND = (n) => (/brown rice/i.test(n) ? "brown" : /rice/i.test(n) ? "rice" : /noodle/i.test(n) ? "noodles" : /tortilla|pita/i.test(n) ? "flat" : /romaine/i.test(n) ? "leaf" : "pasta");
+const KIND = (n) => (/fries/i.test(n) ? "fries" : /potato/i.test(n) ? "potato" : BUN.test(n) && !/naan/i.test(n) ? "bun" : /couscous/i.test(n) ? "couscous" : /rice noodle/i.test(n) ? "ricenoodle" : /udon/i.test(n) ? "udon" : /egg noodle/i.test(n) ? "eggnoodle" : /brown rice/i.test(n) ? "brown" : /rice/i.test(n) ? "rice" : /noodle/i.test(n) ? "noodles" : /tortilla|pita|naan/i.test(n) ? "flat" : /romaine/i.test(n) ? "leaf" : "pasta");
 const many = (l) => /s$|shrimp/i.test(l.now) && !/peas|asparagus/i.test(l.now) && (l.unit !== "each" || l.qty > 1.04) || (l.unit === "each" && l.qty > 1.04);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function stepsOf(r, plan) {
@@ -129,7 +139,8 @@ export function stepsOf(r, plan) {
     if (place) for (const n of of) if (!has[place].includes(n)) has[place].push(n); if (needP && !of.length && live(prot) && !has.pan.includes(prot.now)) has.pan.push(prot.now);
     const breaded = /fry|breaded/.test(a + flags) || (a === "slice" && false), act_ = { a: a === "cube" ? "mince" : a, of: needP && !of.length && live(prot) ? [prot.now] : of, has: a === "drain" || a === "boil" ? has.pot.slice() : before, n: Math.min(4, plan.n), P: a === "sear" || a === "flip" ? of[0] || prot?.now : prot?.now, count: first && /each|clove/.test(first.unit) ? Math.max(1, Math.round(first.qty)) : plan.n };
     if (a === "cube") act_.style = "cube"; if (raw) act_.cooked = 0; else if (a === "slice" || a === "season") act_.cooked = a === "slice" || cooked ? 1 : 0; else if (/cooked/.test(flags)) act_.cooked = 1; if (breaded) act_.breaded = true;
-    if (/whisk/.test(flags)) act_.whisk = true; if (/patty/.test(flags)) act_.patty = true; if (/bits/.test(flags)) act_.has = ["bits"]; if (/skewers/.test(flags)) act_.skewers = true; if (/lobster/.test(flags)) act_.kind = "lobster"; if (/cheese/.test(flags)) { act_.kind = "cheese"; act_.breaded = true; } if (/dish/.test(flags)) act_.dish = of;
+    if (/whisk/.test(flags)) act_.whisk = true; if (/patty/.test(flags)) act_.patty = true; if (/bits/.test(flags)) act_.has = ["bits"]; if (/skewers/.test(flags)) act_.skewers = true; if (/lobster/.test(flags)) act_.kind = "lobster"; if ((a === "bake" || a === "warm") && carb && /^(Fries|Potatoes)$|bun|roll|baguette/i.test(of[0] || "") && !flags) act_.kind = /fries/i.test(of[0]) ? "fries" : /potato/i.test(of[0]) ? "potato" : "bun";
+    if (/cheese/.test(flags)) { act_.kind = "cheese"; act_.breaded = true; } if (/dish/.test(flags)) act_.dish = of;
     if (["flip", "crumble", "bake", "rest"].includes(a)) cooked = true;
     const t = /^(.*) ([\d.]+)$/.exec(tm || "");
     out.push({ t: s, part, timers: t ? [[t[1], +t[2]]] : [], cue: cue || "", act: a === "plate" ? null : act_, plate: a === "plate", show: a === "plate" && extra.length ? extra : null });

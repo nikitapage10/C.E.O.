@@ -169,7 +169,7 @@ describe("PUT /api/haven-meals { merge: \"lunches\" } (#719)", () => {
     expect(text).not.toMatch(/salad|chicken/i);
     expect(lines.join(" ")).not.toMatch(/salad|chicken/i);
     const stored = readMeals(JSON.parse(new TextDecoder().decode(blob.files.get(MEALS_PATH)!)))!;
-    expect(stored.catalog).toHaveLength(13);
+    expect(stored.catalog).toHaveLength(13 + 50); // the cookbook's fifty come with it (cookbook.ts)
     expect(JSON.parse(await (await mealsPut(put({ meals: fakeMeals(), merge: "lunches" }), d)).text())).toEqual({ ok: true, added: 0, days: 0 });
   });
 });

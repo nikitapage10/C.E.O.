@@ -793,13 +793,13 @@ export function statusOf(f: MealsState, meal: Meal): MealStatus {
   return meal.timesHad > 0 ? "had" : "new";
 }
 
-/** Meals the planner may pick for a course: not passed, nothing avoided, not in `exclude`; least had and longest ago first. */
+/** Meals the planner may pick for a course: not passed, nothing avoided, not in `exclude`; least had and longest ago first, all-afternoon ones last. */
 export function candidates(f: MealsState, exclude: Iterable<string> = [], course: Course = "dinner"): Meal[] {
   const no = new Set(exclude);
   const liked = (meal: Meal) => (likesOf(f, meal) ? 0 : 1);
   return f.catalog
     .filter((meal) => meal.course === course && !meal.passed && !no.has(meal.id) && !dishBreaks(f, meal))
-    .sort((a, b) => a.timesHad - b.timesHad || liked(a) - liked(b) || (a.lastHad ?? "").localeCompare(b.lastHad ?? "") || b.macros.protein - a.macros.protein || a.id.localeCompare(b.id));
+    .sort((a, b) => Number(a.minutes > 90) - Number(b.minutes > 90) || a.timesHad - b.timesHad || liked(a) - liked(b) || (a.lastHad ?? "").localeCompare(b.lastHad ?? "") || b.macros.protein - a.macros.protein || a.id.localeCompare(b.id));
 }
 
 /** The first of Nikita's likes a meal has (by its name, cuisine or ingredients, whole words), or null. */

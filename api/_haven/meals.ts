@@ -54,11 +54,15 @@ import { builderReads } from "../_site/builderkey.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
+import { withBook } from "./cookbook.js";
 import { readJson, updateJson } from "./json.js";
 import { KitchenList, sameKey } from "./list.js";
 import { addLunches, allComponents, allWeeks, applyEdit, dayIn, viewOf, mealCounts, needsOf, photoJobs, readEdit, readMeals, readStepRewrite, recipesCompleted, shopLine, shoppingList, weekStage, type EditResult, type MealCounts, type MealEdit, type MealsFile } from "./mealShape.js";
 
 export * from "./mealShape.js";
+
+/** The stored file with the cookbook's dishes in its catalog. */
+const openMeals = (raw: unknown): MealsFile | null => readMeals(withBook(raw));
 
 export const MEALS_PATH = "haven/meals.json";
 /** A whole seed, and the most any body may be. */
@@ -70,13 +74,13 @@ export class MealsStore {
   constructor(private readonly blob: BlobBackend) {}
 
   async read(): Promise<MealsFile | null> {
-    return readMeals(await readJson<unknown>(this.blob, MEALS_PATH, null));
+    return openMeals(await readJson<unknown>(this.blob, MEALS_PATH, null));
   }
 
   /** One edit, with the store's ETag check (two at once both land). */
   async edit(edit: MealEdit, now: number): Promise<EditResult | { ok: false; error: "not-seeded" }> {
     return updateJson<unknown, EditResult | { ok: false; error: "not-seeded" }>(this.blob, MEALS_PATH, null, (raw) => {
-      const file = readMeals(raw);
+      const file = openMeals(raw);
       if (!file) return { next: null, result: { ok: false, error: "not-seeded" } };
       const got = applyEdit(file, edit, now);
       return { next: got.ok ? got.file : null, result: got };
@@ -91,7 +95,7 @@ export class MealsStore {
   /** The seed's lunches added to the file that's there (#719). Null when nothing is loaded yet. */
   async mergeLunches(seed: MealsFile, now: number): Promise<{ added: number; days: number } | null> {
     return updateJson<unknown, { added: number; days: number } | null>(this.blob, MEALS_PATH, null, (raw) => {
-      const file = readMeals(raw);
+      const file = openMeals(raw);
       if (!file) return { next: null, result: null };
       const got = addLunches(file, seed, now);
       return { next: got.added || got.days ? got.file : null, result: { added: got.added, days: got.days } };
@@ -106,7 +110,7 @@ export class MealsStore {
   async rewriteSteps(steps: Map<string, string[]>): Promise<{ updated: number; unchanged: number; missing: number } | null> {
     return updateJson<unknown, { updated: number; unchanged: number; missing: number } | null>(this.blob, MEALS_PATH, null, (raw) => {
       if (!readMeals(raw)) return { next: null, result: null };
-      const file = raw as Record<string, unknown> & { catalog: unknown[] };
+      const file = withBook(raw) as Record<string, unknown> & { catalog: unknown[] };
       const found = new Set<string>();
       let updated = 0;
       let unchanged = 0;
@@ -130,7 +134,7 @@ export class MealsStore {
   /** A week back to a draft, not sent (#761): Finalize opens again. No Undo: it changes nothing about what's cooked. */
   async reopen(start?: string): Promise<MealsFile | null> {
     return updateJson<unknown, MealsFile | null>(this.blob, MEALS_PATH, null, (raw) => {
-      const file = readMeals(raw);
+      const file = openMeals(raw);
       if (!file?.week) return { next: null, result: file };
       const open = <W extends { confirmedAt: string | null; photoQueue: unknown[]; sentAt: string | null }>(w: W): W => ({ ...w, confirmedAt: null, photoQueue: [], sentAt: null });
       const next = { ...file, week: !start || start === file.week.start ? open(file.week) : file.week, ahead: file.ahead.map((w) => (w.start === start ? open(w) : w)) };
@@ -141,7 +145,7 @@ export class MealsStore {
   /** Marks a week sent (no Undo: the list keeps its own): the current one, or one ahead by its Monday (#721). */
   async sent(now: number, start?: string): Promise<MealsFile | null> {
     return updateJson<unknown, MealsFile | null>(this.blob, MEALS_PATH, null, (raw) => {
-      const file = readMeals(raw);
+      const file = openMeals(raw);
       if (!file?.week) return { next: null, result: file };
       const at = new Date(now).toISOString();
       const ahead = file.ahead.map((w) => (w.start === start ? { ...w, sentAt: at } : w));
@@ -160,7 +164,7 @@ const today = (now: number) => new Date(now).toLocaleDateString("en-CA", { timeZ
  */
 export async function boughtForWeek(blob: BlobBackend, lines: readonly { name: string; source: string }[], got: boolean): Promise<void> {
   await updateJson<unknown, null>(blob, MEALS_PATH, null, (raw) => {
-    const file = readMeals(raw);
+    const file = openMeals(raw);
     if (!file?.week) return { next: null, result: null };
     const items = [...new Set(allWeeks(file).flatMap((w) => needsOf({ ...viewOf(file, w.start === file.week!.start ? null : w.start), stock: undefined }).map((n) => n.item.toLowerCase())))];
     const hits = lines.flatMap((l) => {

@@ -171,6 +171,10 @@ Read this first on every wake. The working pattern for all subminds is in [READM
 - **Recipe steps** (Nikita, 2026-12-23): no semicolons, one short action to a line, small prep grouped into one step (at
   most 6 steps), and the pictures show the step being done. At most three pictures at once, big and overlapping a
   little, and every line's number is on one of them. A test in `rooms/haven/web/kitchen/kitchen.test.ts` holds it.
+- **New recipes** (Nikita, 2026-12-30: "add 50 more recipes to kitchen") go in `rooms/haven/web/kitchen/more.js` and reach
+  his catalog on their own. Keep to what he eats: beef, chicken and shellfish, high protein, vegetables raw only, no
+  avocado but guacamole. A plate photo costs about 4 cents (`gpt-image-2.6-sunburst`, 1024 square, medium) and needs his
+  yes first.
 - **The kitchen is used on a phone, while cooking** (Nikita, 2026-12-23: "that's really a priority"). Change anything in the
   kitchen and look at it at 390 by 664 first. A step fits the screen without scrolling, buttons are thumb sized, and the
   only menu is the Desk's bottom bar. Class names need the room's own prefix (`kph-`, not `ph-`, which is the phone bar's).

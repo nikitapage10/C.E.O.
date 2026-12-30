@@ -135,6 +135,9 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   sizes are the makers' (`TV`, `HOMEPOD` in `style.ts`), never worked out from the wall. Heights in a model are stretched
   by `RISE`, so a picture's height taken from its width comes out 1.76 times too tall: that was the old, square TV. We
   assume the TV is on its own stand and the HomePods are full-size, in Midnight, until he says otherwise.
+- **Which side a window is on** (Nikita, 2026-12-30): the office looks into the inner courtyard, the plant cabinet's
+  balcony onto the street and the parking garage. Every page that draws a room keeps to that (`view("courtyard")` and
+  `view("street")` in office.ts). Both pictures stay made up: no building, name or address.
 - **A balcony door matches the windows** (Nikita, 2026-12-23): about as wide as the window beside it, in the same black
   frame, with a window of its own over the door, level with the other windows' top lights. One leaf, never a pair.
 - **Look at a new model up close before calling it done**: the kitchen run carries on past its own room, so its cabinet

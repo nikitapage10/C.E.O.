@@ -35,9 +35,9 @@ export interface Rooms {
 
 export function buildRooms(kit: RoomKit, { plaster, boards, now = new Date(), windows }: { plaster: THREE.Texture; boards: THREE.Texture; now?: Date; windows?: OfficeWall | null }): Rooms {
   const { add, rod, black } = kit;
-  const sh = shell(kit, { plaster, boards, now, over: DENVER }), { day, sky, white, wall, floor, flank } = sh, chrome = std({ color: 0xb9bcc2, roughness: 0.25, metalness: 0.9 });
+  const sh = shell(kit, { plaster, boards, now, over: DENVER }), { day, view, white, wall, floor, flank } = sh, sky = view("street").sky, chrome = std({ color: 0xb9bcc2, roughness: 0.25, metalness: 0.9 });
 
-  const weather = weatherOn(sky, day);
+  const weather = weatherOn([view("street"), view("courtyard")], day);
 
   /* ── the greenhouse's corner ── */
   const cabinet = new THREE.Group();
@@ -81,7 +81,7 @@ export function buildRooms(kit: RoomKit, { plaster, boards, now = new Date(), wi
     const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.007, 0.92, 6), black, 80), m4 = new THREE.Matrix4();
     for (let i = 0; i < 80; i++) bars.setMatrixAt(i, m4.makeTranslation(at(i * 0.112), 0.58, -1.45));
     s.add(bars);
-    // Square to the room and a little nearer than the office's, so the garage across the way is what these windows look at.
+    // This side is the street's, with the garage straight across. Square to the room and a little nearer than the office's picture.
     add(cabinet, new THREE.PlaneGeometry(22, 9), sky, 7.9, 2.6, BACK - 4, false);
   }
   // A small black bed in front, for whoever comes to look.

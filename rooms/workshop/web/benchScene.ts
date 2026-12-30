@@ -263,7 +263,7 @@ export class BenchScene {
     this.spools = spoolParts(k);
     reseed();
     this.walls = shell(this.set3d(), finishes());
-    this.weather = weatherOn(this.walls.sky, this.walls.day);
+    this.weather = weatherOn([this.walls.view("courtyard")], this.walls.day);
     this.screens = this.room();
     this.machine = buildPrinter(k);
     this.scene.add(this.machine.group);

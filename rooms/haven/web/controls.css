@@ -201,6 +201,10 @@
 [data-room="haven"] .hv-mArt[data-busy] .hv-mRing {
   animation: hv-ring 7s linear infinite;
 }
+/* Under an open page nobody sees it turn, and each step would blur the whole window again. */
+[data-room="haven"][data-open] .hv-mArt[data-busy] .hv-mRing {
+  animation-play-state: paused;
+}
 @keyframes hv-ring {
   from {
     transform: rotate(-90deg);

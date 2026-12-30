@@ -41,6 +41,7 @@ import {
   type Object3D,
   type Texture,
 } from "three";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { edgeFactor, SOFT, wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { comeUndone, sigilAtlas, type Undone } from "@ceo/engine/sigils/undone.ts";
 import { CODE, ARC } from "@ceo/engine/sigils/sigils.ts";
@@ -325,6 +326,8 @@ export class PipeScene {
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     const scene = this.scene;
+    // What isn't built yet joins the picture when it is, so the page never stands still for it.
+    readyFirst(renderer, scene, () => undefined);
     scene.background = new Color(0x0b0d11);
     scene.add(new HemisphereLight(0xc8d4ff, 0x15110c, 0.9));
     const key = new DirectionalLight(0xfff0dc, 2.2);

@@ -1,4 +1,5 @@
-import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, PMREMGenerator, Scene, SphereGeometry, TubeGeometry, Vector3, CatmullRomCurve3, type Texture, type WebGLRenderer } from "three";
+import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene, SphereGeometry, TubeGeometry, Vector3, CatmullRomCurve3, type Texture } from "three";
+import type { ReadyFirst } from "@ceo/engine/web/readyFirst.ts";
 
 /**
  * A football helmet drawn in code, one per starter on the Green's field (bowl.ts): a shell in his NFL team's colours with
@@ -128,7 +129,7 @@ export function helmetMaterial(env: Texture): HelmetMaterial {
 }
 
 /** What the helmets reflect: a night sky, four banks of floodlights and the stands' warm rim. */
-export function nightEnv(renderer: WebGLRenderer): Texture {
+export async function nightEnv(looks: ReadyFirst): Promise<Texture> {
   const s = new Scene();
   s.background = new Color(0x05070d);
   const geos: BoxGeometry[] = [];
@@ -146,9 +147,7 @@ export function nightEnv(renderer: WebGLRenderer): Texture {
   lamp(0, 1.4, -11, 24, 1, 0.4, 0xc99a4a, 1.6);
   lamp(0, 1.4, 11, 24, 1, 0.4, 0xc99a4a, 1.6);
   lamp(0, -4, 0, 24, 0.4, 20, 0x2a4a2c, 0.5);
-  const pm = new PMREMGenerator(renderer);
-  const rt = pm.fromScene(s, 0.02);
-  pm.dispose();
+  const rt = await looks.bake(s, 0.02);
   for (const g of geos) g.dispose();
   for (const m of mats) m.dispose();
   return rt.texture;

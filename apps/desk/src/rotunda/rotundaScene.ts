@@ -60,6 +60,7 @@ import { wasdPan } from "@ceo/engine/web/wasdPan.ts";
 import { ARMS, CHILD, fitCap, HEAD, NAVY, PHI, POSES, TH0, TH1, shaveFace, wipeFace } from "../hologram/rig.ts";
 import type { Pose } from "../hologram/persona.ts";
 import { SKIPPY_MODEL } from "../council/live.ts";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { yieldNow } from "@ceo/engine/web/roomReady.ts";
 import {
   chairLine,
@@ -2539,11 +2540,10 @@ export async function createRotunda(host: HTMLElement, canvas: HTMLCanvasElement
       placeMurs();
     }
   };
-  // The programs before the first frame (#759): compiled off the main thread where the browser can
-  // (KHR_parallel_shader_compile), then one draw, still unseen (the canvas shows at data-gl="on"), so the shadow pass
-  // compiles here too and the first frame on screen doesn't stall. A warm build (warm.ts) leaves them in the browser's cache.
+  // The programs before the first frame (#759, readyFirst.ts), then one draw, still unseen (the canvas shows at
+  // data-gl="on"), so the shadow pass compiles here too and the first frame on screen doesn't stall.
   await yieldNow();
-  await renderer.compileAsync(scene, cam).catch(() => undefined);
+  await readyFirst(renderer, scene, () => undefined).first(cam);
   await yieldNow();
   renderer.render(scene, cam);
   raf = requestAnimationFrame(frame);

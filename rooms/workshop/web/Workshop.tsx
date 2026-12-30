@@ -117,13 +117,15 @@ function Bench() {
     let gone = false;
     let ro: ResizeObserver | null = null;
     void Promise.all([import("./benchScene.ts"), loadOfficeWall()])
-      .then(([m, wall]) => {
+      .then(async ([m, wall]) => {
         if (gone || !canvas.current) return;
         const s = new m.BenchScene(canvas.current, { onGo: go, onPick: (_, id) => setPick(id) }, reduced(), wall);
         scene.current = s;
         s.setInsets(insets());
         ro = new ResizeObserver(() => s.setInsets(insets()));
         for (const el of [root.current, panel.current, strip.current]) if (el) ro.observe(el);
+        await s.ready;
+        if (gone) return;
         setGl("on");
       })
       .catch(() => !gone && setGl("none"));

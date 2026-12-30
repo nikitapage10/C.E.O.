@@ -29,6 +29,7 @@ import {
   type Object3D,
   type Texture,
 } from "three";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { recolor } from "../../../world/src/agents/bodies/recolor.ts";
@@ -320,6 +321,10 @@ export async function createHolo(canvas: HTMLCanvasElement): Promise<Holo> {
   const glitchU = { t: { value: shot as Texture }, time: { value: 0 }, gl: { value: 0 }, cn: { value: 0 } };
   const post = new Scene();
   post.add(full(GLITCH, glitchU, 0, false));
+  // Built off to the side before he shows, the glitch too (readyFirst.ts).
+  const looks = readyFirst(renderer, scene, () => undefined);
+  looks.glow(() => renderer.render(post, camera));
+  await looks.first(camera);
 
   let time = 0;
   /** The channel-switch glitch (#490): 1 the moment the colour changes, gone in about half a second. */

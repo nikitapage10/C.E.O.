@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { readyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { BENCH, BESIDE_PRINTER, OFFICE_SKIN, PRINTER, RAILS, SIDE_WALL, buildOffice, finishes, greenLamp, shell, snakeLeaves, zzLeaves, type RoomKit, type Shell } from "@ceo/engine/web/home/office.ts";
 import { weatherOn, type OfficeSky } from "@ceo/engine/web/home/officeSky.ts";
@@ -154,7 +155,10 @@ export class BenchScene {
   private readonly scene = new THREE.Scene();
   private readonly cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 90);
   private readonly kit = new Kit();
-  private readonly env: THREE.Texture;
+  private env: THREE.Texture | null = null;
+  /** Once the first picture can be drawn. */
+  readonly ready: Promise<void>;
+  private begun = false;
   private readonly machine: PrinterModel;
   private readonly spools: SpoolParts;
   private readonly key = new THREE.SpotLight(0xffe2be, 900, 60, 0.5, 0.95, 1.7);
@@ -245,11 +249,8 @@ export class BenchScene {
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.gl.shadowMap.autoUpdate = false;
     this.gl.localClippingEnabled = true;
-    const pm = new THREE.PMREMGenerator(this.gl);
-    this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    pm.dispose();
+    const looks = readyFirst(this.gl, this.scene, () => (this.shade = Math.max(this.shade, 2)));
     this.scene.background = new THREE.Color(NIGHT);
-    this.scene.environment = this.env;
 
     const k = this.kit;
     this.solid = layered(k.mat({ color: GOLD, roughness: 0.42, side: THREE.DoubleSide, clippingPlanes: [this.below] }));
@@ -278,6 +279,15 @@ export class BenchScene {
     this.scene.add(this.live.group);
     this.bind();
     this.resize();
+    const air = new RoomEnvironment();
+    // Nothing is drawn before the reflection is there and the programs that show are built (readyFirst.ts).
+    this.ready = looks.bake(air, 0.04).then(async (t) => {
+      air.dispose();
+      if (this.dead) return t.dispose();
+      this.scene.environment = this.env = t.texture;
+      await looks.first(this.cam);
+      this.begun = true;
+    });
     this.raf = requestAnimationFrame(this.tick);
   }
 
@@ -888,6 +898,7 @@ export class BenchScene {
   private readonly tick = (now: number) => {
     if (this.dead || !this.shown) return;
     this.raf = requestAnimationFrame(this.tick);
+    if (!this.begun) return;
     // With only leaves and dust adrift, half the frames look the same as all of them.
     const idle = !this.moving() && this.t - this.swing.at > 1.5;
     if (this.last && now - this.last < Math.max(liteStep(this.moving()), idle ? 30 : 0)) return;
@@ -1025,7 +1036,7 @@ export class BenchScene {
       if (o instanceof THREE.InstancedMesh) o.dispose();
     });
     this.kit.dispose();
-    this.env.dispose();
+    this.env?.dispose();
     this.key.shadow.dispose();
     this.sun.shadow.dispose();
     this.gl.dispose();

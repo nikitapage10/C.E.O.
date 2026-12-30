@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { ReadyFirst } from "@ceo/engine/web/readyFirst.ts";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { parts, type Kit } from "./models.ts";
 
@@ -70,7 +71,7 @@ export const UVW = "varying vec2 v;varying vec3 w;void main(){v=uv;w=(modelMatri
 export const AIR = "varying vec2 v;varying vec3 n,p;void main(){v=uv;n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);p=m.xyz;gl_Position=projectionMatrix*m;}";
 
 /** A studio of long lamps, so metal and paint have something to reflect. */
-export function studio(R: THREE.WebGLRenderer): THREE.Texture {
+export async function studio(looks: ReadyFirst): Promise<THREE.Texture> {
   const s = new THREE.Scene();
   s.background = new THREE.Color("#05070c");
   const bar = (w: number, h: number, x: number, y: number, z: number, c: string, k: number) => {
@@ -88,8 +89,7 @@ export function studio(R: THREE.WebGLRenderer): THREE.Texture {
   g.rotation.x = -Math.PI / 2;
   g.position.y = -5;
   s.add(g);
-  const pm = new THREE.PMREMGenerator(R), t = pm.fromScene(s, 0.03).texture;
-  pm.dispose();
+  const t = (await looks.bake(s, 0.03)).texture;
   free(s);
   return t;
 }

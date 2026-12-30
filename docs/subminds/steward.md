@@ -84,6 +84,11 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   humans in the animation were monkeys too") and Skippy introducing the book (`api/_haven/preview.ts`: his own silly words from the public description, one
   Haiku and one ElevenLabs call a book, ever). No straight edges and no plain fills there; a book with a film leans to the film's light. Portrayals only: never a
   book's own characters, creatures, scenes or words.
+  A mouse passing over a book tips it a little out of the row; a click on it, or a pull down, takes it out and opens it in one go (Nikita, 2026-12-30).
+  **Opening a book must never build a shader for the room**: on his Windows PC that held the page for 5 to 15 seconds. So the book's light stands in the scene
+  all the time at no strength (a light that appears changes every lit material's program), the room behind an open book is drawn on the page and copied (a render target
+  needs a second program for everything), all felt shares one program, and `readyFirst.ts` builds the rest once the shelf shows. Felt is painted in workers
+  (`paint.ts`, `painter.ts`), which know no page: what they import must not touch `document` or a stylesheet. Software graphics doesn't show any of this; count `linkProgram` calls while a book opens (0 beside the scene's own 2) and measure in his Chrome.
 - **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
   with black locks, standing in the building's lobby (`packageLobby.ts`: charcoal panels, patterned paper, oak parquet, pressed tin,
   wire globes, plants; plain white walls were "lame and boring"). Kiosk A is the big bank, Kiosk B a shorter one round the corner, the package room a little

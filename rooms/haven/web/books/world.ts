@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { KEPT } from "./cutout.ts";
 import type { Element } from "./element.ts";
 import { KIT } from "./kit.ts";
 import type { Pace, Scene, Worn } from "./scene.ts";
@@ -370,8 +371,6 @@ const FRAG = (part: "firm" | "air", { e, scene }: Worn, steps: number) => {
 
 /** The shared settings every part of a tale reads. */
 export type Shared = { uT: THREE.IUniform; uUp: THREE.IUniform; uFlash: THREE.IUniform; uBolt: THREE.IUniform };
-/** How many books' worlds are kept ready at once. */
-const KEPT = 2;
 
 /**
  * The walk is far too much work for a phone to do whole in every frame. So the ground and the creatures are drawn sharp but a slice

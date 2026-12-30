@@ -2,11 +2,13 @@ import * as THREE from "three";
 import type { Element } from "./element.ts";
 import { WORM } from "./own.ts";
 import { REST, acted, type Pose } from "./acts.ts";
-import { DRESS, bodyOf, boatOf, capeOf, headOf, legOf, lidsOf, lowerOf, propOf, tailOf, tieOf, upperOf, wingOf } from "./dress.ts";
+import { DRESS } from "./dress.ts";
+import { paint, type Part } from "./paint.ts";
 import { isLite } from "@ceo/engine/web/lite.ts";
 import { isPhone } from "@ceo/engine/web/phone.ts";
-import { PI, Sheet, clamp, cos, ease, roomy, sin, type FeltLight } from "./felt.ts";
-import { track, type Cut, type Dress, type Pace, type Patch, type Scene, type Spot3, type Track, type Worn } from "./scene.ts";
+import { PI, clamp, cos, ease, sin } from "./felt.ts";
+import { KEPT, piece, printed, type FeltLight } from "./cutout.ts";
+import { track, type Cut, type Dress, type Pace, type Scene, type Spot3, type Track, type Worn } from "./scene.ts";
 import { heightAt } from "./world.ts";
 
 /**
@@ -33,33 +35,32 @@ class Figure {
   constructor(readonly seed: number) {}
   /** Cut and sewn a piece at a time, so the page never waits for the whole of it. */
   async sew(d: Dress, light: FeltLight, pace: Pace): Promise<this> {
-    const metal = d.body === "armor", sewn = (s: Sheet, on?: readonly Patch[]) => { for (const p of on ?? []) s.lay(p); return s; }, w = d.sewn, put = async (s: Sheet, at: number, to: THREE.Object3D) => { const m = s.mesh(at, light, THICK); this.skins.push(m.material); to.add(m); await pace(); return m; };
+    const got = new Map((await paint({ kind: "dress", dress: d }, pace)).map((p) => [p.name, { cloth: p.cloth, map: printed(p.cloth) }]));
+    const put = async (name: Part, at: number, to: THREE.Object3D) => { const c = got.get(name)!, m = piece(c.cloth, c.map, at, light, THICK); this.skins.push(m.material); to.add(m); await pace(); return m; };
     const pivot = (to: THREE.Object3D, x: number, y: number) => { const g = new THREE.Group(); g.position.set(x, y, 0); to.add(g); return g; };
     this.group.add(this.hip);
-    await put(tailOf(d.fur), 1, pivot(this.hip, 0.1, 0.18));
-    if (d.wings) for (const k of [1, -1]) { const g = pivot(this.hip, -k * 0.05, 0.52); g.scale.x = k; await put(wingOf(d.wings), 1, g); this.wings.push(g); }
-    if (d.cape) this.cape = await put(capeOf(d.cape), 2, pivot(this.hip, -0.02, 0.62));
-    if (d.legs) for (const k of [-1, 1]) { const l = pivot(this.hip, k * 0.085, 0.27); await put(legOf(d), 3, l); this.legs.push(l); }
+    await put("tail", 1, pivot(this.hip, 0.1, 0.18));
+    if (got.has("wing")) for (const k of [1, -1]) { const g = pivot(this.hip, -k * 0.05, 0.52); g.scale.x = k; await put("wing", 1, g); this.wings.push(g); }
+    if (got.has("cape")) this.cape = await put("cape", 2, pivot(this.hip, -0.02, 0.62));
+    if (got.has("leg")) for (const k of [-1, 1]) { const l = pivot(this.hip, k * 0.085, 0.27); await put("leg", 3, l); this.legs.push(l); }
     // The far arm holds the thing and goes behind; the near one is over everything.
-    const wide = !d.legs && !metal && d.body !== "bare" && d.body !== "sailor";
     for (const [i, k] of [1, -1].entries()) {
       const up = pivot(this.hip, k * 0.15, 0.585), low = pivot(up, 0, -0.19), at = i ? 12 : 4;
-      await put(sewn(upperOf(d, metal), w?.arm), at, up);
+      await put("upper", at, up);
       if (!i) {
         this.hand = pivot(low, 0, -0.235);
-        const prop = w?.prop ? sewn(new Sheet(roomy(w.prop.box, w.prop.pieces)), w.prop.pieces) : propOf(d);
-        if (prop) await put(prop, at + 1, this.hand);
+        if (got.has("prop")) await put("prop", at + 1, this.hand);
       }
-      await put(sewn(lowerOf(d, wide), w?.cuff), at + 2, low);
+      await put("lower", at + 2, low);
       this.arm.push({ up, low });
     }
-    await put(sewn(bodyOf(d), w?.body), 8, this.hip);
-    if (d.tie && d.body !== "tux") this.tie = await put(tieOf(d.tie), 9, pivot(this.hip, 0, 0.62));
+    await put("body", 8, this.hip);
+    if (got.has("tie")) this.tie = await put("tie", 9, pivot(this.hip, 0, 0.62));
     this.neck.position.set(0, 0.65, 0);
     this.hip.add(this.neck);
-    await put(sewn(headOf(d), w?.head), 10, this.neck);
-    if (!d.face && d.hat !== "marine") this.lids = await put(lidsOf(), 11, this.neck);
-    if (d.boat) await put(boatOf(d.boat), 16, this.hip);
+    await put("head", 10, this.neck);
+    if (got.has("lids")) this.lids = await put("lids", 11, this.neck);
+    if (got.has("boat")) await put("boat", 16, this.hip);
     return this;
   }
   pose(t: number, p: Partial<Pose>) {
@@ -103,15 +104,11 @@ class Piece {
     this.px = Math.min(1500 / Math.max(r - l, t - b), Math.max(260, size * (isPhone() || isLite() ? 2600 : 3400)));
   }
   async sew(light: FeltLight, pace: Pace): Promise<this> {
+    const cloths = await paint({ kind: "cut", box: this.cut.box, px: this.px, layers: this.cut.layers.map((l) => l.pieces), ...(this.cut.melt && { melt: this.cut.melt }) }, pace);
     for (const [i, l] of this.cut.layers.entries()) {
-      const s = new Sheet(this.cut.melt ? this.cut.box : roomy(this.cut.box, l.pieces), this.px), g = new THREE.Group(), [x, y] = l.at ?? [0, 0];
-      for (const p of l.pieces) {
-        s.lay(p);
-        await pace();
-      }
-      if (this.cut.melt) s.melt(...this.cut.melt);
+      const g = new THREE.Group(), [x, y] = l.at ?? [0, 0], { cloth } = cloths[i]!;
       // A part turns about its own joint, wherever it was drawn.
-      const m = s.mesh(i * 2 + 1, light, this.cut.thick ?? THICK, true);
+      const m = piece(cloth, printed(cloth), i * 2 + 1, light, this.cut.thick ?? THICK, true);
       m.position.x = -x;
       m.position.y = -y;
       g.position.set(x, y, 0);
@@ -119,6 +116,7 @@ class Piece {
       this.group.add(g);
       this.skins.push(m.material);
       this.parts.push({ g, x, y, layer: l, skin: m.material });
+      await pace();
     }
     return this;
   }
@@ -150,9 +148,16 @@ export class Monkey {
     if (this.made.has(key)) return;
     // Dune's rider has two friends watching, and cheering.
     const wear = scene ? scene.cast.map((c) => c.dress) : Array.from({ length: e === "sand" ? 3 : 1 }, () => DRESS[e]), players: Figure[] = [], pieces: Piece[] = [];
-    for (const [i, d] of wear.entries()) players.push(await new Figure(i * 2.3).sew(d, this.light, pace));
-    for (const c of scene?.cuts ?? []) pieces.push(await new Piece(c).sew(this.light, pace));
-    this.made.set(key, { players, pieces, scene, e });
+    const [cast, cuts] = await Promise.all([Promise.all(wear.map((d, i) => new Figure(i * 2.3).sew(d, this.light, pace))), Promise.all((scene?.cuts ?? []).map((c) => new Piece(c).sew(this.light, pace)))]);
+    players.push(...cast);
+    pieces.push(...cuts);
+    if (this.made.has(key)) for (const f of [...players, ...pieces]) f.dispose();
+    else this.made.set(key, { players, pieces, scene, e });
+  }
+  /** The puppets and pieces made for a book, worn or not. */
+  of(key: string): readonly THREE.Object3D[] {
+    const t = this.made.get(key);
+    return t ? [...t.players, ...t.pieces].map((f) => f.group) : [];
   }
   get skins(): THREE.Object3D[] {
     return this.on ? [...this.on.players, ...this.on.pieces].map((f) => f.group) : [];
@@ -168,7 +173,7 @@ export class Monkey {
       for (const m of f.skins) m.color.copy(tint);
       this.group.add(f.group);
     }
-    for (const [k, old] of this.made) if (this.made.size > 2 && old !== next) { for (const f of [...old.players, ...old.pieces]) f.dispose(); this.made.delete(k); }
+    for (const [k, old] of this.made) if (this.made.size > KEPT && old !== next) { for (const f of [...old.players, ...old.pieces]) f.dispose(); this.made.delete(k); }
   }
   dispose() {
     for (const l of this.made.values()) for (const f of [...l.players, ...l.pieces]) f.dispose();

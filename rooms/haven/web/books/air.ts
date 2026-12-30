@@ -85,6 +85,16 @@ export class Air {
     if (this.scene?.lamp) this.lamp.set(track(this.scene.lamp[0], t), track(this.scene.lamp[1], t), track(this.scene.lamp[2], t));
     this.shafts.material.uniforms.uK!.value = 0.42 * (this.scene?.shafts ?? 1) * up;
   }
+  /** Builds what the smear is drawn with, before it is first needed. */
+  warm(gl: THREE.WebGLRenderer) {
+    if (this.warmed) return;
+    this.warmed = true;
+    const was = gl.getRenderTarget();
+    gl.setRenderTarget(this.canvas);
+    gl.compile(this.inside, this.flat);
+    gl.setRenderTarget(was);
+  }
+  private warmed = false;
   /** Smears the world's picture away from the light. */
   draw(gl: THREE.WebGLRenderer, camera: THREE.Camera, from: THREE.Object3D, world: THREE.Texture, w: number, h: number) {
     if (!this.shafts.visible) return;

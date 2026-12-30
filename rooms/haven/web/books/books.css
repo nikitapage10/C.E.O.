@@ -66,6 +66,10 @@
   opacity: 0;
   transition: opacity 0.9s ease;
 }
+/* The phone's rule that a canvas leaves up and down to the page (phone.css) would cut off the pull that opens a book, and this page doesn't scroll. */
+.desk .desk__main canvas.bks-gl {
+  touch-action: none !important;
+}
 .bks-gl:active {
   cursor: grabbing;
 }

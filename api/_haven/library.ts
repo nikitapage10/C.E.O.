@@ -25,6 +25,7 @@ import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { AudibleRefused, beginSignIn, codeFrom, deregister, readLibrary, register, type AudibleDevice, type Fetch, type PendingSignIn } from "./audible.js";
 import { coverKey, COVER_MAX, graphicShelf, keyOf } from "./graphic.js";
+import { withGuest } from "./guest.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
 import { homeKey, HomeVault } from "./devices/vault.js";
 import { isJacketKey, jacketFile, jacketsTried, runJackets, withJackets } from "./jackets.js";
@@ -125,7 +126,7 @@ const pendingOf = async (vault: HomeVault, now: number): Promise<PendingSignIn |
   const p = await vault.read<PendingSignIn>("audible-pending");
   return p && now - p.at < PENDING_MS ? p : null;
 };
-const shelfOf = async (blob: BlobBackend, lib: Library): Promise<Book[]> => joinParts([...lib.books, ...(await graphicShelf(blob).books())]);
+const shelfOf = async (blob: BlobBackend, lib: Library): Promise<Book[]> => withGuest(joinParts([...lib.books, ...(await graphicShelf(blob).books())]));
 const viewOf = async (blob: BlobBackend, lib: Library, pending: boolean): Promise<LibraryView> => ({ state: lib.state, pending, books: await withJackets(blob, await shelfOf(blob, lib)), readAt: lib.readAt });
 
 export async function libraryGet(request: Request, deps: LibraryDeps): Promise<Response> {

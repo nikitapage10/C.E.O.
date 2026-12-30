@@ -46,4 +46,10 @@ describe("what is said about a book", () => {
   it("puts red before green before blue, and grays last", () => {
     expect([hueOf(120, 120, 120), hueOf(20, 40, 220), hueOf(230, 30, 20), hueOf(30, 200, 40)].map((x, i) => [x, i]).sort((a, b) => a[0]! - b[0]!).map((x) => x[1])).toEqual([2, 3, 1, 0]);
   });
+  it("opens on a book put there to be tried, and never sends him to listen to it", () => {
+    const books = [book("a", { percent: 50 }), book("b", { guest: true })];
+    expect(startAt(books, [0, 1])).toBe(1);
+    expect(listenAt(books[1]!)).toBeNull();
+    expect(listenAt(books[0]!)).toContain("asin=a");
+  });
 });

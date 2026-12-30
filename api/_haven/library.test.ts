@@ -115,7 +115,9 @@ describe("the sign-in", () => {
     expect((await w.post({ action: "start" })).body.url).toContain("amazon.com/ap/signin");
     const r = await w.post({ action: "finish", address: LANDED });
     expect(r.body).toMatchObject({ state: "ok", pending: false, readAt: T0 });
-    expect(r.body.books.map((b) => b.finished)).toEqual([false, true]);
+    expect(r.body.books.map((b) => b.finished)).toEqual([false, true, false]);
+    // The book standing in to be tried, last.
+    expect(r.body.books.at(-1)).toMatchObject({ title: "Dune", guest: true });
     const kept = [...w.files.values()].map((x) => x.body).join("");
     for (const secret of ["COOKIE", "PRIVATE NAME", "PRIVATE KEY", device.refreshToken, "MADEUPcode123"]) {
       expect(kept).not.toContain(secret);
@@ -173,7 +175,7 @@ describe("the daily read", () => {
     const cookie = await signedInCookie(DESK_KEY, at, w.store);
     const view = (await (await libraryGet(new Request("https://desk.test/api/haven-library", { headers: { cookie } }), w.deps(at))).json()) as LibraryView;
     expect(view).toMatchObject({ state: "refused", readAt: T0 });
-    expect(view.books).toHaveLength(1);
+    expect(view.books.filter((b) => !b.guest)).toHaveLength(1);
   });
   it("doesn't read again within ten minutes of the last", async () => {
     const w = world();
@@ -234,7 +236,7 @@ describe("GraphicAudio", () => {
     expect((await get(`?cover=${key}`)).headers.get("content-type")).toBe("image/jpeg");
     expect((await get("?cover=..%2Flibrary")).status).toBe(404);
     expect((await get(`?cover=${key}`, {})).status).toBe(401);
-    expect(((await (await get("")).json()) as LibraryView).books).toHaveLength(1);
+    expect(((await (await get("")).json()) as LibraryView).books.filter((b) => !b.guest)).toHaveLength(1);
     expect(w.logs.join()).not.toContain("Long Night");
   });
 });

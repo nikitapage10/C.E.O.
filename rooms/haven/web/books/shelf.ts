@@ -31,8 +31,10 @@ const last = (b: Book) => (b.authors[0] ?? "~").split(" ").at(-1)!;
 /** What he is in the middle of, then what waits, then what is done. */
 const rank = (b: Book) => (going(b) ? 0 : b.finished ? 2 : 1);
 
-/** Where to open: the book he is furthest into, or the first. */
+/** Where to open: a book put there to be tried, then the book he is furthest into, or the first. */
 export const startAt = (books: readonly Book[], order: readonly number[]): number => {
+  const guest = order.findIndex((id) => books[id]!.guest);
+  if (guest >= 0) return guest;
   let best = 0, most = 0;
   order.forEach((id, slot) => {
     const b = books[id]!;
@@ -76,4 +78,4 @@ export function findIn(books: readonly Book[], order: readonly number[], said: s
 export const sized = (url: string, px: number): string => url.replace(/\._S[LXY]\d+_\./, `._SL${px}_.`);
 
 /** Where Audible plays a title he owns. GraphicAudio has no address for one. */
-export const listenAt = (b: Book): string | null => (b.source === "audible" ? `https://www.audible.com/webplayer?asin=${encodeURIComponent(b.id)}` : null);
+export const listenAt = (b: Book): string | null => (b.source === "audible" && !b.guest ? `https://www.audible.com/webplayer?asin=${encodeURIComponent(b.id)}` : null);

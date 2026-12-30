@@ -7,6 +7,8 @@ export interface Book {
   /** Audible's own id for the title, or GraphicAudio's product code. */
   id: string;
   source: "audible" | "graphic";
+  /** It stands here to be tried, and isn't in his library (./guest.ts). */
+  guest?: boolean;
   title: string;
   subtitle: string | null;
   /** Which volume this is, for a book sold in several. */

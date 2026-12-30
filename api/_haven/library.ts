@@ -1,12 +1,15 @@
 /**
  * The Haven's bookcase: Nikita's Audible library, kept for the page (./audible.ts reads it).
  *
- *   GET  /api/haven-library   passkey session: { state, pending, books, readAt }
+ *   GET  /api/haven-library   passkey session: { state, pending, books, readAt }, GraphicAudio's books among them (./graphic.ts)
+ *   GET  /api/haven-library?cover=<key>   passkey session: the kept cover of one GraphicAudio volume
  *   POST /api/haven-library   passkey session:
  *          { action: "start" }              → { url }: Amazon's own sign-in page, for his browser
  *          { action: "finish", address }    the address that page ended on; registers, then reads the library once
  *          { action: "refresh" }            reads it again now (at most every ten minutes)
  *          { action: "disconnect" }         takes the device off his Amazon account and forgets keys and books
+ *   PUT  /api/haven-library   the feed key alone, no query: { volumes: [{ title, part?, left?, cover? }] }, what is known of
+ *          GraphicAudio volumes that their order emails don't say. `cover` is a JPEG in base64. Counts back, never a title.
  *
  * Read once a day on the Haven's five-minute timer (azure/src/index.ts); a failed read waits an hour, and a refused one waits for him.
  * The device's keys are sealed in the private store (./devices/vault.ts, `audible`), and the books in haven/library.json.
@@ -18,6 +21,8 @@ import { pickBlob, type BlobBackend } from "../_blob.js";
 import { requireSession, withCookie, type DeskDeps } from "../_desk/session.js";
 import { pickAuthStore } from "../_desk/store.js";
 import { AudibleRefused, beginSignIn, codeFrom, deregister, readLibrary, register, type AudibleDevice, type Fetch, type PendingSignIn } from "./audible.js";
+import { coverKey, COVER_MAX, graphicShelf, keyOf } from "./graphic.js";
+import { roomKeyOf } from "../_site/roomkeys.js";
 import { homeKey, HomeVault } from "./devices/vault.js";
 import { readJson, updateJson } from "./json.js";
 import type { Book, LibraryState, LibraryView } from "./libraryShape.js";
@@ -40,12 +45,15 @@ interface Library {
 }
 const EMPTY: Library = { v: 1, state: "none", books: [], readAt: null, triedAt: null };
 
+type Env = Record<string, string | undefined>;
 export interface LibraryDeps {
   desk: DeskDeps;
   blob: BlobBackend | null;
   vault: HomeVault | null;
   fetch: Fetch;
   log: (line: string) => void;
+  /** The server's settings, for the feed key (PUT). */
+  env: Env;
 }
 type Ready = Pick<LibraryDeps, "fetch"> & { blob: BlobBackend; vault: HomeVault; now: number };
 
@@ -83,7 +91,6 @@ export async function runLibrary(deps: Ready): Promise<LibraryRun> {
   return state === "ok" ? "read" : state === "refused" ? "refused" : "failing";
 }
 
-type Env = Record<string, string | undefined>;
 const vaultFromEnv = (env: Env, blob: BlobBackend | null): HomeVault | null => {
   const key = homeKey(env.HOME_TOKEN_KEY, "seal");
   return blob && key ? new HomeVault(blob, key) : null;
@@ -101,15 +108,22 @@ const pendingOf = async (vault: HomeVault, now: number): Promise<PendingSignIn |
   const p = await vault.read<PendingSignIn>("audible-pending");
   return p && now - p.at < PENDING_MS ? p : null;
 };
-const viewOf = (lib: Library, pending: boolean): LibraryView => ({ state: lib.state, pending, books: lib.books, readAt: lib.readAt });
+const viewOf = async (blob: BlobBackend, lib: Library, pending: boolean): Promise<LibraryView> => ({ state: lib.state, pending, books: [...lib.books, ...(await graphicShelf(blob).books())], readAt: lib.readAt });
 
 export async function libraryGet(request: Request, deps: LibraryDeps): Promise<Response> {
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
   const { blob, vault } = deps;
   if (!blob || !vault) return withCookie(json({ error: "not-set-up" }, 503), signed);
+  const asked = new URL(request.url).searchParams.get("cover");
+  if (asked !== null) {
+    const key = coverKey(asked);
+    const cover = key && (await graphicShelf(blob).cover(key));
+    if (!cover) return withCookie(json({ error: "not-found" }, 404), signed);
+    return withCookie(new Response(cover, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" } }), signed);
+  }
   const [lib, pending] = await Promise.all([readStore(blob), pendingOf(vault, deps.desk.now)]);
-  return withCookie(json(viewOf(lib, pending !== null)), signed);
+  return withCookie(json(await viewOf(blob, lib, pending !== null)), signed);
 }
 
 export async function libraryPost(request: Request, deps: LibraryDeps): Promise<Response> {
@@ -155,13 +169,13 @@ export async function libraryPost(request: Request, deps: LibraryDeps): Promise<
     if (old) await deregister(f, old);
     const lib = await sync(ready, device);
     log(`haven library: connected, first read ${lib.state}, ${lib.books.length} books`);
-    return reply(viewOf(lib, false));
+    return reply(await viewOf(blob, lib, false));
   }
   if (body?.action === "refresh") {
     const device = await vault.read<AudibleDevice>("audible");
     if (!device) return reply({ error: "not-connected" }, 409);
     const lib = await readStore(blob);
-    return reply(viewOf(now - (lib.triedAt ?? 0) < REFRESH_MS ? lib : await sync(ready, device), false));
+    return reply(await viewOf(blob, now - (lib.triedAt ?? 0) < REFRESH_MS ? lib : await sync(ready, device), false));
   }
   if (body?.action === "disconnect") {
     const device = await vault.read<AudibleDevice>("audible");
@@ -169,9 +183,46 @@ export async function libraryPost(request: Request, deps: LibraryDeps): Promise<
     await vault.forget("audible");
     await vault.forget("audible-pending");
     log(`haven library: disconnected, device ${off ? "removed" : "not removed at Amazon"}`);
-    return reply({ ...viewOf(await change(blob, () => EMPTY), false), removed: off });
+    return reply({ ...(await viewOf(blob, await change(blob, () => EMPTY), false)), removed: off });
   }
   return reply({ error: "bad-request" }, 400);
+}
+
+const VOLUMES_A_PUT = 60;
+const PUT_MAX = 3 * 1024 * 1024;
+
+/** PUT /api/haven-library: what is known of GraphicAudio volumes, with the feed key alone. */
+export async function libraryPut(request: Request, deps: LibraryDeps): Promise<Response> {
+  if (roomKeyOf(request, deps.env) !== "feed") return json({ error: "unauthorized" }, 401);
+  if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) return json({ error: "bad-request" }, 415);
+  if (Number(request.headers.get("content-length") ?? 0) > PUT_MAX) return json({ error: "too-big" }, 413);
+  if (!deps.blob) return json({ error: "not-set-up" }, 503);
+  const raw = await request.text().catch(() => "");
+  if (raw.length > PUT_MAX) return json({ error: "too-big" }, 413);
+  let list: unknown;
+  try {
+    list = (JSON.parse(raw) as { volumes?: unknown } | null)?.volumes;
+  } catch {
+    list = null;
+  }
+  if (!Array.isArray(list) || list.length > VOLUMES_A_PUT) return json({ error: "bad-request" }, 400);
+  const shelf = graphicShelf(deps.blob);
+  let kept = 0;
+  let covers = 0;
+  for (const v of list as ({ title?: unknown; part?: unknown; left?: unknown; cover?: unknown } | null)[]) {
+    if (typeof v?.title !== "string") continue;
+    const key = coverKey(keyOf(v.title, Number.isInteger(v.part) ? Number(v.part) : 1));
+    if (!key) continue;
+    const left = typeof v.left === "number" && v.left >= 0 && v.left < 100_000 ? Math.round(v.left) : undefined;
+    const bytes = typeof v.cover === "string" ? Buffer.from(v.cover, "base64") : null;
+    const cover = bytes && bytes.length <= COVER_MAX && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : undefined;
+    if (left === undefined && !cover) continue;
+    await shelf.see(key, { ...(left !== undefined && { left }), ...(cover && { cover }) });
+    kept += 1;
+    if (cover) covers += 1;
+  }
+  deps.log(`haven library: ${kept} volumes noted, ${covers} covers`);
+  return json({ ok: true, volumes: kept, covers });
 }
 
 function liveDeps(env: Env = process.env): LibraryDeps {
@@ -182,10 +233,12 @@ function liveDeps(env: Env = process.env): LibraryDeps {
     vault: vaultFromEnv(env, blob),
     fetch: (u, i) => fetch(u, i),
     log: (line) => console.log(line),
+    env,
   };
 }
 
 export const libraryRoute = {
   GET: (request: Request) => libraryGet(request, liveDeps()),
   POST: (request: Request) => libraryPost(request, liveDeps()),
+  PUT: (request: Request) => libraryPut(request, liveDeps()),
 };

@@ -1049,4 +1049,8 @@ theirs). Audible doesn't sanction it and it can stop without notice.
 - **Read.** Once a day on the five-minute timer (`runLibraryTick`); an hour after a failure; never again after a refusal until he
   reconnects. A failed read keeps the books it had. Podcasts are left out.
 - **Routes.** `GET` and `POST /api/haven-library` (`start`, `finish`, `refresh`, `disconnect`), passkey only.
+- **GraphicAudio (`api/_haven/graphic.ts`).** It offers no way to read a library, so the books come from its order emails (`sales@graphicaudio.net`,
+  "GraphicAudio: New Order # …"), read by rule in the Gmail minute: every past order once, then each new one. Only the title, the product
+  code and the date are kept, in `haven/graphic.json`. The emails have no covers and no progress; a thread may add those with
+  `PUT /api/haven-library` (feed key). A volume with 20 minutes or less left counts as finished: that is the credits.
 - **Disconnect** deregisters this one device at Amazon and forgets everything.

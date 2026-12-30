@@ -1,21 +1,26 @@
 /**
- * The Haven's bookcase: a book as the page and the server both know it, read from what Audible sends (untrusted).
+ * The Haven's bookcase: a book as the page and the server both know it, read from what Audible sends (untrusted) or from GraphicAudio's order emails (./graphic.ts).
  * No server code here, so the browser may import it.
  */
 
 export interface Book {
-  /** Audible's own id for the title. */
+  /** Audible's own id for the title, or GraphicAudio's product code. */
   id: string;
+  source: "audible" | "graphic";
   title: string;
   subtitle: string | null;
+  /** Which volume this is, for a book sold in several. */
+  part: { n: number; of: number } | null;
   authors: string[];
   narrators: string[];
   series: { name: string; at: string | null } | null;
-  /** The cover, on Amazon's own picture host. */
+  /** The cover: on Amazon's own picture host, or this site's own copy. */
   cover: string | null;
   minutes: number | null;
-  /** How far in he is, 0 to 100, and whether it is finished by Audible's own word. */
-  percent: number;
+  /** How far in he is, 0 to 100; null when nothing says. */
+  percent: number | null;
+  /** Minutes left, when known. */
+  left: number | null;
   finished: boolean;
   /** When it was finished, when Audible says (ms). */
   finishedAt: number | null;
@@ -77,16 +82,21 @@ export function readBook(raw: unknown): Book | null {
   const first = (Array.isArray(r.series) ? r.series[0] : null) as { title?: unknown; sequence?: unknown } | null;
   const series = text(first?.title, 200);
   const minutes = Number(r.runtime_length_min);
+  const at = finished ? 100 : Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0;
+  const length = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : null;
   return {
     id,
+    source: "audible",
     title,
     subtitle: text(r.subtitle, 300),
+    part: null,
     authors: names(r.authors),
     narrators: names(r.narrators),
     series: series ? { name: series, at: text(first?.sequence, 20) } : null,
     cover: coverOf(r.product_images),
-    minutes: Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : null,
-    percent: finished ? 100 : Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0,
+    minutes: length,
+    percent: at,
+    left: length === null ? null : Math.round(length * (1 - at / 100)),
     finished,
     finishedAt: when(listening.finished_at_timestamp),
     addedAt: when((r.library_status as { date_added?: unknown } | null)?.date_added) ?? when(r.purchase_date),

@@ -8,6 +8,8 @@
 import { deliver, webPushSend } from "../desk-pings.js";
 import { liveSubs, type PingText } from "../_desk/pings.js";
 import { pickAuthStore } from "../_desk/store.js";
+import { pickBlob } from "../_blob.js";
+import { graphicShelf } from "../_haven/graphic.js";
 import { liveMailShelf } from "../_haven/packages.js";
 import { emailBudget } from "./budget.js";
 import { clientFrom } from "./route.js";
@@ -35,6 +37,7 @@ export function liveTickDeps(env: Env = process.env): TickDeps | null {
   const store = pickEmailStore(env);
   if (!store) return null;
   const ping = livePing(env);
+  const blob = pickBlob(env);
   return {
     store,
     fetcher: (url, init) => fetch(url, init),
@@ -50,6 +53,7 @@ export function liveTickDeps(env: Env = process.env): TickDeps | null {
     photoKey: photoEmailKey(env.GMAIL_TOKEN_KEY),
     ping,
     packages: liveMailShelf(ping, env),
+    graphic: blob ? graphicShelf(blob) : null,
   };
 }
 

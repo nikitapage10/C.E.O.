@@ -31,7 +31,7 @@ describe("Skippy's introduction to a book", () => {
   it("is written and spoken once, then kept", async () => {
     const { d, did } = deps();
     const first = await previewOf(d, book);
-    expect(first).toEqual({ say: "Behold, monkeys! A glass engine. What could go wrong?", audio: "AQID" });
+    expect(first).toEqual({ say: "A glass engine. What could go wrong?", audio: "AQID" });
     expect(await previewOf(d, book)).toEqual(first);
     expect(did).toMatchObject({ spoke: 1 });
     expect(did.asked).toHaveLength(1);
@@ -42,7 +42,14 @@ describe("Skippy's introduction to a book", () => {
     const { d, did } = deps();
     await previewOf(d, { ...book, series: { name: "The Glass Wars", at: "3" } });
     expect(did.asked[0]).toContain("Series: The Glass Wars, book 3");
-    expect(PREVIEW_SYSTEM).toContain("name what is new in this one");
+    expect(PREVIEW_SYSTEM).toContain("tell what happens in this one");
+  });
+  it("tells the books he is in as his own story", async () => {
+    const systems: string[] = [], { d } = deps({ ask: async (system) => (systems.push(system), { text: "I saved everyone.", usage }) });
+    await previewOf(d, { ...book, id: "B000000002", about: "An ancient AI called Skippy meets a monkey." });
+    await previewOf(d, book);
+    expect(systems[0]).toContain("first person");
+    expect(systems[1]).not.toContain("first person");
   });
   it("keeps the words when the voice can't be had, and tries the voice again", async () => {
     const { d, did } = deps({ speak: async () => null });
@@ -55,8 +62,13 @@ describe("Skippy's introduction to a book", () => {
     expect(await previewOf(deps({ ask: null }).d, book)).toBeNull();
     expect(await previewOf(deps({ ask: async () => Promise.reject(new Error("down")) }).d, book)).toBeNull();
   });
+  it("starts with the story and never with a call for attention", () => {
+    expect(spoken("Listen, you magnificent monkeys: mara has a glass engine. It hums.")).toBe("Mara has a glass engine. It hums.");
+    expect(spoken("Oh, behold! Mara listens to an engine.")).toBe("Mara listens to an engine.");
+    expect(spoken("Listening is her job. The engine is glass.")).toBe("Listening is her job. The engine is glass.");
+  });
   it("is made of whole sentences that fit", () => {
-    expect(spoken('*Behold*, "monkeys" — it is me. And then')).toBe("Behold, monkeys, it is me.");
+    expect(spoken('*Mara* "borrows" an engine — it is glass. And then')).toBe("Mara borrows an engine, it is glass.");
     expect(spoken(`${"Word ".repeat(40)}one. ${"Word ".repeat(40)}two.`)!.length).toBeLessThanOrEqual(SAY_MAX);
     expect(spoken("")).toBeNull();
     expect(PREVIEW_SYSTEM).toContain("never quote the book");

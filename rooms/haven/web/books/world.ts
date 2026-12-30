@@ -280,7 +280,8 @@ const own3 = ({ tone, tracks, air, land, more }: Scene) => `const vec3 SKY = ${V
   float air(vec3 p, inout vec3 glow) { ${air} }
   vec3 land(vec3 p, vec3 n, float h, float g) { ${land} }`;
 
-const FRAG = ({ e, scene }: Worn, steps: number) => {
+/** The world is walked twice: once for what has an edge (`firm`), once for the air. */
+const FRAG = (part: "firm" | "air", { e, scene }: Worn, steps: number) => {
   const s = new THREE.Vector3(...(scene?.sun ?? SUN[e])).normalize(), wet = scene ? scene.ground.water : e === "sea";
   const own = scene ? (scene.solid ? { solid: `float solid(vec3 p) { ${scene.solid} } void ready() {}`, skin: `vec3 skin(vec3 p, vec3 n) { ${scene.skin ?? "return vec3(.3);"} }` } : null) : e in SOLIDS ? SOLIDS[e as Own] : null;
   return `precision highp float; precision highp sampler3D;
@@ -313,30 +314,47 @@ const FRAG = ({ e, scene }: Worn, steps: number) => {
   ${scene ? own3(scene) : WORLDS[e]}
   ${own && scene ? own.solid : ""}
   ${own ? own.skin : ""}
+  layout(location = 0) out highp vec4 oA; layout(location = 1) out highp vec4 oB;
+  /** Where the ray meets the box. */
+  void box(vec3 ro, vec3 rd, out float t0, out float t1) { vec3 a = (LO - ro) / rd, b = (HI - ro) / rd; t0 = max(max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z)), 0.); t1 = min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z)); }
+  ${part === "firm" ? `
+  // Everything with an edge: the ground, and what stands on it. Colour, how much of it covers, and how far off it is.
   void main() {
-    vec3 ro = vEye, rd = normalize(vAt - vEye), a = (LO - ro) / rd, b = (HI - ro) / rd; float t0 = max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z)), t1 = min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z));
-    if (t1 <= t0) discard;
-    const int STEPS = ${steps}; float dt = .52 / float(STEPS), t = t0 + dt * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(floor(uT * 60.), 16.), vec2(.06711056, .00583715)))); vec3 col = vec3(0.); float T = 1., was = 1., wasT = t0;
-    float tS = 1e3;
-    ${own ? `ready(); if (uUp > .05) { float u = t0; for (int i = 0; i < 56; i++) { float d = solid(ro + rd * u); if (d < .0006) { tS = u; break; } u += d; if (u > t1) break; } }` : ""}
+    vec3 ro = vEye, rd = normalize(vAt - vEye); float t0, t1; box(ro, rd, t0, t1); oA = vec4(0.); oB = vec4(9., 0., 0., 1.);
+    if (t1 <= t0 || uUp < .01) return;
+    float tS = 1e3, tG = 1e3;
+    ${own ? "ready(); if (uUp > .05) { float u = t0; for (int i = 0; i < 64; i++) { float d = solid(ro + rd * u); if (d < .0005) { tS = u; break; } u += d; if (u > t1) break; } }" : ""}
+    float t = rd.y < 0. ? max(t0, (.11 - ro.y) / rd.y) : ro.y > .11 ? 1e3 : t0, was = t, end = min(t1, tS);
+    for (int i = 0; i < 52; i++) { if (t > end) break; vec3 p = ro + rd * t; float h = p.y - land0(p.xz); if (h < 0.) { tG = t; break; } was = t; t += max(h * .55, .0026); }
+    if (tG > 1e2 && t > end && end < 1e2) { vec3 p = ro + rd * end; if (p.y < .11 && p.y < land0(p.xz)) tG = end; }
+    vec3 col = vec3(0.); float T = 1., far = 9.;
+    if (tG < 1e2) {
+      float lo = was, hi = tG; for (int k = 0; k < 6; k++) { float mid = (lo + hi) * .5; vec3 q = ro + rd * mid; if (q.y - land0(q.xz) < 0.) hi = mid; else lo = mid; }
+      vec3 p = ro + rd * hi; float du = .0011, c = land0(p.xz); vec3 n = normalize(vec3(c - land0(p.xz + vec2(du, 0.)), du, c - land0(p.xz + vec2(0., du)))); vec4 g = G(p.xz);
+      float grain = hash(floor(p.xz * 2600.)) * .35 + N(vec3(p.xz * 11., .5)).x * .65, sun = clamp(dot(n, L), 0., 1.) * ${wet || (!scene && e === "stars") ? "1." : "clamp(g.y, 0., 1.)"}; vec3 base = land(p, n, c, grain);
+      // Cloud above keeps the sun off here and there.
+      vec3 none = vec3(0.); float over = air(p + L * .05, none), wet = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 26.);
+      float dab = brush(p, n); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .4), 0., 1.); base *= .74 + .48 * dab;
+      vec3 lit = base * (LIT * sun * (1. - .8 * over) + DARK * (.5 + g.z) * (.6 + .6 * n.y)) + gOwn + base * vec3(.55, .7, 1.) * uFlash * clamp(dot(n, normalize(uBolt - p)), 0., 1.) * (.25 + 1.1 * exp(-dot(p - uBolt, p - uBolt) * 26.)) * dab ${wet ? "+ LIT * wet * .7" : ""};
+      float bare = smoothstep(.93, .80, edge(p.xz)) * smoothstep(0., .25, uUp);
+      col = lit * bare; T = 1. - bare; far = hi;
+    }
+    ${own ? `else if (tS < 1e2) {
+      // What stands in the air: painted like the ground, with a rim of light on it.
+      vec3 p = ro + rd * tS, n = normalize(vec3(solid(p + vec3(.0009, 0., 0.)) - solid(p - vec3(.0009, 0., 0.)), solid(p + vec3(0., .0009, 0.)) - solid(p - vec3(0., .0009, 0.)), solid(p + vec3(0., 0., .0009)) - solid(p - vec3(0., 0., .0009)))); float dab = brush(p, n), sun = clamp(dot(n, L), 0., 1.); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .35), 0., 1.);
+      gOwn = vec3(0.); vec3 base = skin(p, n) * (.72 + .5 * dab); col = base * (LIT * sun + DARK * (.8 + .8 * n.y)) + LIT * (base * .7 + .012) * pow(1. - clamp(-dot(n, rd), 0., 1.), 3.) + base * vec3(.6, .8, 1.2) * uFlash * .6 + gOwn; T = 0.; far = tS;
+    }` : ""}
+    oA = vec4(min(col, vec3(40.)), 1. - T); oB = vec4(far, 0., 0., 1.);
+  }` : `
+  // The air in front of it: soft, so a much smaller picture will do. Its own light, and how much it lets through; beside it, the two together.
+  uniform sampler2D uFirm, uDeep; uniform vec2 uWhole;
+  void main() {
+    vec3 ro = vEye, rd = normalize(vAt - vEye); float t0, t1; box(ro, rd, t0, t1); vec2 at = gl_FragCoord.xy / uWhole; vec4 firm = texture2D(uFirm, at); float tS = texture2D(uDeep, at).r;
+    const int STEPS = ${steps}; float dt = .52 / float(STEPS), t = t0 + dt * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(floor(uT * 60.), 16.), vec2(.06711056, .00583715)))); vec3 col = vec3(0.); float T = 1.;
     for (int i = 0; i < STEPS; i++) {
-      if (t > t1 || wasT >= tS || T < .02) break; t = min(t, tS);
-      vec3 p = ro + rd * t; float h = p.y < .11 ? p.y - land0(p.xz) : 1.;
-      if (h < 0. && uUp > .01) {
-        // The ground: found between the last two steps, then lit.
-        float lo = wasT, hi = t; for (int k = 0; k < 6; k++) { float mid = (lo + hi) * .5; vec3 q = ro + rd * mid; if (q.y - land0(q.xz) < 0.) hi = mid; else lo = mid; }
-        p = ro + rd * hi; float du = .0011, c = land0(p.xz); vec3 n = normalize(vec3(c - land0(p.xz + vec2(du, 0.)), du, c - land0(p.xz + vec2(0., du)))); vec4 g = G(p.xz);
-        float grain = hash(floor(p.xz * 2600.)) * .35 + N(vec3(p.xz * 11., .5)).x * .65, sun = clamp(dot(n, L), 0., 1.) * ${wet || (!scene && e === "stars") ? "1." : "clamp(g.y, 0., 1.)"}; vec3 base = land(p, n, c, grain);
-        // Cloud above keeps the sun off here and there.
-        vec3 none = vec3(0.); float over = air(p + L * .05, none), wet = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 26.);
-        float dab = brush(p, n); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .4), 0., 1.); base *= .74 + .48 * dab;
-        vec3 lit = base * (LIT * sun * (1. - .8 * over) + DARK * (.5 + g.z) * (.6 + .6 * n.y)) + gOwn + base * vec3(.55, .7, 1.) * uFlash * clamp(dot(n, normalize(uBolt - p)), 0., 1.) * (.25 + 1.1 * exp(-dot(p - uBolt, p - uBolt) * 26.)) * dab ${wet ? "+ LIT * wet * .7" : ""};
-        float bare = smoothstep(.93, .80, edge(p.xz)) * smoothstep(0., .25, uUp);
-        col += T * lit * bare; T *= 1. - bare; break;
-      }
-      wasT = t;
-      vec2 e2 = p.xz / HI.xz; float soft = smoothstep(.98, .58, length(e2) + (N(p * 5.).x - .5) * .55) * smoothstep(HI.y, HI.y - .05, p.y);
-      if (soft > .003 && uUp > .01) {
+      if (t > t1 || t >= tS || T < .02 || uUp < .01) break;
+      vec3 p = ro + rd * t; vec2 e2 = p.xz / HI.xz; float soft = smoothstep(.98, .58, length(e2) + (N(p * 5.).x - .5) * .55) * smoothstep(HI.y, HI.y - .05, p.y);
+      if (soft > .003) {
         vec3 glow = vec3(0.); float d = air(p, glow) * soft; glow *= soft;
         if (d > .004) {
           vec3 none = vec3(0.); float shade = clamp(.34 + (d - air(p + L * .022, none)) * 1.7, 0., 1.) * mix(.55, 1., smoothstep(0., .24, p.y)); vec2 w = N(p * 4.) - .5; float stroke = N(vec3(p.x * 9. + w.x * 2.2, p.y * 40. + w.y * 5., p.z * 9.)).x; shade = clamp(shade * (.55 + .95 * smoothstep(.32, .68, stroke)), 0., 1.); float k = 1. - exp(-d * dt * 105.);
@@ -346,13 +364,8 @@ const FRAG = ({ e, scene }: Worn, steps: number) => {
       }
       t += dt;
     }
-    ${own ? `if (tS < 1e2 && T > .02) {
-      // What stands in the air: painted like the ground, with a rim of light on it.
-      vec3 p = ro + rd * tS, n = normalize(vec3(solid(p + vec3(.0009, 0., 0.)) - solid(p - vec3(.0009, 0., 0.)), solid(p + vec3(0., .0009, 0.)) - solid(p - vec3(0., .0009, 0.)), solid(p + vec3(0., 0., .0009)) - solid(p - vec3(0., 0., .0009)))); float dab = brush(p, n), sun = clamp(dot(n, L), 0., 1.); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .35), 0., 1.);
-      gOwn = vec3(0.); vec3 base = skin(p, n) * (.72 + .5 * dab); col += T * (base * (LIT * sun + DARK * (.8 + .8 * n.y)) + LIT * (base * .7 + .012) * pow(1. - clamp(-dot(n, rd), 0., 1.), 3.) + base * vec3(.6, .8, 1.2) * uFlash * .6 + gOwn); T = 0.;
-    }` : ""}
-    gl_FragColor = vec4(min(col, vec3(40.)), 1. - T);
-  }`;
+    col = min(col, vec3(40.)); oA = vec4(col, T); oB = vec4(col + T * firm.rgb, 1. - T * (1. - firm.a));
+  }`}`;
 };
 
 /** The shared settings every part of a tale reads. */
@@ -361,25 +374,54 @@ export type Shared = { uT: THREE.IUniform; uUp: THREE.IUniform; uFlash: THREE.IU
 const KEPT = 2;
 
 /**
- * The walk is far too much work for every pixel of a phone, so it is drawn on a smaller canvas of its own first (`draw`), and laid on the
- * box in the scene from there. `scale` is how much smaller, and goes down by itself where a machine can't keep up.
+ * The walk is far too much work for a phone to do whole in every frame. So the ground and the creatures are drawn sharp but a slice
+ * at a time, the soft air on a much smaller canvas, and the finished pictures melt into each other in between. A machine that can't keep
+ * up takes more slices (`slower`), never fewer dots: the puppets are cut from clean felt, and what they fight must not look
+ * like a mosaic beside them (Nikita, 2026-12-30).
  */
+const MOST = 9;
+interface Take { firm: THREE.WebGLRenderTarget; air: THREE.WebGLRenderTarget; view: THREE.Matrix4; t: number }
+interface Made { firm: THREE.ShaderMaterial; air: THREE.ShaderMaterial; own: { uT: { value: number }; uUp: { value: number }; uFlash: { value: number }; uBolt: { value: THREE.Vector3 } }; uK: { value: THREE.Vector3[] }; live: THREE.Vector3[] }
+
 export class World {
   readonly mesh: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
-  readonly canvas = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  /** How many frames one picture of the world is spread over; how large it is against the page; and the air against that. */
+  slices = 3;
   scale = 1;
-  private made = new Map<string, THREE.ShaderMaterial>();
+  thin = 0.4;
+  /** Draw all of it at once, for a still picture. */
+  whole = false;
+  private takes: [Take, Take, Take];
+  /** The slice that comes next, and how far the newest picture has melted in. */
+  private at = 0;
+  private fresh = true;
+  private from = 0;
+  private made = new Map<string, Made>();
+  private on: Made | null = null;
   private inside = new THREE.Scene();
+  private lens = new THREE.PerspectiveCamera();
   private walk: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
+  private rows: [number, number] = [0, 1];
   constructor(private steps: number, private shared: Shared) {
     const g = new THREE.BoxGeometry(BOX.x * 2, BOX.top - BOX.foot, BOX.z * 2).translate(0, (BOX.top + BOX.foot) / 2, 0);
     const over = { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+    const take = (): Take => ({ firm: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, count: 2 }), air: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, count: 2 }), view: new THREE.Matrix4(), t: 0 });
+    this.takes = [take(), take(), take()];
+    for (const k of this.takes) k.firm.textures[1]!.minFilter = k.firm.textures[1]!.magFilter = THREE.NearestFilter;
+    const pic = () => ({ value: null as THREE.Texture | null }), view = () => ({ value: new THREE.Matrix4() });
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      ...over, uniforms: { uMap: { value: this.canvas.texture } },
-      vertexShader: "varying vec4 vAt; void main() { vAt = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = vAt; }",
-      // A little sharper than it was drawn.
-      fragmentShader: `uniform sampler2D uMap; varying vec4 vAt; void main() { vec2 q = vAt.xy / vAt.w * .5 + .5, d = 1. / vec2(textureSize(uMap, 0)); vec4 c = texture2D(uMap, q), s = (texture2D(uMap, q + vec2(d.x, 0.)) + texture2D(uMap, q - vec2(d.x, 0.)) + texture2D(uMap, q + vec2(0., d.y)) + texture2D(uMap, q - vec2(0., d.y))) * .25;
-        if (c.a + s.a < .002 && c.r + c.g + c.b < .002) discard; vec4 k = max(c + (c - s) * .25, 0.); gl_FragColor = vec4(k.rgb, clamp(k.a, 0., 1.));
+      ...over, uniforms: { uF0: pic(), uD0: pic(), uA0: pic(), uV0: view(), uF1: pic(), uD1: pic(), uA1: pic(), uV1: view(), uMix: { value: 1 } },
+      vertexShader: "varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      // Whatever stands clear of what is behind it gets the dark cut edge the puppets have. Both pictures are laid where the world has since moved to, as if they stood upright in the middle of the box. The air is spread from its
+      // few dots without running over the edge of anything nearer or farther.
+      fragmentShader: `precision highp float; uniform sampler2D uF0, uD0, uA0, uF1, uD1, uA1; uniform mat4 uV0, uV1; uniform float uMix; varying vec3 vAt, vEye;
+        vec4 lay(sampler2D F, sampler2D D, sampler2D A, mat4 V, vec3 mid) {
+          vec4 c = V * vec4(mid, 1.); vec2 q = c.xy / c.w * .5 + .5; vec4 s = texture2D(F, q); float d = texture2D(D, q).r; vec2 px = 1.1 / vec2(textureSize(D, 0)); float off = max(max(texture2D(D, q + vec2(px.x, 0.)).r, texture2D(D, q - vec2(px.x, 0.)).r), max(texture2D(D, q + vec2(0., px.y)).r, texture2D(D, q - vec2(0., px.y)).r)) - d; s.rgb *= 1. - .62 * smoothstep(.010, .022, off); vec2 n = vec2(textureSize(A, 0)), g = q * n - .5, f = fract(g), o = floor(g) + .5; vec4 a = vec4(0.); float w = 0.;
+          for (int i = 0; i < 4; i++) { vec2 e = vec2(i & 1, i >> 1), at = (o + e) / n; float k = (e.x > .5 ? f.x : 1. - f.x) * (e.y > .5 ? f.y : 1. - f.y) + .002; k /= .004 + min(abs(texture2D(D, at).r - d), 1.); a += texture2D(A, at) * k; w += k; }
+          a /= w; return vec4(a.rgb + a.a * s.rgb, 1. - a.a * (1. - s.a));
+        }
+        void main() { vec3 rd = vAt - vEye, k = normalize(vec3(vEye.x, 0., vEye.z)); vec3 mid = vEye + rd * dot(vec3(0., .1, .03) - vEye, k) / dot(rd, k);
+          vec4 c = lay(uF1, uD1, uA1, uV1, mid); if (uMix < .999) c = mix(lay(uF0, uD0, uA0, uV0, mid), c, uMix); if (c.a < .002 && c.r + c.g + c.b < .002) discard; gl_FragColor = vec4(c.rgb, clamp(c.a, 0., 1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -391,22 +433,25 @@ export class World {
     this.walk.frustumCulled = false;
     this.walk.matrixAutoUpdate = false;
     this.inside.add(this.walk);
-    this.inside.matrixWorldAutoUpdate = false;
+    this.inside.matrixWorldAutoUpdate = this.lens.matrixWorldAutoUpdate = false;
   }
   /** Makes what a book needs, a slice at a time; done when the graphics card is ready to draw it without a pause. */
   async make(w: Worn, pace: Pace, gl: THREE.WebGLRenderer | null, camera: THREE.Camera): Promise<void> {
     if (this.made.has(w.key)) return;
     const [uN, uG] = [await noise(pace), await ground(w, pace)];
     if (this.made.has(w.key)) return uG.dispose();
-    const m = new THREE.ShaderMaterial({
-      uniforms: { ...this.shared, uN: { value: uN }, uG: { value: uG }, uK: { value: Array.from({ length: PLACES }, () => new THREE.Vector3()) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NoBlending,
+    // The world's own clock: it stands still while one picture is being drawn.
+    const spots = () => Array.from({ length: PLACES }, () => new THREE.Vector3()), own = { uT: { value: 0 }, uUp: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3() } }, uK = { value: spots() };
+    const cut = (part: "firm" | "air") => new THREE.ShaderMaterial({
+      uniforms: { ...own, uK, uN: { value: uN }, uG: { value: uG }, uFirm: { value: null }, uDeep: { value: null }, uWhole: { value: new THREE.Vector2(1, 1) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NoBlending, glslVersion: THREE.GLSL3,
       vertexShader: "varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: FRAG(w, this.steps),
+      fragmentShader: FRAG(part, w, this.steps),
     });
+    const m: Made = { firm: cut("firm"), air: cut("air"), own, uK, live: spots() };
     if (gl) {
       const probe = new THREE.Scene(), was = gl.getRenderTarget();
-      probe.add(new THREE.Mesh(this.walk.geometry, m));
-      gl.setRenderTarget(this.canvas);
+      probe.add(new THREE.Mesh(this.walk.geometry, m.firm), new THREE.Mesh(this.walk.geometry, m.air));
+      gl.setRenderTarget(this.takes[0].firm);
       const ready = gl.compileAsync(probe, camera);
       gl.setRenderTarget(was);
       await ready.catch(() => undefined);
@@ -414,45 +459,140 @@ export class World {
     this.made.set(w.key, m);
     for (const [key, old] of this.made) {
       if (this.made.size <= KEPT) break;
-      if (old === this.walk.material || old === m) continue;
-      (old.uniforms.uG!.value as THREE.Texture).dispose();
-      old.dispose();
+      if (old === this.on || old === m) continue;
+      drop(old);
       this.made.delete(key);
     }
   }
   wear(key: string) {
     const m = this.made.get(key);
-    if (m) this.walk.material = m;
+    if (!m) return;
+    this.on = m;
+    this.fresh = true;
+    this.at = 0;
   }
   /** Where the scene's own moving places are now. */
   get places(): THREE.Vector3[] | null {
-    return this.made.size ? ((this.walk.material.uniforms?.uK?.value as THREE.Vector3[] | undefined) ?? null) : null;
+    return this.on?.live ?? null;
   }
-  draw(gl: THREE.WebGLRenderer, camera: THREE.Camera, w: number, h: number) {
-    if (!this.made.size) return;
-    const W = Math.max(8, Math.round(w * this.scale)), H = Math.max(8, Math.round(h * this.scale));
-    if (this.canvas.width !== W || this.canvas.height !== H) this.canvas.setSize(W, H);
-    this.mesh.updateWorldMatrix(true, false);
-    this.walk.matrixWorld.copy(this.mesh.matrixWorld);
-    camera.updateMatrixWorld();
-    const was = gl.getRenderTarget(), shade = gl.shadowMap.needsUpdate;
-    gl.shadowMap.needsUpdate = false;
-    gl.setRenderTarget(this.canvas);
+  /** The moment the picture on the page shows, which is a little behind: whoever rides on it keeps to this. */
+  get clock(): number {
+    const [a, b] = this.takes;
+    return this.whole || this.fresh ? (this.shared.uT.value as number) : a.t + (b.t - a.t) * this.from;
+  }
+  /** Both the air and what stands in it, small. */
+  get small(): THREE.Texture {
+    return this.takes[1].air.textures[1]!;
+  }
+  /** Asks less of the machine, one step. False when there is nothing left to give up. */
+  slower(much: boolean): boolean {
+    if (this.slices < MOST) this.slices = Math.min(MOST, this.slices + (much ? 3 : 1));
+    else if (this.thin > 0.24) this.thin *= 0.8;
+    else if (this.scale > 0.5) this.scale *= 0.88;
+    else return false;
+    return true;
+  }
+  draw(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, w: number, h: number) {
+    if (!this.on) return;
+    const u = this.mesh.material.uniforms, W = Math.max(8, Math.round(w * this.scale)), H = Math.max(8, Math.round(h * this.scale)), first = this.fresh || this.whole;
+    const was = gl.getRenderTarget(), shade = gl.shadowMap.needsUpdate, clear = gl.autoClear;
+    gl.shadowMap.needsUpdate = gl.autoClear = false;
     gl.setClearColor(0, 0);
-    gl.clear();
-    gl.render(this.inside, camera);
+    if (first) this.at = 0;
+    // One slice a frame, the air last. A first picture is drawn whole, since there is nothing to show till then.
+    const n = first ? 1 : this.slices;
+    do {
+      if (!this.at) this.sit(camera, W, H);
+      this.part(gl, n);
+    } while (n === 1 && this.at);
+    if (first) {
+      // Nothing older to melt from.
+      const [, b, c] = this.takes;
+      this.takes = [c, b, this.takes[0]];
+      this.fresh = false;
+      this.from = 1;
+    } else this.from = Math.min(1, this.at / Math.max(1, n === 1 ? 1 : n) + (n === 1 ? 1 : 0));
     gl.setRenderTarget(was);
     gl.shadowMap.needsUpdate = shade;
+    gl.autoClear = clear;
+    const [a, b] = this.takes;
+    for (const [i, k] of [a, b].entries()) {
+      u[`uF${i}`]!.value = k.firm.textures[0];
+      u[`uD${i}`]!.value = k.firm.textures[1];
+      u[`uA${i}`]!.value = k.air.textures[0];
+      (u[`uV${i}`]!.value as THREE.Matrix4).copy(k.view);
+    }
+    u.uMix!.value = this.from;
+  }
+  /** Everybody holds still for a new picture. */
+  private sit(camera: THREE.PerspectiveCamera, W: number, H: number) {
+    const m = this.on!, s = this.shared, k = this.takes[2], l = this.lens, w1 = Math.max(8, Math.round(W * this.thin)), h1 = Math.max(8, Math.round(H * this.thin));
+    if (k.firm.width !== W || k.firm.height !== H) k.firm.setSize(W, H);
+    if (k.air.width !== w1 || k.air.height !== h1) k.air.setSize(w1, h1);
+    m.own.uT.value = k.t = s.uT.value as number;
+    m.own.uUp.value = s.uUp.value as number;
+    m.own.uFlash.value = s.uFlash.value as number;
+    m.own.uBolt.value.copy(s.uBolt.value as THREE.Vector3);
+    m.live.forEach((v, i) => m.uK.value[i]!.copy(v));
+    this.mesh.updateWorldMatrix(true, false);
+    camera.updateMatrixWorld();
+    this.walk.matrixWorld.copy(this.mesh.matrixWorld);
+    l.matrixWorld.copy(camera.matrixWorld);
+    l.matrixWorldInverse.copy(camera.matrixWorldInverse);
+    l.projectionMatrix.copy(camera.projectionMatrix);
+    l.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    k.view.multiplyMatrices(l.projectionMatrix, l.matrixWorldInverse).multiply(this.walk.matrixWorld);
+    // Only the rows it stands in are worth slicing.
+    let lo = 1, hi = 0;
+    for (let i = 0; i < 8; i++) {
+      const y = CORNER.set(i & 1 ? BOX.x : -BOX.x, i & 2 ? BOX.top : BOX.foot, i & 4 ? BOX.z : -BOX.z).applyMatrix4(k.view).y * 0.5 + 0.5;
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+    }
+    this.rows = [Math.max(0, lo), Math.min(1, hi)];
+  }
+  /** The next slice of the picture being drawn, and the change to it once it is done. */
+  private part(gl: THREE.WebGLRenderer, n: number) {
+    const m = this.on!, k = this.takes[2], air = this.at >= n - 1, both = n === 1, [lo, hi] = this.rows;
+    const lay = (to: THREE.WebGLRenderTarget, mat: THREE.ShaderMaterial, a: number, b: number) => {
+      const y0 = Math.floor(to.height * a), y1 = Math.ceil(to.height * b);
+      gl.setRenderTarget(to);
+      if (a <= lo) {
+        to.scissorTest = false;
+        gl.setRenderTarget(to);
+        gl.clear();
+      }
+      to.scissorTest = true;
+      to.scissor.set(0, y0, to.width, Math.max(1, y1 - y0));
+      gl.setRenderTarget(to);
+      this.walk.material = mat;
+      gl.render(this.inside, this.lens);
+      to.scissorTest = false;
+    };
+    if (!air || both) {
+      // The middle rows hold the most, so they are cut thinner.
+      const of = Math.max(1, n - 1), cut = (i: number) => { const v = (i / of) * 2 - 1; return lo + (hi - lo) * (0.5 + 0.5 * Math.sign(v) * Math.abs(v) ** 1.25); };
+      lay(k.firm, m.firm, cut(this.at), cut(this.at + 1));
+    }
+    if (air || both) {
+      const u = m.air.uniforms;
+      u.uFirm!.value = k.firm.textures[0];
+      u.uDeep!.value = k.firm.textures[1];
+      (u.uWhole!.value as THREE.Vector2).set(k.air.width, k.air.height);
+      lay(k.air, m.air, lo, hi);
+      const [a, b, c] = this.takes;
+      this.takes = [b, c, a];
+      this.at = 0;
+    } else this.at++;
   }
   dispose() {
-    for (const m of this.made.values()) {
-      (m.uniforms.uG!.value as THREE.Texture).dispose();
-      m.dispose();
-    }
+    for (const m of this.made.values()) drop(m);
     this.made.clear();
-    this.canvas.dispose();
+    for (const k of this.takes) { k.firm.dispose(); k.air.dispose(); }
     this.mesh.material.dispose();
     void block?.then((b) => b.dispose());
     block = null;
   }
 }
+const CORNER = new THREE.Vector3();
+const drop = (m: Made) => { (m.firm.uniforms.uG!.value as THREE.Texture).dispose(); m.firm.dispose(); m.air.dispose(); };

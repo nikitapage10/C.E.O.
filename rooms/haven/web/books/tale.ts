@@ -32,6 +32,8 @@ export class Tale {
   /** Seconds since it was opened; it runs back faster when it is closed. */
   t = 0;
   on = false;
+  /** Draw every picture whole, for a test or a shot. */
+  whole = false;
   /** How bright a flash is now, 0 to 1. */
   flash = 0;
   private left = new THREE.Group();
@@ -209,7 +211,7 @@ export class Tale {
     await this.monkey.make(w, pace);
   }
   /** What it is drawn with: set by whoever holds it. */
-  stage: { gl: THREE.WebGLRenderer | null; camera: THREE.Camera } = { gl: null, camera: new THREE.PerspectiveCamera() };
+  stage: { gl: THREE.WebGLRenderer | null; camera: THREE.PerspectiveCamera } = { gl: null, camera: new THREE.PerspectiveCamera() };
   private async become(w: Worn): Promise<void> {
     const l = w.scene?.look ?? LOOKS[w.e], u = this.u;
     this.asked = w.key;
@@ -241,17 +243,18 @@ export class Tale {
     const { gl, camera } = this.stage;
     if (!gl || !this.ready || !this.group.visible || this.u.uUp.value < 0.005) return;
     this.scape.draw(gl, camera, w, h);
-    this.air.draw(gl, camera, this.out, this.scape.canvas.texture, w, h);
+    this.air.draw(gl, camera, this.out, this.scape.small, w, h);
   }
   get shafts(): THREE.Mesh {
     return this.air.shafts;
   }
-  /** How much smaller than the picture the world is drawn. */
-  get scale(): number {
-    return this.scape.scale;
+  /** How the world is drawn to begin with: its size against the page, the air's against that, and the frames one picture takes. */
+  tune(scale: number, thin: number, slices: number) {
+    Object.assign(this.scape, { scale, thin, slices });
   }
-  set scale(v: number) {
-    this.scape.scale = v;
+  /** Asks less of the machine; false when there is nothing left to give up. */
+  slower(much: boolean): boolean {
+    return this.scape.slower(much);
   }
   /** Out, and nothing left to do but be watched. */
   get settledOpen(): boolean {
@@ -300,7 +303,9 @@ export class Tale {
       p.needsUpdate = true;
       m.geometry.computeVertexNormals();
     });
-    this.monkey.step(u.uT.value, u.uUp.value);
+    // The puppets keep to the moment the picture of their world shows, so what one of them rides stays under it.
+    this.scape.whole = still || this.whole;
+    this.monkey.step(this.scape.clock, u.uUp.value);
     this.planes.step(u.uT.value, u.uUp.value);
     this.air.step(u.uT.value, u.uUp.value);
     const at = scene?.tracks && this.scape.places;

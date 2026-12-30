@@ -17,7 +17,8 @@ import { Tale } from "./tale.ts";
 
 /**
  * The bookcase (#1393): his own books in a black steel case, in the room the plants' cabinet stands in. A drag or a scroll
- * runs a finger along the spines; where it stops, that book slides out, turns its cover to the front and comes forward.
+ * runs a finger along the spines, and the one under it stands partway out of the row. Pulled down, it comes out whole, turns its cover
+ * to the front and comes forward; pushed up, it goes back (Nikita, 2026-12-30).
  * case.ts says where each one stands, jackets.ts what it wears, booksRoom.ts what is round it.
  */
 
@@ -27,6 +28,8 @@ export interface BooksOpts {
   onPick: (slot: number) => void;
   /** Close on a book, or back to the whole case. */
   onFar?: (far: boolean) => void;
+  /** The chosen book was taken off the shelf, or put back. */
+  onTake?: (out: boolean) => void;
   /** The chosen book was opened, or closed. */
   onRead?: (open: boolean) => void;
   onLost?: () => void;
@@ -66,6 +69,12 @@ export class BooksScene {
   private farTo = 1;
   private pick = -1;
   private open = false;
+  /** Whether the chosen one is off the shelf, how far a finger is pulling it now, and whether it is to be opened once it is out. */
+  private taken = true;
+  private pull = 0;
+  private wish = false;
+  /** The place that was asked for by name, which comes all the way out by itself. */
+  private sure = -1;
   private held: { x: number; y: number; moved: number; vx: number; dy: number; at: number; along: boolean | null } | null = null;
   private wheelAt = 0;
   private lean = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -127,7 +136,9 @@ export class BooksScene {
     this.lamps = { key, fill, hemi, sun, face, glow };
     scene.add(this.tale.group, this.tale.veil, this.tale.shafts);
     this.tale.stage = { gl, camera: this.camera };
-    this.tale.scale = isLite() || isPhone() ? 0.5 : 0.72;
+    if (isLite()) this.tale.tune(0.7, 0.34, 6);
+    else if (isPhone()) this.tale.tune(0.8, 0.36, 5);
+    else this.tale.tune(0.85, 0.42, 3);
     scene.add(key, key.target, fill, hemi, sun, sun.target, face, face.target, glow);
     this.rounds = catRounds(this.room.bed);
     void import("../myshkaHouse.ts").then((h) => h.loadHouseCat()).then((c) => {
@@ -234,14 +245,34 @@ export class BooksScene {
     this.wake();
   }
   setFar(far: boolean) {
-    if (far) this.setRead(false);
+    if (far) {
+      this.setRead(false);
+      this.take(false);
+    }
     this.farTo = far ? 1 : 0;
     this.opts.onFar?.(far);
     this.wake();
   }
-  /** Opens the chosen book, or closes it. */
+  /** Takes the chosen book off the shelf, or puts it back. */
+  take(out: boolean) {
+    this.pull = 0;
+    this.wish = false;
+    if (out === this.taken) return;
+    if (!out) this.setRead(false);
+    this.taken = out;
+    this.opts.onTake?.(out);
+    this.wake();
+  }
+  /** Opens the chosen book, or closes it. One still on the shelf comes out first. */
   setRead(on: boolean) {
     const t = this.tale;
+    if (on && !t.on && this.set && (!this.taken || this.out[this.order[this.pick]!]! < 0.9)) {
+      if (this.farTo) this.setFar(false);
+      this.take(true);
+      this.wish = true;
+      return this.wake();
+    }
+    this.wish = false;
     if (on === t.on || (on && (!this.set || this.farTo))) return;
     if (on) {
       const id = this.order[this.pick]!, tone = this.wear!.tones[id]!;
@@ -276,14 +307,15 @@ export class BooksScene {
   /** The dark shelves behind an open book, kept as one picture while nothing there moves. */
   private plate: { map: THREE.WebGLRenderTarget; quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; seen: THREE.Matrix4 } | null = null;
   private slow = { avg: 0, since: 0 };
-  /** Draws the world smaller when the pictures come too slowly. It never goes back up while the page is open, so it never wavers. */
+  private least = false;
+  /** Asks less of the world when the frames come too slowly. It never goes back up while the page is open, so it never wavers. */
   private tune(ms: number) {
     if (!this.tale.settledOpen || ms > 250 || this.opts.still) return;
     const s = this.slow;
     s.avg = s.avg ? s.avg * 0.9 + ms * 0.1 : ms;
     s.since += ms;
-    if (s.since < 700 || s.avg < 19.5 || this.tale.scale <= 0.24) return;
-    this.tale.scale = Math.max(0.24, this.tale.scale * (s.avg > 32 ? 0.7 : 0.85));
+    if (s.since < 700 || s.avg < 19.5 || this.least) return;
+    this.least = !this.tale.slower(s.avg > 32);
     s.avg = s.since = 0;
   }
   get reading(): boolean {
@@ -302,18 +334,29 @@ export class BooksScene {
     if (!this.set) return;
     if (slot !== this.pick) this.setRead(false);
     this.to = this.spot(slot).u;
+    this.sure = slot;
+    this.take(true);
     if (this.farTo) this.setFar(false);
     this.wake();
   }
+  /** One along: it only stands out of the row, as when a finger stops there. */
   step(by: number) {
-    this.go(clamp(this.pick + by, 0, this.order.length - 1));
+    this.glance(clamp(this.pick + by, 0, this.order.length - 1));
+  }
+  private glance(slot: number) {
+    if (!this.set) return;
+    this.take(false);
+    this.sure = -1;
+    this.to = this.spot(slot).u;
+    if (this.farTo) this.setFar(false);
+    this.wake();
   }
   /** The same place one shelf up or down. */
   hop(by: number) {
     const c = this.set;
     if (!c) return;
     const s = this.spot(this.pick), row = clamp(s.row + by, 0, c.rows - 1);
-    this.go(nearest(c.spots, row * c.width + s.x + c.width / 2));
+    this.glance(nearest(c.spots, row * c.width + s.x + c.width / 2));
   }
   setShown(on: boolean) {
     this.shown = on;
@@ -338,6 +381,8 @@ export class BooksScene {
   }
   private slide(by: number) {
     const c = this.set!;
+    this.take(false);
+    this.sure = -1;
     this.to = clamp(this.to + by, c.spots[0]!.u - 0.03, c.spots.at(-1)!.u + 0.03);
   }
   private listen() {
@@ -374,6 +419,10 @@ export class BooksScene {
       if (h.along) {
         h.vx = h.vx * 0.6 + (dx / dt) * 0.4;
         this.slide(-dx / this.px);
+      } else if (this.farTo < 1) {
+        // Down draws the book out under the finger; up puts it back, and once more shows the whole case.
+        h.dy += dy;
+        this.pull = this.taken ? 0 : clamp(h.dy / (this.size.h * 0.2), 0, 1);
       } else {
         // Up and down goes from shelf to shelf.
         h.dy += dy;
@@ -390,8 +439,13 @@ export class BooksScene {
       this.held = null;
       if (h && this.set && e.type !== "pointercancel") {
         if (h.moved < 6) this.press(e);
-        else if (h.along && !this.tale.on && e.timeStamp - h.at < 90) this.slide((-clamp(h.vx, -4, 4) * 240) / this.px);
+        else if (h.along === false && !this.tale.on && this.farTo < 1) {
+          const far = this.size.h * 0.05;
+          if (h.dy > far) this.take(true);
+          else if (h.dy < -far) { if (this.taken) this.take(false); else this.setFar(true); }
+        } else if (h.along && !this.tale.on && e.timeStamp - h.at < 90) this.slide((-clamp(h.vx, -4, 4) * 240) / this.px);
       }
+      this.pull = 0;
       this.wake();
     };
     on("pointerup", up);
@@ -421,7 +475,7 @@ export class BooksScene {
     const hit = this.ray.intersectObject(this.mesh)[0];
     if (hit?.instanceId === undefined) return this.setFar(!this.farTo);
     const slot = this.slotOf[hit.instanceId]!;
-    if (slot === this.pick && !this.farTo) this.setRead(true);
+    if (slot === this.pick && !this.farTo && this.taken) this.setRead(true);
     else this.go(slot);
   }
 
@@ -452,7 +506,7 @@ export class BooksScene {
     this.raf = 0;
     if (this.gone || !this.shown) return;
     // An open book steps down by itself first (`tune`); the page's own sharpness only after that.
-    if (!this.tale.on || this.tale.scale <= 0.24) this.guard.frame(now);
+    if (!this.tale.on || this.least) this.guard.frame(now);
     this.tune(now - this.last);
     const busy = this.move(Math.min(0.05, (now - this.last) / 1000), now), idle = !this.opts.still;
     this.last = now;
@@ -479,21 +533,26 @@ export class BooksScene {
     if (Math.abs(this.farTo - this.far) < 0.0005) this.far = this.farTo;
     if (this.fly < 1) this.fly = Math.min(1, this.fly + dt / 1.7);
     const slot = nearest(c.spots, this.to);
-    if (slot !== this.pick) this.opts.onPick((this.pick = slot));
-    this.open = free && !this.farTo && this.far < 0.42 && Math.abs(this.to - this.u) < 0.05;
+    if (slot !== this.pick) {
+      this.opts.onPick((this.pick = slot));
+      if (slot !== this.sure) this.take(false);
+    }
+    const near = !this.farTo && this.far < 0.42;
+    this.open = this.taken && free && !this.farTo && this.far < 0.42 && Math.abs(this.to - this.u) < 0.05;
     if (this.open) {
       this.wantHero(this.order[slot]!);
       this.ahead(this.order[slot]!);
-    }
+      if (this.wish && this.out[this.order[slot]!]! > 0.92) this.setRead(true);
+    } else if (near && free) this.wantHero(this.order[slot]!);
     let going = Math.abs(this.u - was) > 0 || far !== this.far || this.fly < 1 || !!this.held;
     const quick = clamp(Math.abs(this.to - this.u) / 0.05 + (this.held?.along ? 1 : 0), 0, 1) * (1 - soft(this.far));
     for (let id = 0; id < n; id++) {
-      const s = c.spots[this.slotOf[id]!]!, want = this.open && this.slotOf[id] === slot ? 1 : 0, o = this.out[id]!;
+      const s = c.spots[this.slotOf[id]!]!, mine = this.slotOf[id] === slot, want = this.open && mine ? 1 : 0, o = this.out[id]!, held = mine && !this.taken ? this.pull * 0.72 : 0;
       // Out at an even pace and softly at both ends, whatever the frame rate.
-      this.out[id] = clamp(o + ((want ? 1 : -1) * dt) / (still ? 0.01 : want ? 0.95 : 0.6), 0, 1);
-      // The spines rise to the finger as it runs past.
-      const p = quick * Math.exp(-(((s.u - this.u) / 0.055) ** 2));
-      this.peek[id]! += (p - this.peek[id]!) * to(16);
+      this.out[id] = held > 0 ? o + (held - o) * to(20) : clamp(o + ((want ? 1 : -1) * dt) / (still ? 0.01 : want ? 0.95 : 0.6), 0, 1);
+      // The spines rise to the finger as it runs past, and the one it is on stands well out of the row.
+      const p = Math.max(near && mine ? 1 : 0, 0.3 * quick * Math.exp(-(((s.u - this.u) / 0.055) ** 2)));
+      this.peek[id]! += (p - this.peek[id]!) * to(p > this.peek[id]! ? 15 : 9);
       if (this.out[id] !== o || Math.abs(p - this.peek[id]!) > 0.003) going = true;
     }
     if (this.tale.step(this.open || this.tale.t > 0 ? dt : 0, still) && (!still || this.tale.on !== this.tale.t > 9)) going = true;
@@ -557,7 +616,8 @@ export class BooksScene {
     let most = 0;
     for (let id = 0; id < this.books.length; id++) {
       const s = c.spots[this.slotOf[id]!]!, o = this.out[id]!, slide = soft(o / 0.42), go = soft((o - 0.24) / 0.76), turn = soft((o - 0.2) / 0.62);
-      let x = s.x, y = s.y, z = CASE_Z + s.z + (s.faced ? 0.05 : s.wide * 0.96) * slide + this.peek[id]! * (s.faced ? 0.02 : 0.045);
+      const shy = this.peek[id]! ** 2 * (1 - turn);
+      let x = s.x, y = s.y + 0.006 * shy, z = CASE_Z + s.z + (s.faced ? mix(0.035 * this.peek[id]!, 0.05, slide) : s.wide * mix(0.84 * this.peek[id]!, 0.96, slide));
       if (this.from && this.fly < 1) {
         const wait = ((this.slotOf[id]! * 0.618) % 1) * 0.45, q = soft((this.fly - wait) / 0.55), arc = Math.sin(q * Math.PI), F = this.from;
         x = mix(F[id * 3]!, x, q);
@@ -571,8 +631,8 @@ export class BooksScene {
         z = mix(z, hold.z, go);
         most = Math.max(most, go);
       }
-      const base = s.faced ? -Math.PI / 2 : 0, idle = this.opts.still ? 0 : Math.sin(this.t * 0.8) * 0.05 * go, yaw = mix(base, -Math.PI / 2 + face * 0.6 + 0.16 + l.x * 0.3 + idle, turn);
-      // The faced ones lie back a little; the last on a shelf leans on its neighbour.
+      const base = s.faced ? -Math.PI / 2 : 0, idle = this.opts.still ? 0 : Math.sin(this.t * 0.8) * 0.05 * go, yaw = mix(base, -Math.PI / 2 + face * 0.6 + 0.16 + l.x * 0.3 + idle, turn) - (s.faced ? 0 : 0.62 * shy);
+      // The one he is on shows a corner of its cover. The faced ones lie back a little; the last on a shelf leans on its neighbour.
       this.e.set(0, yaw, s.tilt * (1 - slide), "YXZ");
       this.q.setFromEuler(this.e);
       const back = (s.faced ? -0.1 * (1 - slide) : 0) - (l.y * 0.12 + 0.03) * go * -1;

@@ -463,12 +463,13 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
   type Lamp = { at: THREE.Vector3; aim: THREE.Vector3 | null; power: number; tint: number; angle: number };
   const home: Record<Place, Lamp[]> = {
     cabinet: LAMPS.map(({ light }) => ({ at: light.position.clone(), aim: light instanceof THREE.SpotLight ? light.target.position.clone() : null, power: light.intensity, tint: light.color.getHex(), angle: light instanceof THREE.SpotLight ? light.angle : 0 })),
+    // His office is lit by tungsten bulbs (Nikita, 2026-12-30): amber after dark, and by day only a little, so the walls stay white.
     office: [
-      { at: V(OX - 1.1, 2.55, 1.9), aim: V(OX - 0.05, 0.75, 0.05), power: 15 + 6 * day, tint: day > 0.5 ? 0xfff1dc : 0xffdcb4, angle: 0.5 },
+      { at: V(OX - 1.1, 2.55, 1.9), aim: V(OX - 0.05, 0.75, 0.05), power: 11 + 8 * day, tint: day > 0.5 ? 0xffd09a : 0xffb26a, angle: 0.5 },
       { at: V(OX - 1.5, 3.0, -2.4), aim: V(OX - 0.1, 0.6, 0.3), power: 5 + 26 * day, tint: day > 0.5 ? 0xfff0da : 0x8fa8e0, angle: 0.5 },
-      { at: V(OX + 0.35, 1.9, 0.7), aim: null, power: 0.5, tint: 0xe6ecff, angle: 0 },
-      { at: V(OX - 1.7, 1.7, 2.2), aim: null, power: 0.8, tint: 0xffd9b0, angle: 0 },
-      { at: V(OX - 0.8, 1.15, -0.12), aim: null, power: 0.55, tint: 0x39ff7a, angle: 0 },
+      { at: V(OX + 0.35, 1.9, 0.7), aim: null, power: 0.6, tint: 0xffc890, angle: 0 },
+      { at: V(OX - 1.7, 1.7, 2.2), aim: null, power: 3.6 - 1.8 * day, tint: day > 0.5 ? 0xffd2a0 : 0xffb066, angle: 0 },
+      { at: V(OX - 0.8, 1.15, -0.12), aim: null, power: 0.1, tint: 0x39ff7a, angle: 0 },
     ],
   };
   {
@@ -477,8 +478,8 @@ export function createPlants(host: HTMLElement, hooks: SceneHooks = {}, windows:
     [sill.power, sill.tint] = [0.25 + 0.7 * day, day > 0.5 ? 0xdbe8fa : 0x7f93cc];
   }
   // The sun lamps: what the clock gives them, less what the cloud takes.
-  const suns = [[home.cabinet[1]!, 6, 34 * day], [home.office[0]!, 15, 6 * day], [home.office[1]!, 5, 26 * day]] as const;
-  const AIR = { cabinet: 0.12 + 0.2 * day, office: 0.16 + 0.2 * day };
+  const suns = [[home.cabinet[1]!, 6, 34 * day], [home.office[0]!, 11, 8 * day], [home.office[1]!, 5, 26 * day]] as const;
+  const AIR = { cabinet: 0.12 + 0.2 * day, office: 0.07 + 0.22 * day };
   const stages = new Map<StageId, Stage>();
   /** The plants who aren't here, built when their page is first opened. */
   const losts = new Map<LostKind, Lost>();

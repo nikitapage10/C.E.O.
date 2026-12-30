@@ -3,7 +3,7 @@
  * order emails, read by rule as they arrive (api/_email/tick.ts) and once for the past ones. Only the title, the product
  * code and the order's date are taken: never the address, the card or the price, and never by a model.
  *
- * The emails carry no covers and no progress. Those can be seeded with PUT /api/haven-library (the feed key, ./library.ts):
+ * The emails carry no covers and no progress. Those, and the author, can be seeded with PUT /api/haven-library (the feed key, ./library.ts):
  * how much was left of a volume, and its cover. A book with neither says so instead of guessing.
  *
  * Underscore folder: Vercel never serves it as a function.
@@ -38,6 +38,7 @@ export interface Seen {
   /** Minutes left, when known. */
   left: number | null;
   cover: boolean;
+  author?: string;
 }
 interface Shelf {
   v: 1;
@@ -106,7 +107,7 @@ export function withVolumes(have: readonly Volume[], more: readonly Volume[]): V
   return out.sort((a, b) => a.at - b.at).slice(0, VOLUMES_MAX);
 }
 
-const bookOf = (v: Volume, seen: Seen | undefined): Book => {
+const bookOf = (v: Volume, seen: Seen | undefined, author: string | undefined): Book => {
   const left = seen?.left ?? null;
   const finished = left !== null && left <= CREDITS_MIN;
   return {
@@ -115,7 +116,7 @@ const bookOf = (v: Volume, seen: Seen | undefined): Book => {
     title: v.title,
     subtitle: null,
     part: v.part,
-    authors: [],
+    authors: author ? [author] : [],
     narrators: [],
     series: v.series,
     cover: seen?.cover ? `/api/haven-library?cover=${keyOf(v.title, v.part?.n ?? 1)}` : null,
@@ -134,7 +135,7 @@ export interface GraphicShelf {
   add(volumes: readonly Volume[], all?: boolean): Promise<void>;
   books(): Promise<Book[]>;
   /** What a seed says of one volume. Counts nothing it can't match: the volume may be bought later. */
-  see(key: string, seen: { left?: number | null; cover?: Uint8Array }): Promise<void>;
+  see(key: string, seen: { left?: number | null; cover?: Uint8Array; author?: string }): Promise<void>;
   cover(key: string): Promise<ReadableStream | null>;
 }
 
@@ -156,14 +157,17 @@ export function graphicShelf(blob: BlobBackend): GraphicShelf {
       })),
     books: async () => {
       const s = await read();
-      return s.volumes.map((v) => bookOf(v, s.seen[keyOf(v.title, v.part?.n ?? 1)]));
+      const seen = (v: Volume) => s.seen[keyOf(v.title, v.part?.n ?? 1)], by = new Map<string, string>();
+      for (const v of s.volumes) if (v.series && seen(v)?.author) by.set(v.series.name, seen(v)!.author!);
+      // A new volume of a series whose author is known is by the same one.
+      return s.volumes.map((v) => bookOf(v, seen(v), seen(v)?.author ?? (v.series ? by.get(v.series.name) : undefined)));
     },
-    see: async (key, { left, cover }) => {
+    see: async (key, { left, cover, author }) => {
       if (cover) await blob.put(coverPath(key), cover, { contentType: "image/jpeg", addRandomSuffix: false, allowOverwrite: true });
       await updateJson<Shelf, void>(blob, GRAPHIC_PATH, EMPTY, (cur) => {
-        const was = cur.seen[key] ?? { left: null, cover: false };
+        const was: Seen = cur.seen[key] ?? { left: null, cover: false }, by = author ?? was.author;
         if (!cur.seen[key] && Object.keys(cur.seen).length >= VOLUMES_MAX) return { next: null, result: undefined };
-        return { next: { ...cur, seen: { ...cur.seen, [key]: { left: left === undefined ? was.left : left, cover: was.cover || cover !== undefined } } }, result: undefined };
+        return { next: { ...cur, seen: { ...cur.seen, [key]: { left: left === undefined ? was.left : left, cover: was.cover || cover !== undefined, ...(by && { author: by }) } } }, result: undefined };
       });
     },
     cover: async (key) => (await blob.get(coverPath(key)))?.stream ?? null,

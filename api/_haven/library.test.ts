@@ -226,7 +226,7 @@ describe("GraphicAudio", () => {
     const put = (key: string, volumes: unknown) => libraryPut(new Request("https://desk.test/api/haven-library", { method: "PUT", headers: { "Content-Type": "application/json", "x-ceo-room-key": key }, body: JSON.stringify({ volumes }) }), w.deps());
     const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
     expect((await put("wrong", [])).status).toBe(401);
-    expect(await (await put(FEED, [{ title: "The Long Night", part: 3, left: 6, cover: jpg }, { title: "Script", cover: Buffer.from("<svg>").toString("base64") }])).json()).toEqual({ ok: true, volumes: 1, covers: 1, audible: { state: "none", readAt: null, triedAt: null, books: 0, finished: 0, covers: 0 }, graphic: { books: 1, finished: 1, covers: 1 } });
+    expect(await (await put(FEED, [{ title: "The Long Night", part: 3, left: 6, cover: jpg }, { title: "Script", cover: Buffer.from("<svg>").toString("base64") }])).json()).toEqual({ ok: true, volumes: 1, covers: 1, jackets: { tried: 0, found: 0 }, audible: { state: "none", readAt: null, triedAt: null, books: 0, finished: 0, covers: 0 }, graphic: { books: 1, finished: 1, covers: 1 } });
     const key = keyOf("The Long Night", 3);
     expect(await shelf.books()).toMatchObject([{ percent: 100, left: 6, finished: true, cover: `/api/haven-library?cover=${key}` }]);
     const cookie = await signedInCookie(DESK_KEY, T0, w.store);

@@ -3,12 +3,13 @@
  *
  *   GET  /api/haven-library   passkey session: { state, pending, books, readAt }, GraphicAudio's books among them (./graphic.ts)
  *   GET  /api/haven-library?cover=<key>   passkey session: the kept cover of one GraphicAudio volume
+ *   GET  /api/haven-library?jacket=<key>  passkey session: the kept printed cover of one book (./jackets.ts)
  *   POST /api/haven-library   passkey session:
  *          { action: "start" }              → { url }: Amazon's own sign-in page, for his browser
  *          { action: "finish", address }    the address that page ended on; registers, then reads the library once
  *          { action: "refresh" }            reads it again now (at most every ten minutes)
  *          { action: "disconnect" }         takes the device off his Amazon account and forgets keys and books
- *   PUT  /api/haven-library   the feed key alone, no query: { volumes: [{ title, part?, left?, cover? }] }, what is known of
+ *   PUT  /api/haven-library   the feed key alone, no query: { volumes: [{ title, part?, left?, cover?, author? }] }, what is known of
  *          GraphicAudio volumes that their order emails don't say. `cover` is a JPEG in base64. Counts back, of the whole
  *          shelf too (and whether the Audible sign-in works), never a title.
  *
@@ -25,6 +26,7 @@ import { AudibleRefused, beginSignIn, codeFrom, deregister, readLibrary, registe
 import { coverKey, COVER_MAX, graphicShelf, keyOf } from "./graphic.js";
 import { roomKeyOf } from "../_site/roomkeys.js";
 import { homeKey, HomeVault } from "./devices/vault.js";
+import { isJacketKey, jacketFile, jacketsTried, runJackets, withJackets } from "./jackets.js";
 import { readJson, updateJson } from "./json.js";
 import type { Book, LibraryState, LibraryView } from "./libraryShape.js";
 
@@ -100,7 +102,10 @@ const vaultFromEnv = (env: Env, blob: BlobBackend | null): HomeVault | null => {
 export async function runLibraryTick(env: Env = process.env): Promise<LibraryRun> {
   const blob = pickBlob(env);
   const vault = vaultFromEnv(env, blob);
-  return blob && vault ? runLibrary({ blob, vault, fetch: (u, i) => fetch(u, i), now: Date.now() }) : "idle";
+  if (!blob || !vault) return "idle";
+  const run = await runLibrary({ blob, vault, fetch: (u, i) => fetch(u, i), now: Date.now() });
+  await runJackets({ blob, fetch: (u, i) => fetch(u, i), now: Date.now }, await shelfOf(blob, await readStore(blob)));
+  return run;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
@@ -109,17 +114,18 @@ const pendingOf = async (vault: HomeVault, now: number): Promise<PendingSignIn |
   const p = await vault.read<PendingSignIn>("audible-pending");
   return p && now - p.at < PENDING_MS ? p : null;
 };
-const viewOf = async (blob: BlobBackend, lib: Library, pending: boolean): Promise<LibraryView> => ({ state: lib.state, pending, books: [...lib.books, ...(await graphicShelf(blob).books())], readAt: lib.readAt });
+const shelfOf = async (blob: BlobBackend, lib: Library): Promise<Book[]> => [...lib.books, ...(await graphicShelf(blob).books())];
+const viewOf = async (blob: BlobBackend, lib: Library, pending: boolean): Promise<LibraryView> => ({ state: lib.state, pending, books: await withJackets(blob, await shelfOf(blob, lib)), readAt: lib.readAt });
 
 export async function libraryGet(request: Request, deps: LibraryDeps): Promise<Response> {
   const signed = await requireSession(request, deps.desk);
   if (!signed.ok) return signed.response;
   const { blob, vault } = deps;
   if (!blob || !vault) return withCookie(json({ error: "not-set-up" }, 503), signed);
-  const asked = new URL(request.url).searchParams.get("cover");
-  if (asked !== null) {
+  const params = new URL(request.url).searchParams, asked = params.get("cover"), jacket = params.get("jacket");
+  if (asked !== null || jacket !== null) {
     const key = coverKey(asked);
-    const cover = key && (await graphicShelf(blob).cover(key));
+    const cover = isJacketKey(jacket) ? await jacketFile(blob, jacket) : key && (await graphicShelf(blob).cover(key));
     if (!cover) return withCookie(json({ error: "not-found" }, 404), signed);
     return withCookie(new Response(cover, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" } }), signed);
   }
@@ -210,15 +216,16 @@ export async function libraryPut(request: Request, deps: LibraryDeps): Promise<R
   const shelf = graphicShelf(deps.blob);
   let kept = 0;
   let covers = 0;
-  for (const v of list as ({ title?: unknown; part?: unknown; left?: unknown; cover?: unknown } | null)[]) {
+  for (const v of list as ({ title?: unknown; part?: unknown; left?: unknown; cover?: unknown; author?: unknown } | null)[]) {
     if (typeof v?.title !== "string") continue;
     const key = coverKey(keyOf(v.title, Number.isInteger(v.part) ? Number(v.part) : 1));
     if (!key) continue;
     const left = typeof v.left === "number" && v.left >= 0 && v.left < 100_000 ? Math.round(v.left) : undefined;
     const bytes = typeof v.cover === "string" ? Buffer.from(v.cover, "base64") : null;
     const cover = bytes && bytes.length <= COVER_MAX && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : undefined;
-    if (left === undefined && !cover) continue;
-    await shelf.see(key, { ...(left !== undefined && { left }), ...(cover && { cover }) });
+    const author = typeof v.author === "string" ? v.author.replace(/\s+/g, " ").trim().slice(0, 120) || undefined : undefined;
+    if (left === undefined && !cover && !author) continue;
+    await shelf.see(key, { ...(left !== undefined && { left }), ...(cover && { cover }), ...(author && { author }) });
     kept += 1;
     if (cover) covers += 1;
   }
@@ -226,7 +233,8 @@ export async function libraryPut(request: Request, deps: LibraryDeps): Promise<R
   // Whether the sign-in and the order mails work, in counts, so a thread can check without a session.
   const [lib, graphic] = await Promise.all([readStore(deps.blob), shelf.books()]);
   const count = (books: readonly Book[]) => ({ books: books.length, finished: books.filter((b) => b.finished).length, covers: books.filter((b) => b.cover).length });
-  return json({ ok: true, volumes: kept, covers, audible: { state: lib.state, readAt: lib.readAt, triedAt: lib.triedAt, ...count(lib.books) }, graphic: count(graphic) });
+  const all = await withJackets(deps.blob, [...lib.books, ...graphic]);
+  return json({ ok: true, volumes: kept, covers, jackets: { tried: await jacketsTried(deps.blob, all), found: all.filter((b) => b.jacket).length }, audible: { state: lib.state, readAt: lib.readAt, triedAt: lib.triedAt, ...count(lib.books) }, graphic: count(graphic) });
 }
 
 function liveDeps(env: Env = process.env): LibraryDeps {

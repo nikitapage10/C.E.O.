@@ -16,6 +16,8 @@ export interface Book {
   series: { name: string; at: string | null } | null;
   /** The cover: on Amazon's own picture host, or this site's own copy. */
   cover: string | null;
+  /** The printed book's own tall cover, once one was found (./jackets.ts). Only the page's answer has it. */
+  jacket?: string | null;
   minutes: number | null;
   /** How far in he is, 0 to 100; null when nothing says. */
   percent: number | null;

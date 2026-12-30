@@ -9,7 +9,7 @@ import { Icon } from "./icons.tsx";
 import { fillRows, isOnHome, isPanel, pageOf, PANELS, WIDTHS, type Arranged, type Placed, type SnoozeFor } from "./layout.ts";
 import { openOf, useLists } from "./lists.ts";
 import { ListsPanel } from "./ListsPanel.tsx";
-import { BalancePanel, DayPanel, EnergyPanel, GoalsPanel, HabitStrip, MonthPanel, MoodPanel, NeedPanel, PapersPanel, Pinned, StartRow, TodoPanel, TripPanel, useNeeds, waterHabit, WaterPanel, WeekPanel } from "./panels.tsx";
+import { BalancePanel, DayPanel, GoalsPanel, HabitStrip, MonthPanel, NeedPanel, PapersPanel, Pinned, StartRow, TodoPanel, TripPanel, useNeeds, waterHabit, WaterPanel, WeekPanel } from "./panels.tsx";
 import { Chp, PanelExtra } from "./parts.tsx";
 import { useHomeItems } from "./homeStore.ts";
 import { PhoneHome } from "./phone.tsx";
@@ -47,8 +47,6 @@ function Body({ k, w }: { k: string; w: number }): ReactNode {
     case "bal": return <BalancePanel cls={cls} />;
     case "pap": return <PapersPanel cls={cls} />;
     case "mon": return <MonthPanel cls={cls} />;
-    case "en": return <EnergyPanel cls={cls} />;
-    case "mood": return <MoodPanel cls={cls} />;
     case "hab": return <HabitStrip cls={cls} />;
     case "meal": case "gym": case "pla": case "home":
       return (

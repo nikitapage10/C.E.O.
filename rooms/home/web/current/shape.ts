@@ -66,7 +66,7 @@ export interface Lift {
 }
 /** How far it is off its own way at `x` when it is pulled at `l`, on a page `W` wide: a smooth hill round each place. */
 export function liftAt(l: readonly Lift[], x: number, W: number): number {
-  const wide = Math.max(38, W * 0.062);
+  const wide = Math.max(54, W * 0.075);
   let sum = 0, all = 0;
   for (const p of l) {
     const k = Math.exp(-(((x - p.x) / wide) ** 2));
@@ -137,6 +137,18 @@ export function shapeOf(knots: readonly Knot[], f: Frame): Shape {
     run[i * 3 + 1] = a.w + (b.w - a.w) * u;
     run[i * 3 + 2] = a.b + (b.b - a.b) * u;
   }
+  // Then smoothed along its length, so that no bend in it is sharper than a hand could draw.
+  const reach = Math.max(3, Math.round(((f.W * 0.035) / (x1 - x0)) * POINTS));
+  for (let pass = 0; pass < 2; pass++)
+    for (const j of [0, 1, 2]) {
+      const was = Array.from({ length: POINTS }, (_, i) => run[i * 3 + j]!);
+      for (let i = 0; i < POINTS; i++) {
+        const r = Math.min(reach, i, POINTS - 1 - i);
+        let sum = 0;
+        for (let k = i - r; k <= i + r; k++) sum += was[k]!;
+        run[i * 3 + j] = sum / (2 * r + 1);
+      }
+    }
   const at = (x: number, j: 0 | 1) => run[Math.max(0, Math.min(POINTS - 1, Math.round(((x - x0) / (x1 - x0)) * (POINTS - 1)))) * 3 + j]!;
 
   const labels: Label[] = [], bare: Shape["bare"] = [], taken: Box[] = [...f.keep];

@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent } from "react";
+import { useState, type PointerEvent } from "react";
 import { Private } from "@ceo/engine/web/Private.tsx";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useMailWaiting } from "@ceo/desk/home/around.ts";
@@ -54,7 +54,7 @@ export function TaskRow({ t }: { t: Task }) {
 
 export function TodoPanel({ cls }: { cls: string }) {
   const h = useHome();
-  const by = (w: Task["w"]) => sortTasks(h.tasks.filter((t) => t.w === w), "smart", h.facts.energy);
+  const by = (w: Task["w"]) => sortTasks(h.tasks.filter((t) => t.w === w));
   const now = by("now"), eve = by("eve"), week = by("week");
   const lead = now[0] ?? eve[0];
   const next = nextOf(plansOf(h.cal.day(h.today)), h.hour), free = next ? startOf(next) - h.hour : 0;
@@ -133,7 +133,7 @@ export function DayPanel({ cls }: { cls: string }) {
   const p = (x: number) => ((x - a) / (b - a)) * 100;
   const ghosts: Array<{ t: Task; a: number }> = [];
   if (live) {
-    const waiting = sortTasks(h.tasks.filter((t) => (t.w === "now" || t.w === "eve") && !isPlaced(h, t.id)), "smart", h.facts.energy);
+    const waiting = sortTasks(h.tasks.filter((t) => (t.w === "now" || t.w === "eve") && !isPlaced(h, t.id)));
     // The first one is offered as something to do right now when it fits before what comes next (TodoPanel).
     const soon = nextOf(plansOf(h.cal.day(start)), h.hour), gap = soon ? startOf(soon) - h.hour : 0, now = waiting[0]?.w === "now" && soon && waiting[0].m / 60 <= gap && gap < 3 ? 1 : 0;
     // A short event is drawn taller than it lasts, so an offer keeps clear of that.
@@ -303,82 +303,6 @@ export function WaterPanel({ cls }: { cls: string }) {
       <button type="button" className="bt q" onClick={() => set(v + 1)}>
         Pour one
       </button>
-    </Card>
-  );
-}
-
-const MOODS = ["Rough", "Low", "Okay", "Good", "Great"];
-/** A soft curve through values 0 to 1. */
-export function curve(v: readonly number[], h = 90, w = 320): string {
-  const x = (i: number) => (i * w) / Math.max(1, v.length - 1), y = (k: number) => h - 6 - k * (h - 16);
-  return v.map((k, i) => (i ? `C${(x(i) + x(i - 1)) / 2} ${y(v[i - 1]!)} ${(x(i) + x(i - 1)) / 2} ${y(k)} ${x(i)} ${y(k)}` : `M0 ${y(k)}`)).join("");
-}
-function Wave({ id, v, c, at, h = 90 }: { id: string; v: number[]; c: string; at: number; h?: number }) {
-  return (
-    <div className="ar1" style={css({ "--c": c, height: `${h}px` })}>
-      <svg viewBox={`0 0 320 ${h}`} preserveAspectRatio="none" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id={id} x2="0" y2="1">
-            <stop stopColor={c} stopOpacity=".42" />
-            <stop offset="1" stopColor={c} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={`${curve(v, h)}V${h}H0Z`} fill={`url(#${id})`} />
-        <path d={curve(v, h)} stroke={c} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <b style={{ left: `${(at / Math.max(1, v.length - 1)) * 100}%`, top: `${((h - 6 - v[at]! * (h - 16)) / h) * 100}%` }} />
-    </div>
-  );
-}
-export function MoodPanel({ cls }: { cls: string }) {
-  const h = useHome();
-  const past = Array.from({ length: 14 }, (_, i) => h.items[`day:${addDays(h.today, i - 13)}`]?.v?.mood).filter((x): x is number => typeof x === "number");
-  return (
-    <Card k="mood" cls={`${cls} hm-mo`} a="#9b86d9">
-      <Head t="How are you?" />
-      <div className="md">
-        {MOODS.map((m, i) => (
-          <button key={m} type="button" className={h.facts.mood === i ? "on" : ""} aria-pressed={h.facts.mood === i} onClick={() => put(`day:${h.today}`, { mood: i })}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9.6" />
-              <path d={`M8.800 9.600v.5M15.200 9.600v.5M8 ${[16.2, 15.6, 14.8, 14.2, 13.8][i]}q4 ${[-3.6, -1.8, 0, 2.6, 4.6][i]} 8 0`} />
-            </svg>
-            {m}
-          </button>
-        ))}
-      </div>
-      {past.length > 2 && (
-        <>
-          <Wave id="hm-mood" v={past.map((x) => 0.1 + x * 0.21)} c="#b39cf0" at={past.length - 1} h={84} />
-          <div className="axx">
-            <span>Two weeks</span>
-            <span>Now</span>
-          </div>
-        </>
-      )}
-    </Card>
-  );
-}
-const ENERGY: Array<[number, string]> = [[45, "Short things first."], [75, "The usual order."], [101, "A good time for the long one."]];
-export function EnergyPanel({ cls }: { cls: string }) {
-  const h = useHome();
-  const kept = h.facts.energy ?? 60;
-  const [v, set] = useState(kept);
-  useEffect(() => set(kept), [kept]);
-  const save = () => v !== kept && put(`day:${h.today}`, { energy: v });
-  return (
-    <Card k="en" cls={`${cls} en`}>
-      <Head t="Energy">
-        <span className="num enn">{`${v}%`}</span>
-      </Head>
-      <label className="tr">
-        {Array.from({ length: 26 }, (_, i) => (
-          <i key={i} className={i * 4 <= v ? "on" : ""} />
-        ))}
-        <b style={{ left: `${v}%` }} />
-        <input type="range" min="0" max="100" step="4" value={v} aria-label="Energy" onChange={(e) => set(Number(e.target.value))} onPointerUp={save} onKeyUp={save} onBlur={save} />
-      </label>
-      <p>{`${ENERGY.find((e) => v < e[0])![1]} It sorts your to-dos.`}</p>
     </Card>
   );
 }

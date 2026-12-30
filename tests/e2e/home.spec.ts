@@ -333,3 +333,73 @@ test("no other room's styles reach Home, with all of them loaded", async ({ page
   }
   expect([...found].sort()).toEqual([]);
 });
+
+const today = "day:2026-10-14";
+type Marked = { m?: Record<string, { u: number; t: number; n?: string; w?: string } | null> };
+for (const [name, size] of [["a computer", { width: 1440, height: 900 }], ["a phone", { width: 390, height: 844 }]] as const)
+  test(`the line is pulled up or down on ${name}, with a word, and undone`, async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.setViewportSize(size);
+    const stub = await stubHome(page);
+    const marks = () => Object.values((stub.saved[today] as Marked | undefined)?.m ?? {}).filter((x) => x !== null);
+    await page.goto(`${BASE}/`);
+    await expect(page.getByRole("region", { name: "Schedule" })).toContainText("Dinner with Alex");
+    const now = page.getByRole("slider", { name: "Right now" });
+    await expect(now).toHaveAttribute("aria-valuetext", "Level");
+    const pull = async (grip: typeof now, dy: number) => {
+      const b = (await grip.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy / 2, { steps: 3 });
+      await page.mouse.move(x, y + dy, { steps: 3 });
+      await page.mouse.up();
+    };
+    // Barely moved is level still, and nothing is kept.
+    await pull(now, -7);
+    await expect(now).toHaveAttribute("aria-valuetext", "Level");
+    await pull(now, -80);
+    const how = page.getByRole("dialog", { name: "How it was" });
+    await expect(how.getByRole("button", { name: "Gave" })).toHaveAttribute("aria-pressed", "true");
+    await expect(how.getByRole("button", { name: "Tense" })).toHaveCount(0);
+    await expect(page.getByRole("status")).toContainText("Gave you something");
+    await how.getByRole("button", { name: "Fun" }).click();
+    await expect(how).toHaveCount(0);
+    await expect.poll(marks).toMatchObject([{ u: 1, w: "Fun" }]);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+
+    // The other way on the same place: the word no longer fits, and goes.
+    const made = page.getByRole("slider", { name: "1:20 PM" });
+    await expect(made).toHaveAttribute("aria-valuetext", "Gave, fun");
+    await pull(made, size.width < 600 ? 80 : 120);
+    await expect(made).toHaveAttribute("aria-valuetext", "Took");
+    await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+    await expect(made).toHaveAttribute("aria-valuetext", "Gave, fun");
+    await page.keyboard.press("Escape");
+    await expect(how).toHaveCount(0);
+
+    // A tap does it too, and takes it off.
+    await made.click();
+    await how.getByRole("button", { name: "Take off" }).click();
+    await expect.poll(marks).toEqual([]);
+    await expect(now).toHaveAttribute("aria-valuetext", "Level");
+
+    // By keyboard alone.
+    await now.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(how.getByRole("button", { name: "Tired" })).toBeVisible();
+    await expect.poll(marks).toMatchObject([{ u: -0.7 }]);
+    expect(errors).toEqual([]);
+  });
+
+test("on a phone a mark can be given to something from earlier today", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stub = await stubHome(page);
+  await page.goto(`${BASE}/`);
+  await expect(page.getByRole("region", { name: "Schedule" })).toContainText("Dinner with Alex");
+  await page.getByRole("slider", { name: "Right now" }).click();
+  const how = page.getByRole("dialog", { name: "How it was" });
+  await how.getByRole("button", { name: "Busy", exact: true }).click();
+  await how.getByRole("button", { name: "Took" }).click();
+  await expect.poll(() => Object.values((stub.saved[today] as Marked | undefined)?.m ?? {}).filter((x) => x !== null)).toMatchObject([{ u: -0.7, t: 9, n: "Busy" }]);
+});

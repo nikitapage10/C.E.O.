@@ -5,7 +5,7 @@ import { pickUp } from "./drag.ts";
 import { Icon } from "./icons.tsx";
 import { AREAS, AREA_IDS, colorOf, sortTasks, WHENS, type Area, type Repeat, type Task, type When } from "./model.ts";
 import { ReadChips } from "./CalendarPage.tsx";
-import { dueWord, EnergyPanel } from "./panels.tsx";
+import { dueWord } from "./panels.tsx";
 import { AddLine, Card, Chp, css, Field, GoBtn, Ring, Row, Seg, Step, Stp, Title } from "./parts.tsx";
 import { PinButton } from "./PinButton.tsx";
 import { swipe } from "./swipe.ts";
@@ -16,14 +16,14 @@ import { open, pick, say, useFocus, useUi } from "./ui.ts";
 /** To-dos: as a list, a board or a matrix, with each one's steps, length, date and timer beside them. */
 
 const WHEN_IDS = Object.keys(WHENS) as When[];
-const SORTS = [["smart", "By energy"], ["prio", "Priority"], ["short", "Shortest"], ["area", "Area"]] as const;
+const SORTS = [["smart", "Usual"], ["prio", "Priority"], ["short", "Shortest"], ["area", "Area"]] as const;
 const PRIO = ["High", "Medium", "Low"];
 
 export function TodosPage() {
   const h = useHome();
   const { todo, todoView, todoSort, todoFilter } = useUi();
   const list = h.tasks.filter((t) => !todoFilter || (todoFilter === "top" ? t.p === 1 : todoFilter === "quick" ? t.m <= 15 : todoFilter === "due" ? !!t.due : t.a === todoFilter));
-  const sorted = (f: (t: Task) => boolean) => sortTasks(list.filter(f), todoSort, h.facts.energy);
+  const sorted = (f: (t: Task) => boolean) => sortTasks(list.filter(f), todoSort);
   // A phone opens a to-do in its own row, only when he taps one; a computer keeps one open at the side.
   const phone = !!h.desk && window.innerWidth < 760, inRow = phone && todoView === "list";
   const at = h.tasks.find((t) => t.id === todo) ?? sorted((t) => t.w === "now")[0] ?? list[0];
@@ -113,7 +113,6 @@ export function TodosPage() {
             ))}
           </div>
         )}
-        <EnergyPanel cls="s8" />
       </div>
       {inRow ? null : at ? <Detail key={at.id} t={at} /> : <Card cls="s4"><p className="mu">Pick a to-do to see its steps.</p></Card>}
     </div>

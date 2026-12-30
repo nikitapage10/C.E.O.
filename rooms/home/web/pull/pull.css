@@ -1,0 +1,141 @@
+/* Taking hold of Home's line (#1394): a ring on each thing that has begun, and a small choice beside the one he pulled. */
+.hm .hm-pull {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hm .hm-grip {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hm .hm-grip i {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  background: #0a0c11;
+  transition: transform 0.2s, background 0.2s;
+}
+.hm .hm-grip.set i {
+  background: #fff;
+}
+/* Now is drawn on the line itself; its grip only shows which ways it goes. */
+.hm .hm-grip.now i {
+  border-color: transparent;
+  background: none;
+}
+.hm .hm-grip.now::before,
+.hm .hm-grip.now::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin-left: -4.5px;
+  border: solid rgba(255, 255, 255, 0.75);
+  border-width: 1.5px 0 0 1.5px;
+  transition: transform 0.2s;
+}
+.hm .hm-grip.now::before {
+  top: 4px;
+  transform: rotate(45deg);
+}
+.hm .hm-grip.now::after {
+  bottom: 4px;
+  transform: rotate(225deg);
+}
+.hm .hm-grip:hover i,
+.hm .hm-grip.held i {
+  transform: scale(1.35);
+}
+.hm .hm-grip.now:hover::before {
+  transform: translateY(-3px) rotate(45deg);
+}
+.hm .hm-grip.now:hover::after {
+  transform: translateY(3px) rotate(225deg);
+}
+.hm .hm-grip:focus-visible {
+  outline: none;
+}
+.hm .hm-grip:focus-visible i {
+  outline: 2px solid var(--au);
+  outline-offset: 4px;
+}
+.hm .hm-pick {
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+  padding: 14px 14px 12px;
+  border-radius: 20px;
+  background: #0d1016;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  font-size: 15px;
+  text-align: left;
+}
+.hm .hm-pick p {
+  padding: 0 4px 8px;
+  color: var(--hm);
+}
+.hm .hm-pick > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hm .hm-pick > div + div {
+  margin-top: 6px;
+}
+.hm .hm-pick button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  color: #ced3db;
+  text-align: center;
+}
+.hm .hm-pick button:hover {
+  color: #fff;
+}
+.hm .hm-word button,
+.hm .hm-way2 button:not(.off) {
+  flex: 1 1 auto;
+  background: rgba(255, 255, 255, 0.075);
+}
+.hm .hm-word button {
+  padding: 0 8px;
+}
+.hm .hm-way2 .off {
+  color: var(--hd);
+}
+.hm .hm-pick :is(.hm-word, .hm-way2) button[aria-pressed="true"]:not(.off) {
+  background: var(--au);
+  color: #17110a;
+}
+.hm .hm-what [aria-pressed="true"] {
+  background: none;
+  color: var(--au);
+}
+.hm .hm-what button {
+  padding: 0 6px;
+}
+.hm .hm-hint {
+  position: absolute;
+  right: clamp(26px, 4vw, 74px);
+  bottom: 44px;
+  color: var(--hm);
+  font-size: 15px;
+}
+@media (max-width: 760px) {
+  .hm .hm-hint {
+    left: 20px;
+    right: auto;
+    bottom: 48px;
+    font-size: 14px;
+  }
+}

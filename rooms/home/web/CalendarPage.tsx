@@ -63,7 +63,7 @@ export function CalendarPage() {
   const month = `${MONTHS[dateOf(at).getMonth()]} ${dateOf(at).getFullYear()}`;
   const title = v === "month" ? month : v === "year" ? String(dateOf(at).getFullYear()) : v === "list" ? "Coming up" : v === "day" ? (phone ? `${DAYS[weekday(at)]}, ${shortDate(at)}` : fullDate(at)) : `${shortDate(days[0]!)} to ${shortDate(days.at(-1)!)}`;
 
-  const waiting = sortTasks(h.tasks.filter((t) => !isPlaced(h, t.id)), "smart", h.facts.energy);
+  const waiting = sortTasks(h.tasks.filter((t) => !isPlaced(h, t.id)));
   const put = (t: Task, d: string, a: number) => {
     setHolding(null);
     place(t, d, a);

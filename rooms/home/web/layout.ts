@@ -33,8 +33,6 @@ export const PANELS = {
   bal: "Balance",
   pap: "Papers",
   mon: "Month",
-  en: "Energy",
-  mood: "Mood",
   hab: "Habits",
 } as const;
 export type PanelId = keyof typeof PANELS;
@@ -121,7 +119,7 @@ export const snoozeEnds = (f: SnoozeFor, now: number, today: string): number => 
 
 /* ── The page, by itself ── */
 
-/** The panels that suit each part of the day, best first. Energy and mood never lead, and never come in the morning. */
+/** The panels that suit each part of the day, best first. */
 const SUITS: Record<DayPart, PanelId[]> = {
   am: ["day", "need", "goals", "wat", "list", "meal", "week"],
   noon: ["day", "gym", "goals", "list", "meal", "wat", "need"],
@@ -129,7 +127,6 @@ const SUITS: Record<DayPart, PanelId[]> = {
   eve: ["day", "list", "meal", "wat", "pla", "home", "week"],
   night: ["day", "home", "list", "wat", "week", "goals", "meal"],
 };
-const NOT_MORNING: readonly string[] = ["en", "mood"];
 /** Beside the to-dos, how many panels show before More. */
 const SHOWN = 6;
 /** Put off this much lately, a panel waits under More. */
@@ -180,7 +177,7 @@ export function pageOf(a: Arranged, l: Learned, part: DayPart, now: number, has:
   const pinWidth = pins.length === 1 ? 12 : pins.length === 2 || pins.length === 4 ? 6 : 4;
   const rest = everyone.filter((k) => up(k) && k !== "todo" && k !== "hab" && !pins.includes(k)).map((k) => [k, wanted(k, part, l, now)] as const).sort((x, y) => y[1] - x[1]);
   const out = (k: string) => (l[k] ? fresh(l[k], now).s : 0) >= ENOUGH;
-  const good = rest.filter(([k, s]) => s > 0 && !out(k) && !(part === "am" && NOT_MORNING.includes(k))).slice(0, most).map((x) => x[0]);
+  const good = rest.filter(([k, s]) => s > 0 && !out(k)).slice(0, most).map((x) => x[0]);
   // The calendar needs its width beside the to-dos, so while it shows it leads.
   if (good.includes("day")) good.unshift(...good.splice(good.indexOf("day"), 1));
   // A last panel alone on its row would stretch across the page: it waits under More.

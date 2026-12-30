@@ -31,7 +31,7 @@ export function PhoneHome({ children }: { children: ReactNode }) {
   const google = useGoogleCalendar((s) => s.state);
   const [items, todos] = [useHomeItems((s) => s.status), useTodos((s) => s.status)];
   const reading = items === "idle" || todos === "idle";
-  const by = (w: Task["w"]) => sortTasks(h.tasks.filter((t) => t.w === w), "smart", h.facts.energy);
+  const by = (w: Task["w"]) => sortTasks(h.tasks.filter((t) => t.w === w));
   const line = threadOf({ today: h.today, hour: h.hour, now: by("now"), eve: by("eve"), later: h.tasks.filter((t) => t.w === "week" || t.w === "some").length, cal: h.cal, due: (t) => (t.due ? dueWord(t, h.today) : "") });
   const [today, ...later] = line;
   const note = googleNote(google);

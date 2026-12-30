@@ -20,11 +20,6 @@ describe("the page by itself", () => {
     }
     expect(fillRows([{ k: "a", w: 5 }, { k: "b", w: 4 }, { k: "c", w: 4 }])).toEqual([{ k: "a", w: 5 }, { k: "b", w: 7 }, { k: "c", w: 12 }]);
   });
-  it("never asks about energy or mood in the morning, however often they are used", () => {
-    const l = times(20, (x) => used(used(x, "en", "am", NOW), "mood", "am", NOW));
-    expect(shown(l, "am")).not.toContain("en");
-    expect(shown(l, "am")).not.toContain("mood");
-  });
   it("shows only panels with something in them", () => {
     expect(pageOf(auto, {}, "noon", NOW, (k) => k !== "gym" && k !== "todo").shown.map((p) => p.k)).not.toContain("gym");
   });

@@ -27,6 +27,7 @@ import { TOOLS as HAVEN } from "../../../rooms/haven/tools.js";
 import { TOOLS as RELAY } from "../../../rooms/relay/tools.js";
 import { TOOLS as SPIRE } from "../../../rooms/spire/tools.js";
 import { TOOLS as FRONTIER } from "../../../rooms/frontier/tools.js";
+import { TOOLS as HOME } from "../../../rooms/home/tools.js";
 import { TOOLS as WORKSHOP } from "../../../rooms/workshop/tools.js";
 import { TOOLS as TODAY } from "../../../rooms/today/tools.js";
 import { PRIVATE_LABEL, privateParts } from "../../_privacy.js";
@@ -47,7 +48,7 @@ import { usualStore, type AddInput, type DoorDashTools, type PrepareInput, type 
 import { componentFor, DAY_NAME, DAYS, findMeal, ingredientLine, mealNamed, readEdit, recipeWords, ROLES, weekStage, weekWords, type Day, type EditResult, type Ingredient, type MealEdit, type MealsFile, type Role, type SkipReason, type Spice } from "../../_haven/mealShape.js";
 
 /** Every room's tools, in one fixed order (the prompt cache needs the same bytes every time). */
-export const ALL_TOOLS: readonly RoomTool[] = [...TODAY, ...FOUNDRY, ...RELAY, ...GREEN, ...EXCHANGE, ...BOILER, ...HAVEN, ...SPIRE, ...WORKSHOP, ...FRONTIER];
+export const ALL_TOOLS: readonly RoomTool[] = [...TODAY, ...FOUNDRY, ...RELAY, ...GREEN, ...EXCHANGE, ...BOILER, ...HAVEN, ...SPIRE, ...WORKSHOP, ...FRONTIER, ...HOME];
 const BY_NAME = new Map(ALL_TOOLS.map((t) => [t.name, t]));
 export const toolNamed = (name: string): RoomTool | undefined => BY_NAME.get(name);
 
@@ -103,6 +104,8 @@ export interface ToolHost {
   packages?: { read: () => Promise<string>; picked: () => Promise<number> } | null;
   /** His map, Frontier (#1381, api/_frontier/places.ts): his places in words, and one more looked up and saved; absent or null with no store. */
   frontier?: ReturnType<typeof import("../../_frontier/places.js").frontierFor>;
+  /** The check-in on Home (#1394, api/_home/feel.ts): what gave him something or took it; absent or null with no store. */
+  feel?: import("../../_home/feel.js").FeelTools | null;
   /** The Workshop's bench (#1366, api/_workshop/workshop.ts): the printer, filament and to-print list in words, and one more thing to print; absent or null with no store. */
   workshop?: { read: () => Promise<string>; add: (title: string) => Promise<string | null> } | null;
   /** The Spire's business ideas (#1374, api/_spire/ideas.ts): the list in words, and one written down or filled in; absent or null with no store. */
@@ -862,6 +865,14 @@ const EXECUTORS: Record<string, Executor> = {
       return { ok: true, text: `${got.state === "new" ? "Written in his journal" : "It was in his journal already; his words were added"}: "${got.n}", ${got.d}${got.at ? `, at ${got.at}` : ""}.`, did: got.state === "new" ? "Wrote a memory in your journal" : "Added to a memory in your journal" };
     },
   },
+  feel_mark: {
+    run: async (i, host) => {
+      if (!host.feel) return { ok: false, text: "The check-in isn't set up on this copy." };
+      const got = i.undo === true ? await host.feel.undo() : await host.feel.mark(i);
+      return got.ok ? { ...got, did: i.undo === true ? "Took a mark off your line" : "Marked your line" } : got;
+    },
+  },
+  feel_read: { run: async (i, host) => (host.feel ? { ok: true, text: await host.feel.read(typeof i.days === "number" ? Math.round(i.days) : undefined) } : { ok: false, text: "The check-in isn't set up on this copy." }) },
   workshop_read: { run: async (_i, host) => (host.workshop ? { ok: true, text: await host.workshop.read() } : { ok: false, text: "The Workshop isn't set up on this copy." }) },
   workshop_add: {
     run: async (i, host) => {

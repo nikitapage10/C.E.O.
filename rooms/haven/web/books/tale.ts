@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Planes } from "./planes.ts";
 import { LOOKS, type Element } from "./element.ts";
 import { Monkey } from "./monkey.ts";
 import { World, heightAt } from "./world.ts";
@@ -41,6 +42,7 @@ export class Tale {
   private boards: THREE.MeshStandardMaterial;
   private bolts: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private trees: THREE.InstancedMesh;
+  private planes = new Planes();
   private scape: World;
   private monkey = new Monkey();
   /** The dark behind it. The scene stands this between the book and the shelves. */
@@ -173,6 +175,7 @@ export class Tale {
     this.veil.renderOrder = 1;
     this.out.add(this.scape.mesh, this.monkey.group, dust, this.bolts, this.light);
     g.add(this.trees);
+    g.add(this.planes.group);
     g.add(this.glow);
     g.visible = false;
   }
@@ -196,12 +199,17 @@ export class Tale {
   private become(e: Element) {
     const l = LOOKS[e], u = this.u;
     this.element = e;
+    // Each world's story starts from its first moment.
+    u.uT.value = 0;
+    this.boltAt = -9;
+    this.nextBolt = 0;
     u.uGrain.value.set(l.grain);
     u.uLight.value.set(l.light);
     this.light.color.set(l.light);
     u.uWay.value = l.way;
     this.scape.wear(e);
     this.monkey.wear(e, u.uLight.value);
+    this.planes.wear(e, u.uLight.value);
     this.trees.visible = e === "wild";
   }
 
@@ -211,7 +219,8 @@ export class Tale {
     this.group.visible = this.t > 0 || this.on;
     if (!this.group.visible) return false;
     const l = LOOKS[this.element], u = this.u, t = this.t;
-    if (!still) u.uT.value += dt;
+    // Standing still, it is a picture of the best of it.
+    u.uT.value = still ? 14 : u.uT.value + dt;
     u.uUp.value = soft((t - BREAK) / 1.7);
     // Lightning: a stroke, and a second one close behind it.
     if (l.bolts > 0 && u.uUp.value > 0.75 && u.uT.value > this.nextBolt && !still) {
@@ -247,6 +256,7 @@ export class Tale {
       m.geometry.computeVertexNormals();
     });
     this.monkey.step(u.uT.value, u.uUp.value);
+    this.planes.step(u.uT.value, u.uUp.value);
     if (this.trees.visible) this.plant(u.uUp.value);
     return true;
   }
@@ -293,6 +303,8 @@ export class Tale {
   }
   dispose() {
     this.scape.dispose();
+    this.monkey.dispose();
+    this.planes.dispose();
   }
   set px(v: number) {
     this.u.uPx.value = v;

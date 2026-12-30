@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Element } from "./element.ts";
-import { OWN_WORLDS, SOLIDS, type Own } from "./own.ts";
+import { OWN_WORLDS, SOLIDS, WORM, type Own } from "./own.ts";
 
 /**
  * The little world that stands on an open book (#1393): real ground with the sun's shadows laid on it, and real cloud above,
@@ -132,11 +132,15 @@ const WORLDS: Record<Element, string> = {
       // The wall leans over its own foot as it comes on.
       float lean = .035 * smoothstep(.02, .2, p.y), bend = .05 * cos(p.x * 13. + .6) - .02;
       vec2 n = N(p * 4.6 + vec3(uT * .030, -uT * .045, -uT * .085)), m = N(p * 15. + vec3(uT * .05, -uT * .09, -uT * .16));
-      float into = (bend + lean - .030 - p.z) / .034, top = (.285 * (1. - 11. * p.x * p.x) * uUp - p.y) / .05;
+      float into = (bend + lean - .030 - .045 * smoothstep(5., 8.5, uT) - p.z) / .034, top = (.285 * (1. - 11. * p.x * p.x) * uUp - p.y) / .05;
       float d = clamp(min(into, top) + (n.y - .50) * 2.5 + (m.y - .5) * 1.0 - .1, 0., 1.) * 1.0;
       // Sand smoking off the crests.
+      float since = uT - ${WORM.at.toFixed(1)}, up1 = smoothstep(0., 1.2, since) * uUp; d *= mix(1., .62, up1);
+      // Sand thrown up as it breaks out, and pouring off its flanks after.
+      vec3 b0 = p - vec3(-.115, .0, -.045); float R0 = .042 + .11 * smoothstep(0., 1.6, since), burst = smoothstep(-.15, .25, since) * exp(-max(since, 0.) * .55) + .10 * up1; d += clamp((R0 - length(b0 * vec3(1., .62, 1.1))) / .035 + (n.y - .5) * 3. + (m.y - .5) * 1.6, 0., 1.) * burst;
+      float s0 = clamp((p.x + .122) / .20, 0., 1.); s0 = sqrt(s0 * 1.33 + .028) - .167; float y0 = -.060 + .278 * sin(1.98 * s0), z0 = -.040 + .145 * s0 * s0 * s0; d += .20 * up1 * step(p.x, .08) * exp(-pow((p.z - z0) * 26., 2.)) * smoothstep(y0 + .01, y0 - .03, p.y) * smoothstep(.52, .78, N(vec3(p.x * 14., p.y * 3.2 + uT * .75, p.z * 14.)).x);
       float low = p.y - land0(p.xz); d += .30 * smoothstep(.024, .0, low) * smoothstep(.45, .75, N(vec3(p.x * 5. - uT * .9, p.y * 22., p.z * 16.)).x);
-      glow += vec3(3.0, 2.15, 1.25) * exp(-dot(p - vec3(-.052, .185, -.10), p - vec3(-.052, .185, -.10)) * 520.) * (.35 + d);
+      glow += .6 * vec3(3.0, 2.15, 1.25) * exp(-dot(p - vec3(-.052, .185, -.10), p - vec3(-.052, .185, -.10)) * 520.) * (.35 + d);
       return d;
     }
     vec3 land(vec3 p, vec3 n, float h, float g) { return vec3(.80, .56, .34) * (.86 + .22 * g); }`,
@@ -249,9 +253,10 @@ const FRAG = (e: Element, steps: number) => {
          float w = G(q * 1.0 + vec2(uT * .012, uT * .006)).x + G(q * 1.7 - vec2(uT * .017, -uT * .008)).x * .6; float arm = sin(a * 3. - log(r + .012) * 7.5 - uT * 1.5);
          return (.010 + w * .10 * smoothstep(.0, .08, r) + .0055 * arm * smoothstep(.01, .05, r) - .078 * exp(-r * r * 620.)) * edge * uUp;`
       : e === "sand"
-        ? `// Something very large goes by under the sand, and the dunes lift over its back.
-         float w = uT * .21, along = .15 * sin(w); vec2 c = vec2(along, -.030 + .030 * cos(w * 2.)), v = normalize(vec2(cos(w) * .15, -.060 * sin(w * 2.)) + 1e-4), k = q - c; float f = dot(k, v), s = dot(k, vec2(-v.y, v.x)), back = f > 0. ? f * f * 1900. : f * f * 110.;
-         float swell = exp(-back - s * s * 2300.) * (1. + .22 * sin(f * 190. + uT * 2.) * smoothstep(.01, -.03, f)); return (G(q).x * .1 + .062 * swell * smoothstep(1., .75, edge(q))) * uUp;`
+        ? `// It comes in under the sand, the dunes lifting over its back, and leaves a crater where it broke out.
+         float k0 = smoothstep(2.6, ${WORM.at.toFixed(1)}, uT), out0 = smoothstep(${WORM.at.toFixed(1)}, ${(WORM.at + 1.2).toFixed(1)}, uT); vec2 c = mix(vec2(.150, .035), vec2(-.115, -.040), k0) + vec2(0., .035 * sin(k0 * 6.3)), v = normalize(vec2(-.262, -.109 + .22 * cos(k0 * 6.3))), k = q - c; float f = dot(k, v), s = dot(k, vec2(-v.y, v.x)), back = f > 0. ? f * f * 1900. : f * f * 130.;
+         float swell = exp(-back - s * s * 2300.) * (1. + .22 * sin(f * 190. + uT * 2.) * smoothstep(.01, -.03, f)) * smoothstep(2.4, 3.4, uT) * (1. - out0), r = length((q - vec2(-.118, -.040)) * vec2(1., 1.15));
+         float rim = (.034 * exp(-pow((r - .058) * 60., 2.)) - .02 * exp(-r * r * 900.)) * out0; return (G(q).x * .1 * (1. - .45 * out0 * exp(-r * r * 60.)) + (.058 * swell + rim) * smoothstep(1., .75, edge(q))) * uUp;`
         : "return G(q).x * .1 * uUp;"}
   }
   // Paint: strokes that follow the slope, a dry brush over a wet one.
@@ -264,9 +269,9 @@ const FRAG = (e: Element, steps: number) => {
     if (t1 <= t0) discard;
     const int STEPS = ${steps}; float dt = .52 / float(STEPS), t = t0 + dt * hash(gl_FragCoord.xy + fract(uT) * 61.); vec3 col = vec3(0.); float T = 1., was = 1., wasT = t0;
     float tS = 1e3;
-    ${own ? `if (uUp > .05) { float u = t0; for (int i = 0; i < 56; i++) { float d = solid(ro + rd * u); if (d < .0006) { tS = u; break; } u += d; if (u > t1) break; } }` : ""}
+    ${own ? `ready(); if (uUp > .05) { float u = t0; for (int i = 0; i < 56; i++) { float d = solid(ro + rd * u); if (d < .0006) { tS = u; break; } u += d; if (u > t1) break; } }` : ""}
     for (int i = 0; i < STEPS; i++) {
-      if (t > min(t1, tS) || T < .02) break;
+      if (t > t1 || wasT >= tS || T < .02) break; t = min(t, tS);
       vec3 p = ro + rd * t; float h = p.y < .11 ? p.y - land0(p.xz) : 1.;
       if (h < 0. && uUp > .01) {
         // The ground: found between the last two steps, then lit.
@@ -295,7 +300,7 @@ const FRAG = (e: Element, steps: number) => {
     ${own ? `if (tS < 1e2 && T > .02) {
       // What stands in the air: painted like the ground, with a rim of light on it.
       vec3 p = ro + rd * tS, n = normalize(vec3(solid(p + vec3(.0009, 0., 0.)) - solid(p - vec3(.0009, 0., 0.)), solid(p + vec3(0., .0009, 0.)) - solid(p - vec3(0., .0009, 0.)), solid(p + vec3(0., 0., .0009)) - solid(p - vec3(0., 0., .0009)))); float dab = brush(p, n), sun = clamp(dot(n, L), 0., 1.); sun = clamp(mix(sun, floor(sun * 4. + dab) / 4., .35), 0., 1.);
-      gOwn = vec3(0.); vec3 base = skin(p, n) * (.72 + .5 * dab); col += T * (base * (LIT * sun + DARK * (.8 + .8 * n.y)) + LIT * .16 * pow(1. - clamp(-dot(n, rd), 0., 1.), 3.) + base * vec3(.6, .8, 1.2) * uFlash * .6 + gOwn); T = 0.;
+      gOwn = vec3(0.); vec3 base = skin(p, n) * (.72 + .5 * dab); col += T * (base * (LIT * sun + DARK * (.8 + .8 * n.y)) + LIT * (base * .7 + .012) * pow(1. - clamp(-dot(n, rd), 0., 1.), 3.) + base * vec3(.6, .8, 1.2) * uFlash * .6 + gOwn); T = 0.;
     }` : ""}
     float A = 1. - T; gl_FragColor = vec4(col, A);
     #include <tonemapping_fragment>

@@ -578,8 +578,10 @@ export class BooksScene {
   /** Holds the open book where the closed one was: it lies back, its fold comes to the middle, and it grows a little. */
   private stage(s: Spot, x: number, y: number, z: number, yaw: number) {
     const t = this.tale, k = t.wide, g = t.group, size = (s.tall / 0.24) * mix(1, this.size.w < this.size.h ? 0.98 : 1.22, k), shake = this.opts.still ? 0 : t.flash * 0.0035;
-    g.scale.setScalar(size);
-    this.e.set(mix(Math.PI / 2, 0.46, k), yaw * (1 - k) + this.turned * k, 0, "YXZ");
+    // The camera of a multiplane never rests: a slow drift from side to side, and in and out.
+    const drift = this.opts.still ? 0 : 0.24 * Math.sin(this.t * 0.31), push = this.opts.still ? 1 : 1 + 0.045 * Math.sin(this.t * 0.23);
+    g.scale.setScalar(size * mix(1, push, k));
+    this.e.set(mix(Math.PI / 2, 0.46, k), yaw * (1 - k) + (this.turned + drift) * k, 0, "YXZ");
     g.quaternion.setFromEuler(this.e);
     // Closed, the book's middle is half a page to the right of its fold.
     this.v.set(-0.08 * size * (1 - k), 0, 0).applyQuaternion(g.quaternion);

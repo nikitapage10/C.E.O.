@@ -4,16 +4,50 @@
  * that stands in the air, walked to by its distance; `skin` is its colour, and `gOwn` the light it gives off.
  */
 export type Own = "sand" | "beast" | "fleet";
+/** When the worm comes up, in seconds from the book's opening. */
+const ERUPT = 7;
+const ease = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** The worm's back at `s` (0 its root, 1 its jaws), the same line the shader draws; `out`, how much of it is out. */
+export const WORM = {
+  at: ERUPT,
+  out: (t: number) => ease(ERUPT, ERUPT + 1.5, t),
+  spine: (s: number, t: number): [number, number, number] => { const { sin } = Math; return [-0.122 + 0.05 * s + 0.15 * s * s + 0.012 * sin(s * 5 - t * 1.5) * s, -0.06 + 0.278 * sin(1.98 * s) + (0.014 * sin(t * 0.8) + 0.012 * sin(s * 6 - t * 2.1)) * s, -0.04 + 0.145 * s * s * s + 0.01 * sin(t * 0.6) * s]; },
+};
+
 interface Solid { solid: string; skin: string }
 
 const SMIN = "float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }\n float egg(vec3 p, vec3 r) { float k = length(p / r); return k * (k - 1.) / max(length(p / (r * r)), 1e-4); }\n float rod(vec3 p, vec3 a, vec3 b, float r, float s) { vec3 q = p - a, d = b - a; float h = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * h) - mix(r, s, h); }\n";
 
 export const SOLIDS: Record<Own, Solid> = {
-  // Two moons over the dunes.
+  // Dune: what a planted staff calls up. A worm the size of a hill breaks out of the sand and he rides it. Our own beast: plated like a
+  // crab, with five blunt jaws and a furnace behind them. WORM below says where it is, for the rider.
   sand: {
-    solid: `const vec3 M1 = vec3(.108, .272, -.105), M2 = vec3(.058, .305, -.12);
-    float solid(vec3 p) { return min(length(p - M1) - .021 * uUp, length(p - M2) - .0095 * uUp); }`,
-    skin: `vec3 skin(vec3 p, vec3 n) { vec3 c = length(p - M1) < .03 ? vec3(1.0, .74, .52) : vec3(.72, .74, .86); float s = N(p * 34.).y; gOwn = c * .16; return c * (.45 + .8 * smoothstep(.2, .6, s)); }`,
+    solid: `const vec3 M1 = vec3(.118, .285, -.112), M2 = vec3(.070, .312, -.122); vec3 S[10], H, U, V; float gOut, gGape, gNear, gBite, gFlesh;
+    vec3 spine(float s) { return vec3(-.122 + .050 * s + .150 * s * s + .012 * sin(s * 5. - uT * 1.5) * s, -.060 + .278 * sin(1.98 * s) + (.014 * sin(uT * .8) + .012 * sin(s * 6. - uT * 2.1)) * s, -.040 + .145 * s * s * s + .010 * sin(uT * .6) * s); }
+    void ready() {
+      gOut = smoothstep(${ERUPT.toFixed(1)}, ${ERUPT.toFixed(1)} + 1.5, uT) * uUp; gGape = max(smoothstep(1.5, .0, abs(uT - ${ERUPT.toFixed(1)} - 1.5)), pow(.5 + .5 * sin(uT * .72 + 1.), 4.)) * .5 + .5;
+      for (int i = 0; i < 10; i++) S[i] = spine(float(i) / 9. * gOut);
+      H = normalize(S[9] - S[8] + vec3(-.006, .006, .020)); U = normalize(cross(H, vec3(0., 1., 0.))); V = cross(U, H);
+    }
+    float solid(vec3 p) {
+      float d = min(length(p - M1) - .021 * uUp, length(p - M2) - .0095 * uUp); if (gOut < .02) return d;
+      float best = 1e3, at = 0.; for (int i = 0; i < 9; i++) { vec3 q = p - S[i], e = S[i + 1] - S[i]; float h = clamp(dot(q, e) / dot(e, e), 0., 1.), f = length(q - e * h); if (f < best) { best = f; at = (float(i) + h) / 9.; } }
+      // Plates, each lipping over the next, thicker at the shoulders, and a row of worn spines down its back.
+      float r = mix(.043, .036, at), ring = 1. - exp(-pow(sin(at * 50. * gOut) * 3.2, 2.)); r += .0045 * ring - .003; float w = best - r; w += (N(p * 15.).y - .45) * .0042;
+      vec3 q = p - S[9]; float a = dot(q, H), x = dot(q, U), y = dot(q, V), k = length(vec2(x, y)), g = atan(y, x);
+      // The mouth: jaws that open like a hand, a throat going back, and teeth in rings.
+      gBite = 1e3; float open = gGape * smoothstep(.5, 1., gOut), petal = cos(g * 5. + 1.57), lip = rod(p, S[9] - H * .014, S[9] + H * .016, .038, .036 + .010 * open + .0035 * petal); w = smin(w, lip, .010);
+      float throat = k - mix(.010, .012 + .029 * open + .003 * petal, smoothstep(-.060, .030, a)); w = max(w, -max(throat, -.066 - a));
+      if (abs(a) < .065 && k < .06) for (int j = 0; j < 3; j++) { float f = float(j), n = 18. - f * 3., c = (floor(g / 6.2832 * n + f * .5) + .5 - f * .5) / n * 6.2832, z = .036 - f * .017, R = mix(.010, .012 + .029 * open, smoothstep(-.060, .030, z)) + .003; vec3 o = vec3(cos(c), sin(c), 0.) * R, e = vec3(x, y, a) - o - vec3(0., 0., z); vec3 t = vec3(-cos(c), -sin(c), .75) * (.0135 - f * .002) * mix(.55, 1., open); float h = clamp(dot(e, t) / dot(t, t), 0., 1.); gBite = min(gBite, length(e - t * h) - mix(.0008 + .0017 * open, .0002, h)); }
+      gFlesh = w; w = min(w, gBite);
+      gNear = at; return min(d, w * .72);
+    }`,
+    skin: `vec3 skin(vec3 p, vec3 n) {
+      if (min(length(p - M1), length(p - M2)) < .03) { vec3 c = length(p - M1) < .03 ? vec3(1.0, .74, .52) : vec3(.72, .74, .86); gOwn = c * .16; return c * (.45 + .8 * smoothstep(.2, .6, N(p * 34.).y)); }
+      solid(p); float ring = 1. - exp(-pow(sin(gNear * 50. * gOut) * 3.2, 2.)), a = dot(p - S[9], H), k = length((p - S[9]) - H * a), in0 = mix(.010, .012 + .029 * gGape, smoothstep(-.060, .030, a)), inside = smoothstep(.006, .001, k - in0) * step(-.068, a), tooth = smoothstep(.0016, .0006, gBite) * smoothstep(.0002, .0014, gFlesh);
+      gOwn = vec3(3.4, .80, .10) * inside * (1. - tooth) * smoothstep(.0, -.055, a) * (.8 + .2 * sin(uT * 9.)) ;
+      vec3 hide = mix(vec3(.030, .016, .012), vec3(.21, .125, .075), ring * (.45 + .75 * N(p * vec3(20., 20., 20.)).x)); hide = mix(hide, vec3(.80, .56, .34), smoothstep(.70, 1., n.y + (N(p * 17.).y - .5) * .5) * .55); hide = mix(hide, vec3(.13, .045, .035), smoothstep(-.006, .010, a) * smoothstep(.066, .050, k)); return mix(mix(hide, vec3(.20, .035, .025), inside), vec3(1.0, .90, .72), tooth);
+    }`,
   },
   // A thing of smoke and horn that comes up out of the ground behind him, and lunges.
   beast: {
@@ -58,7 +92,7 @@ export const SOLIDS: Record<Own, Solid> = {
     }`,
   },
 };
-for (const s of Object.values(SOLIDS)) s.solid = SMIN + s.solid;
+for (const s of Object.values(SOLIDS)) s.solid = `${SMIN}${s.solid}${s.solid.includes("void ready()") ? "" : " void ready() {}"}`;
 
 export const OWN_WORLDS: Record<Exclude<Own, "sand">, string> = {
   beast: `

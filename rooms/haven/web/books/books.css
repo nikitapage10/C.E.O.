@@ -160,7 +160,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
-  padding-bottom: 5px;
+  /* A border and not padding: the top of a line that was cut would show through padding. */
+  border-bottom: 5px solid transparent;
 }
 .bks-series {
   margin-top: 6px !important;
@@ -470,21 +471,40 @@
   cursor: pointer;
 }
 @media (max-width: 760px) {
+  /* A book is open: the picture has the top of the page, and his words take the place of the facts. */
+  .bks[data-reading] .bks-head {
+    visibility: hidden;
+  }
+  .bks-side {
+    display: flex;
+    flex-direction: column;
+  }
+  .bks-side:has(.bks-says) .bks-book {
+    height: auto;
+  }
+  .bks-side:has(.bks-says) .bks-book h3 {
+    -webkit-line-clamp: 1;
+  }
+  .bks-side:has(.bks-says) .bks-book :is(.bks-series, .bks-by, .bks-state) {
+    display: none;
+  }
+  .bks-does {
+    order: 1;
+  }
   .bks-says {
-    position: absolute;
-    left: 18px;
-    right: 18px;
-    bottom: calc(100% - 74px);
+    margin: 0 0 8px;
     padding: 0;
     border: 0;
-    text-shadow: 0 1px 10px #000, 0 0 3px #000;
   }
   .bks-says figcaption {
     min-height: 44px;
   }
   .bks-says blockquote {
+    max-height: 8.1em;
+    overflow-y: auto;
     font-size: 15px;
     line-height: 1.35;
+    pointer-events: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

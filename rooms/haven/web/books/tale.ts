@@ -41,7 +41,7 @@ export class Tale {
   private boards: THREE.MeshStandardMaterial;
   private bolts: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private trees: THREE.InstancedMesh;
-  private world: World;
+  private scape: World;
   private monkey = new Monkey();
   /** The dark behind it. The scene stands this between the book and the shelves. */
   readonly veil: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -134,8 +134,8 @@ export class Tale {
     }));
     dust.frustumCulled = false;
     dust.renderOrder = 6;
-    this.world = new World(steps, this.u);
-    this.world.wear("sand");
+    this.scape = new World(steps, this.u);
+    this.scape.wear("sand");
     this.bolts = new THREE.Mesh(new THREE.BufferGeometry(), mat({
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: "attribute float aEdge; varying float vEdge; void main() { vEdge = aEdge; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
@@ -171,7 +171,7 @@ export class Tale {
     // Everything goes dark behind him while it is open.
     this.veil = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: 0, depthWrite: false }));
     this.veil.renderOrder = 1;
-    this.out.add(this.world.mesh, this.monkey.group, dust, this.bolts, this.light);
+    this.out.add(this.scape.mesh, this.monkey.group, dust, this.bolts, this.light);
     g.add(this.trees);
     g.add(this.glow);
     g.visible = false;
@@ -179,17 +179,28 @@ export class Tale {
 
   /** Which book it is: its cover, the colour of its boards, and what is in it. */
   dress(cover: THREE.Texture | null, tone: THREE.Color, e: Element) {
-    const l = LOOKS[e], u = this.u;
-    this.element = e;
     this.outer.map = cover;
     this.outer.color.copy(cover ? this.blank : tone);
     this.outer.needsUpdate = true;
     this.boards.color.copy(tone);
+    this.become(e);
+  }
+  get world(): Element {
+    return this.element;
+  }
+  /** The pages run again and another world comes out. */
+  turnTo(e: Element) {
+    this.become(e);
+    this.t = 0.45;
+  }
+  private become(e: Element) {
+    const l = LOOKS[e], u = this.u;
+    this.element = e;
     u.uGrain.value.set(l.grain);
     u.uLight.value.set(l.light);
     this.light.color.set(l.light);
     u.uWay.value = l.way;
-    this.world.wear(e);
+    this.scape.wear(e);
     this.monkey.wear(e, u.uLight.value);
     this.trees.visible = e === "wild";
   }
@@ -281,7 +292,7 @@ export class Tale {
     this.bolts.geometry = g;
   }
   dispose() {
-    this.world.dispose();
+    this.scape.dispose();
   }
   set px(v: number) {
     this.u.uPx.value = v;

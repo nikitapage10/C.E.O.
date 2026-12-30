@@ -10,7 +10,7 @@ import type { HouseCat } from "../myshkaHouse.ts";
 import { catRounds } from "../plantRooms.ts";
 import { buildRoom, glowMap, litByShelves, shelfLight, type BooksRoom } from "./booksRoom.ts";
 import { DEEP, FOOT, PITCH, nearest, standIn, thickOf, type Case, type Spot } from "./case.ts";
-import { elementOf } from "./element.ts";
+import { elementOf, nextOf, type Element } from "./element.ts";
 import { Jackets, coverUrl, dress, loadImage } from "./jackets.ts";
 import { Tale } from "./tale.ts";
 
@@ -27,7 +27,7 @@ export interface BooksOpts {
   /** Close on a book, or back to the whole case. */
   onFar?: (far: boolean) => void;
   /** The chosen book was opened, or closed. */
-  onRead?: (open: boolean) => void;
+  onRead?: (open: boolean, world: Element) => void;
   onLost?: () => void;
 }
 
@@ -97,7 +97,7 @@ export class BooksScene {
   constructor(private canvas: HTMLCanvasElement, private opts: BooksOpts) {
     const gl = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" })), scene = this.scene;
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.08;
+    gl.toneMappingExposure = 1;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
     gl.shadowMap.autoUpdate = false;
@@ -245,8 +245,14 @@ export class BooksScene {
       this.turned = this.turnTo = 0;
     }
     t.on = on;
-    this.opts.onRead?.(on);
+    this.opts.onRead?.(on, t.world);
     this.wake();
+  }
+  /** Another world out of the same book: the next of the eight. */
+  nextWorld(): Element {
+    this.tale.turnTo(nextOf(this.tale.world));
+    this.wake();
+    return this.tale.world;
   }
   get reading(): boolean {
     return this.tale.on;
@@ -548,13 +554,13 @@ export class BooksScene {
     this.light.uLit.value = mix(1, 0.62, day) * dim;
     L.key.position.set(k.x * 0.7 - 0.5, 2.9, 2.7);
     L.key.target.position.set(k.x * 0.8, mix(k.y - 0.12, 0.8, f), CASE_Z);
-    L.key.intensity = mix(5.6, 6.2, f) * dim;
+    L.key.intensity = mix(2.6, 3.4, f) * dim;
     L.fill.intensity = 0.9 * dim;
-    L.hemi.intensity = (0.16 + day * 1.2 * sun) * dim;
-    L.sun.intensity = day * 18 * sun * dim;
+    L.hemi.intensity = (0.10 + day * 0.8 * sun) * dim;
+    L.sun.intensity = day * 11 * sun * dim;
     L.face.position.set(hold.x - 0.35, hold.y + 0.75, hold.z + 1.1);
     L.face.target.position.set(hold.x, hold.y, hold.z);
-    L.face.intensity = 4.2 * most * (1 - 0.8 * lit);
+    L.face.intensity = 2.9 * most * (1 - 0.8 * lit);
     L.glow.position.set(hold.x, hold.y, CASE_Z + DEEP / 2 + 0.12);
     L.glow.scale.setScalar(0.8);
     (L.glow.material as THREE.SpriteMaterial).opacity = 0.1 * most * (1 - lit);

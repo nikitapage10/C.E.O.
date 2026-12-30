@@ -4,9 +4,14 @@ import { elementOf } from "./element.ts";
 const said = (title: string, series: string | null = null) => ({ title, subtitle: null, series: series ? { name: series, at: "1" } : null });
 describe("what comes out of a book", () => {
   it("goes by the words on it, the title first", () => {
-    expect(elementOf(said("The Long Desert"))).toBe("sand");
     expect(elementOf(said("Under the Storm", "The Ocean Books"))).toBe("storm");
     expect(elementOf(said("Volume One", "The Ocean Books"))).toBe("sea");
+  });
+  it("keeps Dune's desert for Dune", () => {
+    expect(elementOf(said("Dune"))).toBe("sand");
+    expect(elementOf(said("Book Two", "Dune"))).toBe("sand");
+    expect(elementOf(said("The Long Desert"))).not.toBe("sand");
+    expect(elementOf(said("Volume One"), [200, 160, 90])).not.toBe("sand");
   });
   it("goes by the cover's colour when the words say nothing", () => {
     expect(elementOf(said("Volume One"), [190, 60, 40])).toBe("fire");

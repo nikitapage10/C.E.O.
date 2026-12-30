@@ -31,11 +31,11 @@ export function litByShelves(mat: THREE.MeshStandardMaterial, u: ShelfLight, mor
       vec3 shelfGlow() {
         float up = (vCase.y - ${FOOT.toFixed(4)}) / ${PITCH.toFixed(4)}, down = (1. - fract(up)) * ${PITCH.toFixed(4)}, over = vCase.y - (${FOOT.toFixed(4)} + uCase.x * ${PITCH.toFixed(4)});
         float side = smoothstep(uCase.y * .5 + .03, uCase.y * .5 - .02, abs(vCase.x)), deep = smoothstep(${(BACK + DEEP + 0.16).toFixed(4)}, ${(BACK + DEEP + 0.0).toFixed(4)}, vCase.z);
-        float shelf = step(0., up) * step(up, uCase.x) * side * deep * (.26 + 1.5 * exp(-max(0., down - .02) / .08));
+        float shelf = step(0., up) * step(up, uCase.x) * side * deep * (.10 + .55 * exp(-max(0., down - .02) / .10));
         // The strip on top washes up the wall.
 float gone = length(vec2(max(0., abs(vCase.x) - uCase.y * .5 + .06), max(0., over)));
-        float wash = smoothstep(-.05, .02, over) * exp(-gone / .4) * .85 * deep;
-        return vec3(1., .83, .62) * (shelf + wash) * uLit;
+        float wash = smoothstep(-.05, .02, over) * exp(-gone / .45) * .30 * deep;
+        return vec3(1., .74, .46) * (shelf + wash) * uLit;
       }
       void main() {`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * shelfGlow();");
   };
@@ -122,6 +122,8 @@ export function buildRoom(light: ShelfLight, now = new Date()): BooksRoom {
 
   /* ── the case ── */
   const wind = { value: 0 }, steel = std({ color: 0x121316, roughness: 0.46, metalness: 0.55 }), board = std({ color: 0x1a1b1f, roughness: 0.5, metalness: 0.35 }), strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.1, 2.45, 1.7) }), leaf = leafMaker(wind)(OFFICE_SKIN.snake(), { roughness: 0.5 });
+  const rear = std({ color: 0x3a2a1f, roughness: 0.8 });
+  litByShelves(rear, light);
   litByShelves(board, light);
   let stand: THREE.Group | null = null;
   const build = (c: Case) => {
@@ -137,6 +139,8 @@ export function buildRoom(light: ShelfLight, now = new Date()): BooksRoom {
       if (x === between && z > 0) add(g, new THREE.BoxGeometry(0.014, top - FOOT, 0.014), steel, x, (top + FOOT) / 2, zf - 0.007, false);
       else add(g, new THREE.BoxGeometry(POST, top + BOARD, POST), steel, x, (top + BOARD) / 2, z, false);
     }
+    // A dark back, so the light has something to fade into.
+    add(g, new THREE.BoxGeometry(w, top - FOOT, 0.006), rear, 0, (top + FOOT) / 2, -zf + 0.002, false);
     for (let r = 0; r <= c.rows; r++) {
       const y = FOOT + r * PITCH;
       add(g, new THREE.BoxGeometry(w, BOARD, DEEP - 0.012), board, 0, y + BOARD / 2, 0, false);

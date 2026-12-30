@@ -239,6 +239,11 @@ The package shelf (#1353) holds pickup codes, which open a locker for whoever ha
 subjects count, every field is matched by a narrow pattern, and no model reads it. The parcel account's login is sealed in the
 home vault, sent only to the vendor's own host, used for reads only, and forgotten at the first refusal.
 
+The bookcase (#1393) holds a registered Audible device's signing key, which can act as Nikita's Audible app. It is sealed in the home
+vault, never in an answer or a log line, and used for one read (`GET /1.0/library`) plus its own removal. The pasted address must be
+Amazon's own landing page, the sign-in it finishes must have been started here (PKCE, 20 minutes), and requests go to two fixed hosts with redirects
+refused. What comes back is untrusted: every field is cut to a length, and covers only from Amazon's picture hosts.
+
 The Spire's ideas (#1374) are `spire/ideas.json`, sealed whole with AES-256-GCM and served only by `/api/spire-ideas` to a
 passkey session; a write also needs the Desk's own origin, and every field is cut to plain words and a length
 (`api/_spire/shape.ts`). Skippy can read and change them in Nikita's own session. The show's numbers and the costs on the

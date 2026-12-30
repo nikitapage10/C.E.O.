@@ -14,7 +14,7 @@ import { actionOf, houseRows, HOUSE_LINKS, mtTime, quietBands, until, type Run }
 import { loadKeys, type KeysView } from "../../data/keys.ts";
 import { KIND_WORD, type Belt, type ToolKind } from "../../data/toolbelt.ts";
 import { startEmail, useBreakers, useEmail, type BreakerSpec } from "../ControlsPage.tsx";
-import { GoogleLinks, HAVEN_RESULT, KrogerSetup, PetSetup, RoborockSetup } from "../HouseSetup.tsx";
+import { AudibleSetup, GoogleLinks, HAVEN_RESULT, KrogerSetup, PetSetup, RoborockSetup } from "../HouseSetup.tsx";
 import { KeysPanel } from "../KeysPanel.tsx";
 import { PhonesPanel } from "../PhonesPanel.tsx";
 import { useRuns } from "../SettingsPanel.tsx";
@@ -361,6 +361,8 @@ function Accounts() {
       <PetSetup />
       <h3>Groceries</h3>
       <KrogerSetup />
+      <h3>Books</h3>
+      <AudibleSetup />
     </>
   );
 }

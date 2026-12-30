@@ -1034,3 +1034,19 @@ become a to-do, "Check on Myshka": a day without the litter box (from the Litter
   off when they are gone; ticked by hand, the shelf clears the packages it stood for. A count and a time only, and no ping of its own.
 - **Pings.** Arrived (with when free pickup ends and what a day costs then), free pickup ending, "Did you get your package?" (Got it / Not yet), storage now charging. Counts only.
 - **Skippy.** `packages_read` and `packages_picked`; neither ever holds a code.
+
+## The bookcase (#1393)
+
+Nikita's Audible library, for a bookcase in the Haven. Audible has no public API for a library, so `api/_haven/audible.ts`
+makes the same calls the Audible phone app does, as the open-source audible-cli tool worked them out (our own code, none of
+theirs). Audible doesn't sanction it and it can stop without notice.
+
+- **Sign-in.** Boiler Room → Controls → Connections → Connect Audible opens Amazon's own page. It ends on
+  `https://www.amazon.com/ap/maplanding?…`, which looks broken; that address is pasted back and its one-time code registers a
+  device ("Audible for iPhone") on his account. His password never reaches the Desk. A sign-in lasts 20 minutes.
+- **Kept.** The signing key and the refresh token, sealed in the home vault (`audible`). Cookies and customer details in Amazon's answer are
+  dropped. The books are in `haven/library.json`: title, people, series, cover address, length, progress.
+- **Read.** Once a day on the five-minute timer (`runLibraryTick`); an hour after a failure; never again after a refusal until he
+  reconnects. A failed read keeps the books it had. Podcasts are left out.
+- **Routes.** `GET` and `POST /api/haven-library` (`start`, `finish`, `refresh`, `disconnect`), passkey only.
+- **Disconnect** deregisters this one device at Amazon and forgets everything.

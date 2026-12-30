@@ -23,7 +23,7 @@ import { SystemsNav } from "./SystemsNav.tsx";
 import { startTexts } from "../../relay/data/texts.ts";
 import { mtTime } from "../../today/data/todaySchedule.ts";
 import { startHome, useHome } from "@ceo/desk/homeDevices.ts";
-import { GoogleLinks, HAVEN_RESULT, KrogerSetup, PetSetup, RoborockSetup } from "./HouseSetup.tsx";
+import { AudibleSetup, GoogleLinks, HAVEN_RESULT, KrogerSetup, PetSetup, RoborockSetup } from "./HouseSetup.tsx";
 import { ACCENT } from "./Rack.tsx";
 import { SettingsPanel } from "./SettingsPanel.tsx";
 import { ToolsChart, ToolsDetail, toolsSub, useToolbelt } from "./ToolsPanel.tsx";
@@ -598,7 +598,7 @@ function HouseSetup() {
   }, [said]);
   return (
     <div className="ct-house" id="ct-house">
-      <h3>The house · Google, Roborock, Petlibro, Whisker and King Soopers</h3>
+      <h3>The house · Google, Roborock, Petlibro, Whisker, King Soopers and Audible</h3>
       {said ? (
         <p className="ct-note ct-said" role="status">
           {said}
@@ -608,6 +608,7 @@ function HouseSetup() {
       <RoborockSetup />
       <PetSetup />
       <KrogerSetup />
+      <AudibleSetup />
     </div>
   );
 }

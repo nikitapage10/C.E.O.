@@ -26,6 +26,8 @@ export default defineRoom({
     "haven-closet": ["passkey"],
     // The package room (#1353): pickup codes, a passkey session only.
     "haven-packages": ["passkey"],
+    // The bookcase (#1393): his Audible library, a passkey session only.
+    "haven-library": ["passkey"],
     // Monkey Bars (#1379): Nikita's side is a passkey session; the feed key may PUT figure files and first settings.
     "haven-train": ["passkey", "token"],
     // A guest's signed link: the workout running now, and nothing else.
@@ -45,6 +47,7 @@ export default defineRoom({
       { name: "Kroger", use: "the Kitchen list matched at King Soopers and sent to the cart on a tap" },
       { name: "SwitchBot", use: "the lights on and off, its scenes, and the projector's power" },
       { name: "Govee", use: "the Govee lights on and off" },
+      { name: "Audible", use: "the audiobook library and how far in he is, read once a day" },
       // DoorDash (#1195): its own CLI in the Function app, signed in and ordered from the Haven's DoorDash tab. Its
       // endpoints, haven/doordash and haven/doordash/order, are registered like haven/kroger in azure/src/index.ts.
       { name: "DoorDash", use: "the DoorDash tab for ordering out (usuals, nearby, menus, cart, Place) and Shop's DoorDash tab for groceries" },

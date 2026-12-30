@@ -204,6 +204,16 @@ describe("GraphicAudio", () => {
     ]);
     expect(JSON.stringify(got)).not.toMatch(/Street|xxxx|\$/);
     expect(readOrder(T0, "Nothing here")).toEqual([]);
+    // The mail's own page has the name on a line of its own.
+    expect(readOrder(T0, "Items\nQty\nPrice\nA Saga 5: The Long Night 1 of 3\nSKU: SAGA0501\nDigital Formats\n1\n$15.50")).toMatchObject([{ sku: "SAGA0501", title: "The Long Night", part: { n: 1, of: 3 } }]);
+  });
+  it("opens a set into its volumes, beside what else was bought", () => {
+    const got = readOrder(T0, ORDER("| A Saga: Era 1 (Download Set) SKU: SAGAERA1-SET | 1 | $110.27 |\n| *1: Dawn (1 of 2)* |\n| 1 x A Saga 1: Dawn 1 of 2 $0.00 |\n| *1: Dawn (2 of 2)* |\n| 1 x A Saga 1: Dawn 2 of 2 $0.00 |\n| *Format* MP3 Zip |\n| Side Tale 2.5: Small Hours SKU: SAGA0205 | 1 | $9.99 |"));
+    expect(got.map((v) => [v.sku, v.series?.name, v.series?.at, v.title, v.part?.n])).toEqual([
+      ["SAGAERA1-SET.1", "A Saga", "1", "Dawn", 1],
+      ["SAGAERA1-SET.2", "A Saga", "1", "Dawn", 2],
+      ["SAGA0205", "Side Tale", "2.5", "Small Hours", undefined],
+    ]);
   });
   it("shows a volume bought twice once, and keeps what a seed says of it", async () => {
     const w = world();

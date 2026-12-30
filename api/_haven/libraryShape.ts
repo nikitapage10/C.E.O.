@@ -20,6 +20,8 @@ export interface Book {
   cover: string | null;
   /** The printed book's own tall cover, once one was found (./jackets.ts). Only the page's answer has it. */
   jacket?: string | null;
+  /** The shop's own few lines about it, when it sends any. */
+  about?: string | null;
   minutes: number | null;
   /** How far in he is, 0 to 100; null when nothing says. */
   percent: number | null;
@@ -98,6 +100,7 @@ export function readBook(raw: unknown): Book | null {
     narrators: names(r.narrators),
     series: series ? { name: series, at: text(first?.sequence, 20) } : null,
     cover: coverOf(r.product_images),
+    about: text(typeof r.merchandising_summary === "string" ? r.merchandising_summary.replace(/<[^>]*>/g, " ").replace(/&(amp|quot|#39|nbsp);/g, (_, n: string) => ({ amp: "&", quot: '"', nbsp: " " })[n] ?? "'") : null, 600),
     minutes: length,
     percent: at,
     left: length === null ? null : Math.round(length * (1 - at / 100)),

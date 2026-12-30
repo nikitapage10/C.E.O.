@@ -71,8 +71,13 @@ Read this first on every wake. The working pattern for all subminds is in [READM
   one turned to the front in each bay; the one he stops on slides out, turns and comes forward. Its look belongs with the closet
   and Plants, because seven rounds of invented places and art styles were rejected (2026-12-30: "None of those fit the theme",
   "too small", "boring", "I don't like how these are square"). Tall printed covers (`jackets.ts`); a square picture is grown to a
-  tall one, and the spine is made from the cover. A gold foot on the spine means finished. Titles in parts are one book. His
-  titles never go in the repo. "Listened", never "read".
+  tall one with its own colours. Real covers stay exactly as published; everything else is drawn by us. Each spine (`spines.ts`) is land and sky of our own in the
+  cover's colours with something of the book's world in it, lettered in its series' own face (`faces.ts`). A gold foot on the spine means finished. Titles in parts are one book. His
+  titles never go in the repo. "Listened", never "read". The chosen book opens on a click (`tale.ts`): pages run and a small world stands on
+  them (`world.ts`, one ray-walked box, eight of them, chosen by `element.ts`), with a costumed monkey in it (`monkey.ts`; Nikita, 2026-12-30: "It'd be funny if the
+  humans in the animation were monkeys too") and Skippy introducing the book (`api/_haven/preview.ts`: his own silly words from the public description, one
+  Haiku and one ElevenLabs call a book, ever). No straight edges and no plain fills there; a book with a film leans to the film's light. Portrayals only: never a
+  book's own characters, creatures, scenes or words.
 - **The package room** (`/haven/packages`, #1353): the building's own lockers in 3D, plain on purpose. Gray wood-grain doors
   with black locks, standing in the building's lobby (`packageLobby.ts`: charcoal panels, patterned paper, oak parquet, pressed tin,
   wire globes, plants; plain white walls were "lame and boring"). Kiosk A is the big bank, Kiosk B a shorter one round the corner, the package room a little

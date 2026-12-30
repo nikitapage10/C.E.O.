@@ -7,6 +7,7 @@
  *   POST /api/haven-library   passkey session:
  *          { action: "start" }              → { url }: Amazon's own sign-in page, for his browser
  *          { action: "finish", address }    the address that page ended on; registers, then reads the library once
+ *          { action: "preview", id }        → { say, audio }: Skippy's own introduction to a book on the shelf (./preview.ts)
  *          { action: "refresh" }            reads it again now (at most every ten minutes)
  *          { action: "disconnect" }         takes the device off his Amazon account and forgets keys and books
  *   PUT  /api/haven-library   the feed key alone, no query: { volumes: [{ title, part?, left?, cover?, author? }] }, what is known of
@@ -28,6 +29,12 @@ import { roomKeyOf } from "../_site/roomkeys.js";
 import { homeKey, HomeVault } from "./devices/vault.js";
 import { isJacketKey, jacketFile, jacketsTried, runJackets, withJackets } from "./jackets.js";
 import { readJson, updateJson } from "./json.js";
+import { livePreviewAsk, previewOf, type PreviewDeps } from "./preview.js";
+import { skippyMonth } from "./kroger/live.js";
+import { speakRoom } from "../_skippy/roomvoice.js";
+import { SKIPPY_SOUND } from "../_skippy/voicecrew.js";
+import { claudeKey } from "../_world/claude.js";
+import { elevenFromEnv, pickStoryStore } from "../_world/story.js";
 import { joinParts, type Book, type LibraryState, type LibraryView } from "./libraryShape.js";
 
 export const LIBRARY_PATH = "haven/library.json";
@@ -57,6 +64,8 @@ export interface LibraryDeps {
   log: (line: string) => void;
   /** The server's settings, for the feed key (PUT). */
   env: Env;
+  /** What Skippy's introductions need; without it he says nothing. */
+  preview?: Omit<PreviewDeps, "blob">;
 }
 type Ready = Pick<LibraryDeps, "fetch"> & { blob: BlobBackend; vault: HomeVault; now: number };
 
@@ -87,7 +96,9 @@ export type LibraryRun = "idle" | "read" | "failing" | "refused";
 export async function runLibrary(deps: Ready): Promise<LibraryRun> {
   const lib = await readStore(deps.blob);
   if (lib.state === "none" || lib.state === "refused") return "idle";
-  if (deps.now - (lib.triedAt ?? 0) < (lib.state === "ok" ? EVERY_MS : RETRY_MS)) return "idle";
+  // Books kept before the shop's description was read are read again at once, a beat apart from a failure.
+  const thin = lib.state === "ok" && lib.books.some((b) => b.about === undefined);
+  if (deps.now - (lib.triedAt ?? 0) < (thin ? REFRESH_MS : lib.state === "ok" ? EVERY_MS : RETRY_MS)) return "idle";
   const device = await deps.vault.read<AudibleDevice>("audible");
   if (!device) return "idle";
   const { state } = await sync(deps, device);
@@ -142,7 +153,7 @@ export async function libraryPost(request: Request, deps: LibraryDeps): Promise<
   const { now } = deps.desk;
   if (!blob || !vault) return reply({ error: "not-set-up" }, 503);
   const raw = await request.text().catch(() => "");
-  type Body = { action?: unknown; address?: unknown };
+  type Body = { action?: unknown; address?: unknown; id?: unknown };
   let body: Body | null;
   try {
     body = raw.length <= BODY_MAX ? (JSON.parse(raw) as Body | null) : null;
@@ -177,6 +188,12 @@ export async function libraryPost(request: Request, deps: LibraryDeps): Promise<
     const lib = await sync(ready, device);
     log(`haven library: connected, first read ${lib.state}, ${lib.books.length} books`);
     return reply(await viewOf(blob, lib, false));
+  }
+  if (body?.action === "preview") {
+    const book = typeof body.id === "string" ? (await shelfOf(blob, await readStore(blob))).find((b) => b.id === body!.id) : undefined;
+    if (!book) return reply({ error: "not-found" }, 404);
+    const got = deps.preview ? await previewOf({ ...deps.preview, blob }, book) : null;
+    return got ? reply(got) : reply({ error: "quiet" }, 503);
   }
   if (body?.action === "refresh") {
     const device = await vault.read<AudibleDevice>("audible");
@@ -238,7 +255,7 @@ export async function libraryPut(request: Request, deps: LibraryDeps): Promise<R
 }
 
 function liveDeps(env: Env = process.env): LibraryDeps {
-  const blob = pickBlob(env);
+  const blob = pickBlob(env), eleven = elevenFromEnv(env), ledger = pickStoryStore(env);
   return {
     desk: { deskKey: env.FOUNDRY_DESK_KEY ?? "", store: pickAuthStore(env), now: Date.now() },
     blob,
@@ -246,6 +263,7 @@ function liveDeps(env: Env = process.env): LibraryDeps {
     fetch: (u, i) => fetch(u, i),
     log: (line) => console.log(line),
     env,
+    preview: { ask: livePreviewAsk(claudeKey(env)), budget: blob ? skippyMonth(blob, env) : null, speak: (say) => speakRoom(say, SKIPPY_SOUND, eleven, ledger, Date.now()) },
   };
 }
 

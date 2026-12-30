@@ -25,7 +25,7 @@ type Env = Record<string, string | undefined>;
  * cap, as Today's parse counts (api/_today/route.ts). The check's cost goes on the chat's ledger as triage (Haiku).
  * Unreadable means no call.
  */
-function skippyMonth(blob: NonNullable<ReturnType<typeof pickBlob>>, env: Env): ReviewBudget {
+export function skippyMonth(blob: NonNullable<ReturnType<typeof pickBlob>>, env: Env): ReviewBudget {
   const chat = new BlobChatLedger(blob);
   const kernel = new BlobChatLedger(blob, KERNEL_LEDGER_PATH);
   return {

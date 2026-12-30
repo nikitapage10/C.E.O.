@@ -30,6 +30,7 @@ async function open(page: Page) {
   await page.route("https://api.github.com/**", (r) => r.fulfill({ json: [] }));
   await page.route(`${BASE}/api/**`, (r) => {
     const u = new URL(r.request().url());
+    if (u.pathname === "/api/haven-library" && r.request().method() === "POST") return r.fulfill({ json: { say: "Behold, monkeys. A story.", audio: null } });
     if (u.pathname === "/api/haven-library") return u.searchParams.has("cover") ? r.fulfill({ body: COVER, contentType: "image/png" }) : r.fulfill({ json: { state: "ok", pending: false, books, readAt: Date.now() } });
     if (u.pathname === "/api/desk-auth") return r.fulfill({ json: { ready: true, signedIn: true, until: Date.now() + 30 * 60_000, hardUntil: Date.now() + 8 * 3_600_000, device: "Test device", devices: [] } });
     return r.fulfill({ status: 404, json: {} });
@@ -53,6 +54,15 @@ for (const phone of [true, false])
       await expect(title).toHaveText("Story 62");
       await page.keyboard.press("ArrowLeft");
       await expect(title).toHaveText("Story 42");
+      // The book opens, and Skippy says what it is; Escape closes it.
+      await page.getByRole("button", { name: "Open the book" }).click();
+      await expect(page.locator(".bks-says")).toContainText("Behold, monkeys.");
+      await page.getByRole("button", { name: "Hush" }).click();
+      await expect(page.getByRole("button", { name: "Let him talk" })).toBeVisible();
+      await page.locator(".bks-gl").focus();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "Open the book" })).toBeVisible();
+      await expect(page.locator(".bks-says")).toHaveCount(0);
       // One shelf down and up again.
       await page.keyboard.press("ArrowDown");
       await expect(title).not.toHaveText("Story 42");

@@ -1,16 +1,18 @@
 import * as THREE from "three";
 import type { Book } from "@ceo/desk/library.ts";
+import { elementOf } from "./element.ts";
+import { faceOf, facesReady } from "./faces.ts";
 import { hueOf, sized } from "./shelf.ts";
+import { FACES, fit, seedOf, short, spine } from "./spines.ts";
 
 /**
  * What the books wear (#1393): a tall cover and a spine for each, in two textures, so the whole case is a single draw.
  * A book has its printed cover where one was found (api/_haven/jackets.ts); its square audiobook picture is grown to a
- * tall one otherwise; and a book with neither is bound in cloth. The spine takes its colours and its paper from the cover.
+ * tall one otherwise; and a book with neither is bound in cloth. The spine is drawn in the cover's colours (spines.ts).
  */
 
 const AT_ONCE = 8, FLUSH_MS = 220;
 const CLOTH = ["#3a1518", "#14283a", "#1d3327", "#3a2a12", "#2b1a38", "#123034", "#3b1f12", "#22252e"];
-const FACES = ['600 PX "Jost Variable", Jost, sans-serif', '500 PX "Bodoni Moda Variable", "Bodoni Moda", Georgia, serif', '600 PX "Cormorant Garamond", Georgia, serif'];
 type Pen = CanvasRenderingContext2D;
 
 export const loadImage = (url: string): Promise<HTMLImageElement> =>
@@ -57,27 +59,6 @@ export function dress(x: Pen, img: HTMLImageElement, w: number, h: number) {
   x.drawImage(img, (w - iw * s) / 2, top, iw * s, dh);
 }
 
-/** The words broken into lines no longer than `most`, at the largest size that fits. */
-function fit(x: Pen, words: string, face: string, size: number, most: number, lines: number): { px: number; out: string[] } {
-  for (let px = size; ; px *= 0.92) {
-    x.font = face.replace("PX", `${px}px`);
-    const out = [""];
-    for (const w of words.split(" ")) {
-      const next = `${out.at(-1)} ${w}`.trim();
-      if (x.measureText(next).width > most && out.at(-1)) out.push(w);
-      else out[out.length - 1] = next;
-    }
-    if ((out.length <= lines && out.every((l) => x.measureText(l).width <= most)) || px < 7) return { px, out: out.slice(0, lines) };
-  }
-}
-const seedOf = (s: string) => {
-  let h = 7;
-  for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h;
-};
-/** The title as it is said, without what comes after a colon. */
-const short = (t: string) => t.replace(/\s*[:(].*$/, "").trim() || t;
-
 /** Bound in cloth: a gold rule and its title. */
 function cloth(x: Pen, b: Book, w: number, h: number) {
   x.fillStyle = CLOTH[seedOf(b.series?.name ?? b.title) % CLOTH.length]!;
@@ -87,53 +68,10 @@ function cloth(x: Pen, b: Book, w: number, h: number) {
   x.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
   x.textAlign = "center";
   x.textBaseline = "middle";
-  const t = fit(x, short(b.title), FACES[2]!, w * 0.17, w * 0.74, 5);
+  const t = fit(x, short(b.title), `400 PX "${faceOf(b, elementOf(b))}", Georgia, serif`, w * 0.17, w * 0.74, 5);
   t.out.forEach((l, i) => x.fillText(l, w / 2, h * 0.4 + (i - (t.out.length - 1) / 2) * t.px * 1.1));
   fit(x, b.authors[0] ?? "", FACES[2]!, w * 0.075, w * 0.74, 1);
   x.fillText(b.authors[0] ?? "", w / 2, h * 0.85);
-}
-
-/** The spine, drawn lying on its side and as wide as the book is thick. */
-function spine(x: Pen, b: Book, cover: HTMLCanvasElement, tone: readonly number[], w: number, h: number, thick: number) {
-  const W = thick * h, seed = seedOf(b.id), strip = pad(3, 12);
-  x.save();
-  x.scale(w / W, 1);
-  x.imageSmoothingQuality = "high";
-  strip.drawImage(cover, cover.width * 0.06, 0, cover.width * 0.3, cover.height, 0, 0, 3, 12);
-  x.drawImage(strip.canvas, 0, 0, W, h);
-  const css = (k: number, a = 1) => `rgba(${tone.map((v) => Math.round(Math.min(255, v * k))).join()},${a})`;
-  x.fillStyle = css(0.8, 0.62);
-  x.fillRect(0, 0, W, h);
-  // A little of the cover's own picture wraps round at the head or the foot.
-  if (seed % 3) {
-    const ph = W * (1 + (seed % 5) * 0.14), at = seed % 2 ? 0 : h - ph;
-    x.drawImage(cover, cover.width * 0.22, cover.height * (0.25 + (seed % 7) * 0.05), cover.width * 0.56, (cover.width * 0.56 * ph) / W, 0, at, W, ph);
-    x.fillStyle = css(0.35);
-    x.fillRect(0, at ? at - 1.5 : ph, W, 1.5);
-  }
-  const lum = (tone[0]! * 0.3 + tone[1]! * 0.59 + tone[2]! * 0.11) * 0.85, ink = lum > 138 ? "#14110f" : ["#fff6e6", "#f3dca6", "#ffffff"][seed % 3]!;
-  const head = seed % 3 && seed % 2 ? W * 1.7 : h * 0.045, foot = seed % 3 && !(seed % 2) ? W * 1.7 : h * 0.045, long = h - head - foot;
-  x.translate(W / 2, head);
-  x.rotate(Math.PI / 2);
-  x.fillStyle = ink;
-  x.textBaseline = "middle";
-  const face = FACES[seedOf(b.series?.name ?? b.id) % FACES.length]!, name = short(b.title), who = (b.authors[0] ?? "").split(" ").at(-1)!.toUpperCase();
-  const a = fit(x, who, FACES[0]!, Math.min(W * 0.36, h * 0.034), long * 0.26, 1);
-  x.textAlign = "right";
-  x.globalAlpha = 0.86;
-  x.fillText(a.out[0]!, long, 0.5);
-  const free = long - x.measureText(a.out[0]!).width - h * 0.035;
-  x.globalAlpha = 1;
-  x.textAlign = "left";
-  let t = fit(x, name, face, W * 0.66, free, 1);
-  if (t.px < W * 0.4) t = fit(x, name, face, W * 0.42, free, 2);
-  t.out.forEach((l, i) => x.fillText(l, 0, (i - (t.out.length - 1) / 2) * t.px * 1.02 + 0.5));
-  x.restore();
-  if (b.finished) {
-    // Listened to the end: a thin gold band at the foot.
-    x.fillStyle = "#e5bd6d";
-    x.fillRect(0, h * 0.985 - 3, w, 3);
-  }
 }
 
 /** Many small pictures in one texture. */
@@ -194,14 +132,23 @@ export class Jackets {
   /** Each cover's place in the rainbow, and the colour of its boards. */
   readonly hues: number[];
   readonly tones: number[][];
+  /** Where each book begins in its series standing together, as a share of a book's height. */
+  private along: number[] = [];
   private flushed = 0;
   private gone = false;
 
   constructor(renderer: THREE.WebGLRenderer, private books: readonly Book[], private thick: (b: Book) => number, tall: number) {
     this.covers = new Sheet(renderer, books.length, Math.round(tall * 0.667), tall);
-    this.spines = new Sheet(renderer, books.length, Math.round(tall * 0.24), Math.round(tall * 1.6));
+    this.spines = new Sheet(renderer, books.length, Math.round(tall * 0.36), Math.round(tall * 2.2));
     this.hues = books.map(() => 9);
     this.tones = books.map(() => [60, 50, 45]);
+    const run = new Map<string, number>();
+    const inSet = (i: number) => Number.parseFloat(books[i]!.series?.at ?? "0") || 0;
+    for (const i of books.map((_, i) => i).sort((p, q) => inSet(p) - inSet(q))) {
+      const set = books[i]!.series?.name ?? books[i]!.id, at = run.get(set) ?? 0;
+      this.along[i] = at;
+      run.set(set, at + thick(books[i]!));
+    }
     books.forEach((b, i) => {
       cloth(this.covers.pen, b, this.covers.w, this.covers.h);
       this.put(i);
@@ -211,7 +158,7 @@ export class Jackets {
   private put(i: number) {
     const c = this.covers, s = this.spines, b = this.books[i]!;
     this.tones[i] = this.tone();
-    spine(s.pen, b, c.pen.canvas, this.tones[i]!, s.w, s.h, this.thick(b));
+    spine(s.pen, b, this.tones[i]!, s.w, s.h, this.thick(b), this.along[i]!);
     c.lay(i);
     s.lay(i);
   }
@@ -228,7 +175,7 @@ export class Jackets {
   /** Brings in the real covers in this order. `came` is told of each. */
   async load(order: readonly number[], came: (i: number) => void): Promise<void> {
     // A spine drawn before its letters have come would keep the wrong ones.
-    await Promise.all(FACES.map((f) => document.fonts.load(f.replace("PX", "40px")).catch(() => null)));
+    await Promise.all([facesReady(), ...FACES.map((f) => document.fonts.load(f.replace("PX", "40px")).catch(() => null))]);
     const left = [...order];
     const one = async () => {
       for (let i = left.shift(); i !== undefined && !this.gone; i = left.shift()) {

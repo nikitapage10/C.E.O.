@@ -10,7 +10,9 @@ import type { HouseCat } from "../myshkaHouse.ts";
 import { catRounds } from "../plantRooms.ts";
 import { buildRoom, glowMap, litByShelves, shelfLight, type BooksRoom } from "./booksRoom.ts";
 import { DEEP, FOOT, PITCH, nearest, standIn, thickOf, type Case, type Spot } from "./case.ts";
+import { elementOf } from "./element.ts";
 import { Jackets, coverUrl, dress, loadImage } from "./jackets.ts";
+import { Tale } from "./tale.ts";
 
 /**
  * The bookcase (#1393): his own books in a black steel case, in the room the plants' cabinet stands in. A drag or a scroll
@@ -24,6 +26,8 @@ export interface BooksOpts {
   onPick: (slot: number) => void;
   /** Close on a book, or back to the whole case. */
   onFar?: (far: boolean) => void;
+  /** The chosen book was opened, or closed. */
+  onRead?: (open: boolean) => void;
   onLost?: () => void;
 }
 
@@ -66,6 +70,9 @@ export class BooksScene {
   private side = { left: 0, right: 0, low: 0 };
   private size = { w: 1, h: 1 };
   private lamps: { key: THREE.SpotLight; fill: THREE.PointLight; hemi: THREE.HemisphereLight; sun: THREE.SpotLight; face: THREE.SpotLight; glow: THREE.Sprite };
+  private tale = new Tale(isLite() ? 5000 : isPhone() ? 11000 : 22000, isLite() ? 34 : isPhone() ? 54 : 76);
+  private turned = 0;
+  private turnTo = 0;
   private cat: HouseCat | null = null;
   private rounds: ReturnType<typeof catRounds>;
   private t = 0;
@@ -110,12 +117,13 @@ export class BooksScene {
     key.shadow.normalBias = 0.008;
     key.shadow.radius = 5;
     key.shadow.camera.near = 0.6;
-    const fill = new THREE.PointLight(0xffd9b0, 0.7, 6, 1.6), hemi = new THREE.HemisphereLight(0xe8eefc, 0x5a4a40, 0.14 + day * 1.1), sun = new THREE.SpotLight(0xffe9cc, day * 16, 8, 0.6, 1, 1.4), face = new THREE.SpotLight(0xfff4e6, 0, 3, 0.2, 0.9, 1.4);
-    fill.position.set(-1.3, 1.7, 2.1);
+    const fill = new THREE.PointLight(0xffc890, 0.9, 5, 1.5), hemi = new THREE.HemisphereLight(0xe8eefc, 0x5a4a40, 0.14 + day * 1.1), sun = new THREE.SpotLight(0xffe9cc, day * 16, 8, 0.6, 1, 1.4), face = new THREE.SpotLight(0xfff4e6, 0, 3, 0.2, 0.9, 1.4);
+    fill.position.set(-1.26, 1.3, 0.16);
     sun.position.set(3.2, 2.6, 2.2);
     sun.target.position.set(-0.4, 0.8, BACK);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.lamps = { key, fill, hemi, sun, face, glow };
+    scene.add(this.tale.group, this.tale.veil);
     scene.add(key, key.target, fill, hemi, sun, sun.target, face, face.target, glow);
     this.rounds = catRounds(this.room.bed);
     void import("../myshkaHouse.ts").then((h) => h.loadHouseCat()).then((c) => {
@@ -222,9 +230,26 @@ export class BooksScene {
     this.wake();
   }
   setFar(far: boolean) {
+    if (far) this.setRead(false);
     this.farTo = far ? 1 : 0;
     this.opts.onFar?.(far);
     this.wake();
+  }
+  /** Opens the chosen book, or closes it. */
+  setRead(on: boolean) {
+    const t = this.tale;
+    if (on === t.on || (on && (!this.set || this.farTo))) return;
+    if (on) {
+      const id = this.order[this.pick]!, tone = this.wear!.tones[id]!;
+      t.dress(this.hero.uBig.value === id ? this.hero.uHero.value : null, new THREE.Color().setRGB((tone[0]! / 255) * 0.7, (tone[1]! / 255) * 0.7, (tone[2]! / 255) * 0.7, THREE.SRGBColorSpace), elementOf(this.books[id]!, tone));
+      this.turned = this.turnTo = 0;
+    }
+    t.on = on;
+    this.opts.onRead?.(on);
+    this.wake();
+  }
+  get reading(): boolean {
+    return this.tale.on;
   }
   /** Room taken from the picture by words: down its sides, or along its foot, in pixels. */
   setInset(left: number, right: number, low: number) {
@@ -237,6 +262,7 @@ export class BooksScene {
   }
   go(slot: number) {
     if (!this.set) return;
+    if (slot !== this.pick) this.setRead(false);
     this.to = this.spot(slot).u;
     if (this.farTo) this.setFar(false);
     this.wake();
@@ -301,6 +327,11 @@ export class BooksScene {
       h.at = e.timeStamp;
       h.moved += Math.hypot(dx, dy);
       if (h.moved < 6) return;
+      if (this.tale.on) {
+        // An open book turns in his hand.
+        this.turnTo = clamp(this.turnTo + dx * 0.006, -0.9, 0.9);
+        return this.wake();
+      }
       h.along ??= Math.abs(dx) >= Math.abs(dy);
       if (h.along) {
         h.vx = h.vx * 0.6 + (dx / dt) * 0.4;
@@ -321,7 +352,7 @@ export class BooksScene {
       this.held = null;
       if (h && this.set && e.type !== "pointercancel") {
         if (h.moved < 6) this.press(e);
-        else if (h.along && e.timeStamp - h.at < 90) this.slide((-clamp(h.vx, -4, 4) * 240) / this.px);
+        else if (h.along && !this.tale.on && e.timeStamp - h.at < 90) this.slide((-clamp(h.vx, -4, 4) * 240) / this.px);
       }
       this.wake();
     };
@@ -331,6 +362,7 @@ export class BooksScene {
       e.preventDefault();
       if (!this.set) return;
       if (e.ctrlKey) return this.setFar(e.deltaY > 0);
+      if (this.tale.on) this.setRead(false);
       const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 24 : 1);
       this.slide(clamp(d, -240, 240) * 0.0011);
       this.wheelAt = performance.now();
@@ -344,13 +376,14 @@ export class BooksScene {
   }
   private press(e: PointerEvent) {
     if (!this.mesh) return;
+    if (this.tale.on) return this.setRead(false);
     const r = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
     this.mesh.boundingSphere = null;
     const hit = this.ray.intersectObject(this.mesh)[0];
     if (hit?.instanceId === undefined) return this.setFar(!this.farTo);
     const slot = this.slotOf[hit.instanceId]!;
-    if (slot === this.pick && !this.farTo) this.setFar(true);
+    if (slot === this.pick && !this.farTo) this.setRead(true);
     else this.go(slot);
   }
 
@@ -420,6 +453,8 @@ export class BooksScene {
       this.peek[id]! += (p - this.peek[id]!) * to(16);
       if (this.out[id] !== o || Math.abs(p - this.peek[id]!) > 0.003) going = true;
     }
+    if (this.tale.step(this.open || this.tale.t > 0 ? dt : 0, still) && (!still || this.tale.on !== this.tale.t > 9)) going = true;
+    this.turned += (this.turnTo - this.turned) * to(7);
     const l = this.lean;
     l.x += (l.tx - l.x) * to(4);
     l.y += (l.ty - l.y) * to(4);
@@ -500,24 +535,32 @@ export class BooksScene {
       const back = (s.faced ? -0.1 * (1 - slide) : 0) - (l.y * 0.12 + 0.03) * go * -1;
       if (back) this.q.premultiply(QX.setFromAxisAngle(AX, back));
       this.m.compose(this.v.set(x, y, z), this.q, this.s.set(s.thick, s.tall, s.wide));
+      if (this.slotOf[id] === this.pick && this.tale.group.visible) {
+        this.stage(s, x, y, z, yaw + Math.PI / 2);
+        this.m.makeScale(0, 0, 0);
+      }
       mesh.setMatrixAt(id, this.m);
     }
     if (this.fly >= 1) this.from = null;
     mesh.instanceMatrix.needsUpdate = true;
     // The room goes down a little round the one he holds.
-    const day = this.room.day, sun = 0.35 + 0.65 * this.room.weather.sun, dim = 1 - 0.34 * most, L = this.lamps;
+    const lit = this.tale.wide, day = this.room.day, sun = 0.35 + 0.65 * this.room.weather.sun, dim = (1 - 0.34 * most) * (1 - 0.88 * lit), L = this.lamps;
     this.light.uLit.value = mix(1, 0.62, day) * dim;
     L.key.position.set(k.x * 0.7 - 0.5, 2.9, 2.7);
     L.key.target.position.set(k.x * 0.8, mix(k.y - 0.12, 0.8, f), CASE_Z);
     L.key.intensity = mix(5.6, 6.2, f) * dim;
+    L.fill.intensity = 0.9 * dim;
     L.hemi.intensity = (0.16 + day * 1.2 * sun) * dim;
     L.sun.intensity = day * 18 * sun * dim;
     L.face.position.set(hold.x - 0.35, hold.y + 0.75, hold.z + 1.1);
     L.face.target.position.set(hold.x, hold.y, hold.z);
-    L.face.intensity = 4.2 * most;
+    L.face.intensity = 4.2 * most * (1 - 0.8 * lit);
     L.glow.position.set(hold.x, hold.y, CASE_Z + DEEP / 2 + 0.12);
     L.glow.scale.setScalar(0.8);
-    (L.glow.material as THREE.SpriteMaterial).opacity = 0.1 * most;
+    (L.glow.material as THREE.SpriteMaterial).opacity = 0.1 * most * (1 - lit);
+    this.scene.environmentIntensity = 0.13 * (1 - 0.6 * lit);
+    this.tale.veil.visible = this.tale.group.visible;
+    this.tale.px = this.renderer.getPixelRatio() * (h / 900);
     this.room.step(cam.position.x, this.opts.still ? 0 : this.t);
     if (this.opts.still || now - this.shadeAt > (isLite() ? 60 : 24)) {
       this.shadeAt = now;
@@ -526,12 +569,26 @@ export class BooksScene {
     this.renderer.render(this.scene, cam);
   }
 
+  /** Holds the open book where the closed one was: it lies back, its fold comes to the middle, and it grows a little. */
+  private stage(s: Spot, x: number, y: number, z: number, yaw: number) {
+    const t = this.tale, k = t.wide, g = t.group, size = (s.tall / 0.24) * mix(1, this.size.w < this.size.h ? 0.98 : 1.22, k), shake = this.opts.still ? 0 : t.flash * 0.0035;
+    g.scale.setScalar(size);
+    this.e.set(mix(Math.PI / 2, 0.46, k), yaw * (1 - k) + this.turned * k, 0, "YXZ");
+    g.quaternion.setFromEuler(this.e);
+    // Closed, the book's middle is half a page to the right of its fold.
+    this.v.set(-0.08 * size * (1 - k), 0, 0).applyQuaternion(g.quaternion);
+    g.position.set(x + this.v.x + shake * Math.sin(this.t * 90), y + this.v.y - (this.size.w < this.size.h ? 0.11 : 0.15) * k + shake * Math.cos(this.t * 77), z + this.v.z + 0.02);
+    t.veil.position.set(this.cam.x, this.cam.y, CASE_Z + DEEP / 2 + 0.13);
+    t.veil.quaternion.copy(this.camera.quaternion);
+  }
+
   dispose() {
     this.gone = true;
     cancelAnimationFrame(this.raf);
     this.watch.disconnect();
     this.unshot();
     for (const off of this.offs) off();
+    this.tale.dispose();
     this.wear?.dispose();
     this.hero.uHero.value?.dispose();
     this.cat?.dispose();

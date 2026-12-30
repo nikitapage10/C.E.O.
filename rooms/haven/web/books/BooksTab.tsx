@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { loadLibrary, type Book, type LibraryLoad } from "@ceo/desk/library.ts";
+import { bookPreview, loadLibrary, type Book, type LibraryLoad } from "@ceo/desk/library.ts";
+import { hush, play as say, unlock } from "@ceo/desk/listen/player.ts";
 import { useHomeSky } from "@ceo/engine/web/home/outside.ts";
 import { useIsPhone } from "@ceo/engine/web/phone.ts";
 import { useRoomShown } from "@ceo/engine/web/roomReady.ts";
+import { elementOf } from "./element.ts";
+import { faceOf, facesReady } from "./faces.ts";
 import type { BooksScene } from "./booksScene.ts";
 import { findIn, hoursText, listenAt, orderOf, seriesText, SORTS, startAt, stateText, type Sort } from "./shelf.ts";
 import "./books.css";
@@ -17,12 +20,12 @@ const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").mat
 const NO_HUES: number[] = [];
 const KEPT = "ceo.haven.books";
 const isSort = (v: unknown): v is Sort => SORTS.some((s) => s.id === v);
-function kept(): Sort {
+function kept(): { sort: Sort; quiet: boolean } {
   try {
-    const { sort } = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as { sort?: unknown };
-    return isSort(sort) ? sort : "series";
+    const { sort, quiet } = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as { sort?: unknown; quiet?: unknown };
+    return { sort: isSort(sort) ? sort : "series", quiet: quiet === true };
   } catch {
-    return "series";
+    return { sort: "series", quiet: false };
   }
 }
 
@@ -37,10 +40,13 @@ export function BooksTab() {
   const canvas = useRef<HTMLCanvasElement>(null), scene = useRef<BooksScene | null>(null), words = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null);
   const [load, setLoad] = useState<LibraryLoad>({ state: "idle" });
   const [gl, setGl] = useState<"idle" | "on" | "none">("idle");
-  const [sort, setSort] = useState(kept);
+  const [sort, setSort] = useState(() => kept().sort);
+  const [quiet, setQuiet] = useState(() => kept().quiet);
+  const [line, setLine] = useState<{ id: string; say: string } | null>(null);
   const [hues, setHues] = useState<number[]>([]);
   const [slot, setSlot] = useState(0);
   const [far, setFar] = useState(true);
+  const [reading, setReading] = useState(false);
   const [finding, setFinding] = useState(false);
   const [said, setSaid] = useState("");
   const shown = useRoomShown(), phone = useIsPhone();
@@ -52,14 +58,17 @@ export function BooksTab() {
   const first = useRef(order);
   first.current = order;
 
-  useEffect(() => void loadLibrary().then(setLoad), []);
+  useEffect(() => {
+    void facesReady();
+    void loadLibrary().then(setLoad);
+  }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(KEPT, JSON.stringify({ sort }));
+      localStorage.setItem(KEPT, JSON.stringify({ sort, quiet }));
     } catch {
       // private window
     }
-  }, [sort]);
+  }, [sort, quiet]);
 
   useEffect(() => {
     if (!books.length) return;
@@ -67,7 +76,11 @@ export function BooksTab() {
     void import("./booksScene.ts")
       .then((m) => {
         if (gone || !canvas.current) return;
-        const s = new m.BooksScene(canvas.current, { still: reduce(), onPick: setSlot, onFar: setFar, onLost: () => setGl("none") });
+        const s = new m.BooksScene(canvas.current, { still: reduce(), onPick: setSlot, onFar: setFar, onRead: (on) => {
+            // Still inside his tap, which is when a phone lets sound start.
+            if (on && !kept().quiet) unlock();
+            setReading(on);
+          }, onLost: () => setGl("none") });
         s.setBooks(books, first.current, startAt(books, first.current), setHues);
         scene.current = s;
         setGl("on");
@@ -80,6 +93,25 @@ export function BooksTab() {
     };
   }, [books]);
   useEffect(() => scene.current?.setShown(shown), [shown, gl]);
+  // Skippy introduces the book that was opened, aloud unless he was told to hush.
+  const opened = reading ? book?.id : undefined, hushed = useRef(quiet);
+  hushed.current = quiet;
+  useEffect(() => {
+    if (!opened) return;
+    let gone = false;
+    void bookPreview(opened).then((got) => {
+      if (gone || !got) return;
+      setLine({ id: opened, say: got.say });
+      if (got.audio && !hushed.current) void say(got.audio).catch(() => undefined);
+    });
+    return () => {
+      gone = true;
+      hush();
+    };
+  }, [opened]);
+  useEffect(() => {
+    if (quiet || !shown) hush();
+  }, [quiet, shown]);
   const { look: outside } = useHomeSky(shown);
   useEffect(() => scene.current?.setWeather(outside), [outside, gl]);
   const laid = useRef(order);
@@ -108,6 +140,11 @@ export function BooksTab() {
     setSaid("");
   }, []);
   const keys = (e: KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " " || (e.key === "Escape" && reading)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return scene.current?.setRead(e.key !== "Escape" && !reading);
+    }
     const s = scene.current, go: Record<string, () => void> = { ArrowRight: () => s?.step(1), ArrowLeft: () => s?.step(-1), ArrowDown: () => s?.hop(1), ArrowUp: () => s?.hop(-1), Home: () => s?.go(0), End: () => s?.go(books.length - 1) };
     if (!go[e.key]) return;
     // The arrows turn the camera everywhere else on the page.
@@ -116,10 +153,12 @@ export function BooksTab() {
     go[e.key]!();
   };
   const done = books.filter((b) => b.finished).length, play = book && listenAt(book), series = book && seriesText(book);
+  // The rest of its series, in order, each a way to that book.
+  const saga = book?.series ? order.flatMap((id, at) => (books[id]!.series?.name === book.series!.name ? [{ at, b: books[id]! }] : [])).sort((p, q) => Number.parseFloat(p.b.series!.at ?? "0") - Number.parseFloat(q.b.series!.at ?? "0")) : [];
   const rows: [string, string][] = book ? [["Narrated by", book.narrators.slice(0, 2).join(" and ") + (book.narrators.length > 2 ? " and others" : "")], ["Length", book.minutes ? hoursText(book.minutes) : ""], ["From", book.source === "graphic" ? "GraphicAudio" : "Audible"]] : [];
 
   return (
-    <div className="bks" data-gl={gl}>
+    <div className="bks" data-gl={gl} data-reading={reading || undefined}>
       <canvas ref={canvas} className="bks-gl" tabIndex={0} role="application" aria-label="Your bookcase. The arrow keys move from book to book and from shelf to shelf." onKeyDown={keys} />
       <header className="bks-head">
         <h2>Books</h2>
@@ -143,7 +182,7 @@ export function BooksTab() {
         {book && (
           <section className="bks-book" aria-live="polite">
             <div key={book.id} className="bks-in">
-              <h3>{book.title}</h3>
+              <h3 style={{ fontFamily: `"${faceOf(book, elementOf(book))}", "Cormorant Garamond", Georgia, serif` }}>{book.title}</h3>
               {series && <p className="bks-series">{series}</p>}
               <p className="bks-by">{book.authors.slice(0, 2).join(" and ")}</p>
               <p className="bks-state" data-done={book.finished || undefined}>
@@ -152,6 +191,7 @@ export function BooksTab() {
                   <b style={{ width: `${book.finished ? 100 : (book.percent ?? 0)}%` }} />
                 </i>
               </p>
+              {book.about && <p className="bks-about">{book.about}</p>}
               <dl>
                 {rows.map(([k, v]) => v && (
                   <div key={k}>
@@ -160,11 +200,27 @@ export function BooksTab() {
                   </div>
                 ))}
               </dl>
+              {saga.length > 1 && (
+                <ol className="bks-saga" aria-label={`Your ${book.series!.name} books`}>
+                  {saga.map(({ at, b }) => (
+                    <li key={b.id}>
+                      <button type="button" aria-current={at === slot || undefined} title={b.title} onClick={() => goTo(at)}>
+                        {b.jacket || b.cover ? <img src={b.jacket ?? b.cover!} alt={b.title} loading="lazy" /> : <span>{b.title}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
           </section>
         )}
         {books.length > 0 && (
           <div className="bks-does">
+            {gl === "on" && (
+              <button type="button" className="is-main" aria-pressed={reading} disabled={far} onClick={() => scene.current?.setRead(!reading)}>
+                {reading ? "Close the book" : "Open the book"}
+              </button>
+            )}
             {play && (
               <a href={play} target="_blank" rel="noreferrer">
                 {book.finished ? "Listen again" : (book.percent ?? 0) > 0 ? "Keep listening" : "Listen"}
@@ -180,6 +236,17 @@ export function BooksTab() {
               Surprise me
             </button>
           </div>
+        )}
+        {reading && line && line.id === book?.id && (
+          <figure className="bks-says" aria-live="polite">
+            <figcaption>
+              Skippy
+              <button type="button" aria-pressed={quiet} onClick={() => setQuiet((v) => !v)}>
+                {quiet ? "Let him talk" : "Hush"}
+              </button>
+            </figcaption>
+            <blockquote>{line.say}</blockquote>
+          </figure>
         )}
       </div>
       {(finding || (gl === "none" && books.length > 0)) && (

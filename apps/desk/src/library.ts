@@ -45,6 +45,18 @@ export async function sendLibrary(body: LibraryAction, f: typeof fetch = fetch):
   }
 }
 
+/** Skippy's introduction to a book: his words, and the sound of them (base64 MP3). Null when he has none to give. */
+export async function bookPreview(id: string, f: typeof fetch = fetch): Promise<{ say: string; audio: string | null } | null> {
+  try {
+    const res = await f(PATH, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "preview", id }) });
+    const got = (res.ok && isJson(res) ? await res.json().catch(() => null) : null) as { say?: unknown; audio?: unknown } | null;
+    if (typeof got?.say !== "string") return null;
+    return { say: got.say, audio: typeof got.audio === "string" && /^[A-Za-z0-9+/=]+$/.test(got.audio) ? got.audio : null };
+  } catch {
+    return null;
+  }
+}
+
 export const LIBRARY_NOTE: Record<string, string> = {
   "wrong-address": "That isn't the address Amazon ends on. It starts with https://www.amazon.com/ap/maplanding. Copy the whole thing.",
   expired: "That sign-in ran out of time. Start again.",

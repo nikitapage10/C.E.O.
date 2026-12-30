@@ -82,7 +82,7 @@ function world(answers: { register?: () => Response; library?: (page: number) =>
 
 describe("reading a title", () => {
   it("takes what the bookcase shows", () => {
-    expect(readBook(title(7))).toEqual({ id: "B000000007", source: "audible", title: "Book 7", subtitle: null, part: null, authors: ["A. Writer"], narrators: ["A. Reader"], series: { name: "A Series", at: "2" }, cover: "https://m.media-amazon.com/images/I/x.jpg", minutes: 600, percent: 40.5, left: 357, finished: false, finishedAt: null, addedAt: Date.parse("2026-01-02T03:04:05Z") });
+    expect(readBook(title(7))).toEqual({ id: "B000000007", source: "audible", title: "Book 7", subtitle: null, part: null, authors: ["A. Writer"], narrators: ["A. Reader"], series: { name: "A Series", at: "2" }, cover: "https://m.media-amazon.com/images/I/x.jpg", about: null, minutes: 600, percent: 40.5, left: 357, finished: false, finishedAt: null, addedAt: Date.parse("2026-01-02T03:04:05Z") });
     expect(readBook(title(8, { is_finished: true, percent_complete: 97 }))).toMatchObject({ finished: true, percent: 100, left: 0 });
   });
   it("leaves out podcasts, nameless titles and pictures from anywhere else", () => {

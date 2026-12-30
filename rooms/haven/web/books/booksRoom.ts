@@ -107,6 +107,17 @@ export function buildRoom(light: ShelfLight, now = new Date()): BooksRoom {
     rim.computeVertexNormals();
     add(g, rim, std({ color: 0x17171a, roughness: 1 }), 0, 0.058, 0).rotation.x = -Math.PI / 2;
   }
+  // A rug to stand on, and a reading lamp leaning in from the left.
+  {
+    const rug = add(walls, new THREE.PlaneGeometry(2.5, 1.5), std({ roughness: 1, map: rugMap() }), 0.05, 0.004, 0.72, false), brass = std({ color: 0xb58a48, roughness: 0.32, metalness: 0.9 });
+    rug.rotation.x = -Math.PI / 2;
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), x = -1.62;
+    add(walls, new THREE.CylinderGeometry(0.15, 0.16, 0.025, 48), black, x, 0.0125, 0.02);
+    rod(walls, V(x, 0.02, 0.02), V(x, 1.28, 0.02), 0.009, brass);
+    add(walls, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 1.28, 0.02), V(x + 0.04, 1.49, 0.03), V(x + 0.2, 1.58, 0.06), V(x + 0.36, 1.49, 0.1)]), 40, 0.009, 8), brass);
+    const shade = add(walls, new THREE.CylinderGeometry(0.035, 0.13, 0.15, 48, 1, true), std({ color: 0x17181b, roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide }), x + 0.36, 1.42, 0.1, false);
+    add(walls, new THREE.SphereGeometry(0.038, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.5, 1.5) }), shade.position.x, 1.38, 0.1, false);
+  }
   fuse(walls);
 
   /* ── the case ── */
@@ -144,6 +155,33 @@ export function buildRoom(light: ShelfLight, now = new Date()): BooksRoom {
   };
   return { group, day: sh.day, weather, bed, build, step(x, t) { sh.step(x); wind.value = t; } };
 }
+
+/** A dark wool rug: a deep field, a narrow gold border, and the weave. */
+const rugMap = () =>
+  picture(1024, 614, (x, w, h) => {
+    x.fillStyle = "#1c2430";
+    x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#a07c42";
+    for (const [i, l] of [[30, 7], [46, 2], [86, 2]] as const) {
+      x.lineWidth = l;
+      x.strokeRect(i, i, w - i * 2, h - i * 2);
+    }
+    x.lineWidth = 1.5;
+    x.strokeStyle = "rgba(160,124,66,.55)";
+    for (let k = 1; k < 6; k++) {
+      x.beginPath();
+      x.moveTo(w / 2 - k * 66, h / 2);
+      x.lineTo(w / 2, h / 2 - k * 36);
+      x.lineTo(w / 2 + k * 66, h / 2);
+      x.lineTo(w / 2, h / 2 + k * 36);
+      x.closePath();
+      x.stroke();
+    }
+    for (let y = 0; y < h; y += 2) {
+      x.fillStyle = `rgba(0,0,0,${0.1 + 0.12 * ((y * 7) % 3)})`;
+      x.fillRect(0, y, w, 1);
+    }
+  });
 
 /** A soft round of light, for a glow laid over the picture. */
 export const glowMap = () =>

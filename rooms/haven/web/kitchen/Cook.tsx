@@ -4,7 +4,7 @@ import { useSkippy } from "@ceo/desk/skippy/chat.ts";
 import { useScreenContext } from "@ceo/engine/web/screen.ts";
 import { DAY_NAME, dayProtein, type Course, type MealEdit, type MealsFile } from "../meals.ts";
 import { heatEdit, looseOf, portionsEdit, servedOf, shopName, sizeEdit, subEdits, SIZES } from "./book.ts";
-import { amount, bowlOf, drawn, groupsOf, lines, low, macros, picsOf, say, standIns, type Line, type Plan, type StandIn } from "./cooking.js";
+import { amount, bowlOf, drawn, groupsOf, HOTTEN, lines, low, macros, picsOf, say, standIns, type Line, type Plan, type StandIn } from "./cooking.js";
 import type { Rect } from "./dish3d.js";
 import { hear } from "./hear.ts";
 import { isStill, Plate, useStone } from "./Plate.tsx";
@@ -227,23 +227,32 @@ function Cooking({ f, look, from, meals, onClose, onPlan, recipe: r, plan, setLo
     return () => window.removeEventListener("keydown", key, true);
   }, [swap, adjust, at, go, onClose]);
 
-  const hot = L.some((l) => !l.out && /gochujang|chil|chipotle|cajun|sriracha/i.test(l.now));
+  const hot = L.some((l) => !l.out && (HOTTEN.has(l.now) || /chil|chipotle|sriracha/i.test(l.now)));
   const hint = low(L.find((l) => l.role === "side" && !l.out)?.now ?? L.find((l) => l.role === "more" && !l.out)?.now ?? "garlic");
   const next = groups[at];
   const chips = (t: string): ReactNode[] =>
     t
-      .split(/(\{[^}]+\})/)
+      .split(/(\{[^}]+\}[.,]?)/)
       .filter(Boolean)
       .map((x, k) => {
-        const m = /^\{([^}~]+)(~?)\}$/.exec(x);
+        const m = /^\{([^}~]+)(~?)\}([.,]?)$/.exec(x);
         const l = m ? L.find((y) => y.name === m[1]) : undefined;
         if (!m) return <span key={k}>{x}</span>;
-        if (!l) return <span key={k}>{low(m[1]!)}</span>;
+        if (!l) return <span key={k}>{low(m[1]!) + m[3]}</span>;
         const w = m[2] ? low(l.now) : say(l);
-        return (
+        const word = (
           <button key={k} type="button" className={l.was ? "new" : ""} onClick={() => setSwap(l.name)}>
             {k ? w : w[0]!.toUpperCase() + w.slice(1)}
           </button>
+        );
+        // A comma or a full stop stays with its word, never at the start of a line.
+        return m[3] ? (
+          <span key={k} className="ends">
+            {word}
+            {m[3]}
+          </span>
+        ) : (
+          word
         );
       });
 

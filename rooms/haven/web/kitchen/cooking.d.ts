@@ -13,6 +13,10 @@ export interface Recipe {
   p: number;
   c: number;
   k: number;
+  /** Grams of fat. */
+  f: number;
+  /** A quick lunch; every other dish is a dinner. */
+  course?: "lunch";
   /** 0 mild to 3. */
   heat: number;
   ing: Ing[];
@@ -82,6 +86,10 @@ export interface BowlLook {
 }
 
 export const RECIPES: Recipe[];
+/** The fifty the server puts in his catalog (api/_haven/cookbook.ts). */
+export const MORE: Recipe[];
+/** What the heat setting turns up and down. */
+export const HOTTEN: Set<string>;
 export const BY: Record<string, Recipe | undefined>;
 export function standIns(name: string, role: IngRole): StandIn[];
 export function amount(qty: number, unit: string): string;

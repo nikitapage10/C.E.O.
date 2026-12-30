@@ -108,7 +108,7 @@ describe("the <stack> block", () => {
     expect(text).toContain("Vercel");
     expect(text).toContain("Azure Functions");
     expect(text).toContain("@anthropic-ai/sdk");
-    expect(STACK_FACTS.languages.absent).toEqual(expect.arrayContaining(["PHP", "Python", "Java"]));
+    expect(STACK_FACTS.languages.absent).toEqual(expect.arrayContaining(["PHP", "Ruby", "Java"]));
     // About a thousand tokens at most.
     expect(text.length).toBeLessThan(4_000);
   });

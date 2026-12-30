@@ -6,9 +6,10 @@ import { KITCHEN_SHOP } from "./paths.ts";
 import { low } from "./cooking.js";
 import { eveningOf } from "./evening.ts";
 import { EATEN, placeKey, places } from "./places.ts";
+import { Find, FILTERS, pick } from "./find.tsx";
 import { Plate } from "./Plate.tsx";
 import { Sheet } from "./Sheet.tsx";
-import { DAY3, dishesOf, FILTERS, nightOptions, PlateSlot, setDown, type Look } from "./Table.tsx";
+import { DAY3, dishesOf, nightOptions, PlateSlot, setDown, type Look } from "./Table.tsx";
 import { Timers } from "./Timers.tsx";
 import { useDrag, type PlaceAt } from "./useDrag.ts";
 import type { Meals } from "./useMeals.ts";
@@ -242,13 +243,13 @@ function PlaceSheet({ f, at, meals, today, onClose, onOpen }: { f: MealsFile; at
   const p = plateOf(f, s, at.course);
   const [mode, setMode] = useState<"dish" | "pick" | "move">(p.kind === "dish" ? "dish" : "pick");
   const [filter, setFilter] = useState("All");
+  const [find, setFind] = useState("");
+  const [away, setAway] = useState(false);
   const title = `${at.i === today ? "Today's" : `${DAY_NAME[s.day]}'s`} ${at.course}`;
   const shown = useMemo(() => {
     const first = (m: Meal) => (m.course === at.course ? 0 : 1);
-    return dishesOf(f)
-      .filter((m) => FILTERS.find((x) => x[0] === filter)![1](m, f))
-      .sort((a, b) => first(a) - first(b));
-  }, [f, filter, at.course]);
+    return pick(f, dishesOf(f), filter, find).sort((a, b) => first(a) - first(b));
+  }, [f, filter, find, at.course]);
   const done = (go: () => void) => () => {
     onClose();
     go();
@@ -293,9 +294,26 @@ function PlaceSheet({ f, at, meals, today, onClose, onOpen }: { f: MealsFile; at
     );
   return (
     <Sheet title={title} tall onClose={onClose}>
+      <div className="kph-find">
+        <Find value={find} onChange={setFind} />
+        {options.length ? (
+          <button type="button" aria-expanded={away} onClick={() => setAway(!away)}>
+            Not cooking
+          </button>
+        ) : null}
+      </div>
+      {away ? <div className="opts is-top">{options}</div> : null}
       <div className="filters" role="group" aria-label="Filter dishes">
         {FILTERS.map(([n]) => (
-          <button key={n} type="button" aria-pressed={n === filter} onClick={() => setFilter(n)}>
+          <button
+            key={n}
+            type="button"
+            aria-pressed={n === filter && !find}
+            onClick={() => {
+              setFilter(n);
+              setFind("");
+            }}
+          >
             {n}
           </button>
         ))}
@@ -315,13 +333,7 @@ function PlaceSheet({ f, at, meals, today, onClose, onOpen }: { f: MealsFile; at
           );
         })}
       </div>
-      {shown.length ? null : <p className="hint">Nothing fits that right now.</p>}
-      {options.length ? (
-        <div className="opts">
-          <h3>Or not cooking</h3>
-          {options}
-        </div>
-      ) : null}
+      {shown.length ? null : <p className="hint">{find ? `No dish with "${find.trim()}" in it.` : "Nothing fits that right now."}</p>}
     </Sheet>
   );
 }

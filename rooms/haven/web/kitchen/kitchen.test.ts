@@ -53,6 +53,12 @@ describe("the steps and their pictures", () => {
     }
   });
 
+  it("says what goes in whenever something goes in, so the picture isn't just water", () => {
+    for (const r of RECIPES)
+      for (const g of groupsOf(r, plain(r.id)))
+        for (const l of g.lines) if (l.act && /^(add|panadd|potadd|coat)$/.test(l.act.a)) expect(l.act.of, `${r.id}: ${l.t}`).not.toHaveLength(0);
+  });
+
   it("writes the steps again without what's left out", () => {
     const r = BY["gochujang-beef"]!;
     const words = (p: Plan) => groupsOf(r, p).flatMap((g) => g.lines.map((l) => l.t)).join(" ");

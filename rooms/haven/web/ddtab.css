@@ -3,14 +3,6 @@
  * button that places the order. The page scrolls beside its cart on a computer; on a phone the cart is a bar and a sheet.
  * Every class starts with dd-, and everything sits inside .kt.
  */
-.kt .kt-two{
-  display:flex;gap:22px;align-items:baseline;white-space:nowrap;
-  button{min-height:44px;font:400 30px/1.1 var(--name);letter-spacing:-.01em;font-optical-sizing:none;font-variation-settings:"opsz" 22;color:var(--mute);transition:color .25s}
-  button:hover{color:var(--soft)}
-  [aria-pressed=true]{color:var(--ink)}
-}
-.kt.kt-page.is-ph .kt-two{gap:18px;button{font-size:23px}}
-.kt.is-ph .kph>.kt-two{padding:8px 0 0}
 .kt.is-dd .top{grid-template-columns:1fr auto}
 .kt.is-dd.is-ph .top{border-bottom:1px solid var(--line)}
 .kt.is-dd .ways{display:flex;gap:10px}

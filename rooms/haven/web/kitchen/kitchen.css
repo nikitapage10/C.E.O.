@@ -18,7 +18,7 @@ background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--sans);letter-spac
 *,*::before,*::after{box-sizing:border-box}
 *{min-width:0;margin:0}
 button,input{font:inherit;color:inherit;letter-spacing:inherit}
-button{background:none;border:0;border-radius:0;padding:0;cursor:pointer;text-align:inherit;text-transform:none;touch-action:manipulation}
+button{background:none;border:0;border-radius:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:inherit;text-transform:none;touch-action:manipulation}
 button:disabled{cursor:default;opacity:.35}
 img{display:block;-webkit-user-drag:none}
 :focus-visible{outline:1px solid var(--gold);outline-offset:4px;border-radius:4px}
@@ -75,6 +75,8 @@ small{font-size:14px;color:var(--mute)}
 .rackwrap{flex:none;position:relative;z-index:2;background:linear-gradient(#0b0c0e,#060709);border-top:1px solid rgba(255,240,215,.09)}
 .rackbar{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:12px clamp(18px,3vw,48px) 0}
 .filters{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none}.filters button{flex:none;min-height:44px;color:var(--mute);font-size:15px;border-bottom:1px solid transparent}.filters button:hover{color:var(--ink)}.filters [aria-pressed=true]{color:var(--ink);border-color:var(--gold)}
+.find{flex:none;display:flex;align-items:center;gap:8px;width:168px;min-height:44px;color:var(--mute);border-bottom:1px solid var(--line);cursor:text}.find:focus-within{color:var(--ink);border-color:var(--gold)}
+.find svg{flex:none;width:18px;height:18px}.find input{flex:1;min-width:0;height:42px;padding:0;background:none;border:0;outline:0;font-size:16px;color:var(--ink);user-select:text;-webkit-user-select:text;appearance:none;-webkit-appearance:none}.find input::placeholder{color:var(--mute)}
 .acts{display:flex;gap:10px;flex:none}
 .rack{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:calc(var(--pw)*1.1 + 16px);padding:0 calc(50% - var(--rw)/2);--rw:92px;--pw:clamp(108px,15.4cqh,148px);cursor:grab;touch-action:pan-x;background:linear-gradient(transparent calc(100% - 15px),rgba(236,197,131,.0) calc(100% - 15px),#8d713f calc(100% - 14px),#e6c287 calc(100% - 13px),#735a2f calc(100% - 11px),transparent calc(100% - 10px))}
 .rack::-webkit-scrollbar,.filters::-webkit-scrollbar{display:none}
@@ -117,7 +119,7 @@ small{font-size:14px;color:var(--mute)}
 .side .ttl{font-size:clamp(32px,3.7cqw,50px);margin-bottom:14px}
 .do{list-style:none;padding:0}.do li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:12px 0;border-top:1px solid var(--line);transition:background .3s}.do li:last-child{border-bottom:1px solid var(--line)}
 .do i{font:400 17px/1 var(--sans);color:var(--gold);font-variant-numeric:tabular-nums}.do p{font:300 clamp(20px,2.05cqw,29px)/1.3 var(--sans);text-wrap:pretty}.do small{display:block;margin-top:3px;font-size:16px;color:var(--mute)}.do .on{background:linear-gradient(90deg,rgba(236,197,131,.13),transparent)}
-.do p button{display:inline;border-bottom:1.5px solid rgba(236,197,131,.5);color:var(--gold);line-height:1.12}.do p button:hover{border-color:var(--gold)}.do .new{background:rgba(236,197,131,.16);border-radius:3px;padding:0 .14em}
+.do p button{display:inline;border-bottom:1.5px solid rgba(236,197,131,.5);color:var(--gold);line-height:1.12}.do p button:hover{border-color:var(--gold)}.ends{white-space:nowrap}.ends button{white-space:normal;max-width:calc(100% - .4em)}.do .new{background:rgba(236,197,131,.16);border-radius:3px;padding:0 .14em}
 .tb{min-height:44px;padding:0 14px;border:1px solid rgba(236,197,131,.5);border-radius:2px;white-space:nowrap;font-variant-numeric:tabular-nums}.tb:hover{background:rgba(236,197,131,.12)}
 .tags{position:absolute;inset:0;pointer-events:none}.tags b{position:absolute;min-width:32px;height:32px;padding:0 9px;border-radius:16px;background:rgba(14,14,15,.82);font:400 18px/32px var(--sans);text-align:center;color:var(--gold)}.kstage canvas.off{opacity:0}
 .cue{margin-top:16px;color:var(--soft);font-size:18px;max-width:48ch}
@@ -294,6 +296,7 @@ h2{font-size:27px}h3{font-size:22px}
 .filters{position:sticky;top:-4px;z-index:2;margin:0 -18px 14px;padding:0 18px;background:#141416}.filters button{font-size:17px;min-height:48px}
 .o{display:flex;justify-content:space-between;align-items:baseline;gap:16px;width:100%;min-height:56px;padding:15px 0;border-bottom:1px solid var(--line);font-size:19px;line-height:1.3}.o[aria-pressed=true]{color:var(--gold)}.o small{text-align:right;font-size:15px}.opts>.o:last-child{border:0}.opts h3{margin-top:26px}
 }
+.kph-find{display:flex;align-items:center;gap:18px}.kph-find .find{flex:1;min-height:48px}.kph-find .find input{height:46px;font-size:17px}.kph-find>button{flex:none;min-height:48px;color:var(--soft)}.kph-find>button[aria-expanded=true]{color:var(--gold)}.opts.is-top{margin-bottom:6px}
 .kph-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px;font-size:17px}
 .kph-dish{display:flex;align-items:center;gap:18px;padding:6px 0 18px}.kph-dish .pl{width:104px;height:104px;flex:none}.kph-dish p{margin-top:6px;color:var(--soft)}
 .kph-day{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:12px 0 14px;border-top:1px solid var(--line)}.kph-day>b{grid-column:1/-1;font-weight:400;color:var(--soft)}
@@ -317,7 +320,7 @@ h2{font-size:27px}h3{font-size:22px}
   .ck:has(.tm){grid-template-rows:auto auto minmax(17cqh,1fr) minmax(0,auto);.num{display:none}.do li{padding:7px 0}}
   .ckt{grid-row:1;padding:calc(4px + env(safe-area-inset-top,0px)) 18px 0;gap:16px}.ckt .x{font-size:17px}.ckt .x{min-width:58px;min-height:52px;text-align:left}.ckt .adj{text-align:right}.ckt .adj{color:var(--gold)}.prog button{height:48px}.prog button::after{top:23px;height:3px}.prog .at::after{top:22px;height:5px}
   .ckb{grid-row:2;flex-direction:column}.tm{min-height:62px;font-size:17px;line-height:1.2}.tm b{font-size:28px}.tm button{min-height:48px;color:var(--ink);white-space:nowrap}
-  .kstage{grid-row:3}.kstage .photo{width:min(74cqw,88%);height:auto;aspect-ratio:1;max-height:92%;top:50%}
+  .kstage{grid-row:3}.kstage .photo{width:auto;height:min(74cqw,88%);aspect-ratio:1;top:50%}
   .side{grid-row:4;padding:0 18px calc(12px + env(safe-area-inset-bottom,0px))}.scr{flex:0 1 auto;overscroll-behavior:contain}
   .mid,.side:has(.do) .mid{margin:8px 0 0}.num{font-size:16px;margin:0}.side .ttl{font-size:30px;margin-bottom:8px}
   .do li{padding:10px 0;grid-template-columns:20px minmax(0,1fr) auto}.do p{font-size:21px;line-height:1.27}.do small{font-size:16px}.tb{min-height:50px;padding:0 13px;font-size:17px}
@@ -361,3 +364,13 @@ button:active:not(:disabled):not(.slot){filter:brightness(.84)}.gold:active,.dd:
 @keyframes kt-up{from{transform:translateY(60px);opacity:0}}
 @keyframes kt-side{from{transform:translateX(70px);opacity:0}}
 @keyframes kt-toast{from{transform:translate(-50%,30px);opacity:0}}
+
+/* The title that switches the kitchen's two halves. Here, not in ddtab.css: that one loads only with the DoorDash half. */
+.kt .kt-two{
+  display:flex;gap:22px;align-items:baseline;white-space:nowrap;
+  button{min-height:44px;font:400 30px/1.1 var(--name);letter-spacing:-.01em;font-optical-sizing:none;font-variation-settings:"opsz" 22;color:var(--mute);transition:color .25s}
+  button:hover{color:var(--soft)}
+  [aria-pressed=true]{color:var(--ink)}
+}
+.kt.kt-page.is-ph .kt-two{gap:18px;button{font-size:23px}}
+.kt.is-ph .kph>.kt-two{padding:8px 0 0}

@@ -12,7 +12,9 @@
  *   POST /api/studio-social { mode: "publish", id, at?, slot? }                   → { id, status: "scheduled", at }  (only a draft this route made; `at` schedules it for a set time, up to 30 days out, 2026-11-26; with `at`, a post this route already scheduled is moved to the new time)
  *   POST /api/studio-social { mode: "cancel", id }                                → { id, cancelled: true }  (only a draft or scheduled post this route made, never a published one; 2026-11-29, Ch 8 v1 held)
  *   POST /api/studio-social { mode: "status", id }                                → { id, status, platforms: [{ platform, status, url? }] }
- *   POST /api/studio-social { mode: "comments" }                                  → { posts: [{ id, accountId, platform, permalink, comments, text }] }
+ *   POST /api/studio-social { mode: "comments", cursor? }                         → { posts: [{ id, accountId, platform, permalink, comments, text }], next? }  (newest first; `next` is the cursor for older Instagram posts, TikTok gives only its newest page)
+ *   POST /api/studio-social { mode: "posts", page? }                              → { posts: [{ id, platform, url, at, comments, text }] }  (every published post, 50 a page; a TikTok post's id works in "thread", so older posts' comments can be read)
+ *   POST /api/studio-social { mode: "like", postId, accountId, commentId }        → { liked: true }  (likes a comment as the show; 409 like-not-supported where the platform's connection can't)
  *   POST /api/studio-social { mode: "reply", postId, accountId, commentId, message } → { id }  (a reply Nikita OKed, as the show)
  *   POST /api/studio-social { mode: "thread", postId, accountId }                 → { comments: [{ id, message, from, at, likes, replies, canReply }] }
  *   POST /api/studio-social { mode: "slot", slot } | { mode: "slots" } | { mode: "slot-state", id, state, confirmed? } | { mode: "slot-rehearse", id }
@@ -26,8 +28,8 @@
  * again here. What it can do: make drafts, and publish a draft this route made (its externalId starts `ceo-studio-`)
  * once Nikita says "go" in the Director thread (his pick, 2026-11-25: the thread publishes on his word in chat). A
  * publish is scheduled a minute out so the upload runs in Zernio, not inside this request. It can't publish anything
- * else in the account or edit a live post. It may reply to a comment on one of the show's Instagram or TikTok posts,
- * as the show (Nikita, 2026-11-25: replies in his voice; drafted for his OK first, automatic later). What it
+ * else in the account or edit a live post. It may reply to or like a comment on one of the show's Instagram or
+ * TikTok posts, as the show (Nikita, 2026-11-25: replies in his voice; automatic, with a like, since 2026-12-08). What it
  * reads back: the connected accounts' platform and username, its own drafts' status, and the comments on the show's
  * posts (public on the platforms already; they go only to the thread, never to the Lattice or a public page).
  *
@@ -64,7 +66,8 @@ const FILENAME = /^[A-Za-z0-9._-]{1,120}\.(mp4|jpe?g|png)$/;
 
 export type SocialJob =
   | { mode: "accounts" }
-  | { mode: "comments" }
+  | { mode: "comments"; cursor?: string }
+  | { mode: "posts"; page: number }
   | { mode: "stats" }
   | { mode: "presign"; filename: string; contentType: (typeof UPLOAD_TYPES)[number]; size: number }
   | { mode: "draft"; caption: string; video: string; cover?: string; platforms: Platform[]; story?: true }
@@ -77,6 +80,7 @@ export type SocialJob =
   | { mode: "slot-rehearse"; id: string }
   | { mode: "cancel"; id: string }
   | { mode: "reply"; postId: string; accountId: string; commentId: string; message: string }
+  | { mode: "like"; postId: string; accountId: string; commentId: string }
   | { mode: "thread"; postId: string; accountId: string };
 
 export interface StudioSocialDeps {
@@ -110,7 +114,15 @@ export function parseSocialJob(body: unknown): SocialJob | null {
   const b = body as Record<string, unknown>;
   const keys = Object.keys(b);
   const only = (...allowed: string[]) => keys.every((k) => allowed.includes(k));
-  if ((b.mode === "accounts" || b.mode === "comments" || b.mode === "stats" || b.mode === "slots") && only("mode")) return { mode: b.mode };
+  if ((b.mode === "accounts" || b.mode === "stats" || b.mode === "slots") && only("mode")) return { mode: b.mode };
+  if (b.mode === "comments" && only("mode", "cursor")) {
+    if (b.cursor !== undefined && !isText(b.cursor, 4_000)) return null;
+    return { mode: "comments", ...(b.cursor ? { cursor: b.cursor as string } : {}) };
+  }
+  if (b.mode === "posts" && only("mode", "page")) {
+    if (b.page !== undefined && !(Number.isInteger(b.page) && (b.page as number) >= 1 && (b.page as number) <= 100)) return null;
+    return { mode: "posts", page: (b.page as number | undefined) ?? 1 };
+  }
   if (b.mode === "presign" && only("mode", "filename", "contentType", "size")) {
     const ct = b.contentType;
     if (typeof b.filename !== "string" || !FILENAME.test(b.filename)) return null;
@@ -154,6 +166,10 @@ export function parseSocialJob(body: unknown): SocialJob | null {
   if (b.mode === "slot-rehearse" && only("mode", "id") && typeof b.id === "string" && SLOT.test(b.id)) return { mode: "slot-rehearse", id: b.id };
   if (b.mode === "thread" && only("mode", "postId", "accountId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
     return { mode: "thread", postId: b.postId, accountId: b.accountId };
+  }
+  if (b.mode === "like" && only("mode", "postId", "accountId", "commentId") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
+    if (typeof b.commentId !== "string" || !COMMENT_ID.test(b.commentId)) return null;
+    return { mode: "like", postId: b.postId, accountId: b.accountId, commentId: b.commentId };
   }
   if (b.mode === "reply" && only("mode", "postId", "accountId", "commentId", "message") && typeof b.postId === "string" && ID.test(b.postId) && typeof b.accountId === "string" && ID.test(b.accountId)) {
     if (typeof b.commentId !== "string" || !COMMENT_ID.test(b.commentId) || !isText(b.message, REPLY_MAX)) return null;
@@ -370,6 +386,29 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
       console.log(JSON.stringify({ at: new Date(deps.now).toISOString(), event: "studio.social.reply", platform: acct.platform, postId: job.postId }));
       return json({ id: str((sent.data as { data?: { commentId?: unknown } } | null)?.data?.commentId) ?? "" }, 201);
     }
+    if (job.mode === "like") {
+      const r = await accounts(deps);
+      if (!r.ok) return fail(r.status);
+      const acct = r.data.find((a) => a.id === job.accountId && a.active);
+      if (!acct || !(PLATFORMS as readonly string[]).includes(acct.platform)) return json({ error: "not-ours" }, 403);
+      const sent = await zernio(deps, "POST", `/inbox/comments/${encodeURIComponent(job.postId)}/${encodeURIComponent(job.commentId)}/like`, { accountId: job.accountId });
+      // Zernio's 400: this connection can't like (TikTok outside its Business app, Instagram without Facebook Login).
+      if (!sent.ok) return sent.status === 400 ? json({ error: "like-not-supported" }, 409) : fail(sent.status);
+      console.log(JSON.stringify({ at: new Date(deps.now).toISOString(), event: "studio.social.like", platform: acct.platform, postId: job.postId }));
+      return json({ liked: true });
+    }
+    if (job.mode === "posts") {
+      const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+      const r = await zernio(deps, "GET", `/analytics?limit=50&page=${job.page}&sortBy=date&order=desc&fromDate=${day(deps.now - 360 * 86_400_000)}&toDate=${day(deps.now + 86_400_000)}`);
+      if (!r.ok) return fail(r.status);
+      const list = ((r.data as { posts?: Record<string, unknown>[] } | null)?.posts ?? []).filter((p) => p && (p.platform === "instagram" || p.platform === "tiktok") && isMediaUrl(p.platformPostUrl));
+      return json({
+        posts: list.map((p) => {
+          const url = p.platformPostUrl as string;
+          return { id: str(p.platformPostId) ?? /\/(?:video|photo)\/(\d+)/.exec(url)?.[1] ?? "", platform: str(p.platform) ?? "", url, at: str(p.publishedAt) ?? "", comments: num((p.analytics as Record<string, unknown> | undefined)?.comments), text: (str(p.content) ?? "").slice(0, 200) };
+        }),
+      });
+    }
     if (job.mode === "status") {
       const r = await zernio(deps, "GET", `/posts/${encodeURIComponent(job.id)}`);
       if (!r.ok) return fail(r.status);
@@ -379,10 +418,13 @@ export async function studioSocial(request: Request, deps: StudioSocialDeps): Pr
       return json({ id: job.id, status: str(post.status) ?? "", platforms });
     }
     if (job.mode === "comments") {
-      const r = await zernio(deps, "GET", "/inbox/comments?limit=50&sortBy=date&sortOrder=desc");
+      const r = await zernio(deps, "GET", `/inbox/comments?limit=50&sortBy=date&sortOrder=desc${job.cursor ? `&cursor=${encodeURIComponent(job.cursor)}` : ""}`);
       if (!r.ok) return fail(r.status);
       const list = ((r.data as { data?: Record<string, unknown>[] } | null)?.data ?? []).filter((p) => p && (p.platform === "instagram" || p.platform === "tiktok"));
+      const page = (r.data as { pagination?: { hasMore?: unknown; nextCursor?: unknown } } | null)?.pagination;
+      const next = page?.hasMore === true ? str(page.nextCursor) : undefined;
       return json({
+        ...(next ? { next } : {}),
         posts: list.map((p) => ({ id: str(p.id) ?? "", accountId: str(p.accountId) ?? "", platform: str(p.platform) ?? "", permalink: isMediaUrl(p.permalink) ? p.permalink : undefined, comments: num(p.commentCount), text: (str(p.content) ?? "").slice(0, 200) })),
       });
     }

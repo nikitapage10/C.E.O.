@@ -65,7 +65,7 @@ jobs:
             printf '%s=%s\n' "${k,,}" "$(printf '%s' "${!k}" | tr -d '\r\n[:space:]')" >> "$GITHUB_OUTPUT"
           done
           echo "ACCOUNT=$(printf '%s' "$NAME" | tr -d '\r\n[:space:]')" >> "$GITHUB_ENV"
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ steps.az.outputs.client }}
           tenant-id: ${{ steps.az.outputs.tenant }}
@@ -121,7 +121,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: ${{ steps.src.outputs.from == 'blob' && 'npm' || '' }}
@@ -140,7 +140,7 @@ jobs:
             printf '%s=%s\n' "${k,,}" "$(printf '%s' "${!k}" | tr -d '\r\n[:space:]')" >> "$GITHUB_OUTPUT"
           done
           echo "ACCOUNT=$(printf '%s' "$NAME" | tr -d '\r\n[:space:]')" >> "$GITHUB_ENV"
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ steps.az.outputs.client }}
           tenant-id: ${{ steps.az.outputs.tenant }}
